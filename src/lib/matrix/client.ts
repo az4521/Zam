@@ -32,6 +32,8 @@ import {
     ThreadEvent,
     MatrixEventEvent,
     Method,
+    ClientPrefix,
+    MediaPrefix,
     BeaconEvent,
     M_BEACON,
     M_BEACON_INFO,
@@ -203,8 +205,11 @@ import {
     buildSnapshot,
     deleteSnapshot,
     deleteHierarchies,
+    deleteMediaSizes,
     loadHierarchies,
+    loadMediaSizes,
     saveHierarchies,
+    saveMediaSizes,
     loadSnapshot,
     materializeSnapshot,
     saveSnapshot,
@@ -212,6 +217,11 @@ import {
     type MaterializedCache,
 } from "./roomListCache";
 import { BootUnread } from "$lib/utils/bootUnread";
+import {
+    bindLearnedMediaSizes,
+    hydrateLearnedMediaSizes,
+    unbindLearnedMediaSizes,
+} from "$lib/utils/learnedMediaSize";
 import {
     buildEditHistory,
     type EditHistoryCandidate,
@@ -746,6 +756,9 @@ async function createAuthenticatedClient(opts: {
     // space-child lists must not be carried into the incoming account's session.
     spaceChildCache.clear();
     runSessionTeardown();
+    // The outgoing account's learned media sizes are flushed and dropped; the
+    // incoming account loads its own in hydrateRoomListCache.
+    void unbindLearnedMediaSizes();
     resetRoomListCache();
     resetHierarchyCache();
     // Drop the previous server's cached media-config upload limit — this funnel
@@ -2310,9 +2323,15 @@ export async function logout(): Promise<void> {
         // with the key material still on disk — writing the marker afterwards
         // would never run in exactly the case it exists for.
         // The cached room list is account data too: wipe it with the rest.
+        // Learned sizes are flushed first and the record wiped only after that
+        // save has settled, so the wipe cannot be overtaken by a late write.
+        const mediaSizesFlushed = unbindLearnedMediaSizes();
         if (userId && deviceId) {
             void deleteSnapshot(snapshotKey(userId, deviceId));
             void deleteHierarchies(snapshotKey(userId, deviceId));
+            void mediaSizesFlushed.then(() =>
+                deleteMediaSizes(snapshotKey(userId, deviceId)),
+            );
             // Decrypted message text: must not outlive the session.
             void deleteEventIndex(userId, deviceId);
         }
@@ -2401,6 +2420,7 @@ export function stopClient(): void {
     // Room ids are globally unique so a surviving entry could not be *wrong*,
     // but it must not outlive the session it was built for.
     spaceChildCache.clear();
+    void unbindLearnedMediaSizes();
     resetRoomListCache();
     resetHierarchyCache();
     slidingPresenceFetchedAt.clear();
@@ -2648,15 +2668,30 @@ async function hydrateRoomListCache(
     const userId = client.getUserId();
     const deviceId = client.getDeviceId();
     if (!userId || !deviceId) return;
+    const accountKey = snapshotKey(userId, deviceId);
+    // Learned media sizes are bound before anything else, so sizes learned
+    // while this loads are kept and then persisted once the record is merged.
+    bindLearnedMediaSizes({
+        id: accountKey,
+        save: (entries) => saveMediaSizes(accountKey, entries),
+    });
     // Independent of the snapshot and of the room list completing: sync
     // finishing first must not leave a big space to be walked from scratch.
     resetHierarchyCache();
-    hierarchyPersistKey = snapshotKey(userId, deviceId);
-    const savedHierarchies = await loadHierarchies(hierarchyPersistKey);
+    hierarchyPersistKey = accountKey;
+    // Sizes and the snapshot load together, and the sizes are merged before
+    // anything below can publish the cached list: the cached timeline's first
+    // paint must already reserve the learned boxes instead of falling back to
+    // 16/9 and then shifting.
+    const [savedHierarchies, savedSizes, snapshot] = await Promise.all([
+        loadHierarchies(hierarchyPersistKey),
+        loadMediaSizes(accountKey),
+        loadSnapshot(accountKey),
+    ]);
+    if (matrixClient === client) hydrateLearnedMediaSizes(savedSizes ?? []);
     if (matrixClient === client && savedHierarchies)
         for (const [spaceId, list] of Object.entries(savedHierarchies))
             if (!hierarchyCache.has(spaceId)) hierarchyCache.set(spaceId, list);
-    const snapshot = await loadSnapshot(snapshotKey(userId, deviceId));
     if (!snapshot || matrixClient !== client || roomListComplete) return;
     const cache = materializeSnapshot(client, snapshot);
     // The cached tail of an encrypted room is ciphertext. Decrypt the room the
@@ -5137,10 +5172,42 @@ export async function getRawUrlPreview(
     }
 }
 
-export async function getUrlPreview(url: string): Promise<UrlPreview | null> {
+/**
+ * The homeserver URL preview request, made the way matrix-js-sdk makes it
+ * (client.ts getUrlPreview: v1.11 authenticated media path with the legacy
+ * fallback, low priority, fragment stripped, timestamp bucketed to the
+ * minute) but with an abort signal. The SDK method takes none and caches the
+ * in-flight promise per URL, so a row that scrolled away could not cancel it.
+ */
+async function requestUrlPreview(
+    client: MatrixClient,
+    url: string,
+    signal?: AbortSignal,
+): Promise<Record<string, unknown>> {
+    const parsed = new URL(url);
+    parsed.hash = "";
+    const ts = Math.floor(Date.now() / 60000) * 60000;
+    const supportsNewEndpoint = await client.isVersionSupported("v1.11");
+    return client.http.authedRequest<Record<string, unknown>>(
+        Method.Get,
+        supportsNewEndpoint ? "/media/preview_url" : "/preview_url",
+        { url: parsed.toString(), ts: ts.toString() },
+        undefined,
+        {
+            prefix: supportsNewEndpoint ? ClientPrefix.V1 : MediaPrefix.V3,
+            priority: "low",
+            abortSignal: signal,
+        },
+    );
+}
+
+export async function getUrlPreview(
+    url: string,
+    signal?: AbortSignal,
+): Promise<UrlPreview | null> {
     if (!matrixClient) return null;
     try {
-        const data = await matrixClient.getUrlPreview(url, Date.now());
+        const data = await requestUrlPreview(matrixClient, url, signal);
         const ogImage = data["og:image"] as string | undefined;
         // Only surface homeserver-rehosted (mxc://) preview media. A raw non-mxc
         // og:image/og:video is attacker-chosen and would point an <img>/<video> at
@@ -5182,7 +5249,10 @@ export async function getUrlPreview(url: string): Promise<UrlPreview | null> {
             canonicalUrl: safePreviewCanonicalUrl(data["og:url"]) ?? url,
             contentType: data["og:type"] as string | undefined,
         };
-    } catch {
+    } catch (err) {
+        // An aborted request is the caller giving up, not a failed preview:
+        // let the abort reach the caller so it is not remembered as a miss.
+        if (signal?.aborted) throw err;
         return null;
     }
 }

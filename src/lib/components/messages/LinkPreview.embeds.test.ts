@@ -12,13 +12,22 @@ let fireAway: (isIntersecting: boolean) => void = () => {};
 class FakeObserver {
     constructor(private cb: IntersectionObserverCallback) {}
     observe(el: Element) {
-        if (el.tagName === "IFRAME")
+        if (el.tagName === "IFRAME") {
             fireAway = (isIntersecting) =>
                 this.cb(
                     [{ isIntersecting } as IntersectionObserverEntry],
                     this as unknown as IntersectionObserver,
                 );
+            return;
+        }
+        // Everything else is near the viewport: a LinkPreview holds its
+        // requests until its row is near, and in these tests it is.
+        this.cb(
+            [{ isIntersecting: true, target: el } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+        );
     }
+    unobserve() {}
     disconnect() {}
 }
 

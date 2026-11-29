@@ -38,6 +38,7 @@ function usablePreview(data: UrlPreview | null): UrlPreview | null {
 export async function fetchLinkPreview(
     url: string,
     allowEmbeds: boolean,
+    signal?: AbortSignal,
 ): Promise<LinkPreviewFetch> {
     const gifHost = isGifHostLink(url);
     if (gifHost && allowEmbeds) {
@@ -45,7 +46,7 @@ export async function fetchLinkPreview(
         if (embed?.imageUrl || embed?.videoUrl)
             return { preview: embed, gifHostHeld: false };
     }
-    const data = await getUrlPreview(homeserverPreviewUrl(url));
+    const data = await getUrlPreview(homeserverPreviewUrl(url), signal);
     const held = gifHost && !allowEmbeds && !data?.imageUrl && !data?.videoUrl;
     return { preview: usablePreview(data), gifHostHeld: held };
 }

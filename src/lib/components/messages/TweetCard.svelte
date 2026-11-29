@@ -8,6 +8,7 @@
     import { pauseOffscreen } from "$lib/actions/pauseOffscreen";
     import { rememberVolume } from "$lib/actions/rememberVolume";
     import { parkOffscreen } from "$lib/actions/parkOffscreen";
+    import { cancelOffscreenImage } from "$lib/actions/cancelOffscreenImage";
     import { gifTileVideo } from "$lib/actions/gifTileVideo";
     import { hlsSource } from "$lib/actions/hlsSource";
     import { reservedMediaBox } from "$lib/utils/mediaDimensions";
@@ -329,6 +330,7 @@
                         {#if item.thumbnail}
                             <img
                                 src={item.thumbnail}
+                                use:cancelOffscreenImage={item.thumbnail}
                                 alt=""
                                 class="w-full h-full object-contain"
                                 loading="lazy"
@@ -394,6 +396,7 @@
                     >
                         <img
                             src={tweetPhotoThumb(item.url)}
+                            use:cancelOffscreenImage={tweetPhotoThumb(item.url)}
                             alt={item.alt ?? ""}
                             title={item.alt}
                             width={denseMedia ? undefined : box?.width}
@@ -426,6 +429,7 @@
                 >
                     <img
                         src={card.image}
+                        use:cancelOffscreenImage={card.image}
                         alt=""
                         width={cardBox?.width}
                         height={cardBox?.height}
@@ -443,6 +447,7 @@
                 >
                     <img
                         src={card.image}
+                        use:cancelOffscreenImage={card.image}
                         alt={card.title ?? ""}
                         width={cardBox?.width}
                         height={cardBox?.height}

@@ -55,6 +55,10 @@
     import { parkOffscreen } from "$lib/actions/parkOffscreen";
     import { parkYoutubeOffscreen } from "$lib/actions/parkYoutubeOffscreen";
     import {
+        cancelOffscreenImage,
+        onceNear,
+    } from "$lib/actions/cancelOffscreenImage";
+    import {
         allowsMediaAutoLoad,
         allowsThirdPartyEmbed,
     } from "$lib/utils/linkPreviewPolicy";
@@ -163,6 +167,22 @@
     // the user clicks play (mirrors uploaded m.video behaviour).
     let videoPlaying = $state(false);
     let videoThumbError = $state(false);
+    // The row's anchor (a zero-size element at the top of the markup). Its
+    // near-viewport moment gates the preview's network requests: a row that
+    // is flicked past never asks, and cache hits still show at once.
+    let rowAnchor = $state<HTMLElement | null>(null);
+    let rowReached = false;
+    let whenRowReached: (() => void) | null = null;
+    $effect(() => {
+        const el = rowAnchor;
+        if (!el || rowReached) return;
+        return onceNear(el, () => {
+            rowReached = true;
+            const go = whenRowReached;
+            whenRowReached = null;
+            go?.();
+        });
+    });
 
     type DirectEmbed =
         | {
@@ -291,6 +311,23 @@
         // write itself back into state — otherwise flipping the setting to a
         // stricter value could be undone by the request it just cancelled.
         let cancelled = false;
+        // Aborts the fetch() requests below, and the homeserver preview request,
+        // when the effect re-runs or the row goes away.
+        const ac = new AbortController();
+        const teardown = () => {
+            cancelled = true;
+            ac.abort();
+            whenRowReached = null;
+        };
+        // Starts a request once the row has been near the viewport, at once if
+        // it already has been.
+        const whenRowNear = (start: () => void) => {
+            if (rowReached) start();
+            else
+                whenRowReached = () => {
+                    if (!cancelled) start();
+                };
+        };
 
         const yt = allowEmbeds ? parseYoutubeUrl(currentUrl) : null;
         if (yt) {
@@ -312,21 +349,24 @@
                 youtubeTitle = youtubeOembeds.get(yt.id) ?? null;
             } else {
                 const id = yt.id;
-                fetch(youtubeOembedUrl(watchUrl), {
-                    referrerPolicy: "no-referrer",
-                })
-                    .then(async (r) =>
-                        r.ok ? parseOembedTitle(await r.json()) : null,
-                    )
-                    .catch(() => null)
-                    .then((meta) => {
-                        rememberYoutubeOembed(id, meta);
-                        if (!cancelled) youtubeTitle = meta;
-                    });
+                whenRowNear(() => {
+                    fetch(youtubeOembedUrl(watchUrl), {
+                        referrerPolicy: "no-referrer",
+                        signal: ac.signal,
+                    })
+                        .then(async (r) =>
+                            r.ok ? parseOembedTitle(await r.json()) : null,
+                        )
+                        .catch(() => null)
+                        .then((meta) => {
+                            // An aborted lookup is not a failure to remember.
+                            if (cancelled) return;
+                            rememberYoutubeOembed(id, meta);
+                            youtubeTitle = meta;
+                        });
+                });
             }
-            return () => {
-                cancelled = true;
-            };
+            return teardown;
         }
 
         // A direct image on X's CDN (pbs.twimg.com), shown inline the way a
@@ -334,9 +374,7 @@
         if (allowEmbeds && isDirectPbsImageUrl(currentUrl)) {
             directEmbed = { type: "image", imageUrl: currentUrl };
             pending = false;
-            return () => {
-                cancelled = true;
-            };
+            return teardown;
         }
 
         // The homeserver's own preview endpoint, shared with the Discord
@@ -346,7 +384,9 @@
             // the homeserver, except for GIF sites while their own embeds are
             // allowed, which have one of their own.
             if (currentBundled && !(allowEmbeds && isGifHostLink(currentUrl))) {
-                showBundled(currentBundled, currentUrl, () => cancelled);
+                whenRowNear(() =>
+                    showBundled(currentBundled, currentUrl, () => cancelled),
+                );
                 return;
             }
             const previewUrl = homeserverPreviewUrl(currentUrl);
@@ -358,28 +398,33 @@
                 pending = false;
                 return;
             }
-            fetchLinkPreview(currentUrl, allowEmbeds)
-                .then((result) => {
-                    if (cancelled) return;
-                    preview = result.preview;
-                    gifHostHeld = result.gifHostHeld;
-                    // fetchLinkPreview answers null for a failed request too, which
-                    // is worth asking again.
-                    if (preview || gifHostHeld) {
-                        rememberPreview(cacheKey, {
-                            preview,
-                            tweet: null,
-                            gifHostHeld,
-                        });
-                    }
-                })
-                .catch((err) => {
-                    if (cancelled) return;
-                    console.error("URL preview fetch failed:", err);
-                })
-                .finally(() => {
-                    if (!cancelled) pending = false;
-                });
+            whenRowNear(() => {
+                fetchLinkPreview(currentUrl, allowEmbeds, ac.signal)
+                    .then((result) => {
+                        if (cancelled) return;
+                        preview = result.preview;
+                        gifHostHeld = result.gifHostHeld;
+                        // fetchLinkPreview answers null for a failed request too, which
+                        // is worth asking again.
+                        if (preview || gifHostHeld) {
+                            rememberPreview(cacheKey, {
+                                preview,
+                                tweet: null,
+                                gifHostHeld,
+                            });
+                        }
+                    })
+                    .catch((err) => {
+                        // An aborted request is not a failure: nothing to log or
+                        // remember, and the row has moved on (cancelled is set).
+                        if (cancelled || (err as Error)?.name === "AbortError")
+                            return;
+                        console.error("URL preview fetch failed:", err);
+                    })
+                    .finally(() => {
+                        if (!cancelled) pending = false;
+                    });
+            });
         };
 
         // Twitter/X: built from FxTwitter's status API (it sends CORS
@@ -394,51 +439,47 @@
             if (known?.tweet) {
                 tweetEmbed = known.tweet as TweetEmbed;
                 pending = false;
-                return () => {
-                    cancelled = true;
-                };
+                return teardown;
             }
             if (known) {
                 // A remembered failure: straight to the homeserver preview.
                 loadHomeserverPreview();
-                return () => {
-                    cancelled = true;
-                };
+                return teardown;
             }
-            fetch(twitterApiUrl, {
-                headers: { Accept: "application/json" },
-                referrerPolicy: "no-referrer",
-            })
-                .then((r) => r.json())
-                .then((data: unknown) => parseFxStatusResponse(data))
-                .catch((err) => {
-                    console.error("Twitter preview fetch failed:", err);
-                    return null;
+            whenRowNear(() => {
+                fetch(twitterApiUrl, {
+                    headers: { Accept: "application/json" },
+                    referrerPolicy: "no-referrer",
+                    signal: ac.signal,
                 })
-                .then((embed) => {
-                    if (cancelled) return;
-                    rememberPreview(twitterApiUrl, {
-                        preview: null,
-                        tweet: embed,
-                        gifHostHeld: false,
+                    .then((r) => r.json())
+                    .then((data: unknown) => parseFxStatusResponse(data))
+                    .catch((err) => {
+                        if (ac.signal.aborted) return null;
+                        console.error("Twitter preview fetch failed:", err);
+                        return null;
+                    })
+                    .then((embed) => {
+                        if (cancelled) return;
+                        rememberPreview(twitterApiUrl, {
+                            preview: null,
+                            tweet: embed,
+                            gifHostHeld: false,
+                        });
+                        if (embed) {
+                            tweetEmbed = embed;
+                            pending = false;
+                        } else {
+                            loadHomeserverPreview();
+                        }
                     });
-                    if (embed) {
-                        tweetEmbed = embed;
-                        pending = false;
-                    } else {
-                        loadHomeserverPreview();
-                    }
-                });
-            return () => {
-                cancelled = true;
-            };
+            });
+            return teardown;
         }
 
         loadHomeserverPreview();
 
-        return () => {
-            cancelled = true;
-        };
+        return teardown;
     });
 
     // Whether the preview carries page metadata (title/description/site name) as
@@ -571,6 +612,7 @@
     );
 </script>
 
+<span bind:this={rowAnchor} class="absolute" aria-hidden="true"></span>
 {#if directEmbed?.type === "youtube"}
     <!-- Shorts are vertical, so they get a narrow 9:16 column. The title sits
          under the player or thumbnail and stays put while it plays. -->
@@ -608,6 +650,9 @@
             >
                 <img
                     src={youtubeThumbnail(directEmbed.embedUrl)}
+                    use:cancelOffscreenImage={youtubeThumbnail(
+                        directEmbed.embedUrl,
+                    )}
                     alt=""
                     class="w-full h-full object-cover"
                     loading="lazy"
@@ -669,6 +714,7 @@
         >
             <img
                 src={directEmbed.imageUrl}
+                use:cancelOffscreenImage={directEmbed.imageUrl}
                 alt=""
                 class="max-w-[min(100%,32rem)] max-h-96 rounded-lg object-contain cursor-pointer block"
                 loading="lazy"
@@ -817,6 +863,7 @@
                 {#if embedImageBox}
                     <img
                         src={previewImageSrc}
+                        use:cancelOffscreenImage={previewImageSrc}
                         alt=""
                         width={embedImageBox.width}
                         height={embedImageBox.height}
@@ -829,6 +876,7 @@
                 {:else}
                     <img
                         src={previewImageSrc}
+                        use:cancelOffscreenImage={previewImageSrc}
                         alt=""
                         class="max-w-[min(100%,32rem)] max-h-96 rounded-lg object-contain cursor-pointer block"
                         loading="lazy"
@@ -933,6 +981,7 @@
                             >
                                 <img
                                     src={previewImageSrc}
+                                    use:cancelOffscreenImage={previewImageSrc}
                                     alt={preview.title ?? ""}
                                     width={cardImageBox?.width}
                                     height={cardImageBox?.height}
@@ -962,6 +1011,7 @@
                             <!-- svelte-ignore a11y_click_events_have_key_events -->
                             <img
                                 src={previewImageSrc}
+                                use:cancelOffscreenImage={previewImageSrc}
                                 alt={preview.title ?? ""}
                                 width={cardImageBox?.width}
                                 height={cardImageBox?.height}
@@ -1088,6 +1138,7 @@
                 >
                     <img
                         src={posterUrl ?? null}
+                        use:cancelOffscreenImage={posterUrl ?? null}
                         alt=""
                         class="w-full h-full object-cover"
                         loading="lazy"

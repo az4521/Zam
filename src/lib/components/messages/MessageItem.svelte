@@ -314,6 +314,7 @@
 
     import type { ReadReceiptInfo } from "$lib/matrix/client";
     import { fullImage, type FullImageSource } from "$lib/actions/fullImage";
+    import { cancelOffscreenImage } from "$lib/actions/cancelOffscreenImage";
 
     type EncryptedFile = {
         url: string;
@@ -3348,6 +3349,7 @@
                         {#if stickerBox}
                             <img
                                 src={mediaImgRetry.src}
+                                use:cancelOffscreenImage={mediaImgRetry.src}
                                 alt={content?.body ?? "sticker"}
                                 width={stickerBox.width}
                                 height={stickerBox.height}
@@ -3359,6 +3361,7 @@
                         {:else}
                             <img
                                 src={mediaImgRetry.src}
+                                use:cancelOffscreenImage={mediaImgRetry.src}
                                 alt={content?.body ?? "sticker"}
                                 class="max-w-48 max-h-48 object-contain mt-1"
                                 loading="lazy"
@@ -3495,6 +3498,7 @@
                                         {#if imageBox}
                                             <img
                                                 src={mediaImgRetry.src}
+                                                use:cancelOffscreenImage={mediaImgRetry.src}
                                                 alt={mediaFilename}
                                                 title={mediaFilename ||
                                                     undefined}
@@ -3512,6 +3516,7 @@
                                         {:else}
                                             <img
                                                 src={mediaImgRetry.src}
+                                                use:cancelOffscreenImage={mediaImgRetry.src}
                                                 alt={mediaFilename}
                                                 title={mediaFilename ||
                                                     undefined}

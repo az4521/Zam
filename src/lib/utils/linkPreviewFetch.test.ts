@@ -65,4 +65,24 @@ describe("fetchLinkPreview", () => {
         expect(fetchGifEmbed).not.toHaveBeenCalled();
         expect(r).toEqual({ preview: { title: "Page" }, gifHostHeld: false });
     });
+
+    it("passes the abort signal on to the homeserver request", async () => {
+        getUrlPreview.mockResolvedValue({ title: "Page" });
+        const ac = new AbortController();
+        await fetchLinkPreview("https://example.com/", false, ac.signal);
+        expect(getUrlPreview).toHaveBeenCalledWith(
+            "https://example.com/",
+            ac.signal,
+        );
+    });
+
+    it("lets an abort reject instead of answering a miss", async () => {
+        const abortError = new DOMException("Aborted", "AbortError");
+        getUrlPreview.mockRejectedValue(abortError);
+        const ac = new AbortController();
+        ac.abort();
+        await expect(
+            fetchLinkPreview("https://example.com/", false, ac.signal),
+        ).rejects.toMatchObject({ name: "AbortError" });
+    });
 });

@@ -21,6 +21,7 @@
     } from "$lib/utils/learnedMediaSize";
     import { pauseOffscreen } from "$lib/actions/pauseOffscreen";
     import { parkOffscreen } from "$lib/actions/parkOffscreen";
+    import { cancelOffscreenImage } from "$lib/actions/cancelOffscreenImage";
     import { authedVideoSrc } from "$lib/actions/authedVideoSrc";
     import { rememberVolume } from "$lib/actions/rememberVolume";
     import {
@@ -504,6 +505,7 @@
         {#if videoThumbnailUrl && !videoThumbFailed}
             <img
                 src={videoThumbnailUrl}
+                use:cancelOffscreenImage={videoThumbnailUrl}
                 alt=""
                 class="w-full h-full object-contain"
                 onerror={() => (videoThumbFailed = true)}
@@ -561,6 +563,7 @@
         {#if videoThumbnailUrl && !videoThumbFailed}
             <img
                 src={videoThumbnailUrl}
+                use:cancelOffscreenImage={videoThumbnailUrl}
                 alt=""
                 class="w-full h-full object-cover"
                 onerror={() => (videoThumbFailed = true)}

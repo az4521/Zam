@@ -18,6 +18,11 @@ import {
     type MatrixClient,
 } from "matrix-js-sdk";
 import { reportStorageError } from "$lib/stores/storageHealth.svelte";
+import {
+    LEARNED_SIZES_MAX,
+    sanitizeMediaSizeEntries,
+    type LearnedSizeEntry,
+} from "$lib/utils/learnedMediaSize";
 import type { SpaceChildInfo } from "./client";
 
 const SNAPSHOT_VERSION = 1;
@@ -517,6 +522,55 @@ export async function saveHierarchies(
 export async function deleteHierarchies(key: string): Promise<void> {
     try {
         await withStore("readwrite", (s) => s.delete(hierarchyRecordKey(key)));
+    } catch {
+        // Nothing stored or no IndexedDB: nothing to wipe.
+    }
+}
+
+// Learned media sizes (utils/learnedMediaSize.ts) live in their own record for
+// the same reason as hierarchies: the snapshot is rewritten on a timer and
+// dropped to heal rooms, and a size learned once is worth keeping until logout.
+const MEDIA_SIZES_RECORD_VERSION = 1;
+const mediaSizesRecordKey = (key: string) => `${key}|mediasizes`;
+
+export async function loadMediaSizes(
+    key: string,
+): Promise<LearnedSizeEntry[] | null> {
+    try {
+        const rec = await withStore<{ v: number; sizes: unknown } | undefined>(
+            "readonly",
+            (s) => s.get(mediaSizesRecordKey(key)),
+        );
+        return rec && rec.v === MEDIA_SIZES_RECORD_VERSION
+            ? sanitizeMediaSizeEntries(rec.sizes)
+            : null;
+    } catch {
+        return null;
+    }
+}
+
+export async function saveMediaSizes(
+    key: string,
+    entries: LearnedSizeEntry[],
+): Promise<void> {
+    try {
+        // Oldest first, so the newest LEARNED_SIZES_MAX survive the cap.
+        const sizes = entries.slice(-LEARNED_SIZES_MAX);
+        await withStore("readwrite", (s) =>
+            s.put(
+                { v: MEDIA_SIZES_RECORD_VERSION, sizes },
+                mediaSizesRecordKey(key),
+            ),
+        );
+    } catch (err) {
+        reportStorageError(err, { fromIndexedDB: true });
+        console.warn("[roomListCache] media size save failed", err);
+    }
+}
+
+export async function deleteMediaSizes(key: string): Promise<void> {
+    try {
+        await withStore("readwrite", (s) => s.delete(mediaSizesRecordKey(key)));
     } catch {
         // Nothing stored or no IndexedDB: nothing to wipe.
     }
