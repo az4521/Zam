@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.24
+
+✨ **New**
+
+- **Images show a blurred preview while they load.** After an image has loaded once, the app keeps a tiny copy of it, so after a restart its placeholder shows a soft blur of the picture instead of an empty box while the real image downloads and decrypts.
+
 ## v1.67.23
 
 🐛 **Fixed**
