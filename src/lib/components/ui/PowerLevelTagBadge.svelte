@@ -1,5 +1,6 @@
 <script lang="ts">
     import { mxcToHttp } from "$lib/matrix/client";
+    import { EMOJI_THUMB_SIZE } from "$lib/utils/pickerThumbCache";
     import {
         createMediaRetry,
         isAuthedMediaUrl,
@@ -28,10 +29,17 @@
     // uses the same thumbnail and retry path.
     const iconSrc = $derived.by((): string | null => {
         if (!icon || !isImage) return null;
-        const src = mxcToHttp(icon.key, iconPx * 2, iconPx * 2, "crop");
+        // A role icon is a custom emoji (picked in room settings), so it uses
+        // the emoji thumbnail size (see EMOJI_THUMB_SIZE).
+        const src = mxcToHttp(
+            icon.key,
+            EMOJI_THUMB_SIZE,
+            EMOJI_THUMB_SIZE,
+            "scale",
+        );
         if (!src) return null;
         return isAuthedMediaUrl(src)
-            ? thumbnailUrl(src, iconPx * 2, iconPx * 2, "crop")
+            ? thumbnailUrl(src, EMOJI_THUMB_SIZE, EMOJI_THUMB_SIZE, "scale")
             : src;
     });
     const imgRetry = createMediaRetry(

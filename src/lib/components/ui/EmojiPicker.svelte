@@ -45,6 +45,7 @@
         type GridSection,
     } from "$lib/utils/virtualGrid";
     import { mxcToHttp, pickerThumbUrl } from "$lib/matrix/media";
+    import { EMOJI_THUMB_SIZE } from "$lib/utils/pickerThumbCache";
     import {
         recentEmojiState,
         recordRecentEmoji,
@@ -340,7 +341,13 @@
                 const emoji: CustomEmoji = live ?? {
                     shortcode: r.shortcode,
                     mxcUrl: r.url,
-                    url: mxcToHttp(r.url, EMOJI_THUMB_PX) ?? "",
+                    url:
+                        mxcToHttp(
+                            r.url,
+                            EMOJI_THUMB_SIZE,
+                            EMOJI_THUMB_SIZE,
+                            "scale",
+                        ) ?? "",
                 };
                 items.push({
                     kind: "custom",
@@ -436,10 +443,6 @@
     const HEADER_H = 28; // text-xs line (16) + pt-2 (8) + pb-1 (4)
     const SECTION_GAP = 8; // mb-2 under each section's grid
     const OVERSCAN = 400; // px rendered above and below the viewport
-    // Custom emoji are drawn ~32px; 96 covers a 3x screen without fetching
-    // the original (often a 512px animation) for every cell.
-    const EMOJI_THUMB_PX = 96;
-
     const cellSize = $derived(
         gridWidth > 0 ? (gridWidth - GAP * (cols - 1)) / cols : 0,
     );
@@ -855,11 +858,11 @@
                                     {@const thumb =
                                         pickerThumbUrl(
                                             item.data.mxcUrl,
-                                            EMOJI_THUMB_PX,
+                                            EMOJI_THUMB_SIZE,
                                         ) ?? item.data.url}
                                     {@const lqip = pickerThumbUrl(
                                         item.data.mxcUrl,
-                                        16,
+                                        EMOJI_THUMB_SIZE,
                                     )}
                                     {@const sprite = emojiSprite(
                                         item.data.mxcUrl,

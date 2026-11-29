@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { EMOJI_THUMB_SIZE } from "./pickerThumbCache";
 import {
     PACK_SHEET_CACHE_MAX_BYTES,
     PACK_SHEET_CACHE_MAX_ENTRIES,
+    PACK_SHEET_KINDS,
     SHEET_COLS,
     SHEET_FORMAT_VERSION,
     SHEET_MAX_CELLS,
@@ -379,7 +381,21 @@ describe("parseSheetMeta", () => {
 
     it("rejects a different format version", () => {
         expect(parseSheetMeta({ ...valid(), v: 1 })).toBeNull();
-        expect(parseSheetMeta({ ...valid(), v: 3 })).toBeNull();
+        expect(parseSheetMeta({ ...valid(), v: 2 })).toBeNull();
+        expect(
+            parseSheetMeta({ ...valid(), v: SHEET_FORMAT_VERSION + 1 }),
+        ).toBeNull();
+    });
+
+    it("is at format v3, the emoji-thumbnail rebuild", () => {
+        expect(SHEET_FORMAT_VERSION).toBe(3);
+    });
+
+    it("fetches emoji above the server's 96px crop bucket", () => {
+        expect(EMOJI_THUMB_SIZE).toBeGreaterThan(96);
+        expect(PACK_SHEET_KINDS.emoji.fetchSize).toBe(EMOJI_THUMB_SIZE);
+        // The drawn cell stays 96; only the requested thumbnail changes.
+        expect(PACK_SHEET_KINDS.emoji.cell).toBe(96);
     });
 
     it("treats a manifest without rects as stale", () => {

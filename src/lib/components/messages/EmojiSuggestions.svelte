@@ -6,6 +6,7 @@
     import { spriteFor } from "$lib/matrix/packSheets";
     import { packSheetsState } from "$lib/stores/packSheets.svelte";
     import { suppressNextClick } from "$lib/utils/suppressNextClick";
+    import { EMOJI_THUMB_SIZE } from "$lib/utils/pickerThumbCache";
     import type { EmojiCandidate } from "$lib/utils/emojiAutocomplete";
 
     /** The pack sprite for a suggested emote. Reading the tick makes the row
@@ -67,8 +68,12 @@
                 {:else}
                     <img
                         src={candidate.mxcUrl
-                            ? (mxcToHttp(candidate.mxcUrl, 96, 96, "scale") ??
-                              candidate.url)
+                            ? (mxcToHttp(
+                                  candidate.mxcUrl,
+                                  EMOJI_THUMB_SIZE,
+                                  EMOJI_THUMB_SIZE,
+                                  "scale",
+                              ) ?? candidate.url)
                             : candidate.url}
                         alt={candidate.shortcode}
                         class="w-6 h-6 object-contain flex-shrink-0"

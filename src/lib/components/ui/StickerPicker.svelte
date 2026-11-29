@@ -29,6 +29,7 @@
         type GridSection,
     } from "$lib/utils/virtualGrid";
     import { pickerThumbUrl } from "$lib/matrix/media";
+    import { EMOJI_THUMB_SIZE } from "$lib/utils/pickerThumbCache";
     import {
         ensurePackSheets,
         sheetImagesOf,
@@ -585,7 +586,10 @@
                                         s.mxcUrl,
                                         STICKER_THUMB_PX,
                                     ) ?? s.url}
-                                {@const lqip = pickerThumbUrl(s.mxcUrl, 16)}
+                                {@const lqip = pickerThumbUrl(
+                                    s.mxcUrl,
+                                    EMOJI_THUMB_SIZE,
+                                )}
                                 {@const sprite = stickerSprite(s.mxcUrl)}
                                 <button
                                     data-item-index={idx}

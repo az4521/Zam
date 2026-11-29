@@ -17,6 +17,17 @@
 export const PICKER_THUMB_PARAM = "zam_picker_thumb";
 export const PICKER_THUMB_CACHE_PREFIX = "zam-picker-thumbs:";
 
+/**
+ * Edge, in px, of the server thumbnail requested for custom emoji and sticker
+ * pack images, always with method=scale. Keep it above 96: the homeserver
+ * (tuwunel, like Synapse) maps any request with width and height both <= 96 to
+ * a fixed 96x96 CROP, whatever the method, which squares off non-square emoji.
+ * 128 falls in the scale bucket (<= 320x240), which keeps the image's aspect.
+ * Every emoji URL uses this one size so the pickers, preloads and sprite-sheet
+ * builder hit the same URL (and the same cache entry).
+ */
+export const EMOJI_THUMB_SIZE = 128;
+
 /** Whether a service worker controls this page and will strip the marker. */
 export function swControlsPage(): boolean {
     return (
