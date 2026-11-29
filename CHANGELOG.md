@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.23
+
+🐛 **Fixed**
+
+- **Encrypted images no longer jump the timeline while they load.** The "Decrypting image..." placeholder now takes the image's full size instead of a small bar, so nothing moves when the picture appears.
+
 ## v1.67.22
 
 🐛 **Fixed**
