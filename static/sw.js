@@ -1322,7 +1322,8 @@ function mediaLaneAcquire(origin, signal) {
 }
 
 function mediaLaneRelease() {
-	mediaLaneActive--;
+	// Never below zero: a stray second release must not grant extra slots.
+	if (mediaLaneActive > 0) mediaLaneActive--;
 	while (
 		mediaLaneWaiting.length > 0 &&
 		mediaLaneActive < mediaLaneLimit(mediaLaneWaiting[0].origin)
@@ -1333,7 +1334,10 @@ function mediaLaneRelease() {
 
 // The response with its slot released when the body is done. The body is
 // re-streamed through a ReadableStream so the slot covers the transfer.
-function mediaLaneResponse(res) {
+// `signal` is the page's request signal. The browser may drop a response
+// without reading or cancelling its body once the page has aborted, so an
+// abort also cancels the body and frees the slot here.
+function mediaLaneResponse(res, signal) {
 	let released = false;
 	const release = () => {
 		if (!released) {
@@ -1345,29 +1349,64 @@ function mediaLaneResponse(res) {
 		release();
 		return res;
 	}
+	if (signal && signal.aborted) {
+		// Already aborted: nothing will read this, so drop the body now.
+		release();
+		if (res.body) res.body.cancel().catch(() => {});
+		return res;
+	}
 	const reader = res.body.getReader();
+	let controllerRef = null;
+	let finished = false;
+	let onAbort = null;
+	// Ends the hold exactly once: releases the slot and detaches the abort
+	// listener. Every path (done, error, cancel, abort) goes through here.
+	const finish = () => {
+		finished = true;
+		if (signal && onAbort) signal.removeEventListener("abort", onAbort);
+		onAbort = null;
+		release();
+	};
 	const body = new ReadableStream({
+		start(controller) {
+			controllerRef = controller;
+		},
 		pull(controller) {
 			return reader.read().then(
 				({ done, value }) => {
+					if (finished) return;
 					if (done) {
-						release();
+						finish();
 						controller.close();
 					} else {
 						controller.enqueue(value);
 					}
 				},
 				(err) => {
-					release();
+					if (finished) return;
+					finish();
 					controller.error(err);
 				},
 			);
 		},
 		cancel(reason) {
-			release();
+			finish();
 			return reader.cancel(reason);
 		},
 	});
+	if (signal) {
+		onAbort = () => {
+			const err = mediaLaneAbortError(signal);
+			finish();
+			reader.cancel(err).catch(() => {});
+			try {
+				controllerRef.error(err);
+			} catch {
+				// Already closed or errored.
+			}
+		};
+		signal.addEventListener("abort", onAbort);
+	}
 	return new Response(body, {
 		status: res.status,
 		statusText: res.statusText,
@@ -1531,15 +1570,20 @@ self.addEventListener("fetch", (event) => {
 					cache: "default",
 					// Below sync (which is high priority and not intercepted here).
 					priority: "low",
+					// The page aborts offscreen <img> loads; stop the download with it.
+					signal: event.request.signal,
 				};
 				if (event.request.destination !== "image")
 					return fetch(forwardUrl, init);
 				return mediaLaneAcquire(hsUrl.origin, event.request.signal).then(
 					() =>
-						fetch(forwardUrl, init).then(mediaLaneResponse, (err) => {
-							mediaLaneRelease();
-							throw err;
-						}),
+						fetch(forwardUrl, init).then(
+							(res) => mediaLaneResponse(res, event.request.signal),
+							(err) => {
+								mediaLaneRelease();
+								throw err;
+							},
+						),
 				);
 			})
 			.catch((err) => {
@@ -1579,7 +1623,11 @@ async function pickerThumbResponse(event, fetchUrl, headers, forUser) {
 	} catch {
 		cache = null;
 	}
-	const res = await fetch(fetchUrl, { headers, cache: "default" });
+	const res = await fetch(fetchUrl, {
+		headers,
+		cache: "default",
+		signal: event.request.signal,
+	});
 	const type = res.headers.get("content-type") || "";
 	// Store only a whole image, and only if the account is still the one we
 	// fetched for: a put after sign-out would recreate a pruned cache.
