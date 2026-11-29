@@ -27,6 +27,9 @@ export interface EmoticonSprite {
     /** CSS declarations from spriteFor; only blob: backgrounds are accepted. */
     style: string;
     animated: boolean;
+    /** When known, the tight style (only the drawn pixels) and the box's
+     *  integer size w x h, which becomes `aspect-ratio: w / h`. */
+    tight?: { style: string; w: number; h: number };
 }
 
 /** 1x1 transparent GIF, so a sprite-painted emoticon loads no remote bytes. */
@@ -139,8 +142,11 @@ let currentResolveMxc: SanitizeOptions["resolveMxc"];
 let currentEmoticonSprite: SanitizeOptions["emoticonSprite"];
 let hookRegistered = false;
 
-/** The sprite for an emoticon <img> whose src is still its mxc URI, or null. */
-function emoticonSpriteFor(el: Element): EmoticonSprite | null {
+/** The inline style for an emoticon <img> whose src is still its mxc URI, or
+ *  null. `aspect` (numbers only) is set when the tight style applies. */
+function emoticonSpriteFor(
+    el: Element,
+): { style: string; aspect: string | null } | null {
     if (!currentEmoticonSprite) return null;
     if (el.tagName !== "IMG" || !el.hasAttribute("data-mx-emoticon"))
         return null;
@@ -150,7 +156,22 @@ function emoticonSpriteFor(el: Element): EmoticonSprite | null {
     if (!sprite || sprite.animated === true) return null;
     if (typeof sprite.style !== "string") return null;
     if (!SPRITE_STYLE.test(sprite.style)) return null;
-    return { style: sprite.style, animated: false };
+    const tight = sprite.tight;
+    if (
+        tight &&
+        typeof tight.style === "string" &&
+        SPRITE_STYLE.test(tight.style) &&
+        Number.isInteger(tight.w) &&
+        Number.isInteger(tight.h) &&
+        tight.w > 0 &&
+        tight.h > 0
+    ) {
+        return {
+            style: tight.style,
+            aspect: `${tight.w} / ${tight.h}`,
+        };
+    }
+    return { style: sprite.style, aspect: null };
 }
 
 function registerHook(): void {
@@ -209,7 +230,13 @@ function registerHook(): void {
                 else el.removeAttribute(attr);
             }
         }
-        if (sprite) el.setAttribute("style", sprite.style);
+        if (sprite)
+            el.setAttribute(
+                "style",
+                sprite.aspect
+                    ? `${sprite.style};aspect-ratio:${sprite.aspect}`
+                    : sprite.style,
+            );
         // Any link that opens a new context must not leak window.opener.
         if (el.tagName === "A" && el.getAttribute("target")) {
             el.setAttribute("rel", "noopener noreferrer");

@@ -23,12 +23,15 @@ import {
     SHEET_FORMAT_VERSION,
     cellStyle,
     chunkPack,
+    fitInCell,
     likelyAnimated,
     parsePackSheetIndex,
     parseSheetMeta,
     planPackSheetEviction,
     sheetKey,
     sheetRows,
+    tightStyle,
+    type CellRect,
     type PackSheetEntry,
     type PackSheetIndex,
     type PackSheetKind,
@@ -245,11 +248,19 @@ export function ensurePackSheets(
  * The sprite for one pack image: a CSS background style and whether the
  * cell is animated. Null when its sheet is not loaded or the cell failed to
  * draw. Synchronous, so it is safe inside a `$derived`.
+ *
+ * `style` paints the whole cell (square boxes). `tight`, when the drawn rect
+ * is known, paints only the image's own pixels, for a box shaped `w:h`
+ * (`aspect` = w / h).
  */
 export function spriteFor(
     kind: PackSheetKind,
     mxc: string,
-): { style: string; animated: boolean } | null {
+): {
+    style: string;
+    animated: boolean;
+    tight?: { style: string; aspect: number; w: number; h: number };
+} | null {
     try {
         const hit = cells.get(cellKey(kind, mxc));
         if (!hit) return null;
@@ -257,7 +268,20 @@ export function spriteFor(
         if (!sheet || sheet.meta.missing[hit.index]) return null;
         const style = cellStyle(sheet.url, hit.index, sheet.meta.rows);
         if (!style) return null;
-        return { style, animated: sheet.meta.animated[hit.index] === true };
+        const animated = sheet.meta.animated[hit.index] === true;
+        const rect = sheet.meta.rects[hit.index];
+        const tightCss = tightStyle(sheet.url, hit.index, {
+            cell: sheet.meta.cell,
+            rows: sheet.meta.rows,
+            rect,
+        });
+        if (!rect || !tightCss) return { style, animated };
+        const [, , w, h] = rect;
+        return {
+            style,
+            animated,
+            tight: { style: tightCss, aspect: w / h, w, h },
+        };
     } catch {
         return null;
     }
@@ -401,6 +425,9 @@ async function buildSheet(
 
     const animated: boolean[] = new Array<boolean>(count).fill(false);
     const missing: boolean[] = new Array<boolean>(count).fill(true);
+    const rects: (CellRect | null)[] = new Array<CellRect | null>(count).fill(
+        null,
+    );
 
     let next = 0;
     const worker = async (): Promise<void> => {
@@ -417,6 +444,7 @@ async function buildSheet(
                 );
                 if (res) {
                     animated[index] = res.animated;
+                    rects[index] = res.rect;
                     missing[index] = false;
                 }
             } catch {
@@ -443,6 +471,7 @@ async function buildSheet(
             mxcs: job.chunk.map((i) => i.mxc),
             animated,
             missing,
+            rects,
         },
         persist: missingCount * 2 <= count,
     };
@@ -455,7 +484,7 @@ async function drawCell(
     img: SheetImage,
     index: number,
     signal: AbortSignal,
-): Promise<{ animated: boolean } | null> {
+): Promise<{ animated: boolean; rect: CellRect } | null> {
     const url = mxcToHttp(img.mxc, fetchSize, fetchSize, "scale");
     if (!url) return null;
     const bytes = await fetchMediaBytes(url, MAX_IMAGE_BYTES, signal);
@@ -463,18 +492,17 @@ async function drawCell(
     // createImageBitmap decodes the first frame of an animation.
     const bitmap = await createImageBitmap(new Blob([bytes]));
     try {
-        if (!bitmap.width || !bitmap.height) return null;
-        // object-fit: contain, centred in the cell.
-        const scale = Math.min(cell / bitmap.width, cell / bitmap.height);
-        const w = bitmap.width * scale;
-        const h = bitmap.height * scale;
-        const x = (index % SHEET_COLS) * cell + (cell - w) / 2;
-        const y = Math.floor(index / SHEET_COLS) * cell + (cell - h) / 2;
-        ctx.drawImage(bitmap, x, y, w, h);
+        // object-fit: contain, centred in the cell, with a 1 px gutter.
+        const rect = fitInCell(cell, bitmap.width, bitmap.height);
+        if (!rect) return null;
+        const [dx, dy, w, h] = rect;
+        const col = index % SHEET_COLS;
+        const row = Math.floor(index / SHEET_COLS);
+        ctx.drawImage(bitmap, col * cell + dx, row * cell + dy, w, h);
+        return { animated: likelyAnimated(img, sniffed), rect };
     } finally {
         bitmap.close();
     }
-    return { animated: likelyAnimated(img, sniffed) };
 }
 
 function makeCanvas(width: number, height: number): SheetCanvas | null {

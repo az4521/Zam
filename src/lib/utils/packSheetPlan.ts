@@ -6,7 +6,8 @@
 // A sheet is identified by the ordered mxc list it holds. mxc media never
 // changes, so a sheet built once stays valid for as long as it is kept.
 
-export const SHEET_FORMAT_VERSION = 1;
+/** v2: each cell records the rect its image was drawn into (`rects`). */
+export const SHEET_FORMAT_VERSION = 2;
 /** Cells per row. Every sheet is this many columns wide. */
 export const SHEET_COLS = 8;
 /** Most cells in one sheet; a bigger pack is split into several sheets. */
@@ -103,6 +104,96 @@ export function likelyAnimated(img: SheetImage, sniffed: boolean): boolean {
     );
 }
 
+/** `[dx, dy, w, h]`: where an image was drawn, relative to its cell. */
+export type CellRect = [number, number, number, number];
+
+const isPosInt = (n: unknown): n is number =>
+    typeof n === "number" && Number.isInteger(n) && n > 0;
+
+/** Whether `rect` is a drawn rect that lies wholly inside a cell of `cell`
+ *  px, leaving at least one clear pixel on the top and left. */
+export function isCellRect(rect: unknown, cell: number): rect is CellRect {
+    if (!Array.isArray(rect) || rect.length !== 4) return false;
+    const [dx, dy, w, h] = rect;
+    return (
+        Number.isInteger(dx) &&
+        Number.isInteger(dy) &&
+        isPosInt(w) &&
+        isPosInt(h) &&
+        dx >= 1 &&
+        dy >= 1 &&
+        dx + w <= cell - 1 &&
+        dy + h <= cell - 1
+    );
+}
+
+/** Fit a `srcW` x `srcH` image into a `cell` px square, contain-style, keeping
+ *  at least 1 px clear on every side, with integer pixels (w, h >= 1). Null
+ *  for a source with no size. */
+export function fitInCell(
+    cell: number,
+    srcW: number,
+    srcH: number,
+): CellRect | null {
+    if (!isPosInt(cell) || cell < 3) return null;
+    if (!(srcW > 0) || !(srcH > 0)) return null;
+    if (!Number.isFinite(srcW) || !Number.isFinite(srcH)) return null;
+    const inner = cell - 2;
+    const scale = Math.min(inner / srcW, inner / srcH);
+    const w = Math.min(inner, Math.max(1, Math.round(srcW * scale)));
+    const h = Math.min(inner, Math.max(1, Math.round(srcH * scale)));
+    return [Math.floor((cell - w) / 2), Math.floor((cell - h) / 2), w, h];
+}
+
+/** The blob URL is ours and safe to put inside url("..."). */
+function isSafeBlobUrl(blobUrl: unknown): blobUrl is string {
+    if (typeof blobUrl !== "string" || !blobUrl.startsWith("blob:"))
+        return false;
+    // The URL goes inside url("..."): refuse anything that could end the
+    // string or the declaration. Real blob URLs contain none of these.
+    return !/["'()\\;<>\s]/.test(blobUrl);
+}
+
+/** CSS that paints exactly the drawn rect of cell `index` stretched over the
+ *  element box, so an element with `aspect-ratio: w / h` shows the image with
+ *  no transparent margin. Sizes and offsets are percentages of the element:
+ *  with sheet width W = cols*cell and drawn rect (x0, w), the background is
+ *  W/w * 100% wide and the x offset is x0 / (W - w) * 100% (y likewise with
+ *  rows*cell and h). "" for a bad blob URL, index or rect. */
+export function tightStyle(
+    blobUrl: string,
+    index: number,
+    layout: {
+        cell: number;
+        rows: number;
+        rect: CellRect | null | undefined;
+        cols?: number;
+    },
+): string {
+    const cols = layout.cols ?? SHEET_COLS;
+    const { cell, rows, rect } = layout;
+    if (!isSafeBlobUrl(blobUrl)) return "";
+    if (!isPosInt(cell) || !isPosInt(rows) || !isPosInt(cols)) return "";
+    if (!isCellRect(rect, cell)) return "";
+    if (!Number.isInteger(index) || index < 0 || index >= rows * cols)
+        return "";
+    const [dx, dy, w, h] = rect;
+    const sheetW = cols * cell;
+    const sheetH = rows * cell;
+    const x0 = (index % cols) * cell + dx;
+    const y0 = Math.floor(index / cols) * cell + dy;
+    const sizeX = (sheetW / w) * 100;
+    const sizeY = (sheetH / h) * 100;
+    const posX = sheetW - w > 0 ? (x0 / (sheetW - w)) * 100 : 0;
+    const posY = sheetH - h > 0 ? (y0 / (sheetH - h)) * 100 : 0;
+    return (
+        `background-image:url("${blobUrl}");` +
+        `background-size:${sizeX}% ${sizeY}%;` +
+        `background-position:${posX}% ${posY}%;` +
+        `background-repeat:no-repeat`
+    );
+}
+
 /** CSS that paints cell `index` of a sheet as a background, or "" when the
  *  blob URL is not one of ours or the index is outside the sheet. Every
  *  number is computed here, so the percent math matches emojiSprites.ts: 0%
@@ -113,10 +204,7 @@ export function cellStyle(
     rows: number,
     cols = SHEET_COLS,
 ): string {
-    if (typeof blobUrl !== "string" || !blobUrl.startsWith("blob:")) return "";
-    // The URL goes inside url("..."): refuse anything that could end the
-    // string or the declaration. Real blob URLs contain none of these.
-    if (/["'()\\;<>\s]/.test(blobUrl)) return "";
+    if (!isSafeBlobUrl(blobUrl)) return "";
     if (
         !Number.isInteger(index) ||
         index < 0 ||
@@ -212,10 +300,13 @@ export interface PackSheetMeta {
     mxcs: string[];
     animated: boolean[];
     missing: boolean[];
+    /** Per cell, aligned with `mxcs`: the drawn rect, or null when missing. */
+    rects: (CellRect | null)[];
 }
 
 /** A manifest, validated, or null. Lengths must agree and match the sheet
- *  shape the current format version would make for those images. */
+ *  shape the current format version would make for those images. A manifest
+ *  without valid rects (an older format) is null, so its sheet is rebuilt. */
 export function parseSheetMeta(json: unknown): PackSheetMeta | null {
     if (!json || typeof json !== "object") return null;
     const m = json as Record<string, unknown>;
@@ -223,20 +314,31 @@ export function parseSheetMeta(json: unknown): PackSheetMeta | null {
     if (!isPackSheetKind(m.kind)) return null;
     const cfg = PACK_SHEET_KINDS[m.kind];
     if (m.cell !== cfg.cell || m.cols !== SHEET_COLS) return null;
-    const { mxcs, animated, missing } = m;
+    const { mxcs, animated, missing, rects } = m;
     if (
         !Array.isArray(mxcs) ||
         !Array.isArray(animated) ||
-        !Array.isArray(missing)
+        !Array.isArray(missing) ||
+        !Array.isArray(rects)
     )
         return null;
     const n = mxcs.length;
     if (n < 1 || n > SHEET_MAX_CELLS) return null;
-    if (animated.length !== n || missing.length !== n) return null;
+    if (animated.length !== n || missing.length !== n || rects.length !== n)
+        return null;
     if (m.rows !== sheetRows(n)) return null;
     if (!mxcs.every((s) => typeof s === "string" && s !== "")) return null;
     if (!animated.every((b) => typeof b === "boolean")) return null;
     if (!missing.every((b) => typeof b === "boolean")) return null;
+    // A missing cell has no rect; every drawn cell has a valid one.
+    for (let i = 0; i < n; i++) {
+        const rect = rects[i];
+        if (missing[i]) {
+            if (rect !== null) return null;
+        } else if (!isCellRect(rect, cfg.cell)) {
+            return null;
+        }
+    }
     return {
         v: SHEET_FORMAT_VERSION,
         kind: m.kind,
@@ -246,6 +348,7 @@ export function parseSheetMeta(json: unknown): PackSheetMeta | null {
         mxcs: mxcs as string[],
         animated: animated as boolean[],
         missing: missing as boolean[],
+        rects: rects as (CellRect | null)[],
     };
 }
 

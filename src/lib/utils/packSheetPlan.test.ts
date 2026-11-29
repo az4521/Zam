@@ -7,6 +7,7 @@ import {
     SHEET_MAX_CELLS,
     cellStyle,
     chunkPack,
+    fitInCell,
     likelyAnimated,
     parsePackSheetIndex,
     parseSheetMeta,
@@ -14,6 +15,8 @@ import {
     sheetDimensions,
     sheetKey,
     sheetRows,
+    tightStyle,
+    type CellRect,
     type PackSheetMeta,
 } from "./packSheetPlan";
 
@@ -143,6 +146,152 @@ describe("cellStyle", () => {
     });
 });
 
+describe("fitInCell", () => {
+    it("fits a square into the cell with a 1 px gutter", () => {
+        expect(fitInCell(96, 100, 100)).toEqual([1, 1, 94, 94]);
+    });
+
+    it("centres a wide image and keeps its ratio to whole pixels", () => {
+        // 300x100 at 94 wide is 31.33 tall, drawn as 31, centred vertically.
+        expect(fitInCell(96, 300, 100)).toEqual([1, 32, 94, 31]);
+    });
+
+    it("centres a tall image", () => {
+        expect(fitInCell(96, 100, 300)).toEqual([32, 1, 31, 94]);
+    });
+
+    it("never draws less than 1 px or outside the gutter", () => {
+        const extreme = fitInCell(96, 10000, 1) as CellRect;
+        expect(extreme[3]).toBeGreaterThanOrEqual(1);
+        expect(extreme[2]).toBe(94);
+        const tiny = fitInCell(96, 1, 1) as CellRect;
+        expect(tiny).toEqual([1, 1, 94, 94]);
+    });
+
+    it("rejects an empty or non-finite source", () => {
+        expect(fitInCell(96, 0, 10)).toBeNull();
+        expect(fitInCell(96, 10, Number.NaN)).toBeNull();
+    });
+});
+
+/** Parse the numbers out of a tightStyle string. */
+function parseTight(style: string) {
+    const size = /background-size:([\d.e+-]+)% ([\d.e+-]+)%/.exec(style);
+    const pos = /background-position:([\d.e+-]+)% ([\d.e+-]+)%/.exec(style);
+    if (!size || !pos) throw new Error(`not a tight style: ${style}`);
+    return {
+        sx: Number(size[1]),
+        sy: Number(size[2]),
+        px: Number(pos[1]),
+        py: Number(pos[2]),
+    };
+}
+
+describe("tightStyle", () => {
+    const url = "blob:https://app.example/3f2a-1b";
+
+    /** The rect's edges, as fractions of the element, must be 0 and 1: the
+     *  element shows exactly the drawn pixels and nothing else. */
+    function expectExactRect(
+        style: string,
+        index: number,
+        cols: number,
+        rows: number,
+        cell: number,
+        rect: CellRect,
+    ) {
+        const { sx, sy, px, py } = parseTight(style);
+        const bw = sx / 100; // background width, in element widths
+        const bh = sy / 100;
+        const offX = (px / 100) * (1 - bw);
+        const offY = (py / 100) * (1 - bh);
+        const x0 = (index % cols) * cell + rect[0];
+        const y0 = Math.floor(index / cols) * cell + rect[1];
+        const sheetW = cols * cell;
+        const sheetH = rows * cell;
+        expect(offX + (x0 / sheetW) * bw).toBeCloseTo(0, 9);
+        expect(offX + ((x0 + rect[2]) / sheetW) * bw).toBeCloseTo(1, 9);
+        expect(offY + (y0 / sheetH) * bh).toBeCloseTo(0, 9);
+        expect(offY + ((y0 + rect[3]) / sheetH) * bh).toBeCloseTo(1, 9);
+    }
+
+    it("shows a square image's full drawn rect in one row", () => {
+        const rect = fitInCell(96, 100, 100) as CellRect;
+        const style = tightStyle(url, 0, { cell: 96, rows: 1, rect });
+        expect(style).toBe(
+            `background-image:url("${url}");background-size:${(768 / 94) * 100}% ${(96 / 94) * 100}%;background-position:${(1 / 674) * 100}% 50%;background-repeat:no-repeat`,
+        );
+        expectExactRect(style, 0, SHEET_COLS, 1, 96, rect);
+    });
+
+    it("shows a 3:1 wide image, cell 0", () => {
+        const rect = fitInCell(96, 300, 100) as CellRect;
+        const style = tightStyle(url, 0, { cell: 96, rows: 1, rect });
+        const { sx, sy } = parseTight(style);
+        expect(sx).toBeCloseTo((768 / 94) * 100, 9);
+        expect(sy).toBeCloseTo((96 / 31) * 100, 9);
+        expectExactRect(style, 0, SHEET_COLS, 1, 96, rect);
+    });
+
+    it("shows a tall 1:3 image", () => {
+        const rect = fitInCell(96, 100, 300) as CellRect;
+        expectExactRect(
+            tightStyle(url, 0, { cell: 96, rows: 1, rect }),
+            0,
+            SHEET_COLS,
+            1,
+            96,
+            rect,
+        );
+    });
+
+    it("holds for the last cell of a row", () => {
+        const rect = fitInCell(96, 300, 100) as CellRect;
+        expectExactRect(
+            tightStyle(url, 7, { cell: 96, rows: 1, rect }),
+            7,
+            SHEET_COLS,
+            1,
+            96,
+            rect,
+        );
+    });
+
+    it("holds for an index in the second row", () => {
+        const rect = fitInCell(96, 300, 100) as CellRect;
+        const style = tightStyle(url, 9, { cell: 96, rows: 2, rect });
+        expectExactRect(style, 9, SHEET_COLS, 2, 96, rect);
+        // Second row, second column: the y offset starts at the row.
+        const { py } = parseTight(style);
+        expect(py).toBeGreaterThan(50);
+    });
+
+    it("returns empty for a missing rect, a bad url or a bad index", () => {
+        const rect: CellRect = [1, 1, 94, 94];
+        expect(tightStyle(url, 0, { cell: 96, rows: 1, rect: null })).toBe("");
+        expect(tightStyle(url, 0, { cell: 96, rows: 1, rect: undefined })).toBe(
+            "",
+        );
+        expect(
+            tightStyle("https://x.example/a.png", 0, {
+                cell: 96,
+                rows: 1,
+                rect,
+            }),
+        ).toBe("");
+        expect(tightStyle('blob:x")bad', 0, { cell: 96, rows: 1, rect })).toBe(
+            "",
+        );
+        expect(tightStyle(url, 8, { cell: 96, rows: 1, rect })).toBe("");
+        expect(
+            tightStyle(url, 0, { cell: 96, rows: 1, rect: [0, 1, 94, 94] }),
+        ).toBe("");
+        expect(
+            tightStyle(url, 0, { cell: 96, rows: 1, rect: [1, 1, 96, 94] }),
+        ).toBe("");
+    });
+});
+
 describe("parsePackSheetIndex", () => {
     it("keeps good entries and drops junk", () => {
         const out = parsePackSheetIndex([
@@ -217,6 +366,7 @@ describe("parseSheetMeta", () => {
         mxcs: Array.from({ length: 9 }, (_, i) => `mxc://a/${i}`),
         animated: Array(9).fill(false),
         missing: Array(9).fill(false),
+        rects: Array.from({ length: 9 }, () => [1, 1, 94, 94] as CellRect),
     });
 
     it("accepts a well-formed manifest", () => {
@@ -224,10 +374,47 @@ describe("parseSheetMeta", () => {
         expect(meta).not.toBeNull();
         expect(meta?.rows).toBe(2);
         expect(meta?.mxcs).toHaveLength(9);
+        expect(meta?.rects[0]).toEqual([1, 1, 94, 94]);
     });
 
     it("rejects a different format version", () => {
-        expect(parseSheetMeta({ ...valid(), v: 2 })).toBeNull();
+        expect(parseSheetMeta({ ...valid(), v: 1 })).toBeNull();
+        expect(parseSheetMeta({ ...valid(), v: 3 })).toBeNull();
+    });
+
+    it("treats a manifest without rects as stale", () => {
+        const withoutRects: Partial<PackSheetMeta> = valid();
+        delete withoutRects.rects;
+        expect(parseSheetMeta(withoutRects)).toBeNull();
+        expect(parseSheetMeta({ ...valid(), rects: [] })).toBeNull();
+    });
+
+    it("needs a rect for each drawn cell and none for a missing one", () => {
+        const m = valid();
+        const rects = [...m.rects];
+        rects[3] = null; // drawn cell without a rect
+        expect(parseSheetMeta({ ...m, rects })).toBeNull();
+
+        const missing = [...m.missing];
+        missing[2] = true; // missing cell still carrying a rect
+        expect(parseSheetMeta({ ...m, missing })).toBeNull();
+
+        const ok = [...m.rects];
+        ok[2] = null;
+        const okMissing = [...m.missing];
+        okMissing[2] = true;
+        expect(
+            parseSheetMeta({ ...m, rects: ok, missing: okMissing }),
+        ).not.toBeNull();
+    });
+
+    it("rejects a rect that leaves the cell or its gutter", () => {
+        const m = valid();
+        const rects = [...m.rects];
+        rects[0] = [1, 1, 95, 94]; // 1 + 95 = 96 is not clear of the edge
+        expect(parseSheetMeta({ ...m, rects })).toBeNull();
+        rects[0] = [0, 1, 94, 94]; // no gutter on the left
+        expect(parseSheetMeta({ ...m, rects })).toBeNull();
     });
 
     it("rejects mismatched lengths", () => {

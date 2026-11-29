@@ -249,6 +249,43 @@ describe("emoticonSprite (pack sprite sheets)", () => {
         expect(out).not.toContain("style=");
     });
 
+    it("gives a wide emoji its real shape with aspect-ratio", () => {
+        const tightCss =
+            'background-image:url("blob:https://app/abc");background-size:817.0212765957447% 102.12765957446808%;background-position:0.14836795252225518% 0%;background-repeat:no-repeat';
+        const wide = () => ({
+            style,
+            animated: false,
+            tight: { style: tightCss, w: 94, h: 31 },
+        });
+        const out = sanitizeMatrixHtml(
+            '<img data-mx-emoticon src="mxc://hs/abc" alt=":w:">',
+            { resolveMxc, emoticonSprite: wide },
+        );
+        expect(out).toContain('src="data:image/gif;base64,');
+        expect(styleOf(out)).toBe(`${tightCss};aspect-ratio:94 / 31`);
+    });
+
+    it("falls back to the whole-cell style when the tight style is unsafe", () => {
+        const out = sanitizeMatrixHtml(
+            '<img data-mx-emoticon src="mxc://hs/abc">',
+            {
+                resolveMxc,
+                emoticonSprite: () => ({
+                    style,
+                    animated: false,
+                    tight: {
+                        style: 'background-image:url("https://evil.example/x.png");',
+                        w: 3,
+                        h: 1,
+                    },
+                }),
+            },
+        );
+        expect(styleOf(out)).toBe(style);
+        expect(out).not.toContain("aspect-ratio");
+        expect(out).not.toContain("evil.example");
+    });
+
     it("ignores a sprite style that is not a blob: background", () => {
         const out = sanitizeMatrixHtml(
             '<img data-mx-emoticon src="mxc://hs/abc">',
