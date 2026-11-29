@@ -4,6 +4,18 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.21
+
+⚡ **Improved**
+
+- **Syncing stays fast in rooms full of images.** New messages are fetched ahead of everything else, and images download a few at a time at lower priority, so a busy room can no longer hold up sync on a slow phone connection.
+- **Images that scroll far out of view stop downloading**, so the ones you are looking at load first. Link previews that scroll away are cancelled too.
+- **Image and video boxes keep their size after a restart**, so the timeline no longer jumps while cached messages load.
+
+🐛 **Fixed**
+
+- **Custom emoji are no longer cropped or squashed.** Wide emoji in messages keep their shape, and emoji that are not square are no longer zoomed in.
+
 ## v1.67.20
 
 ⚡ **Improved**
