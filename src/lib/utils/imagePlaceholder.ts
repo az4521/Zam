@@ -9,8 +9,15 @@
  * stand-in through.
  */
 
-/** Only URLs we produced ourselves: homeserver media or a decrypted blob. */
+import { isMediaPreviewUrl } from "./mediaPreviewFormat";
+
+/**
+ * Only URLs we produced ourselves: homeserver media, a decrypted blob, or a
+ * kept preview's BMP data URI (utils/mediaPreviewFormat; base64, so
+ * nothing to escape).
+ */
 function cssUrl(url: string): string | null {
+    if (isMediaPreviewUrl(url)) return `url("${url}")`;
     let scheme: string;
     try {
         scheme = new URL(url).protocol;

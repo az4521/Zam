@@ -9,9 +9,15 @@
 // that are stable across homeservers and query strings are persisted: mxc URIs,
 // and Matrix media download/thumbnail URLs reduced to their mxc URI. Anything
 // else is kept for this session only.
+//
+// An image can also carry a tiny preview (a few hundred bytes of pixels taken
+// once it has loaded, see utils/mediaPreview), kept and persisted with its
+// size. After a restart an encrypted image's placeholder shows it blurred
+// while the real file downloads and decrypts.
 
 import { createSubscriber } from "svelte/reactivity";
 import { safeDimension } from "./mediaDimensions";
+import { isMediaPreview } from "./mediaPreviewFormat";
 
 /** Cap on remembered sizes, both in memory and in the persisted record. */
 export const LEARNED_SIZES_MAX = 5000;
@@ -19,12 +25,21 @@ export const LEARNED_SIZES_MAX = 5000;
 /** Longest key accepted at all. Keys come from event content and previews. */
 const MAX_KEY_LENGTH = 2048;
 
-/** One persisted entry: `[key, width, height]`, keys already normalised. */
-export type LearnedSizeEntry = [key: string, width: number, height: number];
+/** Cap on remembered previews; only the newest keys keep theirs. */
+export const LEARNED_PREVIEWS_MAX = 1500;
+
+/**
+ * One persisted entry: `[key, width, height]`, or with a preview data URI as
+ * a fourth element. Keys are already normalised.
+ */
+export type LearnedSizeEntry =
+    | [key: string, width: number, height: number]
+    | [key: string, width: number, height: number, preview: string];
 
 interface Slot {
     width: number;
     height: number;
+    preview?: string;
     /** Whether this key is stable enough to persist (see normaliseKey). */
     durable: boolean;
 }
@@ -120,6 +135,7 @@ export function learnMediaSize(
         sizes.set(n.key, prev);
         return;
     }
+    // A preview of a different size is of a different picture.
     sizes.set(n.key, { width: w, height: h, durable: n.durable });
     trimToCap();
     notifySizesChanged();
@@ -134,6 +150,47 @@ export function learnedMediaSize(
     if (!n) return undefined;
     const slot = sizes.get(n.key);
     return slot ? { width: slot.width, height: slot.height } : undefined;
+}
+
+/**
+ * Remember `preview` (see utils/mediaPreviewFormat) for `key`. `width`/`height` (the
+ * size it was made from) are only used when no size is known for the key yet.
+ * A no-op for an unusable key, size or preview.
+ */
+export function learnMediaPreview(
+    key: string | null | undefined,
+    width: number,
+    height: number,
+    preview: string,
+): void {
+    const n = normaliseKey(key);
+    const w = safeDimension(width);
+    const h = safeDimension(height);
+    if (!n || w === null || h === null || !isMediaPreview(preview)) return;
+    const prev = sizes.get(n.key);
+    if (prev?.preview === preview) return;
+    sizes.delete(n.key);
+    // The preview may be made from a smaller copy than the original (a kept
+    // tile), so a size already learned for the key stands.
+    sizes.set(
+        n.key,
+        prev
+            ? { ...prev, preview }
+            : { width: w, height: h, durable: n.durable, preview },
+    );
+    trimToCap();
+    notifySizesChanged();
+    if (n.durable) markDirty();
+}
+
+/** The remembered preview data URI of `key`, if any. */
+export function learnedMediaPreview(
+    key: string | null | undefined,
+): string | undefined {
+    subscribeToSizes();
+    const n = normaliseKey(key);
+    if (!n) return undefined;
+    return sizes.get(n.key)?.preview;
 }
 
 /** An `onload` for an `<img>`: remember its natural size under `key`. */
@@ -154,15 +211,18 @@ export function sanitizeMediaSizeEntries(raw: unknown): LearnedSizeEntry[] {
     if (!Array.isArray(raw)) return [];
     const out: LearnedSizeEntry[] = [];
     for (const item of raw) {
-        if (!Array.isArray(item) || item.length !== 3) continue;
-        const [key, width, height] = item as unknown[];
+        if (!Array.isArray(item) || (item.length !== 3 && item.length !== 4))
+            continue;
+        const [key, width, height, preview] = item as unknown[];
         if (typeof key !== "string") continue;
         const n = normaliseKey(key);
         if (!n || !n.durable || n.key !== key) continue;
         const w = safeDimension(width);
         const h = safeDimension(height);
         if (w === null || h === null) continue;
-        out.push([key, w, h]);
+        if (item.length === 3) out.push([key, w, h]);
+        else if (isMediaPreview(preview))
+            out.push([key, w, h, preview as string]);
     }
     return out.slice(-LEARNED_SIZES_MAX);
 }
@@ -172,6 +232,16 @@ export function learnedMediaSizeSnapshot(): LearnedSizeEntry[] {
     const out: LearnedSizeEntry[] = [];
     for (const [key, slot] of sizes) {
         if (slot.durable) out.push([key, slot.width, slot.height]);
+    }
+    // Previews ride on the newest entries only, so the record stays small.
+    let previews = 0;
+    for (let i = out.length - 1; i >= 0; i--) {
+        if (previews >= LEARNED_PREVIEWS_MAX) break;
+        const entry = out[i]!;
+        const preview = sizes.get(entry[0])?.preview;
+        if (!preview) continue;
+        out[i] = [entry[0], entry[1], entry[2], preview];
+        previews++;
     }
     return out;
 }
@@ -185,8 +255,26 @@ export function learnedMediaSizeSnapshot(): LearnedSizeEntry[] {
 export function hydrateLearnedMediaSizes(raw: unknown): void {
     const loaded = sanitizeMediaSizeEntries(raw);
     const fresh = new Map<string, Slot>();
-    for (const [key, width, height] of loaded) {
-        if (!sizes.has(key)) fresh.set(key, { width, height, durable: true });
+    for (const [key, width, height, preview] of loaded) {
+        const live = sizes.get(key);
+        if (live) {
+            // Learned again this session before the record loaded: keep the
+            // stored preview if it is of the same picture.
+            if (
+                !live.preview &&
+                preview &&
+                live.width === width &&
+                live.height === height
+            )
+                live.preview = preview;
+            continue;
+        }
+        fresh.set(
+            key,
+            preview
+                ? { width, height, durable: true, preview }
+                : { width, height, durable: true },
+        );
     }
     const existing = [...sizes];
     sizes.clear();

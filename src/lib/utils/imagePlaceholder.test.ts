@@ -31,4 +31,12 @@ describe("placeholderStyle", () => {
         const style = placeholderStyle(['blob:https://app/a"b\\c']);
         expect(style).toContain('url("blob:https://app/a\\"b\\\\c")');
     });
+
+    it("accepts a kept preview data URI, but no other data URI", () => {
+        const preview = "data:image/bmp;base64,Qk0=";
+        expect(placeholderStyle([preview])).toContain(`url("${preview}")`);
+        expect(
+            placeholderStyle(['data:image/bmp;base64,AA");color:red;x("']),
+        ).toBe("");
+    });
 });

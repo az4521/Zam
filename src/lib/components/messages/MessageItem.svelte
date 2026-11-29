@@ -176,8 +176,11 @@
     import { isSvg } from "$lib/utils/attachmentMime";
     import {
         learnImageSize,
+        learnedMediaPreview,
         learnedMediaSize,
     } from "$lib/utils/learnedMediaSize";
+    import { rememberImagePreview } from "$lib/utils/mediaPreview";
+    import { mediaPreviewUrl } from "$lib/utils/mediaPreviewFormat";
     import { videoPoster } from "$lib/utils/roomMedia";
     import { placeholderStyle } from "$lib/utils/imagePlaceholder";
     import { createMediaRetry } from "$lib/stores/mediaAuth.svelte";
@@ -1733,6 +1736,18 @@
             null,
     );
     const learnedSize = $derived(learnedMediaSize(mediaSizeKey));
+    // A few-hundred-byte preview of the image kept from an earlier load
+    // (utils/mediaPreview), shown blurred until the image itself is ready.
+    const cachedPreview = $derived(
+        msgtype === "m.image" && !isSvgImage
+            ? (mediaPreviewUrl(learnedMediaPreview(mediaSizeKey)) ?? undefined)
+            : undefined,
+    );
+    /** onload for an image tile: keep a preview of it for next time. */
+    function keepImagePreview(e: Event): void {
+        if (isSvgImage) return;
+        rememberImagePreview(mediaSizeKey, e.currentTarget as HTMLImageElement);
+    }
     const imgInfoW = $derived(
         (content?.info as any)?.w ??
             (content?.info as any)?.thumbnail_info?.w ??
@@ -2071,7 +2086,9 @@
         imageTileLoaded = false;
     });
     const imageTilePlaceholder = $derived(
-        imageTileLoaded ? undefined : placeholderStyle([senderThumbUrl]),
+        imageTileLoaded
+            ? undefined
+            : placeholderStyle([senderThumbUrl, cachedPreview]),
     );
     // Lightbox stand-ins, best first. Unencrypted: the server's thumbnail (most
     // likely cached from the tile) over the sender's. Encrypted: the tile's
@@ -3422,6 +3439,14 @@
                                         ? `width: ${imageBox.width}px; aspect-ratio: ${imageBox.width} / ${imageBox.height};`
                                         : undefined}
                                 >
+                                    {#if imageBox && cachedPreview}
+                                        <img
+                                            src={cachedPreview}
+                                            alt=""
+                                            aria-hidden="true"
+                                            class="absolute inset-0 w-full h-full object-cover scale-110 blur-lg pointer-events-none"
+                                        />
+                                    {/if}
                                     {#if senderThumbUrl}
                                         <button
                                             type="button"
@@ -3522,8 +3547,10 @@
                                                 data-own-retry
                                                 onerror={mediaImgRetry.onError}
                                                 style={imageTilePlaceholder}
-                                                onload={() =>
-                                                    (imageTileLoaded = true)}
+                                                onload={(e) => {
+                                                    imageTileLoaded = true;
+                                                    keepImagePreview(e);
+                                                }}
                                             />
                                         {:else}
                                             <img
@@ -3542,6 +3569,7 @@
                                                 style={imageTilePlaceholder}
                                                 onload={(e) => {
                                                     imageTileLoaded = true;
+                                                    keepImagePreview(e);
                                                     // A vector's size is its declared hint, not
                                                     // its rendered size, so it is never learned.
                                                     if (!isSvgImage)

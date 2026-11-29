@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync } from "svelte";
 import {
+    LEARNED_PREVIEWS_MAX,
     LEARNED_SIZES_MAX,
     bindLearnedMediaSizes,
     flushLearnedMediaSizes,
     hydrateLearnedMediaSizes,
+    learnMediaPreview,
     learnMediaSize,
+    learnedMediaPreview,
     learnedMediaSize,
     learnedMediaSizeSnapshot,
     sanitizeMediaSizeEntries,
@@ -324,6 +327,95 @@ describe("reactivity", () => {
         void unbindLearnedMediaSizes();
         flushSync();
         expect(reads.at(-1)).toBeUndefined();
+        stop();
+    });
+});
+
+describe("previews", () => {
+    const PREVIEW = "1x1:AAAA";
+    const OTHER = "1x1:////";
+
+    it("keeps a preview with its key", () => {
+        learnMediaPreview(MXC, 640, 480, PREVIEW);
+        expect(learnedMediaPreview(MXC)).toBe(PREVIEW);
+        expect(learnedMediaSize(MXC)).toEqual({ width: 640, height: 480 });
+    });
+
+    it("refuses anything but a well-formed preview", () => {
+        for (const bad of [
+            "data:text/html;base64,PGI+",
+            "data:image/svg+xml;base64,PHN2Zz4=",
+            'data:image/webp;base64,AA");color:red',
+            "https://evil.example/a.webp",
+            `data:image/webp;base64,${"A".repeat(2000)}`,
+        ]) {
+            learnMediaPreview(MXC, 10, 10, bad);
+            expect(learnedMediaPreview(MXC)).toBeUndefined();
+        }
+    });
+
+    it("leaves a size already learned for the key alone", () => {
+        learnMediaSize(MXC, 1920, 1080);
+        learnMediaPreview(MXC, 480, 270, PREVIEW);
+        expect(learnedMediaSize(MXC)).toEqual({ width: 1920, height: 1080 });
+        expect(learnedMediaPreview(MXC)).toBe(PREVIEW);
+    });
+
+    it("drops the preview when the key's size changes", () => {
+        learnMediaPreview(MXC, 640, 480, PREVIEW);
+        learnMediaSize(MXC, 640, 480);
+        expect(learnedMediaPreview(MXC)).toBe(PREVIEW);
+        learnMediaSize(MXC, 100, 100);
+        expect(learnedMediaPreview(MXC)).toBeUndefined();
+    });
+
+    it("persists and restores previews", () => {
+        learnMediaPreview(MXC, 640, 480, PREVIEW);
+        const snapshot = learnedMediaSizeSnapshot();
+        expect(snapshot).toEqual([[MXC, 640, 480, PREVIEW]]);
+        void unbindLearnedMediaSizes();
+        hydrateLearnedMediaSizes(sanitizeMediaSizeEntries(snapshot));
+        expect(learnedMediaPreview(MXC)).toBe(PREVIEW);
+    });
+
+    it("drops a stored entry with a hostile preview", () => {
+        expect(
+            sanitizeMediaSizeEntries([[MXC, 640, 480, "javascript:alert(1)"]]),
+        ).toEqual([]);
+    });
+
+    it("adds a stored preview to a size learned again before hydration", () => {
+        learnMediaSize(MXC, 640, 480);
+        hydrateLearnedMediaSizes([[MXC, 640, 480, PREVIEW]]);
+        expect(learnedMediaPreview(MXC)).toBe(PREVIEW);
+        learnMediaSize("mxc://example.org/two", 10, 10);
+        hydrateLearnedMediaSizes([["mxc://example.org/two", 20, 20, OTHER]]);
+        expect(learnedMediaPreview("mxc://example.org/two")).toBeUndefined();
+    });
+
+    it("persists previews for the newest keys only", () => {
+        for (let i = 0; i < LEARNED_PREVIEWS_MAX + 5; i++)
+            learnMediaPreview(`mxc://example.org/m${i}`, 10, 10, PREVIEW);
+        const snapshot = learnedMediaSizeSnapshot();
+        expect(snapshot).toHaveLength(LEARNED_PREVIEWS_MAX + 5);
+        expect(snapshot.filter((e) => e.length === 4)).toHaveLength(
+            LEARNED_PREVIEWS_MAX,
+        );
+        expect(snapshot[0]).toHaveLength(3);
+        expect(snapshot.at(-1)).toHaveLength(4);
+    });
+
+    it("re-runs a reader when a preview is learned", () => {
+        const reads: (string | undefined)[] = [];
+        const stop = $effect.root(() => {
+            $effect(() => {
+                reads.push(learnedMediaPreview(MXC));
+            });
+        });
+        flushSync();
+        learnMediaPreview(MXC, 10, 10, PREVIEW);
+        flushSync();
+        expect(reads).toEqual([undefined, PREVIEW]);
         stop();
     });
 });
