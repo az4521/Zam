@@ -10,6 +10,7 @@
 // and Matrix media download/thumbnail URLs reduced to their mxc URI. Anything
 // else is kept for this session only.
 
+import { createSubscriber } from "svelte/reactivity";
 import { safeDimension } from "./mediaDimensions";
 
 /** Cap on remembered sizes, both in memory and in the persisted record. */
@@ -30,6 +31,21 @@ interface Slot {
 
 // Map iteration order is the recency order: the first key is the oldest.
 const sizes = new Map<string, Slot>();
+
+// Readers inside $derived/$effect subscribe here, so a size learned, hydrated
+// or cleared later re-runs them. Subscribers are only tracked while an effect
+// reads them; an unchanged re-learn does not notify (see learnMediaSize).
+const listeners = new Set<() => void>();
+const subscribeToSizes = createSubscriber((update) => {
+    listeners.add(update);
+    return () => {
+        listeners.delete(update);
+    };
+});
+
+function notifySizesChanged(): void {
+    for (const update of [...listeners]) update();
+}
 
 // Matrix server names: hostname, optional port, or a bracketed IPv6 literal.
 const SERVER_NAME = "[A-Za-z0-9.\\-:\\[\\]]+";
@@ -106,12 +122,14 @@ export function learnMediaSize(
     }
     sizes.set(n.key, { width: w, height: h, durable: n.durable });
     trimToCap();
+    notifySizesChanged();
     if (n.durable) markDirty();
 }
 
 export function learnedMediaSize(
     key: string | null | undefined,
 ): { width: number; height: number } | undefined {
+    subscribeToSizes();
     const n = normaliseKey(key);
     if (!n) return undefined;
     const slot = sizes.get(n.key);
@@ -175,6 +193,7 @@ export function hydrateLearnedMediaSizes(raw: unknown): void {
     for (const [key, slot] of fresh) sizes.set(key, slot);
     for (const [key, slot] of existing) sizes.set(key, slot);
     trimToCap();
+    notifySizesChanged();
     ready = true;
     scheduleSave();
 }
@@ -265,5 +284,6 @@ export function unbindLearnedMediaSizes(): Promise<void> {
     ready = false;
     dirty = false;
     sizes.clear();
+    notifySizesChanged();
     return done;
 }

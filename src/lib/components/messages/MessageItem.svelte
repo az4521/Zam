@@ -3411,8 +3411,16 @@
                      it) but only shown once a first partial frame is drawn.
                      With a sender thumbnail, that sits underneath at the
                      reserved size and the canvas paints over it. -->
+                                <!-- With a known box (imageBox) the placeholder takes the
+                     final image's exact outer size, so the swap does not
+                     move the timeline. Without one it is the small pill. -->
                                 <div
-                                    class="relative inline-block mt-1 max-w-full"
+                                    class="relative inline-block mt-1 max-w-full {imageBox
+                                        ? 'overflow-hidden rounded-lg bg-zam-backgroundSecondary'
+                                        : ''}"
+                                    style={imageBox
+                                        ? `width: ${imageBox.width}px; aspect-ratio: ${imageBox.width} / ${imageBox.height};`
+                                        : undefined}
                                 >
                                     {#if senderThumbUrl}
                                         <button
@@ -3439,14 +3447,18 @@
                                             onFrame: () =>
                                                 (imagePreviewing = true),
                                         }}
-                                        class={senderThumbUrl
-                                            ? "absolute inset-0 w-full h-full rounded-lg pointer-events-none"
-                                            : "block max-w-lg max-h-96 w-auto h-auto rounded-lg"}
+                                        class={imageBox
+                                            ? "absolute inset-0 w-full h-full object-contain rounded-lg pointer-events-none"
+                                            : senderThumbUrl
+                                              ? "absolute inset-0 w-full h-full rounded-lg pointer-events-none"
+                                              : "block max-w-lg max-h-96 w-auto h-auto rounded-lg"}
                                         class:hidden={!imagePreviewing}
                                     ></canvas>
-                                    {#if imagePreviewing || senderThumbUrl}
+                                    {#if imageBox || imagePreviewing || senderThumbUrl}
                                         <div
-                                            class="absolute inset-x-2 bottom-2 pointer-events-none"
+                                            class={imageBox
+                                                ? "absolute inset-0 flex items-center justify-center p-2 pointer-events-none"
+                                                : "absolute inset-x-2 bottom-2 pointer-events-none"}
                                         >
                                             <MediaProgress
                                                 label={t(
@@ -3457,7 +3469,7 @@
                                         </div>
                                     {/if}
                                 </div>
-                                {#if !imagePreviewing && !senderThumbUrl}
+                                {#if !imageBox && !imagePreviewing && !senderThumbUrl}
                                     <MediaProgress
                                         label={t("messageItem.decryptingImage")}
                                         progress={imageProgress}

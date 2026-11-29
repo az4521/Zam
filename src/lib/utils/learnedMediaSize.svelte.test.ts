@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { flushSync } from "svelte";
 import {
     LEARNED_SIZES_MAX,
     bindLearnedMediaSizes,
@@ -263,5 +264,66 @@ describe("persistence", () => {
         learnMediaSize(MXC, 7, 9);
         bindLearnedMediaSizes(makeSink());
         expect(learnedMediaSize(MXC)).toEqual({ width: 7, height: 9 });
+    });
+});
+
+describe("reactivity", () => {
+    /** Runs a $effect that reads a learned size; returns the reads so far. */
+    function watch(key: string) {
+        const reads: ({ width: number; height: number } | undefined)[] = [];
+        const stop = $effect.root(() => {
+            $effect(() => {
+                reads.push(learnedMediaSize(key));
+            });
+        });
+        flushSync();
+        return { reads, stop };
+    }
+
+    it("re-runs a reader when a size is learned", () => {
+        const { reads, stop } = watch(MXC);
+        expect(reads).toEqual([undefined]);
+        learnMediaSize(MXC, 10, 20);
+        flushSync();
+        expect(reads).toEqual([undefined, { width: 10, height: 20 }]);
+        stop();
+    });
+
+    it("re-runs a reader when a learned size changes", () => {
+        learnMediaSize(MXC, 10, 20);
+        const { reads, stop } = watch(MXC);
+        learnMediaSize(MXC, 30, 40);
+        flushSync();
+        expect(reads).toEqual([
+            { width: 10, height: 20 },
+            { width: 30, height: 40 },
+        ]);
+        stop();
+    });
+
+    it("does not re-run a reader for an unchanged re-learn", () => {
+        learnMediaSize(MXC, 10, 20);
+        const { reads, stop } = watch(MXC);
+        learnMediaSize(MXC, 10, 20);
+        flushSync();
+        expect(reads).toHaveLength(1);
+        stop();
+    });
+
+    it("re-runs a reader after hydration", () => {
+        const { reads, stop } = watch(MXC);
+        hydrateLearnedMediaSizes([[MXC, 320, 240]]);
+        flushSync();
+        expect(reads.at(-1)).toEqual({ width: 320, height: 240 });
+        stop();
+    });
+
+    it("re-runs a reader when the sizes are cleared", () => {
+        learnMediaSize(MXC, 10, 20);
+        const { reads, stop } = watch(MXC);
+        void unbindLearnedMediaSizes();
+        flushSync();
+        expect(reads.at(-1)).toBeUndefined();
+        stop();
     });
 });
