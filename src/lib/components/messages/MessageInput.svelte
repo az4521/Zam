@@ -99,6 +99,8 @@
     import EmojiPicker from "$lib/components/ui/EmojiPicker.svelte";
     import { recordRecentEmoji } from "$lib/stores/recentEmoji.svelte";
     import EmojiSuggestions from "$lib/components/messages/EmojiSuggestions.svelte";
+    import { SUGGESTION_LIST_CLASS } from "$lib/components/messages/suggestionList";
+    import { keepSelectedVisible } from "$lib/utils/keepSelectedVisible";
     import {
         caretOffset,
         editorText,
@@ -227,7 +229,6 @@
     import { matrixErrorMessage } from "$lib/utils/knock";
     import { isInviteBlockedError } from "$lib/utils/inviteBlocking";
     import { scrollBehavior } from "$lib/utils/motionPreference";
-    import { suppressNextClick } from "$lib/utils/suppressNextClick";
     import {
         Loader2,
         Pencil,
@@ -3070,18 +3071,13 @@
     <!-- Mention autocomplete picker -->
     {#if mentionQuery !== null && mentionCandidates.length > 0}
         <div
-            class="mb-1 bg-zam-backgroundSecondary border border-zam-divider rounded-lg overflow-hidden shadow-lg"
+            class="mb-1 {SUGGESTION_LIST_CLASS}"
+            use:keepSelectedVisible={mentionSelectedIdx}
         >
             {#each mentionCandidates as member, i}
                 <button
-                    onpointerdown={(e) => {
-                        e.preventDefault();
-                        // Committing unmounts the picker before pointerup, so
-                        // swallow the trailing click or it opens whatever link
-                        // is now under the cursor behind the picker.
-                        suppressNextClick();
-                        commitMention(member);
-                    }}
+                    onmousedown={(e) => e.preventDefault()}
+                    onclick={() => commitMention(member)}
                     class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start transition-colors"
                     class:bg-zam-messageHover={i === mentionSelectedIdx}
                     onpointerenter={() => (mentionSelectedIdx = i)}
@@ -3108,17 +3104,13 @@
     <!-- Slash-command autocomplete picker -->
     {#if slashQuery !== null && slashCandidates.length > 0}
         <div
-            class="mb-1 bg-zam-backgroundSecondary border border-zam-divider rounded-lg overflow-hidden shadow-lg"
+            class="mb-1 {SUGGESTION_LIST_CLASS}"
+            use:keepSelectedVisible={slashSelectedIdx}
         >
             {#each slashCandidates as command, i}
                 <button
-                    onpointerdown={(e) => {
-                        e.preventDefault();
-                        // See the mention picker: swallow the trailing click so
-                        // it can't open a link behind the unmounted picker.
-                        suppressNextClick();
-                        commitSlashCommand(command);
-                    }}
+                    onmousedown={(e) => e.preventDefault()}
+                    onclick={() => commitSlashCommand(command)}
                     onpointerenter={() => (slashSelectedIdx = i)}
                     class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start transition-colors"
                     class:bg-zam-messageHover={i === slashSelectedIdx}

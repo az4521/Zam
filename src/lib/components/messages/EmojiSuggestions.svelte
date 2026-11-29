@@ -5,7 +5,8 @@
     import { USER_EMOJI_SOURCE, mxcToHttp } from "$lib/matrix/client";
     import { spriteFor } from "$lib/matrix/packSheets";
     import { packSheetsState } from "$lib/stores/packSheets.svelte";
-    import { suppressNextClick } from "$lib/utils/suppressNextClick";
+    import { SUGGESTION_LIST_CLASS } from "./suggestionList";
+    import { keepSelectedVisible } from "$lib/utils/keepSelectedVisible";
     import { EMOJI_THUMB_SIZE } from "$lib/utils/pickerThumbCache";
     import type { EmojiCandidate } from "$lib/utils/emojiAutocomplete";
 
@@ -30,17 +31,13 @@
 </script>
 
 <div
-    class="bg-zam-backgroundSecondary border border-zam-divider rounded-lg overflow-hidden shadow-lg {className}"
+    class="{SUGGESTION_LIST_CLASS} {className}"
+    use:keepSelectedVisible={selectedIdx}
 >
     {#each candidates as candidate, i}
         <button
-            onpointerdown={(e) => {
-                e.preventDefault();
-                // Swallow the trailing click so it can't open a link behind
-                // the unmounted list.
-                suppressNextClick();
-                onPick(candidate);
-            }}
+            onmousedown={(e) => e.preventDefault()}
+            onclick={() => onPick(candidate)}
             onpointerenter={() => (selectedIdx = i)}
             class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start transition-colors"
             class:bg-zam-messageHover={i === selectedIdx}
