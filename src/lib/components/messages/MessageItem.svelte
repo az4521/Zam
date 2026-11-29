@@ -99,6 +99,7 @@
     import SwfEmbed from "$lib/components/ui/SwfEmbed.svelte";
     import {
         getMemberName,
+        getKnownUserDisplayName,
         getMemberAvatar,
         mxcToHttp,
         fetchAttachmentBlob,
@@ -147,6 +148,7 @@
         mergeViaServers,
         linkifyPlainText,
         highlightRoomMention,
+        renderUserMentionNames,
         extractEventPermalinks,
         type MatrixLinkTarget,
     } from "$lib/utils/matrixLinks";
@@ -2594,8 +2596,26 @@
         // http(s) URLs as well as bare mentions — a pasted matrix.to link needs
         // to become an anchor for the matrixLinks action to open it in-app.
         return renderMessageTimestamps(
-            highlightRoomMention(linkifyPlainText(escaped)),
+            highlightRoomMention(withMentionNames(linkifyPlainText(escaped))),
         ).replace(/\n/g, "<br>");
+    }
+
+    // A user mention shows the user's current name, whatever text the
+    // sender's client (or a bridge) put in the link. Looked up in this room,
+    // then the forwarded message's own room, then any room the user is in.
+    function mentionName(userId: string): string | null {
+        if (room.getMember(userId)) return getMemberName(room, userId);
+        const source = forward?.roomId ? getRoom(forward.roomId) : null;
+        if (source?.getMember(userId)) return getMemberName(source, userId);
+        if (settingsState.showMatrixIds) return null;
+        return getKnownUserDisplayName(userId);
+    }
+
+    function withMentionNames(html: string): string {
+        if (!html.includes("matrix.to")) return html;
+        // Re-render when a mentioned member loads or renames.
+        void roomsState.roomsTick;
+        return renderUserMentionNames(html, mentionName);
     }
 
     function sanitize(html: string): string {
@@ -2619,13 +2639,15 @@
         return renderMessageTimestamps(
             renderInlineTimestampsHtml(
                 highlightRoomMention(
-                    sanitizeCache.get(key, () =>
-                        sanitizeMatrixHtml(html, {
-                            resolveMxc: mxcToHttp,
-                            emoticonSprite: hasEmoticons
-                                ? (mxc) => spriteFor("emoji", mxc)
-                                : undefined,
-                        }),
+                    withMentionNames(
+                        sanitizeCache.get(key, () =>
+                            sanitizeMatrixHtml(html, {
+                                resolveMxc: mxcToHttp,
+                                emoticonSprite: hasEmoticons
+                                    ? (mxc) => spriteFor("emoji", mxc)
+                                    : undefined,
+                            }),
+                        ),
                     ),
                 ),
                 getLocale(),

@@ -9,6 +9,7 @@ import {
     matrixLinkTitle,
     asciiServerName,
     extractEventPermalinks,
+    renderUserMentionNames,
 } from "./matrixLinks";
 
 describe("parseMatrixLink — matrix.to URLs", () => {
@@ -694,5 +695,64 @@ describe("extractEventPermalinks", () => {
             .map((i) => `https://matrix.to/#/!abc:example.org/$ev${i}`)
             .join(" ");
         expect(extractEventPermalinks(many)).toHaveLength(3);
+    });
+});
+
+describe("renderUserMentionNames", () => {
+    const names: Record<string, string> = {
+        "@_ooye_mystravil:matrix.hs": "Mystravil",
+        "@alice:hs": "Alice <3 & co",
+    };
+    const resolve = (id: string) => names[id] ?? null;
+
+    it("replaces a raw user id with the current name", () => {
+        expect(
+            renderUserMentionNames(
+                '<a href="https://matrix.to/#/@_ooye_mystravil:matrix.hs">@_ooye_mystravil:matrix.hs</a>',
+                resolve,
+            ),
+        ).toBe(
+            '<a href="https://matrix.to/#/@_ooye_mystravil:matrix.hs">@Mystravil</a>',
+        );
+    });
+
+    it("updates a stale nickname and escapes the new one", () => {
+        expect(
+            renderUserMentionNames(
+                'hi <a href="https://matrix.to/#/%40alice%3Ahs" target="_blank">@OldAlice</a>!',
+                resolve,
+            ),
+        ).toBe(
+            'hi <a href="https://matrix.to/#/%40alice%3Ahs" target="_blank">@Alice &lt;3 &amp; co</a>!',
+        );
+    });
+
+    it("rewrites the linkified plain-text form", () => {
+        expect(
+            renderUserMentionNames(
+                linkifyPlainText("ping @_ooye_mystravil:matrix.hs"),
+                resolve,
+            ),
+        ).toBe(
+            'ping <a href="https://matrix.to/#/%40_ooye_mystravil%3Amatrix.hs">@Mystravil</a>',
+        );
+    });
+
+    it("keeps custom link wording, unknown users and non-user links", () => {
+        const html =
+            '<a href="https://matrix.to/#/@alice:hs">ask her</a> ' +
+            '<a href="https://matrix.to/#/@bob:hs">@bob:hs</a> ' +
+            '<a href="https://matrix.to/#/#room:hs">@room:hs</a> ' +
+            '<a href="https://matrix.to/#/@alice:hs"><b>@x</b></a>';
+        expect(renderUserMentionNames(html, resolve)).toBe(html);
+    });
+
+    it("accepts the bare localpart as mention text", () => {
+        expect(
+            renderUserMentionNames(
+                '<a href="https://matrix.to/#/@alice:hs">alice</a>',
+                resolve,
+            ),
+        ).toContain(">@Alice &lt;3 &amp; co</a>");
     });
 });

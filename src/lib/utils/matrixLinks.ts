@@ -375,3 +375,64 @@ export function matrixLinkTitle(
     const server = target.userId.slice(colon + 1);
     return `${local}:${asciiServerName(server)}`;
 }
+
+const HTML_ENTITY_RE = /&(amp|lt|gt|quot|#39|#x27);/g;
+const HTML_ENTITIES: Record<string, string> = {
+    amp: "&",
+    lt: "<",
+    gt: ">",
+    quot: '"',
+    "#39": "'",
+    "#x27": "'",
+};
+
+function escapeText(text: string): string {
+    return text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+// An anchor whose content is plain text (no nested tags). The href may sit
+// anywhere among the attributes, quoted either way.
+const TEXT_ANCHOR_RE =
+    /(<a\s[^>]*?\bhref\s*=\s*(["'])([^"']*)\2[^>]*>)([^<]*)(<\/a>)/gi;
+
+/**
+ * Show user mentions in rendered message HTML under the user's current name.
+ *
+ * A mention anchor's text is whatever the sender's client wrote: a typed
+ * `@user:server`, a bridge's raw id, or a nickname that has since changed.
+ * Like a mention pill, the anchor shows `@` plus the name `resolve` returns.
+ * Only anchors whose text reads as a mention (starts with `@`, or is the bare
+ * localpart) are rewritten, so a link with its own wording ("ask her") keeps
+ * it. Anchors with nested markup, and users `resolve` doesn't know, are left
+ * alone. Input is sanitized or escaped HTML; the new text is escaped.
+ */
+export function renderUserMentionNames(
+    html: string,
+    resolve: (userId: string) => string | null,
+): string {
+    if (!html.includes("<a")) return html;
+    return html.replace(
+        TEXT_ANCHOR_RE,
+        (m, open: string, _q, href: string, text: string, close: string) => {
+            const decodedHref = href.replace(
+                HTML_ENTITY_RE,
+                (_e, k: string) => HTML_ENTITIES[k],
+            );
+            const target = parseMatrixLink(decodedHref);
+            if (target?.kind !== "user") return m;
+            const label = text
+                .replace(HTML_ENTITY_RE, (_e, k: string) => HTML_ENTITIES[k])
+                .trim();
+            const localpart = target.userId.slice(1).split(":")[0];
+            if (!label.startsWith("@") && label !== localpart) return m;
+            const name = resolve(target.userId)?.trim();
+            if (!name) return m;
+            return `${open}${escapeText(`@${name}`)}${close}`;
+        },
+    );
+}
