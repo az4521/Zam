@@ -228,6 +228,7 @@ import {
     type EditVersion,
 } from "$lib/utils/editHistory";
 import { showErrorToast } from "$lib/stores/toasts.svelte";
+import { withSyncPriorityFetch } from "$lib/utils/requestLanes";
 import {
     limitWatchingFetch,
     usageLimitNotice,
@@ -807,8 +808,11 @@ async function createAuthenticatedClient(opts: {
     resetUsageLimits();
     const limitOwner = {};
     usageLimitOwner = limitOwner;
+    // Sync is sent at high priority (requestLanes.ts) so media never queues it.
     const watchedFetch = limitWatchingFetch(
-        devFetch ?? ((input, init) => fetch(input, init)),
+        withSyncPriorityFetch(
+            devFetch ?? ((input, init) => fetch(input, init)),
+        ),
         (signal, url) => {
             if (usageLimitOwner === limitOwner) reportUsageLimit(signal, url);
         },

@@ -5,6 +5,7 @@ import { logSync } from "$lib/matrix/syncLog";
 import { safeMediaBlob } from "$lib/utils/attachmentMime";
 import { downscaleImage } from "$lib/utils/tileImage";
 import { BlobUrlCache } from "$lib/utils/blobUrlCache";
+import { fetchLaneBlob } from "$lib/matrix/mediaLane";
 
 /**
  * Authenticated Matrix media (`/_matrix/client/v1/media/...`) needs an
@@ -90,22 +91,17 @@ export async function authedMediaBlobResult(
     const c = mediaCreds();
     if (!c || !isAuthedMediaUrl(src)) return { url: null, transient: false };
     let res: Response;
+    let raw: Blob | null;
     try {
-        res = await fetch(src, {
-            headers: { Authorization: `Bearer ${c.token}` },
-        });
+        ({ res, raw } = await fetchLaneBlob(src, {
+            Authorization: `Bearer ${c.token}`,
+        }));
     } catch {
+        // Offline, or the connection dropped while the body was arriving.
         return { url: null, transient: true };
     }
-    if (!res.ok) {
+    if (!res.ok || !raw) {
         return { url: null, transient: isTransientMediaStatus(res.status) };
-    }
-    let raw: Blob;
-    try {
-        raw = await res.blob();
-    } catch {
-        // The connection dropped while the body was arriving.
-        return { url: null, transient: true };
     }
     try {
         // Retyped like any attachment: these URLs sit in an <img>, where
@@ -152,11 +148,11 @@ export async function accountMediaBlobUrl(
             !url.pathname.includes("/_matrix/client/v1/media/")
         )
             return null;
-        const res = await fetch(src, {
-            headers: { Authorization: `Bearer ${account.accessToken}` },
+        const { res, raw } = await fetchLaneBlob(src, {
+            Authorization: `Bearer ${account.accessToken}`,
         });
-        if (!res.ok) return null;
-        const blob = await safeMediaBlob(await res.blob());
+        if (!res.ok || !raw) return null;
+        const blob = await safeMediaBlob(raw);
         return URL.createObjectURL((await maybeDecodeJxl(blob)) ?? blob);
     } catch {
         return null;
@@ -220,16 +216,15 @@ export function shrunkMediaUrl(
                     try {
                         return await Promise.race([
                             (async () => {
-                                const res = await fetch(src, {
-                                    headers: {
-                                        Authorization: `Bearer ${c.token}`,
-                                    },
-                                    signal: abort.signal,
-                                });
-                                if (!res.ok)
+                                const { res, raw } = await fetchLaneBlob(
+                                    src,
+                                    { Authorization: `Bearer ${c.token}` },
+                                    abort.signal,
+                                );
+                                if (!res.ok || !raw)
                                     throw new Error(`HTTP ${res.status}`);
                                 const small = await downscaleImage(
-                                    await res.blob(),
+                                    raw,
                                     maxW,
                                     maxH,
                                     fit,

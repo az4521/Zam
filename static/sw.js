@@ -1244,6 +1244,137 @@ self.addEventListener("message", (event) => {
 	);
 });
 
+// ── Media lane ──────────────────────────────────────────────────────────────
+// Image downloads from the homeserver share a small lane per origin, so they
+// never take every connection the sync long-poll needs. Mirrors the rule in
+// src/lib/utils/requestLanes.ts (change both): 2 in flight on HTTP/1.x, 6 on
+// HTTP/2 and HTTP/3, and 2 while the protocol is unknown. A slot is held until
+// the body is read, cancelled or errored, and a request that aborts while it
+// waits leaves the queue. Only <img> requests are laned: video and audio
+// stream for a long time and would hold a slot for the whole playback.
+const mediaLaneWaiting = [];
+let mediaLaneActive = 0;
+const mediaLaneProtocols = new Map();
+
+function mediaLaneUnderOrigin(name, origin) {
+	if (name.indexOf(origin) !== 0) return false;
+	const rest = name.slice(origin.length);
+	return rest === "" || rest[0] === "/" || rest[0] === "?" || rest[0] === "#";
+}
+
+// The protocol the homeserver was last fetched over, from this worker's
+// resource timing. Remembered once seen. Empty until a request has shown one.
+function mediaLaneProtocol(origin) {
+	const known = mediaLaneProtocols.get(origin);
+	if (known) return known;
+	let found = "";
+	try {
+		const entries = self.performance.getEntriesByType("resource");
+		for (const e of entries) {
+			if (e.nextHopProtocol && mediaLaneUnderOrigin(e.name, origin))
+				found = e.nextHopProtocol;
+		}
+	} catch {
+		found = "";
+	}
+	if (found) mediaLaneProtocols.set(origin, found);
+	return found;
+}
+
+function mediaLaneLimit(origin) {
+	const p = mediaLaneProtocol(origin).toLowerCase();
+	return p.indexOf("h2") === 0 || p.indexOf("h3") === 0 ? 6 : 2;
+}
+
+function mediaLaneAbortError(signal) {
+	return signal && signal.reason !== undefined
+		? signal.reason
+		: new DOMException("Aborted", "AbortError");
+}
+
+function mediaLaneAcquire(origin, signal) {
+	if (signal && signal.aborted)
+		return Promise.reject(mediaLaneAbortError(signal));
+	if (
+		mediaLaneWaiting.length === 0 &&
+		mediaLaneActive < mediaLaneLimit(origin)
+	) {
+		mediaLaneActive++;
+		return Promise.resolve();
+	}
+	return new Promise((resolve, reject) => {
+		const onAbort = () => {
+			const i = mediaLaneWaiting.indexOf(waiter);
+			if (i >= 0) mediaLaneWaiting.splice(i, 1);
+			reject(mediaLaneAbortError(signal));
+		};
+		const waiter = {
+			origin,
+			grant() {
+				if (signal) signal.removeEventListener("abort", onAbort);
+				mediaLaneActive++;
+				resolve();
+			},
+		};
+		mediaLaneWaiting.push(waiter);
+		if (signal) signal.addEventListener("abort", onAbort);
+	});
+}
+
+function mediaLaneRelease() {
+	mediaLaneActive--;
+	while (
+		mediaLaneWaiting.length > 0 &&
+		mediaLaneActive < mediaLaneLimit(mediaLaneWaiting[0].origin)
+	) {
+		mediaLaneWaiting.shift().grant();
+	}
+}
+
+// The response with its slot released when the body is done. The body is
+// re-streamed through a ReadableStream so the slot covers the transfer.
+function mediaLaneResponse(res) {
+	let released = false;
+	const release = () => {
+		if (!released) {
+			released = true;
+			mediaLaneRelease();
+		}
+	};
+	if (!res.body || res.status === 204 || res.status === 304) {
+		release();
+		return res;
+	}
+	const reader = res.body.getReader();
+	const body = new ReadableStream({
+		pull(controller) {
+			return reader.read().then(
+				({ done, value }) => {
+					if (done) {
+						release();
+						controller.close();
+					} else {
+						controller.enqueue(value);
+					}
+				},
+				(err) => {
+					release();
+					controller.error(err);
+				},
+			);
+		},
+		cancel(reason) {
+			release();
+			return reader.cancel(reason);
+		},
+	});
+	return new Response(body, {
+		status: res.status,
+		statusText: res.statusText,
+		headers: res.headers,
+	});
+}
+
 self.addEventListener("fetch", (event) => {
 	// Web Share Target (manifest share_target.action). The browser POSTs the
 	// shared payload here; stash it in IndexedDB and redirect to a normal GET
@@ -1394,13 +1525,29 @@ self.addEventListener("fetch", (event) => {
 				headers.set("Authorization", `Bearer ${accessToken}`);
 				if (pickerThumb && userId)
 					return pickerThumbResponse(event, forwardUrl, headers, userId);
-				return fetch(forwardUrl, {
+				const init = {
 					method: event.request.method,
 					headers,
 					cache: "default",
-				});
+					// Below sync (which is high priority and not intercepted here).
+					priority: "low",
+				};
+				if (event.request.destination !== "image")
+					return fetch(forwardUrl, init);
+				return mediaLaneAcquire(hsUrl.origin, event.request.signal).then(
+					() =>
+						fetch(forwardUrl, init).then(mediaLaneResponse, (err) => {
+							mediaLaneRelease();
+							throw err;
+						}),
+				);
 			})
-			.catch(() => passThrough()),
+			.catch((err) => {
+				// An aborted request is over; don't go fetch it anyway.
+				if (event.request.signal && event.request.signal.aborted)
+					throw err;
+				return passThrough();
+			}),
 	);
 });
 

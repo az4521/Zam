@@ -26,8 +26,9 @@ export const CANCEL_MARGIN = "100% 0px";
  * It is the stash: when the owner changes src while the image is cancelled,
  * `update` takes the new value, so a stale src is never restored.
  *
- * `fetchpriority` follows the viewport (high in view, low outside it) where
- * the browser supports the property; it is ignored elsewhere.
+ * `fetchpriority` follows the viewport (auto in view, low outside it) where
+ * the browser supports the property; it is ignored elsewhere. Never "high":
+ * that would tie with the sync long-poll.
  */
 export function cancelOffscreenImage(
     node: HTMLImageElement,
@@ -91,7 +92,8 @@ export function cancelOffscreenImage(
         apply();
     });
     const stopView = observeShared(node, root, "0px", (entry) => {
-        node.fetchPriority = entry.isIntersecting ? "high" : "low";
+        // "auto" in view, not "high": an image must never tie with sync.
+        node.fetchPriority = entry.isIntersecting ? "auto" : "low";
     });
 
     apply();

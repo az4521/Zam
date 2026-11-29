@@ -53,6 +53,8 @@ import {
     type RoomMediaItem,
 } from "$lib/utils/roomMedia";
 import { openAuthedReader } from "./mediaStream";
+import { runMediaRequest } from "./mediaLane";
+import type { PriorityRequestInit } from "$lib/utils/requestLanes";
 import {
     JPEG_EOI,
     chooseThumbnailPrefix,
@@ -890,20 +892,27 @@ export async function fetchAttachmentBlob(
     const token = matrixClient.getAccessToken();
     const headers: Record<string, string> = {};
     if (token) headers["Authorization"] = `Bearer ${token}`;
-    const resp = await fetch(httpUrl, { headers, signal: opts.signal });
-    if (!resp.ok) {
-        await reportMediaLimit(resp, httpUrl);
-        throw new Error(
-            t("media.failedToFetchAttachment", { status: resp.status }),
-        );
-    }
-    const bytes = await readBodyBytes(resp, opts);
+    const { bytes, contentType } = await runMediaRequest(async () => {
+        const init: PriorityRequestInit = {
+            headers,
+            signal: opts.signal,
+            priority: "low",
+        };
+        const resp = await fetch(httpUrl, init);
+        if (!resp.ok) {
+            await reportMediaLimit(resp, httpUrl);
+            throw new Error(
+                t("media.failedToFetchAttachment", { status: resp.status }),
+            );
+        }
+        return {
+            bytes: await readBodyBytes(resp, opts),
+            contentType: resp.headers.get("content-type"),
+        };
+    }, opts.signal);
     // Same allowlist as a decrypted attachment: the server's sandbox CSP
     // doesn't follow the bytes into a blob URL of our origin.
-    const blob = await safeMediaBlob(
-        new Blob([bytes]),
-        resp.headers.get("content-type"),
-    );
+    const blob = await safeMediaBlob(new Blob([bytes]), contentType);
     return URL.createObjectURL(blob);
 }
 
@@ -922,31 +931,34 @@ export async function fetchMediaBytes(
     const token = matrixClient.getAccessToken();
     const headers: Record<string, string> = {};
     if (token) headers["Authorization"] = `Bearer ${token}`;
-    const resp = await fetch(httpUrl, { headers, signal });
-    if (!resp.ok) {
-        await reportMediaLimit(resp, httpUrl);
-        throw new Error(
-            t("media.failedToFetchAttachment", { status: resp.status }),
-        );
-    }
     const cap = Math.min(maxBytes, MAX_BUFFERED_BYTES);
-    // A declared size over the cap is refused before any of the body is read,
-    // and the unread body is cancelled rather than left to the GC.
-    const declared = expectedBodySize(resp);
-    if (declared !== null && declared > cap) {
-        void resp.body?.cancel().catch(() => {});
-        throw new Error("Media too large");
-    }
-    // Undeclared (or chunked) bodies are cut off by the read itself as soon as
-    // they pass the cap, rather than after buffering it.
-    const bytes = await readBodyBytes(resp, {
-        signal,
-        maxBytes: cap,
-    }).catch((err: unknown) => {
-        if (err instanceof DownloadSizeError)
+    const bytes = await runMediaRequest(async () => {
+        const init: PriorityRequestInit = { headers, signal, priority: "low" };
+        const resp = await fetch(httpUrl, init);
+        if (!resp.ok) {
+            await reportMediaLimit(resp, httpUrl);
+            throw new Error(
+                t("media.failedToFetchAttachment", { status: resp.status }),
+            );
+        }
+        // A declared size over the cap is refused before any of the body is
+        // read, and the unread body is cancelled rather than left to the GC.
+        const declared = expectedBodySize(resp);
+        if (declared !== null && declared > cap) {
+            void resp.body?.cancel().catch(() => {});
             throw new Error("Media too large");
-        throw err;
-    });
+        }
+        // Undeclared (or chunked) bodies are cut off by the read itself as soon
+        // as they pass the cap, rather than after buffering it.
+        return readBodyBytes(resp, {
+            signal,
+            maxBytes: cap,
+        }).catch((err: unknown) => {
+            if (err instanceof DownloadSizeError)
+                throw new Error("Media too large");
+            throw err;
+        });
+    }, signal);
     return bytes.buffer;
 }
 
@@ -973,17 +985,24 @@ export async function fetchDecryptedAttachment(
     const token = matrixClient.getAccessToken();
     const headers: Record<string, string> = {};
     if (token) headers["Authorization"] = `Bearer ${token}`;
-    const resp = await fetch(httpUrl, { headers, signal: opts.signal });
-    if (!resp.ok) {
-        await reportMediaLimit(resp, httpUrl);
-        throw new Error(
-            t("media.failedToFetchEncryptedAttachment", {
-                status: resp.status,
-            }),
-        );
-    }
     // One contiguous buffer, handed to the decryptor as-is (no second copy).
-    const ciphertext = await readBodyBytes(resp, opts);
+    const ciphertext = await runMediaRequest(async () => {
+        const init: PriorityRequestInit = {
+            headers,
+            signal: opts.signal,
+            priority: "low",
+        };
+        const resp = await fetch(httpUrl, init);
+        if (!resp.ok) {
+            await reportMediaLimit(resp, httpUrl);
+            throw new Error(
+                t("media.failedToFetchEncryptedAttachment", {
+                    status: resp.status,
+                }),
+            );
+        }
+        return readBodyBytes(resp, opts);
+    }, opts.signal);
     const plaintext = await decryptAttachment(ciphertext.buffer, file);
     // The sender controls `mimetype`; pin it to an inert-media allowlist so a
     // future open-in-tab/iframe sink can't execute e.g. an image/svg+xml or

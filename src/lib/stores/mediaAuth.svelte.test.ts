@@ -65,7 +65,7 @@ describe("installMediaHealer", () => {
         expect(fetchMock).toHaveBeenCalledTimes(1);
         expect(fetchMock.mock.calls[0]).toEqual([
             MEDIA + "a",
-            { headers: { Authorization: "Bearer tok" } },
+            { headers: { Authorization: "Bearer tok" }, priority: "low" },
         ]);
         expect(img.src).toMatch(/^blob:healed-/);
     });
@@ -136,6 +136,7 @@ describe("media auth without a ready service worker", () => {
         flushSync();
         expect(fetchMock).toHaveBeenCalledWith(MEDIA + "direct", {
             headers: { Authorization: "Bearer tok" },
+            priority: "low",
         });
         expect(retry.src).toMatch(/^blob:healed-/);
         expect(retry.pending).toBe(false);
@@ -414,7 +415,7 @@ describe("accountMediaBlobUrl", () => {
         expect(url).toMatch(/^blob:acct-/);
         expect(fetchMock.mock.calls[0]).toEqual([
             OTHER_MEDIA,
-            { headers: { Authorization: "Bearer other-tok" } },
+            { headers: { Authorization: "Bearer other-tok" }, priority: "low" },
         ]);
     });
 
