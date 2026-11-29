@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.22
+
+🐛 **Fixed**
+
+- **Images in the web app no longer stop loading after fast scrolling.** Images scrolled out of view now really stop downloading, and their place in the download queue is freed, instead of possibly holding it until the page is reloaded.
+
 ## v1.67.21
 
 ⚡ **Improved**
