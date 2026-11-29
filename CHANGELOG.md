@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.25
+
+🐛 **Fixed**
+
+- **Mentions show people's names.** A mention that arrived as a raw user ID (typed by hand, or sent through a bridge) or with an old nickname now shows the person's current name, including in forwarded messages.
+
 ## v1.67.24
 
 ✨ **New**
