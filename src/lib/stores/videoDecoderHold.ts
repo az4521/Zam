@@ -41,3 +41,13 @@ export function onVideoDecodersHeldChange(fn: () => void): () => void {
         listeners.delete(fn);
     };
 }
+
+/** Whether a Lightbox showing `kind` should hold the timeline's decoders.
+ *  Only a video competes for the hardware decoder pool; an image (animated
+ *  GIFs included, which decode in software) does not, and the timeline shows
+ *  through the Lightbox backdrop, so holding for one froze its GIFs. */
+export function lightboxHoldsDecoders(
+    kind: "image" | "video" | undefined,
+): boolean {
+    return kind === "video";
+}

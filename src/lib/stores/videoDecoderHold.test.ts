@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import {
     holdVideoDecoders,
+    lightboxHoldsDecoders,
     onVideoDecodersHeldChange,
     videoDecodersHeld,
 } from "./videoDecoderHold";
@@ -28,5 +29,11 @@ describe("videoDecoderHold", () => {
         const again = holdVideoDecoders();
         again();
         expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    it("is held by a Lightbox only while it shows a video", () => {
+        expect(lightboxHoldsDecoders("video")).toBe(true);
+        expect(lightboxHoldsDecoders("image")).toBe(false);
+        expect(lightboxHoldsDecoders(undefined)).toBe(false);
     });
 });

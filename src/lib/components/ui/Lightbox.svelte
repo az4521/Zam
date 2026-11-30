@@ -97,7 +97,10 @@
     import { authedVideoSrc } from "$lib/actions/authedVideoSrc";
     import { rememberVolume } from "$lib/actions/rememberVolume";
     import { releaseDecoder } from "$lib/actions/releaseDecoder";
-    import { holdVideoDecoders } from "$lib/stores/videoDecoderHold";
+    import {
+        holdVideoDecoders,
+        lightboxHoldsDecoders,
+    } from "$lib/stores/videoDecoderHold";
     import { authedMediaBlobUrl } from "$lib/stores/mediaAuth.svelte";
     import { isSvg, safeMediaBlob } from "$lib/utils/attachmentMime";
     import { STREAM_ENCRYPTED_MIN_BYTES } from "$lib/utils/streamThresholds";
@@ -355,10 +358,16 @@
         }
     });
 
-    // This viewer covers the whole timeline, so the timeline's own videos drop
-    // their decoders while it is mounted (see stores/videoDecoderHold). The
-    // parent mounts it only while open, so the effect's teardown is the close.
-    $effect(() => holdVideoDecoders());
+    // While this viewer plays a video, the timeline's own videos drop their
+    // decoders so the hardware pool is left to it (see stores/videoDecoderHold).
+    // Only then: an image needs no video decoder, and the timeline shows
+    // through the translucent backdrop, so unloading its GIFs for an image
+    // just freezes them in plain sight. Gallery stepping between an image and
+    // a video re-runs this, and the parent mounts the viewer only while open,
+    // so the teardown also covers the close.
+    $effect(() => {
+        if (lightboxHoldsDecoders(kind)) return holdVideoDecoders();
+    });
 
     // ── Zoom & pan ──────────────────────────────────────────────────────────
     let imgEl = $state<HTMLImageElement | null>(null);
