@@ -3,6 +3,8 @@
  * offer "Request to join" instead, and shaping the knock request options.
  */
 
+import { policyErrorText } from "$lib/utils/policyRejection";
+
 export interface KnockOpts {
     reason?: string;
     viaServers?: string[];
@@ -40,10 +42,14 @@ export function shouldOfferKnock(
 }
 
 /**
- * User-facing message for a failed Matrix request: the server's own error
- * string when present, otherwise the JS error message, otherwise a fallback.
+ * User-facing message for a failed Matrix request: the policy-server text when
+ * the room's policy server refused it (utils/policyRejection), else the
+ * server's own error string when present, otherwise the JS error message,
+ * otherwise a fallback.
  */
 export function matrixErrorMessage(err: unknown, fallback: string): string {
+    const policy = policyErrorText(err);
+    if (policy) return policy;
     if (typeof err === "object" && err !== null) {
         const e = err as { data?: { error?: unknown }; message?: unknown };
         if (typeof e.data?.error === "string" && e.data.error) {

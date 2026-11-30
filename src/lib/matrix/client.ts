@@ -44,6 +44,7 @@ import {
     SSOAction,
     OAuth2,
     User,
+    Room as RoomClass,
 } from "matrix-js-sdk";
 import type {
     AuthDict,
@@ -156,6 +157,8 @@ import { isMxcPreviewMedia } from "$lib/utils/linkPreviewPolicy";
 import { safePreviewCanonicalUrl } from "$lib/utils/previewCanonicalUrl";
 import { serializeServerAcl, type ServerAcl } from "$lib/utils/serverAcl";
 import { parseRoomPolicy, type RoomPolicyServer } from "$lib/utils/roomPolicy";
+import { isPolicyServerRejection } from "$lib/utils/policyRejection";
+import { gateLetting } from "$lib/utils/pendingSendGate";
 import {
     POWER_LEVEL_TAGS_EVENT_TYPE,
     UNSTABLE_POWER_LEVEL_TAGS_EVENT_TYPE,
@@ -869,6 +872,7 @@ async function createAuthenticatedClient(opts: {
     }
 
     addOrderHints(client, bottomEventId, () => settingsState.orderHints);
+    letPolicyRefusalsPassSendGate();
     installClient(client);
 
     // Warm the /versions cache. The SDK's getVersions keeps its promise
@@ -2062,6 +2066,32 @@ export async function startSync(
 }
 
 /** Retry a failed (NOT_SENT) local echo. */
+let sendGatePatched = false;
+
+/**
+ * Stop a policy-refused echo from blocking the room (utils/pendingSendGate):
+ * the SDK marks every new send NOT_SENT while any echo in the room is, and a
+ * refused event never goes through on retry. Patched on the Room prototype,
+ * once, since rooms are created by the SDK.
+ */
+function letPolicyRefusalsPassSendGate(): void {
+    if (sendGatePatched) return;
+    sendGatePatched = true;
+    const proto = RoomClass.prototype as unknown as {
+        addPendingEvent: (event: MatrixEvent, txnId: string) => void;
+    };
+    proto.addPendingEvent = gateLetting(
+        proto.addPendingEvent as (
+            this: { getPendingEvents(): MatrixEvent[] },
+            event: MatrixEvent,
+            txnId: string,
+        ) => void,
+        (e) => isPolicyServerRejection(e.error),
+        EventStatus.NOT_SENT,
+        EventStatus.CANCELLED,
+    );
+}
+
 export async function resendMessage(event: MatrixEvent): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
     const room = matrixClient.getRoom(event.getRoomId() ?? "");

@@ -16,6 +16,11 @@
  * the successes are committed, and the first failure (in queue order) is
  * rethrown once the batch is done, so the caller restores only what failed.
  *
+ * `signal` cancels the batch: an item not yet started fails at once, and one
+ * in flight stops being waited for (its own work is cancelled through the same
+ * signal by `send`), so a stalled upload or post can never hold the batch.
+ * Cancelled items fail with an AbortError like any other failure.
+ *
  * Pure: no Svelte, no SDK. `send` and `onSent` carry all the effects.
  */
 export async function sendQueuedFiles<T>(
@@ -28,6 +33,7 @@ export async function sendQueuedFiles<T>(
     ) => Promise<void>,
     onSent: (item: T, index: number) => void,
     concurrency = 3,
+    signal?: AbortSignal,
 ): Promise<void> {
     // settled[i] resolves once item i has posted and committed, or failed.
     const settled: Promise<void>[] = [];
@@ -38,7 +44,8 @@ export async function sendQueuedFiles<T>(
         const ready = () => (i === 0 ? Promise.resolve() : settled[i - 1]);
         const p = (async () => {
             try {
-                await send(items[i], i, ready);
+                if (signal?.aborted) throw abortError();
+                await untilAborted(send(items[i], i, ready), signal);
                 // Also gate the commit, in case `send` resolved without
                 // awaiting `ready`: commits must still happen in order.
                 await ready();
@@ -67,4 +74,42 @@ export async function sendQueuedFiles<T>(
         errors.sort((a, b) => a.index - b.index);
         throw errors[0].error;
     }
+}
+
+function abortError(): DOMException {
+    return new DOMException("Send cancelled", "AbortError");
+}
+
+/** `work`, or an AbortError as soon as `signal` aborts, whichever is first.
+ *  A rejection of `work` after that is swallowed (nobody waits for it). */
+export function untilAborted<T>(
+    work: Promise<T>,
+    signal?: AbortSignal,
+): Promise<T> {
+    if (!signal) return work;
+    work.catch(() => {});
+    if (signal.aborted) return Promise.reject(abortError());
+    return new Promise<T>((resolve, reject) => {
+        const onAbort = () => reject(abortError());
+        signal.addEventListener("abort", onAbort, { once: true });
+        work.then(
+            (v) => {
+                signal.removeEventListener("abort", onAbort);
+                resolve(v);
+            },
+            (e) => {
+                signal.removeEventListener("abort", onAbort);
+                reject(e);
+            },
+        );
+    });
+}
+
+/** True for the AbortError a cancelled send fails with. */
+export function isAbortError(err: unknown): boolean {
+    return (
+        typeof err === "object" &&
+        err !== null &&
+        (err as { name?: unknown }).name === "AbortError"
+    );
 }

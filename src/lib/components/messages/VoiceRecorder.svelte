@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { matrixErrorMessage } from "$lib/utils/knock";
     import { t } from "$lib/i18n";
     import { onDestroy } from "svelte";
     import { sendVoiceMessage } from "$lib/matrix/client";
@@ -259,9 +260,10 @@
             onClose();
         } catch (err) {
             showErrorToast(
-                err instanceof Error
-                    ? err.message
-                    : t("voiceRecorder.failedToSendVoiceMessage"),
+                matrixErrorMessage(
+                    err,
+                    t("voiceRecorder.failedToSendVoiceMessage"),
+                ),
             );
             phase = "preview";
         }

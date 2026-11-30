@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { policyErrorText } from "$lib/utils/policyRejection";
     import { t } from "$lib/i18n";
     import type { Room, MatrixEvent } from "matrix-js-sdk";
     import {
@@ -201,7 +202,10 @@
                                                 e,
                                             );
                                             showErrorToast(
-                                                "Failed to unpin message",
+                                                policyErrorText(e) ??
+                                                    t(
+                                                        "messageItem.failedToUnpinMessage",
+                                                    ),
                                             );
                                         } finally {
                                             pendingUnpin = new Set(

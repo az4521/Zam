@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { policyErrorText } from "$lib/utils/policyRejection";
     import { localeInfo, t } from "$lib/i18n";
     import { onMount, untrack } from "svelte";
     import { motionOK } from "$lib/utils/motionPreference";
@@ -2096,7 +2097,10 @@
                         restoreErr,
                     );
                 }
-                showErrorToast(t("appShell.couldnTSendYourReplyIt"));
+                showErrorToast(
+                    policyErrorText(err) ??
+                        t("appShell.couldnTSendYourReplyIt"),
+                );
                 // Always delete the stash on failure (already consumed)
                 if (stashId) await deleteQuickReplyStash(stashId);
             }

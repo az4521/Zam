@@ -1590,6 +1590,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.sedFailed": "Не удалось изменить ваше последнее сообщение",
     "messageInput.sendingAttachments":
         "{count, plural, one {Отправка # вложения…} few {Отправка # вложений…} many {Отправка # вложений…} other {Отправка # вложения…}}",
+    "messageInput.cancelSendingAttachments": "Отменить отправку",
 
     // src/lib/components/messages/MessageItem.svelte
     "messageItem.viewProfile": "Показать профиль",
@@ -1642,8 +1643,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.download": "Скачать",
     "messageItem.openThread": "Открыть обсуждение",
     "messageItem.failedToSend": "Не удалось отправить.",
-    "messageItem.blockedByPolicyServer":
-        "Заблокировано сервером политик этой комнаты ({server})",
+    "sendError.blockedByPolicyServer":
+        "Заблокировано сервером политик этой комнаты",
+    "sendError.blockedByPolicyServerReason":
+        "Заблокировано сервером политик этой комнаты: {reason}",
     "messageItem.retrying": "Повторная попытка…",
     "messageItem.showWhoReadThisMessage":
         "Показать, кто прочитал это сообщение",

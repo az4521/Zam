@@ -134,7 +134,7 @@
         canSendEventType,
         EventStatus,
     } from "$lib/matrix/client";
-    import { isPolicyRefusal } from "$lib/utils/roomPolicy";
+    import { policyErrorText } from "$lib/utils/policyRejection";
     import { forwardEventPermalink, readForward } from "$lib/utils/forwarded";
     import { saveObjectUrl, revokeLater } from "$lib/utils/saveFile";
     import { editableBody } from "$lib/matrix/editMessage";
@@ -734,7 +734,10 @@
         if (confirmed) {
             deleteMessage(room.roomId, eventId).catch((err) => {
                 console.error("[MessageItem] delete failed", err);
-                showErrorToast(t("messageItem.couldnTDeleteTheMessage"));
+                showErrorToast(
+                    policyErrorText(err) ??
+                        t("messageItem.couldnTDeleteTheMessage"),
+                );
             });
         }
         // Reached from the action bar, which is only keyboard-reachable as of
@@ -929,25 +932,17 @@
         void messagesState.timelineTick;
         return isPendingSendStatus(event.status);
     });
-    // Name of the room's policy server when a failed send was refused by it
-    // (MSC4284), else null. Plain sends failing for other reasons keep the
-    // generic "Failed to send" text.
-    const policyRefusalServer = $derived.by(() => {
+    // The policy-server text when a failed send was refused by the room's
+    // policy server (MSC4284), else null: the same text every other send
+    // error surface shows (utils/policyRejection). Plain sends failing for
+    // other reasons keep the generic "Failed to send" text.
+    const policyRefusalText = $derived.by(() => {
         void messagesState.timelineTick;
         if (!isFailed) return null;
-        const err = event.error as {
-            errcode?: string;
-            message?: string;
-            data?: { error?: string };
-        } | null;
-        const policy = getRoomPolicyServer(room.roomId);
-        const refused = isPolicyRefusal({
-            errcode: err?.errcode,
-            message: err?.data?.error ?? err?.message,
-            roomHasPolicyServer: policy !== null,
+        return policyErrorText(event.error, {
+            roomHasPolicyServer: getRoomPolicyServer(room.roomId) !== null,
             userCanSend: canSendMessages(room),
         });
-        return refused && policy ? policy.via : null;
     });
     let isResending = $state(false);
 
@@ -1253,9 +1248,10 @@
         } catch (e) {
             console.error("Failed to update pinned messages", e);
             showErrorToast(
-                wasPinned
-                    ? t("messageItem.failedToUnpinMessage")
-                    : t("messageItem.failedToPinMessage"),
+                policyErrorText(e) ??
+                    (wasPinned
+                        ? t("messageItem.failedToUnpinMessage")
+                        : t("messageItem.failedToPinMessage")),
             );
         } finally {
             pinning = false;
@@ -1412,7 +1408,10 @@
                 }
                 deleteMessage(room.roomId, eventId).catch((err) => {
                     console.error("[MessageItem] delete failed", err);
-                    showErrorToast(t("messageItem.couldnTDeleteTheMessage"));
+                    showErrorToast(
+                        policyErrorText(err) ??
+                            t("messageItem.couldnTDeleteTheMessage"),
+                    );
                 });
                 break;
         }
@@ -4095,11 +4094,7 @@
                         <line x1="12" y1="16" x2="12.01" y2="16" />
                     </svg>
                     <span>
-                        {policyRefusalServer
-                            ? t("messageItem.blockedByPolicyServer", {
-                                  server: policyRefusalServer,
-                              })
-                            : t("messageItem.failedToSend")}
+                        {policyRefusalText ?? t("messageItem.failedToSend")}
                     </span>
                     <button
                         class="font-semibold underline hover:no-underline disabled:opacity-50"

@@ -1353,6 +1353,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.sedFailed": "直前のメッセージを編集できませんでした",
     "messageInput.sendingAttachments":
         "{count, plural, other {#件の添付ファイルを送信中…}}",
+    "messageInput.cancelSendingAttachments": "送信をキャンセル",
     "messageItem.viewProfile": "プロフィールを表示",
     "messageItem.jumpToTheRepliedToMessage": "返信元のメッセージへ移動:",
     "messageItem.originalMessageNotLoaded":
@@ -1401,8 +1402,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.download": "ダウンロード",
     "messageItem.openThread": "スレッドを開く",
     "messageItem.failedToSend": "送信に失敗しました。",
-    "messageItem.blockedByPolicyServer":
-        "このルームのポリシーサーバーによりブロックされました ({server})",
+    "sendError.blockedByPolicyServer":
+        "このルームのポリシーサーバーによりブロックされました",
+    "sendError.blockedByPolicyServerReason":
+        "このルームのポリシーサーバーによりブロックされました：{reason}",
     "messageItem.retrying": "再試行しています…",
     "messageItem.showWhoReadThisMessage": "このメッセージを読んだ人を表示",
     "messageItem.readThis": "{count, plural, other {#人が読んでいます}}",

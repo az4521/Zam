@@ -1582,6 +1582,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.sedFailed": "Não foi possível editar sua última mensagem",
     "messageInput.sendingAttachments":
         "{count, plural, one {Enviando # anexo…} other {Enviando # anexos…}}",
+    "messageInput.cancelSendingAttachments": "Cancelar envio",
 
     // src/lib/components/messages/MessageItem.svelte
     "messageItem.viewProfile": "Ver perfil",
@@ -1635,8 +1636,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.download": "Baixar",
     "messageItem.openThread": "Abrir tópico",
     "messageItem.failedToSend": "Falha ao enviar.",
-    "messageItem.blockedByPolicyServer":
-        "Bloqueado pelo servidor de políticas desta sala ({server})",
+    "sendError.blockedByPolicyServer":
+        "Bloqueado pelo servidor de políticas desta sala",
+    "sendError.blockedByPolicyServerReason":
+        "Bloqueado pelo servidor de políticas desta sala: {reason}",
     "messageItem.retrying": "Tentando novamente…",
     "messageItem.showWhoReadThisMessage": "Mostrar quem leu esta mensagem",
     "messageItem.readThis":

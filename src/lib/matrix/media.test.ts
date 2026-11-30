@@ -32,7 +32,12 @@ const faststart = vi.hoisted(() => ({
 }));
 vi.mock("$lib/utils/mp4Faststart", () => ({ faststartMp4: faststart.fn }));
 
-import { sendExistingMedia, sendFile, sendGallery } from "./media";
+import {
+    leftFailedEcho,
+    sendExistingMedia,
+    sendFile,
+    sendGallery,
+} from "./media";
 import type { ReusableMedia } from "./favouriteFile";
 import { setFaststartVideos } from "$lib/stores/settings.svelte";
 
@@ -43,6 +48,13 @@ function makeClient() {
             .fn()
             .mockResolvedValue({ content_uri: "mxc://s/file" }),
         sendMessage: vi.fn().mockResolvedValue({ event_id: "$e" }),
+        makeTxnId: vi.fn(() => "txn1"),
+        pending: new Map<string, { status: string }>(),
+        getRoom: vi.fn(function (this: { pending: Map<string, unknown> }) {
+            const pending = this.pending;
+            return { getPendingEvent: (id: string) => pending.get(id) };
+        }),
+        cancelPendingEvent: vi.fn(),
     };
 }
 
@@ -342,5 +354,77 @@ describe("sendGallery", () => {
             ),
         ).rejects.toThrow("stop");
         expect(client().sendMessage).not.toHaveBeenCalled();
+    });
+});
+
+describe("posting a media event", () => {
+    const client = () => slot.client as ReturnType<typeof makeClient>;
+    const plain: ReusableMedia = {
+        url: "mxc://s/original",
+        info: { mimetype: "image/gif", size: 9 },
+    };
+
+    it("names its own txn id so the echo can be found", async () => {
+        await sendExistingMedia("!r", plain, "cat.gif");
+        expect(client().sendMessage.mock.calls[0][2]).toBe("txn1");
+    });
+
+    it("marks a failure that left a failed echo in the timeline", async () => {
+        const refused = Object.assign(new Error("refused"), {
+            errcode: "M_FORBIDDEN",
+        });
+        client().sendMessage.mockImplementation(async () => {
+            client().pending.set("~!r:txn1", { status: "not_sent" });
+            throw refused;
+        });
+        const err = await sendExistingMedia("!r", plain, "cat.gif").catch(
+            (e: unknown) => e,
+        );
+        expect(err).toBe(refused);
+        expect(leftFailedEcho(err)).toBe(true);
+        expect(leftFailedEcho(new Error("other"))).toBe(false);
+    });
+
+    it("does not post once cancelled", async () => {
+        const abort = new AbortController();
+        abort.abort();
+        await expect(
+            sendExistingMedia(
+                "!r",
+                plain,
+                "cat.gif",
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                abort.signal,
+            ),
+        ).rejects.toMatchObject({ name: "AbortError" });
+        expect(client().sendMessage).not.toHaveBeenCalled();
+    });
+
+    it("takes back an echo still encrypting and stops waiting", async () => {
+        const abort = new AbortController();
+        client().sendMessage.mockImplementation(() => {
+            client().pending.set("~!r:txn1", { status: "encrypting" });
+            return new Promise(() => {}); // never settles
+        });
+        const sent = sendExistingMedia(
+            "!r",
+            plain,
+            "cat.gif",
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            abort.signal,
+        );
+        await Promise.resolve();
+        await new Promise((r) => setTimeout(r, 0));
+        abort.abort();
+        await expect(sent).rejects.toMatchObject({ name: "AbortError" });
+        expect(client().cancelPendingEvent).toHaveBeenCalledWith({
+            status: "encrypting",
+        });
     });
 });

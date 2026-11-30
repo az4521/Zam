@@ -1498,6 +1498,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.sedFailed": "无法编辑你的上一条消息",
     "messageInput.sendingAttachments":
         "{count, plural, other {正在发送 # 个附件…}}",
+    "messageInput.cancelSendingAttachments": "取消发送",
 
     // src/lib/components/messages/MessageItem.svelte
     "messageItem.viewProfile": "查看个人资料",
@@ -1546,8 +1547,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.download": "下载",
     "messageItem.openThread": "打开消息列",
     "messageItem.failedToSend": "发送失败。",
-    "messageItem.blockedByPolicyServer":
-        "已被本房间的策略服务器拦截（{server}）",
+    "sendError.blockedByPolicyServer": "已被本房间的策略服务器拦截",
+    "sendError.blockedByPolicyServerReason":
+        "已被本房间的策略服务器拦截：{reason}",
     "messageItem.retrying": "正在重试…",
     "messageItem.showWhoReadThisMessage": "显示谁读过这条消息",
     "messageItem.readThis": "{count, plural, other {# 人已读}}",

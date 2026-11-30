@@ -33,9 +33,14 @@ export function addOrderHints(
     };
     const send = internals.sendMessage.bind(client);
     internals.sendMessage = (roomId, ...args) => {
-        // (roomId, content), (roomId, threadId, content): content is last.
-        const at = args.length - 1;
-        const content = args[at] as Record<string, unknown> | undefined;
+        // (roomId, content, txnId?), (roomId, threadId, content, txnId?):
+        // content is the last object argument (thread and txn ids are strings
+        // or null).
+        let at = args.length - 1;
+        while (at >= 0 && (typeof args[at] !== "object" || args[at] === null))
+            at--;
+        const content =
+            at >= 0 ? (args[at] as Record<string, unknown>) : undefined;
         const room = client.getRoom(roomId);
         const hint = room && enabled() ? bottomEventId(room) : undefined;
         // An edit's place is already set by the message it replaces.

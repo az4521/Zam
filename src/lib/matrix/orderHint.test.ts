@@ -77,6 +77,16 @@ describe("addOrderHints", () => {
         expect(sent[0][2]).toEqual({ body: "hi", [ORDER_HINT_KEY]: "$tail" });
     });
 
+    it("finds the content before a txn id", async () => {
+        const { client, sent } = fake();
+        addOrderHints(client as never, () => "$tail");
+        await client.sendMessage("!r", { body: "hi" }, "txn1");
+        expect(sent[0][1]).toEqual({ body: "hi", [ORDER_HINT_KEY]: "$tail" });
+        expect(sent[0][2]).toBe("txn1");
+        await client.sendMessage("!r", null, { body: "yo" }, "txn2");
+        expect(sent[1][2]).toEqual({ body: "yo", [ORDER_HINT_KEY]: "$tail" });
+    });
+
     it("adds nothing while switched off", async () => {
         const { client, sent } = fake();
         addOrderHints(

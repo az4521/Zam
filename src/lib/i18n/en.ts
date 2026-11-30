@@ -1566,6 +1566,7 @@ export const en = {
     "messageInput.sedFailed": "Could not edit your last message",
     "messageInput.sendingAttachments":
         "{count, plural, one {Sending # attachment…} other {Sending # attachments…}}",
+    "messageInput.cancelSendingAttachments": "Cancel sending",
 
     // src/lib/components/messages/MessageItem.svelte
     "messageItem.viewProfile": "View profile",
@@ -1617,8 +1618,9 @@ export const en = {
     "messageItem.download": "Download",
     "messageItem.openThread": "Open thread",
     "messageItem.failedToSend": "Failed to send.",
-    "messageItem.blockedByPolicyServer":
-        "Blocked by this room's policy server ({server})",
+    "sendError.blockedByPolicyServer": "Blocked by this room's policy server",
+    "sendError.blockedByPolicyServerReason":
+        "Blocked by this room's policy server: {reason}",
     "messageItem.retrying": "Retrying…",
     "messageItem.showWhoReadThisMessage": "Show who read this message",
     "messageItem.readThis":

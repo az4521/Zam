@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { sendQueuedFiles } from "./queuedFileSend";
+import { isAbortError, sendQueuedFiles, untilAborted } from "./queuedFileSend";
 
 /** A promise plus the function that resolves it. */
 function deferred() {
@@ -247,5 +247,54 @@ describe("sendQueuedFiles", () => {
                 },
             ),
         ).rejects.toThrow("commit blew up");
+    });
+});
+
+describe("sendQueuedFiles cancel", () => {
+    it("releases a batch stuck on a send that never settles", async () => {
+        const abort = new AbortController();
+        const sent: number[] = [];
+        const done = sendQueuedFiles(
+            [0, 1, 2],
+            (item) =>
+                item === 0
+                    ? new Promise<void>(() => {}) // hangs forever
+                    : Promise.resolve(),
+            (item) => sent.push(item),
+            3,
+            abort.signal,
+        );
+        abort.abort();
+        const err = await done.catch((e: unknown) => e);
+        expect(isAbortError(err)).toBe(true);
+        // Later items still posted in order would wait behind item 0; they
+        // settle, but item 0 never committed.
+        expect(sent).not.toContain(0);
+    });
+
+    it("does not start items once cancelled", async () => {
+        const abort = new AbortController();
+        abort.abort();
+        const send = vi.fn(() => Promise.resolve());
+        await expect(
+            sendQueuedFiles([1, 2], send, () => {}, 3, abort.signal),
+        ).rejects.toSatisfy(isAbortError);
+        expect(send).not.toHaveBeenCalled();
+    });
+});
+
+describe("untilAborted", () => {
+    it("passes the result through without a signal", async () => {
+        await expect(untilAborted(Promise.resolve(3))).resolves.toBe(3);
+    });
+
+    it("rejects on abort and swallows the late failure", async () => {
+        const abort = new AbortController();
+        let fail: (e: unknown) => void = () => {};
+        const work = new Promise<number>((_, reject) => (fail = reject));
+        const p = untilAborted(work, abort.signal);
+        abort.abort();
+        await expect(p).rejects.toSatisfy(isAbortError);
+        fail(new Error("late")); // must not surface as unhandled
     });
 });

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { matrixErrorMessage } from "$lib/utils/knock";
     import { t } from "$lib/i18n";
     import {
         pollDialogState,
@@ -49,9 +50,10 @@
             closeCreatePollDialog();
         } catch (err) {
             showErrorToast(
-                err instanceof Error
-                    ? err.message
-                    : t("createPollDialog.failedToCreatePoll"),
+                matrixErrorMessage(
+                    err,
+                    t("createPollDialog.failedToCreatePoll"),
+                ),
             );
             submitting = false;
         }

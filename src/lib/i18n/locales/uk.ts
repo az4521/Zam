@@ -1612,6 +1612,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Не вдалося відредагувати ваше останнє повідомлення",
     "messageInput.sendingAttachments":
         "{count, plural, one {Надсилання # вкладення…} few {Надсилання # вкладень…} many {Надсилання # вкладень…} other {Надсилання # вкладення…}}",
+    "messageInput.cancelSendingAttachments": "Скасувати надсилання",
 
     // src/lib/components/messages/MessageItem.svelte
     "messageItem.viewProfile": "Переглянути профіль",
@@ -1666,8 +1667,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.download": "Завантажити",
     "messageItem.openThread": "Відкрити гілку",
     "messageItem.failedToSend": "Не вдалося надіслати.",
-    "messageItem.blockedByPolicyServer":
-        "Заблоковано сервером політик цієї кімнати ({server})",
+    "sendError.blockedByPolicyServer":
+        "Заблоковано сервером політик цієї кімнати",
+    "sendError.blockedByPolicyServerReason":
+        "Заблоковано сервером політик цієї кімнати: {reason}",
     "messageItem.retrying": "Повторна спроба…",
     "messageItem.showWhoReadThisMessage":
         "Показати, хто прочитав це повідомлення",

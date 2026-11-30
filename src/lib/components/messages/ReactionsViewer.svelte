@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { policyErrorText } from "$lib/utils/policyRejection";
     // Who reacted to a message, by reaction: a tab per reaction, and for the
     // selected one each reactor with when they reacted (and a remove button on
     // your own). A centred dialog on desktop, a bottom sheet on mobile. The
@@ -89,7 +90,9 @@
             await removeReaction(room.roomId, reactionEventId);
         } catch (err) {
             console.error("Failed to remove reaction:", err);
-            showErrorToast(t("reactionsViewer.couldNotRemove"));
+            showErrorToast(
+                policyErrorText(err) ?? t("reactionsViewer.couldNotRemove"),
+            );
         } finally {
             const next = new Set(removing);
             next.delete(reactionEventId);

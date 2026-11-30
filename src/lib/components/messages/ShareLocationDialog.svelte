@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { matrixErrorMessage } from "$lib/utils/knock";
     import { t } from "$lib/i18n";
     import {
         locationDialogState,
@@ -65,9 +66,10 @@
                 closeShareLocationDialog();
             } catch (err) {
                 showErrorToast(
-                    err instanceof Error
-                        ? err.message
-                        : t("shareLocationDialog.failedToStartLiveLocation"),
+                    matrixErrorMessage(
+                        err,
+                        t("shareLocationDialog.failedToStartLiveLocation"),
+                    ),
                 );
                 sending = false;
             }
@@ -83,9 +85,10 @@
             closeShareLocationDialog();
         } catch (err) {
             showErrorToast(
-                err instanceof Error
-                    ? err.message
-                    : t("shareLocationDialog.failedToShareLocation"),
+                matrixErrorMessage(
+                    err,
+                    t("shareLocationDialog.failedToShareLocation"),
+                ),
             );
             sending = false;
         }
