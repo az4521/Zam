@@ -418,6 +418,11 @@ const messages: Partial<Record<MessageKey, string>> = {
         "No se pudo cambiar dónde se ofrece este paquete.",
     "soundboard.addedToYours":
         "{count, plural, one {Se añadió # sonido a tu paquete.} other {Se añadieron # sonidos a tu paquete.}}",
+    "soundboard.heardInCall": "Reproducidos en esta llamada",
+    "soundboard.addToMySoundboard": "Añadir a mi soundboard",
+    "soundboard.addToMineNamed": "Añadir {name} a mi soundboard",
+    "soundboard.copyFailed": "No se pudo añadir el sonido.",
+    "soundboard.joinSoundFailed": "No se pudo guardar tu sonido de entrada.",
     "soundboard.alreadyYours": "Ya está en tu paquete.",
     // src/lib/matrix/soundboard.ts
     "soundboard.badName":
@@ -3344,6 +3349,15 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.preview": "Vista previa",
     "voiceAudioSettings.callSounds": "Sonidos de llamada",
     "voiceAudioSettings.playCallSounds": "Reproducir sonidos de llamada",
+    "voiceAudioSettings.customJoinSounds":
+        "Reproducir los sonidos de entrada de otros",
+    "voiceAudioSettings.customJoinSoundsHint":
+        "Cuando alguien entra, reproducir el sonido que eligió en lugar del predeterminado.",
+    "voiceAudioSettings.yourJoinSound": "Tu sonido de entrada",
+    "voiceAudioSettings.yourJoinSoundHint":
+        "Lo que oyen los demás cuando entras en una llamada.",
+    "voiceAudioSettings.yourJoinSoundEmpty":
+        "Añade sonidos a tu soundboard para elegir uno.",
     "voiceAudioSettings.soundVolume": "Volumen de los sonidos",
     "voiceAudioSettings.ringing": "Timbre",
     "voiceAudioSettings.ringForIncomingDmCalls":
@@ -4583,6 +4597,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.noiseSuppressionGpu": "Aceleración por GPU",
     "settingsSearch.adaptiveStream": "Calidad de vídeo adaptativa",
     "settingsSearch.callVolume": "Volumen de las llamadas",
+    "settingsSearch.customJoinSounds":
+        "Reproducir los sonidos de entrada de otros",
+    "settingsSearch.yourJoinSound": "Tu sonido de entrada",
     "settingsSearch.playCallSounds": "Reproducir sonidos de llamada",
     "settingsSearch.ringForIncomingDmCalls":
         "Sonar con las llamadas entrantes de MD",

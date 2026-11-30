@@ -434,6 +434,11 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Не удалось изменить, где предлагается этот набор.",
     "soundboard.addedToYours":
         "{count, plural, one {Добавлен # звук в ваш набор.} few {Добавлено # звука в ваш набор.} many {Добавлено # звуков в ваш набор.} other {Добавлено # звука в ваш набор.}}",
+    "soundboard.heardInCall": "Звучали в этом звонке",
+    "soundboard.addToMySoundboard": "Добавить в мою звуковую панель",
+    "soundboard.addToMineNamed": "Добавить {name} в мою звуковую панель",
+    "soundboard.copyFailed": "Не удалось добавить звук.",
+    "soundboard.joinSoundFailed": "Не удалось сохранить звук входа.",
     "soundboard.alreadyYours": "Уже в вашем наборе.",
     // src/lib/matrix/soundboard.ts
     "soundboard.badName":
@@ -3377,6 +3382,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.preview": "Предпросмотр",
     "voiceAudioSettings.callSounds": "Звуки звонков",
     "voiceAudioSettings.playCallSounds": "Проигрывать звуки звонков",
+    "voiceAudioSettings.customJoinSounds": "Проигрывать звуки входа других",
+    "voiceAudioSettings.customJoinSoundsHint":
+        "Когда кто-то входит, проигрывать выбранный им звук вместо стандартного.",
+    "voiceAudioSettings.yourJoinSound": "Ваш звук входа",
+    "voiceAudioSettings.yourJoinSoundHint":
+        "Что слышат другие, когда вы входите в звонок.",
+    "voiceAudioSettings.yourJoinSoundEmpty":
+        "Добавьте звуки на звуковую панель, чтобы выбрать один.",
     "voiceAudioSettings.soundVolume": "Громкость звуков",
     "voiceAudioSettings.ringing": "Вызов",
     "voiceAudioSettings.ringForIncomingDmCalls":
@@ -4558,6 +4571,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.noiseSuppressionGpu": "Ускорение на GPU",
     "settingsSearch.adaptiveStream": "Адаптивное качество видео",
     "settingsSearch.callVolume": "Громкость звонка",
+    "settingsSearch.customJoinSounds": "Проигрывать звуки входа других",
+    "settingsSearch.yourJoinSound": "Ваш звук входа",
     "settingsSearch.playCallSounds": "Проигрывать звуки звонков",
     "settingsSearch.ringForIncomingDmCalls":
         "Звонить при входящих звонках в личных чатах",

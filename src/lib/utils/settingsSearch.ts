@@ -580,6 +580,16 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "voice",
+        label: t("settingsSearch.customJoinSounds"),
+        keywords: ["join sound", "entrance sound", "soundboard"],
+    },
+    {
+        tab: "voice",
+        label: t("settingsSearch.yourJoinSound"),
+        keywords: ["join sound", "entrance sound", "join noise", "soundboard"],
+    },
+    {
+        tab: "voice",
         label: t("settingsSearch.ringForIncomingDmCalls"),
         keywords: ["ringtone", "incoming call"],
     },

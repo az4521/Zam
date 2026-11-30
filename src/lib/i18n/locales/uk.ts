@@ -422,6 +422,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.globalFailed": "Не вдалося змінити, де пропонується цей набір.",
     "soundboard.addedToYours":
         "{count, plural, one {Додано # звук до вашого набору.} few {Додано # звуки до вашого набору.} many {Додано # звуків до вашого набору.} other {Додано # звуку до вашого набору.}}",
+    "soundboard.heardInCall": "Звучали в цьому виклику",
+    "soundboard.addToMySoundboard": "Додати до моєї звукової панелі",
+    "soundboard.addToMineNamed": "Додати {name} до моєї звукової панелі",
+    "soundboard.copyFailed": "Не вдалося додати звук.",
+    "soundboard.joinSoundFailed": "Не вдалося зберегти звук входу.",
     "soundboard.alreadyYours": "Уже у вашому наборі.",
     "soundboard.badEmoji": "Це не один емодзі.",
     "soundboard.emoji": "Емодзі",
@@ -3371,6 +3376,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.preview": "Попередній перегляд",
     "voiceAudioSettings.callSounds": "Звуки викликів",
     "voiceAudioSettings.playCallSounds": "Відтворювати звуки викликів",
+    "voiceAudioSettings.customJoinSounds": "Відтворювати звуки входу інших",
+    "voiceAudioSettings.customJoinSoundsHint":
+        "Коли хтось входить, відтворювати обраний ним звук замість стандартного.",
+    "voiceAudioSettings.yourJoinSound": "Ваш звук входу",
+    "voiceAudioSettings.yourJoinSoundHint":
+        "Що чують інші, коли ви входите до виклику.",
+    "voiceAudioSettings.yourJoinSoundEmpty":
+        "Додайте звуки до звукової панелі, щоб вибрати один.",
     "voiceAudioSettings.soundVolume": "Гучність звуків",
     "voiceAudioSettings.ringing": "Дзвінок",
     "voiceAudioSettings.ringForIncomingDmCalls":
@@ -4551,6 +4564,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.noiseSuppressionGpu": "Прискорення GPU",
     "settingsSearch.adaptiveStream": "Адаптивна якість відео",
     "settingsSearch.callVolume": "Гучність виклику",
+    "settingsSearch.customJoinSounds": "Відтворювати звуки входу інших",
+    "settingsSearch.yourJoinSound": "Ваш звук входу",
     "settingsSearch.playCallSounds": "Відтворювати звуки викликів",
     "settingsSearch.ringForIncomingDmCalls":
         "Дзвонити під час вхідних викликів в особистих чатах",

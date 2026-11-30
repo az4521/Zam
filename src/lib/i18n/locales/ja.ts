@@ -391,6 +391,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.globalFailed": "このパックを使う場所を変更できませんでした。",
     "soundboard.addedToYours":
         "{count, plural, other {#件のサウンドを自分のパックに追加しました。}}",
+    "soundboard.heardInCall": "この通話で再生されたサウンド",
+    "soundboard.addToMySoundboard": "自分のサウンドボードに追加",
+    "soundboard.addToMineNamed": "{name} を自分のサウンドボードに追加",
+    "soundboard.copyFailed": "サウンドを追加できませんでした。",
+    "soundboard.joinSoundFailed": "参加サウンドを保存できませんでした。",
     "soundboard.alreadyYours": "すでに自分のパックにあります。",
     "soundboard.badName":
         "1～100 文字の英数字 (A-Z, 0-9)、ハイフン、アンダースコアを使ってください。スペースはアンダースコアになります。",
@@ -2990,6 +2995,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.preview": "プレビュー",
     "voiceAudioSettings.callSounds": "通話サウンド",
     "voiceAudioSettings.playCallSounds": "通話サウンドを再生",
+    "voiceAudioSettings.customJoinSounds": "他の人の参加サウンドを再生",
+    "voiceAudioSettings.customJoinSoundsHint":
+        "誰かが参加したとき、既定の音の代わりにその人が選んだサウンドを再生します。",
+    "voiceAudioSettings.yourJoinSound": "自分の参加サウンド",
+    "voiceAudioSettings.yourJoinSoundHint":
+        "あなたが通話に参加したときに他の人が聞く音です。",
+    "voiceAudioSettings.yourJoinSoundEmpty":
+        "サウンドボードにサウンドを追加すると選べます。",
     "voiceAudioSettings.soundVolume": "音量",
     "voiceAudioSettings.ringing": "着信音",
     "voiceAudioSettings.ringForIncomingDmCalls": "着信DM通話で鳴らす",
@@ -3982,6 +3995,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.noiseSuppressionGpu": "GPUアクセラレーション",
     "settingsSearch.adaptiveStream": "適応型ビデオ画質",
     "settingsSearch.callVolume": "通話音量",
+    "settingsSearch.customJoinSounds": "他の人の参加サウンドを再生",
+    "settingsSearch.yourJoinSound": "自分の参加サウンド",
     "settingsSearch.playCallSounds": "通話音を再生",
     "settingsSearch.ringForIncomingDmCalls": "DMの着信通話で呼び出し音を鳴らす",
     "settingsSearch.blockedUsers": "ブロックしたユーザー",

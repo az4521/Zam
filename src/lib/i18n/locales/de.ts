@@ -425,6 +425,12 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Konnte nicht ändern, wo dieses Paket angeboten wird.",
     "soundboard.addedToYours":
         "{count, plural, one {# Sound zu deinem Paket hinzugefügt.} other {# Sounds zu deinem Paket hinzugefügt.}}",
+    "soundboard.heardInCall": "In diesem Anruf abgespielt",
+    "soundboard.addToMySoundboard": "Zu meinem Soundboard hinzufügen",
+    "soundboard.addToMineNamed": "{name} zu meinem Soundboard hinzufügen",
+    "soundboard.copyFailed": "Der Sound konnte nicht hinzugefügt werden.",
+    "soundboard.joinSoundFailed":
+        "Dein Beitrittssound konnte nicht gespeichert werden.",
     "soundboard.alreadyYours": "Bereits in deinem Paket.",
     // src/lib/matrix/soundboard.ts
     "soundboard.badName":
@@ -3324,6 +3330,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.preview": "Vorschau",
     "voiceAudioSettings.callSounds": "Anruftöne",
     "voiceAudioSettings.playCallSounds": "Anruftöne abspielen",
+    "voiceAudioSettings.customJoinSounds": "Beitrittssounds anderer abspielen",
+    "voiceAudioSettings.customJoinSoundsHint":
+        "Wenn jemand beitritt, den von dieser Person gewählten Sound statt des Standardsounds abspielen.",
+    "voiceAudioSettings.yourJoinSound": "Dein Beitrittssound",
+    "voiceAudioSettings.yourJoinSoundHint":
+        "Was andere hören, wenn du einem Anruf beitrittst.",
+    "voiceAudioSettings.yourJoinSoundEmpty":
+        "Füge deinem Soundboard Sounds hinzu, um einen auszuwählen.",
     "voiceAudioSettings.soundVolume": "Tonlautstärke",
     "voiceAudioSettings.ringing": "Klingeln",
     "voiceAudioSettings.ringForIncomingDmCalls":
@@ -4576,6 +4590,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.noiseSuppressionGpu": "GPU-Beschleunigung",
     "settingsSearch.adaptiveStream": "Adaptive Videoqualität",
     "settingsSearch.callVolume": "Anruflautstärke",
+    "settingsSearch.customJoinSounds": "Beitrittssounds anderer abspielen",
+    "settingsSearch.yourJoinSound": "Dein Beitrittssound",
     "settingsSearch.playCallSounds": "Anruftöne abspielen",
     "settingsSearch.ringForIncomingDmCalls":
         "Bei Anrufen in Direktnachrichten klingeln",

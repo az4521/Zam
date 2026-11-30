@@ -441,6 +441,11 @@ export const en = {
     "soundboard.globalFailed": "Couldn't change where this pack is offered.",
     "soundboard.addedToYours":
         "{count, plural, one {Added # sound to your pack.} other {Added # sounds to your pack.}}",
+    "soundboard.heardInCall": "Played in this call",
+    "soundboard.addToMySoundboard": "Add to my soundboard",
+    "soundboard.addToMineNamed": "Add {name} to my soundboard",
+    "soundboard.copyFailed": "Couldn't add the sound.",
+    "soundboard.joinSoundFailed": "Couldn't save your join sound.",
     "soundboard.alreadyYours": "Already in your pack.",
     // src/lib/matrix/soundboard.ts
     "soundboard.badName":
@@ -3294,6 +3299,14 @@ export const en = {
     "voiceAudioSettings.preview": "Preview",
     "voiceAudioSettings.callSounds": "Call sounds",
     "voiceAudioSettings.playCallSounds": "Play call sounds",
+    "voiceAudioSettings.customJoinSounds": "Play others' join sounds",
+    "voiceAudioSettings.customJoinSoundsHint":
+        "When someone joins, play the sound they picked instead of the default one.",
+    "voiceAudioSettings.yourJoinSound": "Your join sound",
+    "voiceAudioSettings.yourJoinSoundHint":
+        "What others hear when you join a call.",
+    "voiceAudioSettings.yourJoinSoundEmpty":
+        "Add sounds to your soundboard to pick one.",
     "voiceAudioSettings.soundVolume": "Sound volume",
     "voiceAudioSettings.ringing": "Ringing",
     "voiceAudioSettings.ringForIncomingDmCalls": "Ring for incoming DM calls",
@@ -4462,6 +4475,8 @@ export const en = {
     "settingsSearch.noiseSuppressionGpu": "GPU acceleration",
     "settingsSearch.adaptiveStream": "Adaptive video quality",
     "settingsSearch.callVolume": "Call volume",
+    "settingsSearch.customJoinSounds": "Play others' join sounds",
+    "settingsSearch.yourJoinSound": "Your join sound",
     "settingsSearch.playCallSounds": "Play call sounds",
     "settingsSearch.ringForIncomingDmCalls": "Ring for incoming DM calls",
     "settingsSearch.blockedUsers": "Blocked users",
