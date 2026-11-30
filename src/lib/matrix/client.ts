@@ -5,6 +5,7 @@ import {
     type ReactionDetailGroup,
 } from "$lib/utils/reactionDetails";
 import type { SoundPackContent } from "$lib/utils/soundboard";
+import { parseJoinSound, type JoinSound } from "$lib/utils/joinSound";
 import { AUDIT_EVENT_TYPES, type RawAuditEvent } from "$lib/utils/auditLog";
 import type { DelayedEventItem } from "$lib/utils/scheduledMessages";
 import type { RecentEmoji } from "$lib/utils/recentEmoji";
@@ -13236,6 +13237,8 @@ export interface VoiceMembership {
     userId: string;
     deviceId: string;
     joinedTs: number;
+    /** The sound they chose to announce their joining (joinSound.ts). */
+    joinSound?: JoinSound | null;
 }
 
 /** Non-expired MatrixRTC memberships for a room (empty when no call). */
@@ -13356,7 +13359,18 @@ export function getRoomCallMemberships(room: Room): VoiceMembership[] {
             userId: m.userId,
             deviceId: m.deviceId,
             joinedTs: m.createdTs(),
+            joinSound: membershipJoinSound(m),
         }));
+}
+
+function membershipJoinSound(m: {
+    applicationData: unknown;
+}): JoinSound | null {
+    try {
+        return parseJoinSound(m.applicationData);
+    } catch {
+        return null;
+    }
 }
 
 /** Whether we are joined to a room and who is in its call, for deciding a
@@ -13530,6 +13544,9 @@ export {
     setParticipantShareVolume,
     setParticipantSoundVolume,
     playSoundboardSound,
+    playJoinSound,
+    refreshJoinSoundMembership,
+    onSoundboardHeard,
     refreshDecodeSupport,
     refreshShareSmoothing,
     shareBitrateHeldAt,

@@ -417,6 +417,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.globalFailed": "Impossible de modifier où ce pack est proposé.",
     "soundboard.addedToYours":
         "{count, plural, one {# son ajouté à votre pack.} other {# sons ajoutés à votre pack.}}",
+    "soundboard.heardInCall": "Joués dans cet appel",
+    "soundboard.addToMySoundboard": "Ajouter à ma soundboard",
+    "soundboard.addToMineNamed": "Ajouter {name} à ma soundboard",
+    "soundboard.copyFailed": "Impossible d'ajouter le son.",
+    "soundboard.joinSoundFailed": "Impossible d'enregistrer ton son d'arrivée.",
     "soundboard.alreadyYours": "Déjà dans votre pack.",
     // src/lib/matrix/soundboard.ts
     "soundboard.badName":
@@ -3302,6 +3307,15 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.preview": "Aperçu",
     "voiceAudioSettings.callSounds": "Sons des appels",
     "voiceAudioSettings.playCallSounds": "Jouer les sons des appels",
+    "voiceAudioSettings.customJoinSounds":
+        "Jouer les sons d'arrivée des autres",
+    "voiceAudioSettings.customJoinSoundsHint":
+        "Quand quelqu'un arrive, jouer le son qu'il a choisi au lieu du son par défaut.",
+    "voiceAudioSettings.yourJoinSound": "Ton son d'arrivée",
+    "voiceAudioSettings.yourJoinSoundHint":
+        "Ce que les autres entendent quand tu rejoins un appel.",
+    "voiceAudioSettings.yourJoinSoundEmpty":
+        "Ajoute des sons à ta soundboard pour en choisir un.",
     "voiceAudioSettings.soundVolume": "Volume des sons",
     "voiceAudioSettings.ringing": "Sonnerie",
     "voiceAudioSettings.ringForIncomingDmCalls":
@@ -4544,6 +4558,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.noiseSuppressionGpu": "Accélération GPU",
     "settingsSearch.adaptiveStream": "Qualité vidéo adaptative",
     "settingsSearch.callVolume": "Volume des appels",
+    "settingsSearch.customJoinSounds": "Jouer les sons d'arrivée des autres",
+    "settingsSearch.yourJoinSound": "Ton son d'arrivée",
     "settingsSearch.playCallSounds": "Jouer les sons des appels",
     "settingsSearch.ringForIncomingDmCalls":
         "Sonner pour les appels en message direct",

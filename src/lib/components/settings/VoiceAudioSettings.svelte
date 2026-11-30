@@ -22,6 +22,7 @@
         setNormalizeCallAudio,
         setCallSoundsEnabled,
         setCallSoundsVolume,
+        setCustomJoinSounds,
         setRingEnabled,
         setRingVolume,
         setRingtone,
@@ -98,6 +99,13 @@
         refreshShareSmoothing,
     } from "$lib/matrix/client";
     import { syncNativeRingEnabled } from "$lib/nativeSession";
+    import {
+        getJoinSound,
+        getUserSounds,
+        setJoinSound,
+    } from "$lib/matrix/soundboard";
+    import { roomsState } from "$lib/stores/rooms.svelte";
+    import { showErrorToast } from "$lib/stores/toasts.svelte";
     import {
         hasNativeCallService,
         canUseFullScreenCalls,
@@ -469,6 +477,31 @@
 
     const selectClass =
         "w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50";
+
+    // The user's own join sound (soundboard.ts): one of their sounds, kept in
+    // their pack's account data.
+    const ownSounds = $derived.by(() => {
+        void roomsState.roomsTick;
+        return getUserSounds();
+    });
+    const joinSoundName = $derived.by(() => {
+        void roomsState.roomsTick;
+        return getJoinSound()?.name ?? "";
+    });
+    let joinSoundSaving = $state(false);
+    async function pickJoinSound(name: string) {
+        joinSoundSaving = true;
+        try {
+            await setJoinSound(name || null);
+            roomsState.roomsTick++;
+        } catch (err) {
+            showErrorToast(
+                (err as Error)?.message || t("soundboard.joinSoundFailed"),
+            );
+        } finally {
+            joinSoundSaving = false;
+        }
+    }
 </script>
 
 <div class="space-y-6">
@@ -1035,6 +1068,53 @@
                 }}
                 onchange={() => playCallSound("selfJoin")}
             />
+        </div>
+        <div
+            class="mt-3 flex items-center gap-3 py-2 border-t border-zam-divider"
+        >
+            <div class="flex-1 min-w-0">
+                <p class="text-sm text-zam-textPrimary">
+                    {t("voiceAudioSettings.customJoinSounds")}
+                </p>
+                <p class="text-xs text-zam-textMuted">
+                    {t("voiceAudioSettings.customJoinSoundsHint")}
+                </p>
+            </div>
+            <ToggleSwitch
+                checked={settingsState.customJoinSounds}
+                onChange={(v) => setCustomJoinSounds(v)}
+                label={t("voiceAudioSettings.customJoinSounds")}
+            />
+        </div>
+        <div class="mt-2 flex items-center gap-3">
+            <div class="flex-1 min-w-0">
+                <label
+                    for="own-join-sound"
+                    class="block text-sm text-zam-textPrimary"
+                >
+                    {t("voiceAudioSettings.yourJoinSound")}
+                </label>
+                <p class="text-xs text-zam-textMuted">
+                    {ownSounds.length > 0
+                        ? t("voiceAudioSettings.yourJoinSoundHint")
+                        : t("voiceAudioSettings.yourJoinSoundEmpty")}
+                </p>
+            </div>
+            <select
+                id="own-join-sound"
+                class="flex-shrink-0 max-w-[45%] bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+                value={joinSoundName}
+                disabled={joinSoundSaving ||
+                    (ownSounds.length === 0 && joinSoundName === "")}
+                onchange={(e) => void pickJoinSound(e.currentTarget.value)}
+            >
+                <option value="">{t("common.default")}</option>
+                {#each ownSounds as sound (sound.name)}
+                    <option value={sound.name}>
+                        {sound.emoji ? `${sound.emoji} ` : ""}{sound.name}
+                    </option>
+                {/each}
+            </select>
         </div>
     </section>
 

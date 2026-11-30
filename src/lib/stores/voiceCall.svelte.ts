@@ -10,6 +10,8 @@ import {
     setMicGateOpenAtJoin,
     setVoicePlaybackMuted,
     onVoiceSessionsChanged,
+    onSoundboardHeard,
+    playJoinSound,
     onVoiceConnStateChanged,
     onActiveSpeakersChanged,
     onVoiceCallError,
@@ -94,6 +96,14 @@ import {
     type CallSoundName,
 } from "$lib/utils/callSounds";
 import { playCallSound, configureCallSounds } from "$lib/audio/soundEffects";
+import {
+    copiedSoundName,
+    planPeerJoinSounds,
+    rememberHeardSound,
+    type HeardSound,
+    type RosterEntry,
+} from "$lib/utils/joinSound";
+import { getAvailableSoundPacks } from "$lib/matrix/soundboard";
 import {
     settingsState,
     setParticipantAudioSetting,
@@ -230,6 +240,9 @@ class VoiceCallState {
      *  call stack reports them. Null route = no route control here. */
     audioRoute = $state<NativeAudioRoute | null>(null);
     availableAudioRoutes = $state<NativeAudioRoute[]>([]);
+    /** Sounds others played in this call, newest first, so the listener can
+     *  copy one to their own soundboard. Cleared when the call ends. */
+    heardSounds = $state<HeardSound[]>([]);
 }
 
 export const voiceCallState = new VoiceCallState();
@@ -502,23 +515,46 @@ export function initVoiceCall(): () => void {
         lastPlayed.set(name, now);
         playCallSound(name);
     };
-    const rosterIds = (roomId: string | null): string[] => {
+    const rosterEntries = (roomId: string | null): RosterEntry[] => {
         const room = roomId ? getRoom(roomId) : null;
         return room
-            ? getRoomCallMemberships(room).map(
-                  (m) => `${m.userId}:${m.deviceId}`,
-              )
+            ? getRoomCallMemberships(room).map((m) => ({
+                  id: `${m.userId}:${m.deviceId}`,
+                  userId: m.userId,
+                  joinSound: m.joinSound,
+              }))
             : [];
+    };
+    const rosterIds = (roomId: string | null): string[] =>
+        rosterEntries(roomId).map((m) => m.id);
+    // A custom join sound that can't be played gets the default one.
+    const playPeerJoin = (userId: string, mxcUrl: string) => {
+        void playJoinSound(userId, mxcUrl).then((played) => {
+            if (!played) playGated("peerJoin");
+        });
     };
 
     const unsubSessions = onVoiceSessionsChanged(() => {
         voiceCallState.voiceTick++;
         if (voiceCallState.connState !== "connected" || !voiceCallState.roomId)
             return;
-        const ids = rosterIds(voiceCallState.roomId);
-        const sounds = diffPeerSounds(peerIds, ids, auth.userId ?? "");
+        const entries = rosterEntries(voiceCallState.roomId);
+        const ids = entries.map((m) => m.id);
+        const me = auth.userId ?? "";
+        const sounds = diffPeerSounds(peerIds, ids, me);
         if (sounds.length) lastRosterChangeAt = Date.now();
-        for (const sound of sounds) playGated(sound);
+        const joins = planPeerJoinSounds(
+            peerIds,
+            entries,
+            me,
+            settingsState.callSoundsEnabled && settingsState.customJoinSounds,
+        );
+        for (const sound of sounds) {
+            if (sound !== "peerJoin") playGated(sound);
+            else if (joins.fallback) playGated(sound);
+        }
+        for (const { userId, mxcUrl } of joins.custom)
+            playPeerJoin(userId, mxcUrl);
         peerIds = ids;
     });
     const unsubConn = onVoiceConnStateChanged((state, roomId) => {
@@ -591,6 +627,7 @@ export function initVoiceCall(): () => void {
             voiceCallState.cameraOn = false;
             voiceCallState.focusedTileKey = null;
             voiceCallState.callWidgetIds = [];
+            voiceCallState.heardSounds = [];
             callPipState.dismissed = false;
             void clearCallStatus();
             if (prevRoomId) {
@@ -612,6 +649,25 @@ export function initVoiceCall(): () => void {
             }
         }
         voiceCallState.voiceTick++;
+    });
+    const unsubHeard = onSoundboardHeard(({ userId, mxcUrl, shortcode }) => {
+        // The pack entry it came from, when we have it, for its emoji.
+        const room = voiceCallState.roomId
+            ? getRoom(voiceCallState.roomId)
+            : null;
+        const known = getAvailableSoundPacks(room)
+            .flatMap((pack) => pack.sounds)
+            .find((s) => s.mxcUrl === mxcUrl);
+        voiceCallState.heardSounds = rememberHeardSound(
+            voiceCallState.heardSounds,
+            {
+                mxcUrl,
+                name: known?.name ?? copiedSoundName(shortcode),
+                ...(known?.emoji ? { emoji: known.emoji } : {}),
+                userId,
+                at: Date.now(),
+            },
+        );
     });
     const unsubSpeakers = onActiveSpeakersChanged((ids) => {
         voiceCallState.speakingMemberIds = ids;
@@ -727,6 +783,7 @@ export function initVoiceCall(): () => void {
         clearRecentlyLeftTimer();
         unsubSessions();
         unsubConn();
+        unsubHeard();
         unsubSpeakers();
         unsubWatchers();
         unsubMutes();

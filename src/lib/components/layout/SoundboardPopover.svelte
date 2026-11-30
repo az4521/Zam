@@ -9,13 +9,20 @@
     import { focusTrap } from "$lib/actions/focusTrap";
     import { dismissOnOutsidePointer } from "$lib/actions/dismissOnOutsidePointer";
     import { openModal, clearModalIfOwner } from "$lib/stores/interface.svelte";
-    import { getAvailableSoundPacks } from "$lib/matrix/soundboard";
+    import {
+        addHeardSoundToUserPack,
+        getAvailableSoundPacks,
+        getUserSounds,
+        importSoundsToUserPack,
+    } from "$lib/matrix/soundboard";
+    import type { HeardSound } from "$lib/utils/joinSound";
     import { playSoundboardSound } from "$lib/matrix/client";
     import { auth } from "$lib/stores/auth.svelte";
     import { roomsState } from "$lib/stores/rooms.svelte";
     import {
         participantAudioFor,
         setUserSoundVolume,
+        voiceCallState,
     } from "$lib/stores/voiceCall.svelte";
     import { settingsState } from "$lib/stores/settings.svelte";
     import { MAX_SOUND_VOLUME, type Sound } from "$lib/utils/soundboard";
@@ -39,6 +46,34 @@
         return participantAudioFor(myId).soundVolume;
     });
     let failed = $state(false);
+    /** Media already in the user's own pack, which gets no "add" button. */
+    const mine = $derived.by(() => {
+        void roomsState.roomsTick;
+        return new Set(getUserSounds().map((s) => s.mxcUrl));
+    });
+    const heard = $derived(
+        voiceCallState.heardSounds.filter((s) => !mine.has(s.mxcUrl)),
+    );
+    let notice = $state("");
+    let adding = $state<string | null>(null);
+
+    async function addToMine(mxcUrl: string, copy: () => Promise<unknown>) {
+        adding = mxcUrl;
+        notice = "";
+        try {
+            await copy();
+            roomsState.roomsTick++;
+            notice = t("soundboard.addedToYours", { count: 1 });
+        } catch (err) {
+            notice = (err as Error)?.message || t("soundboard.copyFailed");
+        } finally {
+            adding = null;
+        }
+    }
+    const addPackSound = (sound: Sound) =>
+        addToMine(sound.mxcUrl, () => importSoundsToUserPack([sound]));
+    const addHeardSound = (sound: HeardSound) =>
+        addToMine(sound.mxcUrl, () => addHeardSoundToUserPack(sound));
 
     onMount(() => {
         const token = openModal("soundboard", onClose);
@@ -90,6 +125,20 @@
     }
 </script>
 
+{#snippet plusIcon()}
+    <svg
+        viewBox="0 0 16 16"
+        class="h-3 w-3"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        aria-hidden="true"
+    >
+        <path d="M8 3v10M3 8h10" />
+    </svg>
+{/snippet}
+
 {#snippet body()}
     <div class="space-y-3">
         <div>
@@ -124,6 +173,52 @@
                 {t("soundboard.sendFailed")}
             </p>
         {/if}
+        {#if notice}
+            <p class="text-xs text-zam-textMuted" role="status">{notice}</p>
+        {/if}
+        {#if heard.length > 0}
+            <section class="space-y-1.5">
+                <h3
+                    class="text-xs text-zam-textMuted uppercase font-semibold tracking-wide truncate"
+                >
+                    {t("soundboard.heardInCall")}
+                </h3>
+                <div class="flex flex-wrap gap-1.5">
+                    {#each heard as sound (sound.mxcUrl)}
+                        <div
+                            class="flex max-w-full items-center rounded bg-zam-backgroundSecondary text-sm text-zam-textPrimary"
+                        >
+                            <button
+                                type="button"
+                                onclick={() =>
+                                    play({
+                                        name: sound.name,
+                                        mxcUrl: sound.mxcUrl,
+                                    })}
+                                title={sound.name}
+                                class="max-w-[10rem] truncate pl-3 pr-2 py-1.5 rounded-l hover:bg-zam-accent hover:text-white transition-colors"
+                            >
+                                {sound.emoji
+                                    ? `${sound.emoji} ${sound.name}`
+                                    : sound.name}
+                            </button>
+                            <button
+                                type="button"
+                                onclick={() => addHeardSound(sound)}
+                                disabled={adding === sound.mxcUrl}
+                                title={t("soundboard.addToMySoundboard")}
+                                aria-label={t("soundboard.addToMineNamed", {
+                                    name: sound.name,
+                                })}
+                                class="px-2 py-1.5 rounded-r border-l border-zam-divider hover:bg-zam-accent hover:text-white transition-colors disabled:opacity-50"
+                            >
+                                {@render plusIcon()}
+                            </button>
+                        </div>
+                    {/each}
+                </div>
+            </section>
+        {/if}
         {#each packs as pack (pack.id)}
             <section class="space-y-1.5">
                 <h3
@@ -133,33 +228,51 @@
                 </h3>
                 <div class="flex flex-wrap gap-1.5">
                     {#each pack.sounds as sound (sound.name)}
-                        {#if sound.emoji}
-                            <button
-                                type="button"
-                                onclick={() => play(sound)}
-                                title={sound.body ?? sound.name}
-                                aria-label={sound.name}
-                                class="flex w-16 max-w-full flex-col items-center gap-0.5 px-1 py-1.5 rounded bg-zam-backgroundSecondary hover:bg-zam-accent hover:text-white text-zam-textPrimary transition-colors"
-                            >
-                                <span
-                                    class="text-3xl leading-none"
-                                    aria-hidden="true">{sound.emoji}</span
+                        <div class="relative group max-w-full">
+                            {#if sound.emoji}
+                                <button
+                                    type="button"
+                                    onclick={() => play(sound)}
+                                    title={sound.body ?? sound.name}
+                                    aria-label={sound.name}
+                                    class="flex w-16 max-w-full flex-col items-center gap-0.5 px-1 py-1.5 rounded bg-zam-backgroundSecondary hover:bg-zam-accent hover:text-white text-zam-textPrimary transition-colors"
                                 >
-                                <span
-                                    class="max-w-full truncate text-[11px] leading-tight"
-                                    aria-hidden="true">{sound.name}</span
+                                    <span
+                                        class="text-3xl leading-none"
+                                        aria-hidden="true">{sound.emoji}</span
+                                    >
+                                    <span
+                                        class="max-w-full truncate text-[11px] leading-tight"
+                                        aria-hidden="true">{sound.name}</span
+                                    >
+                                </button>
+                            {:else}
+                                <button
+                                    type="button"
+                                    onclick={() => play(sound)}
+                                    title={sound.body ?? sound.name}
+                                    class="max-w-full truncate px-3 py-1.5 rounded bg-zam-backgroundSecondary hover:bg-zam-accent hover:text-white text-sm text-zam-textPrimary transition-colors"
                                 >
-                            </button>
-                        {:else}
-                            <button
-                                type="button"
-                                onclick={() => play(sound)}
-                                title={sound.body ?? sound.name}
-                                class="max-w-full truncate px-3 py-1.5 rounded bg-zam-backgroundSecondary hover:bg-zam-accent hover:text-white text-sm text-zam-textPrimary transition-colors"
-                            >
-                                {sound.name}
-                            </button>
-                        {/if}
+                                    {sound.name}
+                                </button>
+                            {/if}
+                            {#if pack.id !== "user" && !mine.has(sound.mxcUrl)}
+                                <button
+                                    type="button"
+                                    onclick={() => addPackSound(sound)}
+                                    disabled={adding === sound.mxcUrl}
+                                    title={t("soundboard.addToMySoundboard")}
+                                    aria-label={t("soundboard.addToMineNamed", {
+                                        name: sound.name,
+                                    })}
+                                    class="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-zam-divider bg-zam-backgroundTertiary text-zam-textPrimary shadow hover:bg-zam-accent hover:text-white transition-opacity disabled:opacity-50 {touch
+                                        ? ''
+                                        : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100'}"
+                                >
+                                    {@render plusIcon()}
+                                </button>
+                            {/if}
+                        </div>
                     {/each}
                 </div>
             </section>

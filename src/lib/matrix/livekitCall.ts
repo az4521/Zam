@@ -144,7 +144,7 @@ import {
     type ParticipantAudio,
 } from "$lib/utils/participantAudio";
 import { runWithMediaTitle } from "$lib/utils/mediaTitle";
-import { mxcToHttp } from "./media";
+import { fetchMediaBytes, mxcToHttp } from "./media";
 import {
     deleteCachedSound,
     getCachedSound,
@@ -160,8 +160,14 @@ import {
     decodeSoundboardMessage,
     encodeSoundboardMessage,
     soundGain,
+    USER_SOUNDBOARD_TYPE,
     type Sound,
+    type SoundPackContent,
 } from "$lib/utils/soundboard";
+import {
+    chosenJoinSound,
+    joinSoundApplicationData,
+} from "$lib/utils/joinSound";
 import {
     settingsState,
     uploadOverride,
@@ -1755,8 +1761,16 @@ function handleCallData(
     // packets, so every genuine one arrives as NONE. Filtering on it
     // dropped all soundboard messages in encrypted calls.
     const msg = decodeSoundboardMessage(payload);
-    if (msg)
-        void playSoundboardClip(call, userIdFromIdentity(identity), msg.mxcUrl);
+    if (!msg) return;
+    const userId = userIdFromIdentity(identity);
+    void playSoundboardClip(call, userId, msg.mxcUrl);
+    for (const cb of soundboardHeardSubscribers) {
+        try {
+            cb({ userId, mxcUrl: msg.mxcUrl, shortcode: msg.shortcode });
+        } catch (err) {
+            console.warn("[voice] soundboard listener failed", err);
+        }
+    }
 }
 
 /** What every transport of `call` reports to (call/transport.ts). */
@@ -2110,6 +2124,114 @@ async function playSoundboardClip(
         console.warn("[voice] couldn't play soundboard clip", err);
     } finally {
         if (!started) soundLimiter.done(userId);
+    }
+}
+
+type SoundboardHeardCb = (sound: {
+    userId: string;
+    mxcUrl: string;
+    shortcode: string;
+}) => void;
+const soundboardHeardSubscribers = new Set<SoundboardHeardCb>();
+
+/** Someone else in the call played a soundboard sound. */
+export function onSoundboardHeard(cb: SoundboardHeardCb): () => void {
+    soundboardHeardSubscribers.add(cb);
+    return () => soundboardHeardSubscribers.delete(cb);
+}
+
+/** A whole clip, from memory, the device cache, a download already running,
+ *  or a fresh download (stored for next time). Null when it can't be had. */
+async function wholeSoundBytes(mxcUrl: string): Promise<ArrayBuffer | null> {
+    const stored = await storedSoundBytes(mxcUrl);
+    if (stored) return stored;
+    const running = soundDownloads.get(mxcUrl);
+    if (running) {
+        const bytes = await running;
+        if (bytes) return bytes;
+    }
+    const httpUrl = mxcToHttp(mxcUrl);
+    if (!httpUrl) return null;
+    const pending = fetchMediaBytes(httpUrl, MAX_SOUND_BYTES).then(
+        (bytes) => {
+            rememberSoundBytes(mxcUrl, bytes);
+            void putCachedSound(mxcUrl, bytes);
+            return bytes;
+        },
+        () => null,
+    );
+    soundDownloads.set(mxcUrl, pending);
+    try {
+        return await pending;
+    } finally {
+        if (soundDownloads.get(mxcUrl) === pending)
+            soundDownloads.delete(mxcUrl);
+    }
+}
+
+/**
+ * Play `userId`'s custom join sound at their soundboard level. Unlike a
+ * soundboard play it is fetched whole before it starts, so a sound that can't
+ * be fetched or decoded is known: false then, and the caller plays the default
+ * join sound instead. True when it played, or when that person's sounds are
+ * meant to be silent here.
+ */
+export async function playJoinSound(
+    userId: string,
+    mxcUrl: string,
+): Promise<boolean> {
+    const call = activeVoice;
+    if (!call) return false;
+    const audio = participantAudio.get(userId);
+    const gain = soundGain(
+        voiceOutputVolume,
+        audio?.soundVolume,
+        !!audio?.muted,
+    );
+    if (gain <= 0 || voicePlaybackMuted) return true;
+    const arrivedAt = Date.now();
+    if (!soundLimiter.allow(userId, arrivedAt)) return false;
+    let started = false;
+    try {
+        const graph = ensureAudioGraph(call);
+        if (!graph || activeVoice !== call) return false;
+        let buffer = soundBuffers.get(graph)?.get(mxcUrl) ?? null;
+        if (!buffer) {
+            const bytes = await wholeSoundBytes(mxcUrl);
+            if (bytes) buffer = await soundBuffer(graph, mxcUrl, bytes);
+        }
+        if (!buffer || activeVoice !== call) return false;
+        // Too late to still mean "they just joined".
+        if (Date.now() - arrivedAt > SOUND_START_TTL_MS) return false;
+        started =
+            graph.playBuffer(buffer, gain, () => soundLimiter.done(userId)) !==
+            null;
+        return started;
+    } catch (err) {
+        console.warn("[voice] couldn't play join sound", err);
+        return false;
+    } finally {
+        if (!started) soundLimiter.done(userId);
+    }
+}
+
+/** Our chosen join sound as call membership application data. */
+function ownJoinSoundData(): Record<string, unknown> {
+    const content = matrixClient
+        ?.getAccountData(USER_SOUNDBOARD_TYPE)
+        ?.getContent() as SoundPackContent | undefined;
+    return joinSoundApplicationData(chosenJoinSound(content));
+}
+
+/** Re-send our call membership if our join sound changed while in a call,
+ *  so whoever joins after us (and reads it) has the new one. */
+export async function refreshJoinSoundMembership(): Promise<void> {
+    const call = activeVoice;
+    if (!call) return;
+    try {
+        await call.session.updateApplicationData(ownJoinSoundData());
+    } catch (err) {
+        console.warn("[voice] couldn't update join sound on membership", err);
     }
 }
 
@@ -3236,6 +3358,9 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
             // report theirs (setupCallE2EE). Needed on the mesh too, to
             // read the SFUs of the others.
             manageMediaKeys: encrypted,
+            // Our custom join sound, which the others read off our
+            // membership (joinSound.ts).
+            applicationData: ownJoinSoundData(),
             ...(ring
                 ? { notificationType: "ring" as const, callIntent: "audio" }
                 : {}),

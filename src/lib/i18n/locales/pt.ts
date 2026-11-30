@@ -431,6 +431,11 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Não foi possível alterar onde este pacote é oferecido.",
     "soundboard.addedToYours":
         "{count, plural, one {# som adicionado ao seu pacote.} other {# sons adicionados ao seu pacote.}}",
+    "soundboard.heardInCall": "Tocados nesta chamada",
+    "soundboard.addToMySoundboard": "Adicionar à minha soundboard",
+    "soundboard.addToMineNamed": "Adicionar {name} à minha soundboard",
+    "soundboard.copyFailed": "Não foi possível adicionar o som.",
+    "soundboard.joinSoundFailed": "Não foi possível salvar seu som de entrada.",
     "soundboard.alreadyYours": "Já está no seu pacote.",
     // src/lib/matrix/soundboard.ts
     "soundboard.badName":
@@ -3388,6 +3393,15 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.preview": "Prévia",
     "voiceAudioSettings.callSounds": "Sons de chamada",
     "voiceAudioSettings.playCallSounds": "Tocar sons de chamada",
+    "voiceAudioSettings.customJoinSounds":
+        "Tocar os sons de entrada dos outros",
+    "voiceAudioSettings.customJoinSoundsHint":
+        "Quando alguém entra, tocar o som que a pessoa escolheu em vez do padrão.",
+    "voiceAudioSettings.yourJoinSound": "Seu som de entrada",
+    "voiceAudioSettings.yourJoinSoundHint":
+        "O que os outros ouvem quando você entra em uma chamada.",
+    "voiceAudioSettings.yourJoinSoundEmpty":
+        "Adicione sons à sua soundboard para escolher um.",
     "voiceAudioSettings.soundVolume": "Volume dos sons",
     "voiceAudioSettings.ringing": "Toque",
     "voiceAudioSettings.ringForIncomingDmCalls":
@@ -4585,6 +4599,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.noiseSuppressionGpu": "Aceleração por GPU",
     "settingsSearch.adaptiveStream": "Qualidade de vídeo adaptativa",
     "settingsSearch.callVolume": "Volume da chamada",
+    "settingsSearch.customJoinSounds": "Tocar os sons de entrada dos outros",
+    "settingsSearch.yourJoinSound": "Seu som de entrada",
     "settingsSearch.playCallSounds": "Tocar sons de chamada",
     "settingsSearch.ringForIncomingDmCalls":
         "Tocar para chamadas recebidas em mensagens diretas",

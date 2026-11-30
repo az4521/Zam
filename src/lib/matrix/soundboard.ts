@@ -9,7 +9,7 @@
 import { t } from "$lib/i18n";
 import { EventTimeline, type Room } from "matrix-js-sdk";
 import { matrixClient } from "./runtime";
-import { getParentSpaceIds } from "./client";
+import { getParentSpaceIds, refreshJoinSoundMembership } from "./client";
 import { faststartMp4 } from "$lib/utils/mp4Faststart";
 import {
     hasEmoteRoom,
@@ -36,6 +36,12 @@ import {
     type SoundPack,
     type SoundPackContent,
 } from "$lib/utils/soundboard";
+import {
+    chosenJoinSound,
+    copiedSoundName,
+    withJoinSoundChoice,
+    type HeardSound,
+} from "$lib/utils/joinSound";
 
 export const USER_SOUND_PACK_NAME = "My Sounds";
 
@@ -96,6 +102,8 @@ export async function removeUserSound(name: string): Promise<void> {
         USER_SOUNDBOARD_TYPE,
         withoutSound(userContent(), name),
     );
+    // It may have been the join sound, which now falls back to the default.
+    await refreshJoinSoundMembership();
 }
 
 function roomPackFrom(
@@ -316,6 +324,42 @@ export async function importSoundsToUserPack(
     if (added.length > 0)
         await client.setAccountData(USER_SOUNDBOARD_TYPE, content);
     return added;
+}
+
+/** The user's own sound others hear when they join a call, or null for the
+ *  default (also when the chosen sound was removed). */
+export function getJoinSound(): Sound | null {
+    return chosenJoinSound(userContent());
+}
+
+/** Choose the join sound (a shortcode in the user's pack), or null for the
+ *  default. Updates the membership of a call we are in. */
+export async function setJoinSound(name: string | null): Promise<void> {
+    await requireClient().setAccountData(
+        USER_SOUNDBOARD_TYPE,
+        withJoinSoundChoice(userContent(), name),
+    );
+    await refreshJoinSoundMembership();
+}
+
+/** Whether the user's pack already holds this media. */
+export function hasUserSound(mxcUrl: string): boolean {
+    return getUserSounds().some((s) => s.mxcUrl === mxcUrl);
+}
+
+/** Copy a sound someone played in a call into the user's pack. Returns the
+ *  name it was stored under, or null when the pack already had it. */
+export async function addHeardSoundToUserPack(
+    heard: HeardSound,
+): Promise<string | null> {
+    const [added] = await importSoundsToUserPack([
+        {
+            name: copiedSoundName(heard.name),
+            mxcUrl: heard.mxcUrl,
+            ...(heard.emoji ? { emoji: heard.emoji } : {}),
+        },
+    ]);
+    return added ?? null;
 }
 
 /** Clip length in seconds, or null when the browser cannot read the file. */

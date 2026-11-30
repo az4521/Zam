@@ -676,6 +676,9 @@ export const settingsState = $state({
     meshPublicStun: readAccountBool("meshPublicStun", false),
     callSoundsEnabled: readAccountBool("callSoundsEnabled", true),
     callSoundsVolume: readAccountNumber("callSoundsVolume", 0.5),
+    /** Play the join sound others chose (on their call membership) instead
+     *  of the default blip. */
+    customJoinSounds: readAccountBool("customJoinSounds", true),
     /** Ring for incoming DM calls. Deliberately independent of
      *  callSoundsEnabled: "no join/leave blips" and "never ring me" are
      *  different wishes. */
@@ -1029,6 +1032,7 @@ export function reloadAccountSettings(): void {
         true,
     );
     settingsState.callSoundsVolume = readAccountNumber("callSoundsVolume", 0.5);
+    settingsState.customJoinSounds = readAccountBool("customJoinSounds", true);
     settingsState.ringEnabled = readAccountBool("ringEnabled", true);
     settingsState.stickyCallMembership = readAccountBool(
         "stickyCallMembership",
@@ -1782,6 +1786,11 @@ export function setAdaptiveStream(value: boolean): void {
 export function setCallSoundsEnabled(value: boolean): void {
     settingsState.callSoundsEnabled = value;
     writeAccountBool("callSoundsEnabled", value);
+}
+
+export function setCustomJoinSounds(value: boolean): void {
+    settingsState.customJoinSounds = value;
+    writeAccountBool("customJoinSounds", value);
 }
 
 export function setCallSoundsVolume(value: number): void {
