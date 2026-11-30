@@ -5,6 +5,7 @@
 // (where `window.desktop` is undefined) — every function no-ops there.
 
 import type { UpdateStatusInput } from "$lib/utils/updateStatus";
+import { rememberCallForUpdate } from "$lib/updateRejoin";
 
 function bridge() {
     return typeof window !== "undefined" ? window.desktop?.updates : undefined;
@@ -24,7 +25,12 @@ export function desktopDownload(): void {
 }
 
 export function desktopRestartToInstall(): void {
-    bridge()?.restartToInstall();
+    const b = bridge();
+    if (!b) return;
+    // A reload (web bundle) or restart (installer) mid-call rejoins the call
+    // once the app is back (utils/updateRejoin).
+    rememberCallForUpdate();
+    b.restartToInstall();
 }
 
 /** The page loaded: a web bundle just applied is confirmed good. */
