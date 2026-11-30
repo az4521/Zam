@@ -5,6 +5,7 @@
         Eye,
         EyeOff,
         Maximize2,
+        MicVocal,
         PictureInPicture2,
         Volume2,
         VolumeX,
@@ -29,7 +30,15 @@
         voiceCallState,
         watchShare,
     } from "$lib/stores/voiceCall.svelte";
-    import { participantHasShareAudio } from "$lib/matrix/client";
+    import {
+        participantHasShareAudio,
+        setShareVocalCut,
+    } from "$lib/matrix/client";
+    import {
+        settingsState,
+        setShareVocalCutEnabled,
+    } from "$lib/stores/settings.svelte";
+    import { vocalCutMode } from "$lib/utils/shareVocalCut";
 
     interface Props {
         tile: VideoTileDescriptor;
@@ -115,6 +124,17 @@
         e.stopPropagation();
         setUserShareMute(tile.userId, !shareMuted);
     }
+    // Quick switch for the vocal cut (the same setting as in Voice & Audio,
+    // for every share): voices stay clear over this share's sound.
+    const vocalCut = $derived(settingsState.shareVocalCut);
+    function toggleVocalCut(e: MouseEvent): void {
+        e.stopPropagation();
+        const on = !vocalCut;
+        setShareVocalCutEnabled(on);
+        setShareVocalCut(
+            vocalCutMode(on, settingsState.shareVocalCutOnlyTalking),
+        );
+    }
 </script>
 
 <div bind:this={containerEl} class="group relative w-full h-full bg-black">
@@ -180,6 +200,19 @@
                             size={16}
                         />{/if}
                 </button>
+                {#if !shareMuted}
+                    <button
+                        onclick={toggleVocalCut}
+                        class="p-1.5 rounded bg-black/60 opacity-70 hover:opacity-100 focus-visible:opacity-100 transition-opacity {vocalCut
+                            ? 'text-zam-accent'
+                            : 'text-white'}"
+                        title={t("videoTile.shareVocalCut")}
+                        aria-label={t("videoTile.shareVocalCut")}
+                        aria-pressed={vocalCut}
+                    >
+                        <MicVocal size={16} />
+                    </button>
+                {/if}
             {/if}
             {#if canLeave}
                 <button

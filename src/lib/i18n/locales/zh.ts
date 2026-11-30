@@ -3007,6 +3007,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "videoTile.noWatchers": "没有人在观看",
     "videoTile.muteShareAudio": "静音屏幕共享声音",
     "videoTile.unmuteShareAudio": "取消静音屏幕共享声音",
+    "videoTile.shareVocalCut": "在共享音频上保持人声清晰",
     "videoTile.fullscreen": "全屏",
     "videoTile.exitFullscreen": "退出全屏",
     "videoTile.pictureInPicture": "画中画",
@@ -3083,6 +3084,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.normalizeVoices": "均衡人声音量",
     "voiceAudioSettings.normalizeVoicesHint":
         "自动调大声音小的人、调小声音大的人，这样你就不必手动设置每个人的音量。",
+    "voiceAudioSettings.shareVocalCut": "在共享音频上保持人声清晰",
+    "voiceAudioSettings.shareVocalCutHint":
+        "像商场背景音乐一样，降低屏幕共享声音中的人声频段，让说话的人更容易听清。",
+    "voiceAudioSettings.shareVocalCutOnlyTalking": "仅在有人说话时",
+    "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
+        "没有人说话时，共享声音完整播放。",
     "voiceAudioSettings.pushToTalk": "按键说话",
     "voiceAudioSettings.pushToTalkHint":
         "通话中，仅在按住按键说话键时麦克风才会发送声音。",
@@ -4171,6 +4178,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.echoCancellation": "回声消除",
     "settingsSearch.autoGainControl": "自动增益控制",
     "settingsSearch.normalizeVoices": "均衡人声音量",
+    "settingsSearch.shareVocalCut": "在共享音频上保持人声清晰",
     "settingsSearch.mirrorMyCamera": "镜像我的摄像头",
     "settingsSearch.videoCodec": "视频编解码器",
     "settingsSearch.noiseSuppressionGpu": "GPU 加速",

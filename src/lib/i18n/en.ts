@@ -3193,6 +3193,7 @@ export const en = {
     "videoTile.noWatchers": "Nobody is watching",
     "videoTile.muteShareAudio": "Mute screen share audio",
     "videoTile.unmuteShareAudio": "Unmute screen share audio",
+    "videoTile.shareVocalCut": "Keep voices clear over share audio",
     "videoTile.fullscreen": "Fullscreen",
     "videoTile.exitFullscreen": "Exit fullscreen",
     "videoTile.pictureInPicture": "Picture in picture",
@@ -3271,6 +3272,13 @@ export const en = {
     "voiceAudioSettings.normalizeVoices": "Even out voice volumes",
     "voiceAudioSettings.normalizeVoicesHint":
         "Automatically turns quiet people up and loud people down, so you don't have to set everyone's volume by hand.",
+    "voiceAudioSettings.shareVocalCut": "Keep voices clear over shared audio",
+    "voiceAudioSettings.shareVocalCutHint":
+        "Turns down the speech frequencies of screen share sound, like music in a shop, so people talking are easier to hear.",
+    "voiceAudioSettings.shareVocalCutOnlyTalking":
+        "Only while someone is talking",
+    "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
+        "Share sound plays in full when nobody is speaking.",
     "voiceAudioSettings.pushToTalk": "Push to talk",
     "voiceAudioSettings.pushToTalkHint":
         "In calls your mic only sends while the push to talk key is held.",
@@ -4471,6 +4479,7 @@ export const en = {
     "settingsSearch.echoCancellation": "Echo cancellation",
     "settingsSearch.autoGainControl": "Auto gain control",
     "settingsSearch.normalizeVoices": "Even out voice volumes",
+    "settingsSearch.shareVocalCut": "Keep voices clear over shared audio",
     "settingsSearch.mirrorMyCamera": "Mirror my camera",
     "settingsSearch.videoCodec": "Video codec",
     "settingsSearch.noiseSuppressionGpu": "GPU acceleration",

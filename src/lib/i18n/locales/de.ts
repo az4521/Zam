@@ -3225,6 +3225,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "videoTile.noWatchers": "Niemand schaut zu",
     "videoTile.muteShareAudio": "Bildschirmfreigabe-Ton stummschalten",
     "videoTile.unmuteShareAudio": "Bildschirmfreigabe-Ton aktivieren",
+    "videoTile.shareVocalCut":
+        "Stimmen über dem Freigabe-Ton verständlich halten",
     "videoTile.fullscreen": "Vollbild",
     "videoTile.exitFullscreen": "Vollbild beenden",
     "videoTile.pictureInPicture": "Bild im Bild",
@@ -3303,6 +3305,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.normalizeVoices": "Stimmlautstärke angleichen",
     "voiceAudioSettings.normalizeVoicesHint":
         "Macht leise Personen automatisch lauter und laute leiser, damit du nicht die Lautstärke jeder Person einzeln einstellen musst.",
+    "voiceAudioSettings.shareVocalCut":
+        "Stimmen über geteiltem Ton verständlich halten",
+    "voiceAudioSettings.shareVocalCutHint":
+        "Senkt die Sprachfrequenzen des Bildschirmfreigabe-Tons ab, wie Musik im Laden, damit Sprechende besser zu verstehen sind.",
+    "voiceAudioSettings.shareVocalCutOnlyTalking": "Nur während jemand spricht",
+    "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
+        "Spricht niemand, ist der Freigabe-Ton unverändert.",
     "voiceAudioSettings.pushToTalk": "Push-to-Talk",
     "voiceAudioSettings.pushToTalkHint":
         "In Anrufen sendet dein Mikrofon nur, solange die Push-to-Talk-Taste gedrückt ist.",
@@ -4585,6 +4594,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.echoCancellation": "Echounterdrückung",
     "settingsSearch.autoGainControl": "Automatische Pegelanpassung",
     "settingsSearch.normalizeVoices": "Stimmlautstärke angleichen",
+    "settingsSearch.shareVocalCut":
+        "Stimmen über geteiltem Ton verständlich halten",
     "settingsSearch.mirrorMyCamera": "Meine Kamera spiegeln",
     "settingsSearch.videoCodec": "Videocodec",
     "settingsSearch.noiseSuppressionGpu": "GPU-Beschleunigung",

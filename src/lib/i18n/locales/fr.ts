@@ -3201,6 +3201,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "videoTile.noWatchers": "Personne ne regarde",
     "videoTile.muteShareAudio": "Couper le son du partage d'écran",
     "videoTile.unmuteShareAudio": "Réactiver le son du partage d'écran",
+    "videoTile.shareVocalCut":
+        "Garder les voix claires par-dessus le son du partage",
     "videoTile.fullscreen": "Plein écran",
     "videoTile.exitFullscreen": "Quitter le plein écran",
     "videoTile.pictureInPicture": "Image dans l'image",
@@ -3280,6 +3282,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.normalizeVoices": "Égaliser le volume des voix",
     "voiceAudioSettings.normalizeVoicesHint":
         "Monte automatiquement les personnes trop faibles et baisse celles trop fortes, pour ne pas avoir à régler le volume de chacun à la main.",
+    "voiceAudioSettings.shareVocalCut":
+        "Garder les voix claires par-dessus le son partagé",
+    "voiceAudioSettings.shareVocalCutHint":
+        "Atténue les fréquences de la voix dans le son du partage d'écran, comme la musique d'un magasin, pour mieux entendre les personnes qui parlent.",
+    "voiceAudioSettings.shareVocalCutOnlyTalking":
+        "Seulement quand quelqu'un parle",
+    "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
+        "Quand personne ne parle, le son partagé est joué en entier.",
     "voiceAudioSettings.pushToTalk": "Appuyer pour parler",
     "voiceAudioSettings.pushToTalkHint":
         "Dans les appels, votre micro n'émet que tant que la touche d'appui pour parler est maintenue.",
@@ -4553,6 +4563,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.echoCancellation": "Annulation de l'écho",
     "settingsSearch.autoGainControl": "Contrôle automatique du gain",
     "settingsSearch.normalizeVoices": "Égaliser le volume des voix",
+    "settingsSearch.shareVocalCut":
+        "Garder les voix claires par-dessus le son partagé",
     "settingsSearch.mirrorMyCamera": "Afficher ma caméra en miroir",
     "settingsSearch.videoCodec": "Codec vidéo",
     "settingsSearch.noiseSuppressionGpu": "Accélération GPU",

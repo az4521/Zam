@@ -2890,6 +2890,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "videoTile.noWatchers": "視聴者はいません",
     "videoTile.muteShareAudio": "画面共有の音声をミュート",
     "videoTile.unmuteShareAudio": "画面共有の音声のミュートを解除",
+    "videoTile.shareVocalCut": "共有音声の上でも声を聞き取りやすくする",
     "videoTile.fullscreen": "全画面",
     "videoTile.exitFullscreen": "全画面を終了",
     "videoTile.pictureInPicture": "ピクチャーインピクチャー",
@@ -2966,6 +2967,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.normalizeVoices": "声の音量を均一にする",
     "voiceAudioSettings.normalizeVoicesHint":
         "声の小さい人を自動で大きく、大きい人を小さくするので、全員の音量を手動で調整する必要がありません。",
+    "voiceAudioSettings.shareVocalCut":
+        "共有音声の上でも声を聞き取りやすくする",
+    "voiceAudioSettings.shareVocalCutHint":
+        "店内BGMのように、画面共有の音から声の周波数帯を下げて、話している人の声を聞き取りやすくします。",
+    "voiceAudioSettings.shareVocalCutOnlyTalking": "誰かが話している間だけ",
+    "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
+        "誰も話していないときは共有音声をそのまま再生します。",
     "voiceAudioSettings.pushToTalk": "押して話す",
     "voiceAudioSettings.pushToTalkHint":
         "通話中、押して話すキーを押している間だけマイクが送信します。",
@@ -3990,6 +3998,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.echoCancellation": "エコーキャンセル",
     "settingsSearch.autoGainControl": "自動ゲイン調整",
     "settingsSearch.normalizeVoices": "音量を均一化",
+    "settingsSearch.shareVocalCut": "共有音声の上でも声を聞き取りやすくする",
     "settingsSearch.mirrorMyCamera": "カメラをミラー表示",
     "settingsSearch.videoCodec": "映像コーデック",
     "settingsSearch.noiseSuppressionGpu": "GPUアクセラレーション",

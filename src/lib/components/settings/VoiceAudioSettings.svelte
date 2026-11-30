@@ -20,6 +20,8 @@
         setMeshPublicStun,
         setMicGainMode,
         setNormalizeCallAudio,
+        setShareVocalCutEnabled,
+        setShareVocalCutOnlyTalking,
         setCallSoundsEnabled,
         setCallSoundsVolume,
         setCustomJoinSounds,
@@ -92,6 +94,7 @@
         setVoiceOutputDevice,
         setVoiceOutputVolume,
         setVoiceNormalization,
+        setShareVocalCut,
         updateServiceWorkerRingEnabled,
         setVoiceCaptureConstraints,
         getRemoteAudioStreams,
@@ -99,6 +102,7 @@
         refreshShareSmoothing,
     } from "$lib/matrix/client";
     import { syncNativeRingEnabled } from "$lib/nativeSession";
+    import { vocalCutMode } from "$lib/utils/shareVocalCut";
     import {
         getJoinSound,
         getUserSounds,
@@ -652,6 +656,48 @@
                 label={t("voiceAudioSettings.normalizeVoices")}
             />
         </div>
+        <div class="mt-3 flex items-center gap-3">
+            <div class="flex-1">
+                <p class="text-sm text-zam-textPrimary">
+                    {t("voiceAudioSettings.shareVocalCut")}
+                </p>
+                <p class="text-xs text-zam-textMuted">
+                    {t("voiceAudioSettings.shareVocalCutHint")}
+                </p>
+            </div>
+            <ToggleSwitch
+                checked={settingsState.shareVocalCut}
+                onChange={(v) => {
+                    setShareVocalCutEnabled(v);
+                    setShareVocalCut(
+                        vocalCutMode(v, settingsState.shareVocalCutOnlyTalking),
+                    );
+                }}
+                label={t("voiceAudioSettings.shareVocalCut")}
+            />
+        </div>
+        {#if settingsState.shareVocalCut}
+            <div class="mt-3 ms-4 flex items-center gap-3">
+                <div class="flex-1">
+                    <p class="text-sm text-zam-textPrimary">
+                        {t("voiceAudioSettings.shareVocalCutOnlyTalking")}
+                    </p>
+                    <p class="text-xs text-zam-textMuted">
+                        {t("voiceAudioSettings.shareVocalCutOnlyTalkingHint")}
+                    </p>
+                </div>
+                <ToggleSwitch
+                    checked={settingsState.shareVocalCutOnlyTalking}
+                    onChange={(v) => {
+                        setShareVocalCutOnlyTalking(v);
+                        setShareVocalCut(
+                            vocalCutMode(settingsState.shareVocalCut, v),
+                        );
+                    }}
+                    label={t("voiceAudioSettings.shareVocalCutOnlyTalking")}
+                />
+            </div>
+        {/if}
         {#if voiceCallState.connState === "connected"}
             <div
                 class="mt-3 h-2 rounded bg-zam-backgroundTertiary overflow-hidden"

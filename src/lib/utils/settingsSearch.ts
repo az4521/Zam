@@ -575,6 +575,19 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "voice",
+        label: t("settingsSearch.shareVocalCut"),
+        keywords: [
+            "screen share",
+            "share audio",
+            "vocal",
+            "voice",
+            "music",
+            "equalizer",
+            "duck",
+        ],
+    },
+    {
+        tab: "voice",
         label: t("settingsSearch.playCallSounds"),
         keywords: ["ringtone", "sound effects", "blips"],
     },
