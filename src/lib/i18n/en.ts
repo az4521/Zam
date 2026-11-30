@@ -4989,16 +4989,59 @@ export const en = {
         "This widget's address is not allowed, so it was not loaded.",
     "widgets.unavailable": "Sign in again to open this widget.",
     "widgets.modal.fallbackTitle": "Widget",
-    "widgets.consent.body":
-        "This widget was added by {user}. Loading it will share your user ID, display name, avatar and this room's ID with {host}.",
-    "widgets.consent.allow": "Allow",
-    "widgets.consent.allowAndRemember": "Allow and remember",
     "widgets.capabilities.title": "{widget} asks for permissions",
-    "widgets.capabilities.description":
-        "{host} asks for the following. Only allow what you trust.",
     "widgets.capabilities.remember": "Remember my choice",
-    "widgets.capabilities.approve": "Approve",
+    "widgets.capabilities.approve": "Allow",
     "widgets.capabilities.deny": "Deny",
+    "widgets.perm.sendMessages.title": "Send messages as you",
+    "widgets.perm.sendMessages.description":
+        "Post in this room under your name.",
+    "widgets.perm.changeRoom.title": "Change room data",
+    "widgets.perm.changeRoom.description":
+        "Write room state, such as settings or the widget's own saved data. Everyone in the room can see it.",
+    "widgets.perm.otherRooms.title": "See your other rooms",
+    "widgets.perm.otherRooms.description":
+        "Read messages from rooms other than this one.",
+    "widgets.perm.deviceMessages.title": "Send private device messages",
+    "widgets.perm.deviceMessages.description":
+        "Exchange messages directly with people's devices, outside the room.",
+    "widgets.perm.readRoom.title": "See this room",
+    "widgets.perm.readRoom.description":
+        "Read messages, room details and live updates in this room.",
+    "widgets.perm.liveSessions.title": "Run live sessions",
+    "widgets.perm.liveSessions.description":
+        "Keep a live session going with others, like a call or a shared board.",
+    "widgets.perm.stayOpen.title": "Stay on screen",
+    "widgets.perm.stayOpen.description":
+        "Keep running while you use other rooms, or take you to another room.",
+    "widgets.perm.files.title": "Upload and download files",
+    "widgets.perm.files.description": "Use your homeserver's file storage.",
+    "widgets.perm.people.title": "Search for people",
+    "widgets.perm.people.description":
+        "Look up users in your homeserver's directory.",
+    "widgets.perm.other.title": "Other permissions",
+    "widgets.perm.other.description": "Permissions that fit nowhere else.",
+    "widgets.perm.details": "Details",
+    "widgets.perm.sensitive": "Sensitive",
+    "widgets.capabilities.wantsTo": "{host} wants to:",
+    "widgets.capabilities.approveSelected": "Allow selected",
+    "widgets.consent.title": "Open {widget}?",
+    "widgets.consent.addedBy": "Added by {user}",
+    "widgets.consent.shares":
+        "Opening it shares your user ID, display name, avatar and this room's ID with {host}. It cannot read or change anything else until you allow it.",
+    "widgets.consent.open": "Open widget",
+    "widgets.consent.once": "Just this once",
+    "widgets.permissions.button": "Permissions",
+    "widgets.permissions.title": "{widget} permissions",
+    "widgets.permissions.allowed": "Allowed",
+    "widgets.permissions.denied": "Denied",
+    "widgets.permissions.none": "You have not been asked anything yet.",
+    "widgets.permissions.identity": "Confirm your Matrix ID",
+    "widgets.permissions.reset": "Reset permissions",
+    "widgets.permissions.resetDone":
+        "Permissions reset. The widget will ask again.",
+    "widgets.permissions.resetHint":
+        "Reloads the widget and asks again next time it needs something.",
     "widgets.openId.title": "{widget} wants to verify you",
     "widgets.openId.description":
         "{host} wants to confirm your Matrix user ID. It gets a short-lived token it can check with your homeserver.",

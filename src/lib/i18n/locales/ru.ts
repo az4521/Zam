@@ -5120,16 +5120,62 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Адрес этого виджета не разрешён, поэтому он не был загружен.",
     "widgets.unavailable": "Войдите снова, чтобы открыть этот виджет.",
     "widgets.modal.fallbackTitle": "Виджет",
-    "widgets.consent.body":
-        "Этот виджет добавил {user}. При загрузке ваш ID пользователя, отображаемое имя, аватар и ID этой комнаты будут переданы {host}.",
-    "widgets.consent.allow": "Разрешить",
-    "widgets.consent.allowAndRemember": "Разрешить и запомнить",
     "widgets.capabilities.title": "{widget} запрашивает разрешения",
-    "widgets.capabilities.description":
-        "{host} запрашивает следующее. Разрешайте только то, чему доверяете.",
     "widgets.capabilities.remember": "Запомнить мой выбор",
     "widgets.capabilities.approve": "Разрешить",
     "widgets.capabilities.deny": "Отклонить",
+    "widgets.perm.sendMessages.title": "Отправлять сообщения от вашего имени",
+    "widgets.perm.sendMessages.description":
+        "Публиковать в этой комнате от вашего имени.",
+    "widgets.perm.changeRoom.title": "Менять данные комнаты",
+    "widgets.perm.changeRoom.description":
+        "Записывать состояние комнаты, например настройки или сохранённые данные виджета. Это видят все в комнате.",
+    "widgets.perm.otherRooms.title": "Видеть ваши другие комнаты",
+    "widgets.perm.otherRooms.description":
+        "Читать сообщения из комнат, кроме этой.",
+    "widgets.perm.deviceMessages.title":
+        "Отправлять личные сообщения устройствам",
+    "widgets.perm.deviceMessages.description":
+        "Напрямую обмениваться сообщениями с устройствами людей, вне комнаты.",
+    "widgets.perm.readRoom.title": "Видеть эту комнату",
+    "widgets.perm.readRoom.description":
+        "Читать сообщения, сведения о комнате и живые обновления в ней.",
+    "widgets.perm.liveSessions.title": "Запускать живые сеансы",
+    "widgets.perm.liveSessions.description":
+        "Поддерживать живой сеанс с другими, например звонок или общую доску.",
+    "widgets.perm.stayOpen.title": "Оставаться на экране",
+    "widgets.perm.stayOpen.description":
+        "Продолжать работу, пока вы пользуетесь другими комнатами, или переводить вас в другую комнату.",
+    "widgets.perm.files.title": "Загружать и скачивать файлы",
+    "widgets.perm.files.description":
+        "Использовать файловое хранилище вашего домашнего сервера.",
+    "widgets.perm.people.title": "Искать людей",
+    "widgets.perm.people.description":
+        "Искать пользователей в каталоге вашего домашнего сервера.",
+    "widgets.perm.other.title": "Прочие разрешения",
+    "widgets.perm.other.description":
+        "Разрешения, которые не подходят ни к одной другой группе.",
+    "widgets.perm.details": "Подробнее",
+    "widgets.perm.sensitive": "Чувствительное",
+    "widgets.capabilities.wantsTo": "{host} хочет:",
+    "widgets.capabilities.approveSelected": "Разрешить выбранное",
+    "widgets.consent.title": "Открыть {widget}?",
+    "widgets.consent.addedBy": "Добавил(а): {user}",
+    "widgets.consent.shares":
+        "При открытии ваш ID пользователя, отображаемое имя, аватар и ID этой комнаты передаются в {host}. Виджет не может читать или менять что-либо ещё, пока вы не разрешите.",
+    "widgets.consent.open": "Открыть виджет",
+    "widgets.consent.once": "Только сейчас",
+    "widgets.permissions.button": "Разрешения",
+    "widgets.permissions.title": "Разрешения: {widget}",
+    "widgets.permissions.allowed": "Разрешено",
+    "widgets.permissions.denied": "Отклонено",
+    "widgets.permissions.none": "Вас ещё ни о чём не спрашивали.",
+    "widgets.permissions.identity": "Подтвердить ваш Matrix ID",
+    "widgets.permissions.reset": "Сбросить разрешения",
+    "widgets.permissions.resetDone":
+        "Разрешения сброшены. Виджет спросит снова.",
+    "widgets.permissions.resetHint":
+        "Перезагружает виджет и спросит снова, когда ему что-то понадобится.",
     "widgets.openId.title": "{widget} хочет подтвердить вашу личность",
     "widgets.openId.description":
         "{host} хочет подтвердить ваш ID пользователя Matrix. Он получит короткоживущий токен, который может проверить на вашем домашнем сервере.",

@@ -10,6 +10,7 @@
 
 import { openModal, closeModal, interfaceState } from "./interface.svelte";
 import {
+    forgetWidgetApproval,
     getWidgetApproval,
     setWidgetApproval,
     type WidgetApproval,
@@ -33,6 +34,8 @@ export interface WidgetPromptRequest {
     mode: "capabilities" | "openid";
     widgetName: string;
     host: string;
+    /** The room the widget is in; the prompt is about this room's widget. */
+    roomId: string;
     /** Requested capabilities, all default-approved in the dialog. */
     capabilities: string[];
 }
@@ -57,7 +60,12 @@ export const widgetPrompts = $state<{
     current: WidgetPrompt | null;
     /** Bumped on every approval write, so derived approval reads refresh. */
     approvalsTick: number;
-}>({ current: null, approvalsTick: 0 });
+    /**
+     * Bumped by resetWidgetApproval. WidgetFrame keys its iframe on it, so a
+     * reset reloads the widget and its next request is asked again.
+     */
+    resetGeneration: number;
+}>({ current: null, approvalsTick: 0, resetGeneration: 0 });
 
 let nextPromptId = 1;
 
@@ -220,6 +228,22 @@ export function recordWidgetApproval(
 }
 
 /**
+ * Forget everything the user decided about one widget in one room: the
+ * remembered record and the session-only one. The next request asks again,
+ * and any open widget frame reloads (see `resetGeneration`).
+ */
+export function resetWidgetApproval(
+    userId: string | null,
+    roomId: string,
+    w: RoomWidget,
+): void {
+    sessionApprovals.delete(approvalKey(userId, roomId, w));
+    forgetWidgetApproval(userId, roomId, w);
+    widgetPrompts.approvalsTick++;
+    widgetPrompts.resetGeneration++;
+}
+
+/**
  * Answer a widget's capability request. Capabilities already approved are
  * granted silently and refused ones are dropped without asking. Only the
  * undecided ones prompt the user. Every answer is recorded: session-only
@@ -238,6 +262,7 @@ export async function resolveCapabilityRequest(
         mode: "capabilities",
         widgetName: w.name,
         host: widgetOrigin(w.url) ?? w.url,
+        roomId,
         capabilities: undecided,
     });
     // A dismissal is not a decision: record nothing, grant only what was
@@ -266,6 +291,7 @@ export async function resolveOpenIdRequest(
         mode: "openid",
         widgetName: w.name,
         host: widgetOrigin(w.url) ?? w.url,
+        roomId,
         capabilities: [],
     });
     // A dismissal is not a decision: record nothing and refuse this time.

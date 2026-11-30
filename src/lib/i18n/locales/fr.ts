@@ -5195,16 +5195,62 @@ const messages: Partial<Record<MessageKey, string>> = {
         "L'adresse de ce widget n'est pas autorisée, il n'a donc pas été chargé.",
     "widgets.unavailable": "Reconnectez-vous pour ouvrir ce widget.",
     "widgets.modal.fallbackTitle": "Widget",
-    "widgets.consent.body":
-        "Ce widget a été ajouté par {user}. Le charger partagera votre identifiant utilisateur, votre nom affiché, votre avatar et l'identifiant de ce salon avec {host}.",
-    "widgets.consent.allow": "Autoriser",
-    "widgets.consent.allowAndRemember": "Autoriser et mémoriser",
     "widgets.capabilities.title": "{widget} demande des autorisations",
-    "widgets.capabilities.description":
-        "{host} demande ce qui suit. N'autorisez que ce en quoi vous avez confiance.",
     "widgets.capabilities.remember": "Mémoriser mon choix",
-    "widgets.capabilities.approve": "Approuver",
+    "widgets.capabilities.approve": "Autoriser",
     "widgets.capabilities.deny": "Refuser",
+    "widgets.perm.sendMessages.title": "Envoyer des messages en votre nom",
+    "widgets.perm.sendMessages.description":
+        "Publier dans ce salon sous votre nom.",
+    "widgets.perm.changeRoom.title": "Modifier les données du salon",
+    "widgets.perm.changeRoom.description":
+        "Écrire l'état du salon, comme les paramètres ou les données enregistrées du widget. Tous les membres du salon peuvent le voir.",
+    "widgets.perm.otherRooms.title": "Voir vos autres salons",
+    "widgets.perm.otherRooms.description":
+        "Lire les messages des salons autres que celui-ci.",
+    "widgets.perm.deviceMessages.title":
+        "Envoyer des messages privés aux appareils",
+    "widgets.perm.deviceMessages.description":
+        "Échanger directement des messages avec les appareils des personnes, hors du salon.",
+    "widgets.perm.readRoom.title": "Voir ce salon",
+    "widgets.perm.readRoom.description":
+        "Lire les messages, les détails et les mises à jour en direct de ce salon.",
+    "widgets.perm.liveSessions.title": "Lancer des sessions en direct",
+    "widgets.perm.liveSessions.description":
+        "Maintenir une session en direct avec d'autres, comme un appel ou un tableau partagé.",
+    "widgets.perm.stayOpen.title": "Rester à l'écran",
+    "widgets.perm.stayOpen.description":
+        "Continuer à fonctionner pendant que vous utilisez d'autres salons, ou vous conduire vers un autre salon.",
+    "widgets.perm.files.title": "Importer et télécharger des fichiers",
+    "widgets.perm.files.description":
+        "Utiliser le stockage de fichiers de votre serveur d'accueil.",
+    "widgets.perm.people.title": "Rechercher des personnes",
+    "widgets.perm.people.description":
+        "Rechercher des utilisateurs dans l'annuaire de votre serveur d'accueil.",
+    "widgets.perm.other.title": "Autres autorisations",
+    "widgets.perm.other.description":
+        "Autorisations qui ne correspondent à aucune autre catégorie.",
+    "widgets.perm.details": "Détails",
+    "widgets.perm.sensitive": "Sensible",
+    "widgets.capabilities.wantsTo": "{host} souhaite :",
+    "widgets.capabilities.approveSelected": "Autoriser la sélection",
+    "widgets.consent.title": "Ouvrir {widget} ?",
+    "widgets.consent.addedBy": "Ajouté par {user}",
+    "widgets.consent.shares":
+        "L'ouverture partage votre ID utilisateur, votre nom affiché, votre avatar et l'ID de ce salon avec {host}. Il ne peut rien lire ni modifier d'autre tant que vous ne l'autorisez pas.",
+    "widgets.consent.open": "Ouvrir le widget",
+    "widgets.consent.once": "Juste cette fois",
+    "widgets.permissions.button": "Autorisations",
+    "widgets.permissions.title": "Autorisations de {widget}",
+    "widgets.permissions.allowed": "Autorisées",
+    "widgets.permissions.denied": "Refusées",
+    "widgets.permissions.none": "On ne vous a encore rien demandé.",
+    "widgets.permissions.identity": "Confirmer votre ID Matrix",
+    "widgets.permissions.reset": "Réinitialiser les autorisations",
+    "widgets.permissions.resetDone":
+        "Autorisations réinitialisées. Le widget vous demandera à nouveau.",
+    "widgets.permissions.resetHint":
+        "Recharge le widget et redemande la prochaine fois qu'il en a besoin.",
     "widgets.openId.title": "{widget} veut vous vérifier",
     "widgets.openId.description":
         "{host} veut confirmer votre identifiant utilisateur Matrix. Il reçoit un jeton de courte durée qu'il peut vérifier auprès de votre serveur.",

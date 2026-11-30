@@ -4643,16 +4643,62 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.unavailable":
         "このウィジェットを開くには、再度サインインしてください。",
     "widgets.modal.fallbackTitle": "ウィジェット",
-    "widgets.consent.body":
-        "このウィジェットは {user} が追加しました。読み込むと、ユーザーID、表示名、アバター、このルームのIDが {host} に共有されます。",
-    "widgets.consent.allow": "許可",
-    "widgets.consent.allowAndRemember": "許可して記憶する",
     "widgets.capabilities.title": "{widget} が権限を求めています",
-    "widgets.capabilities.description":
-        "{host} は次の権限を求めています。信頼できるものだけを許可してください。",
     "widgets.capabilities.remember": "選択を記憶する",
-    "widgets.capabilities.approve": "承認",
+    "widgets.capabilities.approve": "許可",
     "widgets.capabilities.deny": "拒否",
+    "widgets.perm.sendMessages.title": "あなたの名前でメッセージを送信",
+    "widgets.perm.sendMessages.description":
+        "このルームにあなたの名前で投稿します。",
+    "widgets.perm.changeRoom.title": "ルームのデータを変更",
+    "widgets.perm.changeRoom.description":
+        "設定やウィジェットの保存データなど、ルームの状態を書き込みます。ルーム内の全員が閲覧できます。",
+    "widgets.perm.otherRooms.title": "他のルームを閲覧",
+    "widgets.perm.otherRooms.description":
+        "このルーム以外のルームのメッセージを読み取ります。",
+    "widgets.perm.deviceMessages.title":
+        "プライベートなデバイスメッセージを送信",
+    "widgets.perm.deviceMessages.description":
+        "ルーム外で、相手のデバイスと直接メッセージをやり取りします。",
+    "widgets.perm.readRoom.title": "このルームを閲覧",
+    "widgets.perm.readRoom.description":
+        "このルームのメッセージ、ルームの詳細、ライブ更新を読み取ります。",
+    "widgets.perm.liveSessions.title": "ライブセッションを実行",
+    "widgets.perm.liveSessions.description":
+        "通話や共有ボードのように、他の人とライブセッションを続けます。",
+    "widgets.perm.stayOpen.title": "画面に残る",
+    "widgets.perm.stayOpen.description":
+        "他のルームを使用中も動作し続けます。または別のルームへ移動させます。",
+    "widgets.perm.files.title": "ファイルのアップロードとダウンロード",
+    "widgets.perm.files.description":
+        "ホームサーバーのファイルストレージを使用します。",
+    "widgets.perm.people.title": "ユーザーを検索",
+    "widgets.perm.people.description":
+        "ホームサーバーのディレクトリでユーザーを検索します。",
+    "widgets.perm.other.title": "その他の権限",
+    "widgets.perm.other.description":
+        "他のどのカテゴリにも当てはまらない権限です。",
+    "widgets.perm.details": "詳細",
+    "widgets.perm.sensitive": "機密",
+    "widgets.capabilities.wantsTo": "{host} が次を求めています:",
+    "widgets.capabilities.approveSelected": "選択したものを許可",
+    "widgets.consent.title": "{widget} を開きますか？",
+    "widgets.consent.addedBy": "追加者: {user}",
+    "widgets.consent.shares":
+        "開くと、あなたのユーザーID、表示名、アバター、このルームのIDが {host} に共有されます。許可するまで、それ以外の情報を読み取ったり変更したりすることはできません。",
+    "widgets.consent.open": "ウィジェットを開く",
+    "widgets.consent.once": "今回のみ",
+    "widgets.permissions.button": "権限",
+    "widgets.permissions.title": "{widget} の権限",
+    "widgets.permissions.allowed": "許可済み",
+    "widgets.permissions.denied": "拒否済み",
+    "widgets.permissions.none": "まだ何も確認されていません。",
+    "widgets.permissions.identity": "Matrix IDを確認",
+    "widgets.permissions.reset": "権限をリセット",
+    "widgets.permissions.resetDone":
+        "権限をリセットしました。ウィジェットは次回あらためて確認します。",
+    "widgets.permissions.resetHint":
+        "ウィジェットを再読み込みし、次に必要になったときに再度確認します。",
     "widgets.openId.title": "{widget} があなたを確認しようとしています",
     "widgets.openId.description":
         "{host} は Matrix ユーザーIDの確認を求めています。ホームサーバーで確認できる短期間有効なトークンが渡されます。",

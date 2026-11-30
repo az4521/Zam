@@ -5,6 +5,7 @@ import {
     mergeApproval,
     planCapabilityRequest,
     resolveCapabilityRequest,
+    resetWidgetApproval,
     resolveOpenIdRequest,
     widgetPrompts,
 } from "./widgetPrompts.svelte";
@@ -280,5 +281,57 @@ describe("dismissed prompts are not decisions", () => {
             remember: false,
         });
         await expect(again).resolves.toBe(true);
+    });
+});
+
+describe("resetWidgetApproval", () => {
+    it("forgets a remembered grant and refusal, so nothing is effective", async () => {
+        const room = freshRoom();
+        const w = widget();
+        const first = resolveCapabilityRequest(
+            USER,
+            room,
+            w,
+            new Set(["a", "b"]),
+        );
+        widgetPrompts.current?.settle({ approved: ["a"], remember: true });
+        await first;
+        expect(effectiveApproval(USER, room, w)).not.toBeNull();
+
+        const before = widgetPrompts.resetGeneration;
+        resetWidgetApproval(USER, room, w);
+        expect(effectiveApproval(USER, room, w)).toBeNull();
+        expect(getWidgetApproval(USER, room, w)).toBeNull();
+        expect(widgetPrompts.resetGeneration).toBe(before + 1);
+    });
+
+    it("also forgets a session-only approval", async () => {
+        const room = freshRoom();
+        const w = widget();
+        const first = resolveOpenIdRequest(USER, room, w);
+        widgetPrompts.current?.settle({
+            approved: ["openid"],
+            remember: false,
+        });
+        await first;
+        expect(effectiveApproval(USER, room, w)?.openId).toBe(true);
+
+        resetWidgetApproval(USER, room, w);
+        expect(effectiveApproval(USER, room, w)).toBeNull();
+    });
+
+    it("the next request after a reset asks the user again", async () => {
+        const room = freshRoom();
+        const w = widget();
+        const first = resolveCapabilityRequest(USER, room, w, new Set(["a"]));
+        widgetPrompts.current?.settle({ approved: ["a"], remember: true });
+        await first;
+
+        resetWidgetApproval(USER, room, w);
+        const again = resolveCapabilityRequest(USER, room, w, new Set(["a"]));
+        expect(widgetPrompts.current?.capabilities).toEqual(["a"]);
+        expect(widgetPrompts.current?.roomId).toBe(room);
+        widgetPrompts.current?.settle({ approved: [], remember: false });
+        await expect(again).resolves.toEqual(new Set());
     });
 });

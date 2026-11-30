@@ -5114,16 +5114,62 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Адреса цього віджета не дозволена, тому його не завантажено.",
     "widgets.unavailable": "Увійдіть знову, щоб відкрити цей віджет.",
     "widgets.modal.fallbackTitle": "Віджет",
-    "widgets.consent.body":
-        "Цей віджет додав {user}. Під час завантаження ваш ID користувача, відображуване ім'я, аватар і ID цієї кімнати буде передано {host}.",
-    "widgets.consent.allow": "Дозволити",
-    "widgets.consent.allowAndRemember": "Дозволити й запам'ятати",
     "widgets.capabilities.title": "{widget} запитує дозволи",
-    "widgets.capabilities.description":
-        "{host} запитує таке. Дозволяйте лише те, чому довіряєте.",
     "widgets.capabilities.remember": "Запам'ятати мій вибір",
-    "widgets.capabilities.approve": "Схвалити",
+    "widgets.capabilities.approve": "Дозволити",
     "widgets.capabilities.deny": "Відхилити",
+    "widgets.perm.sendMessages.title":
+        "Надсилати повідомлення від вашого імені",
+    "widgets.perm.sendMessages.description":
+        "Публікувати в цій кімнаті від вашого імені.",
+    "widgets.perm.changeRoom.title": "Змінювати дані кімнати",
+    "widgets.perm.changeRoom.description":
+        "Записувати стан кімнати, наприклад налаштування або збережені дані віджета. Їх бачать усі в кімнаті.",
+    "widgets.perm.otherRooms.title": "Бачити ваші інші кімнати",
+    "widgets.perm.otherRooms.description":
+        "Читати повідомлення з кімнат, відмінних від цієї.",
+    "widgets.perm.deviceMessages.title":
+        "Надсилати приватні повідомлення пристроям",
+    "widgets.perm.deviceMessages.description":
+        "Обмінюватися повідомленнями напряму з пристроями людей, поза кімнатою.",
+    "widgets.perm.readRoom.title": "Бачити цю кімнату",
+    "widgets.perm.readRoom.description":
+        "Читати повідомлення, відомості про кімнату та живі оновлення в ній.",
+    "widgets.perm.liveSessions.title": "Запускати живі сеанси",
+    "widgets.perm.liveSessions.description":
+        "Підтримувати живий сеанс з іншими, наприклад дзвінок або спільну дошку.",
+    "widgets.perm.stayOpen.title": "Залишатися на екрані",
+    "widgets.perm.stayOpen.description":
+        "Продовжувати працювати, поки ви користуєтеся іншими кімнатами, або переводити вас до іншої кімнати.",
+    "widgets.perm.files.title": "Завантажувати та отримувати файли",
+    "widgets.perm.files.description":
+        "Використовувати сховище файлів вашого домашнього сервера.",
+    "widgets.perm.people.title": "Шукати людей",
+    "widgets.perm.people.description":
+        "Шукати користувачів у каталозі вашого домашнього сервера.",
+    "widgets.perm.other.title": "Інші дозволи",
+    "widgets.perm.other.description":
+        "Дозволи, які не належать до жодної іншої групи.",
+    "widgets.perm.details": "Деталі",
+    "widgets.perm.sensitive": "Чутливе",
+    "widgets.capabilities.wantsTo": "{host} хоче:",
+    "widgets.capabilities.approveSelected": "Дозволити вибране",
+    "widgets.consent.title": "Відкрити {widget}?",
+    "widgets.consent.addedBy": "Додав(ла): {user}",
+    "widgets.consent.shares":
+        "Під час відкриття ваш ID користувача, відображуване ім'я, аватар і ID цієї кімнати передаються до {host}. Він не може читати чи змінювати нічого іншого, доки ви не дозволите.",
+    "widgets.consent.open": "Відкрити віджет",
+    "widgets.consent.once": "Лише цього разу",
+    "widgets.permissions.button": "Дозволи",
+    "widgets.permissions.title": "Дозволи для {widget}",
+    "widgets.permissions.allowed": "Дозволено",
+    "widgets.permissions.denied": "Відхилено",
+    "widgets.permissions.none": "Вас ще ні про що не питали.",
+    "widgets.permissions.identity": "Підтвердити ваш Matrix ID",
+    "widgets.permissions.reset": "Скинути дозволи",
+    "widgets.permissions.resetDone": "Дозволи скинуто. Віджет запитає знову.",
+    "widgets.permissions.resetHint":
+        "Перезавантажує віджет і запитає знову, коли він щось попросить.",
     "widgets.openId.title": "{widget} хоче підтвердити вашу особу",
     "widgets.openId.description":
         "{host} хоче підтвердити ваш ID користувача Matrix. Він отримає короткоживучий токен, який може перевірити на вашому домашньому сервері.",

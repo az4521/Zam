@@ -102,7 +102,10 @@ export type ModalId =
     // backdrop dismiss it as m.exited through the slot's close handler.
     | "widget-modal"
     // Add a widget to the room by URL (AddWidgetDialog, WidgetsPanel).
-    | "add-widget";
+    | "add-widget"
+    // What a room widget was allowed and denied, with a reset (WidgetPermissionsDialog,
+    // WidgetsPanel).
+    | "widget-permissions";
 
 export type SidebarId =
     | "members"

@@ -5226,16 +5226,61 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Die Adresse dieses Widgets ist nicht erlaubt, daher wurde es nicht geladen.",
     "widgets.unavailable": "Melde dich erneut an, um dieses Widget zu öffnen.",
     "widgets.modal.fallbackTitle": "Widget",
-    "widgets.consent.body":
-        "Dieses Widget wurde von {user} hinzugefügt. Beim Laden werden deine Nutzer-ID, dein Anzeigename, dein Avatar und die ID dieses Raums an {host} übermittelt.",
-    "widgets.consent.allow": "Erlauben",
-    "widgets.consent.allowAndRemember": "Erlauben und merken",
     "widgets.capabilities.title": "{widget} fordert Berechtigungen an",
-    "widgets.capabilities.description":
-        "{host} fordert Folgendes an. Erlaube nur, was du vertraust.",
     "widgets.capabilities.remember": "Meine Auswahl merken",
-    "widgets.capabilities.approve": "Genehmigen",
+    "widgets.capabilities.approve": "Erlauben",
     "widgets.capabilities.deny": "Ablehnen",
+    "widgets.perm.sendMessages.title": "Nachrichten in deinem Namen senden",
+    "widgets.perm.sendMessages.description":
+        "In diesem Raum unter deinem Namen posten.",
+    "widgets.perm.changeRoom.title": "Raumdaten ändern",
+    "widgets.perm.changeRoom.description":
+        "Raumstatus schreiben, etwa Einstellungen oder die gespeicherten Daten des Widgets. Alle im Raum können ihn sehen.",
+    "widgets.perm.otherRooms.title": "Deine anderen Räume sehen",
+    "widgets.perm.otherRooms.description":
+        "Nachrichten aus anderen Räumen als diesem lesen.",
+    "widgets.perm.deviceMessages.title": "Private Gerätenachrichten senden",
+    "widgets.perm.deviceMessages.description":
+        "Nachrichten direkt mit den Geräten von Personen austauschen, außerhalb des Raums.",
+    "widgets.perm.readRoom.title": "Diesen Raum sehen",
+    "widgets.perm.readRoom.description":
+        "Nachrichten, Raumdetails und Live-Updates in diesem Raum lesen.",
+    "widgets.perm.liveSessions.title": "Live-Sitzungen durchführen",
+    "widgets.perm.liveSessions.description":
+        "Eine Live-Sitzung mit anderen am Laufen halten, etwa einen Anruf oder ein gemeinsames Board.",
+    "widgets.perm.stayOpen.title": "Auf dem Bildschirm bleiben",
+    "widgets.perm.stayOpen.description":
+        "Weiterlaufen, während du andere Räume nutzt, oder dich in einen anderen Raum führen.",
+    "widgets.perm.files.title": "Dateien hochladen und herunterladen",
+    "widgets.perm.files.description":
+        "Den Dateispeicher deines Homeservers nutzen.",
+    "widgets.perm.people.title": "Personen suchen",
+    "widgets.perm.people.description":
+        "Nutzer im Verzeichnis deines Homeservers nachschlagen.",
+    "widgets.perm.other.title": "Weitere Berechtigungen",
+    "widgets.perm.other.description":
+        "Berechtigungen, die in keine andere Gruppe passen.",
+    "widgets.perm.details": "Details",
+    "widgets.perm.sensitive": "Sensibel",
+    "widgets.capabilities.wantsTo": "{host} möchte:",
+    "widgets.capabilities.approveSelected": "Ausgewählte erlauben",
+    "widgets.consent.title": "{widget} öffnen?",
+    "widgets.consent.addedBy": "Hinzugefügt von {user}",
+    "widgets.consent.shares":
+        "Beim Öffnen werden deine Nutzer-ID, dein Anzeigename, dein Avatar und die ID dieses Raums an {host} übermittelt. Es kann nichts anderes lesen oder ändern, bis du es erlaubst.",
+    "widgets.consent.open": "Widget öffnen",
+    "widgets.consent.once": "Nur dieses Mal",
+    "widgets.permissions.button": "Berechtigungen",
+    "widgets.permissions.title": "Berechtigungen für {widget}",
+    "widgets.permissions.allowed": "Erlaubt",
+    "widgets.permissions.denied": "Abgelehnt",
+    "widgets.permissions.none": "Du wurdest noch nach nichts gefragt.",
+    "widgets.permissions.identity": "Deine Matrix-ID bestätigen",
+    "widgets.permissions.reset": "Berechtigungen zurücksetzen",
+    "widgets.permissions.resetDone":
+        "Berechtigungen zurückgesetzt. Das Widget fragt erneut.",
+    "widgets.permissions.resetHint":
+        "Lädt das Widget neu und fragt beim nächsten Bedarf erneut.",
     "widgets.openId.title": "{widget} möchte dich verifizieren",
     "widgets.openId.description":
         "{host} möchte deine Matrix-Nutzer-ID bestätigen. Es erhält ein kurzlebiges Token, das es bei deinem Homeserver prüfen kann.",

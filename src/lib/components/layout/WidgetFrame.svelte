@@ -33,6 +33,7 @@
     import { interfaceState } from "$lib/stores/interface.svelte";
     import WidgetCapabilityDialog from "$lib/components/layout/WidgetCapabilityDialog.svelte";
     import WidgetModalDialog from "$lib/components/layout/WidgetModalDialog.svelte";
+    import { LayoutGrid } from "lucide-svelte";
 
     // One widget, sandboxed in an iframe. Owns the load consent card, the
     // capability/OpenID prompts it raises, and the postMessage bridge (via
@@ -188,40 +189,53 @@
             {t("widgets.unavailable")}
         </p>
     {:else if !loadAllowed}
-        <div class="p-4 flex flex-col gap-4">
-            <p class="text-sm text-zam-textPrimary">
-                {t("widgets.consent.body", {
-                    user: creatorName,
-                    host,
-                })}
-            </p>
-            <div class="flex flex-col gap-2">
-                <button
-                    type="button"
-                    onclick={() => allowLoad(false)}
-                    class="rounded bg-zam-accent px-4 py-2 text-sm font-medium text-white hover:bg-zam-accentHover"
+        <div class="flex-1 grid place-items-center p-6">
+            <div class="max-w-sm flex flex-col gap-3 text-center">
+                <div
+                    class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-zam-backgroundTertiary text-zam-textSecondary"
                 >
-                    {t("widgets.consent.allow")}
-                </button>
+                    <LayoutGrid size={24} aria-hidden="true" />
+                </div>
+                <h3 class="text-lg font-bold text-zam-textPrimary break-words">
+                    {t("widgets.consent.title", { widget: widget.name })}
+                </h3>
+                <p class="text-sm text-zam-textMuted">
+                    {t("widgets.consent.addedBy", { user: creatorName })}
+                </p>
+                <p class="font-mono text-xs text-zam-textMuted break-all">
+                    {host}
+                </p>
+                <p class="text-sm text-zam-textSecondary">
+                    {t("widgets.consent.shares", { host })}
+                </p>
                 <button
                     type="button"
                     onclick={() => allowLoad(true)}
+                    class="w-full rounded bg-zam-accent px-4 py-2 text-sm font-medium text-white hover:bg-zam-accentHover"
+                >
+                    {t("widgets.consent.open")}
+                </button>
+                <button
+                    type="button"
+                    onclick={() => allowLoad(false)}
                     class="rounded px-4 py-2 text-sm font-medium text-zam-accent hover:underline"
                 >
-                    {t("widgets.consent.allowAndRemember")}
+                    {t("widgets.consent.once")}
                 </button>
             </div>
         </div>
     {:else}
-        <iframe
-            bind:this={iframeEl}
-            src={frameSrc ?? undefined}
-            title={widget.name}
-            sandbox="allow-forms allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts allow-presentation allow-downloads allow-modals"
-            allow="camera; microphone; display-capture; encrypted-media; autoplay; clipboard-write; fullscreen"
-            referrerpolicy="no-referrer"
-            class="flex-1 w-full min-h-0 border-0 bg-white"
-        ></iframe>
+        {#key widgetPrompts.resetGeneration}
+            <iframe
+                bind:this={iframeEl}
+                src={frameSrc ?? undefined}
+                title={widget.name}
+                sandbox="allow-forms allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts allow-presentation allow-downloads allow-modals"
+                allow="camera; microphone; display-capture; encrypted-media; autoplay; clipboard-write; fullscreen"
+                referrerpolicy="no-referrer"
+                class="flex-1 w-full min-h-0 border-0 bg-white"
+            ></iframe>
+        {/key}
     {/if}
 </div>
 

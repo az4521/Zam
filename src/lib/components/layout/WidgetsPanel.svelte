@@ -30,6 +30,7 @@
     import WidgetFrame from "$lib/components/layout/WidgetFrame.svelte";
     import { templatedWidgetUrl } from "$lib/stores/widgetBridge";
     import AddWidgetDialog from "$lib/components/layout/AddWidgetDialog.svelte";
+    import WidgetPermissionsDialog from "$lib/components/layout/WidgetPermissionsDialog.svelte";
     import { auth } from "$lib/stores/auth.svelte";
     import { readScoped, writeScoped } from "$lib/utils/scopedStorage";
     import {
@@ -44,6 +45,7 @@
         ExternalLink,
         LayoutGrid,
         Plus,
+        ShieldCheck,
         Trash2,
         X,
     } from "lucide-svelte";
@@ -170,13 +172,20 @@
         return widgets.find((w) => w.id === id) ?? null;
     });
 
-    // A room with exactly one widget opens it straight away: a list of one is
-    // a click the user should not have to make.
+    // When the list first becomes available, a room with exactly one widget
+    // opens it straight away: a list of one is a click the user should not have
+    // to make. This happens once per room while the panel is open (the panel
+    // stays mounted across room switches). Later list changes (a
+    // removal, a widget added by someone else, Back to the list) never
+    // auto-open anything.
+    let autoOpenedRoom: string | null = null;
     $effect(() => {
-        const only = widgets.length === 1 ? widgets[0] : null;
-        if (!only) return;
-        if (activeWidget?.id === only.id) return;
-        untrack(() => setActiveWidget(room.roomId, only.id));
+        const rid = room.roomId;
+        if (autoOpenedRoom === rid || widgets.length === 0) return;
+        autoOpenedRoom = rid;
+        if (widgets.length !== 1) return;
+        const only = widgets[0]!;
+        untrack(() => setActiveWidget(rid, only.id));
     });
 
     // Live updates while the panel is open. Leaving the room (or closing the
@@ -310,6 +319,15 @@
                     <ExternalLink size={16} />
                 </a>
             {/if}
+            <button
+                type="button"
+                onclick={() => openModal("widget-permissions", () => {})}
+                class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                title={t("widgets.permissions.button")}
+                aria-label={t("widgets.permissions.button")}
+            >
+                <ShieldCheck size={16} />
+            </button>
             {#if canManage}
                 {#if confirmingRemove}
                     <button
@@ -443,4 +461,8 @@
 
 {#if adding && interfaceState.modal === "add-widget"}
     <AddWidgetDialog roomId={room.roomId} />
+{/if}
+
+{#if interfaceState.modal === "widget-permissions" && activeWidget}
+    <WidgetPermissionsDialog {room} widget={activeWidget} />
 {/if}

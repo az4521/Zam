@@ -5176,16 +5176,62 @@ const messages: Partial<Record<MessageKey, string>> = {
         "La dirección de este widget no está permitida, así que no se ha cargado.",
     "widgets.unavailable": "Vuelve a iniciar sesión para abrir este widget.",
     "widgets.modal.fallbackTitle": "Widget",
-    "widgets.consent.body":
-        "Este widget lo añadió {user}. Al cargarlo se compartirán tu ID de usuario, tu nombre visible, tu avatar y el ID de esta sala con {host}.",
-    "widgets.consent.allow": "Permitir",
-    "widgets.consent.allowAndRemember": "Permitir y recordar",
     "widgets.capabilities.title": "{widget} solicita permisos",
-    "widgets.capabilities.description":
-        "{host} solicita lo siguiente. Permite solo lo que sea de tu confianza.",
     "widgets.capabilities.remember": "Recordar mi elección",
-    "widgets.capabilities.approve": "Aprobar",
+    "widgets.capabilities.approve": "Permitir",
     "widgets.capabilities.deny": "Denegar",
+    "widgets.perm.sendMessages.title": "Enviar mensajes como tú",
+    "widgets.perm.sendMessages.description":
+        "Publicar en esta sala con tu nombre.",
+    "widgets.perm.changeRoom.title": "Cambiar datos de la sala",
+    "widgets.perm.changeRoom.description":
+        "Escribir el estado de la sala, como los ajustes o los datos guardados del widget. Todos en la sala pueden verlo.",
+    "widgets.perm.otherRooms.title": "Ver tus otras salas",
+    "widgets.perm.otherRooms.description":
+        "Leer mensajes de salas distintas a esta.",
+    "widgets.perm.deviceMessages.title":
+        "Enviar mensajes privados a dispositivos",
+    "widgets.perm.deviceMessages.description":
+        "Intercambiar mensajes directamente con los dispositivos de las personas, fuera de la sala.",
+    "widgets.perm.readRoom.title": "Ver esta sala",
+    "widgets.perm.readRoom.description":
+        "Leer mensajes, detalles de la sala y actualizaciones en directo de esta sala.",
+    "widgets.perm.liveSessions.title": "Ejecutar sesiones en directo",
+    "widgets.perm.liveSessions.description":
+        "Mantener una sesión en directo con otros, como una llamada o un tablero compartido.",
+    "widgets.perm.stayOpen.title": "Permanecer en pantalla",
+    "widgets.perm.stayOpen.description":
+        "Seguir funcionando mientras usas otras salas, o llevarte a otra sala.",
+    "widgets.perm.files.title": "Subir y descargar archivos",
+    "widgets.perm.files.description":
+        "Usar el almacenamiento de archivos de tu servidor.",
+    "widgets.perm.people.title": "Buscar personas",
+    "widgets.perm.people.description":
+        "Buscar usuarios en el directorio de tu servidor.",
+    "widgets.perm.other.title": "Otros permisos",
+    "widgets.perm.other.description":
+        "Permisos que no encajan en ninguna otra categoría.",
+    "widgets.perm.details": "Detalles",
+    "widgets.perm.sensitive": "Sensible",
+    "widgets.capabilities.wantsTo": "{host} quiere:",
+    "widgets.capabilities.approveSelected": "Permitir seleccionados",
+    "widgets.consent.title": "¿Abrir {widget}?",
+    "widgets.consent.addedBy": "Añadido por {user}",
+    "widgets.consent.shares":
+        "Al abrirlo se comparten tu ID de usuario, tu nombre, tu avatar y el ID de esta sala con {host}. No puede leer ni cambiar nada más hasta que lo permitas.",
+    "widgets.consent.open": "Abrir widget",
+    "widgets.consent.once": "Solo esta vez",
+    "widgets.permissions.button": "Permisos",
+    "widgets.permissions.title": "Permisos de {widget}",
+    "widgets.permissions.allowed": "Permitidos",
+    "widgets.permissions.denied": "Denegados",
+    "widgets.permissions.none": "Todavía no se te ha pedido nada.",
+    "widgets.permissions.identity": "Confirmar tu ID de Matrix",
+    "widgets.permissions.reset": "Restablecer permisos",
+    "widgets.permissions.resetDone":
+        "Permisos restablecidos. El widget volverá a preguntar.",
+    "widgets.permissions.resetHint":
+        "Recarga el widget y vuelve a preguntar la próxima vez que lo necesite.",
     "widgets.openId.title": "{widget} quiere verificarte",
     "widgets.openId.description":
         "{host} quiere confirmar tu ID de usuario de Matrix. Recibirá un token de corta duración que puede comprobar con tu servidor.",
