@@ -1025,6 +1025,7 @@ export const en = {
     "richPresence.widgetsToggle": "Share the widget you have open",
     "richPresence.widgetsHint":
         "Shows the name of an open room widget, such as a game or whiteboard. The room is never shared.",
+    "richPresence.widget.details": "Using a widget",
     "richPresence.blocked": "Blocked",
     "richPresence.allowed": "Allowed",
 

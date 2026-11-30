@@ -991,6 +991,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "richPresence.widgetsToggle": "分享你打开的小组件",
     "richPresence.widgetsHint":
         "显示已打开的房间小组件的名称，例如游戏或白板。房间本身从不会被分享。",
+    "richPresence.widget.details": "正在使用小组件",
     "richPresence.blocked": "已屏蔽",
     "richPresence.allowed": "已允许",
 

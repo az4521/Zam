@@ -1026,6 +1026,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "richPresence.widgetsToggle": "Делиться открытым виджетом",
     "richPresence.widgetsHint":
         "Показывает название открытого виджета комнаты, например игры или доски. Комната никогда не передаётся.",
+    "richPresence.widget.details": "Использует виджет",
     "richPresence.blocked": "Заблокировано",
     "richPresence.allowed": "Разрешено",
 

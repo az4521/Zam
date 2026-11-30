@@ -4862,6 +4862,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "richPresence.widgetsToggle": "Das geöffnete Widget teilen",
     "richPresence.widgetsHint":
         "Zeigt den Namen eines geöffneten Raum-Widgets, etwa eines Spiels oder Whiteboards. Der Raum wird nie geteilt.",
+    "richPresence.widget.details": "Verwendet ein Widget",
     "richPresence.media": "Medienwiedergabe melden",
     "richPresence.mediaHint":
         "Zeigt den Titel oder das Video, das ein Medienplayer auf diesem Computer abspielt, aus den Wiedergabeinformationen des Systems. Jeder Player ist standardmäßig erlaubt, sobald dies eingeschaltet ist; unten kannst du die nicht gewünschten ausschalten.",

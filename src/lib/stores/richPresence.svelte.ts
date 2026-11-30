@@ -20,6 +20,11 @@ import {
 import { PROFILE_FIELDS } from "$lib/utils/extendedProfile";
 import type { RoomWidget } from "$lib/utils/widgets";
 import {
+    isAcceptableIcon,
+    MAX_ICON_BYTES,
+    widgetFaviconUrl,
+    widgetIconSources,
+    widgetOrigin,
     widgetPresenceEntry,
     widgetPresenceKey,
 } from "$lib/utils/widgetPresence";
@@ -745,28 +750,44 @@ export function clearPluginPresence(pluginId: string, id?: string): void {
 // counts, so a widget mounted twice (a panel remount) is shown once and only
 // leaves the profile when its last mount closes.
 
-/** Open widgets by key: how many mounts are open, when the first opened, and
+interface OpenWidget {
+    count: number;
+    since: number;
+    name: string;
+    avatarUrl: string | null;
+    /** The widget's URL. Used only to fetch its site icon; never published. */
+    url: string;
+    /** The uploaded icon (an mxc URI), once one is ready. */
+    icon: string | null;
+    /** Whether the icon has been looked for, so it is not looked for again. */
+    iconTried: boolean;
+}
+
+/** Open widgets by key: how many mounts are open, when the first opened and
  *  what to show. Kept while the setting is off, so turning it back on can
  *  publish a widget that is already open. */
-const openWidgets = new Map<
-    string,
-    { count: number; since: number; name: string; avatarUrl: string | null }
->();
+const openWidgets = new Map<string, OpenWidget>();
+
+/** Origins whose site icon could not be used. In memory only, so a failed
+ *  origin is not fetched again this session. */
+const widgetOriginMissing = new Set<string>();
 
 /** Whether the user lets open widgets show (Settings > Rich presence). */
 function widgetsOn(): boolean {
     return settingsState.richPresenceWidgets;
 }
 
-/** Publish one open widget, if the setting allows it. */
+/** Publish one open widget, if the setting allows it. The first publish has
+ *  no picture; the icon is looked for after, and published again when ready. */
 function publishWidget(key: string): void {
     const open = openWidgets.get(key);
     if (!open || !widgetsOn()) return;
     const entry = widgetPresenceEntry(
-        open,
+        { name: open.name, avatarUrl: open.avatarUrl, iconUrl: open.icon },
         key,
         open.since,
         open.since + RENEWABLE_TTL_MS,
+        t("richPresence.widget.details"),
     );
     if (!entry) return;
     publishClientEntry(
@@ -777,12 +798,39 @@ function publishWidget(key: string): void {
         entry,
         false,
     );
+    if (!open.iconTried) void attachWidgetIcon(key, open);
+}
+
+/**
+ * Find an icon for an open widget that has none of its own: the widget site's
+ * favicon, else the bundled generic icon. Republishes once one is uploaded.
+ * The widget is re-checked after each wait, since it may have closed.
+ */
+async function attachWidgetIcon(key: string, open: OpenWidget): Promise<void> {
+    if (!widgetsOn()) return;
+    open.iconTried = true;
+    for (const source of widgetIconSources(open.avatarUrl, open.url)) {
+        const mxc =
+            source === "origin"
+                ? await originWidgetIcon(open.url)
+                : await genericWidgetIcon();
+        if (openWidgets.get(key) !== open || !widgetsOn()) {
+            // Closed, or switched off, while this ran: try again if it opens.
+            open.iconTried = false;
+            return;
+        }
+        if (mxc) {
+            open.icon = mxc;
+            publishWidget(key);
+            return;
+        }
+    }
 }
 
 /** A widget was mounted in `roomId`. Publishes on the first open of it. */
 export function widgetOpened(
     roomId: string,
-    widget: Pick<RoomWidget, "id" | "name" | "avatarUrl">,
+    widget: Pick<RoomWidget, "id" | "name" | "avatarUrl" | "url">,
 ): void {
     const key = widgetPresenceKey(roomId, widget.id);
     const open = openWidgets.get(key);
@@ -795,6 +843,9 @@ export function widgetOpened(
         since: Date.now(),
         name: widget.name,
         avatarUrl: widget.avatarUrl,
+        url: widget.url,
+        icon: null,
+        iconTried: false,
     });
     publishWidget(key);
 }
@@ -967,6 +1018,11 @@ function handleEvent(ev: DesktopRichPresenceEvent): void {
 // Discord and Spotify hosts), shrunk, and uploaded once. The result is
 // remembered by source, so the same picture is never uploaded twice.
 
+/** A picture as fetched, before it is shrunk and uploaded. */
+type IconBytes = { type: string; data: Uint8Array };
+/** The bundled icon for a widget with no icon of its own. */
+const WIDGET_ICON_PATH = "/presence/widget.svg";
+
 const MAX_CACHED_IMAGES = 200;
 const IMAGE_SIDE = 256;
 const imageCache = new Map<string, string>(loadImageCache());
@@ -1054,7 +1110,17 @@ async function prepareImage(type: string, data: Uint8Array): Promise<File> {
 
 /** The mxc URI for a picture, fetching and uploading it if it is new. */
 function mxcForImage(appId: string, ref: string): Promise<string | null> {
-    const key = imageKey(appId, ref);
+    return iconOnce(imageKey(appId, ref), async () => {
+        return (await bridge()?.image(appId, ref)) ?? null;
+    });
+}
+
+/** The mxc URI for an icon `load` fetches, uploaded once under `key`. Uploads
+ *  go one at a time through the image chain. A null from `load` is not kept. */
+function iconOnce(
+    key: string,
+    load: () => Promise<IconBytes | null>,
+): Promise<string | null> {
     const known = imageCache.get(key);
     if (known) return Promise.resolve(known);
     let job = imageJobs.get(key);
@@ -1063,7 +1129,7 @@ function mxcForImage(appId: string, ref: string): Promise<string | null> {
         // requests.
         job = (imageChain = imageChain.then(async () => {
             try {
-                const image = await bridge()?.image(appId, ref);
+                const image = await load();
                 if (!image) return null;
                 const mxc = await uploadContent(
                     await prepareImage(image.type, image.data),
@@ -1079,6 +1145,57 @@ function mxcForImage(appId: string, ref: string): Promise<string | null> {
         imageJobs.set(key, job);
     }
     return job;
+}
+
+/** How long an icon fetch may take before it is given up on. */
+const ICON_FETCH_MS = 8000;
+
+/** Fetch bytes with a timeout, so a slow host cannot hold up the upload chain. */
+async function fetchIconBytes(
+    href: string,
+    init: RequestInit,
+): Promise<IconBytes | null> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ICON_FETCH_MS);
+    try {
+        const res = await fetch(href, { ...init, signal: controller.signal });
+        if (!res.ok) return null;
+        const contentType = res.headers.get("content-type");
+        const declared = Number(res.headers.get("content-length") ?? 0);
+        if (declared > MAX_ICON_BYTES) return null;
+        const data = new Uint8Array(await res.arrayBuffer());
+        if (!isAcceptableIcon(res.ok, contentType, data.byteLength))
+            return null;
+        return { type: (contentType ?? "").split(";")[0].trim(), data };
+    } catch {
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+/** The mxc URI of a widget site's own icon, uploaded once per origin. A site
+ *  that gives no usable icon is remembered for this session. */
+async function originWidgetIcon(widgetUrl: string): Promise<string | null> {
+    const origin = widgetOrigin(widgetUrl);
+    const favicon = widgetFaviconUrl(widgetUrl);
+    if (!origin || !favicon || widgetOriginMissing.has(origin)) return null;
+    const mxc = await iconOnce(`widget-origin|${origin}`, () =>
+        fetchIconBytes(favicon, {
+            mode: "cors",
+            credentials: "omit",
+            referrerPolicy: "no-referrer",
+        }),
+    );
+    if (!mxc) widgetOriginMissing.add(origin);
+    return mxc;
+}
+
+/** The mxc URI of the bundled generic widget icon, uploaded once. */
+function genericWidgetIcon(): Promise<string | null> {
+    return iconOnce("widget-generic", () =>
+        fetchIconBytes(WIDGET_ICON_PATH, { credentials: "same-origin" }),
+    );
 }
 
 async function attachIcons(

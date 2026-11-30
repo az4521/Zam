@@ -1020,6 +1020,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "richPresence.widgetsToggle": "Compartilhar o widget que você tem aberto",
     "richPresence.widgetsHint":
         "Mostra o nome de um widget de sala aberto, como um jogo ou quadro branco. A sala nunca é compartilhada.",
+    "richPresence.widget.details": "Usando um widget",
     "richPresence.blocked": "Bloqueado",
     "richPresence.allowed": "Permitido",
 
