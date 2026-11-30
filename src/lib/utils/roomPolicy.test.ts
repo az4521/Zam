@@ -1,9 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-    parseRoomPolicy,
-    isPolicyRefusal,
-    summarizeServerAcl,
-} from "./roomPolicy";
+import { parseRoomPolicy, summarizeServerAcl } from "./roomPolicy";
 
 const valid = {
     via: "policy.example.org",
@@ -77,75 +73,6 @@ describe("parseRoomPolicy", () => {
             parseRoomPolicy({ via: "x.org", public_keys: "nope" }, null),
         ).toBeNull();
         expect(parseRoomPolicy({ via: "x.org" }, null)).toBeNull();
-    });
-});
-
-describe("isPolicyRefusal", () => {
-    const base = { roomHasPolicyServer: true, userCanSend: false };
-
-    it("is false for a non-M_FORBIDDEN errcode", () => {
-        expect(
-            isPolicyRefusal({
-                ...base,
-                errcode: "M_LIMIT_EXCEEDED",
-                message: "policy",
-            }),
-        ).toBe(false);
-        expect(isPolicyRefusal({ ...base, message: "spam" })).toBe(false);
-    });
-
-    it("is false when the room has no policy server", () => {
-        expect(
-            isPolicyRefusal({
-                errcode: "M_FORBIDDEN",
-                message: "Event was rejected by the room's policy server.",
-                roomHasPolicyServer: false,
-                userCanSend: true,
-            }),
-        ).toBe(false);
-    });
-
-    it("is true when the message mentions policy or spam", () => {
-        expect(
-            isPolicyRefusal({
-                ...base,
-                errcode: "M_FORBIDDEN",
-                message: "Event was rejected by the room's policy server.",
-            }),
-        ).toBe(true);
-        expect(
-            isPolicyRefusal({
-                ...base,
-                errcode: "M_FORBIDDEN",
-                message: "Detected as SPAM",
-            }),
-        ).toBe(true);
-    });
-
-    it("is true without a matching message when the user can send", () => {
-        expect(
-            isPolicyRefusal({
-                errcode: "M_FORBIDDEN",
-                message: "Forbidden",
-                roomHasPolicyServer: true,
-                userCanSend: true,
-            }),
-        ).toBe(true);
-    });
-
-    it("is false for a plain forbidden error when the user cannot send and no policy wording", () => {
-        expect(
-            isPolicyRefusal({
-                errcode: "M_FORBIDDEN",
-                message: "You are not allowed to send",
-                roomHasPolicyServer: true,
-                userCanSend: false,
-            }),
-        ).toBe(false);
-    });
-
-    it("is false when errcode and message are both missing", () => {
-        expect(isPolicyRefusal({ ...base, userCanSend: true })).toBe(false);
     });
 });
 

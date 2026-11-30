@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { matrixErrorMessage } from "$lib/utils/knock";
     import { t } from "$lib/i18n";
     import type { MatrixEvent, Room } from "matrix-js-sdk";
     import { Check } from "lucide-svelte";
@@ -82,9 +83,7 @@
             draftAnswers = null;
         } catch (err) {
             showErrorToast(
-                err instanceof Error
-                    ? err.message
-                    : t("pollBody.failedToSubmitVote"),
+                matrixErrorMessage(err, t("pollBody.failedToSubmitVote")),
             );
             isVoting = false;
             return;
@@ -119,9 +118,7 @@
             confirmingEnd = false;
         } catch (err) {
             showErrorToast(
-                err instanceof Error
-                    ? err.message
-                    : t("pollBody.failedToClosePoll"),
+                matrixErrorMessage(err, t("pollBody.failedToClosePoll")),
             );
         } finally {
             endingPoll = false;

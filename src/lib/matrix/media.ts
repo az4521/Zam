@@ -308,8 +308,9 @@ export async function prepareFileContent(
     file: File,
     onProgress?: (loaded: number, total: number) => void,
     caption?: MediaCaption,
+    signal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
-    const p = await prepareMediaUpload(roomId, file, onProgress);
+    const p = await prepareMediaUpload(roomId, file, onProgress, signal);
     return mediaEventContent(
         p.msgtype,
         p.name,
@@ -519,6 +520,9 @@ export async function sendFile(
     beforeSend?: () => Promise<void>,
     // A pre-upload of this file (claimPreUpload): its upload is not repeated.
     prepared?: PreparedMedia,
+    // Cancels the send: uploads still running are aborted, and the event is
+    // not posted (or its local echo is taken back, see postMediaEvent).
+    signal?: AbortSignal,
 ): Promise<void> {
     // Captured synchronously, before prepareFileContent's own capture, so both
     // name the same client generation.
@@ -531,13 +535,13 @@ export async function sendFile(
               prepared.info,
               caption,
           )
-        : await prepareFileContent(roomId, file, onProgress, caption);
+        : await prepareFileContent(roomId, file, onProgress, caption, signal);
     const finalContent = relationFor(roomId, content, relation);
     const outgoing = transformContent
         ? transformContent(finalContent)
         : finalContent;
     if (beforeSend) await beforeSend();
-    await ownedClientOrThrow(owner).sendMessage(roomId, outgoing as never);
+    await postMediaEvent(owner, roomId, outgoing, signal);
 }
 
 /**
@@ -563,6 +567,8 @@ export async function sendGallery(
     beforeSend?: () => Promise<void>,
     // Pre-uploads of some or all of the files, by index (undefined = upload).
     prepared?: (PreparedMedia | null | undefined)[],
+    // Cancels the send, as for sendFile.
+    signal?: AbortSignal,
 ): Promise<void> {
     const owner = captureClient();
     const contents = await Promise.all(
@@ -584,6 +590,8 @@ export async function sendGallery(
                 onProgress
                     ? (loaded, total) => onProgress(index, loaded, total)
                     : undefined,
+                undefined,
+                signal,
             );
         }),
     );
@@ -593,7 +601,7 @@ export async function sendGallery(
         ? transformContent(finalContent)
         : finalContent;
     if (beforeSend) await beforeSend();
-    await ownedClientOrThrow(owner).sendMessage(roomId, outgoing as never);
+    await postMediaEvent(owner, roomId, outgoing, signal);
 }
 
 /**
@@ -614,6 +622,7 @@ export async function sendExistingMedia(
         content: Record<string, unknown>,
     ) => Record<string, unknown>,
     beforeSend?: () => Promise<void>,
+    signal?: AbortSignal,
 ): Promise<boolean> {
     const owner = captureClient();
     const attached: UploadedAttachment | null = media.file
@@ -642,7 +651,7 @@ export async function sendExistingMedia(
         ? transformContent(finalContent)
         : finalContent;
     if (beforeSend) await beforeSend();
-    await ownedClientOrThrow(owner).sendMessage(roomId, outgoing as never);
+    await postMediaEvent(owner, roomId, outgoing, signal);
     return true;
 }
 
@@ -691,6 +700,79 @@ export async function sendVoiceMessage(
 function throwIfAborted(signal?: AbortSignal): void {
     if (signal?.aborted)
         throw new DOMException("Upload cancelled", "AbortError");
+}
+
+/** Local echo states the SDK can still take back (cancelPendingEvent). */
+const RECALLABLE_ECHO = new Set<string>(["queued", "encrypting", "not_sent"]);
+
+/** Send errors whose event is in the timeline as a failed local echo (with
+ *  its own Retry/Delete), so the composer must not also restore the file. */
+const failedEchoErrors = new WeakSet<object>();
+
+/** True when this send error left a failed local echo in the timeline. */
+export function leftFailedEcho(err: unknown): boolean {
+    return typeof err === "object" && err !== null && failedEchoErrors.has(err);
+}
+
+/**
+ * Post a media event. `signal` cancels it while that is still possible:
+ * before the post, or while its local echo is queued or encrypting (the echo
+ * is cancelled, which removes it). Once the request is on the wire the server
+ * may still take it; the caller stops waiting either way, and the echo then
+ * settles as sent, or as failed with its own Retry/Delete.
+ */
+async function postMediaEvent(
+    owner: ClientOwnership<MatrixClient>,
+    roomId: string,
+    content: Record<string, unknown>,
+    signal?: AbortSignal,
+): Promise<void> {
+    throwIfAborted(signal);
+    const client = ownedClientOrThrow(owner);
+    // Our own txn id names the local echo (`~roomId:txnId`, as the SDK builds
+    // it), so a cancel or a failure can find it.
+    const txnId = client.makeTxnId();
+    const echo = () =>
+        client.getRoom(roomId)?.getPendingEvent(`~${roomId}:${txnId}`) ?? null;
+    const sent = client
+        .sendMessage(roomId, content as never, txnId)
+        .catch((err: unknown) => {
+            if (
+                typeof err === "object" &&
+                err !== null &&
+                echo()?.status === "not_sent"
+            )
+                failedEchoErrors.add(err);
+            throw err;
+        });
+    if (!signal) {
+        await sent;
+        return;
+    }
+    await new Promise<void>((resolve, reject) => {
+        const onAbort = () => {
+            const pending = echo();
+            if (pending && RECALLABLE_ECHO.has(pending.status ?? "")) {
+                try {
+                    client.cancelPendingEvent(pending);
+                } catch {
+                    // Moved on to sending meanwhile: it settles on its own.
+                }
+            }
+            reject(new DOMException("Send cancelled", "AbortError"));
+        };
+        signal.addEventListener("abort", onAbort, { once: true });
+        sent.then(
+            () => {
+                signal.removeEventListener("abort", onAbort);
+                resolve();
+            },
+            (err) => {
+                signal.removeEventListener("abort", onAbort);
+                reject(err);
+            },
+        );
+    });
 }
 
 /** An AbortController that aborts when `signal` does, for the SDK's upload

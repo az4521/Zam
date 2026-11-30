@@ -3,7 +3,8 @@
  *
  * A room names its policy server with a state event (empty state key) of type
  * `m.room.policy` (stable) or `org.matrix.msc4284.policy` (unstable). Homeservers
- * ask that server to sign every event, so a refusal surfaces as M_FORBIDDEN.
+ * ask that server to sign every event; a refusal is detected in
+ * utils/policyRejection.
  */
 
 import { parseServerAcl, type ServerAcl } from "$lib/utils/serverAcl";
@@ -40,23 +41,6 @@ export function parseRoomPolicy(
     unstableContent: unknown,
 ): RoomPolicyServer | null {
     return parseOne(stableContent) ?? parseOne(unstableContent);
-}
-
-/**
- * True when a failed send looks like a policy server refusing the event.
- * Requires M_FORBIDDEN and a room that has a policy server; then either the
- * error text mentions policy/spam, or the user has power to send (so a
- * forbidden error cannot be a plain power-level denial).
- */
-export function isPolicyRefusal(input: {
-    errcode?: string;
-    message?: string;
-    roomHasPolicyServer: boolean;
-    userCanSend: boolean;
-}): boolean {
-    if (input.errcode !== "M_FORBIDDEN") return false;
-    if (!input.roomHasPolicyServer) return false;
-    return /policy|spam/i.test(input.message ?? "") || input.userCanSend;
 }
 
 /**

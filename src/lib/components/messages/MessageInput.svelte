@@ -184,7 +184,7 @@
         type QueuedFile,
     } from "$lib/stores/composerFileQueue.svelte";
     import { composerVideoPreview } from "$lib/actions/composerVideoPreview";
-    import { sendQueuedFiles } from "$lib/utils/queuedFileSend";
+    import { isAbortError, sendQueuedFiles } from "$lib/utils/queuedFileSend";
     import { filesToRestoreAfterSend } from "$lib/utils/composerFileRestore";
     import { chunkGalleryItems } from "$lib/utils/gallery";
     import {
@@ -193,6 +193,7 @@
         detachPreUpload,
         cancelPreUpload,
         claimPreUpload,
+        leftFailedEcho,
         type PreparedMedia,
     } from "$lib/matrix/media";
     import { preUploadFor } from "$lib/stores/preUploads.svelte";
@@ -227,6 +228,7 @@
     import { isFileTooLargeError } from "$lib/utils/uploadLimits";
     import { discardRoomSession } from "$lib/matrix/crypto";
     import { matrixErrorMessage } from "$lib/utils/knock";
+    import { policyErrorText } from "$lib/utils/policyRejection";
     import { isInviteBlockedError } from "$lib/utils/inviteBlocking";
     import { scrollBehavior } from "$lib/utils/motionPreference";
     import {
@@ -361,6 +363,14 @@
             uploadPercent = Math.floor((sum(uploadLoaded) / all) * 100);
     };
     let sendingRoomId = $state<string | null>(null);
+    // Cancels the attachment send in flight (the Cancel button on the sending
+    // note): uploads are aborted, events not yet posted are not, and a local
+    // echo still queued or encrypting is taken back. Nothing can then hold the
+    // composer, whatever the send was stuck on.
+    let sendAbort: AbortController | null = null;
+    function cancelAttachmentSend() {
+        sendAbort?.abort();
+    }
     // Queued attachments live in a per-room store, not here: this component
     // stays mounted across room switches, so a local queue followed the user
     // into the next room and Send posted the file there (audit UX-01).
@@ -1621,7 +1631,7 @@
             else showErrorToast(t("messageInput.sedEmpty"));
         } catch (err) {
             console.error("Failed to edit message:", err);
-            showErrorToast(t("messageInput.sedFailed"));
+            showErrorToast(policyErrorText(err) ?? t("messageInput.sedFailed"));
         } finally {
             isSending = false;
         }
@@ -1674,7 +1684,8 @@
             | undefined,
         onProgress: ((loaded: number, total: number) => void) | undefined,
         ready: () => Promise<void>,
-        pre?: PreUploadEntry<PreparedMedia>,
+        pre: PreUploadEntry<PreparedMedia> | undefined,
+        signal: AbortSignal,
     ): Promise<void> {
         if (
             item.reuse &&
@@ -1686,6 +1697,7 @@
                 relation,
                 transform,
                 ready,
+                signal,
             ))
         )
             return;
@@ -1707,6 +1719,7 @@
             onProgress,
             ready,
             prepared ?? undefined,
+            signal,
         );
     }
 
@@ -1721,7 +1734,9 @@
             if (editEvent === ev) onCancelEdit?.();
         } catch (err) {
             console.error("Failed to edit message:", err);
-            showErrorToast(t("messageInput.editFailed"));
+            showErrorToast(
+                policyErrorText(err) ?? t("messageInput.editFailed"),
+            );
         } finally {
             isSavingEdit = false;
         }
@@ -1949,6 +1964,22 @@
             const entry = detachPreUpload(item.id);
             if (entry) preUploaded.set(item.id, entry);
         }
+        // Every pre-upload of this send, claimed or not, so a cancel can
+        // abort the ones still uploading.
+        const allPreUploads = [...preUploaded.values()];
+        const abort = new AbortController();
+        const signal = abort.signal;
+        signal.addEventListener("abort", () => {
+            for (const entry of allPreUploads) cancelPreUpload(entry);
+        });
+        // Files whose event is already in the timeline as a failed local echo
+        // (with its own Retry/Delete, e.g. refused by the room's policy
+        // server): they must not also come back to the drawer.
+        const echoedIds = new Set<string>();
+        const noteEcho = (item: QueuedFile) => (err: unknown) => {
+            if (leftFailedEcho(err)) echoedIds.add(item.id);
+            throw err;
+        };
         const claimPreUploaded = (item: QueuedFile) => {
             const entry = preUploaded.get(item.id);
             preUploaded.delete(item.id);
@@ -1963,6 +1994,7 @@
             // Key on the COMPOSER (thread or room), matching getFileQueue above —
             // a thread send must clear the thread's drawer, not the room's.
             clearFileQueue(targetComposerKey);
+            sendAbort = abort;
             sendingRoomId = targetRoomId;
             sendingFileCount = filesToSend.length;
             uploadPercent = null;
@@ -2212,7 +2244,13 @@
                                     )(loaded, total),
                                 ready,
                                 prepared,
-                            );
+                                signal,
+                            ).catch((err: unknown) => {
+                                if (leftFailedEcho(err))
+                                    for (const item of chunk)
+                                        echoedIds.add(item.id);
+                                throw err;
+                            });
                         },
                         (chunk, i) => {
                             for (const item of chunk) sentIds.add(item.id);
@@ -2227,6 +2265,8 @@
                                     textAtSend,
                                 );
                         },
+                        3,
+                        signal,
                     );
                 } catch (error) {
                     galleryFailure = { error };
@@ -2239,9 +2279,14 @@
                     rest,
                     (item, i, ready) => {
                         if (item.direct)
-                            return ready().then(() =>
-                                offerFile(targetRoomId, item.file),
-                            );
+                            return ready().then(() => {
+                                if (signal.aborted)
+                                    throw new DOMException(
+                                        "Send cancelled",
+                                        "AbortError",
+                                    );
+                                return offerFile(targetRoomId, item.file);
+                            });
                         if (!inGallery && useCaption && i === 0 && formatted) {
                             const { html } = formatted;
                             return sendQueuedMedia(
@@ -2257,7 +2302,8 @@
                                 onUploadProgress(filesToSend.indexOf(item)),
                                 ready,
                                 claimPreUploaded(item),
-                            );
+                                signal,
+                            ).catch(noteEcho(item));
                         }
                         return sendQueuedMedia(
                             item,
@@ -2268,7 +2314,8 @@
                             onUploadProgress(filesToSend.indexOf(item)),
                             ready,
                             claimPreUploaded(item),
-                        );
+                            signal,
+                        ).catch(noteEcho(item));
                     },
                     (item, i) => {
                         // The drawer was already cleared optimistically; just record
@@ -2289,6 +2336,8 @@
                                 textAtSend,
                             );
                     },
+                    3,
+                    signal,
                 );
             } catch (error) {
                 restFailure = { error };
@@ -2299,27 +2348,43 @@
             await tick();
             snapTimelineToBottom();
         } catch (err) {
-            console.error("Failed to send:", err);
-            showErrorToast(
-                matrixErrorMessage(err, t("messageInput.failedToSend")),
-                isFileTooLargeError(err) && !isThread
-                    ? {
-                          label: t("messageInput.sendDirectly"),
-                          run: () =>
-                              markQueuedFilesDirect(
-                                  targetComposerKey,
-                                  (q) => q.file.size > err.limit,
-                              ),
-                      }
-                    : undefined,
-            );
+            // A cancel is the user's own doing: no error toast. The unsent
+            // files still come back to the drawer below, like the caption.
+            const cancelled = signal.aborted && isAbortError(err);
+            if (!cancelled) console.error("Failed to send:", err);
+            if (!cancelled)
+                showErrorToast(
+                    matrixErrorMessage(err, t("messageInput.failedToSend")),
+                    isFileTooLargeError(err) && !isThread
+                        ? {
+                              label: t("messageInput.sendDirectly"),
+                              run: () =>
+                                  markQueuedFilesDirect(
+                                      targetComposerKey,
+                                      (q) => q.file.size > err.limit,
+                                  ),
+                          }
+                        : undefined,
+                );
             // Restore ONLY the files that were not successfully sent — an
             // already-sent file must never come back (would duplicate on the
             // next send: audit MEDIA-03). The optimistic clear revoked the
             // originals' preview URLs, so recreate them the same way enqueueFile
             // does. Restore targets the COMPOSER the send was for (thread or
-            // room), not the one the user may have switched to.
-            const toRestore = filesToRestoreAfterSend(filesToSend, sentIds);
+            // room), not the one the user may have switched to. A file whose
+            // event is in the timeline as a failed echo stays there instead,
+            // and so do the caption and reply it carried.
+            const captionCarrier = inGallery ? galleryChunks[0]?.[0] : rest[0];
+            if (captionCarrier && echoedIds.has(captionCarrier.id)) {
+                if (fileReplyToId && replyToEvent === replyTarget)
+                    onCancelReply?.();
+                if (useCaption)
+                    clearComposerAfterSend(targetComposerKey, textAtSend);
+            }
+            const toRestore = filesToRestoreAfterSend(
+                filesToSend,
+                new Set([...sentIds, ...echoedIds]),
+            );
             for (const item of toRestore) {
                 addQueuedFile(
                     targetComposerKey,
@@ -2332,6 +2397,7 @@
             }
         } finally {
             for (const entry of preUploaded.values()) cancelPreUpload(entry);
+            if (sendAbort === abort) sendAbort = null;
             isSending = false;
             sendingFileCount = 0;
             uploadPercent = null;
@@ -2932,6 +2998,15 @@
             {#if uploadPercent !== null}
                 <span class="tabular-nums">{uploadPercent}%</span>
             {/if}
+            <button
+                type="button"
+                class="font-semibold underline hover:no-underline hover:text-zam-text"
+                aria-label={t("messageInput.cancelSendingAttachments")}
+                title={t("messageInput.cancelSendingAttachments")}
+                onclick={cancelAttachmentSend}
+            >
+                {t("common.cancel")}
+            </button>
         </div>
     {/if}
     <!-- Outbox strip -->
