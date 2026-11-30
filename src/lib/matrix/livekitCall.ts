@@ -130,6 +130,7 @@ import {
     voiceDeviceNotices,
     type VoiceInputKind,
 } from "$lib/utils/voiceDeviceWatch";
+import { vocalCutMode, type VocalCutMode } from "$lib/utils/shareVocalCut";
 import {
     effectiveVolume,
     needsBoost,
@@ -570,6 +571,8 @@ let voiceOutputDeviceId: string | null = null;
 let voiceOutputVolume = 1;
 // Incoming-voice normalization; captured at join like the above.
 let voiceNormalize = false;
+// Vocal cut on screen-share sound (utils/shareVocalCut); captured at join.
+let shareVocalCut: VocalCutMode = "off";
 
 // Per-user local audio (slider + local mute), keyed by userId — one entry per
 // human, applied to every device they are joined from. Primed from persisted
@@ -594,8 +597,22 @@ function ensureAudioGraph(call: ActiveVoiceCall): CallAudioGraph | null {
                 normalize: voiceNormalize,
                 onSuspendedChange: () => refreshPlaybackBlocked(call),
             }) ?? false;
+        if (call.audioGraph) call.audioGraph.setVocalCutMode(shareVocalCut);
     }
     return call.audioGraph || null;
+}
+
+/** In speaking mode the graph listens to every remote voice to know when
+ *  someone talks, but only while some share sound carries the cut. */
+function syncVoiceTaps(call: ActiveVoiceCall): void {
+    const graph = call.audioGraph || null;
+    if (!graph) return;
+    if (shareVocalCut !== "speaking" || !graph.hasVocalCut) {
+        graph.unwatchVoices();
+        return;
+    }
+    for (const el of call.audioEls)
+        if (elKind.get(el) === "voice") graph.watchVoice(el);
 }
 
 /** Apply a user's level to one of their elements. Up to 100% (and without
@@ -616,9 +633,19 @@ function applyElementVolume(el: HTMLAudioElement, identity: string): void {
                   kind,
               );
     let graph = call?.audioGraph || null;
-    if (call && !graph?.has(el) && (voiceNormalize || needsBoost(gain))) {
+    // Share sound with the vocal cut on goes through the graph's filters.
+    const cut = kind === "share" && shareVocalCut !== "off";
+    if (
+        call &&
+        !graph?.has(el) &&
+        (voiceNormalize || cut || needsBoost(gain))
+    ) {
         graph = ensureAudioGraph(call);
-        if (graph?.route(el, userIdFromIdentity(identity)))
+        if (
+            graph?.route(el, userIdFromIdentity(identity), {
+                vocalCut: kind === "share",
+            })
+        )
             refreshPlaybackBlocked(call);
     }
     if (graph?.has(el)) {
@@ -1703,6 +1730,7 @@ function attachRemoteAudio(
         // Last: routing into the graph reads the attached stream, and
         // the element must already be tracked for later level changes.
         applyElementVolume(el, identity);
+        syncVoiceTaps(call);
     });
 }
 
@@ -1726,6 +1754,7 @@ function detachRemoteAudio(
     }
     el.srcObject = null;
     el.remove();
+    syncVoiceTaps(call);
 }
 
 /** A data message from someone in the call, over any transport. */
@@ -3061,6 +3090,10 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
     voiceOutputDeviceId = settingsState.audioOutputDeviceId;
     voiceOutputVolume = settingsState.callOutputVolume;
     voiceNormalize = settingsState.normalizeCallAudio;
+    shareVocalCut = vocalCutMode(
+        settingsState.shareVocalCut,
+        settingsState.shareVocalCutOnlyTalking,
+    );
     // The SDK's MembershipManager gives up for good on some failures (e.g.
     // a 403 on the call.member state PUT in rooms where we lack power) and
     // only reports it via this session event — without it we'd stay
@@ -3808,6 +3841,20 @@ export function setVoiceNormalization(on: boolean): void {
     graph?.setNormalize(on);
     for (const [identity, els] of activeVoice.elsByIdentity)
         for (const el of els) applyElementVolume(el, identity);
+}
+
+/** Change the vocal cut on screen-share sound for the live call and later
+ *  joins. Turning it on routes share sound through the Web Audio graph,
+ *  where it stays (at a flat, pass-through cut) if it is turned off again. */
+export function setShareVocalCut(mode: VocalCutMode): void {
+    shareVocalCut = mode;
+    const call = activeVoice;
+    if (!call) return;
+    if (call.audioGraph) call.audioGraph.setVocalCutMode(mode);
+    for (const [identity, els] of call.elsByIdentity)
+        for (const el of els)
+            if (elKind.get(el) === "share") applyElementVolume(el, identity);
+    syncVoiceTaps(call);
 }
 
 export function setVoiceOutputVolume(volume: number): void {

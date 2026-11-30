@@ -619,6 +619,11 @@ export const settingsState = $state({
     soundIntervalMs: readSoundInterval(),
     /** Even out how loud each remote speaker plays (receive side). */
     normalizeCallAudio: readAccountBool("normalizeCallAudio", false),
+    /** Cut the speech band out of screen-share sound so voices stay clear
+     *  over it (receive side, utils/shareVocalCut). */
+    shareVocalCut: readAccountBool("shareVocalCut", false),
+    /** ...only while someone in the call is talking. */
+    shareVocalCutOnlyTalking: readAccountBool("shareVocalCutOnlyTalking", true),
     /** Mirror the local camera self-view (horizontal flip). Local display
      *  only — remote participants always see you un-mirrored. */
     mirrorCamera: readAccountBool("mirrorCamera", true),
@@ -996,6 +1001,11 @@ export function reloadAccountSettings(): void {
     settingsState.normalizeCallAudio = readAccountBool(
         "normalizeCallAudio",
         false,
+    );
+    settingsState.shareVocalCut = readAccountBool("shareVocalCut", false);
+    settingsState.shareVocalCutOnlyTalking = readAccountBool(
+        "shareVocalCutOnlyTalking",
+        true,
     );
     settingsState.mirrorCamera = readAccountBool("mirrorCamera", true);
     settingsState.cameraDisabled = readAccountBool("cameraDisabled", false);
@@ -1619,6 +1629,16 @@ export function setMicGainMode(value: MicGainMode): void {
 export function setNormalizeCallAudio(value: boolean): void {
     settingsState.normalizeCallAudio = value;
     writeAccountBool("normalizeCallAudio", value);
+}
+
+export function setShareVocalCutEnabled(value: boolean): void {
+    settingsState.shareVocalCut = value;
+    writeAccountBool("shareVocalCut", value);
+}
+
+export function setShareVocalCutOnlyTalking(value: boolean): void {
+    settingsState.shareVocalCutOnlyTalking = value;
+    writeAccountBool("shareVocalCutOnlyTalking", value);
 }
 
 export function setIgnoreCodecSupport(value: boolean): void {

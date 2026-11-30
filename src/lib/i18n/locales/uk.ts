@@ -3264,6 +3264,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "videoTile.noWatchers": "Ніхто не дивиться",
     "videoTile.muteShareAudio": "Вимкнути звук демонстрації екрана",
     "videoTile.unmuteShareAudio": "Увімкнути звук демонстрації екрана",
+    "videoTile.shareVocalCut":
+        "Зберігати розбірливість голосів поверх звуку демонстрації",
     "videoTile.fullscreen": "На весь екран",
     "videoTile.exitFullscreen": "Вийти з повноекранного режиму",
     "videoTile.pictureInPicture": "Картинка в картинці",
@@ -3342,6 +3344,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.normalizeVoices": "Вирівнювати гучність голосів",
     "voiceAudioSettings.normalizeVoicesHint":
         "Автоматично підсилює тихих людей і приглушує гучних, щоб вам не доводилося налаштовувати гучність кожного вручну.",
+    "voiceAudioSettings.shareVocalCut":
+        "Зберігати розбірливість голосів поверх спільного звуку",
+    "voiceAudioSettings.shareVocalCutHint":
+        "Приглушує мовні частоти у звуці демонстрації екрана, як музику в магазині, щоб тих, хто говорить, було краще чути.",
+    "voiceAudioSettings.shareVocalCutOnlyTalking": "Лише поки хтось говорить",
+    "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
+        "Коли ніхто не говорить, звук демонстрації грає повністю.",
     "voiceAudioSettings.pushToTalk": "Натисни й говори",
     "voiceAudioSettings.pushToTalkHint":
         "У викликах ваш мікрофон передає звук, лише поки утримується клавіша «натисни й говори».",
@@ -4546,6 +4555,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.echoCancellation": "Усунення відлуння",
     "settingsSearch.autoGainControl": "Автоматичне регулювання підсилення",
     "settingsSearch.normalizeVoices": "Вирівнювати гучність голосів",
+    "settingsSearch.shareVocalCut":
+        "Зберігати розбірливість голосів поверх спільного звуку",
     "settingsSearch.mirrorMyCamera": "Віддзеркалювати мою камеру",
     "settingsSearch.videoCodec": "Відеокодек",
     "settingsSearch.noiseSuppressionGpu": "Прискорення GPU",

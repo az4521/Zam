@@ -3238,6 +3238,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "videoTile.noWatchers": "Nadie está viendo",
     "videoTile.muteShareAudio": "Silenciar audio de la pantalla compartida",
     "videoTile.unmuteShareAudio": "Reactivar audio de la pantalla compartida",
+    "videoTile.shareVocalCut":
+        "Mantener las voces claras sobre el audio compartido",
     "videoTile.fullscreen": "Pantalla completa",
     "videoTile.exitFullscreen": "Salir de pantalla completa",
     "videoTile.pictureInPicture": "Imagen en imagen",
@@ -3316,6 +3318,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.normalizeVoices": "Igualar el volumen de las voces",
     "voiceAudioSettings.normalizeVoicesHint":
         "Sube automáticamente a quien habla bajo y baja a quien habla alto, para que no tengas que ajustar el volumen de cada persona a mano.",
+    "voiceAudioSettings.shareVocalCut":
+        "Mantener las voces claras sobre el audio compartido",
+    "voiceAudioSettings.shareVocalCutHint":
+        "Baja las frecuencias de la voz en el sonido de la pantalla compartida, como la música de una tienda, para que se entienda mejor a quien habla.",
+    "voiceAudioSettings.shareVocalCutOnlyTalking":
+        "Solo mientras alguien habla",
+    "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
+        "Si nadie habla, el sonido compartido suena completo.",
     "voiceAudioSettings.pushToTalk": "Pulsar para hablar",
     "voiceAudioSettings.pushToTalkHint":
         "En las llamadas tu micrófono solo transmite mientras mantienes pulsada la tecla de pulsar para hablar.",
@@ -4578,6 +4588,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.echoCancellation": "Cancelación de eco",
     "settingsSearch.autoGainControl": "Control automático de ganancia",
     "settingsSearch.normalizeVoices": "Igualar el volumen de las voces",
+    "settingsSearch.shareVocalCut":
+        "Mantener las voces claras sobre el audio compartido",
     "settingsSearch.mirrorMyCamera": "Reflejar mi cámara",
     "settingsSearch.videoCodec": "Códec de vídeo",
     "settingsSearch.noiseSuppressionGpu": "Aceleración por GPU",

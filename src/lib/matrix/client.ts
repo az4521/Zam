@@ -13564,6 +13564,7 @@ export {
     setVoiceOutputDevice,
     setVoiceOutputVolume,
     setVoiceNormalization,
+    setShareVocalCut,
     setVoiceInputDevice,
     setScreenShareEnabled,
     setScreenShareQuality,

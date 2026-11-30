@@ -3269,6 +3269,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "videoTile.noWatchers": "Никто не смотрит",
     "videoTile.muteShareAudio": "Выключить звук демонстрации экрана",
     "videoTile.unmuteShareAudio": "Включить звук демонстрации экрана",
+    "videoTile.shareVocalCut":
+        "Сохранять разборчивость голосов поверх звука демонстрации",
     "videoTile.fullscreen": "На весь экран",
     "videoTile.exitFullscreen": "Выйти из полноэкранного режима",
     "videoTile.pictureInPicture": "Картинка в картинке",
@@ -3347,6 +3349,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.normalizeVoices": "Выравнивать громкость голосов",
     "voiceAudioSettings.normalizeVoicesHint":
         "Автоматически делает тихих людей громче, а громких - тише, чтобы вам не приходилось настраивать громкость каждого вручную.",
+    "voiceAudioSettings.shareVocalCut":
+        "Сохранять разборчивость голосов поверх общего звука",
+    "voiceAudioSettings.shareVocalCutHint":
+        "Приглушает речевые частоты в звуке демонстрации экрана, как музыку в магазине, чтобы говорящих было лучше слышно.",
+    "voiceAudioSettings.shareVocalCutOnlyTalking": "Только пока кто-то говорит",
+    "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
+        "Когда никто не говорит, звук демонстрации играет полностью.",
     "voiceAudioSettings.pushToTalk": "Рация",
     "voiceAudioSettings.pushToTalkHint":
         "В звонках микрофон передаёт звук, только пока зажата клавиша «рации».",
@@ -4553,6 +4562,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.echoCancellation": "Эхоподавление",
     "settingsSearch.autoGainControl": "Автоматическая регулировка усиления",
     "settingsSearch.normalizeVoices": "Выравнивать громкость голосов",
+    "settingsSearch.shareVocalCut":
+        "Сохранять разборчивость голосов поверх общего звука",
     "settingsSearch.mirrorMyCamera": "Зеркалить мою камеру",
     "settingsSearch.videoCodec": "Видеокодек",
     "settingsSearch.noiseSuppressionGpu": "Ускорение на GPU",

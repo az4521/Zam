@@ -9,6 +9,10 @@
  * plays straight out of the context, with output-device selection through
  * AudioContext.setSinkId. Where that is missing it plays through ONE output
  * <audio> element instead, selected with HTMLMediaElement.setSinkId.
+ *
+ * Screen-share sound can also get a "vocal cut" (utils/shareVocalCut): a dip
+ * in the speech band between normalization and user gain, always or only
+ * while a remote voice is talking (measured here, on the voice elements).
  */
 import {
     rmsDb,
@@ -20,6 +24,16 @@ import {
 import { rememberLevel, rememberedLevel } from "./normalizerMemory";
 import { createSoftClipper } from "./softClip";
 import { contextNeedsResume, keepContextRunning } from "./keepContextRunning";
+import {
+    VOCAL_CUT_BANDS,
+    VOCAL_CUT_TICK_MS,
+    bandGainDb,
+    createSpeechHold,
+    speechHoldStep,
+    vocalCutDepth,
+    vocalCutTimeConstant,
+    type VocalCutMode,
+} from "$lib/utils/shareVocalCut";
 
 const NORMALIZE_TICK_MS = 100;
 
@@ -31,14 +45,28 @@ interface RoutedSource {
     state: NormalizerState;
     /** Whose voice, for remembering its level between calls. */
     key: string | null;
+    /** Vocal-cut peaking filters (screen-share sound only). */
+    cut: BiquadFilterNode[] | null;
+}
+
+/** A remote voice the vocal cut listens to for speech. `source` is null
+ *  when the element is routed and its own analyser is reused. */
+interface VoiceTap {
+    source: MediaStreamAudioSourceNode | null;
+    analyser: AnalyserNode;
 }
 
 export interface CallAudioGraph {
     /** Route an element's stream through the graph. False when it cannot
      *  (no MediaStream yet, or the graph throws); the caller keeps the
      *  element on its direct path. `key` names the voice (a user id) so
-     *  normalization resumes the level it had last time. */
-    route(el: HTMLAudioElement, key?: string): boolean;
+     *  normalization resumes the level it had last time. `vocalCut` puts
+     *  the vocal-cut filters in its path (screen-share sound). */
+    route(
+        el: HTMLAudioElement,
+        key?: string,
+        opts?: { vocalCut?: boolean },
+    ): boolean;
     has(el: HTMLAudioElement): boolean;
     remove(el: HTMLAudioElement): void;
     /** Linear user gain (master x per-user level, 0..5) for a routed element. */
@@ -58,6 +86,15 @@ export interface CallAudioGraph {
      *  Returns a function that disconnects it, or null when it cannot. */
     playElement(el: HTMLMediaElement, gain: number): (() => void) | null;
     setNormalize(on: boolean): void;
+    /** How the vocal cut on screen-share sound behaves. */
+    setVocalCutMode(mode: VocalCutMode): void;
+    /** Whether any routed element carries the vocal-cut filters. */
+    readonly hasVocalCut: boolean;
+    /** Listen to a remote voice element for speech (speaking mode). Its
+     *  playback is untouched. False when it cannot. */
+    watchVoice(el: HTMLAudioElement): boolean;
+    /** Stop listening to every voice. */
+    unwatchVoices(): void;
     setSink(deviceId: string | null): void;
     setMuted(muted: boolean): void;
     /** Whether the context is held suspended by autoplay policy. */
@@ -125,6 +162,60 @@ export function createCallAudioGraph(opts: {
     let closed = false;
     const buf = new Float32Array(2048);
 
+    // Vocal cut: the mode, the depth the filters head for, and the speech
+    // detector that drives it in speaking mode.
+    let cutMode: VocalCutMode = "off";
+    let cutDepth = 0;
+    let cutCount = 0;
+    const taps = new Map<HTMLAudioElement, VoiceTap>();
+    const speech = createSpeechHold();
+    let speechTimer: ReturnType<typeof setInterval> | null = null;
+
+    const applyCut = (depth: number) => {
+        if (depth === cutDepth) return;
+        const tc = vocalCutTimeConstant(cutDepth, depth);
+        cutDepth = depth;
+        const now = ctx.currentTime;
+        for (const r of routed.values()) {
+            if (!r.cut) continue;
+            for (let i = 0; i < r.cut.length; i++)
+                r.cut[i].gain.setTargetAtTime(
+                    bandGainDb(VOCAL_CUT_BANDS[i], depth),
+                    now,
+                    tc,
+                );
+        }
+    };
+    const speechTick = () => {
+        let loudest = -Infinity;
+        for (const tap of taps.values()) {
+            tap.analyser.getFloatTimeDomainData(buf);
+            const db = rmsDb(buf);
+            if (db > loudest) loudest = db;
+        }
+        applyCut(
+            vocalCutDepth(cutMode, speechHoldStep(speech, loudest, Date.now())),
+        );
+    };
+    const syncSpeechTimer = () => {
+        const want = cutMode === "speaking" && cutCount > 0 && !closed;
+        if (want && speechTimer === null)
+            speechTimer = setInterval(speechTick, VOCAL_CUT_TICK_MS);
+        else if (!want && speechTimer !== null) {
+            clearInterval(speechTimer);
+            speechTimer = null;
+        }
+    };
+    const dropTap = (el: HTMLAudioElement) => {
+        const tap = taps.get(el);
+        if (!tap) return;
+        taps.delete(el);
+        tap.source?.disconnect();
+    };
+    const unwatchAll = () => {
+        for (const el of [...taps.keys()]) dropTap(el);
+    };
+
     const tick = () => {
         const now = ctx.currentTime;
         for (const r of routed.values()) {
@@ -164,7 +255,7 @@ export function createCallAudioGraph(opts: {
     void start();
 
     return {
-        route(el, key) {
+        route(el, key, opts) {
             if (closed || routed.has(el)) return routed.has(el);
             const stream = el.srcObject;
             if (!(stream instanceof MediaStream)) return false;
@@ -176,7 +267,25 @@ export function createCallAudioGraph(opts: {
                 const gain = ctx.createGain();
                 source.connect(analyser);
                 source.connect(norm);
-                norm.connect(gain);
+                let cut: BiquadFilterNode[] | null = null;
+                if (opts?.vocalCut) {
+                    cut = VOCAL_CUT_BANDS.map((band) => {
+                        const f = ctx.createBiquadFilter();
+                        f.type = "peaking";
+                        f.frequency.value = band.frequency;
+                        f.Q.value = band.q;
+                        f.gain.value = bandGainDb(band, cutDepth);
+                        return f;
+                    });
+                    let prev: AudioNode = norm;
+                    for (const f of cut) {
+                        prev.connect(f);
+                        prev = f;
+                    }
+                    prev.connect(gain);
+                } else {
+                    norm.connect(gain);
+                }
                 gain.connect(limiter);
                 const seed = key ? rememberedLevel(key) : null;
                 const state = createNormalizer(seed ?? undefined);
@@ -192,23 +301,29 @@ export function createCallAudioGraph(opts: {
                     gain,
                     state,
                     key: key ?? null,
+                    cut,
                 });
+                if (cut) cutCount++;
             } catch {
                 return false;
             }
             syncTimer();
+            syncSpeechTimer();
             void start();
             return true;
         },
         has: (el) => routed.has(el),
         remove(el) {
+            dropTap(el);
             const r = routed.get(el);
             if (!r) return;
             routed.delete(el);
+            if (r.cut) cutCount--;
             if (r.key && normalize) rememberLevel(r.key, r.state, true);
             r.source.disconnect();
             r.gain.disconnect();
             syncTimer();
+            syncSpeechTimer();
         },
         setGain(el, gain) {
             const r = routed.get(el);
@@ -276,6 +391,39 @@ export function createCallAudioGraph(opts: {
                 }
             syncTimer();
         },
+        setVocalCutMode(mode) {
+            cutMode = mode;
+            if (mode !== "speaking") unwatchAll();
+            // Speaking mode starts uncut and lets the detector decide.
+            applyCut(vocalCutDepth(mode, false));
+            syncSpeechTimer();
+        },
+        get hasVocalCut() {
+            return cutCount > 0;
+        },
+        watchVoice(el) {
+            if (closed) return false;
+            if (taps.has(el)) return true;
+            const r = routed.get(el);
+            if (r) {
+                taps.set(el, { source: null, analyser: r.analyser });
+                return true;
+            }
+            const stream = el.srcObject;
+            if (!(stream instanceof MediaStream)) return false;
+            try {
+                const source = ctx.createMediaStreamSource(stream);
+                const analyser = ctx.createAnalyser();
+                analyser.fftSize = buf.length;
+                source.connect(analyser);
+                taps.set(el, { source, analyser });
+            } catch {
+                return false;
+            }
+            void start();
+            return true;
+        },
+        unwatchVoices: () => unwatchAll(),
         setSink,
         setMuted(muted) {
             deafen.gain.value = muted ? 0 : 1;
@@ -288,6 +436,8 @@ export function createCallAudioGraph(opts: {
             if (closed) return;
             closed = true;
             syncTimer();
+            syncSpeechTimer();
+            unwatchAll();
             if (normalize)
                 for (const r of routed.values())
                     if (r.key) rememberLevel(r.key, r.state, true);
