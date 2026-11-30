@@ -4440,6 +4440,38 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettingsNav.members": "Учасники",
     "roomSettingsNav.emotes": "Емодзі",
     "roomSettingsNav.rooms": "Кімнати",
+    "roomSettingsNav.mentionGroups": "Групи згадувань",
+    "roomSettings.perm.mentionGroups": "Керувати групами згадувань",
+    "mentionGroups.description":
+        "Якщо написати @ім'я в повідомленні, сповіщення отримають усі учасники групи. Групи, створені в просторі, працюють у всіх кімнатах цього простору.",
+    "mentionGroups.create": "Нова група",
+    "mentionGroups.name": "Назва",
+    "mentionGroups.namePlaceholder": "наприклад, модератори",
+    "mentionGroups.handle": "Згадування: @{handle}",
+    "mentionGroups.members": "Учасники",
+    "mentionGroups.addMember": "Додати",
+    "mentionGroups.searchMembers": "Знайдіть учасників або введіть Matrix ID",
+    "mentionGroups.memberCount":
+        "{count, plural, one {# учасник} few {# учасники} many {# учасників} other {# учасника}}",
+    "mentionGroups.empty": "Груп згадувань поки немає.",
+    "mentionGroups.inheritedHeading": "З батьківських просторів",
+    "mentionGroups.inheritedFrom": "З {space}",
+    "mentionGroups.overridden": "Перевизначено групою цієї кімнати",
+    "mentionGroups.save": "Зберегти",
+    "mentionGroups.delete": "Видалити",
+    "mentionGroups.cancel": "Скасувати",
+    "mentionGroups.edit": "Редагувати",
+    "mentionGroups.removeMember": "Видалити {name}",
+    "mentionGroups.deleteConfirm": "Видалити групу @{handle}?",
+    "mentionGroups.saveFailed": "Не вдалося зберегти групу згадувань",
+    "mentionGroups.deleteFailed": "Не вдалося видалити групу згадувань",
+    "mentionGroups.invalidName": "Використовуйте літери, цифри, - або _",
+    "mentionGroups.reservedName": "Цю назву зарезервовано",
+    "mentionGroups.duplicate": "Група з такою назвою вже є тут",
+    "mentionGroups.noPermission":
+        "У вас немає прав змінювати групи згадувань тут.",
+    "mentionGroups.suggestion":
+        "Група, {count, plural, one {# учасник} few {# учасники} many {# учасників} other {# учасника}}",
 
     // src/lib/utils/roomStateTrust.ts
     "roomStateTrust.unverifiedRoomState": "Неперевірений стан кімнати",

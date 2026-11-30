@@ -4431,6 +4431,41 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettingsNav.members": "Membres",
     "roomSettingsNav.emotes": "Émotes",
     "roomSettingsNav.rooms": "Salons",
+    "roomSettingsNav.mentionGroups": "Groupes de mentions",
+    "roomSettings.perm.mentionGroups": "Gérer les groupes de mentions",
+    "mentionGroups.description":
+        "Écrire @nom dans un message notifie tous les membres du groupe. Les groupes créés dans un espace fonctionnent dans chaque salon de cet espace.",
+    "mentionGroups.create": "Nouveau groupe",
+    "mentionGroups.name": "Nom",
+    "mentionGroups.namePlaceholder": "p. ex. modérateurs",
+    "mentionGroups.handle": "Mentionner avec @{handle}",
+    "mentionGroups.members": "Membres",
+    "mentionGroups.addMember": "Ajouter",
+    "mentionGroups.searchMembers":
+        "Rechercher des membres ou saisir un identifiant Matrix",
+    "mentionGroups.memberCount":
+        "{count, plural, one {# membre} other {# membres}}",
+    "mentionGroups.empty": "Aucun groupe de mentions pour l'instant.",
+    "mentionGroups.inheritedHeading": "Depuis les espaces parents",
+    "mentionGroups.inheritedFrom": "Depuis {space}",
+    "mentionGroups.overridden": "Remplacé par le groupe de ce salon",
+    "mentionGroups.save": "Enregistrer",
+    "mentionGroups.delete": "Supprimer",
+    "mentionGroups.cancel": "Annuler",
+    "mentionGroups.edit": "Modifier",
+    "mentionGroups.removeMember": "Retirer {name}",
+    "mentionGroups.deleteConfirm": "Supprimer le groupe @{handle} ?",
+    "mentionGroups.saveFailed":
+        "Impossible d'enregistrer le groupe de mentions",
+    "mentionGroups.deleteFailed":
+        "Impossible de supprimer le groupe de mentions",
+    "mentionGroups.invalidName": "Utilisez des lettres, des chiffres, - ou _",
+    "mentionGroups.reservedName": "Ce nom est réservé",
+    "mentionGroups.duplicate": "Un groupe portant ce nom existe déjà ici",
+    "mentionGroups.noPermission":
+        "Vous n'avez pas la permission de modifier les groupes de mentions ici.",
+    "mentionGroups.suggestion":
+        "Groupe, {count, plural, one {# membre} other {# membres}}",
 
     // src/lib/utils/roomStateTrust.ts
     "roomStateTrust.unverifiedRoomState": "État du salon non vérifié",

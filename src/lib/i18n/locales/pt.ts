@@ -4471,6 +4471,38 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettingsNav.members": "Membros",
     "roomSettingsNav.emotes": "Emotes",
     "roomSettingsNav.rooms": "Salas",
+    "roomSettingsNav.mentionGroups": "Grupos de menção",
+    "roomSettings.perm.mentionGroups": "Gerenciar grupos de menção",
+    "mentionGroups.description":
+        "Digitar @nome em uma mensagem marca todos do grupo. Grupos criados em um espaço funcionam em todas as salas desse espaço.",
+    "mentionGroups.create": "Novo grupo",
+    "mentionGroups.name": "Nome",
+    "mentionGroups.namePlaceholder": "ex.: moderadores",
+    "mentionGroups.handle": "Mencionar com @{handle}",
+    "mentionGroups.members": "Membros",
+    "mentionGroups.addMember": "Adicionar",
+    "mentionGroups.searchMembers": "Pesquisar membros ou digitar um ID Matrix",
+    "mentionGroups.memberCount":
+        "{count, plural, one {# membro} other {# membros}}",
+    "mentionGroups.empty": "Ainda não há grupos de menção.",
+    "mentionGroups.inheritedHeading": "De espaços pais",
+    "mentionGroups.inheritedFrom": "De {space}",
+    "mentionGroups.overridden": "Substituído pelo grupo desta sala",
+    "mentionGroups.save": "Salvar",
+    "mentionGroups.delete": "Excluir",
+    "mentionGroups.cancel": "Cancelar",
+    "mentionGroups.edit": "Editar",
+    "mentionGroups.removeMember": "Remover {name}",
+    "mentionGroups.deleteConfirm": "Excluir o grupo @{handle}?",
+    "mentionGroups.saveFailed": "Não foi possível salvar o grupo de menção",
+    "mentionGroups.deleteFailed": "Não foi possível excluir o grupo de menção",
+    "mentionGroups.invalidName": "Use letras, números, - ou _",
+    "mentionGroups.reservedName": "Esse nome é reservado",
+    "mentionGroups.duplicate": "Já existe um grupo com esse nome aqui",
+    "mentionGroups.noPermission":
+        "Você não tem permissão para editar grupos de menção aqui.",
+    "mentionGroups.suggestion":
+        "Grupo, {count, plural, one {# membro} other {# membros}}",
 
     // src/lib/utils/roomStateTrust.ts
     "roomStateTrust.unverifiedRoomState": "Estado da sala não verificado",

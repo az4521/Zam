@@ -17,6 +17,7 @@ describe("roomSettingsTabs", () => {
             "permissions",
             "members",
             "emotes",
+            "mentionGroups",
         ]);
     });
 
@@ -29,6 +30,7 @@ describe("roomSettingsTabs", () => {
             "permissions",
             "members",
             "emotes",
+            "mentionGroups",
             "rooms",
         ]);
     });

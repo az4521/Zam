@@ -2464,6 +2464,7 @@ export const en = {
     "roomSettings.perm.pins": "Pin messages",
     "roomSettings.perm.spaceChildren": "Manage rooms in this space",
     "roomSettings.perm.roleTags": "Edit role tags",
+    "roomSettings.perm.mentionGroups": "Manage mention groups",
     "roomSettings.perm.widgets": "Manage widgets",
     "roomSettings.perm.emotes": "Manage emotes and stickers",
     "roomSettings.perm.soundboard": "Manage soundboard",
@@ -4175,6 +4176,38 @@ export const en = {
     // src/lib/utils/mediaGallery.ts
     "mediaGallery.of": "{value} of {length}{value2}",
 
+    // src/lib/utils/mentionGroups.ts
+    "mentionGroups.description":
+        "Typing @name in a message pings everyone in the group. Groups made in a space work in every room of that space.",
+    "mentionGroups.create": "New group",
+    "mentionGroups.name": "Name",
+    "mentionGroups.namePlaceholder": "e.g. moderators",
+    "mentionGroups.handle": "Mention with @{handle}",
+    "mentionGroups.members": "Members",
+    "mentionGroups.addMember": "Add",
+    "mentionGroups.searchMembers": "Search members or enter a Matrix ID",
+    "mentionGroups.memberCount":
+        "{count, plural, one {# member} other {# members}}",
+    "mentionGroups.empty": "No mention groups yet.",
+    "mentionGroups.inheritedHeading": "From parent spaces",
+    "mentionGroups.inheritedFrom": "From {space}",
+    "mentionGroups.overridden": "Overridden by this room's group",
+    "mentionGroups.save": "Save",
+    "mentionGroups.delete": "Delete",
+    "mentionGroups.cancel": "Cancel",
+    "mentionGroups.edit": "Edit",
+    "mentionGroups.removeMember": "Remove {name}",
+    "mentionGroups.deleteConfirm": "Delete the group @{handle}?",
+    "mentionGroups.saveFailed": "Couldn't save the mention group",
+    "mentionGroups.deleteFailed": "Couldn't delete the mention group",
+    "mentionGroups.invalidName": "Use letters, numbers, - or _",
+    "mentionGroups.reservedName": "That name is reserved",
+    "mentionGroups.duplicate": "A group with that name already exists here",
+    "mentionGroups.noPermission":
+        "You don't have permission to edit mention groups here.",
+    "mentionGroups.suggestion":
+        "Group, {count, plural, one {# member} other {# members}}",
+
     // src/lib/utils/messageActionsMenu.ts
     "messageActionsMenu.edit": "Edit",
     "messageActionsMenu.unpin": "Unpin",
@@ -4355,6 +4388,7 @@ export const en = {
     "roomSettingsNav.emotes": "Emotes",
     "roomSettingsNav.audit": "Audit log",
     "roomSettingsNav.rooms": "Rooms",
+    "roomSettingsNav.mentionGroups": "Mention groups",
 
     // src/lib/utils/roomStateTrust.ts
     "roomStateTrust.unverifiedRoomState": "Unverified room state",

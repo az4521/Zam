@@ -245,6 +245,12 @@ export const PERMISSION_CATALOG: readonly PermEntry[] = [
         ],
     },
     {
+        id: "mentionGroups",
+        group: "room",
+        labelKey: "roomSettings.perm.mentionGroups",
+        types: [["moe.crafty.mention_group", "state"]],
+    },
+    {
         id: "widgets",
         group: "room",
         labelKey: "roomSettings.perm.widgets",

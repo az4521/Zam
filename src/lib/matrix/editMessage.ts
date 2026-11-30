@@ -3,7 +3,13 @@
 // here, so the two produce identical replacement events.
 
 import type { MatrixEvent, Room } from "matrix-js-sdk";
-import { getCustomEmojis, getRoomMembers, sendEdit } from "$lib/matrix/client";
+import {
+    getCustomEmojis,
+    getMentionGroups,
+    getOwnUserId,
+    getRoomMembers,
+    sendEdit,
+} from "$lib/matrix/client";
 import {
     buildFormattedBody,
     emoticonsFromHtml,
@@ -21,6 +27,7 @@ import {
     restoreInlineTimestampTokens,
 } from "$lib/utils/inlineTimestamp";
 import { applySedCommand, type SedCommand } from "$lib/utils/sedEdit";
+import { expandGroupMentions } from "$lib/utils/mentionGroups";
 import { roomsState } from "$lib/stores/rooms.svelte";
 import { bumpReactionTick } from "$lib/stores/messages.svelte";
 
@@ -96,6 +103,15 @@ export async function sendMessageEdit(
           })
         : null;
     const formattedBody = built?.html ?? null;
+    // Members of any "@handle" group in the new text (role pings), so the
+    // edit notifies them as a fresh send would.
+    const groupIds = trimmed
+        ? expandGroupMentions(
+              trimmed,
+              getMentionGroups(room.roomId),
+              getOwnUserId() ?? undefined,
+          )
+        : [];
     // Latest resolved mentions live on the post-replacement content (the SDK
     // folds m.new_content in), so this carries them forward through the edit
     // per the v1.7 mentions module.
@@ -108,7 +124,9 @@ export async function sendMessageEdit(
         mediaBase,
         built
             ? {
-                  userIds: built.mentionedUserIds,
+                  userIds: [
+                      ...new Set([...built.mentionedUserIds, ...groupIds]),
+                  ],
                   room: built.mentionsRoom,
               }
             : undefined,

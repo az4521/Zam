@@ -166,6 +166,13 @@ import {
     serializePowerLevelTags,
     type PowerLevelTags,
 } from "$lib/utils/powerLevelTags";
+import {
+    MENTION_GROUP_EVENT_TYPE,
+    mergeMentionGroups,
+    parseMentionGroup,
+    validateHandle,
+    type MentionGroup,
+} from "$lib/utils/mentionGroups";
 import { requestPersistentStorage } from "$lib/utils/persistentStorage";
 import {
     onSessionTeardown,
@@ -11613,6 +11620,110 @@ export async function setRoomPowerLevelTags(
         serializePowerLevelTags(tags),
         "",
     );
+}
+
+/** Mention groups defined in the room's own state, not its parent spaces'. */
+export function getOwnMentionGroups(roomId: string): MentionGroup[] {
+    const state = matrixClient
+        ?.getRoom(roomId)
+        ?.getLiveTimeline()
+        .getState(EventTimeline.FORWARDS);
+    if (!state) return [];
+    const groups: MentionGroup[] = [];
+    for (const event of state.getStateEvents(MENTION_GROUP_EVENT_TYPE) ?? []) {
+        const group = parseMentionGroup(
+            event.getStateKey() ?? "",
+            event.getContent(),
+            roomId,
+        );
+        if (group) groups.push(group);
+    }
+    return groups;
+}
+
+/** The mention groups that apply in a room: its own, then each ancestor
+ *  space's, nearest first, so a room's group overrides a space's with the
+ *  same handle. */
+export function getMentionGroups(roomId: string): MentionGroup[] {
+    return mergeMentionGroups([
+        getOwnMentionGroups(roomId),
+        ...getParentSpaceIds(roomId).map((spaceId) =>
+            getOwnMentionGroups(spaceId),
+        ),
+    ]);
+}
+
+/** Whether the user may create, change or delete mention groups in the room. */
+export function canEditMentionGroups(roomId: string): boolean {
+    const room = matrixClient?.getRoom(roomId);
+    if (!room) return false;
+    return canSendEventType(room, MENTION_GROUP_EVENT_TYPE, "state");
+}
+
+/** Create or replace a mention group (state key = handle). */
+export async function setMentionGroup(
+    roomId: string,
+    handle: string,
+    content: { name: string; users: string[] },
+): Promise<void> {
+    if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    if (validateHandle(handle) !== "ok") {
+        throw new Error(`Invalid mention group handle: ${handle}`);
+    }
+    await (matrixClient as any).sendStateEvent(
+        roomId,
+        MENTION_GROUP_EVENT_TYPE,
+        content,
+        handle,
+    );
+}
+
+/** Delete a mention group by sending empty content for its handle. */
+export async function deleteMentionGroup(
+    roomId: string,
+    handle: string,
+): Promise<void> {
+    if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    // An empty state key would write the room-level state slot instead.
+    if (handle === "") throw new Error("Empty mention group handle");
+    await (matrixClient as any).sendStateEvent(
+        roomId,
+        MENTION_GROUP_EVENT_TYPE,
+        {},
+        handle,
+    );
+}
+
+/**
+ * Calls `callback` with the room ID whenever a mention group state event
+ * arrives in any room. Bursts are coalesced for 100 ms, and each room ID is
+ * reported once per burst. Returns the unsubscribe function.
+ */
+export function onMentionGroupsChanged(
+    callback: (roomId: string) => void,
+): () => void {
+    if (!matrixClient) return () => {};
+    const client = matrixClient;
+    const pending = new Set<string>();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onEvents = (event: MatrixEvent, state: RoomState) => {
+        if (event.getType() !== MENTION_GROUP_EVENT_TYPE) return;
+        pending.add(state.roomId);
+        if (timer !== null) return;
+        timer = setTimeout(() => {
+            timer = null;
+            const roomIds = Array.from(pending);
+            pending.clear();
+            for (const roomId of roomIds) callback(roomId);
+        }, 100);
+    };
+    client.on(RoomStateEvent.Events as never, onEvents as never);
+    return () => {
+        client.off(RoomStateEvent.Events as never, onEvents as never);
+        if (timer !== null) clearTimeout(timer);
+        timer = null;
+        pending.clear();
+    };
 }
 
 /** State that decides what we may do in a room. */

@@ -10,6 +10,7 @@
     import RoomAuditLog from "./RoomAuditLog.svelte";
     import NicknameSection from "./NicknameSection.svelte";
     import ImagePackEditor from "./ImagePackEditor.svelte";
+    import MentionGroupsSettings from "./MentionGroupsSettings.svelte";
     import SoundPackEditor from "$lib/components/settings/SoundPackEditor.svelte";
     import {
         canInviteToRoom,
@@ -4189,6 +4190,10 @@
                             </h2>
                             <SoundPackEditor {room} />
                         </section>
+
+                        <!-- ── Mention groups ──────────────────────────────────── -->
+                    {:else if activeTab === "mentionGroups"}
+                        <MentionGroupsSettings roomId={room.roomId} {isSpace} />
                     {/if}
                 </div>
             </div>

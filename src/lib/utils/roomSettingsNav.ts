@@ -17,6 +17,7 @@ export type RoomSettingsTab =
     | "permissions"
     | "members"
     | "emotes"
+    | "mentionGroups"
     | "audit"
     | "rooms"
     // A plugin's tab (zam.room.addSettingsTab), by registry entry id.
@@ -38,6 +39,7 @@ const LABELS: Record<string, string> = {
     permissions: t("roomSettingsNav.permissions"),
     members: t("roomSettingsNav.members"),
     emotes: t("roomSettingsNav.emotes"),
+    mentionGroups: t("roomSettingsNav.mentionGroups"),
     audit: t("roomSettingsNav.audit"),
     rooms: t("roomSettingsNav.rooms"),
 };
@@ -67,6 +69,7 @@ export function roomSettingsTabs(args: {
         "permissions",
         "members",
         "emotes",
+        "mentionGroups",
         ...(args.auditLog ? (["audit"] as RoomSettingsTab[]) : []),
         ...(isSpace ? (["rooms"] as RoomSettingsTab[]) : []),
     ];

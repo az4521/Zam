@@ -4464,6 +4464,42 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettingsNav.members": "Mitglieder",
     "roomSettingsNav.emotes": "Emotes",
     "roomSettingsNav.rooms": "Räume",
+    "roomSettingsNav.mentionGroups": "Erwähnungsgruppen",
+    "roomSettings.perm.mentionGroups": "Erwähnungsgruppen verwalten",
+    "mentionGroups.description":
+        "Wenn du @name in einer Nachricht schreibst, werden alle Mitglieder der Gruppe benachrichtigt. Gruppen, die in einem Space erstellt werden, funktionieren in jedem Raum dieses Space.",
+    "mentionGroups.create": "Neue Gruppe",
+    "mentionGroups.name": "Name",
+    "mentionGroups.namePlaceholder": "z. B. Moderatoren",
+    "mentionGroups.handle": "Erwähnen mit @{handle}",
+    "mentionGroups.members": "Mitglieder",
+    "mentionGroups.addMember": "Hinzufügen",
+    "mentionGroups.searchMembers":
+        "Mitglieder suchen oder eine Matrix-ID eingeben",
+    "mentionGroups.memberCount":
+        "{count, plural, one {# Mitglied} other {# Mitglieder}}",
+    "mentionGroups.empty": "Noch keine Erwähnungsgruppen.",
+    "mentionGroups.inheritedHeading": "Aus übergeordneten Spaces",
+    "mentionGroups.inheritedFrom": "Aus {space}",
+    "mentionGroups.overridden": "Von der Gruppe dieses Raums überschrieben",
+    "mentionGroups.save": "Speichern",
+    "mentionGroups.delete": "Löschen",
+    "mentionGroups.cancel": "Abbrechen",
+    "mentionGroups.edit": "Bearbeiten",
+    "mentionGroups.removeMember": "{name} entfernen",
+    "mentionGroups.deleteConfirm": "Die Gruppe @{handle} löschen?",
+    "mentionGroups.saveFailed":
+        "Die Erwähnungsgruppe konnte nicht gespeichert werden",
+    "mentionGroups.deleteFailed":
+        "Die Erwähnungsgruppe konnte nicht gelöscht werden",
+    "mentionGroups.invalidName": "Verwende Buchstaben, Zahlen, - oder _",
+    "mentionGroups.reservedName": "Dieser Name ist reserviert",
+    "mentionGroups.duplicate":
+        "Hier gibt es bereits eine Gruppe mit diesem Namen",
+    "mentionGroups.noPermission":
+        "Du darfst hier keine Erwähnungsgruppen bearbeiten.",
+    "mentionGroups.suggestion":
+        "Gruppe, {count, plural, one {# Mitglied} other {# Mitglieder}}",
 
     // src/lib/utils/roomStateTrust.ts
     "roomStateTrust.unverifiedRoomState": "Unverifizierter Raumzustand",

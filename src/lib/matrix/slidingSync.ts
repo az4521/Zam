@@ -88,6 +88,9 @@ const SLIDING_LIST_STATE: string[][] = [
     // Sound packs, likewise: a call offers its spaces' packs and those the
     // user enabled for every call (soundboard_rooms), wherever they live.
     ["moe.crafty.room_soundboard", "*"],
+    // Mention groups (@role pings) for the room and its parent spaces, which
+    // the composer and the settings list read for every room in the list.
+    ["moe.crafty.mention_group", "*"],
     // ZDMB marks rooms bridged from Discord threads with their parent channel,
     // which the room list needs to nest them (utils/bridgedThreads.ts).
     ["moe.crafty.zdmb.thread_parent", ""],

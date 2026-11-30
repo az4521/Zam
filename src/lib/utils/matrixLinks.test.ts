@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+    highlightGroupMentions,
     highlightRoomMention,
     parseMatrixLink,
     linkifyMatrixIdentifiers,
@@ -614,6 +615,83 @@ describe("asciiServerName", () => {
     it("returns the raw input unchanged when it cannot be parsed as a host", () => {
         expect(asciiServerName("")).toBe("");
         expect(asciiServerName("not a host")).toBe("not a host");
+    });
+});
+
+describe("highlightGroupMentions", () => {
+    const g = (html: string) => highlightGroupMentions(html, ["mods"]);
+    it("wraps a standalone @handle in text", () => {
+        expect(g("ping @mods now")).toBe(
+            'ping <span class="group-mention">@mods</span> now',
+        );
+        expect(g("<p>@mods</p>")).toBe(
+            '<p><span class="group-mention">@mods</span></p>',
+        );
+        expect(g("<p>hi (@mods)</p>")).toBe(
+            '<p>hi (<span class="group-mention">@mods</span>)</p>',
+        );
+        expect(g("<p>@mods, @mods!</p>")).toBe(
+            '<p><span class="group-mention">@mods</span>, <span class="group-mention">@mods</span>!</p>',
+        );
+    });
+    it("matches the handle case-insensitively, keeping the typed text", () => {
+        expect(g("hey @MODS")).toBe(
+            'hey <span class="group-mention">@MODS</span>',
+        );
+    });
+    it("does not match inside a longer word, id or handle", () => {
+        expect(g("a@mods")).toBe("a@mods");
+        expect(g("@modsy")).toBe("@modsy");
+        expect(g("@mods:hs")).toBe("@mods:hs");
+        expect(g("@mods.x")).toBe("@mods.x");
+        expect(g("@mods-lead")).toBe("@mods-lead");
+    });
+    it("prefers the longer handle when one starts with another", () => {
+        expect(
+            highlightGroupMentions("@mods-lead @mods", ["mods", "mods-lead"]),
+        ).toBe(
+            '<span class="group-mention">@mods-lead</span> <span class="group-mention">@mods</span>',
+        );
+    });
+    it("leaves attributes, links, code and pre untouched", () => {
+        const hs = [
+            '<img alt="@mods">',
+            '<a href="https://matrix.to/#/@mods:hs">@mods</a>',
+            "<code>@mods</code>",
+            "<pre>@mods</pre>",
+            '<p><a href="x">@mods <b>@mods</b></a></p>',
+        ];
+        for (const h of hs) expect(g(h)).toBe(h);
+    });
+    it("handles nested tags inside a link and then resumes outside it", () => {
+        expect(g('<a href="x"><b>@mods</b></a> @mods')).toBe(
+            '<a href="x"><b>@mods</b></a> <span class="group-mention">@mods</span>',
+        );
+    });
+    it("follows the ping rule: sentence-end punctuation matches, continuing words do not", () => {
+        expect(g("ping @mods.")).toBe(
+            'ping <span class="group-mention">@mods</span>.',
+        );
+        expect(g("ping @mods:")).toBe(
+            'ping <span class="group-mention">@mods</span>:',
+        );
+        expect(g("@mods. then")).toBe(
+            '<span class="group-mention">@mods</span>. then',
+        );
+        expect(g("@mods.x")).toBe("@mods.x");
+        expect(g("x.@mods")).toBe("x.@mods");
+        expect(g("http://x/@mods")).toBe("http://x/@mods");
+    });
+    it("highlights Unicode handles case-insensitively", () => {
+        const ru = ["модеры"];
+        expect(highlightGroupMentions("@МОДЕРЫ и @модеры:", ru)).toBe(
+            '<span class="group-mention">@МОДЕРЫ</span> и <span class="group-mention">@модеры</span>:',
+        );
+        expect(highlightGroupMentions("@модерыx", ru)).toBe("@модерыx");
+    });
+    it("returns the input unchanged with no handles or no @", () => {
+        expect(highlightGroupMentions("<p>@mods</p>", [])).toBe("<p>@mods</p>");
+        expect(g("<p>plain</p>")).toBe("<p>plain</p>");
     });
 });
 

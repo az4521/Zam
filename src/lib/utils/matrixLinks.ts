@@ -21,6 +21,8 @@ export type MatrixLinkTarget =
 // non-empty colon-free localpart, a server name with optional port. Room ids
 // only need the sigil — v12 room ids have no server part.
 export const USER_ID_RE = /^@[^\s:]+:[^\s:]+(?::\d+)?$/;
+import { findGroupTokenSpans } from "$lib/utils/mentionGroups";
+
 const ALIAS_RE = /^#[^\s:]+:[^\s:]+(?::\d+)?$/;
 const ROOM_ID_RE = /^!\S+$/;
 const EVENT_ID_RE = /^\$\S+$/;
@@ -320,6 +322,50 @@ export function highlightRoomMention(html: string): string {
             );
         },
     );
+}
+
+/**
+ * Wrap `@handle` tokens of the given mention groups in rendered message HTML in
+ * a styled span (a role ping). Like highlightRoomMention, only text between
+ * tags is touched: tags and their attributes are copied through, and text
+ * inside links, code or preformatted blocks is left alone. The token rule is
+ * the one used for pings (findGroupTokenSpans in mentionGroups.ts), applied to
+ * each text run. Matched text is copied from the HTML itself, so it is already
+ * escaped and keeps the case it was typed in.
+ */
+export function highlightGroupMentions(
+    html: string,
+    handles: string[],
+): string {
+    if (!html.includes("@") || !handles.some((h) => h.length > 0)) return html;
+    let skip = 0;
+    // Whole tags are one token, so a tag's attributes are never text.
+    return html.replace(/<[^>]*>|[^<]+/g, (m) => {
+        if (m.startsWith("<")) {
+            const tag = /^<(\/?)([a-z0-9]+)/i.exec(m);
+            if (tag && /^(a|code|pre)$/i.test(tag[2] ?? "")) {
+                if (tag[1]) skip = Math.max(0, skip - 1);
+                else if (!m.endsWith("/>")) skip++;
+            }
+            return m;
+        }
+        if (skip) return m;
+        return wrapGroupTokens(m, handles);
+    });
+}
+
+/** One text run with its group tokens wrapped; untouched when there are none. */
+function wrapGroupTokens(text: string, handles: string[]): string {
+    const spans = findGroupTokenSpans(text, handles);
+    if (!spans.length) return text;
+    let out = "";
+    let last = 0;
+    for (const span of spans) {
+        out += text.slice(last, span.start);
+        out += `<span class="group-mention">${text.slice(span.start, span.end)}</span>`;
+        last = span.end;
+    }
+    return out + text.slice(last);
 }
 
 // A string that is entirely 7-bit ASCII carries no homograph risk.

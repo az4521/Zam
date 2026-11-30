@@ -134,6 +134,7 @@
         canSendEventType,
         EventStatus,
     } from "$lib/matrix/client";
+    import { mentionGroupHandlesFor } from "$lib/stores/mentionGroups.svelte";
     import { policyErrorText } from "$lib/utils/policyRejection";
     import { forwardEventPermalink, readForward } from "$lib/utils/forwarded";
     import { saveObjectUrl, revokeLater } from "$lib/utils/saveFile";
@@ -148,6 +149,7 @@
         mergeViaServers,
         linkifyPlainText,
         highlightRoomMention,
+        highlightGroupMentions,
         renderUserMentionNames,
         extractEventPermalinks,
         type MatrixLinkTarget,
@@ -2595,8 +2597,19 @@
         // http(s) URLs as well as bare mentions — a pasted matrix.to link needs
         // to become an anchor for the matrixLinks action to open it in-app.
         return renderMessageTimestamps(
-            highlightRoomMention(withMentionNames(linkifyPlainText(escaped))),
+            highlightGroupMentions(
+                highlightRoomMention(
+                    withMentionNames(linkifyPlainText(escaped)),
+                ),
+                groupHandles(),
+            ),
         ).replace(/\n/g, "<br>");
+    }
+
+    // Handles of the mention groups this room (and its spaces) defines, for
+    // the "@handle" role-ping highlight. Read here so a group change re-renders.
+    function groupHandles(): string[] {
+        return mentionGroupHandlesFor(room.roomId);
     }
 
     // A user mention shows the user's current name, whatever text the
@@ -2635,19 +2648,24 @@
             : `${base}\u0000${html}`;
         // Inline <t:...> timestamps (sanitized <time>) are localized here,
         // outside the cache: relative ones depend on the current time.
+        // Applied after sanitizing, like the @room highlight: the span is ours,
+        // and the handle text is copied from the sanitized HTML (already escaped).
         return renderMessageTimestamps(
             renderInlineTimestampsHtml(
-                highlightRoomMention(
-                    withMentionNames(
-                        sanitizeCache.get(key, () =>
-                            sanitizeMatrixHtml(html, {
-                                resolveMxc: mxcToHttp,
-                                emoticonSprite: hasEmoticons
-                                    ? (mxc) => spriteFor("emoji", mxc)
-                                    : undefined,
-                            }),
+                highlightGroupMentions(
+                    highlightRoomMention(
+                        withMentionNames(
+                            sanitizeCache.get(key, () =>
+                                sanitizeMatrixHtml(html, {
+                                    resolveMxc: mxcToHttp,
+                                    emoticonSprite: hasEmoticons
+                                        ? (mxc) => spriteFor("emoji", mxc)
+                                        : undefined,
+                                }),
+                            ),
                         ),
                     ),
+                    groupHandles(),
                 ),
                 getLocale(),
                 Date.now(),

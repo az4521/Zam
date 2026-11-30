@@ -4469,6 +4469,38 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettingsNav.members": "Miembros",
     "roomSettingsNav.emotes": "Emotes",
     "roomSettingsNav.rooms": "Salas",
+    "roomSettingsNav.mentionGroups": "Grupos de menciones",
+    "roomSettings.perm.mentionGroups": "Gestionar grupos de menciones",
+    "mentionGroups.description":
+        "Escribir @nombre en un mensaje avisa a todas las personas del grupo. Los grupos creados en un espacio funcionan en todas las salas de ese espacio.",
+    "mentionGroups.create": "Nuevo grupo",
+    "mentionGroups.name": "Nombre",
+    "mentionGroups.namePlaceholder": "p. ej. moderadores",
+    "mentionGroups.handle": "Mencionar con @{handle}",
+    "mentionGroups.members": "Miembros",
+    "mentionGroups.addMember": "Añadir",
+    "mentionGroups.searchMembers": "Buscar miembros o escribir un ID de Matrix",
+    "mentionGroups.memberCount":
+        "{count, plural, one {# miembro} other {# miembros}}",
+    "mentionGroups.empty": "Todavía no hay grupos de menciones.",
+    "mentionGroups.inheritedHeading": "De los espacios superiores",
+    "mentionGroups.inheritedFrom": "De {space}",
+    "mentionGroups.overridden": "Reemplazado por el grupo de esta sala",
+    "mentionGroups.save": "Guardar",
+    "mentionGroups.delete": "Eliminar",
+    "mentionGroups.cancel": "Cancelar",
+    "mentionGroups.edit": "Editar",
+    "mentionGroups.removeMember": "Quitar a {name}",
+    "mentionGroups.deleteConfirm": "¿Eliminar el grupo @{handle}?",
+    "mentionGroups.saveFailed": "No se pudo guardar el grupo de menciones",
+    "mentionGroups.deleteFailed": "No se pudo eliminar el grupo de menciones",
+    "mentionGroups.invalidName": "Usa letras, números, - o _",
+    "mentionGroups.reservedName": "Ese nombre está reservado",
+    "mentionGroups.duplicate": "Ya existe un grupo con ese nombre aquí",
+    "mentionGroups.noPermission":
+        "No tienes permiso para editar los grupos de menciones aquí.",
+    "mentionGroups.suggestion":
+        "Grupo, {count, plural, one {# miembro} other {# miembros}}",
 
     // src/lib/utils/roomStateTrust.ts
     "roomStateTrust.unverifiedRoomState": "Estado de la sala sin verificar",

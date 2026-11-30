@@ -263,6 +263,7 @@
         onLocalEchoUpdated,
         onThreadNameChange,
         onPermissionStateChanged,
+        onMentionGroupsChanged,
         onThreadSummaryChange,
         clearReadThreadCounts,
         onTimelineEvent,
@@ -2741,6 +2742,11 @@
         const unsubPermissions = onPermissionStateChanged(
             () => roomsState.roomsTick++,
         );
+        // Mention groups defined or deleted in any room or space re-render the
+        // composer's @group suggestions and the room settings list.
+        const unsubMentionGroups = onMentionGroupsChanged(
+            () => roomsState.roomsTick++,
+        );
         // A message you just sent is a local echo until the server accepts it;
         // the DM preview shows it from the moment it is sent.
         const unsubLocalEcho = onLocalEchoUpdated(() => bumpUnreadTick());
@@ -2861,6 +2867,7 @@
             unsubLocalEcho();
             unsubThreadNames();
             unsubPermissions();
+            unsubMentionGroups();
             unsubThreadSummaries();
             unsubUpdateWatch();
             stopRichPresence();

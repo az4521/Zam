@@ -4447,6 +4447,38 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettingsNav.members": "Участники",
     "roomSettingsNav.emotes": "Эмодзи",
     "roomSettingsNav.rooms": "Комнаты",
+    "roomSettingsNav.mentionGroups": "Группы упоминаний",
+    "roomSettings.perm.mentionGroups": "Управление группами упоминаний",
+    "mentionGroups.description":
+        "Если написать @имя в сообщении, уведомление получат все участники группы. Группы, созданные в пространстве, работают во всех комнатах этого пространства.",
+    "mentionGroups.create": "Новая группа",
+    "mentionGroups.name": "Название",
+    "mentionGroups.namePlaceholder": "например, модераторы",
+    "mentionGroups.handle": "Упоминание: @{handle}",
+    "mentionGroups.members": "Участники",
+    "mentionGroups.addMember": "Добавить",
+    "mentionGroups.searchMembers": "Найдите участников или введите Matrix ID",
+    "mentionGroups.memberCount":
+        "{count, plural, one {# участник} few {# участника} many {# участников} other {# участника}}",
+    "mentionGroups.empty": "Групп упоминаний пока нет.",
+    "mentionGroups.inheritedHeading": "Из родительских пространств",
+    "mentionGroups.inheritedFrom": "Из {space}",
+    "mentionGroups.overridden": "Переопределено группой этой комнаты",
+    "mentionGroups.save": "Сохранить",
+    "mentionGroups.delete": "Удалить",
+    "mentionGroups.cancel": "Отмена",
+    "mentionGroups.edit": "Изменить",
+    "mentionGroups.removeMember": "Удалить {name}",
+    "mentionGroups.deleteConfirm": "Удалить группу @{handle}?",
+    "mentionGroups.saveFailed": "Не удалось сохранить группу упоминаний",
+    "mentionGroups.deleteFailed": "Не удалось удалить группу упоминаний",
+    "mentionGroups.invalidName": "Используйте буквы, цифры, - или _",
+    "mentionGroups.reservedName": "Это имя зарезервировано",
+    "mentionGroups.duplicate": "Группа с таким именем уже есть здесь",
+    "mentionGroups.noPermission":
+        "У вас нет прав на изменение групп упоминаний здесь.",
+    "mentionGroups.suggestion":
+        "Группа, {count, plural, one {# участник} few {# участника} many {# участников} other {# участника}}",
 
     // src/lib/utils/roomStateTrust.ts
     "roomStateTrust.unverifiedRoomState": "Непроверенное состояние комнаты",

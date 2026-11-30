@@ -434,7 +434,8 @@ body {
 .message-body a {
     color: var(--zam-link, var(--zam-accent-text));
 }
-.message-body .room-mention {
+.message-body .room-mention,
+.message-body .group-mention {
     color: var(--zam-link, var(--zam-accent-text));
 }
 .message-body a:hover {
@@ -503,6 +504,7 @@ body {
 }
 /* Links in own bubbles: white + underline (computed link colour is ~1.8:1 on the bubble). */
 .own-bubble .message-body .room-mention,
+.own-bubble .message-body .group-mention,
 .own-bubble .message-body a {
     color: #fff;
     text-decoration: underline;

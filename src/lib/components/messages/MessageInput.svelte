@@ -136,6 +136,7 @@
     } from "$lib/components/messages/PickerDock.svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import { roomsState } from "$lib/stores/rooms.svelte";
+    import { mentionGroupsFor } from "$lib/stores/mentionGroups.svelte";
     import { auth } from "$lib/stores/auth.svelte";
     import { settingsState } from "$lib/stores/settings.svelte";
     import {
@@ -204,6 +205,10 @@
     } from "$lib/utils/composerClear";
     import { insertMention, appendMention } from "$lib/utils/mentionInsert";
     import {
+        expandGroupMentions,
+        type MentionGroup,
+    } from "$lib/utils/mentionGroups";
+    import {
         parseSlashCommand,
         matchSlashCommands,
         usageFor,
@@ -239,6 +244,7 @@
         Sticker,
         Smile,
         SendHorizontal,
+        Users,
     } from "lucide-svelte";
 
     interface Props {
@@ -607,19 +613,40 @@
         };
     });
 
-    const mentionCandidates = $derived.by(() => {
+    // A row in the @ picker: a room member, or a mention group (role ping).
+    // Groups come first, at most MENTION_GROUP_LIMIT of them; the whole list
+    // stays capped at MENTION_LIST_LIMIT.
+    type MentionCandidate =
+        | { kind: "user"; member: ReturnType<typeof getRoomMembers>[number] }
+        | { kind: "group"; group: MentionGroup };
+    const MENTION_LIST_LIMIT = 8;
+    const MENTION_GROUP_LIMIT = 3;
+
+    const mentionCandidates = $derived.by((): MentionCandidate[] => {
         void memberTick;
+        // Group state is room/space state: re-derive when it changes.
+        void roomsState.roomsTick;
         if (mentionQuery === null || !room) return [];
         const q = mentionQuery.toLowerCase();
         const ownId = getOwnUserId();
-        return getRoomMembers(room)
+        const groups: MentionCandidate[] = mentionGroupsFor(roomId)
+            .filter(
+                (g) =>
+                    g.handle.toLowerCase().includes(q) ||
+                    g.name.toLowerCase().includes(q),
+            )
+            .slice(0, MENTION_GROUP_LIMIT)
+            .map((group) => ({ kind: "group", group }));
+        const users: MentionCandidate[] = getRoomMembers(room)
             .filter((m) => m.userId !== ownId)
             .filter(
                 (m) =>
                     m.userId.toLowerCase().includes(q) ||
                     (m.rawDisplayName ?? "").toLowerCase().includes(q),
             )
-            .slice(0, 8);
+            .slice(0, MENTION_LIST_LIMIT - groups.length)
+            .map((member) => ({ kind: "user", member }));
+        return [...groups, ...users];
     });
 
     $effect(() => {
@@ -718,6 +745,28 @@
         // Ambiguous (or no display name): use the MXID without its leading "@",
         // since the caller prepends one.
         return member.userId.replace(/^@/, "");
+    }
+
+    function commitCandidate(candidate: MentionCandidate) {
+        if (candidate.kind === "group") commitGroupMention(candidate.group);
+        else commitMention(candidate.member);
+    }
+
+    // A group ping is plain "@handle" text: no pill, no pendingMentions entry.
+    // The user IDs are expanded from the text at send time (see buildFormattedBody).
+    function commitGroupMention(group: MentionGroup) {
+        const inserted = insertMention({
+            text,
+            mentionStart,
+            queryLength: mentionQuery?.length ?? 0,
+            label: group.handle,
+        });
+        text = inserted.text;
+        mentionQuery = null;
+        tick().then(() => {
+            renderComposer(inserted.caret);
+            textareaEl?.focus();
+        });
     }
 
     function commitMention(member: {
@@ -1111,18 +1160,33 @@
         }
     });
 
+    // The one helper every outgoing send path uses: the rich body plus the
+    // mention set. Members of any "@handle" group in the text are unioned into
+    // mentionedUserIds, so mentionsFromFormatted() carries them as m.mentions.
     function buildFormattedBody(plain: string): {
         html: string | null;
         mentionedUserIds: string[];
         mentionsRoom: boolean;
     } {
-        return buildBody(plain, {
+        const built = buildBody(plain, {
             mentions: pendingMentions,
             customEmojis: getCustomEmojis(room, roomsState.activeSpaceId),
             memberIds: room
                 ? new Set(getRoomMembers(room).map((m) => m.userId))
                 : undefined,
         });
+        const groupIds = expandGroupMentions(
+            plain,
+            mentionGroupsFor(roomId),
+            getOwnUserId() ?? undefined,
+        );
+        if (!groupIds.length) return built;
+        return {
+            ...built,
+            mentionedUserIds: [
+                ...new Set([...built.mentionedUserIds, ...groupIds]),
+            ],
+        };
     }
 
     function isMentionToken(token: string): boolean {
@@ -1131,6 +1195,13 @@
         if (pendingMentions.has(token)) return true;
         const name = token.slice(1).replace(/[.,!?;:]$/, "");
         if (!room) return false;
+        const handle = name.toLowerCase();
+        if (
+            mentionGroupsFor(roomId).some(
+                (g) => g.handle.toLowerCase() === handle,
+            )
+        )
+            return true;
         return getRoomMembers(room).some(
             (m) =>
                 m.userId === token ||
@@ -2488,8 +2559,8 @@
             }
             if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
                 e.preventDefault();
-                const member = mentionCandidates[mentionSelectedIdx];
-                if (member) commitMention(member);
+                const candidate = mentionCandidates[mentionSelectedIdx];
+                if (candidate) commitCandidate(candidate);
                 return;
             }
             if (e.key === "Escape") {
@@ -3149,28 +3220,50 @@
             class="mb-1 {SUGGESTION_LIST_CLASS}"
             use:keepSelectedVisible={mentionSelectedIdx}
         >
-            {#each mentionCandidates as member, i}
+            {#each mentionCandidates as candidate, i}
                 <button
                     onmousedown={(e) => e.preventDefault()}
-                    onclick={() => commitMention(member)}
+                    onclick={() => commitCandidate(candidate)}
                     class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start transition-colors"
                     class:bg-zam-messageHover={i === mentionSelectedIdx}
                     onpointerenter={() => (mentionSelectedIdx = i)}
                 >
-                    <Avatar
-                        src={getMemberAvatar(room!, member.userId)}
-                        name={member.rawDisplayName || member.userId}
-                        id={member.userId}
-                        size={24}
-                    />
-                    <span
-                        class="text-sm text-zam-textPrimary font-medium truncate"
-                    >
-                        {member.rawDisplayName || member.userId}
-                    </span>
-                    <span class="text-xs text-zam-textMuted truncate">
-                        {member.userId}
-                    </span>
+                    {#if candidate.kind === "group"}
+                        <span
+                            class="w-6 h-6 shrink-0 rounded-full flex items-center justify-center bg-zam-messageHover text-zam-textMuted"
+                            aria-hidden="true"
+                        >
+                            <Users size={14} />
+                        </span>
+                        <span class="flex flex-col min-w-0">
+                            <span
+                                class="text-sm text-zam-textPrimary font-medium truncate"
+                            >
+                                @{candidate.group.handle}
+                            </span>
+                            <span class="text-xs text-zam-textMuted truncate">
+                                {t("mentionGroups.suggestion", {
+                                    count: candidate.group.users.length,
+                                })}
+                            </span>
+                        </span>
+                    {:else}
+                        {@const member = candidate.member}
+                        <Avatar
+                            src={getMemberAvatar(room!, member.userId)}
+                            name={member.rawDisplayName || member.userId}
+                            id={member.userId}
+                            size={24}
+                        />
+                        <span
+                            class="text-sm text-zam-textPrimary font-medium truncate"
+                        >
+                            {member.rawDisplayName || member.userId}
+                        </span>
+                        <span class="text-xs text-zam-textMuted truncate">
+                            {member.userId}
+                        </span>
+                    {/if}
                 </button>
             {/each}
         </div>
