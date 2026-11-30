@@ -329,6 +329,17 @@
                 <ShieldCheck size={16} />
             </button>
             {#if canManage}
+                <!-- The list header is the only other place with Add. A room
+                     with one widget opens straight to it, so Add also lives here. -->
+                <button
+                    type="button"
+                    onclick={openAddDialog}
+                    class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                    title={t("widgets.add")}
+                    aria-label={t("widgets.add")}
+                >
+                    <Plus size={16} />
+                </button>
                 {#if confirmingRemove}
                     <button
                         type="button"
