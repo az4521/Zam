@@ -4,6 +4,25 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.26
+
+✨ **New**
+
+- **Clearer widget permissions.** A widget asking for access now shows a few plain groups ("Send messages as you", "See this room" and so on) with one switch each, instead of a long list of technical checkboxes. Risky ones are marked, and Details shows the full list. Opening someone else's widget is one click, and a new Permissions button in the widgets panel shows what you allowed and lets you reset it.
+- **Widgets in rich presence get an icon.** An open widget shows on your profile with its icon (or a widget icon) and "Using a widget".
+- **Custom join sounds.** Pick one of your soundboard sounds to play when you join a call. Other people's custom join sounds can be turned off in settings.
+- **Add others' sounds to your soundboard.** Copy a sound someone played, or one from another soundboard, into your own.
+- **Voices stay clear over screen-share audio.** An optional vocal cut takes the voice range out of a screen share's audio so people talking stay easy to hear. Toggle it in settings or on the share tile.
+
+🐛 **Fixed**
+
+- **Updating during a call rejoins the call** with the same mute and deafen state.
+- **Attachments blocked by a room's policy server no longer hang** on "Sending attachment". They fail with a clear message, the room's later messages still send, and any attachment can be cancelled while it sends.
+- **Policy server refusals read the same everywhere**, instead of sometimes showing a generic error.
+- **You can add more than one widget.** The Add button is now there while a widget is open, and removing a widget no longer opens another one by itself.
+- **GIFs keep playing behind an open image** in the viewer.
+- **Long suggestion lists in the composer** (/, @ and :) are capped and scroll.
+
 ## v1.67.25
 
 🐛 **Fixed**
