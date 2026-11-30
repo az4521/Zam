@@ -7,6 +7,7 @@
 
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { PluginListenerHandle } from "@capacitor/core";
+import { rememberCallForUpdate } from "$lib/updateRejoin";
 
 /** Progress event payload emitted by the native downloader. */
 export interface ApkDownloadProgress {
@@ -142,6 +143,9 @@ function startDownload(
 
 /** Fire the OS package installer for the verified downloaded APK. */
 export async function installApk(): Promise<void> {
+    // Mid-call, a launch soon after the install rejoins the call
+    // (utils/updateRejoin).
+    rememberCallForUpdate();
     await ApkUpdater.installApk();
 }
 

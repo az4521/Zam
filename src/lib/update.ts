@@ -21,6 +21,7 @@ import {
     type ChangelogRelease,
 } from "$lib/utils/changelog";
 import { isIos } from "$lib/utils/mobileNative";
+import { rememberCallForUpdate } from "$lib/updateRejoin";
 
 /** Current build version (from package.json via the Vite `define`). */
 export const APP_VERSION: string =
@@ -379,5 +380,7 @@ export async function reloadToLatest(): Promise<void> {
         }
     }
     if (fresh) await dropServiceWorkerCaches();
+    // Mid-call, the reloaded page rejoins the call (utils/updateRejoin).
+    rememberCallForUpdate();
     location.reload();
 }

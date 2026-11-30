@@ -118,6 +118,14 @@ import {
     parseCallRecord,
     shouldOfferRejoin,
 } from "$lib/utils/callRejoin";
+import {
+    shouldRejoinAfterUpdate,
+    type UpdateRejoinRecord,
+} from "$lib/utils/updateRejoin";
+import {
+    setUpdateRejoinSource,
+    takeUpdateRejoinRecord,
+} from "$lib/updateRejoin";
 import { interfaceState, showCallView } from "$lib/stores/interface.svelte";
 import { navigateToRoom, roomsState } from "$lib/stores/rooms.svelte";
 import { callPipState, closePipWindow } from "$lib/stores/callPip.svelte";
@@ -383,11 +391,80 @@ function offerRejoinIfRecorded(): void {
     );
 }
 
+// ── Rejoin after an update (utils/updateRejoin) ────────────────────────────
+// An update applied mid-call (a reload or a restart) leaves a record behind;
+// the next start rejoins that call by itself, with the same mute and deafen
+// state, as long as it is soon, the same account, and the call is still on.
+
+/** A rejoin after an update joins with the mic closed when it was muted, so
+ *  it never opens for a moment before the mute state is restored. */
+let joinMicClosed = false;
+
+/** Consume the record (once, whatever the outcome) and say whether to rejoin. */
+function takeUpdateRejoin(): UpdateRejoinRecord | null {
+    const record = takeUpdateRejoinRecord();
+    if (!record) return null;
+    const state = getRoomRejoinState(record.roomId);
+    const rejoin = shouldRejoinAfterUpdate({
+        record,
+        now: Date.now(),
+        userId: auth.userId,
+        roomJoined: state?.joined ?? false,
+        othersInCall: hasOtherCallParticipants(state?.memberships ?? [], {
+            userId: getOwnUserId(),
+            deviceId: getOwnDeviceId(),
+        }),
+        alreadyInCall:
+            voiceCallState.roomId !== null ||
+            voiceCallState.joinPendingRoomId !== null,
+    });
+    return rejoin ? record : null;
+}
+
+async function rejoinAfterUpdate(record: UpdateRejoinRecord): Promise<void> {
+    if (
+        voiceCallState.roomId !== null ||
+        voiceCallState.joinPendingRoomId !== null
+    )
+        return;
+    // Deafened from the first remote track on, not after the join settles.
+    setVoicePlaybackMuted(record.deafened);
+    joinMicClosed = record.micMuted;
+    try {
+        await joinCall(record.roomId);
+    } finally {
+        joinMicClosed = false;
+    }
+    if (voiceCallState.roomId !== record.roomId) {
+        // The join failed: a deafen left set would mute the next call.
+        if (voiceCallState.roomId === null) setVoicePlaybackMuted(false);
+        return;
+    }
+    applyMuteState(
+        {
+            micMuted: record.micMuted,
+            deafened: record.deafened,
+            mutedByDeafen: record.mutedByDeafen,
+        },
+        currentMuteState(),
+    );
+}
+
 /** Subscribe the store to client voice events. Call once from the app shell. */
 export function initVoiceCall(): () => void {
     // A call joined on hold starts muted; one joined in push to talk starts
-    // with the gate shut (silent, not muted).
-    setMicClosedAtJoin(() => voiceCallState.onHold);
+    // with the gate shut (silent, not muted). A rejoin after an update keeps
+    // the mic closed when it was muted before.
+    setMicClosedAtJoin(() => voiceCallState.onHold || joinMicClosed);
+    // What an update about to apply records, to rejoin after it.
+    const unsubUpdateRejoin = setUpdateRejoinSource(() => ({
+        userId: auth.userId,
+        roomId: voiceCallState.roomId,
+        inCall: voiceCallState.connState !== null,
+        micMuted: voiceCallState.micMuted,
+        deafened: voiceCallState.deafened,
+        mutedByDeafen: voiceCallState.mutedByDeafen,
+    }));
     setMicGateOpenAtJoin(() => !micGated());
     // The sound engine mirrors persisted settings once per boot (account
     // switches hard-reload, so this is also the per-account init).
@@ -626,16 +703,25 @@ export function initVoiceCall(): () => void {
             swept = true;
             untrack(() => {
                 // Read before the sweep, which may drop our own membership.
-                offerRejoinIfRecorded();
-                // A membership a reload left behind, then the call field.
+                // An update applied mid-call rejoins by itself; otherwise a
+                // call the last session was in is only offered.
+                const updateRejoin = takeUpdateRejoin();
+                if (!updateRejoin) offerRejoinIfRecorded();
+                // A membership a reload left behind, then the call field. The
+                // rejoin waits for both, so neither clears what it sets up.
                 void clearStaleOwnCallMemberships()
                     .catch(() => {})
-                    .then(() => clearStaleCallStatus());
+                    .then(() => clearStaleCallStatus())
+                    .catch(() => {})
+                    .then(() => {
+                        if (updateRejoin) void rejoinAfterUpdate(updateRejoin);
+                    });
             });
         });
     });
     return () => {
         clearTimeout(prefetchTimer);
+        unsubUpdateRejoin();
         stopCallRecordTimer();
         stopSweep();
         clearRecentlyLeftTimer();

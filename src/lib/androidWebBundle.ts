@@ -10,6 +10,7 @@
 
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { PluginListenerHandle } from "@capacitor/core";
+import { rememberCallForUpdate } from "$lib/updateRejoin";
 
 export interface WebBundleCheck {
     /** "bundle": this shell can take it. "shell": newer, but needs the APK. */
@@ -60,6 +61,8 @@ export async function webBundleDownload(
 
 /** Switch to the staged bundle and reload the page onto it. */
 export async function webBundleApply(): Promise<void> {
+    // Mid-call, the reloaded page rejoins the call (utils/updateRejoin).
+    rememberCallForUpdate();
     await WebBundle.apply();
 }
 
