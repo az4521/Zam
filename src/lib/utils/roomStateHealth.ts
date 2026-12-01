@@ -69,3 +69,32 @@ export function shouldPrimePaginationToken(probe: {
 }): boolean {
     return !probe.hasBackwardToken && probe.timelineEventCount === 0;
 }
+
+/** How long a "start of history" verdict stands before it may be re-checked. */
+export const HISTORY_START_RECHECK_MS = 15_000;
+
+/**
+ * Whether a live timeline that ran out of backward token should ask the
+ * server again for history before its oldest event. A homeserver that just
+ * joined a room over federation can answer /messages before it has fetched
+ * the room's older events, with an empty page and no `end`, which reads as
+ * the start of the room. Nothing re-asked after that, so the room showed only
+ * the join until a restart. Re-checking is safe because it asks from the
+ * oldest event we hold, never from the present, so a room that really starts
+ * there just gets the same empty answer. Never past m.room.create, and at
+ * most once per HISTORY_START_RECHECK_MS per timeline.
+ */
+export function shouldRecheckHistoryStart(probe: {
+    oldestEventType: string | undefined;
+    oldestEventId: string | undefined;
+    lastCheckAt: number | undefined;
+    now: number;
+}): boolean {
+    if (!probe.oldestEventId || !probe.oldestEventId.startsWith("$"))
+        return false;
+    if (probe.oldestEventType === "m.room.create") return false;
+    return (
+        probe.lastCheckAt === undefined ||
+        probe.now - probe.lastCheckAt >= HISTORY_START_RECHECK_MS
+    );
+}

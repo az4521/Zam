@@ -2647,7 +2647,10 @@
                 );
                 const hasMore = await loadPreviousMessages(room, limit);
                 if (room.roomId !== rid) return;
-                if (!hasMore) setCanLoadMore(rid, false);
+                if (!hasMore) {
+                    setCanLoadMore(rid, false);
+                    retryHistoryAfterJoin(rid);
+                }
                 const events = getTimelineMessages(room);
                 const current = getMessages(rid);
                 visibleRatio = updateVisibleRatio(
@@ -2859,8 +2862,32 @@
     const BACKFILL_RETRY_MS = 3000;
     $effect(() => {
         roomId; // a pending retry belongs to the room it was scheduled in
-        return () => clearTimeout(backfillRetryTimer);
+        return () => {
+            clearTimeout(backfillRetryTimer);
+            clearTimeout(joinHistoryTimer);
+        };
     });
+
+    // A room joined over federation can report "start of history" before the
+    // homeserver has fetched its older messages. For a room we joined in the
+    // last couple of minutes, ask again (loadPreviousMessages re-checks from
+    // the oldest event, rate-limited) instead of trusting that first answer.
+    let joinHistoryTimer: ReturnType<typeof setTimeout> | undefined;
+    const JOIN_HISTORY_WINDOW_MS = 120_000;
+    const JOIN_HISTORY_RETRY_MS = 15_000;
+    function retryHistoryAfterJoin(rid: string) {
+        const myId = auth.userId;
+        const joinedAt = myId
+            ? room.getMember(myId)?.events.member?.getTs()
+            : undefined;
+        if (!joinedAt || Date.now() - joinedAt > JOIN_HISTORY_WINDOW_MS) return;
+        clearTimeout(joinHistoryTimer);
+        joinHistoryTimer = setTimeout(() => {
+            if (room.roomId !== rid || isContextView) return;
+            setCanLoadMore(rid, true);
+            void backfillFromTop();
+        }, JOIN_HISTORY_RETRY_MS);
+    }
 
     // Keep paginating older history while the top is in view and the server still
     // has more. Covers both "scrolled to the top" and "too few messages to fill

@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { needsStateSeed, shouldPrimePaginationToken } from "./roomStateHealth";
+import {
+    HISTORY_START_RECHECK_MS,
+    needsStateSeed,
+    shouldPrimePaginationToken,
+    shouldRecheckHistoryStart,
+} from "./roomStateHealth";
 
 // Regression cover for the bridged-space bug (2026-07-26): a space entered
 // through an INVITE keeps only stripped invite state — m.room.create present
@@ -106,5 +111,51 @@ describe("shouldPrimePaginationToken", () => {
                 timelineEventCount: 42,
             }),
         ).toBe(false);
+    });
+});
+
+describe("shouldRecheckHistoryStart", () => {
+    const base = {
+        oldestEventType: "m.room.member",
+        oldestEventId: "$join",
+        lastCheckAt: undefined,
+        now: 100_000,
+    };
+
+    it("re-checks a timeline that stops at something other than the create event", () => {
+        expect(shouldRecheckHistoryStart(base)).toBe(true);
+    });
+
+    it("never re-checks past m.room.create", () => {
+        expect(
+            shouldRecheckHistoryStart({
+                ...base,
+                oldestEventType: "m.room.create",
+            }),
+        ).toBe(false);
+    });
+
+    it("skips local echoes and empty timelines", () => {
+        expect(
+            shouldRecheckHistoryStart({ ...base, oldestEventId: "~local" }),
+        ).toBe(false);
+        expect(
+            shouldRecheckHistoryStart({ ...base, oldestEventId: undefined }),
+        ).toBe(false);
+    });
+
+    it("waits out the cooldown between checks", () => {
+        expect(
+            shouldRecheckHistoryStart({
+                ...base,
+                lastCheckAt: base.now - HISTORY_START_RECHECK_MS + 1,
+            }),
+        ).toBe(false);
+        expect(
+            shouldRecheckHistoryStart({
+                ...base,
+                lastCheckAt: base.now - HISTORY_START_RECHECK_MS,
+            }),
+        ).toBe(true);
     });
 });

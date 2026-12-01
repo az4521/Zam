@@ -111,6 +111,7 @@ import {
 import {
     OWNERSHIP_LOST_MESSAGE,
     captureOwnership,
+    type ClientOwnership,
     guardOwnership,
     ownsRuntime,
 } from "$lib/utils/clientGeneration";
@@ -391,7 +392,10 @@ import {
 } from "$lib/utils/spaceDescendants";
 import { mapWithConcurrency } from "$lib/utils/async";
 import { createBoundedIdMap } from "$lib/utils/notifyDecrypted";
-import { shouldPrimePaginationToken } from "$lib/utils/roomStateHealth";
+import {
+    shouldPrimePaginationToken,
+    shouldRecheckHistoryStart,
+} from "$lib/utils/roomStateHealth";
 import {
     FILE_OFFER_EVENT,
     isFileOfferEventType,
@@ -589,6 +593,7 @@ import {
     backfillEmptyTimeline,
     noteLiveSyncResponse,
     primeBackwardToken,
+    primeBackwardTokenBefore,
     resetLiveSyncDelivered,
     roomLacksState,
     scheduleJoinedRoomsReconcile,
@@ -7561,6 +7566,42 @@ async function paginateLiveChain(
  * pagination permanently in busy rooms. The reliable signal is the SDK
  * nulling the backward token, which it only does on an empty server page.
  */
+// When each oldest timeline last re-asked the server for older history.
+const historyStartChecks = new WeakMap<EventTimeline, number>();
+
+/**
+ * Pagination that ended before m.room.create may have ended early: right
+ * after a federated join the homeserver can answer /messages before it has
+ * backfilled the room, and that one empty page left a new room showing only
+ * the join until a restart. Ask again from the oldest event we hold
+ * (shouldRecheckHistoryStart has the rules).
+ */
+async function recheckHistoryStart(
+    owner: ClientOwnership<MatrixClient>,
+    room: Room,
+): Promise<void> {
+    const oldest = liveTimelineChain(room)[0];
+    if (oldest.getPaginationToken(Direction.Backward)) return;
+    const first = oldest.getEvents()[0];
+    const now = Date.now();
+    if (
+        !shouldRecheckHistoryStart({
+            oldestEventType: first?.getType(),
+            oldestEventId: first?.getId(),
+            lastCheckAt: historyStartChecks.get(oldest),
+            now,
+        })
+    )
+        return;
+    historyStartChecks.set(oldest, now);
+    await primeBackwardTokenBefore(
+        owner,
+        oldest,
+        room.roomId,
+        first!.getId()!,
+    ).catch((err) => console.warn("Re-checking history start failed:", err));
+}
+
 export async function loadPreviousMessages(
     room: Room,
     limit = BACKFILL_BATCH,
@@ -7598,6 +7639,8 @@ export async function loadPreviousMessages(
         await primeBackwardToken(owner, room).catch((err) =>
             console.warn("Priming backward pagination token failed:", err),
         );
+    } else {
+        await recheckHistoryStart(owner, room);
     }
     // Skip rather than return false when a successor client took the slot: a
     // false return latches canLoadMore off for the session (setMessages

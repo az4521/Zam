@@ -8,7 +8,7 @@
  * Split out of `client.ts`, which re-exports the public API and calls
  * resetLiveSyncDelivered / noteLiveSyncResponse from startSync.
  */
-import { Direction, EventTimeline, MatrixEvent } from "matrix-js-sdk";
+import { Direction, EventTimeline, MatrixEvent, Method } from "matrix-js-sdk";
 import type { MatrixClient, Room } from "matrix-js-sdk";
 import {
     captureOwnership,
@@ -93,6 +93,31 @@ export async function primeBackwardToken(
     room.getLiveTimeline().setPaginationToken(token, Direction.Backward);
     // scrollback() reads the legacy oldState alias, not the timeline.
     room.oldState.paginationToken = token;
+}
+
+/**
+ * Give `timeline` a backward token pointing just before `eventId`, from
+ * /context. Used when pagination stopped at an event that may not be the
+ * room's start (see shouldRecheckHistoryStart): unlike a token-less /messages
+ * probe, this never restarts from the present.
+ */
+export async function primeBackwardTokenBefore(
+    owner: ClientOwnership<MatrixClient>,
+    timeline: EventTimeline,
+    roomId: string,
+    eventId: string,
+): Promise<void> {
+    const path = `/rooms/${encodeURIComponent(roomId)}/context/${encodeURIComponent(eventId)}`;
+    // Only `start` is used. Servers split `limit` between events before and
+    // after (tuwunel gives none before at limit 1), so events_before is no
+    // guide; the page paginated from `start` decides whether history goes on.
+    const res = await owner.client.http.authedRequest<{ start?: string }>(
+        Method.Get,
+        path,
+        { limit: "2" },
+    );
+    if (!ownedClient(owner) || !res.start) return;
+    timeline.setPaginationToken(res.start, Direction.Backward);
 }
 
 async function backfillStubTimeline(
