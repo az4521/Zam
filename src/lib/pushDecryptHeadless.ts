@@ -32,7 +32,12 @@ import {
     REGISTRY_STORAGE_KEY,
     refreshStoredAccount,
 } from "./utils/headlessTokenRefresh";
-import { writeRegistryBackup } from "./utils/registryBackup";
+import { parseRegistry } from "./utils/accounts";
+import {
+    mergeNewerTokens,
+    readRegistryBackup,
+    writeRegistryBackup,
+} from "./utils/registryBackup";
 // AbortSignal.timeout, below, is newer than some Android WebViews.
 import "./polyfills";
 
@@ -263,8 +268,28 @@ export async function refreshHeadless(
                     trace("refresh: an app page is running, it refreshes");
                     return null;
                 }
+                // localStorage may have lost the last refresh's write when the
+                // process died before Chromium committed it; the IndexedDB
+                // copy then holds the live refresh token (mergeNewerTokens).
+                const storedRaw = localStorage.getItem(REGISTRY_STORAGE_KEY);
+                const merged = mergeNewerTokens(
+                    parseRegistry(storedRaw),
+                    await readRegistryBackup(),
+                );
+                const registryRaw = merged ? JSON.stringify(merged) : storedRaw;
+                if (merged) {
+                    trace("refresh: took newer tokens from the backup");
+                    try {
+                        localStorage.setItem(
+                            REGISTRY_STORAGE_KEY,
+                            registryRaw!,
+                        );
+                    } catch (e) {
+                        trace("refresh: registry write", e);
+                    }
+                }
                 const outcome = await refreshStoredAccount({
-                    registryRaw: localStorage.getItem(REGISTRY_STORAGE_KEY),
+                    registryRaw,
                     userId: params.userId,
                     staleAccessToken: params.accessToken,
                     now: Date.now(),

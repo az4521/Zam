@@ -21,6 +21,7 @@ import { clearPrivateAccountDataLocal } from "$lib/utils/privateAccountDataStora
 import { syncServiceWorkerAccounts } from "$lib/swAccounts";
 import { isValidPushTag, newPushTag } from "$lib/utils/pushTag";
 import {
+    mergeNewerTokens,
     pickRecoveredRegistry,
     readRegistryBackup,
     writeRegistryBackup,
@@ -85,7 +86,17 @@ export function reloadRegistryFromStorage(): void {
  */
 export async function recoverRegistryFromBackup(): Promise<boolean> {
     if (accountsState.registry.accounts.length > 0) {
-        writeRegistryBackup(JSON.stringify(accountsState.registry));
+        // The copy may hold a token pair localStorage lost (mergeNewerTokens):
+        // take it before the copy is overwritten with the stale one.
+        const backup = await readRegistryBackup();
+        const merged = mergeNewerTokens(accountsState.registry, backup);
+        if (merged) {
+            console.warn("[accounts] took newer tokens from the backup");
+            accountsState.registry = merged;
+            persist();
+        } else {
+            writeRegistryBackup(JSON.stringify(accountsState.registry));
+        }
         return false;
     }
     const recovered = pickRecoveredRegistry(

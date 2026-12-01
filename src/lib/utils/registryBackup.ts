@@ -33,6 +33,54 @@ export function pickRecoveredRegistry(
     return backup.accounts.length > 0 ? backup : null;
 }
 
+/**
+ * The registry with any newer OAuth token pair from the backup copied in, or
+ * null when the backup holds nothing newer.
+ *
+ * Why: Chromium batches localStorage writes and commits them seconds later,
+ * while an IndexedDB transaction is on disk once it completes. A process that
+ * dies in between (the app swiped away right after a refresh, or Android
+ * reaping the push service right after the hidden page refreshed) loses the
+ * localStorage write only. The refresh token rotates, so the registry then
+ * holds a used-up one, and the next refresh with it signs the user out. The
+ * backup still has the live pair.
+ *
+ * Only tokens move, only onto an account already in the registry with the
+ * same device, and only when the backup's access token expires later (each
+ * refresh sets a later expiry, so the later one is the newer pair).
+ */
+export function mergeNewerTokens(
+    current: AccountRegistry,
+    backupRaw: string | null | undefined,
+): AccountRegistry | null {
+    if (typeof backupRaw !== "string") return null;
+    const backup = parseRegistry(backupRaw);
+    let changed = false;
+    const accounts = current.accounts.map((account) => {
+        const saved = backup.accounts.find(
+            (b) =>
+                b.userId === account.userId && b.deviceId === account.deviceId,
+        );
+        if (
+            !saved ||
+            !saved.refreshToken ||
+            saved.refreshToken === account.refreshToken ||
+            typeof saved.accessTokenExpiresAt !== "number" ||
+            (typeof account.accessTokenExpiresAt === "number" &&
+                saved.accessTokenExpiresAt <= account.accessTokenExpiresAt)
+        )
+            return account;
+        changed = true;
+        return {
+            ...account,
+            accessToken: saved.accessToken,
+            refreshToken: saved.refreshToken,
+            accessTokenExpiresAt: saved.accessTokenExpiresAt,
+        };
+    });
+    return changed ? { ...current, accounts } : null;
+}
+
 let dbPromise: Promise<IDBDatabase> | null = null;
 
 function openDb(): Promise<IDBDatabase> {
