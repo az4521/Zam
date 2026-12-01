@@ -448,8 +448,12 @@
     });
 
     // Tell ComposerWebView (Android) whether the keyboard may insert images:
-    // only while a composer has focus.
+    // only while a composer has focus. Only changes are sent: each report the
+    // native side has not seen can restart the keyboard's input connection.
+    let keyboardImageTarget = false;
     function setKeyboardImageTarget(focused: boolean) {
+        if (focused === keyboardImageTarget) return;
+        keyboardImageTarget = focused;
         (window as any).MatrixKeyboard?.setComposerFocused(focused);
     }
 
@@ -3570,6 +3574,13 @@
                 onpointerup={() => rememberSelection()}
                 onblur={() => {
                     rememberSelection(false);
+                    // A blur while the composer is still the active element
+                    // is the window losing focus, not the composer: Android's
+                    // spell-check suggestion popup does that on every tap of
+                    // an underlined word. Reporting it made the native side
+                    // restart the keyboard connection on the matching focus,
+                    // so each later tap on the composer hid the keyboard.
+                    if (document.activeElement === textareaEl) return;
                     setKeyboardImageTarget(false);
                 }}
                 onclick={() => {
