@@ -4,6 +4,13 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.30
+
+🐛 **Fixed**
+
+- **A full phone no longer signs you out.** When storage ran out, Android could delete Zam's saved data, including your encryption keys, and Zam then had to sign you out. The Android and desktop apps now also keep your accounts and encryption data in a separate database on the device that storage cleanup does not touch, and put it back if it goes missing.
+- **Zam no longer fills an almost full phone.** Message search indexing and background history downloads now pause when space runs low.
+
 ## v1.67.29
 
 🐛 **Fixed**
