@@ -4,6 +4,14 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.28
+
+🐛 **Fixed**
+
+- **New rooms show their history right away.** After joining a room from another server, older messages could stay missing until you restarted Zam. They now load on their own.
+- **Spell-check suggestions no longer close the keyboard.** On Android, tapping an underlined word and then the keyboard closed it.
+- **Settings search highlights just the setting you picked**, not the whole section around it.
+
 ## v1.67.27
 
 ✨ **New**
