@@ -240,7 +240,7 @@
         timeOnly,
         fullTimestamp,
     } from "$lib/utils/timeFormat";
-    import { renderHtml } from "$lib/utils/twemoji";
+    import { renderHtml, renderEmoji, isEmojiOnly } from "$lib/utils/twemoji";
     import { sanitizeMatrixHtml } from "$lib/utils/sanitizeHtml";
     import { spriteFor } from "$lib/matrix/packSheets";
     import { packSheetsState } from "$lib/stores/packSheets.svelte";
@@ -279,6 +279,13 @@
         type DesktopMenuItem,
     } from "$lib/desktopMessageMenu";
     import { settingsState } from "$lib/stores/settings.svelte";
+    import { recentEmojiState } from "$lib/stores/recentEmoji.svelte";
+    import {
+        CONTEXT_MENU_RECENT_LIMIT,
+        quickReactionFromKey,
+        quickReactionMenuRows,
+        type RecentEmoji,
+    } from "$lib/utils/recentEmoji";
     import { isDoubleTap, type TapPoint } from "$lib/utils/doubleTap";
     import { longPress } from "$lib/actions/longPress";
     import { swipePan } from "$lib/actions/swipePan";
@@ -1419,6 +1426,32 @@
         }
     }
 
+    // Recently used emoji as one-click reactions: a few in the desktop hover
+    // bar (settingsState.quickReactionCount, 0 = off), more in the right-click
+    // menu. Using one does not reorder the list, so a button never moves
+    // under the pointer.
+    const canQuickReact = $derived(
+        mayReact && eventId.startsWith("$") && !isFailed,
+    );
+    const hoverQuickReactions = $derived(
+        canQuickReact && !interfaceState.isTouchscreen
+            ? recentEmojiState.items.slice(0, settingsState.quickReactionCount)
+            : [],
+    );
+
+    function quickReact(item: RecentEmoji) {
+        const send =
+            item.kind === "unicode"
+                ? sendReaction(room.roomId, eventId, item.emoji)
+                : sendReaction(room.roomId, eventId, item.url, item.shortcode);
+        send.catch((err) => {
+            console.error("[MessageItem] quick reaction failed", err);
+            showErrorToast(
+                policyErrorText(err) ?? t("messageItem.couldnTAddReaction"),
+            );
+        });
+    }
+
     // Desktop right-click: hand the native menu this row's actions (plugin
     // actions before the destructive rows) and run whichever one is picked.
     function onRowContextMenu(e: MouseEvent) {
@@ -1428,22 +1461,44 @@
             e.preventDefault();
             return;
         }
-        const toItem = (r: MessageActionRow): DesktopMenuItem => ({
-            key: r.key,
-            label: r.label,
-            danger: r.danger,
-        });
+        // Taken now, so the indexes in the submenu's keys still point at the
+        // same entries when the pick comes back.
+        const recents = canQuickReact
+            ? recentEmojiState.items.slice(0, CONTEXT_MENU_RECENT_LIMIT)
+            : [];
+        const quickRows = quickReactionMenuRows(recents);
+        const toItems = (r: MessageActionRow): DesktopMenuItem[] => {
+            const item: DesktopMenuItem = {
+                key: r.key,
+                label: r.label,
+                danger: r.danger,
+            };
+            if (r.key !== "react" || quickRows.length === 0) return [item];
+            return [
+                item,
+                {
+                    // A shell without submenu support shows this as a plain
+                    // item; picking it opens the picker.
+                    key: "quick-react",
+                    label: t("messageItem.quickReact"),
+                    submenu: quickRows,
+                },
+            ];
+        };
         publishMessageMenu(
             [
-                ...overflowRows.filter((r) => !r.danger).map(toItem),
+                ...overflowRows.filter((r) => !r.danger).flatMap(toItems),
                 ...pluginActionViews.map((v) => ({
                     key: `plugin:${v.key}`,
                     label: v.label,
                 })),
-                ...overflowRows.filter((r) => r.danger).map(toItem),
+                ...overflowRows.filter((r) => r.danger).flatMap(toItems),
             ],
             (key) => {
-                if (key.startsWith("plugin:"))
+                const quick = quickReactionFromKey(recents, key);
+                if (quick) quickReact(quick);
+                else if (key === "quick-react") handleActionChoose("react");
+                else if (key.startsWith("plugin:"))
                     handlePluginAction(key.slice("plugin:".length));
                 else handleActionChoose(key as MessageActionKey);
             },
@@ -4324,6 +4379,44 @@
                     >
                 </button>
             {/if}
+            {#each hoverQuickReactions as item, i (i)}
+                {@const imgSrc =
+                    item.kind === "custom"
+                        ? mxcToHttp(item.url, 32, 32, "scale")
+                        : null}
+                {@const label =
+                    item.kind === "unicode"
+                        ? item.emoji
+                        : `:${item.shortcode}:`}
+                <button
+                    data-message-action
+                    onclick={() => quickReact(item)}
+                    class="p-1.5 rounded hover:bg-zam-messageHover transition-colors flex items-center justify-center"
+                    title={t("messageItem.reactWith", { emoji: label })}
+                    aria-label={t("messageItem.reactWith", { emoji: label })}
+                >
+                    {#if imgSrc}
+                        <img
+                            src={imgSrc}
+                            alt=""
+                            class="w-4 h-4 object-contain"
+                        />
+                    {:else if item.kind === "custom"}
+                        <span class="text-xs leading-4 text-zam-textMuted"
+                            >{label}</span
+                        >
+                    {:else if isEmojiOnly(item.emoji)}
+                        <span class="flex w-4 h-4 items-center justify-center"
+                            >{@html renderEmoji(
+                                item.emoji,
+                                "reaction-twemoji",
+                            )}</span
+                        >
+                    {:else}
+                        <span class="text-sm leading-4">{item.emoji}</span>
+                    {/if}
+                </button>
+            {/each}
             <!-- Add reaction -->
             {#if mayReact}
                 <div class="relative">

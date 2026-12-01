@@ -1448,6 +1448,22 @@ ipcMain.on("context-menu:message-actions", (e, items) => {
                   key: it.key,
                   label: it.label,
                   danger: it.danger === true,
+                  submenu: Array.isArray(it.submenu)
+                      ? it.submenu
+                            .slice(0, 20)
+                            .filter(
+                                (sub) =>
+                                    sub &&
+                                    typeof sub === "object" &&
+                                    typeof sub.key === "string" &&
+                                    sub.key.length > 0 &&
+                                    sub.key.length <= 40 &&
+                                    typeof sub.label === "string" &&
+                                    sub.label.length > 0 &&
+                                    sub.label.length <= 120,
+                            )
+                            .map((sub) => ({ key: sub.key, label: sub.label }))
+                      : [],
               }))
         : [];
     pendingMessageActions = valid.length
@@ -2789,6 +2805,17 @@ async function createWindow() {
                 if (it.danger && !dangerSeparated && group.length) {
                     group.push({ type: "separator" });
                     dangerSeparated = true;
+                }
+                if (it.submenu.length) {
+                    group.push({
+                        label: it.label,
+                        submenu: it.submenu.map((sub) => ({
+                            label: sub.label,
+                            click: () =>
+                                wc.send("context-menu:message-action", sub.key),
+                        })),
+                    });
+                    continue;
                 }
                 group.push({
                     label: it.label,

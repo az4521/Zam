@@ -1688,6 +1688,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.unpinMessage": "Відкріпити повідомлення",
     "messageItem.pinMessage": "Закріпити повідомлення",
     "messageItem.addReaction": "Додати реакцію",
+    "messageItem.quickReact": "Швидка реакція",
+    "messageItem.reactWith": "Відреагувати {emoji}",
+    "messageItem.couldnTAddReaction": "Не вдалося додати реакцію.",
     "messageItem.reply": "Відповісти",
     "messageItem.replyInThread": "Відповісти в гілці",
     "messageItem.forwardMessage": "Переслати повідомлення",
@@ -1788,6 +1791,14 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Приховати розділ нещодавно використаних емодзі",
     "messagesMediaSettings.hideRecentEmojiDescription":
         "Не показувати останні використані емодзі на початку вікна вибору емодзі.",
+    "messagesMediaSettings.recentEmojiCount":
+        "Скільки нещодавніх емодзі показувати",
+    "messagesMediaSettings.recentEmojiCountDescription":
+        "Скільки останніх використаних емодзі показувати на початку панелі емодзі.",
+    "messagesMediaSettings.quickReactions": "Швидкі реакції",
+    "messagesMediaSettings.quickReactionsDescription":
+        "Нещодавно використані емодзі як реакції в один клік на панелі, що з'являється при наведенні на повідомлення (на комп'ютері). Вони є й у меню за правим кліком.",
+    "messagesMediaSettings.quickReactionsOff": "Вимк.",
     "messagesMediaSettings.randomizeFileNames": "Випадкові імена файлів",
     "messagesMediaSettings.randomizeFileNamesDescription":
         "Вивантажувати файли під випадковою назвою з літер і цифр замість справжньої. Розширення файлу зберігається, зокрема такі, як .tar.gz.",
@@ -4574,6 +4585,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.sendGifsAsAnimatedWebp": "Надсилати GIF як анімований WebP",
     "settingsSearch.hideRecentEmoji":
         "Приховати розділ нещодавно використаних емодзі",
+    "settingsSearch.recentEmojiCount": "Кількість нещодавніх емодзі",
+    "settingsSearch.quickReactions": "Швидкі реакції",
     "settingsSearch.midiSoundBank": "Банк звуків MIDI",
     "settingsSearch.holdToOpenMessageMenu":
         "Утримувати для відкриття меню повідомлення",

@@ -534,7 +534,12 @@ declare global {
                 /** Actions for the message under the next right-click; null clears. */
                 setMessageActions: (
                     items:
-                        | { key: string; label: string; danger?: boolean }[]
+                        | {
+                              key: string;
+                              label: string;
+                              danger?: boolean;
+                              submenu?: { key: string; label: string }[];
+                          }[]
                         | null,
                 ) => void;
                 onMessageAction: (cb: (key: string) => void) => () => void;

@@ -1637,6 +1637,9 @@ export const en = {
     "messageItem.unpinMessage": "Unpin message",
     "messageItem.pinMessage": "Pin message",
     "messageItem.addReaction": "Add reaction",
+    "messageItem.quickReact": "Quick react",
+    "messageItem.reactWith": "React with {emoji}",
+    "messageItem.couldnTAddReaction": "Couldn't add the reaction.",
     "messageItem.reply": "Reply",
     "messageItem.replyInThread": "Reply in thread",
     "messageItem.forwardMessage": "Forward message",
@@ -1729,6 +1732,13 @@ export const en = {
     "messagesMediaSettings.hideRecentEmoji": "Hide recently used emoji section",
     "messagesMediaSettings.hideRecentEmojiDescription":
         "Don't show the emoji you used last at the top of the emoji picker.",
+    "messagesMediaSettings.recentEmojiCount": "Recently used emoji shown",
+    "messagesMediaSettings.recentEmojiCountDescription":
+        "How many of the emoji you used last appear at the top of the emoji picker.",
+    "messagesMediaSettings.quickReactions": "Quick reactions",
+    "messagesMediaSettings.quickReactionsDescription":
+        "Your most recently used emoji as one-click reactions in the message hover bar (desktop). The right-click menu also offers them.",
+    "messagesMediaSettings.quickReactionsOff": "Off",
     "messagesMediaSettings.randomizeFileNames": "Randomize file names",
     "messagesMediaSettings.randomizeFileNamesDescription":
         "Upload files under a random name made of letters and numbers instead of their real name. The file extension is kept, including ones like .tar.gz.",
@@ -4485,6 +4495,8 @@ export const en = {
         "Remove location and other metadata from uploads",
     "settingsSearch.sendGifsAsAnimatedWebp": "Send GIFs as animated WebP",
     "settingsSearch.hideRecentEmoji": "Hide recently used emoji section",
+    "settingsSearch.recentEmojiCount": "Recently used emoji count",
+    "settingsSearch.quickReactions": "Quick reactions",
     "settingsSearch.midiSoundBank": "MIDI sound bank",
     "settingsSearch.holdToOpenMessageMenu": "Hold to open message menu",
     "settingsSearch.checkSpelling": "Check spelling",

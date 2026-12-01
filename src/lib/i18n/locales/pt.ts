@@ -1656,6 +1656,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.unpinMessage": "Desafixar mensagem",
     "messageItem.pinMessage": "Fixar mensagem",
     "messageItem.addReaction": "Adicionar reação",
+    "messageItem.quickReact": "Reação rápida",
+    "messageItem.reactWith": "Reagir com {emoji}",
+    "messageItem.couldnTAddReaction": "Não foi possível adicionar a reação.",
     "messageItem.reply": "Responder",
     "messageItem.replyInThread": "Responder no tópico",
     "messageItem.forwardMessage": "Encaminhar mensagem",
@@ -1754,6 +1757,13 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Ocultar a seção de emojis usados recentemente",
     "messagesMediaSettings.hideRecentEmojiDescription":
         "Não mostrar os emojis usados por último no topo do seletor de emojis.",
+    "messagesMediaSettings.recentEmojiCount": "Emojis recentes exibidos",
+    "messagesMediaSettings.recentEmojiCountDescription":
+        "Quantos dos emojis usados por último aparecem no topo do seletor de emojis.",
+    "messagesMediaSettings.quickReactions": "Reações rápidas",
+    "messagesMediaSettings.quickReactionsDescription":
+        "Seus emojis usados mais recentemente como reações de um clique na barra que aparece ao passar o cursor sobre uma mensagem (desktop). O menu do clique direito também os oferece.",
+    "messagesMediaSettings.quickReactionsOff": "Desativado",
     "messagesMediaSettings.randomizeFileNames": "Aleatorizar nomes de arquivo",
     "messagesMediaSettings.randomizeFileNamesDescription":
         "Envia os arquivos com um nome aleatório formado por letras e números em vez do nome real. A extensão do arquivo é mantida, inclusive as como .tar.gz.",
@@ -4605,6 +4615,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.sendGifsAsAnimatedWebp": "Enviar GIFs como WebP animado",
     "settingsSearch.hideRecentEmoji":
         "Ocultar a seção de emojis usados recentemente",
+    "settingsSearch.recentEmojiCount": "Quantidade de emojis recentes",
+    "settingsSearch.quickReactions": "Reações rápidas",
     "settingsSearch.midiSoundBank": "Banco de sons MIDI",
     "settingsSearch.holdToOpenMessageMenu":
         "Pressionar e segurar para abrir o menu da mensagem",

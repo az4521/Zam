@@ -1528,6 +1528,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.unpinMessage": "Nachricht lösen",
     "messageItem.pinMessage": "Nachricht anheften",
     "messageItem.addReaction": "Reaktion hinzufügen",
+    "messageItem.quickReact": "Schnellreaktion",
+    "messageItem.reactWith": "Mit {emoji} reagieren",
+    "messageItem.couldnTAddReaction":
+        "Die Reaktion konnte nicht hinzugefügt werden.",
     "messageItem.reply": "Antworten",
     "messageItem.replyInThread": "Im Thread antworten",
     "messageItem.forwardMessage": "Nachricht weiterleiten",
@@ -1628,6 +1632,14 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Zuletzt verwendete Emoji ausblenden",
     "messagesMediaSettings.hideRecentEmojiDescription":
         "Die zuletzt verwendeten Emoji nicht ganz oben im Emoji-Auswahlfenster anzeigen.",
+    "messagesMediaSettings.recentEmojiCount":
+        "Angezeigte zuletzt verwendete Emoji",
+    "messagesMediaSettings.recentEmojiCountDescription":
+        "Wie viele der zuletzt verwendeten Emoji oben im Emoji-Auswahlfenster erscheinen.",
+    "messagesMediaSettings.quickReactions": "Schnellreaktionen",
+    "messagesMediaSettings.quickReactionsDescription":
+        "Deine zuletzt verwendeten Emoji als Reaktionen mit einem Klick in der Aktionsleiste über Nachrichten (Desktop). Auch das Rechtsklickmenü bietet sie an.",
+    "messagesMediaSettings.quickReactionsOff": "Aus",
     "messagesMediaSettings.randomizeFileNames": "Zufällige Dateinamen",
     "messagesMediaSettings.randomizeFileNamesDescription":
         "Lädt Dateien unter einem zufälligen Namen aus Buchstaben und Ziffern statt ihres echten Namens hoch. Die Dateiendung bleibt erhalten, auch Endungen wie .tar.gz.",
@@ -4602,6 +4614,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Standort und andere Metadaten aus Uploads entfernen",
     "settingsSearch.sendGifsAsAnimatedWebp": "GIFs als animiertes WebP senden",
     "settingsSearch.hideRecentEmoji": "Zuletzt verwendete Emoji ausblenden",
+    "settingsSearch.recentEmojiCount": "Anzahl zuletzt verwendeter Emoji",
+    "settingsSearch.quickReactions": "Schnellreaktionen",
     "settingsSearch.midiSoundBank": "MIDI-Soundbank",
     "settingsSearch.holdToOpenMessageMenu":
         "Gedrückt halten für Nachrichtenmenü",

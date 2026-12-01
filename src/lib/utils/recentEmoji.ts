@@ -6,7 +6,38 @@
 
 import { parseMxc } from "./mxcUri";
 
-export const RECENT_EMOJI_LIMIT = 10;
+/** How many entries are kept (in account data). The picker shows a
+ *  per-device number of them (`normalizeRecentEmojiCount`), so changing that
+ *  setting never loses history. */
+export const RECENT_EMOJI_LIMIT = 50;
+
+/** Choices for how many recent emoji the picker shows. */
+export const RECENT_EMOJI_COUNT_OPTIONS = [10, 20, 30, 40, 50] as const;
+export const DEFAULT_RECENT_EMOJI_COUNT = 20;
+
+/** Most quick-react buttons the desktop hover bar can show. */
+export const MAX_QUICK_REACTIONS = 5;
+export const DEFAULT_QUICK_REACTIONS = 3;
+
+/** Most recent emoji offered in the desktop right-click menu. */
+export const CONTEXT_MENU_RECENT_LIMIT = 10;
+
+/** A stored picker count, or the default when missing or not a choice. */
+export function normalizeRecentEmojiCount(raw: string | null): number {
+    const n = Number(raw);
+    return (RECENT_EMOJI_COUNT_OPTIONS as readonly number[]).includes(n)
+        ? n
+        : DEFAULT_RECENT_EMOJI_COUNT;
+}
+
+/** A stored quick-react count (0 turns them off), or the default. */
+export function normalizeQuickReactionCount(raw: string | null): number {
+    if (raw === null || raw.trim() === "") return DEFAULT_QUICK_REACTIONS;
+    const n = Number(raw);
+    return Number.isInteger(n) && n >= 0 && n <= MAX_QUICK_REACTIONS
+        ? n
+        : DEFAULT_QUICK_REACTIONS;
+}
 
 // Generous caps for untrusted input. A ZWJ family sequence is about 25 UTF-16
 // units; a flag is 4. Shortcodes in real packs are far shorter.
@@ -104,4 +135,34 @@ export function parseRecentEmoji(raw: unknown): RecentEmoji[] {
         out.push(item);
     }
     return out;
+}
+
+/** Prefix of a right-click menu key that picks the quick reaction at an index. */
+export const QUICK_REACT_KEY_PREFIX = "quick-react:";
+
+/**
+ * Rows for the desktop right-click menu's recent-reaction submenu. A native
+ * menu shows text only, so a custom emoji is labelled by its `:shortcode:`.
+ * The key carries the index into `items`, since an mxc url can outgrow the
+ * menu's key limit.
+ */
+export function quickReactionMenuRows(
+    items: readonly RecentEmoji[],
+    limit = CONTEXT_MENU_RECENT_LIMIT,
+): { key: string; label: string }[] {
+    return items.slice(0, limit).map((item, i) => ({
+        key: QUICK_REACT_KEY_PREFIX + i,
+        label: item.kind === "unicode" ? item.emoji : `:${item.shortcode}:`,
+    }));
+}
+
+/** The entry a `quickReactionMenuRows` key points at, or null. */
+export function quickReactionFromKey(
+    items: readonly RecentEmoji[],
+    key: string,
+): RecentEmoji | null {
+    if (!key.startsWith(QUICK_REACT_KEY_PREFIX)) return null;
+    const rest = key.slice(QUICK_REACT_KEY_PREFIX.length);
+    if (!/^\d+$/.test(rest)) return null;
+    return items[Number(rest)] ?? null;
 }

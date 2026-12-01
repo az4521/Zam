@@ -110,6 +110,11 @@ import {
     isAutoBitrate,
 } from "$lib/utils/screenShareBitrate";
 
+import {
+    normalizeQuickReactionCount,
+    normalizeRecentEmojiCount,
+} from "$lib/utils/recentEmoji";
+
 const STORAGE_PREFIX = "settings:";
 
 function readBool(key: string, fallback: boolean): boolean {
@@ -419,6 +424,12 @@ export const settingsState = $state({
      *  the emoji picker. Recording keeps going, so turning it back off shows an
      *  up-to-date list. Default OFF (section shown). Local-only. */
     hideRecentEmoji: readBool("hideRecentEmoji", false),
+    // How many recent emoji the picker shows (the account keeps 50).
+    recentEmojiCount: normalizeRecentEmojiCount(readString("recentEmojiCount")),
+    // Recent emoji as one-click reactions in the desktop hover bar; 0 = off.
+    quickReactionCount: normalizeQuickReactionCount(
+        readString("quickReactionCount"),
+    ),
     /** Device-global: the image viewer opens with images smaller than the
      *  screen enlarged to fill it, instead of at their own size. The viewer's
      *  fit button flips it for the image being viewed. Default ON. */
@@ -1309,6 +1320,18 @@ export function setRandomizeFileNames(value: boolean): void {
 export function setGifsAsWebp(value: boolean): void {
     settingsState.gifsAsWebp = value;
     writeBool("gifsAsWebp", value);
+}
+
+export function setRecentEmojiCount(value: number): void {
+    const n = normalizeRecentEmojiCount(String(value));
+    settingsState.recentEmojiCount = n;
+    writeString("recentEmojiCount", String(n));
+}
+
+export function setQuickReactionCount(value: number): void {
+    const n = normalizeQuickReactionCount(String(value));
+    settingsState.quickReactionCount = n;
+    writeString("quickReactionCount", String(n));
 }
 
 export function setHideRecentEmoji(value: boolean): void {

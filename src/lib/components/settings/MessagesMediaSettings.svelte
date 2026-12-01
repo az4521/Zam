@@ -1,4 +1,12 @@
 <script lang="ts">
+    import {
+        MAX_QUICK_REACTIONS,
+        RECENT_EMOJI_COUNT_OPTIONS,
+    } from "$lib/utils/recentEmoji";
+    const QUICK_REACTION_COUNT_OPTIONS = Array.from(
+        { length: MAX_QUICK_REACTIONS + 1 },
+        (_, n) => n,
+    );
     import { t } from "$lib/i18n";
     import OptionSelector from "$lib/components/ui/OptionSelector.svelte";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
@@ -16,6 +24,8 @@
         setRandomizeFileNames,
         setGifsAsWebp,
         setHideRecentEmoji,
+        setRecentEmojiCount,
+        setQuickReactionCount,
         setLightboxFitToScreen,
         setReplyPingDefault,
         setGifDefaultTab,
@@ -724,6 +734,54 @@
                 onChange={setHideRecentEmoji}
                 label={t("messagesMediaSettings.hideRecentEmoji")}
             />
+        </div>
+        {#if !settingsState.hideRecentEmoji}
+            <div class="flex items-center gap-3 py-2">
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm text-zam-textPrimary">
+                        {t("messagesMediaSettings.recentEmojiCount")}
+                    </p>
+                    <p class="text-xs text-zam-textMuted">
+                        {t("messagesMediaSettings.recentEmojiCountDescription")}
+                    </p>
+                </div>
+                <select
+                    class="bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-2 py-1.5 border border-zam-divider focus:outline-none focus:ring-2 focus:ring-zam-accent"
+                    value={settingsState.recentEmojiCount}
+                    onchange={(e) =>
+                        setRecentEmojiCount(Number(e.currentTarget.value))}
+                    aria-label={t("messagesMediaSettings.recentEmojiCount")}
+                >
+                    {#each RECENT_EMOJI_COUNT_OPTIONS as n (n)}
+                        <option value={n}>{n}</option>
+                    {/each}
+                </select>
+            </div>
+        {/if}
+        <div class="flex items-center gap-3 py-2">
+            <div class="flex-1 min-w-0">
+                <p class="text-sm text-zam-textPrimary">
+                    {t("messagesMediaSettings.quickReactions")}
+                </p>
+                <p class="text-xs text-zam-textMuted">
+                    {t("messagesMediaSettings.quickReactionsDescription")}
+                </p>
+            </div>
+            <select
+                class="bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-2 py-1.5 border border-zam-divider focus:outline-none focus:ring-2 focus:ring-zam-accent"
+                value={settingsState.quickReactionCount}
+                onchange={(e) =>
+                    setQuickReactionCount(Number(e.currentTarget.value))}
+                aria-label={t("messagesMediaSettings.quickReactions")}
+            >
+                {#each QUICK_REACTION_COUNT_OPTIONS as n (n)}
+                    <option value={n}
+                        >{n === 0
+                            ? t("messagesMediaSettings.quickReactionsOff")
+                            : n}</option
+                    >
+                {/each}
+            </select>
         </div>
     </section>
 

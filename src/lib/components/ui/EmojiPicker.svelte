@@ -224,9 +224,11 @@
     // unicodeOnly (custom entries) or when empty.
     const recentShown = $derived.by((): RecentEmoji[] => {
         if (settingsState.hideRecentEmoji) return [];
-        return unicodeOnly
-            ? recentFrozen.filter((e) => e.kind === "unicode")
-            : recentFrozen;
+        return (
+            unicodeOnly
+                ? recentFrozen.filter((e) => e.kind === "unicode")
+                : recentFrozen
+        ).slice(0, settingsState.recentEmojiCount);
     });
     // Live copy of each custom emoji by its mxc url, so a recent entry picks up
     // the pack's current shortcode and http url when the pack still has it.

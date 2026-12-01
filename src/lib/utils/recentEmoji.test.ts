@@ -1,7 +1,14 @@
 import { describe, it, expect } from "vitest";
 import {
     RECENT_EMOJI_LIMIT,
+    RECENT_EMOJI_COUNT_OPTIONS,
+    DEFAULT_RECENT_EMOJI_COUNT,
+    DEFAULT_QUICK_REACTIONS,
+    normalizeRecentEmojiCount,
+    normalizeQuickReactionCount,
     parseRecentEmoji,
+    quickReactionMenuRows,
+    quickReactionFromKey,
     pushRecentEmoji,
     type RecentEmoji,
 } from "./recentEmoji";
@@ -56,8 +63,11 @@ describe("pushRecentEmoji", () => {
         expect(list).toEqual([u("a")]);
     });
 
-    it("limit is 10", () => {
-        expect(RECENT_EMOJI_LIMIT).toBe(10);
+    it("keeps 50, the largest picker choice", () => {
+        expect(RECENT_EMOJI_LIMIT).toBe(50);
+        expect(Math.max(...RECENT_EMOJI_COUNT_OPTIONS)).toBe(
+            RECENT_EMOJI_LIMIT,
+        );
     });
 });
 
@@ -166,5 +176,67 @@ describe("parseRecentEmoji", () => {
         const out = parseRecentEmoji(raw);
         expect(out).toEqual([u("a")]);
         expect(Object.keys(out[0])).toEqual(["kind", "emoji"]);
+    });
+});
+
+describe("normalizeRecentEmojiCount", () => {
+    it("accepts the offered choices", () => {
+        for (const n of RECENT_EMOJI_COUNT_OPTIONS)
+            expect(normalizeRecentEmojiCount(String(n))).toBe(n);
+    });
+
+    it("falls back to the default for anything else", () => {
+        for (const raw of [null, "", "7", "abc", "-10", "1000"])
+            expect(normalizeRecentEmojiCount(raw)).toBe(
+                DEFAULT_RECENT_EMOJI_COUNT,
+            );
+    });
+});
+
+describe("normalizeQuickReactionCount", () => {
+    it("accepts 0 to 5", () => {
+        for (let n = 0; n <= 5; n++)
+            expect(normalizeQuickReactionCount(String(n))).toBe(n);
+    });
+
+    it("falls back to the default for anything else", () => {
+        for (const raw of [null, "", " ", "6", "-1", "1.5", "x"])
+            expect(normalizeQuickReactionCount(raw)).toBe(
+                DEFAULT_QUICK_REACTIONS,
+            );
+    });
+});
+
+describe("quickReactionMenuRows", () => {
+    it("labels unicode by the emoji and custom by its shortcode", () => {
+        expect(quickReactionMenuRows([u("👍"), c("blob")])).toEqual([
+            { key: "quick-react:0", label: "👍" },
+            { key: "quick-react:1", label: ":blob:" },
+        ]);
+    });
+
+    it("caps the rows", () => {
+        const list = Array.from({ length: 30 }, (_, i) => u(`e${i}`));
+        expect(quickReactionMenuRows(list)).toHaveLength(10);
+        expect(quickReactionMenuRows(list, 3)).toHaveLength(3);
+    });
+
+    it("round-trips a key back to its entry", () => {
+        const list = [u("a"), c("b")];
+        for (const row of quickReactionMenuRows(list))
+            expect(quickReactionFromKey(list, row.key)).not.toBeNull();
+        expect(quickReactionFromKey(list, "quick-react:1")).toEqual(c("b"));
+    });
+
+    it("rejects other keys and out-of-range indexes", () => {
+        const list = [u("a")];
+        for (const key of [
+            "react",
+            "quick-react:",
+            "quick-react:5",
+            "quick-react:-1",
+            "quick-react:0x0",
+        ])
+            expect(quickReactionFromKey(list, key)).toBeNull();
     });
 });

@@ -1664,6 +1664,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.unpinMessage": "Открепить сообщение",
     "messageItem.pinMessage": "Закрепить сообщение",
     "messageItem.addReaction": "Добавить реакцию",
+    "messageItem.quickReact": "Быстрая реакция",
+    "messageItem.reactWith": "Отреагировать {emoji}",
+    "messageItem.couldnTAddReaction": "Не удалось добавить реакцию.",
     "messageItem.reply": "Ответить",
     "messageItem.replyInThread": "Ответить в обсуждении",
     "messageItem.forwardMessage": "Переслать сообщение",
@@ -1761,6 +1764,14 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Скрыть раздел недавно использованных эмодзи",
     "messagesMediaSettings.hideRecentEmojiDescription":
         "Не показывать последние использованные эмодзи в начале окна выбора эмодзи.",
+    "messagesMediaSettings.recentEmojiCount":
+        "Сколько недавних эмодзи показывать",
+    "messagesMediaSettings.recentEmojiCountDescription":
+        "Сколько последних использованных эмодзи показывать в начале панели эмодзи.",
+    "messagesMediaSettings.quickReactions": "Быстрые реакции",
+    "messagesMediaSettings.quickReactionsDescription":
+        "Недавно использованные эмодзи как реакции в один клик на панели, которая появляется при наведении на сообщение (на компьютере). Они есть и в меню по правому клику.",
+    "messagesMediaSettings.quickReactionsOff": "Выкл.",
     "messagesMediaSettings.randomizeFileNames": "Случайные имена файлов",
     "messagesMediaSettings.randomizeFileNamesDescription":
         "Загружать файлы под случайным именем из букв и цифр вместо настоящего. Расширение файла сохраняется, в том числе составные вроде .tar.gz.",
@@ -4580,6 +4591,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Отправлять GIF как анимированный WebP",
     "settingsSearch.hideRecentEmoji":
         "Скрыть раздел недавно использованных эмодзи",
+    "settingsSearch.recentEmojiCount": "Количество недавних эмодзи",
+    "settingsSearch.quickReactions": "Быстрые реакции",
     "settingsSearch.midiSoundBank": "Банк звуков MIDI",
     "settingsSearch.holdToOpenMessageMenu":
         "Удерживать для открытия меню сообщения",

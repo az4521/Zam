@@ -1565,6 +1565,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.unpinMessage": "取消置顶消息",
     "messageItem.pinMessage": "置顶消息",
     "messageItem.addReaction": "添加回应",
+    "messageItem.quickReact": "快速回应",
+    "messageItem.reactWith": "用 {emoji} 回应",
+    "messageItem.couldnTAddReaction": "无法添加回应。",
     "messageItem.reply": "回复",
     "messageItem.replyInThread": "在消息列中回复",
     "messageItem.forwardMessage": "转发消息",
@@ -1651,6 +1654,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.hideRecentEmoji": "隐藏最近使用的表情区域",
     "messagesMediaSettings.hideRecentEmojiDescription":
         "不在表情选择器顶部显示最近使用的表情。",
+    "messagesMediaSettings.recentEmojiCount": "显示的最近使用表情数量",
+    "messagesMediaSettings.recentEmojiCountDescription":
+        "表情选择器顶部显示多少个最近使用的表情。",
+    "messagesMediaSettings.quickReactions": "快速回应",
+    "messagesMediaSettings.quickReactionsDescription":
+        "在鼠标悬停于消息时出现的操作栏中，将最近使用的表情显示为一键回应（桌面端）。右键菜单中也会提供。",
+    "messagesMediaSettings.quickReactionsOff": "关闭",
     "messagesMediaSettings.randomizeFileNames": "随机化文件名",
     "messagesMediaSettings.randomizeFileNamesDescription":
         "以由字母和数字组成的随机名称上传文件，而不是使用真实文件名。文件扩展名会保留，包括 .tar.gz 这类扩展名。",
@@ -4181,6 +4191,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "移除上传内容中的位置和其他元数据",
     "settingsSearch.sendGifsAsAnimatedWebp": "将 GIF 作为动画 WebP 发送",
     "settingsSearch.hideRecentEmoji": "隐藏最近使用的表情区域",
+    "settingsSearch.recentEmojiCount": "最近使用表情数量",
+    "settingsSearch.quickReactions": "快速回应",
     "settingsSearch.midiSoundBank": "MIDI 音色库",
     "settingsSearch.holdToOpenMessageMenu": "长按打开消息菜单",
     "settingsSearch.checkSpelling": "拼写检查",

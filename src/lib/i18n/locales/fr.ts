@@ -1509,6 +1509,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.unpinMessage": "Désépingler le message",
     "messageItem.pinMessage": "Épingler le message",
     "messageItem.addReaction": "Ajouter une réaction",
+    "messageItem.quickReact": "Réaction rapide",
+    "messageItem.reactWith": "Réagir avec {emoji}",
+    "messageItem.couldnTAddReaction": "Impossible d'ajouter la réaction.",
     "messageItem.reply": "Répondre",
     "messageItem.replyInThread": "Répondre dans un fil",
     "messageItem.forwardMessage": "Transférer le message",
@@ -1608,6 +1611,13 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Masquer la section des émojis récemment utilisés",
     "messagesMediaSettings.hideRecentEmojiDescription":
         "Ne pas afficher les émojis utilisés en dernier en haut du sélecteur d'émojis.",
+    "messagesMediaSettings.recentEmojiCount": "Emoji récents affichés",
+    "messagesMediaSettings.recentEmojiCountDescription":
+        "Combien des emoji utilisés en dernier apparaissent en haut du sélecteur d'emoji.",
+    "messagesMediaSettings.quickReactions": "Réactions rapides",
+    "messagesMediaSettings.quickReactionsDescription":
+        "Vos emoji les plus récents comme réactions en un clic dans la barre qui apparaît au survol d'un message (ordinateur). Le menu du clic droit les propose aussi.",
+    "messagesMediaSettings.quickReactionsOff": "Désactivé",
     "messagesMediaSettings.randomizeFileNames":
         "Rendre les noms de fichiers aléatoires",
     "messagesMediaSettings.randomizeFileNamesDescription":
@@ -4570,6 +4580,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.sendGifsAsAnimatedWebp": "Envoyer les GIF en WebP animé",
     "settingsSearch.hideRecentEmoji":
         "Masquer la section des émojis récemment utilisés",
+    "settingsSearch.recentEmojiCount": "Nombre d'emoji récents",
+    "settingsSearch.quickReactions": "Réactions rapides",
     "settingsSearch.midiSoundBank": "Banque de sons MIDI",
     "settingsSearch.holdToOpenMessageMenu":
         "Maintenir pour ouvrir le menu du message",

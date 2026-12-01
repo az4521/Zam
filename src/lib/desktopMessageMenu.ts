@@ -10,6 +10,9 @@ export interface DesktopMenuItem {
     key: string;
     label: string;
     danger?: boolean;
+    /** Shown as a submenu; the parent's own key is then never picked (a shell
+     *  that predates submenus shows the parent as a plain item instead). */
+    submenu?: { key: string; label: string }[];
 }
 
 /** Runs the chosen key for the row that was right-clicked last. */

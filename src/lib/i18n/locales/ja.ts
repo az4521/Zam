@@ -1421,6 +1421,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.unpinMessage": "ピン留めを解除",
     "messageItem.pinMessage": "ピン留め",
     "messageItem.addReaction": "リアクションを追加",
+    "messageItem.quickReact": "クイックリアクション",
+    "messageItem.reactWith": "{emoji} でリアクション",
+    "messageItem.couldnTAddReaction": "リアクションを追加できませんでした。",
     "messageItem.reply": "返信",
     "messageItem.replyInThread": "スレッドで返信",
     "messageItem.forwardMessage": "メッセージを転送",
@@ -1508,6 +1511,13 @@ const messages: Partial<Record<MessageKey, string>> = {
         "最近使った絵文字のセクションを非表示",
     "messagesMediaSettings.hideRecentEmojiDescription":
         "絵文字ピッカーの上部に、最近使った絵文字を表示しません。",
+    "messagesMediaSettings.recentEmojiCount": "表示する最近使った絵文字の数",
+    "messagesMediaSettings.recentEmojiCountDescription":
+        "絵文字ピッカーの先頭に表示する、最近使った絵文字の数です。",
+    "messagesMediaSettings.quickReactions": "クイックリアクション",
+    "messagesMediaSettings.quickReactionsDescription":
+        "最近使った絵文字を、メッセージにカーソルを合わせたときのバーにワンクリックのリアクションとして表示します (デスクトップ)。右クリックメニューにも表示されます。",
+    "messagesMediaSettings.quickReactionsOff": "オフ",
     "messagesMediaSettings.randomizeFileNames": "ファイル名をランダム化",
     "messagesMediaSettings.randomizeFileNamesDescription":
         "実際の名前ではなく、英数字のランダムな名前でアップロードします。拡張子は .tar.gz のようなものも含めて保持されます。",
@@ -4004,6 +4014,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "アップロードから位置情報などのメタデータを削除",
     "settingsSearch.sendGifsAsAnimatedWebp": "GIFをアニメーションWebPで送信",
     "settingsSearch.hideRecentEmoji": "最近使った絵文字のセクションを非表示",
+    "settingsSearch.recentEmojiCount": "最近使った絵文字の数",
+    "settingsSearch.quickReactions": "クイックリアクション",
     "settingsSearch.midiSoundBank": "MIDIサウンドバンク",
     "settingsSearch.holdToOpenMessageMenu": "長押しでメッセージメニューを開く",
     "settingsSearch.checkSpelling": "スペルチェック",

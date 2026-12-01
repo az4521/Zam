@@ -1543,6 +1543,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.unpinMessage": "Desfijar mensaje",
     "messageItem.pinMessage": "Fijar mensaje",
     "messageItem.addReaction": "Añadir reacción",
+    "messageItem.quickReact": "Reacción rápida",
+    "messageItem.reactWith": "Reaccionar con {emoji}",
+    "messageItem.couldnTAddReaction": "No se pudo añadir la reacción.",
     "messageItem.reply": "Responder",
     "messageItem.replyInThread": "Responder en un hilo",
     "messageItem.forwardMessage": "Reenviar mensaje",
@@ -1641,6 +1644,13 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Ocultar la sección de emojis usados recientemente",
     "messagesMediaSettings.hideRecentEmojiDescription":
         "No mostrar los emojis que usaste por última vez al principio del selector de emojis.",
+    "messagesMediaSettings.recentEmojiCount": "Emojis recientes mostrados",
+    "messagesMediaSettings.recentEmojiCountDescription":
+        "Cuántos de los emojis que usaste últimamente aparecen al principio del selector de emojis.",
+    "messagesMediaSettings.quickReactions": "Reacciones rápidas",
+    "messagesMediaSettings.quickReactionsDescription":
+        "Tus emojis usados más recientemente como reacciones de un clic en la barra que aparece al pasar sobre un mensaje (escritorio). El menú del clic derecho también los ofrece.",
+    "messagesMediaSettings.quickReactionsOff": "Desactivado",
     "messagesMediaSettings.randomizeFileNames": "Nombres de archivo aleatorios",
     "messagesMediaSettings.randomizeFileNamesDescription":
         "Sube los archivos con un nombre aleatorio de letras y números en lugar de su nombre real. Se mantiene la extensión, incluidas algunas como .tar.gz.",
@@ -4606,6 +4616,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.sendGifsAsAnimatedWebp": "Enviar GIF como WebP animado",
     "settingsSearch.hideRecentEmoji":
         "Ocultar la sección de emojis usados recientemente",
+    "settingsSearch.recentEmojiCount": "Cantidad de emojis recientes",
+    "settingsSearch.quickReactions": "Reacciones rápidas",
     "settingsSearch.midiSoundBank": "Banco de sonidos MIDI",
     "settingsSearch.holdToOpenMessageMenu":
         "Mantener pulsado para abrir el menú del mensaje",
