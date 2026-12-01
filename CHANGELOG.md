@@ -4,6 +4,19 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.27
+
+✨ **New**
+
+- **Mention groups.** Rooms and spaces can set up groups like @mods. Typing the group's handle pings everyone in it, and this works in any Matrix client. Groups made in a space apply to its rooms, and a new permission controls who can edit them.
+- **Longer recent emoji list.** The emoji picker remembers your last 50 emoji. Choose how many it shows (10 to 50) in Settings > Messages & Media.
+- **Quick reactions.** Your most recent emoji sit in the message hover bar for one-click reactions (desktop, 0 to 5, default 3), and in a "Quick react" submenu when you right-click a message in the desktop app. On mobile, the message menu opens with a row of recent emoji, like Discord.
+- **Tidier message hover bar.** Less common actions (pin, forward, copy link, view source, report and others) moved into a small ⋯ menu.
+
+🐛 **Fixed**
+
+- **Message action icons match the rest of the app.**
+
 ## v1.67.26
 
 ✨ **New**
