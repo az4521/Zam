@@ -12,6 +12,7 @@
     import type { PluginMessageActionView } from "$lib/utils/pluginMessageActions";
     import type { RecentEmoji } from "$lib/utils/recentEmoji";
     import QuickReactionGlyph from "./QuickReactionGlyph.svelte";
+    import { Smile } from "lucide-svelte";
 
     interface Props {
         /** Ordered rows from `messageActionsMenu`. */
@@ -164,11 +165,7 @@
                         class="w-12 h-12 flex-shrink-0 rounded-full bg-zam-backgroundSecondary hover:bg-zam-messageHover grid place-items-center text-zam-textMuted hover:text-zam-textPrimary transition-colors"
                         aria-label={t("messageItem.addReaction")}
                     >
-                        <svg
-                            class="w-6 h-6"
-                            fill="currentColor"
-                            viewBox="0 0 24 24"><path d={ICONS.react} /></svg
-                        >
+                        <Smile size={24} />
                     </button>
                 </div>
             {/if}
