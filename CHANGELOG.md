@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.29
+
+🐛 **Fixed**
+
+- **Android no longer signs you out after closing the app.** On matrix.org and other servers with expiring sign-ins, swiping Zam away (or a notification arriving) right after it renewed your sign-in could lose the renewal, and the next start signed you out. Zam now keeps a second copy and uses it.
+
 ## v1.67.28
 
 🐛 **Fixed**
