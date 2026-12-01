@@ -1,0 +1,140 @@
+<script lang="ts">
+    // Desktop "⋯" menu on the message hover bar: a small popup under the
+    // button listing the actions the bar leaves out (the full list, as the
+    // right-click menu and the touch sheet have it). Touch uses
+    // MessageActionsSheet instead.
+    import { t } from "$lib/i18n";
+    import Portal from "$lib/components/ui/Portal.svelte";
+    import { focusTrap } from "$lib/actions/focusTrap";
+    import { dismissOnOutsidePointer } from "$lib/actions/dismissOnOutsidePointer";
+    import {
+        MESSAGE_ACTION_ICONS,
+        type MessageActionKey,
+        type MessageActionRow,
+    } from "$lib/utils/messageActionsMenu";
+    import type { PluginMessageActionView } from "$lib/utils/pluginMessageActions";
+
+    interface Props {
+        rows: MessageActionRow[];
+        pluginRows?: PluginMessageActionView[];
+        /** The ⋯ button: the menu hangs under it, and clicking it again
+         *  closes the menu rather than reopening it. */
+        anchor: HTMLElement;
+        onChoose: (key: MessageActionKey) => void;
+        onChoosePlugin?: (key: string) => void;
+        onClose: () => void;
+    }
+    let {
+        rows,
+        pluginRows = [],
+        anchor,
+        onChoose,
+        onChoosePlugin,
+        onClose,
+    }: Props = $props();
+
+    const safeRows = $derived(rows.filter((r) => !r.danger));
+    const dangerRows = $derived(rows.filter((r) => r.danger));
+
+    // End-aligned under the anchor; flipped above it when there is no room
+    // below, and clamped to the viewport.
+    function place(node: HTMLElement) {
+        const raf = requestAnimationFrame(() => {
+            const a = anchor.getBoundingClientRect();
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            const w = node.offsetWidth;
+            const h = node.offsetHeight;
+            const rtl = getComputedStyle(node).direction === "rtl";
+            let left = rtl ? a.left : a.right - w;
+            left = Math.max(4, Math.min(left, vw - w - 4));
+            let top = a.bottom + 4;
+            if (top + h > vh - 4 && a.top - h - 4 >= 4) top = a.top - h - 4;
+            top = Math.max(4, top);
+            if (top + h > vh - 4) node.style.maxHeight = vh - top - 4 + "px";
+            node.style.left = left + "px";
+            node.style.top = top + "px";
+            node.style.visibility = "";
+        });
+        return { destroy: () => cancelAnimationFrame(raf) };
+    }
+
+    function run(key: MessageActionKey) {
+        // Close first: an action that opens a dialog claims the modal slot.
+        onClose();
+        onChoose(key);
+    }
+
+    function runPlugin(key: string) {
+        onClose();
+        onChoosePlugin?.(key);
+    }
+</script>
+
+{#snippet item(
+    label: string,
+    icon: string | undefined,
+    danger: boolean,
+    onclick: () => void,
+)}
+    <button
+        role="menuitem"
+        {onclick}
+        class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-zam-messageHover {danger
+            ? 'text-zam-danger'
+            : 'text-zam-textSecondary hover:text-zam-textPrimary'}"
+    >
+        {#if icon}
+            <svg
+                class="w-4 h-4 flex-shrink-0 {danger
+                    ? 'text-zam-danger'
+                    : 'text-zam-textMuted'}"
+                fill="currentColor"
+                viewBox="0 0 24 24"><path d={icon} /></svg
+            >
+        {:else}
+            <span
+                class="w-4 h-4 flex-shrink-0 grid place-items-center text-xs font-semibold text-zam-textMuted"
+                >{label.slice(0, 1)}</span
+            >
+        {/if}
+        <span class="flex-1 truncate">{label}</span>
+    </button>
+{/snippet}
+
+<Portal>
+    <div
+        role="menu"
+        aria-label={t("messageActionsSheet.messageActions")}
+        use:place
+        use:focusTrap={{ onEscape: onClose }}
+        use:dismissOnOutsidePointer={{ onDismiss: onClose, ignore: anchor }}
+        style:visibility="hidden"
+        class="fixed z-50 bg-zam-backgroundTertiary border border-zam-divider rounded-lg shadow-xl py-1 min-w-48 max-w-64 overflow-y-auto"
+    >
+        {#each safeRows as row (row.key)}
+            {@render item(row.label, MESSAGE_ACTION_ICONS[row.key], false, () =>
+                run(row.key),
+            )}
+        {/each}
+        {#if pluginRows.length > 0}
+            <div class="h-px bg-zam-divider my-1"></div>
+            {#each pluginRows as row (row.entryId)}
+                {@render item(row.label, row.icon, false, () =>
+                    runPlugin(row.key),
+                )}
+            {/each}
+        {/if}
+        {#if dangerRows.length > 0}
+            <div class="h-px bg-zam-divider my-1"></div>
+            {#each dangerRows as row (row.key)}
+                {@render item(
+                    row.label,
+                    MESSAGE_ACTION_ICONS[row.key],
+                    true,
+                    () => run(row.key),
+                )}
+            {/each}
+        {/if}
+    </div>
+</Portal>

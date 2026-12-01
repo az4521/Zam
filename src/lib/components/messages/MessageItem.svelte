@@ -59,6 +59,8 @@
     import MessageReportAction from "$lib/components/messages/MessageReportAction.svelte";
     import MessageRedactAction from "$lib/components/messages/MessageRedactAction.svelte";
     import MessageActionsSheet from "$lib/components/messages/MessageActionsSheet.svelte";
+    import MessageActionsPopover from "$lib/components/messages/MessageActionsPopover.svelte";
+    import QuickReactionGlyph from "$lib/components/messages/QuickReactionGlyph.svelte";
     import ViewSourceDialog from "$lib/components/messages/ViewSourceDialog.svelte";
     import {
         messageActionsMenu,
@@ -68,11 +70,8 @@
     import EventShield from "./EventShield.svelte";
     import MessageDecorations from "$lib/components/messages/MessageDecorations.svelte";
     import {
-        Check,
-        Code,
         Forward,
         CornerUpRight,
-        Link,
         Lock,
         Reply,
         Pencil,
@@ -240,7 +239,7 @@
         timeOnly,
         fullTimestamp,
     } from "$lib/utils/timeFormat";
-    import { renderHtml, renderEmoji, isEmojiOnly } from "$lib/utils/twemoji";
+    import { renderHtml } from "$lib/utils/twemoji";
     import { sanitizeMatrixHtml } from "$lib/utils/sanitizeHtml";
     import { spriteFor } from "$lib/matrix/packSheets";
     import { packSheetsState } from "$lib/stores/packSheets.svelte";
@@ -887,11 +886,15 @@
     // The action bar mounts on demand (see actionBarMount.ts). Hover is
     // pointer-only: mobile browsers fire compat mouse events on tap, and a
     // touch row only shows its bar while selected (`mobileSelected`).
+    // Desktop "⋯" popup on the hover bar (touch uses the actions sheet).
+    let showMoreMenu = $state(false);
+    let moreBtnEl = $state<HTMLButtonElement | undefined>(undefined);
     let rowHovered = $state(false);
     let rowFocused = $state(false);
     // Open and visible no matter where the pointer or focus is.
     const actionBarPinned = $derived(
         showEmojiPicker ||
+            showMoreMenu ||
             confirmingDelete ||
             showReportDialog ||
             showRedactDialog ||
@@ -980,16 +983,12 @@
         }
     }
 
-    let linkCopied = $state(false);
-    let linkCopiedTimer: ReturnType<typeof setTimeout> | undefined;
     async function copyMessageLink() {
         try {
             await navigator.clipboard.writeText(
                 getMessageShareLink(room.roomId, eventId),
             );
-            linkCopied = true;
-            clearTimeout(linkCopiedTimer);
-            linkCopiedTimer = setTimeout(() => (linkCopied = false), 1500);
+            showToast(t("messageItem.linkCopied"), { tone: "accent" });
         } catch {
             showErrorToast(t("messageItem.couldnTCopyTheMessageLink"));
         }
@@ -1305,6 +1304,17 @@
         });
     });
 
+    function toggleMoreMenu() {
+        if (showMoreMenu) {
+            closeModal();
+            return;
+        }
+        slotToken = openModal("message-actions", () => {
+            showMoreMenu = false;
+        });
+        showMoreMenu = true;
+    }
+
     function openActionsSheet() {
         // Claim the single modal slot so opening the sheet closes any other
         // open modal, and Escape/handover route back through closeModal.
@@ -1432,6 +1442,13 @@
     // under the pointer.
     const canQuickReact = $derived(
         mayReact && eventId.startsWith("$") && !isFailed,
+    );
+    // The touch sheet's row of recent emoji, as Discord has it.
+    const SHEET_QUICK_REACTIONS = 5;
+    const sheetQuickReactions = $derived(
+        canQuickReact && interfaceState.isTouchscreen
+            ? recentEmojiState.items.slice(0, SHEET_QUICK_REACTIONS)
+            : [],
     );
     const hoverQuickReactions = $derived(
         canQuickReact && !interfaceState.isTouchscreen
@@ -4357,33 +4374,7 @@
                     </svg>
                 </button>
             {/if}
-            {#if !interfaceState.isTouchscreen && canPin}
-                <button
-                    data-message-action
-                    onclick={togglePin}
-                    disabled={pinning}
-                    class="p-1.5 rounded hover:bg-zam-messageHover transition-colors disabled:opacity-50 disabled:cursor-not-allowed {isPinned
-                        ? 'text-zam-accent'
-                        : 'text-zam-textMuted hover:text-zam-textPrimary'}"
-                    title={isPinned
-                        ? t("messageItem.unpinMessage")
-                        : t("messageItem.pinMessage")}
-                    aria-label={isPinned
-                        ? t("messageItem.unpinMessage")
-                        : t("messageItem.pinMessage")}
-                >
-                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"
-                        ><path
-                            d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"
-                        /></svg
-                    >
-                </button>
-            {/if}
             {#each hoverQuickReactions as item, i (i)}
-                {@const imgSrc =
-                    item.kind === "custom"
-                        ? mxcToHttp(item.url, 32, 32, "scale")
-                        : null}
                 {@const label =
                     item.kind === "unicode"
                         ? item.emoji
@@ -4395,26 +4386,7 @@
                     title={t("messageItem.reactWith", { emoji: label })}
                     aria-label={t("messageItem.reactWith", { emoji: label })}
                 >
-                    {#if imgSrc}
-                        <img
-                            src={imgSrc}
-                            alt=""
-                            class="w-4 h-4 object-contain"
-                        />
-                    {:else if item.kind === "custom"}
-                        <span class="text-xs leading-4 text-zam-textMuted"
-                            >{label}</span
-                        >
-                    {:else if isEmojiOnly(item.emoji)}
-                        <span class="flex w-4 h-4 items-center justify-center"
-                            >{@html renderEmoji(
-                                item.emoji,
-                                "reaction-twemoji",
-                            )}</span
-                        >
-                    {:else}
-                        <span class="text-sm leading-4">{item.emoji}</span>
-                    {/if}
+                    <QuickReactionGlyph {item} />
                 </button>
             {/each}
             <!-- Add reaction -->
@@ -4538,7 +4510,7 @@
                     </svg>
                 </button>
             {/if}
-            {#if (eventType === "m.room.message" || eventType === "m.sticker") && !isFailed}
+            {#if interfaceState.isTouchscreen && (eventType === "m.room.message" || eventType === "m.sticker") && !isFailed}
                 <button
                     data-message-action
                     onclick={openForwardDialog}
@@ -4549,33 +4521,16 @@
                     <Forward size={16} />
                 </button>
             {/if}
-            {#if !interfaceState.isTouchscreen}
-                {#each pluginActionViews as view (view.entryId)}
-                    <button
-                        data-message-action
-                        onclick={() => handlePluginAction(view.key)}
-                        class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                        title={view.label}
-                        aria-label={view.label}
-                    >
-                        {#if view.icon}
-                            <svg
-                                class="w-4 h-4"
-                                fill="currentColor"
-                                viewBox="0 0 24 24"><path d={view.icon} /></svg
-                            >
-                        {:else}
-                            <span class="text-xs font-semibold"
-                                >{view.label.slice(0, 1)}</span
-                            >
-                        {/if}
-                    </button>
-                {/each}
-            {/if}
-            {#if interfaceState.isTouchscreen && (overflowRows.length > 0 || pluginActionViews.length > 0)}
+            {#if overflowRows.length > 0 || pluginActionViews.length > 0}
                 <button
                     data-message-action
-                    onclick={openActionsSheet}
+                    bind:this={moreBtnEl}
+                    onclick={interfaceState.isTouchscreen
+                        ? openActionsSheet
+                        : toggleMoreMenu}
+                    aria-expanded={interfaceState.isTouchscreen
+                        ? undefined
+                        : showMoreMenu}
                     class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
                     title={t("messageItem.moreActions")}
                     aria-label={t("messageItem.moreActions")}
@@ -4591,54 +4546,6 @@
                         />
                     </svg>
                 </button>
-            {/if}
-            {#if !interfaceState.isTouchscreen && eventId.startsWith("$") && !isFailed}
-                <button
-                    data-message-action
-                    onclick={copyMessageLink}
-                    class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                    title={linkCopied
-                        ? t("messageItem.linkCopied")
-                        : t("messageItem.copyMessageLink")}
-                    aria-label={linkCopied
-                        ? t("messageItem.linkCopied2")
-                        : t("messageItem.copyMessageLink")}
-                >
-                    {#if linkCopied}
-                        <Check size={16} />
-                    {:else}
-                        <Link size={16} />
-                    {/if}
-                </button>
-            {/if}
-            {#if !interfaceState.isTouchscreen}
-                <button
-                    data-message-action
-                    onclick={openViewSourceDialog}
-                    class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                    title={t("messageItem.viewSource")}
-                    aria-label={t("messageItem.viewSource")}
-                >
-                    <Code size={16} />
-                </button>
-            {/if}
-            {#if !interfaceState.isTouchscreen && !isOwnMessage && !isFailed}
-                <MessageReportAction
-                    bind:this={reportComp}
-                    roomId={room.roomId}
-                    {eventId}
-                    {keyboardOffset}
-                    bind:open={showReportDialog}
-                />
-            {/if}
-            {#if !interfaceState.isTouchscreen && !isOwnMessage && !isFailed && canRedact}
-                <MessageRedactAction
-                    bind:this={redactComp}
-                    roomId={room.roomId}
-                    {eventId}
-                    {keyboardOffset}
-                    bind:open={showRedactDialog}
-                />
             {/if}
             <!-- Delete is last for your own messages and for a moderator's
                  redact on others', so it sits in the same place on both. -->
@@ -4705,7 +4612,7 @@
     from the sheet via the bound `show()`. Only one of the desktop-inline or
     these touch instances renders per device.
 -->
-{#if interfaceState.isTouchscreen && !isOwnMessage && !isFailed}
+{#if !isOwnMessage && !isFailed}
     <MessageReportAction
         showTrigger={false}
         bind:this={reportComp}
@@ -4715,7 +4622,7 @@
         bind:open={showReportDialog}
     />
 {/if}
-{#if interfaceState.isTouchscreen && !isOwnMessage && !isFailed && canRedact}
+{#if !isOwnMessage && !isFailed && canRedact}
     <MessageRedactAction
         showTrigger={false}
         bind:this={redactComp}
@@ -4819,6 +4726,19 @@
             fullTime: fullTimestamp(timestamp),
         }}
         pluginRows={pluginActionViews}
+        quickReactions={canQuickReact ? sheetQuickReactions : undefined}
+        onQuickReact={quickReact}
+        onChoose={handleActionChoose}
+        onChoosePlugin={handlePluginAction}
+        onClose={closeModal}
+    />
+{/if}
+
+{#if showMoreMenu && moreBtnEl && !interfaceState.isTouchscreen}
+    <MessageActionsPopover
+        rows={overflowRows}
+        pluginRows={pluginActionViews}
+        anchor={moreBtnEl}
         onChoose={handleActionChoose}
         onChoosePlugin={handlePluginAction}
         onClose={closeModal}

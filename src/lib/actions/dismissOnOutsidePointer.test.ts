@@ -37,6 +37,19 @@ describe("dismissOnOutsidePointer", () => {
         expect(onDismiss).not.toHaveBeenCalled();
     });
 
+    it("does NOT dismiss on a pointerdown inside the ignored element", () => {
+        const menu = document.createElement("div");
+        const trigger = document.createElement("button");
+        const icon = document.createElement("svg");
+        trigger.append(icon);
+        document.body.append(menu, trigger);
+        const onDismiss = vi.fn();
+        dismissOnOutsidePointer(menu, { onDismiss, ignore: trigger });
+
+        firePointerDown(icon);
+        expect(onDismiss).not.toHaveBeenCalled();
+    });
+
     it("stops dismissing after destroy", () => {
         const menu = document.createElement("div");
         const outside = document.createElement("button");
