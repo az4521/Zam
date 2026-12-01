@@ -54,6 +54,7 @@ const { createNativeShare } = require("./nativeShare.cjs");
 const { createObsHook } = require("./obsHook.cjs");
 const { resolveShareAudio } = require("./shareAudio.cjs");
 const { createFileLog } = require("./fileLog.cjs");
+const { createVault } = require("./vault.cjs");
 const {
     readDiscordFavouriteGifs,
     discordFavouriteDirs,
@@ -1205,6 +1206,24 @@ ipcMain.handle("proxy:call-targets", (_e, hosts) =>
     proxyManager.addCallTargets(hosts),
 );
 ipcMain.handle("proxy:route", (_e, url) => proxyManager.route(url));
+
+// --- Native vault (vault.cjs) -----------------------------------------------
+
+// App-private SQLite store outside Chromium's storage, so a full disk cannot
+// take the account list with it. Created on first use, after app ready.
+let vault = null;
+const getVault = () => {
+    if (!vault) {
+        vault = createVault(
+            path.join(app.getPath("userData"), "zam-vault.sqlite"),
+        );
+    }
+    return vault;
+};
+ipcMain.handle("vault:call", (_e, method, argsJson) =>
+    getVault().call(String(method), String(argsJson ?? "{}")),
+);
+app.on("will-quit", () => vault?.close());
 
 // --- Run at startup (Settings > General > Desktop) -------------------------
 

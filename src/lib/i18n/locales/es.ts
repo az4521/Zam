@@ -3834,6 +3834,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "No se pudieron comprobar las claves de cifrado de esta sesión con el servidor. Revisa tu conexión y recarga.",
     "crypto.encryptionDataLost":
         "Se perdieron los datos de cifrado de esta sesión (datos del navegador borrados o reinstalación), así que se cerró para que nadie siga cifrando para claves que ya no tiene. Vuelve a iniciar sesión.",
+    "crypto.restoredFromVault":
+        "Los datos de cifrado se perdieron del almacenamiento y se restauraron desde la copia de seguridad de este dispositivo.",
     "crypto.accountApprovalCancelled":
         "Se canceló la aprobación en tu página de cuenta.",
     "crypto.accountPasswordRequired":

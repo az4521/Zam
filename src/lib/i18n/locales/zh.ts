@@ -3501,6 +3501,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "无法与服务器核对此会话的加密密钥。请检查你的连接并重新加载。",
     "crypto.encryptionDataLost":
         "此会话的加密数据已丢失（清除了浏览器数据或重新安装），因此它已被登出，以防别人向它已不再拥有的密钥加密。请重新登录。",
+    "crypto.restoredFromVault":
+        "加密数据已从存储中丢失，并已从此设备的备份中恢复。",
     "crypto.accountApprovalCancelled": "在你的账户页面上的批准已被取消。",
     "crypto.accountPasswordRequired": "此服务器需要你的账户密码来确认此操作。",
     "crypto.thisServerCanTConfirmEncryption":

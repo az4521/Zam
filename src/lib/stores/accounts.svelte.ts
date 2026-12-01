@@ -26,6 +26,7 @@ import {
     readRegistryBackup,
     writeRegistryBackup,
 } from "$lib/utils/registryBackup";
+import { kvGet, kvSet, vaultAvailable } from "$lib/nativeVault";
 
 const REGISTRY_KEY = "matrix_accounts";
 const LEGACY_KEY = "matrix_session";
@@ -57,6 +58,8 @@ function persist(): void {
     }
     // The IndexedDB copy survives Chromium wiping localStorage (registryBackup.ts).
     writeRegistryBackup(raw);
+    // The native vault copy survives Chromium wiping both of the above.
+    if (vaultAvailable()) void kvSet("registry", raw).catch(() => {});
     // Every account's credentials, for pushes to non-active accounts: the
     // Android push service and the web service worker.
     void syncNativeAccounts(accountsState.registry.accounts);
@@ -77,6 +80,16 @@ export function reloadRegistryFromStorage(): void {
     accountsState.registry = fresh;
 }
 
+/** The vault's registry copy, or null (no vault, or the read failed). */
+async function readVaultRegistry(): Promise<string | null> {
+    if (!vaultAvailable()) return null;
+    try {
+        return await kvGet("registry");
+    } catch {
+        return null;
+    }
+}
+
 /**
  * Boot step, before session restore: when the registry is empty but the
  * IndexedDB copy has accounts, localStorage was wiped under us (Chromium does
@@ -89,7 +102,13 @@ export async function recoverRegistryFromBackup(): Promise<boolean> {
         // The copy may hold a token pair localStorage lost (mergeNewerTokens):
         // take it before the copy is overwritten with the stale one.
         const backup = await readRegistryBackup();
-        const merged = mergeNewerTokens(accountsState.registry, backup);
+        let merged = mergeNewerTokens(accountsState.registry, backup);
+        // The vault copy is a third source for the same token pair.
+        const fromVault = mergeNewerTokens(
+            merged ?? accountsState.registry,
+            await readVaultRegistry(),
+        );
+        if (fromVault) merged = fromVault;
         if (merged) {
             console.warn("[accounts] took newer tokens from the backup");
             accountsState.registry = merged;
@@ -99,10 +118,16 @@ export async function recoverRegistryFromBackup(): Promise<boolean> {
         }
         return false;
     }
-    const recovered = pickRecoveredRegistry(
+    let recovered = pickRecoveredRegistry(
         accountsState.registry,
         await readRegistryBackup(),
     );
+    if (!recovered) {
+        recovered = pickRecoveredRegistry(
+            accountsState.registry,
+            await readVaultRegistry(),
+        );
+    }
     // Something may have signed in while the read was in flight.
     if (!recovered || accountsState.registry.accounts.length > 0) return false;
     accountsState.registry = recovered;

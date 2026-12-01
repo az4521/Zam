@@ -371,6 +371,9 @@ contextBridge.exposeInMainWorld("desktop", {
     // Shift+click on a download button: save straight to the Downloads folder.
     saveToDownloads: (name, data) =>
         ipcRenderer.invoke("save-to-downloads", name, data),
+    // Native vault call (vault.cjs): JSON in, JSON string out; see the contract.
+    vaultCall: (method, argsJson) =>
+        ipcRenderer.invoke("vault:call", method, argsJson),
     contextMenu: {
         // Right-click "Save image as": main hands over the image's src URL;
         // the renderer fetches it with auth and saves it.

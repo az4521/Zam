@@ -3793,6 +3793,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Impossible de vérifier les clés de chiffrement de cette session auprès du serveur. Vérifiez votre connexion et rechargez.",
     "crypto.encryptionDataLost":
         "Les données de chiffrement de cette session ont été perdues (données du navigateur effacées ou réinstallation) ; elle a donc été déconnectée pour qu'on ne chiffre plus pour des clés qu'elle n'a plus. Reconnectez-vous.",
+    "crypto.restoredFromVault":
+        "Les données de chiffrement ont été perdues du stockage et restaurées depuis la sauvegarde de cet appareil.",
     "crypto.accountApprovalCancelled":
         "L'approbation sur la page de votre compte a été annulée.",
     "crypto.accountPasswordRequired":

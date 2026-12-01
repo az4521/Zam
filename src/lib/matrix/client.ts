@@ -480,9 +480,11 @@ import { waitForRoomArrival } from "$lib/utils/roomArrival";
 import { createInFlightByKey } from "$lib/utils/inFlightByKey";
 import { dmDedupeKey, createDmEncryptIntent } from "$lib/utils/dmDedupe";
 import {
+    cryptoDbNames,
     forgetPendingWipe,
     rememberPendingWipe,
 } from "$lib/utils/pendingCryptoWipe";
+import { dropMirror, flushMirror } from "$lib/idbMirror";
 import { runLogoutSequence } from "$lib/utils/logoutSequence";
 import {
     ROOM_ENCRYPTION_EVENT_TYPE,
@@ -773,6 +775,8 @@ async function createAuthenticatedClient(opts: {
     // space-child lists must not be carried into the incoming account's session.
     spaceChildCache.clear();
     runSessionTeardown();
+    // Write pending crypto changes to the vault before the account changes.
+    void flushMirror();
     // The outgoing account's learned media sizes are flushed and dropped; the
     // incoming account loads its own in hydrateRoomListCache.
     void unbindLearnedMediaSizes();
@@ -2415,8 +2419,15 @@ export async function logout(): Promise<void> {
             // clearStores() falls back to the SDK's own default prefix — so the
             // sync store still goes, but the per-account crypto store is only
             // wiped when we know both ids (always true for a logged-in client).
-            wipeLocalStores: () =>
-                client.clearStores(
+            wipeLocalStores: async () => {
+                // Drop the crypto vault mirror first, so the deliberate wipe
+                // cannot be restored from it on a later boot.
+                if (userId && deviceId) {
+                    await dropMirror(
+                        cryptoDbNames(getCryptoDbName(userId, deviceId)),
+                    );
+                }
+                return client.clearStores(
                     userId && deviceId
                         ? {
                               cryptoDatabasePrefix: getCryptoDbName(
@@ -2425,7 +2436,8 @@ export async function logout(): Promise<void> {
                               ),
                           }
                         : undefined,
-                ),
+                );
+            },
             // Runs before the invalidation is awaited, so a hung POST /logout
             // can't leave the module slot pointing at a stopped client.
             onLocalWipeSettled: releaseSlot,
@@ -2458,6 +2470,8 @@ export async function logout(): Promise<void> {
 export function stopClient(): void {
     matrixClient?.stopClient();
     runSessionTeardown();
+    // Write pending crypto changes to the vault before the account changes.
+    void flushMirror();
     // Releasing the slot invalidates every outstanding ownership token: a
     // stopped client's late callback must not run root teardown against its
     // successor (LIFE-02).

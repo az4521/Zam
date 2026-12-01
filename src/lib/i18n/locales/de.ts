@@ -3820,6 +3820,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Die Verschlüsselungsschlüssel dieser Sitzung konnten nicht mit dem Server abgeglichen werden. Prüfe deine Verbindung und lade neu.",
     "crypto.encryptionDataLost":
         "Die Verschlüsselungsdaten dieser Sitzung sind verloren (Browserdaten gelöscht oder neu installiert), daher wurde sie abgemeldet, damit niemand mehr an Schlüssel verschlüsselt, die sie nicht mehr hat. Bitte melde dich erneut an.",
+    "crypto.restoredFromVault":
+        "Die Verschlüsselungsdaten wurden aus dem Speicher verloren und aus der Gerätesicherung dieses Geräts wiederhergestellt.",
     "crypto.accountApprovalCancelled":
         "Die Bestätigung auf deiner Kontoseite wurde abgebrochen.",
     "crypto.accountPasswordRequired":

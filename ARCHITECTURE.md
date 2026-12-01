@@ -301,6 +301,25 @@ so (`isRoomEncryptedForSend`, `crypto.ts`), so an attachment is encrypted exactl
 Incoming and own encrypted media decrypt through `fetchDecryptedAttachmentBlob` (`media.ts`), which
 checks the ciphertext hash before anything is shown; encrypted videos play from an object URL.
 
+### Native vault (`nativeVault.ts`, `idbMirror.ts`)
+
+A small copy of what must survive Chromium storage loss, kept outside Chromium. It holds the
+account registry (`kvSet("registry")`) and a mirror of each account's rust-crypto IndexedDB pair
+(`idbMirror.ts` captures IndexedDB writes and copies the records into the vault). Why: on a full
+disk Chromium can delete localStorage or IndexedDB after write errors, which took an account's
+encryption store and signed the device out. The vault is native SQLite on Android (Capacitor
+`NativeVault` plugin, or `window.ZamVault` in the hidden push page) and Electron
+(`window.desktop.vaultCall`, `electron/vault.cjs`). On plain web `vaultAvailable()` is false and
+every vault path is a no-op.
+
+Restore runs before the engine opens: `initCrypto` calls `restoreMissingDatabases` before
+`initRustCrypto`, and the push page does the same before `StoreHandle.open`, so an empty store is
+never created over a recoverable one. A restore shows a toast. Mirroring starts after the engine is
+ready, and pending changes are flushed on teardown and in the push page before it reports. Any
+deliberate wipe (sign-out, `deleteCryptoStore`, pending-wipe sweep) drops the mirror first, so it
+cannot come back. Writes not yet flushed when the process dies are lost; the flush debounce is 2 s
+(15 s at most).
+
 ### Voice/video calls (MatrixRTC + LiveKit)
 
 Real MSC4143 MatrixRTC, not legacy 1:1 WebRTC and not an Element Call widget. Membership is

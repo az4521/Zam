@@ -92,6 +92,12 @@ import {
     removeScoped,
     writeScoped,
 } from "$lib/utils/scopedStorage";
+import {
+    dropMirror,
+    installIdbMirrorHook,
+    restoreMissingDatabases,
+    startMirroring,
+} from "$lib/idbMirror";
 import { normalizeRecoveryKey } from "$lib/utils/recoveryKey";
 import { passphraseParams } from "$lib/utils/recoveryPassphrase";
 import {
@@ -468,6 +474,22 @@ export async function initCrypto(
             );
         }
         bootMark("crypto-lock");
+        // Restore the store from the native vault if Chromium deleted it, before
+        // the engine opens (and so creates an empty one). Never throws.
+        const mirrorNames = cryptoDbNames(getCryptoDbName(userId, deviceId));
+        try {
+            installIdbMirrorHook();
+            const restored = await restoreMissingDatabases(mirrorNames);
+            if (restored.length > 0) {
+                console.warn(
+                    "[crypto] restored the encryption store from the device vault",
+                    restored,
+                );
+                showToast(t("crypto.restoredFromVault"), { tone: "accent" });
+            }
+        } catch (e) {
+            console.warn("[crypto] vault restore failed", e);
+        }
         await trackEngineWork();
         bootMark("crypto-wasm");
         const emitter = client as unknown as {
@@ -496,6 +518,7 @@ export async function initCrypto(
             }
         }
         bootMark("crypto-ready");
+        startMirroring(mirrorNames);
         engineClient = client;
         engineHandlers = RUST_CRYPTO_CLIENT_EVENTS.flatMap((e) =>
             handlersOf(e)
@@ -1002,6 +1025,8 @@ async function deleteCryptoDbs(
     factory: IDBFactory,
     prefix: string,
 ): Promise<boolean> {
+    // Drop the vault mirror first: a deliberate wipe must never be restored.
+    await dropMirror(cryptoDbNames(prefix));
     const outcomes = await Promise.all(
         cryptoDbNames(prefix).map((name) =>
             deleteDatabaseWithOutcome(factory, name, DELETE_DB_TIMEOUT_MS),

@@ -38,6 +38,14 @@ import {
     readRegistryBackup,
     writeRegistryBackup,
 } from "./utils/registryBackup";
+import { cryptoDbNames } from "./utils/pendingCryptoWipe";
+import {
+    flushMirror,
+    installIdbMirrorHook,
+    restoreMissingDatabases,
+    startMirroring,
+} from "./idbMirror";
+import { kvGet, kvSet, vaultAvailable } from "./nativeVault";
 // AbortSignal.timeout, below, is newer than some Android WebViews.
 import "./polyfills";
 
@@ -118,13 +126,39 @@ export async function decryptHeadless(
     }
 }
 
+/** Bound on the vault flush, so a slow vault never delays the notification. */
+const VAULT_FLUSH_TIMEOUT_MS = 3000;
+
+/** Flush pending store writes to the native vault, giving up after a bound. */
+async function flushVaultBounded(): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        await Promise.race([
+            flushMirror(),
+            new Promise<void>((resolve) => {
+                timer = setTimeout(resolve, VAULT_FLUSH_TIMEOUT_MS);
+            }),
+        ]);
+    } finally {
+        if (timer !== undefined) clearTimeout(timer);
+    }
+}
+
 async function decryptWithStore(
     params: HeadlessDecryptParams,
 ): Promise<HeadlessDecryptResult | null> {
-    const store = await StoreHandle.open(
-        getCryptoDbName(params.userId, params.deviceId),
-        undefined,
-    );
+    const prefix = getCryptoDbName(params.userId, params.deviceId);
+    const mirrorNames = cryptoDbNames(prefix);
+    // Restore BEFORE opening: opening a missing store creates an empty one,
+    // which the app could then never recover from. Never throws.
+    installIdbMirrorHook();
+    try {
+        await restoreMissingDatabases(mirrorNames);
+    } catch (e) {
+        trace("vault restore", e);
+    }
+    const store = await StoreHandle.open(prefix, undefined);
+    startMirroring(mirrorNames, { verify: false });
     let machine: OlmMachine | null = null;
     try {
         machine = await OlmMachine.initFromStore(
@@ -158,6 +192,9 @@ async function decryptWithStore(
         } catch {
             /* already freed */
         }
+        // Every exit after the open, errors included, writes what changed
+        // before the page reports its result.
+        await flushVaultBounded();
     }
 }
 
@@ -272,10 +309,22 @@ export async function refreshHeadless(
                 // process died before Chromium committed it; the IndexedDB
                 // copy then holds the live refresh token (mergeNewerTokens).
                 const storedRaw = localStorage.getItem(REGISTRY_STORAGE_KEY);
-                const merged = mergeNewerTokens(
-                    parseRegistry(storedRaw),
+                // The native vault copy is a third source for the same pair.
+                let vaultRaw: string | null = null;
+                if (vaultAvailable()) {
+                    try {
+                        vaultRaw = await kvGet("registry");
+                    } catch (e) {
+                        trace("refresh: vault read", e);
+                    }
+                }
+                let base = parseRegistry(storedRaw);
+                const fromBackup = mergeNewerTokens(
+                    base,
                     await readRegistryBackup(),
                 );
+                if (fromBackup) base = fromBackup;
+                const merged = mergeNewerTokens(base, vaultRaw) ?? fromBackup;
                 const registryRaw = merged ? JSON.stringify(merged) : storedRaw;
                 if (merged) {
                     trace("refresh: took newer tokens from the backup");
@@ -312,6 +361,13 @@ export async function refreshHeadless(
                         trace("refresh: registry write", e);
                     }
                     await writeRegistryBackup(outcome.registryRaw);
+                    if (vaultAvailable()) {
+                        try {
+                            await kvSet("registry", outcome.registryRaw);
+                        } catch (e) {
+                            trace("refresh: vault write", e);
+                        }
+                    }
                     trace("refresh: refreshed");
                 } else {
                     trace("refresh: stored token is newer, used as is");

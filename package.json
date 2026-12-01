@@ -124,6 +124,7 @@
         "electron": "^44.5.1",
         "electron-builder": "^26.8.1",
         "emojibase-data": "^17.0.0",
+        "fake-indexeddb": "^6.2.8",
         "highlight.js": "^11.11.1",
         "jpeg-js": "^0.4.4",
         "jsdom": "^29.1.1",

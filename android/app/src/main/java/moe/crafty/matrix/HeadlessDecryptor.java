@@ -237,6 +237,15 @@ final class HeadlessDecryptor {
                 done.countDown();
             }
         }, "PushDecryptHost");
+        // The hidden push page mirrors crypto-store changes and the account list
+        // into the native vault (window.ZamVault.call), so they survive a WebView
+        // storage recovery. Synchronous: the page waits for the result.
+        w.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public String call(String method, String argsJson) {
+                return NativeVaultStore.call(app, method, argsJson);
+            }
+        }, "ZamVault");
         // The page's console carries its progress (stage names only, see
         // trace() in pushDecryptHeadless.ts): the one window into a failure.
         w.setWebChromeClient(new WebChromeClient() {

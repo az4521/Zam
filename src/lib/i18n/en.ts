@@ -3723,6 +3723,8 @@ export const en = {
         "Couldn't check this session's encryption keys with the server. Check your connection and reload.",
     "crypto.encryptionDataLost":
         "This session's encryption data was lost (cleared browser data or a reinstall), so it was signed out to keep others from encrypting to keys it no longer has. Sign in again.",
+    "crypto.restoredFromVault":
+        "Your encryption data was lost from storage and has been restored from this device's backup.",
     "crypto.accountApprovalCancelled":
         "Approval on your account page was cancelled.",
     "crypto.accountPasswordRequired":

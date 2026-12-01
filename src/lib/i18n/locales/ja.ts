@@ -3393,6 +3393,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "このセッションの暗号鍵をサーバーと照合できませんでした。接続を確認して再読み込みしてください。",
     "crypto.encryptionDataLost":
         "このセッションの暗号化データが失われた(ブラウザデータの消去または再インストール)ため、もう持っていない鍵への暗号化を防ぐためにサインアウトしました。もう一度サインインしてください。",
+    "crypto.restoredFromVault":
+        "暗号化データがストレージから失われたため、この端末のバックアップから復元されました。",
     "crypto.accountApprovalCancelled":
         "アカウントページでの承認がキャンセルされました。",
     "crypto.accountPasswordRequired":
