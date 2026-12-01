@@ -5,6 +5,7 @@ import {
     isLowOnSpace,
     isStorageFullError,
     LOW_SPACE_BYTES,
+    optionalWritesTight,
 } from "./storageFull";
 
 describe("isStorageFullError", () => {
@@ -84,5 +85,28 @@ describe("cryptoFailureKind", () => {
             ),
         ).toBe("locked");
         expect(cryptoFailureKind(new Error("no WASM"))).toBe("other");
+    });
+});
+
+describe("optionalWritesTight", () => {
+    const GB = 1024 * 1024 * 1024;
+    it("stops past the cap or half the quota", () => {
+        expect(
+            optionalWritesTight({ usage: 2 * GB, quota: 100 * GB }, GB),
+        ).toBe(true);
+        expect(
+            optionalWritesTight({ usage: 0.6 * GB, quota: GB * 1.1 }, 10 * GB),
+        ).toBe(true);
+    });
+    it("stops when free space is below the floor", () => {
+        expect(
+            optionalWritesTight({ usage: 0.1 * GB, quota: 0.9 * GB }, GB),
+        ).toBe(true);
+    });
+    it("goes on with room to spare or no estimate", () => {
+        expect(
+            optionalWritesTight({ usage: 0.1 * GB, quota: 20 * GB }, GB),
+        ).toBe(false);
+        expect(optionalWritesTight({}, GB)).toBe(false);
     });
 });

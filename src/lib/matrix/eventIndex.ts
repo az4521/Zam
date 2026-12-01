@@ -25,6 +25,7 @@ import {
 } from "matrix-js-sdk";
 import { matrixClient } from "./runtime";
 import { reportStorageError } from "$lib/stores/storageHealth.svelte";
+import { optionalWritesTight } from "$lib/utils/storageFull";
 import { isRoomEncrypted, deleteDatabaseWithOutcome } from "./crypto";
 import {
     contextEventStamps,
@@ -147,7 +148,7 @@ const FULL_BUILD_STEP_DELAY_MS = 150;
 const FULL_BUILD_STALL_MS = 5_000;
 /** Full build gives up after this many failed steps in a row. */
 const FULL_BUILD_MAX_ERRORS = 3;
-/** Stop crawling past this much origin storage, or half the quota. */
+/** Stop crawling past this much origin storage (see optionalWritesTight). */
 const STORAGE_CAP_BYTES = 1024 * 1024 * 1024;
 
 /** A format 2 block row (utils/indexBlock.ts). */
@@ -1598,11 +1599,8 @@ function wait(ms: number): Promise<void> {
 async function storageTight(): Promise<boolean> {
     try {
         const est = await navigator.storage?.estimate?.();
-        if (!est?.usage) return false;
-        return (
-            est.usage > STORAGE_CAP_BYTES ||
-            (!!est.quota && est.usage > est.quota / 2)
-        );
+        if (!est) return false;
+        return optionalWritesTight(est, STORAGE_CAP_BYTES);
     } catch {
         return false;
     }

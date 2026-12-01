@@ -94,6 +94,32 @@ export function isLowOnSpace(estimate: StorageEstimateLike): boolean {
     return free !== null && free < LOW_SPACE_BYTES;
 }
 
+/**
+ * Optional background writers (the search crawler) stop while less than this
+ * is free: a nearly full phone needs its last space for the session and
+ * encryption stores, whose failed writes can cost the user their sign-in.
+ */
+export const OPTIONAL_WRITE_MIN_FREE_BYTES = 1024 * 1024 * 1024;
+
+/**
+ * Whether an optional background writer should stop: it has used `capBytes`
+ * of origin storage, more than half the quota, or free space is below
+ * OPTIONAL_WRITE_MIN_FREE_BYTES.
+ */
+export function optionalWritesTight(
+    estimate: StorageEstimateLike,
+    capBytes: number,
+): boolean {
+    const usage = typeof estimate.usage === "number" ? estimate.usage : 0;
+    if (usage > capBytes) return true;
+    const free = freeQuotaBytes(estimate);
+    if (free === null) return false;
+    return (
+        usage > (estimate.quota as number) / 2 ||
+        free < OPTIONAL_WRITE_MIN_FREE_BYTES
+    );
+}
+
 /** Why crypto init failed, as the banner explains it. */
 export type CryptoFailureKind = "storage" | "locked" | "other";
 

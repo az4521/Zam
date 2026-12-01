@@ -90,6 +90,8 @@ public class HistoryPrefetchWorker extends Worker {
         Constraints constraints = new Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .setRequiresBatteryNotLow(true)
+            // Never fill a nearly full phone: the app's own stores need it.
+            .setRequiresStorageNotLow(true)
             .build();
         OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(HistoryPrefetchWorker.class)
             .setConstraints(constraints)
