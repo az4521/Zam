@@ -75,6 +75,10 @@
         Lock,
         Reply,
         Pencil,
+        Smile,
+        MessageSquareText,
+        Ellipsis,
+        Trash2,
         ChevronRight,
         MessagesSquare,
     } from "lucide-svelte";
@@ -4363,15 +4367,7 @@
                     title={t("messageItem.editMessage")}
                     aria-label={t("messageItem.editMessage")}
                 >
-                    <svg
-                        class="w-4 h-4"
-                        fill="currentColor"
-                        viewBox="0 0 24 24"
-                    >
-                        <path
-                            d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"
-                        />
-                    </svg>
+                    <Pencil size={16} />
                 </button>
             {/if}
             {#each hoverQuickReactions as item, i (i)}
@@ -4410,16 +4406,7 @@
                         aria-label={t("messageItem.addReaction")}
                         aria-expanded={showEmojiPicker}
                     >
-                        <svg
-                            class="w-4 h-4"
-                            fill="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                fill-rule="evenodd"
-                                d="M12 2a10 10 0 1 0 0 20A10 10 0 0 0 12 2zM8.5 8a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM15.5 8a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM6.89 13.5h10.22c-.8 2.04-2.78 3.5-5.11 3.5s-4.31-1.46-5.11-3.5z"
-                            />
-                        </svg>
+                        <Smile size={16} />
                     </button>
                     {#if showEmojiPicker && !interfaceState.isTouchscreen}
                         <div
@@ -4460,11 +4447,7 @@
                 title={t("messageItem.reply")}
                 aria-label={t("messageItem.reply")}
             >
-                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                    <path
-                        d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"
-                    />
-                </svg>
+                <Reply size={16} />
             </button>
             {#if interfaceState.isTouchscreen && canEditMessage}
                 <!-- Mobile: on your own editable message Edit takes the
@@ -4477,15 +4460,7 @@
                     title={t("messageItem.editMessage")}
                     aria-label={t("messageItem.editMessage")}
                 >
-                    <svg
-                        class="w-4 h-4"
-                        fill="currentColor"
-                        viewBox="0 0 24 24"
-                    >
-                        <path
-                            d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"
-                        />
-                    </svg>
+                    <Pencil size={16} />
                 </button>
             {:else if onOpenThread && (isThreadReply || !isRelatedEvent)}
                 <button
@@ -4499,15 +4474,7 @@
                         ? t("messageItem.openThread")
                         : t("messageItem.replyInThread")}
                 >
-                    <svg
-                        class="w-4 h-4"
-                        fill="currentColor"
-                        viewBox="0 0 24 24"
-                    >
-                        <path
-                            d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM8 14H6v-2h2v2zm0-3H6V9h2v2zm0-3H6V6h2v2zm7 6h-5v-2h5v2zm3-3h-8V9h8v2zm0-3h-8V6h8v2z"
-                        />
-                    </svg>
+                    <MessageSquareText size={16} />
                 </button>
             {/if}
             {#if interfaceState.isTouchscreen && (eventType === "m.room.message" || eventType === "m.sticker") && !isFailed}
@@ -4536,15 +4503,7 @@
                     aria-label={t("messageItem.moreActions")}
                     aria-haspopup="menu"
                 >
-                    <svg
-                        class="w-4 h-4"
-                        fill="currentColor"
-                        viewBox="0 0 24 24"
-                    >
-                        <path
-                            d="M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"
-                        />
-                    </svg>
+                    <Ellipsis size={16} />
                 </button>
             {/if}
             <!-- Delete is last for your own messages and for a moderator's
@@ -4590,15 +4549,7 @@
                         title={t("messageItem.deleteMessage")}
                         aria-label={t("messageItem.deleteMessage")}
                     >
-                        <svg
-                            class="w-4 h-4"
-                            fill="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"
-                            />
-                        </svg>
+                        <Trash2 size={16} />
                     </button>
                 {/if}
             {/if}

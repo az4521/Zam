@@ -7,11 +7,14 @@
     import Portal from "$lib/components/ui/Portal.svelte";
     import { focusTrap } from "$lib/actions/focusTrap";
     import { dismissOnOutsidePointer } from "$lib/actions/dismissOnOutsidePointer";
+    import type {
+        MessageActionKey,
+        MessageActionRow,
+    } from "$lib/utils/messageActionsMenu";
     import {
         MESSAGE_ACTION_ICONS,
-        type MessageActionKey,
-        type MessageActionRow,
-    } from "$lib/utils/messageActionsMenu";
+        type ActionIcon,
+    } from "./messageActionIcons";
     import type { PluginMessageActionView } from "$lib/utils/pluginMessageActions";
 
     interface Props {
@@ -73,7 +76,7 @@
 
 {#snippet item(
     label: string,
-    icon: string | undefined,
+    icon: ActionIcon | string | undefined,
     danger: boolean,
     onclick: () => void,
 )}
@@ -84,7 +87,16 @@
             ? 'text-zam-danger'
             : 'text-zam-textSecondary hover:text-zam-textPrimary'}"
     >
-        {#if icon}
+        {#if icon && typeof icon !== "string"}
+            {@const Icon = icon}
+            <Icon
+                size={16}
+                class="flex-shrink-0 {danger
+                    ? 'text-zam-danger'
+                    : 'text-zam-textMuted'}"
+            />
+        {:else if icon}
+            <!-- A plugin's icon: an SVG path in a 24x24 box. -->
             <svg
                 class="w-4 h-4 flex-shrink-0 {danger
                     ? 'text-zam-danger'

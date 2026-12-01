@@ -4,11 +4,11 @@
     import Portal from "$lib/components/ui/Portal.svelte";
     import BottomSheet from "$lib/components/ui/BottomSheet.svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
-    import {
-        MESSAGE_ACTION_ICONS,
-        type MessageActionKey,
-        type MessageActionRow,
+    import type {
+        MessageActionKey,
+        MessageActionRow,
     } from "$lib/utils/messageActionsMenu";
+    import { MESSAGE_ACTION_ICONS } from "./messageActionIcons";
     import type { PluginMessageActionView } from "$lib/utils/pluginMessageActions";
     import type { RecentEmoji } from "$lib/utils/recentEmoji";
     import QuickReactionGlyph from "./QuickReactionGlyph.svelte";
@@ -234,6 +234,7 @@
                 class="pb-1"
             >
                 {#each listRows as row (row.key)}
+                    {@const Icon = ICONS[row.key]}
                     <button
                         role="menuitem"
                         onclick={() => pick(row)}
@@ -241,13 +242,12 @@
                             ? 'text-zam-danger'
                             : 'text-zam-textPrimary'}"
                     >
-                        <svg
-                            class="w-5 h-5 flex-shrink-0 {row.danger
+                        <Icon
+                            size={20}
+                            class="flex-shrink-0 {row.danger
                                 ? 'text-zam-danger'
                                 : 'text-zam-textMuted'}"
-                            fill="currentColor"
-                            viewBox="0 0 24 24"><path d={ICONS[row.key]} /></svg
-                        >
+                        />
                         <span class="flex-1 truncate">{row.label}</span>
                     </button>
                 {/each}
