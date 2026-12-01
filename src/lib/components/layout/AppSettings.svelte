@@ -43,6 +43,7 @@
         SETTINGS_SEARCH_INDEX,
         type SettingsSearchEntry,
     } from "$lib/utils/settingsSearch";
+    import { findSettingRow } from "$lib/utils/settingRow";
     import { isDesktopTray } from "$lib/desktopTray";
     import RichPresenceSettings from "$lib/components/settings/RichPresenceSettings.svelte";
     import { Capacitor } from "@capacitor/core";
@@ -138,10 +139,12 @@
         // Let the panel for the new tab render before we look for the anchor.
         await tick();
         if (!entry.anchor) return;
-        const el = dialogEl?.querySelector<HTMLElement>(
+        const anchorEl = dialogEl?.querySelector<HTMLElement>(
             `[data-setting-anchor="${entry.anchor}"]`,
         );
-        if (!el) return; // control not rendered (conditional / different layout) — landing on the tab is enough
+        if (!anchorEl) return; // control not rendered (conditional / different layout) — landing on the tab is enough
+        // Anchors mark sections shared by many settings; flash only the row.
+        const el = findSettingRow(anchorEl, entry.label);
         el.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
         // Re-trigger the one-shot highlight even if it ran before: remove, force a
         // reflow, re-add. `.message-highlight` is animation-fill-mode:forwards and
