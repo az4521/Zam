@@ -5,6 +5,7 @@
     import { mxcToHttp } from "$lib/matrix/client";
     import { renderEmoji, isEmojiOnly } from "$lib/utils/twemoji";
     import type { RecentEmoji } from "$lib/utils/recentEmoji";
+    import { EMOJI_THUMB_SIZE } from "$lib/utils/pickerThumbCache";
 
     interface Props {
         item: RecentEmoji;
@@ -15,7 +16,8 @@
 
     const imgSrc = $derived(
         item.kind === "custom"
-            ? mxcToHttp(item.url, size * 2, size * 2, "scale")
+            ? // Small sizes (<= 96) come back as a square crop; see EMOJI_THUMB_SIZE.
+              mxcToHttp(item.url, EMOJI_THUMB_SIZE, EMOJI_THUMB_SIZE, "scale")
             : null,
     );
 </script>
