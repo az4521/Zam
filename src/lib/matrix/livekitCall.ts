@@ -603,7 +603,8 @@ function ensureAudioGraph(call: ActiveVoiceCall): CallAudioGraph | null {
 }
 
 /** In speaking mode the graph listens to every remote voice to know when
- *  someone talks, but only while some share sound carries the cut. */
+ *  someone talks, but only while some share sound or soundboard clip carries
+ *  the cut. */
 function syncVoiceTaps(call: ActiveVoiceCall): void {
     const graph = call.audioGraph || null;
     if (!graph) return;
@@ -2161,6 +2162,9 @@ async function playSoundboardClip(
         } else {
             started = streamNewSound(graph, userId, mxcUrl, gain);
         }
+        // Speaking mode's cut follows the voices; the clip's own chain counts
+        // as a cut, so the voices must be watched while it plays.
+        if (started) syncVoiceTaps(call);
     } catch (err) {
         console.warn("[voice] couldn't play soundboard clip", err);
     } finally {

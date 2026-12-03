@@ -13,6 +13,8 @@
  * Screen-share sound can also get a "vocal cut" (utils/shareVocalCut): a dip
  * in the speech band between normalization and user gain, always or only
  * while a remote voice is talking (measured here, on the voice elements).
+ * Soundboard clips (playBuffer, playElement) get the same cut, each on its own
+ * filter chain, so a change of the setting reaches clips already playing.
  */
 import {
     rmsDb,
@@ -88,7 +90,8 @@ export interface CallAudioGraph {
     setNormalize(on: boolean): void;
     /** How the vocal cut on screen-share sound behaves. */
     setVocalCutMode(mode: VocalCutMode): void;
-    /** Whether any routed element carries the vocal-cut filters. */
+    /** Whether any routed element or playing soundboard clip carries the
+     *  vocal-cut filters. */
     readonly hasVocalCut: boolean;
     /** Listen to a remote voice element for speech (speaking mode). Its
      *  playback is untouched. False when it cannot. */
@@ -106,6 +109,51 @@ export interface CallAudioGraph {
 type AudioContextWithSink = AudioContext & {
     setSinkId?: (id: string) => Promise<void>;
 };
+
+/** The vocal-cut filters, in series, at `depth`. Shared by share sound and
+ *  soundboard clips so both are cut with identical parameters. */
+function makeVocalCutChain(
+    ctx: BaseAudioContext,
+    depth: number,
+): BiquadFilterNode[] {
+    return VOCAL_CUT_BANDS.map((band) => {
+        const f = ctx.createBiquadFilter();
+        f.type = "peaking";
+        f.frequency.value = band.frequency;
+        f.Q.value = band.q;
+        f.gain.value = bandGainDb(band, depth);
+        return f;
+    });
+}
+
+/** Wire `from` through `chain` into `to`; an empty chain links them directly. */
+function connectThrough(
+    from: AudioNode,
+    chain: readonly AudioNode[],
+    to: AudioNode,
+): void {
+    let prev = from;
+    for (const node of chain) {
+        prev.connect(node);
+        prev = node;
+    }
+    prev.connect(to);
+}
+
+/** Ramp every band of a chain to `depth`. */
+function setChainDepth(
+    chain: readonly BiquadFilterNode[],
+    depth: number,
+    at: number,
+    timeConstant: number,
+): void {
+    for (let i = 0; i < chain.length; i++)
+        chain[i].gain.setTargetAtTime(
+            bandGainDb(VOCAL_CUT_BANDS[i], depth),
+            at,
+            timeConstant,
+        );
+}
 
 export function createCallAudioGraph(opts: {
     sinkId: string | null;
@@ -176,16 +224,13 @@ export function createCallAudioGraph(opts: {
         const tc = vocalCutTimeConstant(cutDepth, depth);
         cutDepth = depth;
         const now = ctx.currentTime;
-        for (const r of routed.values()) {
-            if (!r.cut) continue;
-            for (let i = 0; i < r.cut.length; i++)
-                r.cut[i].gain.setTargetAtTime(
-                    bandGainDb(VOCAL_CUT_BANDS[i], depth),
-                    now,
-                    tc,
-                );
-        }
+        for (const r of routed.values())
+            if (r.cut) setChainDepth(r.cut, depth, now, tc);
+        for (const chain of soundCuts) setChainDepth(chain, depth, now, tc);
     };
+    /** Vocal-cut chains of the soundboard clips playing now. */
+    const soundCuts = new Set<BiquadFilterNode[]>();
+    const hasCuts = () => cutCount > 0 || soundCuts.size > 0;
     const speechTick = () => {
         let loudest = -Infinity;
         for (const tap of taps.values()) {
@@ -198,7 +243,7 @@ export function createCallAudioGraph(opts: {
         );
     };
     const syncSpeechTimer = () => {
-        const want = cutMode === "speaking" && cutCount > 0 && !closed;
+        const want = cutMode === "speaking" && hasCuts() && !closed;
         if (want && speechTimer === null)
             speechTimer = setInterval(speechTick, VOCAL_CUT_TICK_MS);
         else if (!want && speechTimer !== null) {
@@ -241,6 +286,20 @@ export function createCallAudioGraph(opts: {
         }
     };
 
+    /** A soundboard clip starts: its own cut chain, at the current depth, so
+     *  a mid-clip change of the setting reaches it. */
+    const addSoundCut = (): BiquadFilterNode[] => {
+        const chain = makeVocalCutChain(ctx, cutDepth);
+        soundCuts.add(chain);
+        syncSpeechTimer();
+        return chain;
+    };
+    const dropSoundCut = (chain: BiquadFilterNode[]) => {
+        if (!soundCuts.delete(chain)) return;
+        for (const f of chain) f.disconnect();
+        syncSpeechTimer();
+    };
+
     const start = async () => {
         try {
             if (contextNeedsResume(ctx.state)) await ctx.resume();
@@ -267,25 +326,10 @@ export function createCallAudioGraph(opts: {
                 const gain = ctx.createGain();
                 source.connect(analyser);
                 source.connect(norm);
-                let cut: BiquadFilterNode[] | null = null;
-                if (opts?.vocalCut) {
-                    cut = VOCAL_CUT_BANDS.map((band) => {
-                        const f = ctx.createBiquadFilter();
-                        f.type = "peaking";
-                        f.frequency.value = band.frequency;
-                        f.Q.value = band.q;
-                        f.gain.value = bandGainDb(band, cutDepth);
-                        return f;
-                    });
-                    let prev: AudioNode = norm;
-                    for (const f of cut) {
-                        prev.connect(f);
-                        prev = f;
-                    }
-                    prev.connect(gain);
-                } else {
-                    norm.connect(gain);
-                }
+                const cut = opts?.vocalCut
+                    ? makeVocalCutChain(ctx, cutDepth)
+                    : null;
+                connectThrough(norm, cut ?? [], gain);
                 gain.connect(limiter);
                 const seed = key ? rememberedLevel(key) : null;
                 const state = createNormalizer(seed ?? undefined);
@@ -345,11 +389,13 @@ export function createCallAudioGraph(opts: {
                 const g = ctx.createGain();
                 g.gain.value = gain;
                 src.buffer = buffer;
-                src.connect(g);
+                const chain = addSoundCut();
+                connectThrough(src, chain, g);
                 g.connect(limiter);
                 src.onended = () => {
                     src.disconnect();
                     g.disconnect();
+                    dropSoundCut(chain);
                     onEnd?.();
                 };
                 void start();
@@ -371,12 +417,14 @@ export function createCallAudioGraph(opts: {
                 const src = ctx.createMediaElementSource(el);
                 const g = ctx.createGain();
                 g.gain.value = gain;
-                src.connect(g);
+                const chain = addSoundCut();
+                connectThrough(src, chain, g);
                 g.connect(limiter);
                 void start();
                 return () => {
                     src.disconnect();
                     g.disconnect();
+                    dropSoundCut(chain);
                 };
             } catch {
                 return null;
@@ -399,7 +447,7 @@ export function createCallAudioGraph(opts: {
             syncSpeechTimer();
         },
         get hasVocalCut() {
-            return cutCount > 0;
+            return hasCuts();
         },
         watchVoice(el) {
             if (closed) return false;
