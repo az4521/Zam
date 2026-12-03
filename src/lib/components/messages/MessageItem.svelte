@@ -22,7 +22,8 @@
     import MessageVideo from "$lib/components/messages/MessageVideo.svelte";
     import GalleryBody from "$lib/components/messages/GalleryBody.svelte";
     import { galleryItems, isGalleryMsgtype } from "$lib/utils/gallery";
-    import MediaProgress from "$lib/components/ui/MediaProgress.svelte";
+    import LoadingRim from "$lib/components/ui/LoadingRim.svelte";
+    import { rimFraction } from "$lib/utils/mediaRim";
     import { authedVideoSrc } from "$lib/actions/authedVideoSrc";
     import { rememberVolume } from "$lib/actions/rememberVolume";
     import { STREAM_ENCRYPTED_MIN_BYTES } from "$lib/utils/streamThresholds";
@@ -1888,6 +1889,7 @@
     let imageDecrypting = $state(false);
     let imageDecryptFailed = $state(false);
     let imageProgress = $state<DownloadProgress | null>(null);
+    const imageFraction = $derived(rimFraction(imageProgress));
     // A large encrypted image paints onto the tile's canvas (and the
     // lightbox's, if it is opened) while it downloads (see
     // progressiveImage.ts); it is replaced by the real <img> once verified.
@@ -3584,14 +3586,19 @@
                      reserved size and the canvas paints over it. -->
                                 <!-- With a known box (imageBox) the placeholder takes the
                      final image's exact outer size, so the swap does not
-                     move the timeline. Without one it is the small pill. -->
+                     move the timeline. Without one it is a small neutral
+                     box. The thumbnail is never covered: download and
+                     decrypt progress is a rim round the box's border. -->
                                 <div
-                                    class="relative inline-block mt-1 max-w-full {imageBox
-                                        ? 'overflow-hidden rounded-lg bg-zam-backgroundSecondary'
-                                        : ''}"
+                                    class="relative inline-block mt-1 max-w-full rounded-lg overflow-hidden bg-zam-backgroundSecondary {imageBox
+                                        ? ''
+                                        : senderThumbUrl
+                                          ? ''
+                                          : 'min-w-48 min-h-24'}"
                                     style={imageBox
                                         ? `width: ${imageBox.width}px; aspect-ratio: ${imageBox.width} / ${imageBox.height};`
                                         : undefined}
+                                    aria-busy="true"
                                 >
                                     {#if imageBox && cachedPreview}
                                         <img
@@ -3633,27 +3640,13 @@
                                               : "block max-w-lg max-h-96 w-auto h-auto rounded-lg"}
                                         class:hidden={!imagePreviewing}
                                     ></canvas>
-                                    {#if imageBox || imagePreviewing || senderThumbUrl}
-                                        <div
-                                            class={imageBox
-                                                ? "absolute inset-0 flex items-center justify-center p-2 pointer-events-none"
-                                                : "absolute inset-x-2 bottom-2 pointer-events-none"}
-                                        >
-                                            <MediaProgress
-                                                label={t(
-                                                    "messageItem.decryptingImage",
-                                                )}
-                                                progress={imageProgress}
-                                            />
-                                        </div>
-                                    {/if}
+                                    <span class="sr-only"
+                                        >{t(
+                                            "messageItem.decryptingImage",
+                                        )}</span
+                                    >
+                                    <LoadingRim progress={imageFraction} />
                                 </div>
-                                {#if !imageBox && !imagePreviewing && !senderThumbUrl}
-                                    <MediaProgress
-                                        label={t("messageItem.decryptingImage")}
-                                        progress={imageProgress}
-                                    />
-                                {/if}
                             {:else if file && imageDecryptFailed}
                                 <div
                                     class="flex items-center gap-2 p-3 bg-zam-backgroundSecondary rounded-lg mt-1 max-w-sm"

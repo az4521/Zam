@@ -53,7 +53,7 @@
     import { rememberVolume } from "$lib/actions/rememberVolume";
     import { unloadOffscreen } from "$lib/actions/unloadOffscreen";
     import { parkOffscreen } from "$lib/actions/parkOffscreen";
-    import { parkYoutubeOffscreen } from "$lib/actions/parkYoutubeOffscreen";
+    import YouTubeEmbedCard from "./YouTubeEmbedCard.svelte";
     import {
         cancelOffscreenImage,
         onceNear,
@@ -86,7 +86,14 @@
     import { pluginRegistry } from "$lib/stores/plugins.svelte";
     import type { BundledPreview } from "$lib/utils/bundledPreview";
     import { isGifHostLink } from "$lib/utils/gifEmbed";
-    import { fetchDecryptedAttachment, mxcToHttp } from "$lib/matrix/media";
+    import {
+        fetchAttachmentBlob,
+        fetchDecryptedAttachment,
+        mxcToHttp,
+    } from "$lib/matrix/media";
+    import LoadingRim from "$lib/components/ui/LoadingRim.svelte";
+    import { rimFraction } from "$lib/utils/mediaRim";
+    import type { DownloadProgress } from "$lib/utils/downloadProgress";
     import {
         decryptedBlobs,
         type HeldBlob,
@@ -173,11 +180,14 @@
     let rowAnchor = $state<HTMLElement | null>(null);
     let rowReached = false;
     let whenRowReached: (() => void) | null = null;
+    // Reactive twin of rowReached, for the image fetch effect below.
+    let rowNear = $state(false);
     $effect(() => {
         const el = rowAnchor;
         if (!el || rowReached) return;
         return onceNear(el, () => {
             rowReached = true;
+            rowNear = true;
             const go = whenRowReached;
             whenRowReached = null;
             go?.();
@@ -206,7 +216,7 @@
     // then paused and scrolled well away it goes back to the thumbnail
     // (actions/parkYoutubeOffscreen) and resumes from where it was.
     let youtubePlaying = $state(false);
-    let youtubeResumeAt = 0;
+    let youtubeResumeAt = $state(0);
     function youtubePlayerUrl(embedUrl: string): string {
         const u = new URL(embedUrl);
         u.searchParams.set("autoplay", "1");
@@ -530,10 +540,69 @@
     const imageLoaded = $derived(
         previewImageSrc !== null && loadedSrc === previewImageSrc,
     );
-    // Drives the rim: indeterminate while the full image is in flight.
-    const imageLoading = $derived(
-        !!previewImageSrc && !imageError && !imageLoaded,
+    // Authed mxc previews are fetched by the app, not by <img>, so their bytes
+    // can be counted for the rim. The fetch sends the same Bearer token as the
+    // other media fetches (fetchAttachmentBlob), and starts only once the row
+    // has been near the viewport, as the lazy <img> did. Other hosts' images
+    // cannot be counted from the page, so they load as before with no rim.
+    const imageFetched = $derived(
+        !!preview?.imageUrl && isAuthedMediaUrl(preview.imageUrl),
     );
+    let imageBlob = $state<{ src: string; url: string } | null>(null);
+    let imageBlobFailedSrc = $state<string | null>(null);
+    let imageFetchProgress = $state<DownloadProgress | null>(null);
+    // Object URL held for the displayed image: the fetched blob once it is in,
+    // the plain src when the fetch is not used, null while it is pending.
+    const displayedImageSrc = $derived.by(() => {
+        if (!previewImageSrc) return null;
+        if (!imageFetched || imageBlobFailedSrc === previewImageSrc)
+            return previewImageSrc;
+        return imageBlob?.src === previewImageSrc ? imageBlob.url : null;
+    });
+    const imageFetching = $derived(
+        imageFetched &&
+            !!previewImageSrc &&
+            rowNear &&
+            !imageError &&
+            imageBlob?.src !== previewImageSrc &&
+            imageBlobFailedSrc !== previewImageSrc,
+    );
+    // Determinate from the byte counter; null (travelling arc) without a
+    // Content-Length. Nothing before the row is near, so no spinner while the
+    // preview JSON is still pending either.
+    const imageRimFraction = $derived(rimFraction(imageFetchProgress));
+    $effect(() => {
+        const src = previewImageSrc;
+        if (!src || !imageFetched || !rowNear) return;
+        if (untrack(() => imageBlobFailedSrc === src)) return;
+        const ac = new AbortController();
+        let live = true;
+        let made: string | null = null;
+        imageFetchProgress = null;
+        fetchAttachmentBlob(src, {
+            signal: ac.signal,
+            onProgress: (p) => {
+                if (live) imageFetchProgress = p;
+            },
+        })
+            .then((url) => {
+                if (!live) {
+                    URL.revokeObjectURL(url);
+                    return;
+                }
+                made = url;
+                imageBlob = { src, url };
+            })
+            .catch(() => {
+                if (live) imageBlobFailedSrc = src;
+            });
+        return () => {
+            live = false;
+            ac.abort();
+            if (made) URL.revokeObjectURL(made);
+            made = null;
+        };
+    });
     const showLqip = $derived(
         !!lqipSrc &&
             lqipFailedSrc !== lqipSrc &&
@@ -647,83 +716,20 @@
 
 <span bind:this={rowAnchor} class="absolute" aria-hidden="true"></span>
 {#if directEmbed?.type === "youtube"}
-    <!-- Shorts are vertical, so they get a narrow 9:16 column. The title sits
-         under the player or thumbnail and stays put while it plays. -->
-    <div
-        class="mt-1 w-full {directEmbed.short
-            ? 'max-w-[min(100%,18rem)]'
-            : 'max-w-lg'}"
-    >
-        {#if youtubePlaying}
-            <iframe
-                src={youtubePlayerUrl(directEmbed.embedUrl)}
-                class="w-full {directEmbed.short
-                    ? 'max-w-[min(100%,18rem)] aspect-[9/16]'
-                    : 'max-w-lg aspect-video'} rounded-lg block"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowfullscreen
-                title={youtubeTitle?.title ?? t("linkPreview.youtubeVideo")}
-                use:parkYoutubeOffscreen={{
-                    pause: settingsState.pauseVideoOnScrollOff,
-                    onPark: (at) => {
-                        youtubeResumeAt = at;
-                        youtubePlaying = false;
-                    },
-                }}
-            ></iframe>
-        {:else}
-            <button
-                type="button"
-                aria-label={t("linkPreview.playVideo")}
-                title={youtubeTitle?.title ?? t("linkPreview.youtubeVideo")}
-                class="group/media relative w-full {directEmbed.short
-                    ? 'max-w-[min(100%,18rem)] aspect-[9/16]'
-                    : 'max-w-lg aspect-video'} rounded-lg overflow-hidden cursor-pointer bg-black block p-0 border-0"
-                onclick={() => (youtubePlaying = true)}
-            >
-                <img
-                    src={youtubeThumbnail(directEmbed.embedUrl)}
-                    use:cancelOffscreenImage={youtubeThumbnail(
-                        directEmbed.embedUrl,
-                    )}
-                    alt=""
-                    class="w-full h-full object-cover"
-                    loading="lazy"
-                    referrerpolicy="no-referrer"
-                />
-                <div
-                    class="absolute inset-0 flex items-center justify-center bg-black/30 group-hover/media:bg-black/40 transition-colors"
-                >
-                    <div
-                        class="w-14 h-14 rounded-full bg-black/60 flex items-center justify-center"
-                    >
-                        <svg
-                            class="w-7 h-7 text-white ms-1"
-                            fill="currentColor"
-                            viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg
-                        >
-                    </div>
-                </div>
-            </button>
-        {/if}
-        {#if youtubeTitle}
-            <div class="mt-1.5 min-w-0">
-                <a
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="block text-sm font-semibold text-zam-accent leading-snug line-clamp-2 no-underline hover:underline"
-                >
-                    {youtubeTitle.title}
-                </a>
-                {#if youtubeTitle.author}
-                    <p class="text-xs text-zam-textMuted mt-0.5 truncate">
-                        {youtubeTitle.author}
-                    </p>
-                {/if}
-            </div>
-        {/if}
-    </div>
+    <YouTubeEmbedCard
+        {url}
+        short={directEmbed.short}
+        meta={youtubeTitle}
+        playing={youtubePlaying}
+        playerSrc={youtubePlayerUrl(directEmbed.embedUrl)}
+        thumbnail={youtubeThumbnail(directEmbed.embedUrl)}
+        pause={settingsState.pauseVideoOnScrollOff}
+        onplay={() => (youtubePlaying = true)}
+        onpark={(at) => {
+            youtubeResumeAt = at;
+            youtubePlaying = false;
+        }}
+    />
 {:else if directEmbed?.type === "video"}
     <!-- svelte-ignore a11y_media_has_caption -->
     <video
@@ -800,7 +806,7 @@
 {:else if pending && !preview}
     {#if likelyMedia}
         <div
-            class="embed-rim skeleton-delay mt-1 w-full max-w-[min(100%,32rem)] aspect-video rounded-lg bg-zam-backgroundSecondary"
+            class="skeleton-delay mt-1 w-full max-w-[min(100%,32rem)] aspect-video rounded-lg bg-zam-backgroundSecondary"
             aria-hidden="true"
         ></div>
     {:else}
@@ -808,7 +814,7 @@
              the fixed image box. -->
         <div class="skeleton-delay mt-2" aria-hidden="true">
             <div
-                class="embed-rim flex max-w-lg rounded overflow-hidden border border-zam-divider bg-zam-backgroundSecondary"
+                class="flex max-w-lg rounded overflow-hidden border border-zam-divider bg-zam-backgroundSecondary"
             >
                 <div class="w-1 flex-shrink-0 bg-zam-divider"></div>
                 <div class="flex flex-1 min-w-0 flex-col p-3 gap-3">
@@ -885,8 +891,11 @@
         <!-- Direct image embed — same style as uploaded images -->
         <div
             class="relative inline-block group/media mt-1 rounded-lg"
-            class:embed-rim={imageLoading}
+            aria-busy={imageFetching}
         >
+            {#if imageFetching}
+                <LoadingRim progress={imageRimFraction} />
+            {/if}
             <a
                 href={preview.imageUrl}
                 target="_blank"
@@ -961,9 +970,12 @@
                 href={preview.canonicalUrl || url}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="flex max-w-lg rounded overflow-hidden border border-zam-divider bg-zam-backgroundSecondary hover:bg-zam-messageHover transition-colors no-underline"
-                class:embed-rim={imageLoading}
+                class="relative flex max-w-lg rounded overflow-hidden border border-zam-divider bg-zam-backgroundSecondary hover:bg-zam-messageHover transition-colors no-underline"
+                aria-busy={imageFetching}
             >
+                {#if imageFetching}
+                    <LoadingRim progress={imageRimFraction} />
+                {/if}
                 <!-- Left accent bar -->
                 <div class="w-1 flex-shrink-0 bg-zam-accent"></div>
 
@@ -1256,8 +1268,8 @@
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
         <img
-            src={previewImageSrc}
-            use:cancelOffscreenImage={previewImageSrc}
+            src={displayedImageSrc}
+            use:cancelOffscreenImage={displayedImageSrc}
             {alt}
             {width}
             {height}
@@ -1302,58 +1314,5 @@
     }
     .embed-full.embed-pending {
         opacity: 0;
-    }
-
-    /* Indeterminate rim while an image loads: a 2 px conic highlight that
-       travels round the box's border, masked to the ring so the layout is
-       untouched. The pseudo-element is absolute, so no size changes. Angle
-       animates through a registered property; without it the ring is static. */
-    @property --embed-rim-angle {
-        syntax: "<angle>";
-        inherits: false;
-        initial-value: 0deg;
-    }
-    .embed-rim {
-        position: relative;
-    }
-    .embed-rim::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        z-index: 1;
-        padding: 2px;
-        border-radius: inherit;
-        pointer-events: none;
-        background: conic-gradient(
-            from var(--embed-rim-angle),
-            transparent 0deg,
-            rgb(var(--zam-accent-rgb)) 80deg,
-            transparent 150deg
-        );
-        -webkit-mask:
-            linear-gradient(#000 0 0) content-box,
-            linear-gradient(#000 0 0);
-        -webkit-mask-composite: xor;
-        mask:
-            linear-gradient(#000 0 0) content-box exclude,
-            linear-gradient(#000 0 0);
-        mask-composite: exclude;
-        animation: embed-rim-spin 1.4s linear infinite;
-    }
-    @keyframes embed-rim-spin {
-        to {
-            --embed-rim-angle: 360deg;
-        }
-    }
-    /* Reduced motion (OS or in-app toggle): no sweep, a faint static ring. */
-    @media (prefers-reduced-motion: reduce) {
-        .embed-rim::before {
-            animation: none;
-            background: rgb(var(--zam-accent-rgb) / 0.35);
-        }
-    }
-    :global(:root[data-reduce-motion="true"]) .embed-rim::before {
-        animation: none;
-        background: rgb(var(--zam-accent-rgb) / 0.35);
     }
 </style>

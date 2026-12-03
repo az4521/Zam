@@ -28,7 +28,8 @@
         videoNeedsAuthedStream,
         STREAM_ENCRYPTED_MIN_BYTES,
     } from "$lib/matrix/videoStream";
-    import MediaProgress from "$lib/components/ui/MediaProgress.svelte";
+    import LoadingRim from "$lib/components/ui/LoadingRim.svelte";
+    import { rimFraction } from "$lib/utils/mediaRim";
     import type { DownloadProgress } from "$lib/utils/downloadProgress";
 
     interface Props {
@@ -77,6 +78,7 @@
     // A plain (unencrypted) stream that broke retries once as a full download.
     let videoForceBlob = $state(false);
     let videoProgress = $state<DownloadProgress | null>(null);
+    const videoFraction = $derived(rimFraction(videoProgress));
     const videoSize = $derived.by(() => {
         const size = (content?.info as Record<string, unknown> | undefined)
             ?.size;
@@ -437,10 +439,28 @@
 {/snippet}
 
 {#if videoDecrypting}
-    <MediaProgress
-        label={t("messageItem.decryptingVideo")}
-        progress={videoProgress}
-    />
+    <!-- The poster (or a neutral frame) keeps its place and stays visible; the
+     download and decrypt progress is a rim round the box's border. -->
+    <div
+        class="relative max-w-lg mt-1 rounded-lg overflow-hidden bg-black {videoThumbnailUrl &&
+        !videoThumbFailed
+            ? 'w-full'
+            : 'w-64 max-w-full bg-zam-backgroundSecondary'}"
+        style={`aspect-ratio: ${effectiveVideoAspect}; max-height: 24rem;`}
+        aria-busy="true"
+    >
+        {#if videoThumbnailUrl && !videoThumbFailed}
+            <img
+                src={videoThumbnailUrl}
+                use:cancelOffscreenImage={videoThumbnailUrl}
+                alt=""
+                class="w-full h-full object-cover"
+                onerror={() => (videoThumbFailed = true)}
+            />
+        {/if}
+        <span class="sr-only">{t("messageItem.decryptingVideo")}</span>
+        <LoadingRim progress={videoFraction} />
+    </div>
 {:else if videoDecryptFailed}
     <div
         class="flex items-center gap-3 px-4 py-3 mt-1 max-w-sm w-full bg-zam-backgroundTertiary rounded-lg"
@@ -531,19 +551,18 @@
      nothing and the browser would never re-attempt the load. -->
     {#key videoAttempt}
         {#if encryptedStreamUrl}
-            <div class="relative max-w-lg w-full mt-1">
+            <div
+                class="relative max-w-lg w-full mt-1 rounded-lg"
+                aria-busy={!videoStreamReady}
+            >
                 {@render player("")}
                 {#if !videoStreamReady}
                     <!-- Streaming: the box stays black until the first
-                     seconds are in, so say how far the download is. -->
-                    <div
-                        class="absolute inset-x-2 bottom-2 flex justify-start pointer-events-none"
+                     seconds are in, so the download shows as a rim round it. -->
+                    <span class="sr-only"
+                        >{t("messageItem.decryptingVideo")}</span
                     >
-                        <MediaProgress
-                            label={t("messageItem.decryptingVideo")}
-                            progress={videoProgress}
-                        />
-                    </div>
+                    <LoadingRim progress={videoFraction} />
                 {/if}
             </div>
         {:else}
