@@ -138,3 +138,30 @@ export function forgetWidgetApproval(
     delete map[key];
     writeApprovals(userId, map);
 }
+
+// Origins (scheme + host + port) the account has confirmed it may load widgets
+// from. Kept beside the approvals, per account, under its own key: a widget
+// origin is shared by every room and widget on it.
+const ORIGIN_CONSENT_KEY = "zam_widget_origin_consent";
+
+export function getWidgetOriginConsents(userId: string | null): string[] {
+    try {
+        const raw = readScoped(ORIGIN_CONSENT_KEY, userId);
+        if (!raw) return [];
+        const parsed: unknown = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.filter((o): o is string => typeof o === "string");
+    } catch {
+        return [];
+    }
+}
+
+export function recordWidgetOriginConsent(
+    userId: string | null,
+    origin: string,
+): void {
+    const list = getWidgetOriginConsents(userId);
+    if (list.includes(origin)) return;
+    list.push(origin);
+    writeScoped(ORIGIN_CONSENT_KEY, userId, JSON.stringify(list));
+}

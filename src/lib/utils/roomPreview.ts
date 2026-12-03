@@ -3,6 +3,7 @@ import { t } from "$lib/i18n";
 import { eventPreviewText } from "$lib/utils/eventPreviewText";
 import { displayContent } from "$lib/utils/displayContent";
 import { belongsToMainTimeline } from "$lib/utils/threadModel";
+import { isAwaitingHiddenEdit } from "$lib/utils/hiddenHistory";
 import {
     ENCRYPTED_MESSAGE_PLACEHOLDER,
     isUndecryptedEvent,
@@ -27,6 +28,12 @@ export function latestMessage(
         if (ev.isState() || ev.isRedacted()) continue;
         const relatesTo = ev.getOriginalContent()?.["m.relates_to"];
         if (relatesTo?.rel_type === "m.replace") continue;
+        // A hidden-history placeholder whose real content has not arrived is
+        // skipped, so the row shows the previous message rather than "_".
+        if (
+            isAwaitingHiddenEdit(!!ev.replacingEvent(), ev.getOriginalContent())
+        )
+            continue;
         if (!belongsToMainTimeline({ relatesTo, eventId: ev.getId() ?? "" }))
             continue;
         let text: string | null;

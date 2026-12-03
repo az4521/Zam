@@ -354,7 +354,11 @@ final class NotificationService: UNNotificationServiceExtension {
             return .message(msg)
         }
 
-        let body = (content["body"] as? String) ?? ""
+        // A hidden-history placeholder's "_" body is never shown: the generic
+        // "sent a message" text is used. The marker must stay identical to
+        // HIDDEN_HISTORY_PLACEHOLDER_KEY in src/lib/utils/hiddenHistory.ts.
+        let hiddenPlaceholder = (content["moe.crafty.hidden_history"] as? Bool) == true
+        let body = hiddenPlaceholder ? "" : ((content["body"] as? String) ?? "")
         let msgtype = (content["msgtype"] as? String) ?? ""
         let isImage = !encrypted
             && (type == "m.sticker" || (type == "m.room.message" && msgtype == "m.image"))

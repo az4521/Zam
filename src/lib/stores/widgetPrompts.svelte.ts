@@ -12,6 +12,8 @@ import { openModal, closeModal, interfaceState } from "./interface.svelte";
 import {
     forgetWidgetApproval,
     getWidgetApproval,
+    getWidgetOriginConsents,
+    recordWidgetOriginConsent,
     setWidgetApproval,
     type WidgetApproval,
 } from "./widgets.svelte";
@@ -103,6 +105,23 @@ export function askWidgetPermission(
 export function dismissWidgetPrompt(): void {
     widgetPrompts.current?.settle(DISMISSED);
     if (interfaceState.modal === "widget-capabilities") closeModal();
+}
+
+// ---- origin confirmation ---------------------------------------------------
+
+/** Origins this account has confirmed it may load widgets from. */
+export function confirmedWidgetOrigins(userId: string | null): string[] {
+    void widgetPrompts.approvalsTick;
+    return getWidgetOriginConsents(userId);
+}
+
+/** Record that the account accepted loading widgets from this origin. */
+export function confirmWidgetOrigin(
+    userId: string | null,
+    origin: string,
+): void {
+    recordWidgetOriginConsent(userId, origin);
+    widgetPrompts.approvalsTick++;
 }
 
 // ---- approvals -------------------------------------------------------------

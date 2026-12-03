@@ -459,7 +459,14 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                     // is a command, not a message: never notify for it.
                     if ("com.zam.call.kick".equals(event.optString("type", ""))) return;
                     JSONObject content = event.optJSONObject("content");
-                    String body = content != null ? content.optString("body", "") : "";
+                    // A hidden-history placeholder's "_" body is never shown: the
+                    // generic "sent a message" text below is used. The marker must
+                    // stay identical to HIDDEN_HISTORY_PLACEHOLDER_KEY in
+                    // src/lib/utils/hiddenHistory.ts.
+                    boolean hiddenPlaceholder =
+                        content != null && content.optBoolean("moe.crafty.hidden_history", false);
+                    String body = content != null && !hiddenPlaceholder
+                        ? content.optString("body", "") : "";
                     String senderName = fetchSenderName(hs, token, roomId, sender);
                     if (senderName == null || senderName.isEmpty()) senderName = sender;
 

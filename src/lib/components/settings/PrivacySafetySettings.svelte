@@ -6,6 +6,7 @@
     import {
         setPrivateReadReceipts,
         setSendTypingIndicators,
+        setHideEditHistory,
         setHideNotificationBody,
         setStreamerMode,
         notificationBodyHidden,
@@ -154,6 +155,21 @@
                 checked={settingsState.sendTypingIndicators}
                 onChange={setSendTypingIndicators}
                 label={t("privacySafetySettings.sendTypingIndicators")}
+            />
+        </div>
+        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
+            <div class="flex-1 min-w-0">
+                <p class="text-sm text-zam-textPrimary">
+                    {t("privacySafetySettings.hideEditHistory")}
+                </p>
+                <p class="text-xs text-zam-textMuted">
+                    {t("privacySafetySettings.hideEditHistoryHint")}
+                </p>
+            </div>
+            <ToggleSwitch
+                checked={settingsState.hideEditHistory}
+                onChange={setHideEditHistory}
+                label={t("privacySafetySettings.hideEditHistory")}
             />
         </div>
         <div class="flex items-center gap-3 py-2 border-b border-zam-divider">

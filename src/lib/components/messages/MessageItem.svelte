@@ -143,6 +143,11 @@
     import { saveObjectUrl, revokeLater } from "$lib/utils/saveFile";
     import { editableBody } from "$lib/matrix/editMessage";
     import { displayContent } from "$lib/utils/displayContent";
+    import {
+        editedMarkerVisible,
+        isAwaitingHiddenEdit,
+    } from "$lib/utils/hiddenHistory";
+    import { pendingLookup } from "$lib/utils/hiddenHistoryPending";
     import { urlsToPreview } from "$lib/utils/urlPreviews";
     import { readBundledPreview } from "$lib/utils/bundledPreview";
     import { resolveBubbleLayout } from "$lib/utils/bubbleLayout";
@@ -933,7 +938,21 @@
         void messagesState.timelineTick;
         // Edits targeting a forward are ignored (MSC4553).
         if (forward) return false;
-        return !!event.replacingEvent();
+        // A hidden-history placeholder's first real content is not an edit.
+        const replacing = event.replacingEvent();
+        return editedMarkerVisible(
+            !!replacing,
+            event.getOriginalContent(),
+            replacing?.getContent(),
+        );
+    });
+    // Our placeholder (or someone else's) whose real content has not arrived.
+    const awaitingHiddenEdit = $derived.by(() => {
+        void messagesState.timelineTick;
+        return isAwaitingHiddenEdit(
+            !!event.replacingEvent(),
+            event.getOriginalContent(),
+        );
     });
 
     // A failed (NOT_SENT) local echo: the send errored and the SDK is blocking
@@ -1033,6 +1052,14 @@
         void messagesState.timelineTick;
         // displayContent, not getContent(): an applied edit that is still
         // encrypted (or failed to decrypt) leaves getContent() empty.
+        if (awaitingHiddenEdit) {
+            // Our own placeholder shows the real content still being sent.
+            const real =
+                pendingLookup(event.getId() ?? "") ??
+                pendingLookup(event.getTxnId() ?? "");
+            if (real && typeof real === "object")
+                return real as ReturnType<typeof displayContent>;
+        }
         return displayContent(event);
     });
     // Likewise tick-dependent: getType() flips "m.room.encrypted" → the cleartext
@@ -1590,6 +1617,14 @@
     // event, so the fallback is always redundant here.
     const body = $derived(() => {
         void content;
+        if (awaitingHiddenEdit) {
+            // Never the placeholder's "_": the real text of our own pending
+            // send, or a muted ellipsis for a message still waiting for its edit.
+            const text = content?.body;
+            return typeof text === "string" && text && text !== "_"
+                ? text
+                : "…";
+        }
         return editableBody(event);
     });
 
@@ -3361,6 +3396,10 @@
                         dir="auto"
                         class="message-body text-sm text-zam-textPrimary leading-relaxed break-words"
                         class:opacity-50={isPending}
+                        class:text-zam-textMuted={awaitingHiddenEdit}
+                        aria-label={awaitingHiddenEdit
+                            ? t("messageItem.messageLoading")
+                            : undefined}
                     >
                         {#if formattedBody()}
                             {@html withTwemoji(sanitize(formattedBody()!))}
@@ -3949,6 +3988,10 @@
                             dir="auto"
                             class="message-body text-sm text-zam-textPrimary leading-relaxed break-words"
                             class:opacity-50={isPending}
+                            class:text-zam-textMuted={awaitingHiddenEdit}
+                            aria-label={awaitingHiddenEdit
+                                ? t("messageItem.messageLoading")
+                                : undefined}
                             class:emoji-only={emojiOnly}
                             class:italic={msgtype === "m.emote"}
                             class:opacity-70={msgtype === "m.notice"}
@@ -4640,6 +4683,10 @@
         dir="auto"
         class="message-body text-sm text-zam-textPrimary leading-relaxed break-words"
         class:opacity-50={isPending}
+        class:text-zam-textMuted={awaitingHiddenEdit}
+        aria-label={awaitingHiddenEdit
+            ? t("messageItem.messageLoading")
+            : undefined}
         class:emoji-only={emojiOnly}
         class:italic={msgtype === "m.emote"}
         class:opacity-70={msgtype === "m.notice"}

@@ -467,6 +467,12 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "privacy",
+        label: t("privacySafetySettings.hideEditHistory"),
+        keywords: ["edit history", "edited", "edits", "hide edits", "privacy"],
+        anchor: "notif-privacy",
+    },
+    {
+        tab: "privacy",
         label: t("privacySafetySettings.streamerMode"),
         keywords: ["streaming", "obs", "twitch", "hide", "blur", "privacy"],
         anchor: "notif-privacy",
@@ -614,6 +620,8 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
             "music",
             "equalizer",
             "duck",
+            "soundboard",
+            "sounds",
         ],
     },
     {

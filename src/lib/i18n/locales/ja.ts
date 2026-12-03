@@ -1379,6 +1379,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.galleryDownload": "{name}をダウンロード",
     "messageItem.galleryEmpty": "空のギャラリー",
     "messageItem.edited": "（編集済み）",
+    "messageItem.messageLoading": "メッセージを読み込み中",
     "codeBlock.showMore": "もっと見る",
     "codeBlock.showLess": "折りたたむ",
     "messageItem.decryptingImage": "画像を復号しています...",
@@ -1829,6 +1830,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "portal.fixture.hello": "こんにちは",
     "privacySafetySettings.privacy": "プライバシー",
     "privacySafetySettings.privateReadReceipts": "非公開の既読",
+    "privacySafetySettings.hideEditHistory": "編集履歴を隠す",
+    "privacySafetySettings.hideEditHistoryHint":
+        '各メッセージはプレースホルダーとして送信され、その後実際の本文に編集されます。編集すると以前のバージョンは削除されるため、元の内容も編集履歴も誰も読めなくなります。他のアプリでは全メッセージが編集済みと表示され、通知には "_" と表示される場合があります。',
+    "hiddenHistory.editFailed":
+        "メッセージの本文を送信できなかったため、メッセージを削除しました。",
+    "hiddenHistory.copyText": "テキストをコピー",
     "privacySafetySettings.sendTypingIndicators": "入力中の表示を送信",
     "privacySafetySettings.indexEncryptedRooms":
         "この端末で暗号化ルームをインデックス化",
@@ -2983,7 +2990,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.shareVocalCut":
         "共有音声の上でも声を聞き取りやすくする",
     "voiceAudioSettings.shareVocalCutHint":
-        "店内BGMのように、画面共有の音から声の周波数帯を下げて、話している人の声を聞き取りやすくします。",
+        "店内BGMのように、画面共有の音とサウンドボードの音から声の周波数帯を下げて、話している人の声を聞き取りやすくします。",
     "voiceAudioSettings.shareVocalCutOnlyTalking": "誰かが話している間だけ",
     "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
         "誰も話していないときは共有音声をそのまま再生します。",
@@ -4761,6 +4768,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "開くと、あなたのユーザーID、表示名、アバター、このルームのIDが {host} に共有されます。許可するまで、それ以外の情報を読み取ったり変更したりすることはできません。",
     "widgets.consent.open": "ウィジェットを開く",
     "widgets.consent.once": "今回のみ",
+    "widgets.origin.title": "{widget} を読み込みますか？",
+    "widgets.origin.from": "このウィジェットの読み込み元:",
+    "widgets.origin.warning":
+        "読み込むと、ブラウザが{host}へ直接接続します。そのサイトはあなたのIPアドレスとブラウザを確認でき、任意の内容を表示することもできます。Zamは内容を検証しません。",
+    "widgets.origin.sendsUserId":
+        "このアドレスにはあなたのMatrix IDも含まれており、{host}に送信されます。",
+    "widgets.origin.load": "ウィジェットを読み込む",
+    "widgets.origin.cancel": "キャンセル",
+    "widgets.origin.declined": "このウィジェットは読み込まれていません。",
+    "widgets.origin.review": "もう一度確認",
     "widgets.permissions.button": "権限",
     "widgets.permissions.title": "{widget} の権限",
     "widgets.permissions.allowed": "許可済み",

@@ -96,3 +96,25 @@ describe("latestMessagePreview", () => {
         expect(latestMessagePreview([], null)).toBeNull();
     });
 });
+
+describe("latestMessagePreview with a hidden-history placeholder", () => {
+    const PLACEHOLDER = {
+        msgtype: "m.text",
+        body: "_",
+        "moe.crafty.hidden_history": true,
+    };
+
+    it("skips a placeholder still waiting for its edit", () => {
+        const events = [msg("before"), ev({ content: PLACEHOLDER })];
+        expect(latestMessagePreview(events, "@me:x")).toBe("before");
+    });
+
+    it("previews a placeholder once its edit has arrived", () => {
+        const edited = {
+            ...(ev({ content: PLACEHOLDER }) as object),
+            getContent: () => ({ msgtype: "m.text", body: "real" }),
+            replacingEvent: () => ({}),
+        } as unknown as MatrixEvent;
+        expect(latestMessagePreview([edited], "@me:x")).toBe("real");
+    });
+});

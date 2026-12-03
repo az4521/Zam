@@ -285,6 +285,13 @@ import {
     receiptPrivacyExceptions,
 } from "$lib/utils/receiptPrivacy";
 import { computeEditMentions, type Mentions } from "$lib/utils/editMentions";
+import {
+    finishPlaceholderSend,
+    forgetHiddenSend,
+    sendMaybeHidden,
+    waitForInitialEdit,
+} from "$lib/matrix/hiddenHistorySend";
+export { pendingHiddenHistoryContent } from "$lib/matrix/hiddenHistorySend";
 import { buildReplyContent } from "$lib/utils/replyContent";
 import {
     classifyPendingEcho,
@@ -2111,12 +2118,23 @@ export async function resendMessage(event: MatrixEvent): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
     const room = matrixClient.getRoom(event.getRoomId() ?? "");
     if (!room) return;
-    await matrixClient.resendEvent(event, room);
+    const client = matrixClient;
+    const res = await client.resendEvent(event, room);
+    // A failed placeholder (hide edit history) still owes its real edit.
+    const txnId = event.getTxnId();
+    if (txnId)
+        finishPlaceholderSend(
+            client,
+            txnId,
+            res.event_id,
+            () => matrixClient === client,
+        );
 }
 
 /** Discard a failed (NOT_SENT) local echo, removing it from the queue. */
 export function deleteFailedMessage(event: MatrixEvent): void {
     if (!matrixClient) return;
+    forgetHiddenSend(event);
     matrixClient.cancelPendingEvent(event);
 }
 
@@ -3865,7 +3883,12 @@ export async function sendThreadReply(
         ? transformContent(base)
         : withUrlPreviewHints(base);
     // 2-arg form only (⚑2 — the threadId overload mangles $-prefixed strings).
-    await matrixClient.sendMessage(roomId, outgoing as never);
+    await sendMaybeHidden(
+        matrixClient,
+        roomId,
+        outgoing,
+        hiddenSendOptions(matrixClient),
+    );
 }
 
 /**
@@ -4727,12 +4750,46 @@ export async function sendTextMessage(
     // along unconditionally — its presence disables the legacy body-scan push
     // rules on the receiver. A plain text send never carries intentional
     // mentions (those route through sendFormattedMessage), so it is always {}.
-    const res = await matrixClient.sendMessage(roomId, {
-        msgtype: "m.text",
-        body: text,
-        "m.mentions": {},
-    } as never);
-    return res.event_id;
+    return sendMaybeHidden(
+        matrixClient,
+        roomId,
+        {
+            msgtype: "m.text",
+            body: text,
+            "m.mentions": {},
+        },
+        hiddenSendOptions(matrixClient),
+    );
+}
+
+/**
+ * Options for a live (online) send: the "Hide edit history" setting as it is
+ * now, and whether the client that started the send is still the current one.
+ */
+function hiddenSendOptions(client: MatrixClient, txnId?: string) {
+    return {
+        enabled: settingsState.hideEditHistory,
+        txnId,
+        isCurrent: () => matrixClient === client,
+    };
+}
+
+/**
+ * Send a fully built composer/slash-command content object on the live path,
+ * honouring "Hide edit history". Plugin transforms and encryption are the
+ * caller's and the SDK's, as for any send.
+ */
+export async function sendComposerContent(
+    roomId: string,
+    content: Record<string, unknown>,
+): Promise<string> {
+    if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    return sendMaybeHidden(
+        matrixClient,
+        roomId,
+        content,
+        hiddenSendOptions(matrixClient),
+    );
 }
 
 /**
@@ -4799,7 +4856,7 @@ export async function sendNotificationQuickReply(
     } else {
         content = { msgtype: "m.text", body: text, "m.mentions": {} };
     }
-    await sendOutboxMessage(roomId, content);
+    await sendOutboxMessage(roomId, content, settingsState.hideEditHistory);
 
     return { threadRootId };
 }
@@ -4839,7 +4896,8 @@ export async function sendFormattedMessage(
     mentions?: { user_ids?: string[]; room?: boolean },
 ): Promise<string> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    const res = await matrixClient.sendMessage(
+    return sendMaybeHidden(
+        matrixClient,
         roomId,
         withUrlPreviewHints({
             msgtype: "m.text",
@@ -4847,9 +4905,9 @@ export async function sendFormattedMessage(
             format: "org.matrix.custom.html",
             formatted_body: formattedBody,
             "m.mentions": mentions ?? {},
-        }) as never,
+        }),
+        hiddenSendOptions(matrixClient),
     );
-    return res.event_id;
 }
 
 /**
@@ -4864,9 +4922,13 @@ export async function sendFormattedMessage(
 export async function sendOutboxMessage(
     roomId: string,
     content: Record<string, unknown>,
+    // Live sends from the notification quick reply pass the "Hide edit
+    // history" setting; the offline queue never does.
+    hideHistory = false,
 ): Promise<string> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    const room = matrixClient.getRoom(roomId);
+    const client = matrixClient;
+    const room = client.getRoom(roomId);
     // Snapshot the echoes that already exist so that, on failure, we cancel
     // ONLY the NOT_SENT echo our own send just created — never a concurrent
     // file/thread/direct send's failed echo (which would make that other
@@ -4875,14 +4937,17 @@ export async function sendOutboxMessage(
         (room?.getPendingEvents() ?? []).map((e) => e.getId()),
     );
     try {
-        const res = await matrixClient.sendMessage(roomId, content as never);
-        return res.event_id;
+        return await sendMaybeHidden(client, roomId, content, {
+            enabled: hideHistory,
+            isCurrent: () => matrixClient === client,
+        });
     } catch (err) {
-        const pending = matrixClient.getRoom(roomId)?.getPendingEvents() ?? [];
+        const pending = client.getRoom(roomId)?.getPendingEvents() ?? [];
         for (let i = pending.length - 1; i >= 0; i--) {
             const ev = pending[i];
             if (ev.status === EventStatus.NOT_SENT && !before.has(ev.getId())) {
-                matrixClient.cancelPendingEvent(ev);
+                forgetHiddenSend(ev);
+                client.cancelPendingEvent(ev);
                 break;
             }
         }
@@ -7477,8 +7542,13 @@ export async function sendEdit(
     mediaBase?: Record<string, unknown>,
     // Mentions the editor resolved from the new body (pills and typed MXIDs).
     newMentions?: { userIds?: string[]; room?: boolean },
-): Promise<void> {
+): Promise<string> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    // A placeholder's initial edit still in flight must land before this one,
+    // or it would overwrite the user's text (see hiddenHistorySend.ts).
+    const owner = captureClient();
+    await waitForInitialEdit(eventId);
+    const client = ownedClientOrThrow(owner);
     // v1.7 mentions module: split m.mentions across the replacement halves —
     // top-level carries only the mentions NEWLY introduced by this revision;
     // m.new_content carries the resolved final set. Conservative: original
@@ -7497,7 +7567,7 @@ export async function sendEdit(
         newContent.format = "org.matrix.custom.html";
         newContent.formatted_body = formattedBody;
     }
-    await matrixClient.sendEvent(
+    const res = await client.sendEvent(
         roomId,
         "m.room.message" as never,
         withUrlPreviewHints({
@@ -7514,6 +7584,14 @@ export async function sendEdit(
             "m.relates_to": { rel_type: "m.replace", event_id: eventId },
         }) as never,
     );
+    const editId = res.event_id;
+    // Hide edit history: an earlier version must not outlive this one. The
+    // sweep is background work; redactOwnEdits logs its own failures.
+    if (settingsState.hideEditHistory)
+        void redactOwnEdits(roomId, eventId, editId).catch((err) =>
+            console.warn("[redactOwnEdits] sweep failed", err),
+        );
+    return editId;
 }
 
 const roomUpdateSubscribers = new Set<() => void>();
@@ -9884,7 +9962,12 @@ export async function deleteMessage(
  * sender may edit, and we cannot redact anyone else's). Failures are logged,
  * never thrown, because the original is already gone.
  */
-async function redactOwnEdits(roomId: string, eventId: string): Promise<void> {
+async function redactOwnEdits(
+    roomId: string,
+    eventId: string,
+    // An edit that must stay (the one just sent), never redacted.
+    exceptId?: string,
+): Promise<void> {
     const client = matrixClient;
     const room = client?.getRoom(roomId);
     const me = client?.getUserId();
@@ -9903,8 +9986,28 @@ async function redactOwnEdits(roomId: string, eventId: string): Promise<void> {
             if (id) edits.set(id, ev);
         }
     }
+    // Edits this client never received (not loaded, or from before a re-join):
+    // ask the server for every m.replace of the event. Best-effort.
+    try {
+        const remote = await client.relations(
+            roomId,
+            eventId,
+            "m.replace",
+            null,
+            {
+                limit: 100,
+            },
+        );
+        for (const ev of remote.events) {
+            const id = ev.getId();
+            if (id && !edits.has(id)) edits.set(id, ev);
+        }
+    } catch (err) {
+        console.warn("[redactOwnEdits] relations lookup failed", err);
+    }
     for (const [editId, ev] of edits) {
-        if (ev.getSender() !== me || ev.isRedacted()) continue;
+        if (editId === exceptId || ev.getSender() !== me || ev.isRedacted())
+            continue;
         try {
             await client.redactEvent(roomId, editId);
         } catch (err) {
@@ -13216,8 +13319,12 @@ export async function sendReply(
         mentions,
     });
 
-    const res = await matrixClient.sendMessage(roomId, content as never);
-    return res.event_id;
+    return sendMaybeHidden(
+        matrixClient,
+        roomId,
+        content as unknown as Record<string, unknown>,
+        hiddenSendOptions(matrixClient),
+    );
 }
 
 // ── Presence ──────────────────────────────────────────────────────────────────

@@ -549,6 +549,10 @@ export const settingsState = $state({
     /** Tell other room members when you are typing. Default ON. Turning it
      *  off means no typing notification is ever sent (see sendTyping). */
     sendTypingIndicators: readAccountBool("sendTypingIndicators", true),
+    /** Send each message as a placeholder and then edit in the real text, and
+     *  redact earlier versions of edits, so no edit history is kept. Default
+     *  OFF. Only the live online send and edit paths honour it. */
+    hideEditHistory: readAccountBool("hideEditHistory", false),
     /** Whether new direct messages are created encrypted. Default ON (see
      *  DEFAULT_ENCRYPT_DMS, user decision 2026-07-30). Account-scoped and only
      *  a fallback: an account that turned the toggle off stays off, because
@@ -962,6 +966,7 @@ export function reloadAccountSettings(): void {
         "sendTypingIndicators",
         true,
     );
+    settingsState.hideEditHistory = readAccountBool("hideEditHistory", false);
     settingsState.encryptNewDms = readAccountBool(
         "encryptNewDms",
         DEFAULT_ENCRYPT_DMS,
@@ -1528,6 +1533,12 @@ export function setReceiptOverride(
 export function setSendTypingIndicators(value: boolean): void {
     settingsState.sendTypingIndicators = value;
     writeAccountBool("sendTypingIndicators", value);
+}
+
+/** Per-account "Hide edit history" privacy mode. See utils/hiddenHistory.ts. */
+export function setHideEditHistory(value: boolean): void {
+    settingsState.hideEditHistory = value;
+    writeAccountBool("hideEditHistory", value);
 }
 
 export function setEncryptNewDms(value: boolean): void {

@@ -1644,6 +1644,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.galleryDownload": "Завантажити {name}",
     "messageItem.galleryEmpty": "Порожня галерея",
     "messageItem.edited": "(відредаговано)",
+    "messageItem.messageLoading": "Завантаження повідомлення",
     "codeBlock.showMore": "Показати більше",
     "codeBlock.showLess": "Показати менше",
     "messageItem.decryptingImage": "Розшифрування зображення...",
@@ -2139,6 +2140,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.privacy": "Приватність",
     "privacySafetySettings.privateReadReceipts":
         "Приватні підтвердження прочитання",
+    "privacySafetySettings.hideEditHistory": "Приховати історію редагувань",
+    "privacySafetySettings.hideEditHistoryHint":
+        'Кожне повідомлення надсилається як заповнювач, а потім редагується до справжнього тексту. Під час редагування попередні версії видаляються, тож ніхто не може прочитати оригінал або історію редагувань. Інші застосунки показують кожне повідомлення як змінене, а їхні сповіщення можуть показувати "_".',
+    "hiddenHistory.editFailed":
+        "Не вдалося надіслати текст повідомлення, тому повідомлення видалено.",
+    "hiddenHistory.copyText": "Копіювати текст",
     "privacySafetySettings.sendTypingIndicators": "Надсилати індикатори набору",
     "privacySafetySettings.indexEncryptedRooms":
         "Індексувати зашифровані кімнати на цьому пристрої",
@@ -3367,7 +3374,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.shareVocalCut":
         "Зберігати розбірливість голосів поверх спільного звуку",
     "voiceAudioSettings.shareVocalCutHint":
-        "Приглушує мовні частоти у звуці демонстрації екрана, як музику в магазині, щоб тих, хто говорить, було краще чути.",
+        "Приглушує мовні частоти у звуці демонстрації екрана та у звуках саундборду, як музику в магазині, щоб тих, хто говорить, було краще чути.",
     "voiceAudioSettings.shareVocalCutOnlyTalking": "Лише поки хтось говорить",
     "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
         "Коли ніхто не говорить, звук демонстрації грає повністю.",
@@ -5237,6 +5244,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Під час відкриття ваш ID користувача, відображуване ім'я, аватар і ID цієї кімнати передаються до {host}. Він не може читати чи змінювати нічого іншого, доки ви не дозволите.",
     "widgets.consent.open": "Відкрити віджет",
     "widgets.consent.once": "Лише цього разу",
+    "widgets.origin.title": "Завантажити {widget}?",
+    "widgets.origin.from": "Цей віджет завантажується з:",
+    "widgets.origin.warning":
+        "Завантаження напряму з'єднає ваш браузер із {host}. Цей сайт може бачити вашу IP-адресу та браузер, може показати що завгодно, а Zam його не перевіряє.",
+    "widgets.origin.sendsUserId":
+        "Ця адреса також містить ваш Matrix ID, який буде надіслано на {host}.",
+    "widgets.origin.load": "Завантажити віджет",
+    "widgets.origin.cancel": "Скасувати",
+    "widgets.origin.declined": "Цей віджет не завантажено.",
+    "widgets.origin.review": "Перевірити знову",
     "widgets.permissions.button": "Дозволи",
     "widgets.permissions.title": "Дозволи для {widget}",
     "widgets.permissions.allowed": "Дозволено",

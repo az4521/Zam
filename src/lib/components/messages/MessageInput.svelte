@@ -4,6 +4,7 @@
     import { onMount, tick, untrack } from "svelte";
     import type { MatrixEvent, Room } from "matrix-js-sdk";
     import {
+        sendComposerContent,
         sendTextMessage,
         sendFormattedMessage,
         sendSticker,
@@ -45,7 +46,6 @@
     import { reusableMediaOfFile } from "$lib/matrix/favouriteFile";
     import { addRoomWidget, canManageWidgets } from "$lib/matrix/widgetHost";
     import { parseAddWidgetArg } from "$lib/utils/widgetAdd";
-    import { sendEventContent } from "$lib/matrix/pluginHost";
     import { composerThreadKey } from "$lib/utils/threadContent";
     import {
         buildFormattedBody as buildBody,
@@ -1649,7 +1649,7 @@
                         : (formatted?.html ?? undefined),
                     mentions,
                 }) as unknown as Record<string, unknown>;
-                await sendEventContent(
+                await sendComposerContent(
                     roomId,
                     usePlain ? replyContent : withUrlPreviewHints(replyContent),
                 );
@@ -2246,7 +2246,7 @@
                       ? buildFormattedContent(trimmed, html, mentions)
                       : buildTextContent(trimmed, mentions);
                 const content = transformOutgoingContent(baseContent);
-                sent = sendEventContent(targetRoomId, content).then(
+                sent = sendComposerContent(targetRoomId, content).then(
                     (sentEventId) => {
                         if (threadArmed) onThreadCreated?.(sentEventId);
                     },

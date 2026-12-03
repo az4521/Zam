@@ -1483,6 +1483,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.galleryDownload": "{name} herunterladen",
     "messageItem.galleryEmpty": "Leere Galerie",
     "messageItem.edited": "(bearbeitet)",
+    "messageItem.messageLoading": "Nachricht wird geladen",
     "codeBlock.showMore": "Mehr anzeigen",
     "codeBlock.showLess": "Weniger anzeigen",
     "messageItem.decryptingImage": "Bild wird entschlüsselt...",
@@ -3323,7 +3324,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.shareVocalCut":
         "Stimmen über geteiltem Ton verständlich halten",
     "voiceAudioSettings.shareVocalCutHint":
-        "Senkt die Sprachfrequenzen des Bildschirmfreigabe-Tons ab, wie Musik im Laden, damit Sprechende besser zu verstehen sind.",
+        "Senkt die Sprachfrequenzen des Bildschirmfreigabe-Tons und der Soundboard-Sounds ab, wie Musik im Laden, damit Sprechende besser zu verstehen sind.",
     "voiceAudioSettings.shareVocalCutOnlyTalking": "Nur während jemand spricht",
     "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
         "Spricht niemand, ist der Freigabe-Ton unverändert.",
@@ -4857,6 +4858,12 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // MSC2545 sharing, typing indicators, layout heading
     "appearanceSettings.layout": "Layout",
+    "privacySafetySettings.hideEditHistory": "Bearbeitungsverlauf verbergen",
+    "privacySafetySettings.hideEditHistoryHint":
+        'Jede Nachricht wird zunächst als Platzhalter gesendet und dann auf den echten Text bearbeitet. Durch das Bearbeiten werden frühere Versionen gelöscht, sodass niemand das Original oder den Bearbeitungsverlauf lesen kann. Andere Apps zeigen jede Nachricht als bearbeitet an, und ihre Benachrichtigungen können "_" anzeigen.',
+    "hiddenHistory.editFailed":
+        "Der Text einer Nachricht konnte nicht gesendet werden, daher wurde die Nachricht entfernt.",
+    "hiddenHistory.copyText": "Text kopieren",
     "privacySafetySettings.sendTypingIndicators": "Schreibanzeige senden",
     "privacySafetySettings.indexEncryptedRooms":
         "Verschlüsselte Räume auf diesem Gerät indexieren",
@@ -5353,6 +5360,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Beim Öffnen werden deine Nutzer-ID, dein Anzeigename, dein Avatar und die ID dieses Raums an {host} übermittelt. Es kann nichts anderes lesen oder ändern, bis du es erlaubst.",
     "widgets.consent.open": "Widget öffnen",
     "widgets.consent.once": "Nur dieses Mal",
+    "widgets.origin.title": "{widget} laden?",
+    "widgets.origin.from": "Dieses Widget wird geladen von:",
+    "widgets.origin.warning":
+        "Beim Laden verbindet sich dein Browser direkt mit {host}. Diese Seite kann deine IP-Adresse und deinen Browser sehen, kann beliebige Inhalte zeigen, und Zam prüft sie nicht.",
+    "widgets.origin.sendsUserId":
+        "Diese Adresse enthält außerdem deine Matrix-ID, die an {host} gesendet wird.",
+    "widgets.origin.load": "Widget laden",
+    "widgets.origin.cancel": "Abbrechen",
+    "widgets.origin.declined": "Dieses Widget wird nicht geladen.",
+    "widgets.origin.review": "Erneut prüfen",
     "widgets.permissions.button": "Berechtigungen",
     "widgets.permissions.title": "Berechtigungen für {widget}",
     "widgets.permissions.allowed": "Erlaubt",

@@ -1595,6 +1595,7 @@ export const en = {
     "messageItem.galleryDownload": "Download {name}",
     "messageItem.galleryEmpty": "Empty gallery",
     "messageItem.edited": "(edited)",
+    "messageItem.messageLoading": "Message loading",
     "codeBlock.showMore": "Show more",
     "codeBlock.showLess": "Show less",
     "messageItem.decryptingImage": "Decrypting image...",
@@ -2069,6 +2070,12 @@ export const en = {
     // src/lib/components/settings/PrivacySafetySettings.svelte
     "privacySafetySettings.privacy": "Privacy",
     "privacySafetySettings.privateReadReceipts": "Private read receipts",
+    "privacySafetySettings.hideEditHistory": "Hide edit history",
+    "privacySafetySettings.hideEditHistoryHint":
+        'Each message is sent as a placeholder and then edited to the real text. Editing deletes earlier versions, so nobody can read the original or the edit history. Other apps show every message as edited, and their notifications may show "_".',
+    "hiddenHistory.editFailed":
+        "A message's text could not be sent, so the message was removed.",
+    "hiddenHistory.copyText": "Copy text",
     "privacySafetySettings.sendTypingIndicators": "Send typing indicators",
     "privacySafetySettings.indexEncryptedRooms":
         "Index encrypted rooms on this device",
@@ -3287,7 +3294,7 @@ export const en = {
         "Automatically turns quiet people up and loud people down, so you don't have to set everyone's volume by hand.",
     "voiceAudioSettings.shareVocalCut": "Keep voices clear over shared audio",
     "voiceAudioSettings.shareVocalCutHint":
-        "Turns down the speech frequencies of screen share sound, like music in a shop, so people talking are easier to hear.",
+        "Turns down the speech frequencies of screen share sound and soundboard sounds, like music in a shop, so people talking are easier to hear.",
     "voiceAudioSettings.shareVocalCutOnlyTalking":
         "Only while someone is talking",
     "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
@@ -5106,6 +5113,16 @@ export const en = {
         "Opening it shares your user ID, display name, avatar and this room's ID with {host}. It cannot read or change anything else until you allow it.",
     "widgets.consent.open": "Open widget",
     "widgets.consent.once": "Just this once",
+    "widgets.origin.title": "Load {widget}?",
+    "widgets.origin.from": "This widget loads from:",
+    "widgets.origin.warning":
+        "Loading it connects your browser directly to {host}. That site can see your IP address and browser, can show anything, and Zam does not check it.",
+    "widgets.origin.sendsUserId":
+        "This address also includes your Matrix ID, which is sent to {host}.",
+    "widgets.origin.load": "Load widget",
+    "widgets.origin.cancel": "Cancel",
+    "widgets.origin.declined": "This widget is not loaded.",
+    "widgets.origin.review": "Review again",
     "widgets.permissions.button": "Permissions",
     "widgets.permissions.title": "{widget} permissions",
     "widgets.permissions.allowed": "Allowed",

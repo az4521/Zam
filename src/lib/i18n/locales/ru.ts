@@ -1620,6 +1620,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.galleryDownload": "Скачать {name}",
     "messageItem.galleryEmpty": "Пустая галерея",
     "messageItem.edited": "(изменено)",
+    "messageItem.messageLoading": "Загрузка сообщения",
     "codeBlock.showMore": "Показать больше",
     "codeBlock.showLess": "Показать меньше",
     "messageItem.decryptingImage": "Расшифровка изображения...",
@@ -2116,6 +2117,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.privacy": "Конфиденциальность",
     "privacySafetySettings.privateReadReceipts":
         "Приватные отметки о прочтении",
+    "privacySafetySettings.hideEditHistory": "Скрыть историю правок",
+    "privacySafetySettings.hideEditHistoryHint":
+        'Каждое сообщение отправляется как заглушка, а затем редактируется до настоящего текста. При правке предыдущие версии удаляются, поэтому никто не может прочитать оригинал или историю правок. Другие приложения показывают каждое сообщение как изменённое, а их уведомления могут показывать "_".',
+    "hiddenHistory.editFailed":
+        "Не удалось отправить текст сообщения, поэтому сообщение удалено.",
+    "hiddenHistory.copyText": "Копировать текст",
     "privacySafetySettings.sendTypingIndicators":
         "Отправлять индикатор набора текста",
     "privacySafetySettings.indexEncryptedRooms":
@@ -3372,7 +3379,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.shareVocalCut":
         "Сохранять разборчивость голосов поверх общего звука",
     "voiceAudioSettings.shareVocalCutHint":
-        "Приглушает речевые частоты в звуке демонстрации экрана, как музыку в магазине, чтобы говорящих было лучше слышно.",
+        "Приглушает речевые частоты в звуке демонстрации экрана и в звуках звуковой панели, как музыку в магазине, чтобы говорящих было лучше слышно.",
     "voiceAudioSettings.shareVocalCutOnlyTalking": "Только пока кто-то говорит",
     "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
         "Когда никто не говорит, звук демонстрации играет полностью.",
@@ -5242,6 +5249,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "При открытии ваш ID пользователя, отображаемое имя, аватар и ID этой комнаты передаются в {host}. Виджет не может читать или менять что-либо ещё, пока вы не разрешите.",
     "widgets.consent.open": "Открыть виджет",
     "widgets.consent.once": "Только сейчас",
+    "widgets.origin.title": "Загрузить {widget}?",
+    "widgets.origin.from": "Этот виджет загружается с:",
+    "widgets.origin.warning":
+        "Загрузка напрямую подключит ваш браузер к {host}. Этот сайт может видеть ваш IP-адрес и браузер, может показать что угодно, а Zam его не проверяет.",
+    "widgets.origin.sendsUserId":
+        "Этот адрес также содержит ваш Matrix ID, который будет отправлен на {host}.",
+    "widgets.origin.load": "Загрузить виджет",
+    "widgets.origin.cancel": "Отмена",
+    "widgets.origin.declined": "Этот виджет не загружен.",
+    "widgets.origin.review": "Проверить снова",
     "widgets.permissions.button": "Разрешения",
     "widgets.permissions.title": "Разрешения: {widget}",
     "widgets.permissions.allowed": "Разрешено",

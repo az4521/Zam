@@ -2218,8 +2218,15 @@ async function buildNotification(data, session) {
 			// Homeserver-supplied and untrusted: coerce to strings so a
 			// malformed event can't blow up on .trim() below.
 			const sender = typeof event.sender === "string" ? event.sender : "";
+			// A hidden-history placeholder's "_" body is never shown; the
+			// generic "sent a message" text below is used. The marker must stay
+			// identical to HIDDEN_HISTORY_PLACEHOLDER_KEY in
+			// src/lib/utils/hiddenHistory.ts.
+			const hiddenPlaceholder =
+				!!event.content && event.content["moe.crafty.hidden_history"] === true;
 			const rawMsg = event.content && event.content.body;
-			const msg = typeof rawMsg === "string" ? rawMsg : "";
+			const msg =
+				typeof rawMsg === "string" && !hiddenPlaceholder ? rawMsg : "";
 			let senderName = sender;
 			const member = await mxGet(
 				`/_matrix/client/v3/rooms/${rid}/state/m.room.member/${encodeURIComponent(sender)}`,

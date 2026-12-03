@@ -20,7 +20,14 @@
         resolveCapabilityRequest,
         resolveOpenIdRequest,
         dismissWidgetPrompt,
+        confirmedWidgetOrigins,
+        confirmWidgetOrigin,
     } from "$lib/stores/widgetPrompts.svelte";
+    import {
+        needsWidgetOriginConsent,
+        widgetUrlSendsUserId,
+    } from "$lib/utils/widgetOriginConsent";
+    import WidgetOriginConsent from "$lib/components/layout/WidgetOriginConsent.svelte";
     import {
         closeWidgetModalFor,
         openWidgetModal,
@@ -72,13 +79,34 @@
     });
     const creatorName = $derived(getMemberName(room, widget.creatorUserId));
 
+    // Before the first load from a remote origin the user confirms it, per
+    // account. Loading connects the browser to that host, so this comes before
+    // the iframe exists and before any capability prompt. The app's own origin
+    // never gets here (it is unsafe above), so no widget is exempt.
+    const urlOrigin = $derived(url ? widgetOrigin(url) : null);
+    const originPending = $derived(
+        !unsafe &&
+            !!url &&
+            needsWidgetOriginConsent(
+                url,
+                location.origin,
+                confirmedWidgetOrigins(auth.userId),
+            ),
+    );
+    const sendsUserId = $derived(
+        !!url && widgetUrlSendsUserId(url, auth.userId),
+    );
+    let originDeclined = $state(false);
+
     // Set only after mountWidget has run, so the widget's first request is
     // answered. Setting src before the bridge exists would lose it.
     let iframeEl = $state<HTMLIFrameElement | null>(null);
     let frameSrc = $state<string | null>(null);
     let mounted = $state.raw<MountedWidget | null>(null);
 
-    const canMount = $derived(!unsafe && !!url && loadAllowed);
+    const canMount = $derived(
+        !unsafe && !!url && loadAllowed && !originPending,
+    );
 
     $effect(() => {
         const el = iframeEl;
@@ -188,6 +216,33 @@
         <p class="p-4 text-sm text-zam-textMuted">
             {t("widgets.unavailable")}
         </p>
+    {:else if originPending}
+        {#if originDeclined}
+            <div class="flex-1 grid place-items-center p-6">
+                <div class="flex flex-col items-center gap-3 text-center">
+                    <p class="text-sm text-zam-textMuted">
+                        {t("widgets.origin.declined")}
+                    </p>
+                    <button
+                        type="button"
+                        onclick={() => (originDeclined = false)}
+                        class="rounded px-4 py-2 text-sm font-medium text-zam-accent hover:underline"
+                    >
+                        {t("widgets.origin.review")}
+                    </button>
+                </div>
+            </div>
+        {:else}
+            <WidgetOriginConsent
+                widgetName={widget.name}
+                origin={host}
+                {sendsUserId}
+                onLoad={() => {
+                    if (urlOrigin) confirmWidgetOrigin(auth.userId, urlOrigin);
+                }}
+                onCancel={() => (originDeclined = true)}
+            />
+        {/if}
     {:else if !loadAllowed}
         <div class="flex-1 grid place-items-center p-6">
             <div class="max-w-sm flex flex-col gap-3 text-center">

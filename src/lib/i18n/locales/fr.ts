@@ -1466,6 +1466,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.galleryDownload": "Télécharger {name}",
     "messageItem.galleryEmpty": "Galerie vide",
     "messageItem.edited": "(modifié)",
+    "messageItem.messageLoading": "Chargement du message",
     "codeBlock.showMore": "Afficher plus",
     "codeBlock.showLess": "Afficher moins",
     "messageItem.decryptingImage": "Déchiffrement de l'image...",
@@ -3298,7 +3299,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.shareVocalCut":
         "Garder les voix claires par-dessus le son partagé",
     "voiceAudioSettings.shareVocalCutHint":
-        "Atténue les fréquences de la voix dans le son du partage d'écran, comme la musique d'un magasin, pour mieux entendre les personnes qui parlent.",
+        "Atténue les fréquences de la voix dans le son du partage d'écran et dans les sons de la table de sons, comme la musique d'un magasin, pour mieux entendre les personnes qui parlent.",
     "voiceAudioSettings.shareVocalCutOnlyTalking":
         "Seulement quand quelqu'un parle",
     "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
@@ -4828,6 +4829,13 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // MSC2545 sharing, typing indicators, layout heading
     "appearanceSettings.layout": "Mise en page",
+    "privacySafetySettings.hideEditHistory":
+        "Masquer l'historique des modifications",
+    "privacySafetySettings.hideEditHistoryHint":
+        "Chaque message est d'abord envoyé sous forme de substitut, puis modifié pour afficher le vrai texte. La modification supprime les versions précédentes, donc personne ne peut lire l'original ni l'historique des modifications. Les autres applications affichent chaque message comme modifié, et leurs notifications peuvent afficher \"_\".",
+    "hiddenHistory.editFailed":
+        "Le texte d'un message n'a pas pu être envoyé, le message a donc été supprimé.",
+    "hiddenHistory.copyText": "Copier le texte",
     "privacySafetySettings.sendTypingIndicators":
         "Envoyer les indicateurs de saisie",
     "privacySafetySettings.indexEncryptedRooms":
@@ -5321,6 +5329,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "L'ouverture partage votre ID utilisateur, votre nom affiché, votre avatar et l'ID de ce salon avec {host}. Il ne peut rien lire ni modifier d'autre tant que vous ne l'autorisez pas.",
     "widgets.consent.open": "Ouvrir le widget",
     "widgets.consent.once": "Juste cette fois",
+    "widgets.origin.title": "Charger {widget} ?",
+    "widgets.origin.from": "Ce widget se charge depuis :",
+    "widgets.origin.warning":
+        "Le charger connecte votre navigateur directement à {host}. Ce site peut voir votre adresse IP et votre navigateur, peut afficher n'importe quoi, et Zam ne le vérifie pas.",
+    "widgets.origin.sendsUserId":
+        "Cette adresse contient aussi votre identifiant Matrix, envoyé à {host}.",
+    "widgets.origin.load": "Charger le widget",
+    "widgets.origin.cancel": "Annuler",
+    "widgets.origin.declined": "Ce widget n'est pas chargé.",
+    "widgets.origin.review": "Revoir",
     "widgets.permissions.button": "Autorisations",
     "widgets.permissions.title": "Autorisations de {widget}",
     "widgets.permissions.allowed": "Autorisées",

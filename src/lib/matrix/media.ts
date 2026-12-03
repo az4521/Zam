@@ -1,7 +1,13 @@
 import { t } from "$lib/i18n";
 import { Direction, Filter, MatrixEvent } from "matrix-js-sdk";
 import type { MatrixClient } from "matrix-js-sdk";
-import { matrixClient, captureClient, ownedClientOrThrow } from "./runtime";
+import {
+    matrixClient,
+    captureClient,
+    ownedClient,
+    ownedClientOrThrow,
+} from "./runtime";
+import { sendMaybeHidden } from "$lib/matrix/hiddenHistorySend";
 import type { ClientOwnership } from "$lib/utils/clientGeneration";
 import { threadRelationParams } from "./client";
 import { settingsState } from "$lib/stores/settings.svelte";
@@ -734,17 +740,21 @@ async function postMediaEvent(
     const txnId = client.makeTxnId();
     const echo = () =>
         client.getRoom(roomId)?.getPendingEvent(`~${roomId}:${txnId}`) ?? null;
-    const sent = client
-        .sendMessage(roomId, content as never, txnId)
-        .catch((err: unknown) => {
-            if (
-                typeof err === "object" &&
-                err !== null &&
-                echo()?.status === "not_sent"
-            )
-                failedEchoErrors.add(err);
-            throw err;
-        });
+    // Captioned media under "Hide edit history" goes out as a placeholder plus
+    // an edit (see hiddenHistorySend.ts); uncaptioned media is sent as is.
+    const sent = sendMaybeHidden(client, roomId, content, {
+        enabled: settingsState.hideEditHistory,
+        txnId,
+        isCurrent: () => ownedClient(owner) !== null,
+    }).catch((err: unknown) => {
+        if (
+            typeof err === "object" &&
+            err !== null &&
+            echo()?.status === "not_sent"
+        )
+            failedEchoErrors.add(err);
+        throw err;
+    });
     if (!signal) {
         await sent;
         return;

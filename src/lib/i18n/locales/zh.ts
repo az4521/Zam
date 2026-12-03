@@ -1525,6 +1525,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.galleryDownload": "下载 {name}",
     "messageItem.galleryEmpty": "空图库",
     "messageItem.edited": "（已编辑）",
+    "messageItem.messageLoading": "正在加载消息",
     "codeBlock.showMore": "显示更多",
     "codeBlock.showLess": "收起",
     "messageItem.decryptingImage": "正在解密图片...",
@@ -1965,6 +1966,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/settings/PrivacySafetySettings.svelte
     "privacySafetySettings.privacy": "隐私",
     "privacySafetySettings.privateReadReceipts": "私密已读回执",
+    "privacySafetySettings.hideEditHistory": "隐藏编辑历史",
+    "privacySafetySettings.hideEditHistoryHint":
+        '每条消息会先以占位内容发送，然后编辑为真实文本。编辑会删除之前的版本，因此无人能看到原文或编辑历史。其他应用会把每条消息显示为已编辑，其通知可能显示 "_"。',
+    "hiddenHistory.editFailed": "消息文本无法发送，因此该消息已被移除。",
+    "hiddenHistory.copyText": "复制文本",
     "privacySafetySettings.sendTypingIndicators": "发送输入状态",
     "privacySafetySettings.indexEncryptedRooms": "在此设备上为加密房间建立索引",
     "privacySafetySettings.indexEncryptedRoomsHint":
@@ -3098,7 +3104,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "自动调大声音小的人、调小声音大的人，这样你就不必手动设置每个人的音量。",
     "voiceAudioSettings.shareVocalCut": "在共享音频上保持人声清晰",
     "voiceAudioSettings.shareVocalCutHint":
-        "像商场背景音乐一样，降低屏幕共享声音中的人声频段，让说话的人更容易听清。",
+        "像商场背景音乐一样，降低屏幕共享声音和音效板音效中的人声频段，让说话的人更容易听清。",
     "voiceAudioSettings.shareVocalCutOnlyTalking": "仅在有人说话时",
     "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
         "没有人说话时，共享声音完整播放。",
@@ -4765,6 +4771,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "打开后，你的用户 ID、显示名称、头像以及此房间的 ID 将共享给 {host}。在你允许之前，它无法读取或更改其他任何内容。",
     "widgets.consent.open": "打开小组件",
     "widgets.consent.once": "仅此一次",
+    "widgets.origin.title": "加载 {widget}？",
+    "widgets.origin.from": "此小组件加载自：",
+    "widgets.origin.warning":
+        "加载时，您的浏览器会直接连接到 {host}。该网站可以看到您的 IP 地址和浏览器，可以显示任何内容，而且 Zam 不会对其进行审查。",
+    "widgets.origin.sendsUserId":
+        "此地址还包含您的 Matrix ID，它将被发送到 {host}。",
+    "widgets.origin.load": "加载小组件",
+    "widgets.origin.cancel": "取消",
+    "widgets.origin.declined": "此小组件未加载。",
+    "widgets.origin.review": "重新查看",
     "widgets.permissions.button": "权限",
     "widgets.permissions.title": "{widget} 的权限",
     "widgets.permissions.allowed": "已允许",

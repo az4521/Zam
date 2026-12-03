@@ -3,7 +3,16 @@
     import { untrack } from "svelte";
     import { auth } from "$lib/stores/auth.svelte";
     import { showToast } from "$lib/stores/toasts.svelte";
-    import { effectiveApproval } from "$lib/stores/widgetPrompts.svelte";
+    import {
+        confirmedWidgetOrigins,
+        confirmWidgetOrigin,
+        effectiveApproval,
+    } from "$lib/stores/widgetPrompts.svelte";
+    import {
+        needsWidgetOriginConsent,
+        widgetUrlSendsUserId,
+    } from "$lib/utils/widgetOriginConsent";
+    import WidgetOriginConsent from "$lib/components/layout/WidgetOriginConsent.svelte";
     import {
         closeWidgetModal,
         setWidgetModalButtonEnabled,
@@ -19,6 +28,7 @@
     import {
         describeCapability,
         isUnsafeWidgetUrl,
+        widgetOrigin,
         type RoomWidget,
     } from "$lib/utils/widgets";
     import {
@@ -64,6 +74,21 @@
         isUnsafeWidgetUrl(req.url, location.origin) ||
         (!!url && isUnsafeWidgetUrl(url, location.origin));
 
+    // The same first-load confirmation as WidgetFrame, per account and origin.
+    // A modal is opened by a widget the user already runs, but it may point at
+    // another host, so it is gated too. Cancel dismisses the modal.
+    const urlOrigin = url ? widgetOrigin(url) : null;
+    const originPending = $derived(
+        !unsafe &&
+            !!url &&
+            needsWidgetOriginConsent(
+                url,
+                location.origin,
+                confirmedWidgetOrigins(auth.userId),
+            ),
+    );
+    const sendsUserId = !!url && widgetUrlSendsUserId(url, auth.userId);
+
     let iframeEl = $state<HTMLIFrameElement | null>(null);
     let frameSrc = $state<string | null>(null);
     let handle = $state.raw<MountedWidget | null>(null);
@@ -72,7 +97,7 @@
     // so the widget's first request is answered (see WidgetFrame).
     $effect(() => {
         const el = iframeEl;
-        if (!el || unsafe || !url) return;
+        if (!el || unsafe || !url || originPending) return;
         const u = url;
         const m = untrack(() =>
             mountWidget({
@@ -188,6 +213,17 @@
                 <p class="p-4 text-sm text-zam-textMuted">
                     {t("widgets.unavailable")}
                 </p>
+            {:else if originPending}
+                <WidgetOriginConsent
+                    widgetName={req.name || t("widgets.modal.fallbackTitle")}
+                    origin={urlOrigin ?? url}
+                    {sendsUserId}
+                    onLoad={() => {
+                        if (urlOrigin)
+                            confirmWidgetOrigin(auth.userId, urlOrigin);
+                    }}
+                    onCancel={dismiss}
+                />
             {:else}
                 <iframe
                     bind:this={iframeEl}

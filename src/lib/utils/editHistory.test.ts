@@ -167,3 +167,42 @@ describe("normaliseVersionContent", () => {
         ).toEqual({ msgtype: "m.text", body: "hi" });
     });
 });
+
+describe("buildEditHistory with a hidden-history placeholder", () => {
+    const PLACEHOLDER: EditHistoryOriginal = {
+        eventId: "$placeholder",
+        sender: "@alice:example.org",
+        ts: 1000,
+        content: {
+            msgtype: "m.text",
+            body: "_",
+            "moe.crafty.hidden_history": true,
+        },
+    };
+
+    it("drops the placeholder version so history starts at the first real version", () => {
+        const versions = buildEditHistory(PLACEHOLDER, [
+            edit("$initial", 1100, "hello"),
+            edit("$second", 1200, "hello there"),
+        ]);
+        expect(versions.map((v) => v.eventId)).toEqual(["$initial", "$second"]);
+        expect(versions[0].content?.body).toBe("hello");
+    });
+
+    it("drops redacted edits", () => {
+        const versions = buildEditHistory(PLACEHOLDER, [
+            { ...edit("$gone", 1100, "secret"), redacted: true },
+            edit("$initial", 1200, "hello"),
+        ]);
+        expect(versions.map((v) => v.eventId)).toEqual(["$initial"]);
+    });
+
+    it("returns an empty list when no real edit exists yet", () => {
+        expect(buildEditHistory(PLACEHOLDER, [])).toEqual([]);
+    });
+
+    it("keeps the original for a normal message", () => {
+        const versions = buildEditHistory(ORIGINAL, [edit("$e", 1100, "two")]);
+        expect(versions.map((v) => v.eventId)).toEqual(["$orig", "$e"]);
+    });
+});

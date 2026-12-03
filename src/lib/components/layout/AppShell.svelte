@@ -340,6 +340,8 @@
         previewForEvent,
     } from "$lib/utils/encryptionState";
     import { notificationBody } from "$lib/utils/notificationPrivacy";
+    import { isHiddenHistoryPlaceholder } from "$lib/utils/hiddenHistory";
+    import { whenHiddenEditArrives } from "$lib/utils/hiddenHistoryWait";
     import { playPing } from "$lib/audio/soundEffects";
     import {
         type NativeNotificationHandle,
@@ -1193,10 +1195,23 @@
         room: Room,
         loud: boolean,
         live: boolean,
+        hiddenEditWaited: boolean = false,
     ) {
         // Do Not Disturb: no popup, sound or inbox ping on this device either
         // (the master push rule only silences the server's pushes).
         if (settingsState.doNotDisturb) return;
+        // A hidden-history placeholder ("_") shows its real text only once the
+        // edit carrying it arrives: wait up to 3 s, then fall back to the
+        // generic "sent a message" body. Never the "_".
+        if (
+            !hiddenEditWaited &&
+            isHiddenHistoryPlaceholder(event.getContent())
+        ) {
+            whenHiddenEditArrives(event, () =>
+                emitNotificationNow(event, room, loud, live, true),
+            );
+            return;
+        }
         const content = event.getContent() as any;
         // Order: body, then stable m.text (a string, or the first text/plain
         // entry of an array of representations), then the MSC1767 key that
@@ -1221,7 +1236,10 @@
                     : "";
         // A still-encrypted (undecryptable) event has no cleartext body →
         // show a generic "🔒 Encrypted message" line instead of an empty one.
-        const body = previewForEvent(event.getType(), rawBody);
+        // Still the placeholder after the wait: no text, so the generic line.
+        const body = isHiddenHistoryPlaceholder(content)
+            ? ""
+            : previewForEvent(event.getType(), rawBody);
 
         // Another device of this account is demonstrably in use right now →
         // stay quiet here. The local setting is checked FIRST and is

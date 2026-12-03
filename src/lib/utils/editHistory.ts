@@ -4,6 +4,8 @@
 // each version shows and how the versions are ordered, so it can be tested
 // without a client.
 
+import { isHiddenHistoryPlaceholder } from "./hiddenHistory";
+
 /** The displayable text of one version of a message. */
 export interface EditVersionContent {
     msgtype: string;
@@ -44,6 +46,8 @@ export interface EditHistoryCandidate {
     content?: unknown;
     /** True when the edit is encrypted and could not be decrypted. */
     undecryptable?: boolean;
+    /** True when the edit has been redacted; it is dropped from history. */
+    redacted?: boolean;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -88,15 +92,22 @@ export function buildEditHistory(
     edits: readonly EditHistoryCandidate[],
 ): EditVersion[] {
     const versions: EditVersion[] = [];
-    const originalContent = normaliseVersionContent(original.content);
-    versions.push({
-        eventId: original.eventId,
-        ts: original.ts,
-        content: originalContent,
-    });
+    // A hidden-history placeholder's "_" body is not a real version: history
+    // starts from the first real (initial edit) version.
+    const placeholder = isHiddenHistoryPlaceholder(
+        original.content as Record<string, unknown> | null | undefined,
+    );
+    if (!placeholder) {
+        versions.push({
+            eventId: original.eventId,
+            ts: original.ts,
+            content: normaliseVersionContent(original.content),
+        });
+    }
 
     for (const edit of edits) {
         if (!edit.sender || edit.sender !== original.sender) continue;
+        if (edit.redacted) continue;
         if (edit.undecryptable) {
             versions.push({
                 eventId: edit.eventId,

@@ -1500,6 +1500,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.galleryDownload": "Descargar {name}",
     "messageItem.galleryEmpty": "Galería vacía",
     "messageItem.edited": "(editado)",
+    "messageItem.messageLoading": "Cargando mensaje",
     "codeBlock.showMore": "Mostrar más",
     "codeBlock.showLess": "Mostrar menos",
     "messageItem.decryptingImage": "Descifrando la imagen...",
@@ -1994,6 +1995,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.privacy": "Privacidad",
     "privacySafetySettings.privateReadReceipts":
         "Confirmaciones de lectura privadas",
+    "privacySafetySettings.hideEditHistory": "Ocultar historial de ediciones",
+    "privacySafetySettings.hideEditHistoryHint":
+        'Cada mensaje se envía como un marcador de posición y luego se edita con el texto real. Al editar se borran las versiones anteriores, así que nadie puede leer el original ni el historial de ediciones. Otras apps muestran cada mensaje como editado, y sus notificaciones pueden mostrar "_".',
+    "hiddenHistory.editFailed":
+        "No se pudo enviar el texto de un mensaje, así que el mensaje se eliminó.",
+    "hiddenHistory.copyText": "Copiar texto",
     "privacySafetySettings.sendTypingIndicators":
         "Enviar indicadores de escritura",
     "privacySafetySettings.indexEncryptedRooms":
@@ -3339,7 +3346,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.shareVocalCut":
         "Mantener las voces claras sobre el audio compartido",
     "voiceAudioSettings.shareVocalCutHint":
-        "Baja las frecuencias de la voz en el sonido de la pantalla compartida, como la música de una tienda, para que se entienda mejor a quien habla.",
+        "Baja las frecuencias de la voz en el sonido de la pantalla compartida y en los sonidos del panel de sonidos, como la música de una tienda, para que se entienda mejor a quien habla.",
     "voiceAudioSettings.shareVocalCutOnlyTalking":
         "Solo mientras alguien habla",
     "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
@@ -5300,6 +5307,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Al abrirlo se comparten tu ID de usuario, tu nombre, tu avatar y el ID de esta sala con {host}. No puede leer ni cambiar nada más hasta que lo permitas.",
     "widgets.consent.open": "Abrir widget",
     "widgets.consent.once": "Solo esta vez",
+    "widgets.origin.title": "¿Cargar {widget}?",
+    "widgets.origin.from": "Este widget se carga desde:",
+    "widgets.origin.warning":
+        "Al cargarlo, tu navegador se conecta directamente con {host}. Ese sitio puede ver tu dirección IP y tu navegador, puede mostrar cualquier cosa, y Zam no lo verifica.",
+    "widgets.origin.sendsUserId":
+        "Esta dirección también incluye tu ID de Matrix, que se envía a {host}.",
+    "widgets.origin.load": "Cargar widget",
+    "widgets.origin.cancel": "Cancelar",
+    "widgets.origin.declined": "Este widget no está cargado.",
+    "widgets.origin.review": "Revisar de nuevo",
     "widgets.permissions.button": "Permisos",
     "widgets.permissions.title": "Permisos de {widget}",
     "widgets.permissions.allowed": "Permitidos",
