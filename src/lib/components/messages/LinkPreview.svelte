@@ -513,6 +513,32 @@
             ? thumbnailUrl(src, 1024, 768, "scale")
             : src;
     });
+    // Low-quality placeholder: a 32 px thumbnail of the same media, drawn
+    // blurred under the full image while it loads. Only for authed mxc media,
+    // where the full image is a thumbnail URL too.
+    const lqipSrc = $derived.by(() => {
+        const src = preview?.imageUrl ?? null;
+        return src && isAuthedMediaUrl(src)
+            ? thumbnailUrl(src, 32, 32, "scale")
+            : null;
+    });
+    // Load state is keyed by the src it was for, so a new preview image
+    // starts unloaded without an effect to reset it.
+    let loadedSrc = $state<string | null>(null);
+    let lqipGoneSrc = $state<string | null>(null);
+    let lqipFailedSrc = $state<string | null>(null);
+    const imageLoaded = $derived(
+        previewImageSrc !== null && loadedSrc === previewImageSrc,
+    );
+    // Drives the rim: indeterminate while the full image is in flight.
+    const imageLoading = $derived(
+        !!previewImageSrc && !imageError && !imageLoaded,
+    );
+    const showLqip = $derived(
+        !!lqipSrc &&
+            lqipFailedSrc !== lqipSrc &&
+            lqipGoneSrc !== previewImageSrc,
+    );
 
     // A video preview with no poster used to mount its <video> unplayed to
     // show the first frame, which holds a decoder and buffered frames in
@@ -566,10 +592,17 @@
     const cardImageBox = $derived(
         reservedMediaBox(preview?.imageWidth, preview?.imageHeight, 480, 288),
     );
-    const cardImageClass = $derived(
+    // The frame (sized box, clips the LQIP) and the image inside it. The
+    // frame takes the margin so the LQIP covers exactly the image.
+    const cardFrameClass = $derived(
         cardImageBox
-            ? "max-w-full h-auto max-h-72"
-            : "w-full max-w-[480px] aspect-[1200/630] bg-black/10",
+            ? "block w-fit max-w-full self-start mt-1 rounded overflow-hidden"
+            : "block w-full max-w-[480px] mt-1 rounded overflow-hidden",
+    );
+    const cardImgClass = $derived(
+        cardImageBox
+            ? "relative block max-w-full h-auto max-h-72 rounded object-contain cursor-pointer"
+            : "relative block w-full aspect-[1200/630] bg-black/10 rounded object-contain cursor-pointer",
     );
 
     // What the preview most likely is, for the placeholder: media on its own
@@ -767,7 +800,7 @@
 {:else if pending && !preview}
     {#if likelyMedia}
         <div
-            class="skeleton-delay mt-1 w-full max-w-[min(100%,32rem)] aspect-video rounded-lg bg-zam-backgroundSecondary"
+            class="embed-rim skeleton-delay mt-1 w-full max-w-[min(100%,32rem)] aspect-video rounded-lg bg-zam-backgroundSecondary"
             aria-hidden="true"
         ></div>
     {:else}
@@ -775,7 +808,7 @@
              the fixed image box. -->
         <div class="skeleton-delay mt-2" aria-hidden="true">
             <div
-                class="flex max-w-lg rounded overflow-hidden border border-zam-divider bg-zam-backgroundSecondary"
+                class="embed-rim flex max-w-lg rounded overflow-hidden border border-zam-divider bg-zam-backgroundSecondary"
             >
                 <div class="w-1 flex-shrink-0 bg-zam-divider"></div>
                 <div class="flex flex-1 min-w-0 flex-col p-3 gap-3">
@@ -850,7 +883,10 @@
         {@render videoMedia()}
     {:else if preview.imageUrl && !imageError && canLoad(preview.imageUrl) && (!hasMeta || isGifSite)}
         <!-- Direct image embed — same style as uploaded images -->
-        <div class="relative inline-block group/media mt-1">
+        <div
+            class="relative inline-block group/media mt-1 rounded-lg"
+            class:embed-rim={imageLoading}
+        >
             <a
                 href={preview.imageUrl}
                 target="_blank"
@@ -861,29 +897,19 @@
                 }}
             >
                 {#if embedImageBox}
-                    <img
-                        src={previewImageSrc}
-                        use:cancelOffscreenImage={previewImageSrc}
-                        alt=""
-                        width={embedImageBox.width}
-                        height={embedImageBox.height}
-                        class="max-w-full h-auto rounded-lg object-contain cursor-pointer block"
-                        loading="lazy"
-                        referrerpolicy="no-referrer"
-                        onerror={() => (imageError = true)}
-                        onload={learnImageSize(preview.imageUrl)}
-                    />
+                    {@render previewImage(
+                        "block w-fit max-w-full rounded-lg",
+                        "max-w-full h-auto rounded-lg object-contain cursor-pointer",
+                        "",
+                        embedImageBox.width,
+                        embedImageBox.height,
+                    )}
                 {:else}
-                    <img
-                        src={previewImageSrc}
-                        use:cancelOffscreenImage={previewImageSrc}
-                        alt=""
-                        class="max-w-[min(100%,32rem)] max-h-96 rounded-lg object-contain cursor-pointer block"
-                        loading="lazy"
-                        referrerpolicy="no-referrer"
-                        onerror={() => (imageError = true)}
-                        onload={learnImageSize(preview.imageUrl)}
-                    />
+                    {@render previewImage(
+                        "block w-fit max-w-[min(100%,32rem)] max-h-96 rounded-lg",
+                        "max-w-[min(100%,32rem)] max-h-96 rounded-lg object-contain cursor-pointer",
+                        "",
+                    )}
                 {/if}
             </a>
             <button
@@ -936,6 +962,7 @@
                 target="_blank"
                 rel="noopener noreferrer"
                 class="flex max-w-lg rounded overflow-hidden border border-zam-divider bg-zam-backgroundSecondary hover:bg-zam-messageHover transition-colors no-underline"
+                class:embed-rim={imageLoading}
             >
                 <!-- Left accent bar -->
                 <div class="w-1 flex-shrink-0 bg-zam-accent"></div>
@@ -979,18 +1006,13 @@
                                     ? 'w-fit self-start'
                                     : 'w-full max-w-[480px]'}"
                             >
-                                <img
-                                    src={previewImageSrc}
-                                    use:cancelOffscreenImage={previewImageSrc}
-                                    alt={preview.title ?? ""}
-                                    width={cardImageBox?.width}
-                                    height={cardImageBox?.height}
-                                    onerror={() => (imageError = true)}
-                                    onload={learnImageSize(preview.imageUrl)}
-                                    class="{cardImageClass} rounded mt-1 object-contain cursor-pointer"
-                                    loading="lazy"
-                                    referrerpolicy="no-referrer"
-                                />
+                                {@render previewImage(
+                                    cardFrameClass,
+                                    cardImgClass,
+                                    preview.title ?? "",
+                                    cardImageBox?.width,
+                                    cardImageBox?.height,
+                                )}
                                 <div
                                     class="absolute inset-0 flex items-center justify-center pointer-events-none"
                                 >
@@ -1009,22 +1031,17 @@
                         {:else}
                             <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                             <!-- svelte-ignore a11y_click_events_have_key_events -->
-                            <img
-                                src={previewImageSrc}
-                                use:cancelOffscreenImage={previewImageSrc}
-                                alt={preview.title ?? ""}
-                                width={cardImageBox?.width}
-                                height={cardImageBox?.height}
-                                onerror={() => (imageError = true)}
-                                onload={learnImageSize(preview.imageUrl)}
-                                class="{cardImageClass} rounded mt-1 object-contain cursor-pointer"
-                                loading="lazy"
-                                referrerpolicy="no-referrer"
-                                onclick={(e) => {
+                            {@render previewImage(
+                                cardFrameClass,
+                                cardImgClass,
+                                preview.title ?? "",
+                                cardImageBox?.width,
+                                cardImageBox?.height,
+                                (e) => {
                                     e.preventDefault();
                                     lightboxOpen = true;
-                                }}
-                            />
+                                },
+                            )}
                         {/if}
                     {/if}
                 </div>
@@ -1213,6 +1230,53 @@
     {/if}
 {/snippet}
 
+{#snippet previewImage(
+    frameClass: string,
+    imgClass: string,
+    alt: string,
+    width?: number,
+    height?: number,
+    onclick?: (e: MouseEvent) => void,
+)}
+    <!-- A preview image in a frame sized to the image. Under it, when the
+         media is authed mxc, a blurred 32 px thumbnail; the full image fades
+         in over it, and the thumbnail is dropped once the fade has run. -->
+    <span class="relative overflow-hidden {frameClass}">
+        {#if showLqip && lqipSrc}
+            <img
+                src={lqipSrc}
+                alt=""
+                aria-hidden="true"
+                class="embed-lqip absolute inset-0 w-full h-full object-cover pointer-events-none"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                onerror={() => (lqipFailedSrc = lqipSrc)}
+            />
+        {/if}
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+        <img
+            src={previewImageSrc}
+            use:cancelOffscreenImage={previewImageSrc}
+            {alt}
+            {width}
+            {height}
+            class="embed-full {imgClass}"
+            class:embed-pending={!imageLoaded}
+            loading="lazy"
+            referrerpolicy="no-referrer"
+            {onclick}
+            onerror={() => (imageError = true)}
+            onload={(e) => {
+                const src = previewImageSrc;
+                loadedSrc = src;
+                learnImageSize(preview?.imageUrl)(e);
+                setTimeout(() => (lqipGoneSrc = src), 160);
+            }}
+        />
+    </span>
+{/snippet}
+
 <style>
     /* Space is reserved at once, but the placeholder stays invisible for the
        first 500ms so a preview that resolves quickly never flashes it. */
@@ -1223,5 +1287,73 @@
         from {
             opacity: 0;
         }
+    }
+
+    /* Blurred 32 px placeholder under a preview image. The scale hides the
+       blurred edges; the frame clips them. */
+    .embed-lqip {
+        filter: blur(12px);
+        transform: scale(1.1);
+    }
+    /* The full image fades in over the placeholder. The app-wide
+       reduced-motion rule in app.css collapses this duration. */
+    .embed-full {
+        transition: opacity 150ms ease-out;
+    }
+    .embed-full.embed-pending {
+        opacity: 0;
+    }
+
+    /* Indeterminate rim while an image loads: a 2 px conic highlight that
+       travels round the box's border, masked to the ring so the layout is
+       untouched. The pseudo-element is absolute, so no size changes. Angle
+       animates through a registered property; without it the ring is static. */
+    @property --embed-rim-angle {
+        syntax: "<angle>";
+        inherits: false;
+        initial-value: 0deg;
+    }
+    .embed-rim {
+        position: relative;
+    }
+    .embed-rim::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        padding: 2px;
+        border-radius: inherit;
+        pointer-events: none;
+        background: conic-gradient(
+            from var(--embed-rim-angle),
+            transparent 0deg,
+            rgb(var(--zam-accent-rgb)) 80deg,
+            transparent 150deg
+        );
+        -webkit-mask:
+            linear-gradient(#000 0 0) content-box,
+            linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        mask:
+            linear-gradient(#000 0 0) content-box exclude,
+            linear-gradient(#000 0 0);
+        mask-composite: exclude;
+        animation: embed-rim-spin 1.4s linear infinite;
+    }
+    @keyframes embed-rim-spin {
+        to {
+            --embed-rim-angle: 360deg;
+        }
+    }
+    /* Reduced motion (OS or in-app toggle): no sweep, a faint static ring. */
+    @media (prefers-reduced-motion: reduce) {
+        .embed-rim::before {
+            animation: none;
+            background: rgb(var(--zam-accent-rgb) / 0.35);
+        }
+    }
+    :global(:root[data-reduce-motion="true"]) .embed-rim::before {
+        animation: none;
+        background: rgb(var(--zam-accent-rgb) / 0.35);
     }
 </style>
