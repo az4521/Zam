@@ -240,6 +240,73 @@ function onAu(au: {
     tick(au.ts);
 }
 
+/** Listen to a helper's port for its AUs, info and end. */
+function attachHelper(port: MessagePort): void {
+    helper = port;
+    port.onmessage = (ev: MessageEvent<unknown>) => {
+        const m = ev.data as
+            | {
+                  type: "au";
+                  key: boolean;
+                  ts: number;
+                  data: ArrayBuffer;
+                  layer?: number;
+              }
+            | { type: "info"; info: unknown }
+            | { type: "ended"; reason: string }
+            | null;
+        if (!m) return;
+        if (m.type === "au") onAu(m);
+        else if (m.type === "info")
+            self.postMessage({ type: "info", info: m.info } satisfies ToMain);
+        else if (m.type === "ended") {
+            if (m.reason === "replaced") {
+                // A source swap closed this helper: the generators, the
+                // substitution port and the publication carry on, and the
+                // new helper is attached by swap().
+                port.onmessage = null;
+                port.close();
+                if (helper === port) helper = null;
+                self.postMessage({
+                    type: "info",
+                    info: { event: "helper-replaced" },
+                } satisfies ToMain);
+            } else stop(m.reason);
+        }
+    };
+}
+
+/** Plug a new helper port into the running share (the window was changed).
+ *  The publication, generators and substitution port stay as they are. */
+function swap(port: MessagePort): void {
+    if (!sub) {
+        // Stopped since the page sent the port: nothing to feed it.
+        port.close();
+        return;
+    }
+    if (helper) {
+        helper.onmessage = null;
+        helper.postMessage({ cmd: "stop" });
+        helper.close();
+        helper = null;
+    }
+    // The new helper's stream starts with its own SPS and keyframe, which may
+    // differ in size or codec from the old one's: decode it from scratch.
+    resetDecoder();
+    // The PlaceholderClock is kept: both helpers capture on the same QPC
+    // clock, so capture times stay monotonic across the swap (a reset would
+    // leave the clock at -Infinity until the first fresh AU, and a catch-up
+    // placeholder stamped in that state would carry a -Infinity timestamp).
+    attachHelper(port);
+    port.postMessage({ cmd: "fps", fps });
+    port.postMessage({ cmd: "key", layer: 0 });
+    port.postMessage({ cmd: "key", layer: 1 });
+    self.postMessage({
+        type: "info",
+        info: { event: "helper-swapped" },
+    } satisfies ToMain);
+}
+
 function stop(reason: string): void {
     clearInterval(statsTimer);
     resetDecoder();
@@ -261,12 +328,14 @@ self.onmessage = (
         | { cmd: "stop" }
         | { cmd: "fps"; fps: number }
         | { cmd: "bitrate"; bps: number }
+        | { cmd: "swap"; helper: MessagePort }
     >,
 ) => {
     const msg = e.data;
     if ("cmd" in msg) {
         // stop ends the helper; fps and bitrate are passed on to it.
         if (msg.cmd === "stop") stop("stop");
+        else if (msg.cmd === "swap") swap(msg.helper);
         else {
             if (msg.cmd === "fps") fps = msg.fps;
             helper?.postMessage(msg);
@@ -275,7 +344,6 @@ self.onmessage = (
     }
     writer = msg.writable.getWriter();
     previewWriter = msg.preview.getWriter();
-    helper = msg.helper;
     sub = msg.sub;
     fps = msg.fps;
     if (msg.layered) {
@@ -293,22 +361,5 @@ self.onmessage = (
             });
         else if (ev.data?.req === "catchup") tick();
     };
-    helper.onmessage = (ev: MessageEvent<unknown>) => {
-        const m = ev.data as
-            | {
-                  type: "au";
-                  key: boolean;
-                  ts: number;
-                  data: ArrayBuffer;
-                  layer?: number;
-              }
-            | { type: "info"; info: unknown }
-            | { type: "ended"; reason: string }
-            | null;
-        if (!m) return;
-        if (m.type === "au") onAu(m);
-        else if (m.type === "info")
-            self.postMessage({ type: "info", info: m.info } satisfies ToMain);
-        else if (m.type === "ended") stop(m.reason);
-    };
+    attachHelper(msg.helper);
 };

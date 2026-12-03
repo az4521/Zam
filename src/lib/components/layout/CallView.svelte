@@ -17,6 +17,7 @@
         Video,
         VideoOff,
         MonitorUp,
+        RefreshCw,
         FileVideo,
         EllipsisVertical,
         MonitorSmartphone,
@@ -73,6 +74,8 @@
         toggleCallDeafen,
         toggleCamera,
         toggleScreenShare,
+        canChangeShareSource,
+        changeScreenShareSource,
         toggleFileShare,
         toggleShareAudioMute,
         focusTile,
@@ -1186,6 +1189,16 @@
                     >
                         <MonitorUp size={20} />
                     </button>
+                    {#if canChangeShareSource()}
+                        <button
+                            onclick={() => void changeScreenShareSource()}
+                            class="p-3 rounded-full hover:bg-zam-messageHover text-zam-textPrimary"
+                            title={t("common.changeShareSource")}
+                            aria-label={t("common.changeShareSource")}
+                        >
+                            <RefreshCw size={20} />
+                        </button>
+                    {/if}
                 {/if}
                 {#if fileShareSupported}
                     <button

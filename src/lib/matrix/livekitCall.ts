@@ -286,6 +286,8 @@ import {
     cancelShareAudioWait,
     releaseShareAudio,
     stopShareAudioCapture,
+    type NativeSharePort,
+    type ShareAudioResult,
 } from "$lib/desktopScreenShare";
 import {
     openShareAudioTrack,
@@ -4021,7 +4023,14 @@ function isUserCancel(err: unknown): boolean {
 interface NativeShareHandle {
     send(command: NativeShareCommand): void;
     destroy(): unknown;
+    /** Plug a new helper's port in (the window was changed); false when the
+     *  source is gone. Windows only. */
+    swapHelper?(port: MessagePort): boolean;
 }
+
+/** Set while a source change is swapping or republishing the share: the old
+ *  helper's "replaced" end is expected then, not the share ending. */
+let changingShareSource = false;
 
 /** A native screen share in progress (matrix/call/nativeShare.ts). */
 interface NativeShareState {
@@ -4116,12 +4125,18 @@ function nativeSharePublishOptions() {
 async function startNativeShare(
     call: ActiveVoiceCall,
     track: LivekitClient.LocalTrack,
+    /** The helper port already taken for this pick (null: none came). When
+     *  undefined, the port is waited for here. */
+    known?: NativeSharePort | null,
 ): Promise<boolean> {
-    const picked = await takeNativeSharePort(
-        settingsState.obsGameCapture
-            ? NATIVE_OBS_PORT_WAIT_MS
-            : NATIVE_PORT_WAIT_MS,
-    );
+    const picked =
+        known !== undefined
+            ? known
+            : await takeNativeSharePort(
+                  settingsState.obsGameCapture
+                      ? NATIVE_OBS_PORT_WAIT_MS
+                      : NATIVE_PORT_WAIT_MS,
+              );
     if (!picked) {
         console.warn(
             "[native share] no helper port; using the browser's capture",
@@ -4150,6 +4165,9 @@ async function startNativeShare(
         onInfo: nativeShareLogger(helper),
         onEnded: (reason) => {
             if (!processor || nativeShare?.handle !== processor) return;
+            // A source change hands the share to a new helper; the old one's
+            // "replaced" is not the share ending.
+            if (changingShareSource && reason === "replaced") return;
             console.warn(
                 `[native share] stopped: the helper ended (${reason}); the share is over`,
             );
@@ -4385,6 +4403,74 @@ function screenShareQualityKey(): string {
     return `${settingsState.screenShareResolution}|${settingsState.screenShareFps}|${screenShareBitratePicked()}`;
 }
 
+/** The capture options of a screen share (the picker's audio choice, the
+ *  resolution, and the content hint). Shared by the start and the source
+ *  change, so both open the picker the same way. */
+function screenShareCapture(): LivekitClient.ScreenShareCaptureOptions {
+    return {
+        // The desktop picker asks about audio itself (defaulting to this
+        // setting), and per-application choices need it asked.
+        audio: pickerOffersShareAudio() || settingsState.shareSystemAudio,
+        resolution: screenShareCaptureResolution(
+            settingsState.screenShareResolution,
+            Number(settingsState.screenShareFps),
+        ),
+        // A screen share is mostly text/UI: bias the encoder toward keeping
+        // resolution sharp rather than dropping it to hold framerate under
+        // load (which blurs text while scrolling). The opposite of camera
+        // video — do NOT flip this back to "motion"/"maintain-framerate" for
+        // the screen-share path.
+        contentHint: "detail",
+    };
+}
+
+/** Set the native helper up for the share about to be picked (or discard a
+ *  stale port). Same arguments for a start and a source change. */
+function configureShareNative(call: ActiveVoiceCall): void {
+    nativeRequested = nativeWanted(call);
+    const res = screenShareCaptureResolution(
+        settingsState.screenShareResolution,
+        Number(settingsState.screenShareFps),
+    );
+    configureNativeShare({
+        enabled: nativeRequested,
+        fps: res.frameRate,
+        // Low until WebRTC has an uplink estimate; tuneNativeBitrate then
+        // follows it up to the pick.
+        bitrate: nativeBitrateTarget(screenShareBitratePicked(), null),
+        simulcast: true,
+        maxWidth: res.width,
+        maxHeight: res.height,
+        obsGameCapture: settingsState.obsGameCapture,
+    });
+}
+
+/** Publish options for one captured track of a screen share: a native
+ *  share's H.264 placeholder (starting the helper, with `known` its port or
+ *  null when none came; undefined waits for it), else the encoding and codec
+ *  of the browser's capture. */
+async function sharePublishOptions(
+    call: ActiveVoiceCall,
+    track: LivekitClient.LocalTrack,
+    known?: NativeSharePort | null,
+): Promise<LivekitClient.TrackPublishOptions> {
+    if (track.kind === "video" && nativeRequested) {
+        if (await startNativeShare(call, track, known))
+            return nativeSharePublishOptions();
+    }
+    if (track.kind === "video") await trimShareForGpu(track);
+    return {
+        screenShareEncoding: screenShareEncodingFor(
+            screenShareStartBitrate(),
+            Number(settingsState.screenShareFps),
+        ),
+        degradationPreference: "maintain-resolution",
+        ...(track.kind === "video"
+            ? shareCodecOptions(call, track)
+            : videoCodecPublishOptions(call)),
+    };
+}
+
 /** Start/stop publishing a screen share (with system audio per settings).
  *  Returns whether a share is now being published. The store drives its UI
  *  state from LocalTrackPublished/Unpublished, so this return is advisory. */
@@ -4406,61 +4492,13 @@ export async function setScreenShareEnabled(on: boolean): Promise<boolean> {
     if (!on && nativeShare?.call === call)
         console.info("[native share] stopping: the share was turned off");
     nativeRequested = on && nativeWanted(call);
-    if (on) {
-        const res = screenShareCaptureResolution(
-            settingsState.screenShareResolution,
-            Number(settingsState.screenShareFps),
-        );
-        configureNativeShare({
-            enabled: nativeRequested,
-            fps: res.frameRate,
-            // Low until WebRTC has an uplink estimate; tuneNativeBitrate then
-            // follows it up to the pick.
-            bitrate: nativeBitrateTarget(screenShareBitratePicked(), null),
-            simulcast: true,
-            maxWidth: res.width,
-            maxHeight: res.height,
-            obsGameCapture: settingsState.obsGameCapture,
-        });
-    } else {
-        discardNativeSharePort();
-    }
+    if (on) configureShareNative(call);
+    else discardNativeSharePort();
     try {
         await call.local.setScreenShareEnabled(
             on,
-            {
-                // The desktop picker asks about audio itself (defaulting to
-                // this setting), and per-application choices need it asked.
-                audio:
-                    pickerOffersShareAudio() || settingsState.shareSystemAudio,
-                resolution: screenShareCaptureResolution(
-                    settingsState.screenShareResolution,
-                    Number(settingsState.screenShareFps),
-                ),
-                // A screen share is mostly text/UI: bias the encoder toward
-                // keeping resolution sharp rather than dropping it to hold
-                // framerate under load (which blurs text while scrolling).
-                // The opposite of camera video — do NOT flip this back to
-                // "motion"/"maintain-framerate" for the screen-share path.
-                contentHint: "detail",
-            },
-            async (track) => {
-                if (track.kind === "video" && nativeRequested) {
-                    if (await startNativeShare(call, track))
-                        return nativeSharePublishOptions();
-                }
-                if (track.kind === "video") await trimShareForGpu(track);
-                return {
-                    screenShareEncoding: screenShareEncodingFor(
-                        screenShareStartBitrate(),
-                        Number(settingsState.screenShareFps),
-                    ),
-                    degradationPreference: "maintain-resolution",
-                    ...(track.kind === "video"
-                        ? shareCodecOptions(call, track)
-                        : videoCodecPublishOptions(call)),
-                };
-            },
+            screenShareCapture(),
+            (track) => sharePublishOptions(call, track),
         );
         if (on && nativeShare?.call === call && !call.e2ee && call.lkRoom) {
             // A plain call's share is only substituted if its sender took the
@@ -4689,8 +4727,17 @@ async function stopAndroidShare(): Promise<void> {
 /** Publish the audio the desktop picker set up for the share just started,
  *  if any. Failure leaves the share running without audio. */
 async function publishShareAudio(call: ActiveVoiceCall): Promise<void> {
-    const audio = await takeShareAudio();
-    if (!audio || audio.kind === "none") return;
+    await publishTakenShareAudio(call, await takeShareAudio());
+}
+
+/** Publish the app audio of a grant already taken (see takeShareAudio). The
+ *  capture behind it is already running in main. Returns the published
+ *  track, or null when there was nothing to publish. */
+async function publishTakenShareAudio(
+    call: ActiveVoiceCall,
+    audio: ShareAudioResult | null,
+): Promise<LivekitClient.LocalAudioTrack | null> {
+    if (!audio || audio.kind === "none") return null;
     let handle: ShareAudioTrack | null = null;
     try {
         if (audio.kind !== "failed") handle = await openShareAudioTrack(audio);
@@ -4702,7 +4749,7 @@ async function publishShareAudio(call: ActiveVoiceCall): Promise<void> {
         if (activeVoice === call) {
             notifyVoiceNotice(t("client.couldNotShareScreenAudio"));
         }
-        return;
+        return null;
     }
     const local = call.local;
     const sharing = () =>
@@ -4711,7 +4758,7 @@ async function publishShareAudio(call: ActiveVoiceCall): Promise<void> {
     if (!sharing()) {
         handle.close();
         stopShareAudioCapture();
-        return;
+        return null;
     }
     stopShareAudio();
     const track = new call.lk.LocalAudioTrack(handle.track, undefined, false);
@@ -4727,11 +4774,321 @@ async function publishShareAudio(call: ActiveVoiceCall): Promise<void> {
     } catch (err) {
         console.error("Screen share audio publish failed:", err);
         if (shareAudio?.track === track) stopShareAudio();
-        return;
+        return null;
     }
     // The share may have ended while this published.
-    if (!sharing() && shareAudio?.track === track) stopShareAudio();
+    if (!sharing() && shareAudio?.track === track) {
+        stopShareAudio();
+        return null;
+    }
     notifyCallVideo(call);
+    return track;
+}
+
+/** The source change in flight: a second press joins it instead of opening a
+ *  second picker. */
+let sourceChange: Promise<void> | null = null;
+
+/** Stop a helper taken for a pick that is then not used (as the desktop
+ *  bridge stops a port nobody takes). */
+function stopPickedHelper(picked: NativeSharePort): void {
+    picked.port.postMessage({ cmd: "stop" });
+    picked.port.close();
+}
+
+/** "Change what you're sharing": open the picker and swap the published
+ *  ScreenShare (and its audio) to the new source without unpublishing, so
+ *  viewers keep the share tile. Where the swap can't be done in place (the
+ *  full mesh, or the native helper kinds that differ) the share is republished
+ *  instead. A cancelled picker leaves the share as it was. */
+export function changeScreenShareSource(): Promise<void> {
+    if (!sourceChange) {
+        sourceChange = runChangeScreenShareSource().finally(() => {
+            sourceChange = null;
+        });
+    }
+    return sourceChange;
+}
+
+async function runChangeScreenShareSource(): Promise<void> {
+    const call = activeVoice;
+    if (!call || fileShareRun || androidShare.native) return;
+    const source = call.lk.Track.Source.ScreenShare;
+    const cur = call.local.getTrack(source);
+    if (!cur) return;
+    if (!call.lkRoom || !(cur instanceof call.lk.LocalVideoTrack)) {
+        // Nothing to swap in place (the full mesh publishes its own tracks):
+        // the share is stopped and started again.
+        await setScreenShareEnabled(false);
+        await setScreenShareEnabled(true);
+        return;
+    }
+    // Config first, as a start does: the new grant's helper is launched for
+    // the configuration in place when the picker answers.
+    configureShareNative(call);
+    let tracks: LivekitClient.LocalTrack[];
+    try {
+        tracks = await call.lk.createLocalScreenTracks(screenShareCapture());
+    } catch (err) {
+        // A grant's app audio may still turn up after a failed picker: take
+        // it (or release it when it arrives) so its capture doesn't run on.
+        void takeShareAudio(0).then((a) => {
+            if (a) releaseShareAudio(a);
+        });
+        if (isUserCancel(err)) return;
+        console.error("Screen share source change failed:", err);
+        if (activeVoice === call)
+            notifyVoiceNotice(t("client.couldNotStartScreenShare"));
+        return;
+    }
+    const newVideo = tracks.find(
+        (x): x is LivekitClient.LocalVideoTrack => x.kind === "video",
+    );
+    const newAudio = tracks.find(
+        (x): x is LivekitClient.LocalAudioTrack => x.kind === "audio",
+    );
+    // The app audio of the new grant (Electron). Taken now: main has already
+    // started its capture, if it has one.
+    const appAudio = await takeShareAudio();
+    // The helper port for the new grant, when the native helper is wanted.
+    const nativePick = nativeRequested
+        ? await takeNativeSharePort(
+              settingsState.obsGameCapture
+                  ? NATIVE_OBS_PORT_WAIT_MS
+                  : NATIVE_PORT_WAIT_MS,
+          )
+        : null;
+    if (
+        !newVideo ||
+        activeVoice !== call ||
+        call.local.getTrack(source) !== cur
+    ) {
+        // Nothing to swap to, or the call or share changed while the picker
+        // was open: the new capture is dropped.
+        for (const x of tracks) x.stop();
+        if (appAudio) releaseShareAudio(appAudio);
+        if (nativePick) stopPickedHelper(nativePick);
+        return;
+    }
+
+    const curNative = isNativeShareTrack(cur);
+    const newNative = !!nativePick;
+    const n = nativeShare?.call === call ? nativeShare : null;
+    const progress: SourceChangeProgress = {
+        videoDone: false,
+        oldGone: false,
+        pickUsed: false,
+        audioUsed: false,
+    };
+    changingShareSource = true;
+    try {
+        if (
+            curNative &&
+            nativePick &&
+            n &&
+            (cur.getProcessor() as unknown) === n.handle &&
+            n.handle.swapHelper?.(nativePick.port)
+        ) {
+            // (b) native to native: the helper is swapped under the same
+            // placeholder track, so the viewers' tile stays.
+            progress.pickUsed = true;
+            n.bitrate = null;
+            n.lowBitrate = null;
+            n.helper.info = null;
+            n.helper.size = null;
+            n.reportedSize = null;
+            // The browser capture is only the fallback: stop it, so it
+            // doesn't draw its border.
+            newVideo.mediaStreamTrack.stop();
+            progress.videoDone = true;
+            void logNativeShareStartedOnceInfo(n);
+        } else if (!curNative && !newNative) {
+            // (a) browser to browser: LiveKit moves the sender to the new
+            // capture (through the crop processor, when there is one).
+            newVideo.mediaStreamTrack.contentHint = "detail";
+            await cur.replaceTrack(newVideo.mediaStreamTrack, {
+                userProvidedTrack: false,
+            });
+            // From here the new capture is the live sender track.
+            progress.videoDone = true;
+            try {
+                if (!cur.getProcessor()) await trimShareForGpu(cur);
+                void setScreenShareQuality(
+                    settingsState.screenShareResolution,
+                    Number(settingsState.screenShareFps),
+                );
+                void superviseShareEncoder(call);
+            } catch (err) {
+                console.error("Screen share source trim failed:", err);
+            }
+        } else {
+            // (c) republish: the old share is unpublished (its helper, if any,
+            // ends with it) and the new source published in its place.
+            await republishShareSource(
+                call,
+                cur,
+                newVideo,
+                nativePick,
+                progress,
+            );
+            progress.videoDone = true;
+        }
+        // The share may have ended under us (a failed republish ends it).
+        if (activeVoice !== call || !call.local.getTrack(source)) {
+            newAudio?.stop();
+            if (appAudio) releaseShareAudio(appAudio);
+            return;
+        }
+        progress.audioUsed = true;
+        await swapShareAudio(call, appAudio, newAudio);
+    } catch (err) {
+        console.error("Screen share source change failed:", err);
+        if (!progress.videoDone) {
+            // Nothing live was swapped: undo what this change took.
+            for (const x of tracks) x.stop();
+            if (nativePick && !progress.pickUsed) stopPickedHelper(nativePick);
+            if (appAudio && !progress.audioUsed) releaseShareAudio(appAudio);
+            // The old share is already unpublished: end it, so the state is
+            // consistent (the tile goes, as a failed start's does).
+            if (progress.oldGone)
+                await setScreenShareEnabled(false).catch(() => {});
+            if (activeVoice === call)
+                notifyVoiceNotice(t("client.couldNotStartScreenShare"));
+        } else {
+            // The share is running on its new source: only its audio failed.
+            if (appAudio && !progress.audioUsed) releaseShareAudio(appAudio);
+            if (activeVoice === call)
+                notifyVoiceNotice(t("client.couldNotShareScreenAudio"));
+        }
+    } finally {
+        changingShareSource = false;
+    }
+    if (activeVoice === call) notifyCallVideo(call);
+}
+
+/** How far a source change got, so its failure handling knows what to undo:
+ *  the old video gone, the new helper port handed off, the video swapped
+ *  (the share goes on, so a later failure is audio only), the audio taken. */
+interface SourceChangeProgress {
+    videoDone: boolean;
+    oldGone: boolean;
+    pickUsed: boolean;
+    audioUsed: boolean;
+}
+
+/** Path (c) of a source change: unpublish the share's current video and
+ *  publish the new capture in its place (native or browser, by the pick).
+ *  The old helper, if any, is ended here, so its end is not the share's. */
+async function republishShareSource(
+    call: ActiveVoiceCall,
+    cur: LivekitClient.LocalTrack,
+    newVideo: LivekitClient.LocalVideoTrack,
+    nativePick: NativeSharePort | null,
+    progress: SourceChangeProgress,
+): Promise<void> {
+    const source = call.lk.Track.Source.ScreenShare;
+    if (nativeShare?.call === call) endNativeShare(nativeShare.handle);
+    republishingSource = source;
+    try {
+        await call.local.unpublishTrack(cur);
+        progress.oldGone = true;
+        if (activeVoice !== call) {
+            newVideo.stop();
+            if (nativePick) stopPickedHelper(nativePick);
+            return;
+        }
+        // From here the port belongs to the publish (startNativeShare).
+        progress.pickUsed = true;
+        await call.local.publishTrack(
+            newVideo,
+            await sharePublishOptions(call, newVideo, nativePick),
+        );
+    } finally {
+        republishingSource = null;
+    }
+    if (nativeShare?.call === call) {
+        const ns = nativeShare;
+        const pc =
+            call.e2ee || !call.lkRoom ? null : publisherConnection(call.lkRoom);
+        // A plain call's share is only substituted if its sender took the
+        // transform (as on a start): if not, the share stops and says so.
+        if (pc && !senderHasTransform(pc, ns.track)) {
+            console.error(
+                "[native share] the sender didn't take the substitution transform; using the browser's capture from now on",
+            );
+            nativeDisabled = true;
+            await setScreenShareEnabled(false);
+            notifyVoiceNotice(t("client.couldNotStartScreenShare"));
+            return;
+        }
+        void logNativeShareStartedOnceInfo(ns);
+        void reportNativeShareSize(ns);
+    }
+    void superviseShareEncoder(call);
+}
+
+/** The audio of a source change. Electron's app audio (appAudio) is set up by
+ *  main when the new grant is answered; main also stops the old capture then
+ *  (appAudio.start calls stop first), so the old handle is closed here without
+ *  calling stopShareAudioCapture (that would kill the new capture). Only when
+ *  no new capture is wanted is the running one stopped. Browser audio
+ *  (getDisplayMedia's own) replaces the old track in place, or is published
+ *  when there was none. The mute state is kept. */
+async function swapShareAudio(
+    call: ActiveVoiceCall,
+    appAudio: ShareAudioResult | null,
+    browserAudio: LivekitClient.LocalAudioTrack | undefined,
+): Promise<void> {
+    const local = call.local;
+    const audioSource = call.lk.Track.Source.ScreenShareAudio;
+    const oldApp = shareAudio;
+    // On Electron the app audio is the ScreenShareAudio publication itself, so
+    // it is browser audio only when it isn't the app track (read before the
+    // app audio is unpublished below).
+    const audioPub = local.getTrack(audioSource) as
+        LivekitClient.LocalAudioTrack | undefined;
+    const oldBrowser =
+        audioPub && audioPub !== oldApp?.track ? audioPub : undefined;
+    const wasMuted = !!oldApp?.track.isMuted || !!audioPub?.isMuted;
+    // The app audio wins only when there is no browser audio.
+    const wantApp =
+        !browserAudio &&
+        (appAudio?.kind === "pcm" || appAudio?.kind === "device");
+    // 1. Retire the old app audio (its capture is already the new one's, or
+    //    stopped below).
+    if (oldApp) {
+        shareAudio = null;
+        oldApp.handle.close();
+        await local.unpublishTrack(oldApp.track).catch(() => {});
+    }
+    if (!wantApp && oldApp) stopShareAudioCapture();
+    if (appAudio && !wantApp) releaseShareAudio(appAudio);
+    // 2. Browser audio: in place of the old one, or as the first.
+    let next: LivekitClient.LocalAudioTrack | null = null;
+    if (browserAudio && oldBrowser) {
+        await oldBrowser.replaceTrack(browserAudio.mediaStreamTrack, {
+            userProvidedTrack: false,
+        });
+        next = oldBrowser;
+    } else {
+        if (oldBrowser) await local.unpublishTrack(oldBrowser).catch(() => {});
+        if (browserAudio) {
+            await local.publishTrack(
+                browserAudio,
+                await sharePublishOptions(call, browserAudio),
+            );
+            next = browserAudio;
+        }
+    }
+    // 3. Or the app audio of the new grant.
+    if (wantApp && appAudio)
+        next = await publishTakenShareAudio(call, appAudio);
+    // Keep the mute the user set (the store's flag follows the track).
+    if (next) {
+        if (next.isMuted !== wasMuted)
+            await (wasMuted ? next.mute() : next.unmute()).catch(() => {});
+    }
+    voiceCallState.shareAudioMuted = !!next && wasMuted;
 }
 
 /** Share a local file as the call's screen share. Zam plays the file in a

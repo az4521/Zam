@@ -10,6 +10,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "common.turnOffCamera": "Désactiver la caméra",
     "common.turnOnCamera": "Activer la caméra",
     "common.stopSharing": "Arrêter le partage",
+    "common.changeShareSource": "Changer ce que vous partagez",
     "common.shareYourScreen": "Partager votre écran",
     "fileShare.shareAFile": "Partager un fichier",
     "fileShare.controls": "Commandes du fichier partagé",

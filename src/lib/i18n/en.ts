@@ -39,6 +39,7 @@ export const en = {
     "common.turnOffCamera": "Turn off camera",
     "common.turnOnCamera": "Turn on camera",
     "common.stopSharing": "Stop sharing",
+    "common.changeShareSource": "Change what you're sharing",
     "common.shareYourScreen": "Share your screen",
     "fileShare.shareAFile": "Share a file",
     "fileShare.controls": "File share controls",
