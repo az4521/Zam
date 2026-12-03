@@ -251,17 +251,26 @@ async function loadKlipyEmbed(url: string): Promise<KlipyEmbed | null> {
 
 // Rows remount as the timeline scrolls; one lookup per link is enough. Only
 // answers are kept, so a failed request can be retried by the next mount.
+const MAX_KLIPY_EMBEDS = 500;
 const klipyEmbeds = new Map<string, Promise<KlipyEmbed | null>>();
 
 /** Resolve a klipy.com page from KLIPY's API. Null when it has no such item. */
 export function fetchKlipyEmbed(url: string): Promise<KlipyEmbed | null> {
     let embed = klipyEmbeds.get(url);
-    if (!embed) {
-        embed = loadKlipyEmbed(url).catch((err) => {
-            klipyEmbeds.delete(url);
-            throw err;
-        });
+    if (embed) {
+        klipyEmbeds.delete(url);
         klipyEmbeds.set(url, embed);
+        return embed;
+    }
+    embed = loadKlipyEmbed(url).catch((err) => {
+        if (klipyEmbeds.get(url) === embed) klipyEmbeds.delete(url);
+        throw err;
+    });
+    klipyEmbeds.set(url, embed);
+    while (klipyEmbeds.size > MAX_KLIPY_EMBEDS) {
+        const oldest = klipyEmbeds.keys().next().value;
+        if (oldest === undefined) break;
+        klipyEmbeds.delete(oldest);
     }
     return embed;
 }

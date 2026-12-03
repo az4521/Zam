@@ -71,16 +71,18 @@
 
     // Clean up pendingRemovals once the specific reaction event ID is gone from server state
     $effect(() => {
-        const serverEventIds = new Set(
-            reactions.flatMap((g) => (g.myEventId ? [g.myEventId] : [])),
-        );
-        for (const id of pendingRemovals) {
-            if (!serverEventIds.has(id)) {
-                pendingRemovals = new Set(
-                    [...pendingRemovals].filter((i) => i !== id),
-                );
-            }
+        if (pendingRemovals.size === 0) return;
+        const serverEventIds = new Set<string>();
+        for (const g of reactions) {
+            if (g.myEventId) serverEventIds.add(g.myEventId);
         }
+        let changed = false;
+        const next = new Set<string>();
+        for (const id of pendingRemovals) {
+            if (serverEventIds.has(id)) next.add(id);
+            else changed = true;
+        }
+        if (changed) pendingRemovals = next;
     });
 
     // Decrement count by 1 for pending removals; hide group only if count reaches 0

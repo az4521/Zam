@@ -118,6 +118,33 @@ describe("fetchKlipyEmbed", () => {
             fetchKlipyEmbed("https://klipy.com/gifs/gone"),
         ).resolves.toBeNull();
     });
+
+    it("bounds the embed cache with LRU eviction", async () => {
+        const fetchMock = vi.fn(async (reqUrl: string) => {
+            const slug = new URL(reqUrl).searchParams.get("slugs") ?? "";
+            return {
+                ok: true,
+                status: 200,
+                json: async () =>
+                    items(slug, { hd: { mp4: { url: `${cdn}/${slug}.mp4` } } }),
+            };
+        });
+        vi.stubGlobal("fetch", fetchMock);
+
+        const first = "https://klipy.com/gifs/lru-0";
+        const second = "https://klipy.com/gifs/lru-1";
+        await fetchKlipyEmbed(first);
+        await fetchKlipyEmbed(second);
+        // Touch `first` so `second` becomes the oldest entry.
+        await fetchKlipyEmbed(first);
+        for (let i = 2; i <= 505; i++) {
+            await fetchKlipyEmbed(`https://klipy.com/gifs/lru-${i}`);
+        }
+        fetchMock.mockClear();
+        // `second` was evicted -> fetched again.
+        await fetchKlipyEmbed(second);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
 });
 
 describe("klipy url builders", () => {

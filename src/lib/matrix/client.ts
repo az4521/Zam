@@ -2770,7 +2770,7 @@ async function hydrateRoomListCache(
     if (matrixClient === client) hydrateLearnedMediaSizes(savedSizes ?? []);
     if (matrixClient === client && savedHierarchies)
         for (const [spaceId, list] of Object.entries(savedHierarchies))
-            if (!hierarchyCache.has(spaceId)) hierarchyCache.set(spaceId, list);
+            if (!hierarchyCache.has(spaceId)) setHierarchyCache(spaceId, list);
     if (!snapshot || matrixClient !== client || roomListComplete) return;
     const cache = materializeSnapshot(client, snapshot);
     // The cached tail of an encrypted room is ciphertext. Decrypt the room the
@@ -2794,7 +2794,7 @@ async function hydrateRoomListCache(
         if (matrixClient !== client || roomListComplete) return;
     }
     for (const [spaceId, list] of Object.entries(snapshot.hierarchies ?? {}))
-        if (!hierarchyCache.has(spaceId)) hierarchyCache.set(spaceId, list);
+        if (!hierarchyCache.has(spaceId)) setHierarchyCache(spaceId, list);
     roomListCache = cache;
     for (const r of snapshot.rooms)
         if (r.unread !== undefined) savedUnread.set(r.roomId, r.unread);
@@ -3641,6 +3641,7 @@ export async function trimRoomHistory(
     if (!matrixClient) return false;
     const owner = captureOwnership(matrixClient, clientGeneration);
     const room = owner.client.getRoom(roomId);
+    if (canTrim()) contextTimelineSets.delete(roomId);
     if (!room) return false;
     const chain = liveChainEvents(room);
     const shown = new Set(
@@ -4120,11 +4121,38 @@ interface CachedThreadName {
     bundledEventId: string | null;
 }
 
+const MAX_THREAD_NAMES = 1000;
 const threadNames = new Map<string, CachedThreadName>();
 const threadNameLoads = new Set<string>();
 const threadNameListeners = new Set<() => void>();
 // A root keeps the bundle it arrived with, even after that event is redacted.
 const redactedThreadNames = new Set<string>();
+
+function setThreadNameEntry(key: string, entry: CachedThreadName): void {
+    threadNames.delete(key);
+    threadNames.set(key, entry);
+    while (threadNames.size > MAX_THREAD_NAMES) {
+        const oldest = threadNames.keys().next().value;
+        if (oldest === undefined) break;
+        threadNames.delete(oldest);
+    }
+}
+
+function markRedactedThreadName(eventId: string): void {
+    redactedThreadNames.delete(eventId);
+    redactedThreadNames.add(eventId);
+    while (redactedThreadNames.size > MAX_THREAD_NAMES) {
+        const oldest = redactedThreadNames.values().next().value;
+        if (oldest === undefined) break;
+        redactedThreadNames.delete(oldest);
+    }
+}
+
+onSessionTeardown(() => {
+    threadNames.clear();
+    threadNameLoads.clear();
+    redactedThreadNames.clear();
+});
 
 const threadNameKey = (roomId: string, rootEventId: string) =>
     `${roomId}\u0000${rootEventId}`;
@@ -4186,7 +4214,7 @@ function applyThreadNameEvent(event: MatrixEvent): void {
     if (!cached || cached.eventId !== event.getId()) return;
     const name = parseThreadName(event.getContent());
     if (name === cached.name) return;
-    threadNames.set(key, { ...cached, name });
+    setThreadNameEntry(key, { ...cached, name });
     notifyThreadNames();
 }
 
@@ -4215,7 +4243,7 @@ function markThreadName(
 ): void {
     const key = threadNameKey(room.roomId, rootEventId);
     const cached = threadNames.get(key);
-    threadNames.set(key, {
+    setThreadNameEntry(key, {
         name,
         eventId,
         bundledEventId: cached
@@ -4233,7 +4261,7 @@ async function adoptThreadNameEvent(
 ): Promise<void> {
     const key = threadNameKey(room.roomId, rootEventId);
     const event = client.getEventMapper()({ ...raw, room_id: room.roomId });
-    threadNames.set(key, {
+    setThreadNameEntry(key, {
         name: threadNames.get(key)?.name ?? null,
         eventId: event.getId() ?? null,
         bundledEventId: bundledThreadName(room, rootEventId)?.event_id ?? null,
@@ -4291,11 +4319,14 @@ function loadThreadName(room: Room, rootEventId: string): void {
  * what sync delivered: sync order can differ from event-graph order.
  */
 export function getThreadName(room: Room, rootEventId: string): string | null {
-    const cached = threadNames.get(threadNameKey(room.roomId, rootEventId));
+    const key = threadNameKey(room.roomId, rootEventId);
+    const cached = threadNames.get(key);
     if (!cached) {
         loadThreadName(room, rootEventId);
         return null;
     }
+    threadNames.delete(key);
+    threadNames.set(key, cached);
     const bundled = bundledThreadName(room, rootEventId);
     if (
         matrixClient &&
@@ -4396,7 +4427,7 @@ export function onThreadNameChange(callback: () => void): () => void {
             for (const [key, entry] of threadNames) {
                 if (entry.eventId === redacts) {
                     // Refetch: the next-newest naming event takes over.
-                    redactedThreadNames.add(redacts);
+                    markRedactedThreadName(redacts);
                     threadNames.delete(key);
                     callback();
                 }
@@ -7529,7 +7560,9 @@ export function onMarkedUnreadChange(
     };
 }
 
-export function onAnyReceiptEvent(callback: () => void): () => void {
+export function onAnyReceiptEvent(
+    callback: (event: MatrixEvent, room: Room) => void,
+): () => void {
     if (!matrixClient) return () => {};
     matrixClient.on(RoomEvent.Receipt as never, callback as never);
     return () =>
@@ -7788,6 +7821,7 @@ export function getLoadedEventCount(roomId: string): number {
 // timeline window. Fetch them individually, promise-cached so concurrent
 // renders of the same reply share one request; failures aren't cached so
 // a later re-render can retry.
+const MAX_SINGLE_EVENT_CACHE = 500;
 const singleEventCache = new Map<string, Promise<MatrixEvent | null>>();
 onSessionTeardown(() => singleEventCache.clear());
 
@@ -7798,26 +7832,35 @@ export function fetchSingleEvent(
     if (!matrixClient) return Promise.resolve(null);
     const key = `${roomId}|${eventId}`;
     let promise = singleEventCache.get(key);
-    if (!promise) {
-        promise = matrixClient
-            .fetchRoomEvent(roomId, eventId)
-            .then(async (raw) => {
-                const ev = matrixClient!.getEventMapper()(raw);
-                // The mapper kicks off decryption but returns synchronously, so a
-                // reply target from an encrypted room would otherwise resolve
-                // still-encrypted and render as "Original message unavailable".
-                // A one-off fetched event is not attached to a room's re-emitter,
-                // so the client's Decrypted listener never fires for it (no
-                // timelineTick bump) — await it here instead. No-op when the room
-                // is unencrypted.
-                await matrixClient!.decryptEventIfNeeded(ev);
-                return ev;
-            })
-            .catch(() => {
-                singleEventCache.delete(key);
-                return null;
-            });
+    if (promise) {
+        singleEventCache.delete(key);
         singleEventCache.set(key, promise);
+        return promise;
+    }
+    promise = matrixClient
+        .fetchRoomEvent(roomId, eventId)
+        .then(async (raw) => {
+            const ev = matrixClient!.getEventMapper()(raw);
+            // The mapper kicks off decryption but returns synchronously, so a
+            // reply target from an encrypted room would otherwise resolve
+            // still-encrypted and render as "Original message unavailable".
+            // A one-off fetched event is not attached to a room's re-emitter,
+            // so the client's Decrypted listener never fires for it (no
+            // timelineTick bump) — await it here instead. No-op when the room
+            // is unencrypted.
+            await matrixClient!.decryptEventIfNeeded(ev);
+            return ev;
+        })
+        .catch(() => {
+            if (singleEventCache.get(key) === promise)
+                singleEventCache.delete(key);
+            return null;
+        });
+    singleEventCache.set(key, promise);
+    while (singleEventCache.size > MAX_SINGLE_EVENT_CACHE) {
+        const oldest = singleEventCache.keys().next().value;
+        if (oldest === undefined) break;
+        singleEventCache.delete(oldest);
     }
     return promise;
 }
@@ -7857,11 +7900,16 @@ export async function createContextWindow(
         const win = await prefetched.catch(() => null);
         if (win) {
             const set = windowTimelineSets.get(win);
-            if (set) contextTimelineSets.set(room.roomId, set);
+            if (set) rememberContextTimelineSet(room.roomId, set);
             return win;
         }
     }
-    return loadContextWindow(room, eventId, windowSize);
+    const win = await loadContextWindow(room, eventId, windowSize);
+    if (win) {
+        const set = windowTimelineSets.get(win);
+        if (set) rememberContextTimelineSet(room.roomId, set);
+    }
+    return win;
 }
 
 const CONTEXT_WINDOW_SIZE = 50;
@@ -7895,7 +7943,6 @@ async function loadContextWindow(
     if (window.getEvents().length === 0) return null;
     contextWindowRooms.set(window, room);
     windowTimelineSets.set(window, timelineSet);
-    contextTimelineSets.set(room.roomId, timelineSet);
     return window;
 }
 
@@ -8016,10 +8063,25 @@ export function getUnreadAnchor(roomId: string): string | null {
     }
     return null;
 }
-// Each room's most recent context window set, so findEventById still resolves
-// events that only a jump view holds (reply/edit targets in that view).
+// Most recent opened context window sets (LRU-bounded), so findEventById still
+// resolves events that only a jump view holds (reply/edit targets in that view)
+// without retaining prefetched or long-closed rooms indefinitely.
+const MAX_CONTEXT_TIMELINE_SETS = 4;
 const contextTimelineSets = new Map<string, EventTimelineSet>();
 onSessionTeardown(() => contextTimelineSets.clear());
+
+function rememberContextTimelineSet(
+    roomId: string,
+    set: EventTimelineSet,
+): void {
+    contextTimelineSets.delete(roomId);
+    contextTimelineSets.set(roomId, set);
+    while (contextTimelineSets.size > MAX_CONTEXT_TIMELINE_SETS) {
+        const oldest = contextTimelineSets.keys().next().value;
+        if (oldest === undefined) break;
+        contextTimelineSets.delete(oldest);
+    }
+}
 
 /** The renderable message events currently held by a context window, filtered
  *  identically to the live timeline so the jump view matches normal rendering. */
@@ -8665,7 +8727,7 @@ export async function fetchSpaceHierarchy(
             isKnocked: knockedIds.has(roomId),
         };
     });
-    hierarchyCache.set(spaceId, result);
+    setHierarchyCache(spaceId, result);
     hierarchyFetchedAt.set(spaceId, Date.now());
     persistHierarchiesSoon();
     return result;
@@ -8686,10 +8748,22 @@ export function isJoinedNow(child: SpaceChildInfo): boolean {
 // Last fetched /hierarchy per space. Shown the moment a space or sub-space is
 // opened again (and on boot, via the room-list snapshot) while a fresh fetch
 // runs, so unjoined rooms and sub-space contents don't blink out on a switch.
+const MAX_HIERARCHY_CACHE = 64;
 const hierarchyCache = new Map<string, SpaceChildInfo[]>();
 // When each space's entry was fetched from the server THIS session. Entries
 // restored from the room-list snapshot have none, so they count as stale.
 const hierarchyFetchedAt = new Map<string, number>();
+
+function setHierarchyCache(spaceId: string, list: SpaceChildInfo[]): void {
+    hierarchyCache.delete(spaceId);
+    hierarchyCache.set(spaceId, list);
+    while (hierarchyCache.size > MAX_HIERARCHY_CACHE) {
+        const oldest = hierarchyCache.keys().next().value;
+        if (oldest === undefined) break;
+        hierarchyCache.delete(oldest);
+        hierarchyFetchedAt.delete(oldest);
+    }
+}
 
 // Written to IndexedDB shortly after a fetch lands (one write per burst of
 // sub-space fetches), so the next launch starts from it.
@@ -8713,6 +8787,8 @@ function resetHierarchyCache(): void {
     hierarchyPersistTimer = null;
 }
 
+onSessionTeardown(resetHierarchyCache);
+
 /** Milliseconds since `spaceId`'s hierarchy was last fetched this session,
  *  or null when it has not been (a snapshot-restored entry is not fresh). */
 export function getCachedHierarchyAge(spaceId: string): number | null {
@@ -8723,7 +8799,12 @@ export function getCachedHierarchyAge(spaceId: string): number | null {
 export function getCachedHierarchy(
     spaceId: string,
 ): SpaceChildInfo[] | undefined {
-    return hierarchyCache.get(spaceId);
+    const hit = hierarchyCache.get(spaceId);
+    if (hit !== undefined) {
+        hierarchyCache.delete(spaceId);
+        hierarchyCache.set(spaceId, hit);
+    }
+    return hit;
 }
 
 /** Apply a local change (join, knock) to every cached hierarchy listing it. */
@@ -11417,7 +11498,15 @@ export function isRoomCreator(room: Room, userId: string): boolean {
         for (const id of additional) creators.add(id);
         creatorSetByEvent.set(create, creators);
     }
-    roomCreatorCache.set(room.roomId, creators);
+    if (roomCreatorCache.get(room.roomId) !== creators) {
+        roomCreatorCache.delete(room.roomId);
+        roomCreatorCache.set(room.roomId, creators);
+        while (roomCreatorCache.size > MAX_ROOM_CREATOR_CACHE) {
+            const oldest = roomCreatorCache.keys().next().value;
+            if (oldest === undefined) break;
+            roomCreatorCache.delete(oldest);
+        }
+    }
     return creators.has(userId);
 }
 
@@ -11428,7 +11517,9 @@ const creatorSetByEvent = new WeakMap<MatrixEvent, Set<string>>();
  * Creators seen in each room's `m.room.create`, so a just-joined room whose
  * create event is not in the live timeline yet still reports its creator.
  */
+const MAX_ROOM_CREATOR_CACHE = 500;
 const roomCreatorCache = new Map<string, Set<string>>();
+onSessionTeardown(() => roomCreatorCache.clear());
 
 /**
  * Whether `userId` holds MSC4289 creator power in `room`: a creator of a v12+

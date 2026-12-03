@@ -81,6 +81,10 @@ const {
     VIDEO_TRACK_COUNT_FUNCTION,
     findVideoCaptureService,
 } = require("./videoCaptureReaper.cjs");
+const {
+    createMemoryGuard,
+    formatMemoryBreakdown,
+} = require("./gpuMemoryGuard.cjs");
 
 // userData/main.log: what a packaged app would otherwise lose (crashes, renderer
 // and GPU exits). Capped at start by fileLog.cjs.
@@ -1055,10 +1059,14 @@ ipcMain.on("notify:flash", () => {
 
 // Unread pings: swap in the tray glyph with the red dot (macOS template images
 // cannot be coloured, so there it is a bullet next to the icon instead).
+// Deduplicate unchanged state so we don't repeatedly recreate Win32 HICONs.
+let lastTrayUnread = null;
 ipcMain.on("tray:set-unread", (_e, unread) => {
-    if (!tray) return;
-    tray.setImage(trayImage(!!unread));
-    if (process.platform === "darwin") tray.setTitle(unread ? "\u2022" : "");
+    const next = !!unread;
+    if (!tray || next === lastTrayUnread) return;
+    lastTrayUnread = next;
+    tray.setImage(trayImage(next));
+    if (process.platform === "darwin") tray.setTitle(next ? "\u2022" : "");
 });
 
 // --- OS notifications ------------------------------------------------------
@@ -1067,13 +1075,39 @@ ipcMain.on("tray:set-unread", (_e, unread) => {
 // depends on a permission state that is not reliably "granted" in the desktop
 // shell (so pings flashed the taskbar but showed no pop-up). Clicks and closes
 // are reported back by id so the renderer keeps its own bookkeeping.
+const MAX_LIVE_NOTIFICATIONS = 20;
 const liveNotifications = new Map(); // id -> Notification
 const notificationIdByTag = new Map(); // tag -> id
+// Insertion-ordered ids of notifications that timed out into Windows Action
+// Center: kept alive so clicks and close-on-read still work, but evicted first
+// once liveNotifications exceeds MAX_LIVE_NOTIFICATIONS.
+const timedOutNotifications = new Set();
+let cachedNotificationIcon = null;
+
+function getNotificationIcon() {
+    if (cachedNotificationIcon === null) {
+        cachedNotificationIcon = nativeImage.createFromPath(
+            path.join(ICONS_DIR, "icon.png"),
+        );
+    }
+    return cachedNotificationIcon;
+}
 
 function forgetNotification(id) {
     liveNotifications.delete(id);
+    timedOutNotifications.delete(id);
     for (const [tag, tagId] of notificationIdByTag)
         if (tagId === id) notificationIdByTag.delete(tag);
+}
+
+function trimLiveNotifications() {
+    while (liveNotifications.size > MAX_LIVE_NOTIFICATIONS) {
+        const evictId =
+            timedOutNotifications.values().next().value ??
+            liveNotifications.keys().next().value;
+        if (evictId === undefined) break;
+        forgetNotification(evictId);
+    }
 }
 
 // Platforms where a Notification `id` is the OS's replace key (Windows toast
@@ -1108,7 +1142,7 @@ ipcMain.on("notify:show", (_e, payload) => {
             /* already gone */
         }
     }
-    const icon = nativeImage.createFromPath(path.join(ICONS_DIR, "icon.png"));
+    const icon = getNotificationIcon();
     const n = new Notification({
         // The OS's own replace-by-tag. Closing the previous popup above is not
         // enough on Windows: a toast that timed out into Action Center reports
@@ -1128,6 +1162,7 @@ ipcMain.on("notify:show", (_e, payload) => {
     });
     liveNotifications.set(id, n);
     if (tagStr) notificationIdByTag.set(tagStr, id);
+    trimLiveNotifications();
     const report = (type) => {
         if (mainWindow && !mainWindow.isDestroyed())
             mainWindow.webContents.send("notify:event", { id, type });
@@ -1138,8 +1173,15 @@ ipcMain.on("notify:show", (_e, payload) => {
     });
     n.on("close", (details) => {
         // A Windows toast that timed out has only moved into Action Center:
-        // keep it, so reading the room can still take it down there.
-        if (details?.reason === "timedOut") return;
+        // keep it (up to MAX_LIVE_NOTIFICATIONS), so clicking or reading the
+        // room can still take it down there without leaking indefinitely.
+        if (details?.reason === "timedOut") {
+            if (liveNotifications.has(id)) {
+                timedOutNotifications.add(id);
+                trimLiveNotifications();
+            }
+            return;
+        }
         forgetNotification(id);
         report("close");
     });
@@ -1412,14 +1454,26 @@ ipcMain.handle("link-page:fetch", (_e, url, mode) =>
 // Raised while a call is connected (callPriority.cjs); the page says when.
 const callPriority = createCallPriority(app);
 let callActive = false;
-ipcMain.on("call:set-active", (e, active) => {
+let callNeedsTimers = false;
+ipcMain.on("call:set-active", (e, active, opts) => {
     callActive = !!active;
+    callNeedsTimers = callActive && opts?.needsTimers === true;
     gameGpuPause.onCallChange();
-    callPriority.set(callActive, e.sender);
-    // Hidden to the tray, a call with nobody talking isn't "audible" to
-    // Chromium, so its timers would drop to once a second, and with them the
-    // mic chain's level and drive ticks (audio/micChain.ts).
-    e.sender.setBackgroundThrottling(!callActive);
+    callPriority.set(callActive, e.sender, { includeGpu: hardwareEncoding });
+    // The default mic chain (FastEnhancer + AGC2) runs entirely on the native
+    // AudioWorklet thread and WebRTC runs on native threads, so background
+    // throttling stays ON and Chromium stops drawing/submitting GPU compositor
+    // frames while Zam is occluded behind fullscreen games (e.g. Fortnite).
+    // Only legacy timer-based mic stages (deepfilter drive / normalize) pass
+    // `needsTimers: true` and disable background throttling while hidden.
+    e.sender.setBackgroundThrottling(!callNeedsTimers);
+    if (callActive && windowOutOfSight() && !rendererTrimTimer) {
+        rendererTrimTimer = setTimeout(
+            trimRendererIfIdle,
+            RENDERER_TRIM_CALL_MS,
+        );
+        rendererTrimTimer.unref?.();
+    }
 });
 app.on("will-quit", () => callPriority.restore());
 
@@ -1867,6 +1921,13 @@ let hardwareEncodingStoppedAt = 0;
 ipcMain.on("gpu:hardware-encoding", (_e, encoding) => {
     if (hardwareEncoding && !encoding) hardwareEncodingStoppedAt = Date.now();
     hardwareEncoding = !!encoding;
+    // Only raise the GPU process priority while actually encoding video on it;
+    // lower it back to NORMAL as soon as hardware encoding stops.
+    if (callActive && mainWindow && !mainWindow.isDestroyed()) {
+        callPriority.set(true, mainWindow.webContents, {
+            includeGpu: hardwareEncoding,
+        });
+    }
 });
 
 /** A crash recorded for another GPU or driver than this run's: forget it, so
@@ -1940,37 +2001,48 @@ function recycleGpuIfIdle() {
 
 // The page's JS heap keeps whatever garbage and caches it built up while in
 // use, since nothing prompts a collection once it stops drawing. Out of sight
-// for a minute, with no call, ask V8 for a full collection.
+// for a minute, ask V8 for a full collection; during long hidden calls, keep
+// running V8 GC every 5 minutes (it only runs on the main JS thread and never
+// touches AudioWorklet or WebRTC native threads) while continuing to skip the
+// video capture reaper until the call ends.
 const RENDERER_TRIM_HIDDEN_MS = 60_000;
+const RENDERER_TRIM_CALL_MS = 5 * 60_000;
 let rendererTrimTimer = null;
 let rendererTrimmed = false;
 
 async function trimRendererIfIdle() {
     rendererTrimTimer = null;
-    if (rendererTrimmed || !windowOutOfSight()) return;
-    if (callActive) {
-        rendererTrimTimer = setTimeout(
-            trimRendererIfIdle,
-            RENDERER_TRIM_HIDDEN_MS,
-        );
-        return;
-    }
-    rendererTrimmed = true;
+    if (!windowOutOfSight()) return;
+    if (!callActive && rendererTrimmed) return;
+    if (!callActive) rendererTrimmed = true;
     const dbg = mainWindow.webContents.debugger;
+    let attachedHere = false;
     try {
-        dbg.attach("1.3");
+        if (!dbg.isAttached()) {
+            dbg.attach("1.3");
+            attachedHere = true;
+        }
         // Only a collection. Memory.forciblyPurgeJavaScriptMemory frees more,
         // but it does so by destroying the page's JS contexts: the window
         // comes back as a blank grey page with no script running (verified in
         // a bare BrowserWindow: executeJavaScript times out afterwards).
         await dbg.sendCommand("HeapProfiler.collectGarbage");
-        await reapVideoCaptureIfIdle(dbg);
+        if (!callActive) await reapVideoCaptureIfIdle(dbg);
     } catch (err) {
         console.error("renderer trim failed:", err);
     } finally {
-        try {
-            dbg.detach();
-        } catch {}
+        if (attachedHere) {
+            try {
+                dbg.detach();
+            } catch {}
+        }
+    }
+    if (callActive && windowOutOfSight() && !rendererTrimTimer) {
+        rendererTrimTimer = setTimeout(
+            trimRendererIfIdle,
+            RENDERER_TRIM_CALL_MS,
+        );
+        rendererTrimTimer.unref?.();
     }
 }
 
@@ -2031,11 +2103,12 @@ async function reapVideoCaptureIfIdle(dbg) {
 }
 
 function armGpuRecycle() {
-    if (!rendererTrimmed && !rendererTrimTimer) {
+    if ((!rendererTrimmed || callActive) && !rendererTrimTimer) {
         rendererTrimTimer = setTimeout(
             trimRendererIfIdle,
-            RENDERER_TRIM_HIDDEN_MS,
+            callActive ? RENDERER_TRIM_CALL_MS : RENDERER_TRIM_HIDDEN_MS,
         );
+        rendererTrimTimer.unref?.();
     }
     if (!hardwareAccelerationAtLaunch || gpuRecycled || gpuRecycleTimer) return;
     gpuRecycleTimer = setTimeout(recycleGpuIfIdle, GPU_RECYCLE_HIDDEN_MS);
@@ -2064,6 +2137,77 @@ function announceGpuRecycled() {
     wc.send("gpu:recycled");
     wc.invalidate();
 }
+
+// Watchdog for runaway GPU and input-hook utility process memory
+// (gpuMemoryGuard.cjs). Runs every 15s using app.getAppMetrics() so a leaking
+// GPU process or backed-up uiohook TSFN queue is recycled before exhausting
+// system RAM.
+const MEMORY_GUARD_INTERVAL_MS = 15_000;
+const memoryGuard = createMemoryGuard();
+let memoryGuardTimer = null;
+
+function runMemoryGuard() {
+    const metrics = app.getAppMetrics();
+    const outOfSight = windowOutOfSight();
+    const decision = memoryGuard.evaluate({
+        metrics,
+        now: Date.now(),
+        outOfSight,
+        hardwareEncoding,
+        hardwareAcceleration: hardwareAccelerationAtLaunch,
+    });
+    if (decision.recycleGpu) {
+        mainLog.warn(
+            "memoryGuard",
+            `recycling runaway GPU process (${Math.round(decision.gpuMemoryKb / 1024)} MB >= ${Math.round(decision.gpuLimitKb / 1024)} MB, outOfSight=${outOfSight}, callActive=${callActive}): ${formatMemoryBreakdown(metrics)}`,
+        );
+        if (decision.disableGpuNextRun) {
+            mainLog.warn(
+                "memoryGuard",
+                "repeated emergency GPU recycles; disabling hardware acceleration on next launch",
+            );
+            try {
+                writeGpuPrefs({ gpuCrashLoopAt: Date.now() });
+            } catch {
+                /* best effort */
+            }
+        }
+        repaintGpu();
+        if (outOfSight) {
+            gpuRecycled = true;
+        } else {
+            setTimeout(() => {
+                if (!windowOutOfSight()) announceGpuRecycled();
+                else gpuRecycled = true;
+            }, 1000).unref?.();
+        }
+        if (
+            decision.notifyCrashLoop &&
+            mainWindow &&
+            !mainWindow.isDestroyed()
+        ) {
+            mainWindow.webContents.send("gpu:process-gone", "crash-loop");
+        }
+    }
+    if (decision.recycleInputHook) {
+        mainLog.warn(
+            "memoryGuard",
+            `recycling runaway input hook process (${Math.round(decision.inputHookMemoryKb / 1024)} MB >= ${Math.round(decision.inputHookLimitKb / 1024)} MB): ${formatMemoryBreakdown(metrics)}`,
+        );
+        globalHotkeys.recycle();
+    }
+}
+
+function startMemoryGuard() {
+    if (memoryGuardTimer) return;
+    memoryGuardTimer = setInterval(runMemoryGuard, MEMORY_GUARD_INTERVAL_MS);
+    memoryGuardTimer.unref?.();
+}
+
+app.on("will-quit", () => {
+    clearInterval(memoryGuardTimer);
+    memoryGuardTimer = null;
+});
 
 // Every helper-process exit (GPU, utility, plugin...) leaves a line in main.log,
 // so a crash that only shows as a blank or frozen window can be explained later.
@@ -2116,6 +2260,9 @@ app.on("child-process-gone", (_e, details) => {
     });
     if (!counts || !hardwareAccelerationAtLaunch) return;
     hardwareEncoding = false;
+    if (callActive && mainWindow && !mainWindow.isDestroyed()) {
+        callPriority.set(true, mainWindow.webContents, { includeGpu: false });
+    }
     void app
         .getGPUInfo("basic")
         .then(gpuDriverKey, () => "")
@@ -2142,10 +2289,13 @@ app.on("child-process-gone", (_e, details) => {
 // With Chromium's crash limit off, a GPU that can't start at all (a broken
 // driver) would restart forever with nothing drawn. That many exits this
 // close together is a loop, not memory pressure: start over without the GPU
-// for one run. Not during a call, which keeps its audio through GPU exits.
+// for one run. During an active call, don't force-relaunch (which would drop
+// the call), but still warn once per window and notify the renderer so it can
+// drop GPU work; relaunch only once the call ends.
 const GPU_CRASH_LOOP_EXITS = 10;
 const GPU_CRASH_LOOP_MS = 60_000;
 const gpuExitTimes = [];
+let gpuCrashLoopWarnedAt = 0;
 if (gpuCrashLoopAtLaunch) writeGpuPrefs({ gpuCrashLoopAt: undefined });
 app.on("child-process-gone", (_e, details) => {
     if (details.type !== "GPU" || !hardwareAccelerationAtLaunch) return;
@@ -2153,7 +2303,24 @@ app.on("child-process-gone", (_e, details) => {
     const now = Date.now();
     gpuExitTimes.push(now);
     while (gpuExitTimes[0] < now - GPU_CRASH_LOOP_MS) gpuExitTimes.shift();
-    if (gpuExitTimes.length < GPU_CRASH_LOOP_EXITS || callActive) return;
+    if (gpuExitTimes.length < GPU_CRASH_LOOP_EXITS) return;
+    if (callActive) {
+        if (now - gpuCrashLoopWarnedAt >= GPU_CRASH_LOOP_MS) {
+            gpuCrashLoopWarnedAt = now;
+            mainLog.warn(
+                "gpu",
+                `GPU process exited ${gpuExitTimes.length} times in ${Math.round(GPU_CRASH_LOOP_MS / 1000)}s during an active call; deferring software relaunch until call ends`,
+            );
+            if (mainWindow && !mainWindow.isDestroyed()) {
+                mainWindow.webContents.send("gpu:process-gone", "crash-loop");
+            }
+        }
+        return;
+    }
+    mainLog.warn(
+        "gpu",
+        `GPU process exited ${gpuExitTimes.length} times in ${Math.round(GPU_CRASH_LOOP_MS / 1000)}s; restarting without the GPU`,
+    );
     console.error("GPU process keeps exiting; restarting without the GPU");
     writeGpuPrefs({ gpuCrashLoopAt: now });
     relaunchApp();
@@ -2216,12 +2383,24 @@ ipcMain.on("native-share:configure", (e, cfg) => {
     if (!mainWindow || e.sender !== mainWindow.webContents) return;
     nativeShare.configure(cfg);
 });
-// A reload or a crashed page can't stop its share any more.
+// A reload or a crashed page can't stop its share or call any more.
 app.on("web-contents-created", (_e, contents) => {
     const end = () => {
         if (mainWindow && contents === mainWindow.webContents) {
             appAudio.stop();
             nativeShare.stop();
+            if (callActive || callNeedsTimers || hardwareEncoding) {
+                callActive = false;
+                callNeedsTimers = false;
+                hardwareEncoding = false;
+                callPriority.restore();
+                gameGpuPause.onCallChange();
+                if (!contents.isDestroyed()) {
+                    try {
+                        contents.setBackgroundThrottling(true);
+                    } catch {}
+                }
+            }
         }
     };
     contents.on("render-process-gone", end);
@@ -2759,23 +2938,33 @@ async function createWindow() {
         win.webContents.on("will-navigate", (e) => e.preventDefault());
         // The page is all drag region (it moves the frameless window), and a
         // drag region gets no mouse events, so the page never sees the cursor
-        // moving over it. Watch the cursor here and tell the page whenever it
-        // is over the window and moving: the page shows its controls and
-        // restarts their idle count (CallPipPanel, PIP_ACTIVITY_EVENT).
+        // moving over it. Watch the cursor here and tell the page on entry or
+        // at most every 500ms while moving inside (no work when stationary).
         let lastPoint = null;
+        let wasInside = false;
+        let lastActivityAt = 0;
+        const PIP_ACTIVITY_THROTTLE_MS = 500;
         const hoverTimer = setInterval(() => {
             if (win.isDestroyed()) return;
             const p = screen.getCursorScreenPoint();
+            if (lastPoint && p.x === lastPoint.x && p.y === lastPoint.y) return;
+            lastPoint = { x: p.x, y: p.y };
             const b = win.getBounds();
             const inside =
                 p.x >= b.x &&
                 p.x < b.x + b.width &&
                 p.y >= b.y &&
                 p.y < b.y + b.height;
-            const moved =
-                !lastPoint || p.x !== lastPoint.x || p.y !== lastPoint.y;
-            lastPoint = { x: p.x, y: p.y };
-            if (!inside || !moved) return;
+            if (!inside) {
+                wasInside = false;
+                return;
+            }
+            const entered = !wasInside;
+            wasInside = true;
+            const now = Date.now();
+            if (!entered && now - lastActivityAt < PIP_ACTIVITY_THROTTLE_MS)
+                return;
+            lastActivityAt = now;
             win.webContents
                 .executeJavaScript(
                     `window.dispatchEvent(new Event("zam-pip-activity"))`,
@@ -2964,13 +3153,19 @@ async function createWindow() {
 
 // Tray glyph: white bubble with a black outline (visible on light and dark
 // taskbars), one bitmap per DPI step so it is never resampled by the OS. macOS
-// gets a black template image that the menu bar tints itself.
+// gets a black template image that the menu bar tints itself. Cached per state
+// so tray updates don't re-read/re-encode 5 PNGs on every unread toggle.
+const trayImageCache = new Map();
 function trayImage(unread) {
+    const key = process.platform === "darwin" ? "template" : !!unread;
+    const cached = trayImageCache.get(key);
+    if (cached) return cached;
     if (process.platform === "darwin") {
         const img = nativeImage.createFromPath(
             path.join(ICONS_DIR, "trayTemplate.png"),
         );
         img.setTemplateImage(true);
+        if (!img.isEmpty()) trayImageCache.set(key, img);
         return img;
     }
     const img = nativeImage.createEmpty();
@@ -2992,11 +3187,13 @@ function trayImage(unread) {
             buffer: rep.toPNG(),
         });
     }
+    if (!img.isEmpty()) trayImageCache.set(key, img);
     return img;
 }
 
 function createTray() {
     const img = trayImage(false);
+    lastTrayUnread = false;
     tray = new Tray(
         img.isEmpty() ? nativeImage.createFromPath(ICON_PATH) : img,
     );
@@ -3238,6 +3435,7 @@ function startApp() {
         proxyManager.apply().finally(() => createWindow());
         createTray();
         setupAutoUpdater();
+        startMemoryGuard();
         detectNvidiaVideo();
         void forgetStaleEncodeCrash();
         autostart.refresh();

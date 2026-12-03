@@ -25,6 +25,7 @@ vi.mock("$lib/matrix/media", () => ({
 
 import { fetchSingleEvent } from "$lib/matrix/client";
 import { fetchDecryptedAttachmentBlob } from "$lib/matrix/media";
+import { runSessionTeardown } from "$lib/utils/sessionCleanup";
 import {
     eventFavouriteFile,
     favouriteFileName,
@@ -32,6 +33,7 @@ import {
     isMatrixMediaUrl,
     matrixMediaMxc,
     mediaUrlFavouriteFile,
+    resolveEventFavouriteUrl,
     reusableMediaOfFile,
 } from "./favouriteFile";
 
@@ -630,5 +632,84 @@ describe("eventFavouriteFile reuse", () => {
         const file = await eventFavouriteFile(source("$audio"));
 
         expect(reusableMediaOfFile(file!)).toBeUndefined();
+    });
+});
+
+describe("resolveEventFavouriteUrl cache bounds", () => {
+    const cleanFile = {
+        url: "mxc://hs.example/Evict",
+        key: { kty: "oct", alg: "A256CTR", k: "KEYBYTES", ext: true },
+        iv: "IVBYTES",
+        hashes: { sha256: "HASH" },
+        v: "v2",
+    };
+
+    const source = (eventId: string) => ({
+        roomId: "!evict:hs.example",
+        eventId,
+    });
+
+    beforeEach(() => {
+        runSessionTeardown();
+        vi.mocked(fetchSingleEvent).mockReset();
+        vi.mocked(fetchDecryptedAttachmentBlob).mockReset();
+        (URL as unknown as { revokeObjectURL: unknown }).revokeObjectURL =
+            vi.fn();
+    });
+
+    afterEach(() => {
+        runSessionTeardown();
+    });
+
+    it("evicts least recently used entries past the count cap and revokes their URLs", async () => {
+        let seq = 0;
+        vi.mocked(fetchSingleEvent).mockImplementation(
+            async () =>
+                ({
+                    getContent: () => ({
+                        file: cleanFile,
+                        info: { mimetype: "image/gif", size: 100 },
+                    }),
+                }) as never,
+        );
+        vi.mocked(fetchDecryptedAttachmentBlob).mockImplementation(
+            async () => `blob:fav-${++seq}`,
+        );
+
+        const first = await resolveEventFavouriteUrl(source("$fav0"));
+        const second = await resolveEventFavouriteUrl(source("$fav1"));
+        // Touch $fav0 so $fav1 becomes the least recently used entry.
+        expect(await resolveEventFavouriteUrl(source("$fav0"))).toBe(first);
+
+        for (let i = 2; i <= 32; i++) {
+            await resolveEventFavouriteUrl(source(`$fav${i}`));
+        }
+
+        expect(URL.revokeObjectURL).toHaveBeenCalledWith(second);
+        expect(URL.revokeObjectURL).not.toHaveBeenCalledWith(first);
+    });
+
+    it("evicts entries over the byte budget and revokes all URLs on session teardown", async () => {
+        let seq = 0;
+        vi.mocked(fetchSingleEvent).mockImplementation(
+            async () =>
+                ({
+                    getContent: () => ({
+                        file: cleanFile,
+                        info: { mimetype: "video/mp4", size: 30 * 1024 * 1024 },
+                    }),
+                }) as never,
+        );
+        vi.mocked(fetchDecryptedAttachmentBlob).mockImplementation(
+            async () => `blob:big-${++seq}`,
+        );
+
+        const a = await resolveEventFavouriteUrl(source("$bigA"));
+        const b = await resolveEventFavouriteUrl(source("$bigB"));
+        expect(URL.revokeObjectURL).toHaveBeenCalledWith(a);
+        expect(URL.revokeObjectURL).not.toHaveBeenCalledWith(b);
+
+        runSessionTeardown();
+        expect(URL.revokeObjectURL).toHaveBeenCalledWith(b);
     });
 });

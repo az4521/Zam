@@ -11,6 +11,7 @@ const fs = require("fs");
 const { execFile } = require("child_process");
 
 const SCAN_EVERY_MS = 15_000;
+const WINDOWS_LIST_TIMEOUT_MS = 10_000;
 
 function run(file, args, opts = {}) {
     return new Promise((resolve, reject) => {
@@ -94,12 +95,11 @@ async function listWindows() {
     // wmic is quick but is gone from newer Windows; PowerShell is everywhere.
     if (useWmic !== false) {
         try {
-            const out = await run("wmic", [
-                "process",
-                "get",
-                "ProcessID,ExecutablePath",
-                "/format:csv",
-            ]);
+            const out = await run(
+                "wmic",
+                ["process", "get", "ProcessID,ExecutablePath", "/format:csv"],
+                { timeout: WINDOWS_LIST_TIMEOUT_MS },
+            );
             useWmic = true;
             return out
                 .split(/\r?\n/)
@@ -119,14 +119,18 @@ async function listWindows() {
             useWmic = false;
         }
     }
-    const out = await run("powershell.exe", [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        "Get-CimInstance Win32_Process -Property ProcessId,ExecutablePath,CommandLine | " +
-            "Where-Object { $_.ExecutablePath } | " +
-            "Select-Object ProcessId,ExecutablePath,CommandLine | ConvertTo-Json -Compress",
-    ]);
+    const out = await run(
+        "powershell.exe",
+        [
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "Get-CimInstance Win32_Process -Property ProcessId,ExecutablePath,CommandLine | " +
+                "Where-Object { $_.ExecutablePath } | " +
+                "Select-Object ProcessId,ExecutablePath,CommandLine | ConvertTo-Json -Compress",
+        ],
+        { timeout: WINDOWS_LIST_TIMEOUT_MS },
+    );
     const rows = JSON.parse(out || "[]");
     return (Array.isArray(rows) ? rows : [rows]).map((r) => ({
         pid: r.ProcessId,
@@ -243,7 +247,7 @@ function matchExecutables(procs, byExe, seen) {
 
 /**
  * `onActivity({ socketId, clientId, activity, name, icon })` fires when a game
- * starts (with a start time) and again on every scan while it runs, and with
+ * starts (with a start time), when its matched details change, and with
  * `activity: null` once it is gone.
  */
 function createGameScanner({
@@ -258,7 +262,7 @@ function createGameScanner({
     let timer = null;
     let scanning = false;
     let running = false;
-    const found = new Map(); // game id -> start time
+    const found = new Map(); // game id -> { startedAt, key }
     const status = { running: false, error: null };
 
     async function scan() {
@@ -285,10 +289,12 @@ function createGameScanner({
             for (const [id, exePath] of seen) {
                 const game = byId.get(id) ?? custom.get(id);
                 if (!game) continue;
-                if (!found.has(id)) {
-                    found.set(id, Date.now());
-                    log("game started:", game.name);
-                }
+                const key = `${exePath}\0${game.name}\0${game.icon ?? ""}`;
+                const prev = found.get(id);
+                if (prev && prev.key === key) continue;
+                const startedAt = prev ? prev.startedAt : Date.now();
+                if (!prev) log("game started:", game.name);
+                found.set(id, { startedAt, key });
                 onActivity({
                     socketId: `scan-${id}`,
                     clientId: id,
@@ -297,7 +303,7 @@ function createGameScanner({
                         application_id: id,
                         name: game.name,
                         type: 0,
-                        timestamps: { start: found.get(id) },
+                        timestamps: { start: startedAt },
                         ...(game.icon
                             ? { assets: { large_image: `icon:${game.icon}` } }
                             : {}),

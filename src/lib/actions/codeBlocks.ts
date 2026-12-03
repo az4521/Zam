@@ -28,6 +28,33 @@ const expandedBlocks = new Map<string, true>();
 const TOGGLE_CLASS = "code-block-toggle";
 const BUTTON_CLASS = "code-block-toggle-btn";
 
+// One shared ResizeObserver for all message bodies that actually contain a
+// `<pre>`, avoiding a per-row observer instance across the timeline.
+const resizeCallbacks = new WeakMap<Element, () => void>();
+let sharedResizeObserver: ResizeObserver | null = null;
+
+function getSharedResizeObserver(): ResizeObserver | null {
+    if (typeof ResizeObserver === "undefined") return null;
+    if (!sharedResizeObserver) {
+        sharedResizeObserver = new ResizeObserver((entries) => {
+            for (const entry of entries) {
+                resizeCallbacks.get(entry.target)?.();
+            }
+        });
+    }
+    return sharedResizeObserver;
+}
+
+function observeResize(el: Element, cb: () => void): void {
+    resizeCallbacks.set(el, cb);
+    getSharedResizeObserver()?.observe(el);
+}
+
+function unobserveResize(el: Element): void {
+    resizeCallbacks.delete(el);
+    sharedResizeObserver?.unobserve(el);
+}
+
 interface CodeBlocksParams {
     /** The event this body belongs to; empty while a send is still local. */
     key?: string;
@@ -36,6 +63,9 @@ interface CodeBlocksParams {
 export function codeBlocks(node: HTMLElement, params?: CodeBlocksParams) {
     let eventKey = params?.key ?? "";
     let frame = 0;
+    let destroyed = false;
+    let active = false;
+    let fontsHooked = false;
 
     function rootFontPx(): number {
         if (typeof getComputedStyle === "undefined") return 16;
@@ -77,8 +107,10 @@ export function codeBlocks(node: HTMLElement, params?: CodeBlocksParams) {
 
     function scan() {
         frame = 0;
-        const cap = codeBlockCapPx(rootFontPx());
+        if (destroyed) return;
         const pres = node.querySelectorAll<HTMLElement>("pre");
+        if (pres.length === 0) return;
+        const cap = codeBlockCapPx(rootFontPx());
         pres.forEach((pre, index) => {
             const code = pre.querySelector<HTMLElement>(":scope > code");
             if (!code) return;
@@ -99,7 +131,7 @@ export function codeBlocks(node: HTMLElement, params?: CodeBlocksParams) {
     }
 
     function schedule() {
-        if (frame) return;
+        if (destroyed || frame) return;
         frame = requestAnimationFrame(scan);
     }
 
@@ -119,7 +151,35 @@ export function codeBlocks(node: HTMLElement, params?: CodeBlocksParams) {
         scan();
     }
 
-    node.addEventListener("click", onClick);
+    function syncAndSchedule() {
+        if (destroyed) return;
+        const hasPre = node.querySelector("pre") !== null;
+        if (!hasPre) {
+            if (active) {
+                active = false;
+                node.removeEventListener("click", onClick);
+                unobserveResize(node);
+            }
+            if (frame) {
+                cancelAnimationFrame(frame);
+                frame = 0;
+            }
+            return;
+        }
+        if (!active) {
+            active = true;
+            node.addEventListener("click", onClick);
+            observeResize(node, schedule);
+        }
+        if (!fontsHooked) {
+            fontsHooked = true;
+            // Code font loads change block heights without changing the body's size.
+            void document.fonts?.ready.then(() => {
+                if (!destroyed && active) schedule();
+            });
+        }
+        schedule();
+    }
 
     // Re-scan when the body's HTML changes (highlighting, edits, a late
     // decryption) and when its width changes (wrapping changes block height).
@@ -128,28 +188,30 @@ export function codeBlocks(node: HTMLElement, params?: CodeBlocksParams) {
     const mutations =
         typeof MutationObserver === "undefined"
             ? null
-            : new MutationObserver(() => schedule());
+            : new MutationObserver(() => syncAndSchedule());
     mutations?.observe(node, { childList: true, subtree: true });
-    const resizes =
-        typeof ResizeObserver === "undefined"
-            ? null
-            : new ResizeObserver(() => schedule());
-    resizes?.observe(node);
 
-    schedule();
-    // Code font loads change block heights without changing the body's size.
-    void document.fonts?.ready.then(() => schedule());
+    syncAndSchedule();
 
     return {
         update(next?: CodeBlocksParams) {
-            eventKey = next?.key ?? "";
-            schedule();
+            const nextKey = next?.key ?? "";
+            if (nextKey === eventKey) return;
+            eventKey = nextKey;
+            syncAndSchedule();
         },
         destroy() {
-            node.removeEventListener("click", onClick);
+            destroyed = true;
+            if (active) {
+                active = false;
+                node.removeEventListener("click", onClick);
+                unobserveResize(node);
+            }
             mutations?.disconnect();
-            resizes?.disconnect();
-            if (frame) cancelAnimationFrame(frame);
+            if (frame) {
+                cancelAnimationFrame(frame);
+                frame = 0;
+            }
         },
     };
 }

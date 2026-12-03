@@ -2542,44 +2542,104 @@
                 void dismissNativeRoomNotifications(client.getUserId(), read);
             }, 400);
         };
-        // A room marked (or no longer marked) unread, from any device.
-        const unsubMarkedUnread = onMarkedUnreadChange(() => bumpUnreadTick());
-        const unsubReceipts = onAnyReceiptEvent(() => {
-            const userId = getOwnUserId();
-            const client = getClient();
-            // Before the bump: thread counts a receipt now covers drop to zero
-            // (sliding sync never sends fresh per-thread counts).
-            for (const room of client?.getRooms() ?? [])
-                clearReadThreadCounts(room);
-            bumpUnreadTick();
-            if (!userId || !client) return;
-            for (const room of client.getRooms()) {
-                clearReadNotifications(room, userId);
-            }
-            // …and take the OS notifications down too. A receipt from ANY of
-            // the user's devices lands here, which is the whole point: read it
-            // on your phone, the desktop popup goes away.
-            const readEventIds = new Set<string>();
-            for (const [roomId, entry] of postedRoomNotifications) {
-                const room = getRoom(roomId);
-                if (!room) continue;
-                for (const id of entry.eventIds) {
-                    try {
-                        if (room.hasUserReadEvent(userId, id))
-                            readEventIds.add(id);
-                    } catch {
-                        /* event unknown to the room → treat as unread */
-                    }
+        // Whether a receipt event's content includes `userId` under `m.read`
+        // or `m.read.private` (falling back to true if the payload shape is
+        // unexpected so we never silently miss an unread update).
+        const receiptInvolvesUser = (
+            event: MatrixEvent | undefined,
+            userId: string,
+        ): boolean => {
+            if (!event || typeof event.getContent !== "function") return true;
+            const content = event.getContent() as unknown;
+            if (!content || typeof content !== "object") return true;
+            const entries = Object.values(content as Record<string, unknown>);
+            if (entries.length === 0) return false;
+            let recognized = false;
+            for (const byType of entries) {
+                if (!byType || typeof byType !== "object") continue;
+                const rec = byType as Record<string, unknown>;
+                const pub = rec["m.read"];
+                const priv = rec["m.read.private"];
+                if (pub && typeof pub === "object") {
+                    recognized = true;
+                    if (Object.prototype.hasOwnProperty.call(pub, userId))
+                        return true;
+                }
+                if (priv && typeof priv === "object") {
+                    recognized = true;
+                    if (Object.prototype.hasOwnProperty.call(priv, userId))
+                        return true;
                 }
             }
-            closeRoomNotifications(
-                notificationsToClose({
-                    posted: postedEntries(),
-                    readEventIds,
-                }),
-            );
-            scheduleNativeNotificationSweep();
-        });
+            return !recognized;
+        };
+        // A room marked (or no longer marked) unread, from any device.
+        const unsubMarkedUnread = onMarkedUnreadChange(() => bumpUnreadTick());
+        const unsubReceipts = onAnyReceiptEvent(
+            (event?: MatrixEvent, room?: Room) => {
+                const userId = getOwnUserId();
+                const client = getClient();
+                // Other users' read-receipt avatars in the active room are
+                // already handled by MessageArea's onReceiptEvent(currentRoom).
+                if (userId && !receiptInvolvesUser(event, userId)) return;
+                // Before the bump: thread counts a receipt now covers drop to
+                // zero (sliding sync never sends fresh per-thread counts).
+                if (room) {
+                    clearReadThreadCounts(room);
+                } else {
+                    for (const r of client?.getRooms() ?? [])
+                        clearReadThreadCounts(r);
+                }
+                bumpUnreadTick();
+                if (!userId || !client) return;
+                if (room) {
+                    clearReadNotifications(room, userId);
+                } else {
+                    for (const r of client.getRooms()) {
+                        clearReadNotifications(r, userId);
+                    }
+                }
+                // …and take the OS notifications down too. A receipt from ANY
+                // of the user's devices lands here, which is the whole point:
+                // read it on your phone, the desktop popup goes away.
+                const readEventIds = new Set<string>();
+                if (room) {
+                    const entry = postedRoomNotifications.get(room.roomId);
+                    if (entry) {
+                        for (const id of entry.eventIds) {
+                            try {
+                                if (room.hasUserReadEvent(userId, id))
+                                    readEventIds.add(id);
+                            } catch {
+                                /* event unknown to the room → treat as unread */
+                            }
+                        }
+                    }
+                } else {
+                    for (const [roomId, entry] of postedRoomNotifications) {
+                        const r = getRoom(roomId);
+                        if (!r) continue;
+                        for (const id of entry.eventIds) {
+                            try {
+                                if (r.hasUserReadEvent(userId, id))
+                                    readEventIds.add(id);
+                            } catch {
+                                /* event unknown to the room → treat as unread */
+                            }
+                        }
+                    }
+                }
+                if (readEventIds.size > 0) {
+                    closeRoomNotifications(
+                        notificationsToClose({
+                            posted: postedEntries(),
+                            readEventIds,
+                        }),
+                    );
+                }
+                scheduleNativeNotificationSweep();
+            },
+        );
         // Fires once the server confirms a read receipt (or it already is
         // confirmed), so the room's loud dot clears without waiting for a
         // receipt event.

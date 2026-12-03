@@ -1600,6 +1600,7 @@ const localSpeaking: {
     ctx: AudioContext | null;
     analyser: AnalyserNode | null;
     track: MediaStreamTrack | null;
+    samples: Float32Array<ArrayBuffer> | null;
     lastLoud: number;
     speaking: boolean;
 } = {
@@ -1608,6 +1609,7 @@ const localSpeaking: {
     ctx: null,
     analyser: null,
     track: null,
+    samples: null,
     lastLoud: 0,
     speaking: false,
 };
@@ -1620,6 +1622,7 @@ function stopLocalSpeaking(): void {
     localSpeaking.ctx = null;
     localSpeaking.analyser = null;
     localSpeaking.track = null;
+    localSpeaking.samples = null;
     localSpeaking.speaking = false;
 }
 
@@ -1658,10 +1661,19 @@ function localMicLoud(call: ActiveVoiceCall): boolean {
         document.visibilityState === "visible"
     )
         void speakCtx.resume().catch(() => {});
-    const samples = new Float32Array(analyser.fftSize);
+    if (
+        !localSpeaking.samples ||
+        localSpeaking.samples.length !== analyser.fftSize
+    ) {
+        localSpeaking.samples = new Float32Array(analyser.fftSize);
+    }
+    const samples = localSpeaking.samples;
     analyser.getFloatTimeDomainData(samples);
     let sum = 0;
-    for (const v of samples) sum += v * v;
+    for (let i = 0; i < samples.length; i++) {
+        const v = samples[i];
+        sum += v * v;
+    }
     return Math.sqrt(sum / samples.length) > LOCAL_SPEAKING_LEVEL;
 }
 
@@ -2038,10 +2050,57 @@ const soundLimiter = createSenderLimiter(() => settingsState.soundIntervalMs);
 const soundBytes = new Map<string, ArrayBuffer>();
 const SOUND_MEMORY_MAX_BYTES = 8 * MAX_SOUND_BYTES;
 let soundBytesTotal = 0;
-const soundBuffers = new WeakMap<CallAudioGraph, Map<string, AudioBuffer>>();
+const SOUND_DECODED_MAX_BYTES = 24 * 1024 * 1024;
+interface SoundBufferCache {
+    map: Map<string, AudioBuffer>;
+    bytes: number;
+}
+const soundBuffers = new WeakMap<CallAudioGraph, SoundBufferCache>();
 /** Streams still downloading, resolved with the file (null if cut short), so
  *  a second play of the same sound waits instead of downloading it again. */
 const soundDownloads = new Map<string, Promise<ArrayBuffer | null>>();
+
+function audioBufferBytes(buffer: AudioBuffer): number {
+    return buffer.length * buffer.numberOfChannels * 4;
+}
+
+function getSoundBuffer(
+    graph: CallAudioGraph,
+    mxcUrl: string,
+): AudioBuffer | null {
+    const cache = soundBuffers.get(graph);
+    if (!cache) return null;
+    const hit = cache.map.get(mxcUrl);
+    if (!hit) return null;
+    // Refresh LRU position.
+    cache.map.delete(mxcUrl);
+    cache.map.set(mxcUrl, hit);
+    return hit;
+}
+
+function rememberSoundBuffer(
+    graph: CallAudioGraph,
+    mxcUrl: string,
+    buffer: AudioBuffer,
+): void {
+    let cache = soundBuffers.get(graph);
+    if (!cache) {
+        cache = { map: new Map(), bytes: 0 };
+        soundBuffers.set(graph, cache);
+    }
+    const existing = cache.map.get(mxcUrl);
+    if (existing) {
+        cache.map.delete(mxcUrl);
+        cache.bytes -= audioBufferBytes(existing);
+    }
+    cache.map.set(mxcUrl, buffer);
+    cache.bytes += audioBufferBytes(buffer);
+    for (const [key, entry] of [...cache.map.entries()]) {
+        if (cache.bytes <= SOUND_DECODED_MAX_BYTES || key === mxcUrl) break;
+        cache.map.delete(key);
+        cache.bytes -= audioBufferBytes(entry);
+    }
+}
 
 function forgetSoundBytes(mxcUrl: string): void {
     const old = soundBytes.get(mxcUrl);
@@ -2074,9 +2133,7 @@ async function soundBuffer(
     mxcUrl: string,
     bytes: ArrayBuffer,
 ): Promise<AudioBuffer | null> {
-    let buffers = soundBuffers.get(graph);
-    if (!buffers) soundBuffers.set(graph, (buffers = new Map()));
-    const have = buffers.get(mxcUrl);
+    const have = getSoundBuffer(graph, mxcUrl);
     if (have) return have;
     // decodeAudioData detaches its input; keep the stored original intact.
     const buffer = await graph.decode(bytes.slice(0));
@@ -2087,13 +2144,14 @@ async function soundBuffer(
         void deleteCachedSound(mxcUrl);
         return null;
     }
-    buffers.set(mxcUrl, buffer);
+    rememberSoundBuffer(graph, mxcUrl, buffer);
     return buffer;
 }
 
 /** Stream a clip that is not stored yet, and store it when it has arrived.
  *  False when nothing started. */
 function streamNewSound(
+    call: ActiveVoiceCall,
     graph: CallAudioGraph,
     userId: string,
     mxcUrl: string,
@@ -2123,6 +2181,7 @@ function streamNewSound(
         onEnd() {
             soundLimiter.done(userId);
             settled(null);
+            if (activeVoice === call) syncVoiceTaps(call);
         },
     });
     if (!stop) settled(null);
@@ -2148,7 +2207,7 @@ async function playSoundboardClip(
     try {
         const graph = ensureAudioGraph(call);
         if (!graph || activeVoice !== call) return;
-        let buffer = soundBuffers.get(graph)?.get(mxcUrl) ?? null;
+        let buffer = getSoundBuffer(graph, mxcUrl);
         if (!buffer) {
             let bytes = await storedSoundBytes(mxcUrl);
             if (!bytes) bytes = (await soundDownloads.get(mxcUrl)) ?? null;
@@ -2158,11 +2217,12 @@ async function playSoundboardClip(
         if (buffer && Date.now() - arrivedAt > SOUND_START_TTL_MS) return;
         if (buffer) {
             started =
-                graph.playBuffer(buffer, gain, () =>
-                    soundLimiter.done(userId),
-                ) !== null;
+                graph.playBuffer(buffer, gain, () => {
+                    soundLimiter.done(userId);
+                    if (activeVoice === call) syncVoiceTaps(call);
+                }) !== null;
         } else {
-            started = streamNewSound(graph, userId, mxcUrl, gain);
+            started = streamNewSound(call, graph, userId, mxcUrl, gain);
         }
         // Speaking mode's cut follows the voices; the clip's own chain counts
         // as a cut, so the voices must be watched while it plays.
@@ -2456,10 +2516,19 @@ function memberPublishTransports(
 }
 
 /** Forget a LiveKit connection's views (it disconnected or isn't wanted). */
-function dropLkTransport(call: ActiveVoiceCall, lkRoom: LivekitRoom): void {
+function dropLkTransport(
+    call: ActiveVoiceCall,
+    lkRoom: LivekitRoom,
+    immediate = false,
+): void {
     const transport = call.lkTransports.get(lkRoom);
     call.lkTransports.delete(lkRoom);
     if (transport) call.speakersByRoom.delete(transport);
+    const worker = roomWorkers.get(lkRoom);
+    if (worker) {
+        roomWorkers.delete(lkRoom);
+        call.e2ee?.releaseWorker(worker, immediate);
+    }
 }
 
 type RtcMembership = RtcSession["memberships"][number];
@@ -2892,14 +2961,19 @@ async function connectRemoteSfu(
     target: LivekitTarget,
 ): Promise<void> {
     call.remotesConnecting.add(key);
+    const e2eeOptions = call.e2ee?.roomOptions();
     const lkRoom = new call.lk.Room({
-        ...(call.e2ee ? { e2ee: call.e2ee.roomOptions() } : {}),
+        ...(e2eeOptions ? { e2ee: e2eeOptions } : {}),
         adaptiveStream: settingsState.adaptiveStream,
         ...SEPARATE_PEER_CONNECTIONS,
     });
+    if (e2eeOptions) roomWorkers.set(lkRoom, e2eeOptions.worker);
     try {
         const { url, jwt } = await fetchSfuJwt(target, callSlot(call));
-        if (activeVoice !== call) return;
+        if (activeVoice !== call) {
+            dropLkTransport(call, lkRoom, true);
+            return;
+        }
         wireCallMedia(call, lkRoom);
         lkRoom.on(call.lk.RoomEvent.Disconnected, (reason) => {
             // Dropped by the SFU or the network (our own disconnects remove
@@ -2923,6 +2997,7 @@ async function connectRemoteSfu(
         await lkRoom.connect(url, jwt);
         if (activeVoice !== call) {
             await lkRoom.disconnect().catch(() => {});
+            dropLkTransport(call, lkRoom);
             return;
         }
         call.remotes.set(key, lkRoom);
@@ -2938,6 +3013,7 @@ async function connectRemoteSfu(
         void syncRemoteSfus(call);
     } catch (err) {
         await lkRoom.disconnect().catch(() => {});
+        dropLkTransport(call, lkRoom, true);
         if (activeVoice !== call) return;
         console.warn("[voice] couldn't connect to", target.serviceUrl, err);
         if (!call.remoteFailuresNotified.has(key)) {
@@ -3728,7 +3804,10 @@ async function leaveVoiceCallInternal(): Promise<void> {
         callKickUnsub = null;
         appliedKickIds.clear();
         clearCallKicks();
-        for (const el of call.audioEls) el.remove();
+        for (const el of call.audioEls) {
+            el.srcObject = null;
+            el.remove();
+        }
         call.audioEls.clear();
         if (call.audioGraph) call.audioGraph.close();
         // In parallel, not SFU-first: the membership leave is what other
@@ -5712,6 +5791,9 @@ interface CallE2EE {
         keyProvider: LivekitClient.BaseKeyProvider;
         worker: Worker;
     };
+    /** Remove and terminate one room's worker when that room disconnects or
+     *  fails to connect (delayed by default so active streams can flush). */
+    releaseWorker: (worker: Worker, immediate?: boolean) => void;
     /** Earlier audio frames each outgoing packet carries (see
      *  audio/redundancy): 0 sends none. */
     setAudioRedundancy: (depth: number) => void;
@@ -5754,12 +5836,24 @@ async function setupCallE2EE(
     session.reemitEncryptionKeys();
     const { default: E2EEWorker } =
         await import("$lib/audio/redundancy/e2eeWorker?worker");
-    const workers: Worker[] = [];
+    const workers = new Set<Worker>();
+    const terminated = new WeakSet<Worker>();
     return {
         roomOptions: () => {
             const worker = new E2EEWorker();
-            workers.push(worker);
+            workers.add(worker);
             return { keyProvider, worker };
+        },
+        releaseWorker: (worker, immediate = false) => {
+            workers.delete(worker);
+            if (terminated.has(worker)) return;
+            terminated.add(worker);
+            if (immediate) {
+                worker.terminate();
+            } else {
+                // After the room has disconnected, which flushes its streams.
+                setTimeout(() => worker.terminate(), 5000);
+            }
         },
         setAudioRedundancy: (depth) => {
             for (const worker of workers)
@@ -5768,8 +5862,12 @@ async function setupCallE2EE(
         stop: () => {
             session.off(MEDIA_KEY_EVENT as never, onKey as never);
             // After the rooms have disconnected, which flushes their streams.
+            const remaining = [...workers].filter((w) => !terminated.has(w));
+            workers.clear();
+            for (const w of remaining) terminated.add(w);
+            if (remaining.length === 0) return;
             setTimeout(() => {
-                for (const worker of workers) worker.terminate();
+                for (const worker of remaining) worker.terminate();
             }, 5000);
         },
     };

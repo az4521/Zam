@@ -42,10 +42,15 @@ export function watchVideoPlayback(
         }
         onChange(playing);
     };
-    for (const name of MEDIA_EVENTS) doc.addEventListener(name, check, true);
+    const onMediaEvent = (e: Event) => {
+        if (!(e.target instanceof HTMLVideoElement)) return;
+        check();
+    };
+    for (const name of MEDIA_EVENTS)
+        doc.addEventListener(name, onMediaEvent, true);
     return () => {
         for (const name of MEDIA_EVENTS)
-            doc.removeEventListener(name, check, true);
+            doc.removeEventListener(name, onMediaEvent, true);
         if (timer) clearInterval(timer);
     };
 }

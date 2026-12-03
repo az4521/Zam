@@ -1,6 +1,5 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
-    import { onMount } from "svelte";
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
     import { fetchOpenIdToken, mxcToHttp } from "$lib/matrix/client";
     import {
@@ -20,7 +19,7 @@
     let { entries }: Props = $props();
 
     // Elapsed and remaining times tick once a second, but only while an entry
-    // has a time to count.
+    // has a time to count and the window is visible.
     let now = $state(Date.now());
     const needsClock = $derived(
         entries.some((e) =>
@@ -29,11 +28,30 @@
                 : e.progress !== undefined,
         ),
     );
-    onMount(() => {
-        const timer = setInterval(() => {
-            if (needsClock) now = Date.now();
-        }, 1000);
-        return () => clearInterval(timer);
+    $effect(() => {
+        if (!needsClock) return;
+        let timer: ReturnType<typeof setInterval> | null = null;
+        const sync = () => {
+            if (document.hidden) {
+                if (timer !== null) {
+                    clearInterval(timer);
+                    timer = null;
+                }
+                return;
+            }
+            now = Date.now();
+            if (timer === null) {
+                timer = setInterval(() => {
+                    if (!document.hidden) now = Date.now();
+                }, 1000);
+            }
+        };
+        sync();
+        document.addEventListener("visibilitychange", sync);
+        return () => {
+            if (timer !== null) clearInterval(timer);
+            document.removeEventListener("visibilitychange", sync);
+        };
     });
 
     function clock(ms: number): string {

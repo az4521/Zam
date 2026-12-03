@@ -100,10 +100,37 @@
         };
     });
 
-    // Refresh the activity ordering on a timer (see activityTick).
+    // Refresh the activity ordering on a timer (see activityTick), pausing
+    // while the window is hidden and catching up once it becomes visible again.
     $effect(() => {
-        const timer = setInterval(() => activityTick++, ACTIVITY_REFRESH_MS);
-        return () => clearInterval(timer);
+        let timer: ReturnType<typeof setInterval> | null = null;
+        const start = () => {
+            if (timer === null) {
+                timer = setInterval(() => {
+                    if (!document.hidden) activityTick++;
+                }, ACTIVITY_REFRESH_MS);
+            }
+        };
+        const stop = () => {
+            if (timer !== null) {
+                clearInterval(timer);
+                timer = null;
+            }
+        };
+        const onVisibility = () => {
+            if (document.hidden) {
+                stop();
+            } else {
+                activityTick++;
+                start();
+            }
+        };
+        if (!document.hidden) start();
+        document.addEventListener("visibilitychange", onVisibility);
+        return () => {
+            stop();
+            document.removeEventListener("visibilitychange", onVisibility);
+        };
     });
 
     // Presence as a row sees it, read without subscribing: the server's value,

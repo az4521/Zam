@@ -141,6 +141,57 @@ describe("observeDom", () => {
     it("throws for an invalid selector", () => {
         expect(() => observeDom("[", { added: () => {} })).toThrow();
     });
+
+    it("skips class mutations when no watch selector uses classes", async () => {
+        document.body.innerHTML = `
+            <div data-zam-region="timeline"><div data-event-id="$1"></div></div>
+            <div data-zam-region="call"><div id="ring"></div></div>
+        `;
+        const added = vi.fn();
+        track(
+            observeDom('[data-zam-region="timeline"] [data-event-id]', {
+                added,
+            }),
+        );
+        const querySpy = vi.spyOn(document, "querySelectorAll");
+        document.getElementById("ring")!.classList.add("speaking");
+        await frame();
+        expect(querySpy).not.toHaveBeenCalled();
+    });
+
+    it("ignores class mutations outside a region-scoped class watch", async () => {
+        document.body.innerHTML = `
+            <div data-zam-region="app">
+                <div data-zam-region="timeline"><div id="msg"></div></div>
+                <div data-zam-region="call"><div id="ring"></div></div>
+            </div>
+        `;
+        const added = vi.fn();
+        track(observeDom('[data-zam-region="timeline"] .active', { added }));
+        const querySpy = vi.spyOn(document, "querySelectorAll");
+
+        // Speaking ring toggling inside call region must not trigger timeline scan.
+        document.getElementById("ring")!.classList.add("active");
+        await frame();
+        expect(querySpy).not.toHaveBeenCalled();
+        expect(added).not.toHaveBeenCalled();
+
+        // Class mutation inside timeline region DOES trigger the watch.
+        document.getElementById("msg")!.classList.add("active");
+        await frame();
+        expect(added).toHaveBeenCalledWith(document.getElementById("msg"));
+    });
+
+    it("still notices class mutations for unscoped class selectors", async () => {
+        const el = document.createElement("p");
+        document.body.appendChild(el);
+        const added = vi.fn();
+        track(observeDom(".hit", { added }));
+        expect(added).not.toHaveBeenCalled();
+        el.classList.add("hit");
+        await frame();
+        expect(added).toHaveBeenCalledWith(el);
+    });
 });
 
 describe("styleElement", () => {

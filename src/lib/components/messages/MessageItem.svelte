@@ -1928,9 +1928,19 @@
         }
     }
 
-    $effect(() => {
-        if (msgtype !== "m.image") return;
+    // Keyed on the encrypted file's primitive identity so forwarded messages
+    // (where displayContent allocates a fresh object on every timelineTick)
+    // do not tear down and re-decrypt the image or churn ObjectURLs.
+    const encryptedImageKey = $derived.by(() => {
+        if (msgtype !== "m.image") return null;
         const file = content?.file as EncryptedFile | undefined;
+        return file?.url ? `${file.url}\0${file.iv ?? ""}` : null;
+    });
+
+    $effect(() => {
+        if (encryptedImageKey === null) return;
+        const snapshot = untrack(() => content);
+        const file = snapshot?.file as EncryptedFile | undefined;
         if (!file) return;
         imageDecryptFailed = false;
         imageProgress = null;
@@ -1954,7 +1964,7 @@
             encryptedImageThumbUrl = null;
             encryptedImageFullUrl = null;
         };
-        const info = content?.info as
+        const info = snapshot?.info as
             { mimetype?: string; size?: number } | undefined;
         const mime = info?.mimetype?.split(";")[0].trim().toLowerCase();
         const httpUrl = mxcToHttp(file.url);
@@ -2008,7 +2018,7 @@
         // exists, and null when the event has no usable prefix (ordinary path).
         const prefixLen = cachedTile
             ? null
-            : thumbnailPrefixLength(content?.info);
+            : thumbnailPrefixLength(snapshot?.info);
         let prefixBytes: Uint8Array | null = null;
         // Tile-only modes wait here until the viewer asks for the full image.
         // Set now, not once the prefix has arrived, so an early open is kept.
@@ -2020,7 +2030,7 @@
             prefixLen === null
                 ? Promise.resolve(false)
                 : fetchThumbnailPrefix(
-                      (content?.info ?? {}) as Record<string, unknown>,
+                      (snapshot?.info ?? {}) as Record<string, unknown>,
                       prefixLen,
                       { signal: abort.signal },
                   )
@@ -4195,15 +4205,22 @@
             <!-- Reactions (reserve right clearance on touch so the wrapped reaction
              row never runs under the out-of-flow read-receipt overlay; not needed
              when own bubbles are right-aligned — the overlay is on the LEFT then) -->
-            <div
-                class:pe-14={interfaceState.isTouchscreen &&
-                    receipts.length > 0 &&
-                    !bubble.alignOwn}
-                class:flex={bubble.alignOwn}
-                class:justify-end={bubble.alignOwn}
-            >
-                <Reactions {eventId} {room} {reactionTick} canAdd={mayReact} />
-            </div>
+            {#if hasReactions}
+                <div
+                    class:pe-14={interfaceState.isTouchscreen &&
+                        receipts.length > 0 &&
+                        !bubble.alignOwn}
+                    class:flex={bubble.alignOwn}
+                    class:justify-end={bubble.alignOwn}
+                >
+                    <Reactions
+                        {eventId}
+                        {room}
+                        {reactionTick}
+                        canAdd={mayReact}
+                    />
+                </div>
+            {/if}
 
             <!-- Failed-send indicator: retry or delete a NOT_SENT local echo -->
             {#if isFailed}
@@ -4525,24 +4542,25 @@
                     <Forward size={16} />
                 </button>
             {/if}
-            {#if overflowRows.length > 0 || pluginActionViews.length > 0}
-                <button
-                    data-message-action
-                    bind:this={moreBtnEl}
-                    onclick={interfaceState.isTouchscreen
-                        ? openActionsSheet
-                        : toggleMoreMenu}
-                    aria-expanded={interfaceState.isTouchscreen
-                        ? undefined
-                        : showMoreMenu}
-                    class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                    title={t("messageItem.moreActions")}
-                    aria-label={t("messageItem.moreActions")}
-                    aria-haspopup="menu"
-                >
-                    <Ellipsis size={16} />
-                </button>
-            {/if}
+            <!-- overflowRows always includes reply + view-source, so keep this
+                 button unconditional instead of reading overflowRows.length
+                 eagerly on every mounted row. -->
+            <button
+                data-message-action
+                bind:this={moreBtnEl}
+                onclick={interfaceState.isTouchscreen
+                    ? openActionsSheet
+                    : toggleMoreMenu}
+                aria-expanded={interfaceState.isTouchscreen
+                    ? undefined
+                    : showMoreMenu}
+                class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                title={t("messageItem.moreActions")}
+                aria-label={t("messageItem.moreActions")}
+                aria-haspopup="menu"
+            >
+                <Ellipsis size={16} />
+            </button>
             <!-- Delete is last for your own messages and for a moderator's
                  redact on others', so it sits in the same place on both. -->
             {#if !interfaceState.isTouchscreen && isOwnMessage}

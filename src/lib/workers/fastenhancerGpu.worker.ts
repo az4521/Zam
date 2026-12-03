@@ -31,6 +31,8 @@ export type FeGpuWorkerMessage =
           dims: FeDims;
       }
     | { type: "connect"; model: string }
+    /** Destroy and forget one failed engine so its GPU weights don't leak. */
+    | { type: "drop-engine"; model: string }
     /** Free the GPU and end the worker (see releaseFastEnhancerGpu). */
     | { type: "release" };
 
@@ -43,6 +45,10 @@ export type FeGpuWorkerEvent =
 const SELFTEST_HOPS = 96;
 const SELFTEST_CHECK = 64;
 const SELFTEST_MIN_SNR_DB = 50;
+/** Max concurrent GPU submissions during self-test (reuses the staging pool). */
+const SELFTEST_PIPELINE = 4;
+/** Max concurrent GPU submissions per live mic session before failing over. */
+const MAX_WORKER_INFLIGHT = 10;
 
 interface Engine {
     model: FeGpuModel;
@@ -122,9 +128,23 @@ async function selfTest(
         return s;
     });
     const sess = model.session();
-    // Every hop in flight at once.
-    const masks = await Promise.all(specs.map((s) => sess.process(s)));
-    sess.destroy();
+    const masks: Float32Array[] = new Array(SELFTEST_HOPS);
+    try {
+        // Bounded pipeline so the staging pool is reused with zero buffer churn.
+        const pending: Promise<Float32Array>[] = [];
+        let nextOut = 0;
+        for (let t = 0; t < SELFTEST_HOPS; t++) {
+            pending.push(sess.process(specs[t]));
+            if (pending.length >= SELFTEST_PIPELINE) {
+                masks[nextOut++] = await pending.shift()!;
+            }
+        }
+        while (pending.length > 0) {
+            masks[nextOut++] = await pending.shift()!;
+        }
+    } finally {
+        sess.destroy();
+    }
     // The core's output lags by the collection hop: hop t comes out at t + 1.
     let sig = 0;
     let err = 0;
@@ -184,6 +204,7 @@ function serve(port: MessagePort, enginePromise: Promise<Engine>): void {
             closed = true;
             sess?.destroy();
             sess = null;
+            port.onmessage = null;
             port.close();
             return;
         }
@@ -191,6 +212,10 @@ function serve(port: MessagePort, enginePromise: Promise<Engine>): void {
         if (!frame || !sess || failed) return;
         if (engine?.dead) {
             fail("the GPU went away");
+            return;
+        }
+        if (sess.inflightCount >= MAX_WORKER_INFLIGHT) {
+            fail("GPU queue backed up");
             return;
         }
         const out = sess.process(frame.data);
@@ -265,5 +290,23 @@ self.onmessage = (e: MessageEvent<FeGpuWorkerMessage>) => {
             engines.get(m.model) ??
                 Promise.reject(new Error(`${m.model} isn't started`)),
         );
+    } else if (m.type === "drop-engine") {
+        const p = engines.get(m.model);
+        if (p) {
+            engines.delete(m.model);
+            void p.then(
+                (en) => {
+                    if (en.dead) return;
+                    en.dead = true;
+                    live.delete(en);
+                    try {
+                        en.model.destroy();
+                    } catch {
+                        /* already gone with the device */
+                    }
+                },
+                () => {},
+            );
+        }
     }
 };

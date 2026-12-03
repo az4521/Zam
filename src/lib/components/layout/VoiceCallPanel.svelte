@@ -61,13 +61,33 @@
     // Hides share where unsupported; reactive, as Android's answer comes late.
     const screenShareSupported = $derived(screenShareSupportedHere());
 
-    // Ticks only while the panel is on screen; the anchor itself lives in the
-    // store so a reconnect doesn't restart the clock.
+    // Ticks only while the panel is on screen and visible; the anchor itself
+    // lives in the store so a reconnect doesn't restart the clock.
     let now = $state(Date.now());
     $effect(() => {
         if (voiceCallState.connectedAt === null) return;
-        const id = setInterval(() => (now = Date.now()), 1000);
-        return () => clearInterval(id);
+        let id: ReturnType<typeof setInterval> | null = null;
+        const sync = () => {
+            if (document.hidden) {
+                if (id !== null) {
+                    clearInterval(id);
+                    id = null;
+                }
+                return;
+            }
+            now = Date.now();
+            if (id === null) {
+                id = setInterval(() => {
+                    if (!document.hidden) now = Date.now();
+                }, 1000);
+            }
+        };
+        sync();
+        document.addEventListener("visibilitychange", sync);
+        return () => {
+            if (id !== null) clearInterval(id);
+            document.removeEventListener("visibilitychange", sync);
+        };
     });
     const elapsed = $derived(
         voiceCallState.connectedAt === null

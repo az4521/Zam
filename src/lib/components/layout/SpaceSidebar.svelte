@@ -25,8 +25,6 @@
         getSpaceChildIds,
         getNestedSpaceIds,
         getRoom,
-        getOrphanRooms,
-        getDirectRooms,
         addRoomToSpace,
         canAddRoomToSpace,
         canInviteToRoom,
@@ -48,10 +46,7 @@
         restoreLastRoom,
     } from "$lib/stores/rooms.svelte";
     import { openInviteDialog } from "$lib/stores/inviteDialog.svelte";
-    import {
-        hasLoudInRoom,
-        hasLoudInSpace,
-    } from "$lib/stores/notifications.svelte";
+    import { hasLoudInRoom } from "$lib/stores/notifications.svelte";
     import { openModal, closeModal } from "$lib/stores/interface.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import { voiceCallState } from "$lib/stores/voiceCall.svelte";
@@ -82,34 +77,7 @@
         if (visited.has(spaceId))
             return { unread: false, highlight: false, loud: false };
         visited.add(spaceId);
-        const loud = hasLoudInSpace(spaceId);
         const rooms = getRoomsInSpace(spaceId);
-        let unread = loud;
-        let highlight = false;
-        for (const r of rooms) {
-            const info = getRoomUnreadInfo(r);
-            if (info.highlight) {
-                highlight = true;
-                unread = true;
-            } else if (info.unread) unread = true;
-        }
-        for (const childId of getSpaceChildIds(spaceId)) {
-            const child = getRoom(childId);
-            if (!child?.isSpaceRoom()) continue;
-            const info = getSpaceNotifs(childId, visited);
-            if (info.highlight) highlight = true;
-            if (info.unread) unread = true;
-        }
-        return { unread, highlight, loud };
-    }
-
-    function getHomeNotifs(): {
-        unread: boolean;
-        highlight: boolean;
-        loud: boolean;
-    } {
-        void roomsState.unreadTick;
-        const rooms = [...getOrphanRooms(), ...getDirectRooms()];
         let unread = false;
         let highlight = false;
         let loud = false;
@@ -123,6 +91,42 @@
                 highlight = true;
                 unread = true;
             } else if (info.unread) unread = true;
+        }
+        for (const childId of getSpaceChildIds(spaceId)) {
+            const child = getRoom(childId);
+            if (!child?.isSpaceRoom()) continue;
+            const info = getSpaceNotifs(childId, visited);
+            if (info.loud) {
+                loud = true;
+                unread = true;
+            }
+            if (info.highlight) highlight = true;
+            if (info.unread) unread = true;
+        }
+        return { unread, highlight, loud };
+    }
+
+    function getHomeNotifs(): {
+        unread: boolean;
+        highlight: boolean;
+        loud: boolean;
+    } {
+        void roomsState.unreadTick;
+        let unread = false;
+        let highlight = false;
+        let loud = false;
+        for (const list of [roomsState.orphanRooms, roomsState.directRooms]) {
+            for (const r of list) {
+                if (hasLoudInRoom(r.roomId)) {
+                    loud = true;
+                    unread = true;
+                }
+                const info = getRoomUnreadInfo(r);
+                if (info.highlight) {
+                    highlight = true;
+                    unread = true;
+                } else if (info.unread) unread = true;
+            }
         }
         return { unread, highlight, loud };
     }
@@ -191,9 +195,10 @@
     }
 
     // Device names for multi-device call members (cache-only, see the store).
+    // Driven by voiceTick alone (call membership changes), not roomsTick, so
+    // ordinary Matrix syncs do not scan every room for call participants.
     $effect(() => {
         void voiceCallState.voiceTick;
-        void roomsState.roomsTick;
         untrack(() => void requestCallDeviceLabels(getRooms()));
     });
 
@@ -218,7 +223,10 @@
 
     function getHomeVoice(): SpaceVoiceSummary {
         return summarizeVoice(
-            voiceRoomsOf([...getOrphanRooms(), ...getDirectRooms()]),
+            voiceRoomsOf([
+                ...roomsState.orphanRooms,
+                ...roomsState.directRooms,
+            ]),
             currentLiveShare(),
         );
     }
@@ -887,7 +895,7 @@
 
     function getRoomsNotInSpace(spaceId: string) {
         const childIds = new Set(getSpaceChildIds(spaceId));
-        return [...getOrphanRooms(), ...getDirectRooms()].filter(
+        return [...roomsState.orphanRooms, ...roomsState.directRooms].filter(
             (r) => !childIds.has(r.roomId) && !r.isSpaceRoom(),
         );
     }

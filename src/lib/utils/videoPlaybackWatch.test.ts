@@ -60,6 +60,25 @@ describe("videoPlaybackWatch", () => {
         expect(onChange).not.toHaveBeenCalled();
     });
 
+    it("ignores events from non-video elements without scanning the DOM", () => {
+        const onChange = vi.fn();
+        const stop = watchVideoPlayback(onChange);
+        const querySpy = vi.spyOn(document, "querySelectorAll");
+        const img = document.createElement("img");
+        const audio = document.createElement("audio");
+        document.body.append(img, audio);
+
+        img.dispatchEvent(new Event("error"));
+        audio.dispatchEvent(new Event("playing"));
+        audio.dispatchEvent(new Event("pause"));
+        audio.dispatchEvent(new Event("error"));
+
+        expect(querySpy).not.toHaveBeenCalled();
+        expect(onChange).not.toHaveBeenCalled();
+        querySpy.mockRestore();
+        stop();
+    });
+
     it("anyVideoPlaying ignores paused videos", () => {
         const v = video();
         expect(anyVideoPlaying(document)).toBe(false);

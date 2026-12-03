@@ -112,10 +112,7 @@
     } from "$lib/stores/bridgedThreads.svelte";
     import { collectSpaceAndDescendantRoomIds } from "$lib/utils/spaceNotifications";
     import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
-    import {
-        latestMessage,
-        latestMessagePreview,
-    } from "$lib/utils/roomPreview";
+    import { latestMessage } from "$lib/utils/roomPreview";
     import { roomsState, setActiveRoom } from "$lib/stores/rooms.svelte";
     import { hasLoudInRoom } from "$lib/stores/notifications.svelte";
     import {
@@ -145,42 +142,62 @@
 
     let { onOpenSpaceSettings, onOpenRoomSettings }: Props = $props();
 
-    // Presence dot per DM partner, keyed by room id. Unknown presence (server
-    // may have it disabled) renders as offline. presenceFor subscribes per
-    // partner, so only a change for a shown DM re-runs this.
-    const dmPresence = $derived.by(() => {
+    // Presence dot for one DM row. Calling this per row lets presenceFor()
+    // subscribe to that partner alone, instead of rebuilding a map for every
+    // DM whenever any one partner's presence changes.
+    function dmPresenceViewFor(room: Room): {
+        dotClass: string;
+        label: string;
+    } {
         void roomsState.roomsTick;
-        const map = new Map<string, { dotClass: string; label: string }>();
+        const p = presenceFor(getDMPartnerId(room));
+        const state = p?.state ?? "offline";
+        return {
+            dotClass: presenceDotClass(presenceDot(state)),
+            label: p?.statusMsg
+                ? `${presenceLabel(state)} - ${p.statusMsg}`
+                : presenceLabel(state),
+        };
+    }
+
+    /** Newest showable message in a room without copying its event arrays:
+     *  pending local sends come after the live timeline, so check them first. */
+    function latestRoomMessage(room: Room) {
+        const pending = room.getPendingEvents();
+        if (pending.length > 0) {
+            const found = latestMessage(pending);
+            if (found) return found;
+        }
+        return latestMessage(room.getLiveTimeline().getEvents());
+    }
+
+    // Newest showable message per DM, shared by the preview line and the
+    // recency sort so each room's timeline is scanned once per tick.
+    const dmLatest = $derived.by(() => {
+        void roomsState.unreadTick;
+        void roomsState.roomsTick;
+        const map = new Map<
+            string,
+            NonNullable<ReturnType<typeof latestMessage>>
+        >();
         for (const room of roomsState.directRooms) {
-            const p = presenceFor(getDMPartnerId(room));
-            const state = p?.state ?? "offline";
-            map.set(room.roomId, {
-                dotClass: presenceDotClass(presenceDot(state)),
-                label: p?.statusMsg
-                    ? `${presenceLabel(state)} - ${p.statusMsg}`
-                    : presenceLabel(state),
-            });
+            const found = latestRoomMessage(room);
+            if (found) map.set(room.roomId, found);
         }
         return map;
     });
 
-    // Newest-message line under each DM name. unreadTick follows new and
-    // freshly decrypted messages; the live Room's timeline mutates in place.
+    // Newest-message line under each DM name.
     const dmPreview = $derived.by(() => {
-        void roomsState.unreadTick;
-        void roomsState.roomsTick;
+        const ownUserId = auth.userId;
         const map = new Map<string, string>();
-        for (const room of roomsState.directRooms) {
-            const text = latestMessagePreview(
-                // Messages still being sent live outside the timeline until the
-                // server accepts them; they are the newest.
-                [
-                    ...room.getLiveTimeline().getEvents(),
-                    ...room.getPendingEvents(),
-                ],
-                auth.userId,
+        for (const [roomId, found] of dmLatest) {
+            map.set(
+                roomId,
+                found.event.getSender() === ownUserId
+                    ? t("roomList.previewYou", { text: found.text })
+                    : found.text,
             );
-            if (text) map.set(room.roomId, text);
         }
         return map;
     });
@@ -512,10 +529,7 @@
         const order = settingsState.dmSortOrder;
         const facts = new Map<string, DmSortFacts>();
         for (const room of roomsState.directRooms) {
-            const found = latestMessage([
-                ...room.getLiveTimeline().getEvents(),
-                ...room.getPendingEvents(),
-            ]);
+            const found = dmLatest.get(room.roomId) ?? null;
             const fallback = room.getLastActiveTimestamp();
             const { unread } = roomButton(room);
             const own =
@@ -531,9 +545,9 @@
             if (cached && cached !== room) {
                 const saved = cached.getLastActiveTimestamp();
                 seenTs =
-                    latestMessage([
-                        ...cached.getLiveTimeline().getEvents(),
-                    ])?.event.getTs() ??
+                    latestMessage(
+                        cached.getLiveTimeline().getEvents(),
+                    )?.event.getTs() ??
                     (saved > Number.MIN_SAFE_INTEGER ? saved : null);
             }
             facts.set(room.roomId, {
@@ -1986,7 +2000,7 @@
                     {@const dmName =
                         (void roomsState.roomsTick, getRoomDisplayName(room))}
                     {@const preview = dmPreview.get(room.roomId)}
-                    {@const dmPresenceView = dmPresence.get(room.roomId)}
+                    {@const dmPresenceView = dmPresenceViewFor(room)}
                     {@const dmKind =
                         (void roomsState.roomsTick,
                         roomTagKind(getRoomTags(room.roomId)))}

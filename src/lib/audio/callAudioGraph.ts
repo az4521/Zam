@@ -140,19 +140,23 @@ function connectThrough(
     prev.connect(to);
 }
 
-/** Ramp every band of a chain to `depth`. */
+/** Ramp every band of a chain to `depth` (set directly when suspended so
+ *  automation events don't accumulate while audio time is frozen). */
 function setChainDepth(
     chain: readonly BiquadFilterNode[],
     depth: number,
     at: number,
     timeConstant: number,
+    running: boolean,
 ): void {
-    for (let i = 0; i < chain.length; i++)
-        chain[i].gain.setTargetAtTime(
-            bandGainDb(VOCAL_CUT_BANDS[i], depth),
-            at,
-            timeConstant,
-        );
+    for (let i = 0; i < chain.length; i++) {
+        const target = bandGainDb(VOCAL_CUT_BANDS[i], depth);
+        if (running) {
+            chain[i].gain.setTargetAtTime(target, at, timeConstant);
+        } else {
+            chain[i].gain.value = target;
+        }
+    }
 }
 
 export function createCallAudioGraph(opts: {
@@ -223,15 +227,20 @@ export function createCallAudioGraph(opts: {
         if (depth === cutDepth) return;
         const tc = vocalCutTimeConstant(cutDepth, depth);
         cutDepth = depth;
+        const running = ctx.state === "running";
         const now = ctx.currentTime;
         for (const r of routed.values())
-            if (r.cut) setChainDepth(r.cut, depth, now, tc);
-        for (const chain of soundCuts) setChainDepth(chain, depth, now, tc);
+            if (r.cut) setChainDepth(r.cut, depth, now, tc, running);
+        for (const chain of soundCuts)
+            setChainDepth(chain, depth, now, tc, running);
     };
     /** Vocal-cut chains of the soundboard clips playing now. */
     const soundCuts = new Set<BiquadFilterNode[]>();
+    /** Stop callbacks for active playBuffer clips so close() tears them down. */
+    const activeBuffers = new Set<() => void>();
     const hasCuts = () => cutCount > 0 || soundCuts.size > 0;
     const speechTick = () => {
+        if (ctx.state !== "running") return;
         let loudest = -Infinity;
         for (const tap of taps.values()) {
             tap.analyser.getFloatTimeDomainData(buf);
@@ -262,6 +271,7 @@ export function createCallAudioGraph(opts: {
     };
 
     const tick = () => {
+        if (ctx.state !== "running") return;
         const now = ctx.currentTime;
         for (const r of routed.values()) {
             r.analyser.getFloatTimeDomainData(buf);
@@ -362,17 +372,27 @@ export function createCallAudioGraph(opts: {
             const r = routed.get(el);
             if (!r) return;
             routed.delete(el);
-            if (r.cut) cutCount--;
+            if (r.cut) {
+                cutCount--;
+                for (const f of r.cut) f.disconnect();
+            }
             if (r.key && normalize) rememberLevel(r.key, r.state, true);
             r.source.disconnect();
+            r.analyser.disconnect();
+            r.norm.disconnect();
             r.gain.disconnect();
             syncTimer();
             syncSpeechTimer();
         },
         setGain(el, gain) {
             const r = routed.get(el);
+            if (!r) return;
             // A short ramp, not a jump: dragging the slider must not click.
-            r?.gain.gain.setTargetAtTime(gain, ctx.currentTime, 0.02);
+            if (ctx.state === "running") {
+                r.gain.gain.setTargetAtTime(gain, ctx.currentTime, 0.02);
+            } else {
+                r.gain.gain.value = gain;
+            }
         },
         async decode(bytes) {
             if (closed) return null;
@@ -392,21 +412,48 @@ export function createCallAudioGraph(opts: {
                 const chain = addSoundCut();
                 connectThrough(src, chain, g);
                 g.connect(limiter);
-                src.onended = () => {
+                let ended = false;
+                let stallTimer: ReturnType<typeof setTimeout> | null = null;
+                const finish = () => {
+                    if (ended) return;
+                    ended = true;
+                    activeBuffers.delete(stop);
+                    if (stallTimer !== null) {
+                        clearTimeout(stallTimer);
+                        stallTimer = null;
+                    }
+                    src.onended = null;
                     src.disconnect();
                     g.disconnect();
                     dropSoundCut(chain);
                     onEnd?.();
                 };
-                void start();
-                src.start();
-                return () => {
+                const stop = () => {
+                    if (ended) return;
                     try {
                         src.stop();
                     } catch {
                         /* already stopped */
                     }
+                    finish();
                 };
+                activeBuffers.add(stop);
+                src.onended = finish;
+                void start();
+                src.start();
+                // If the context stays suspended (e.g. autoplay blocked),
+                // `onended` never fires; clean up so soundCuts/speechTimer
+                // aren't stranded forever.
+                if (ctx.state !== "running") {
+                    const durationMs = Number.isFinite(buffer.duration)
+                        ? Math.ceil(buffer.duration * 1000)
+                        : 0;
+                    stallTimer = setTimeout(() => {
+                        stallTimer = null;
+                        if (ctx.state !== "running") stop();
+                    }, durationMs + 5000);
+                }
+                return stop;
             } catch {
                 return null;
             }
@@ -435,7 +482,11 @@ export function createCallAudioGraph(opts: {
             if (!on)
                 for (const r of routed.values()) {
                     r.state.level = null;
-                    r.norm.gain.setTargetAtTime(1, ctx.currentTime, 0.1);
+                    if (ctx.state === "running") {
+                        r.norm.gain.setTargetAtTime(1, ctx.currentTime, 0.1);
+                    } else {
+                        r.norm.gain.value = 1;
+                    }
                 }
             syncTimer();
         },
@@ -483,6 +534,8 @@ export function createCallAudioGraph(opts: {
         close() {
             if (closed) return;
             closed = true;
+            for (const stop of [...activeBuffers]) stop();
+            for (const chain of [...soundCuts]) dropSoundCut(chain);
             syncTimer();
             syncSpeechTimer();
             unwatchAll();

@@ -451,20 +451,20 @@ export class FeGpuFramer {
 
 if (typeof registerProcessor === "function") {
     // The GPU path: the network runs in a worker that this node is given a
-    // port to ({ type: "backend" }, port transferred). Posts { type: "stats" }
-    // about once a second and { type: "failed", reason } once if the backend
-    // can't keep up or reports an error.
+    // port to ({ type: "backend" }, port transferred). Posts
+    // { type: "failed", reason } once if the backend can't keep up or reports
+    // an error.
     registerProcessor(
         "zam-fastenhancer-gpu",
         class extends AudioWorkletProcessor {
             constructor(options) {
                 super();
                 this.backend = null;
+                this.stopped = false;
                 this.core = new FeGpuFramer(
                     (buf) => this.backend?.postMessage(buf, [buf]),
                     options.processorOptions ?? {},
                 );
-                this.blocks = 0;
                 this.reported = false;
                 this.port.onmessage = (e) => {
                     const m = e.data;
@@ -476,9 +476,14 @@ if (typeof registerProcessor === "function") {
                         };
                         this.backend = port;
                     } else if (m?.type === "stop") {
-                        this.backend?.postMessage("close");
-                        this.backend?.close();
-                        this.backend = null;
+                        this.stopped = true;
+                        if (this.backend) {
+                            this.backend.postMessage("close");
+                            this.backend.onmessage = null;
+                            this.backend.close();
+                            this.backend = null;
+                        }
+                        this.port.onmessage = null;
                     }
                 };
             }
@@ -488,15 +493,11 @@ if (typeof registerProcessor === "function") {
                 this.port.postMessage({ type: "failed", reason });
             }
             process(inputs, outputs) {
+                if (this.stopped) return false;
                 const out = outputs[0]?.[0];
                 if (!out) return true;
                 this.core.process(inputs[0]?.[0] ?? null, out);
                 if (this.core.failed) this.fail("can't keep up");
-                if (++this.blocks % 375 === 0)
-                    this.port.postMessage({
-                        type: "stats",
-                        ...this.core.stats(),
-                    });
                 return true;
             }
         },

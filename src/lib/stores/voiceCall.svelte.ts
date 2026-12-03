@@ -597,6 +597,17 @@ export function initVoiceCall(): () => void {
         });
     };
 
+    // Whether the active call relies on JS timers that must stay unthrottled
+    // while the Electron window is occluded (DeepFilterNet3 drive timer,
+    // normalize level timer, or an active screen share). The default
+    // FastEnhancer + AGC2 voice call runs purely on AudioWorklet + WebRTC
+    // threads, so Electron can keep backgroundThrottling enabled.
+    const callNeedsTimers = (): boolean =>
+        voiceCallState.screenSharing ||
+        settingsState.noiseSuppressionMode === "deepfilter" ||
+        settingsState.micGainMode === "normalize";
+    let lastReportedNeedsTimers: boolean | null = null;
+
     const unsubSessions = onVoiceSessionsChanged(() => {
         voiceCallState.voiceTick++;
         if (voiceCallState.connState !== "connected" || !voiceCallState.roomId)
@@ -671,9 +682,17 @@ export function initVoiceCall(): () => void {
                 getRoom(roomId)?.name ?? "",
                 getDirectRoomIds().has(roomId),
             );
-        // Desktop: run the call's processes above normal priority.
-        if (state === "connected") window.desktop?.call?.setActive(true);
-        else if (state === null) window.desktop?.call?.setActive(false);
+        // Desktop: run the call's processes above normal priority, and only
+        // disable background throttling when JS-timer stages or screen sharing
+        // are active.
+        if (state === "connected") {
+            const needsTimers = callNeedsTimers();
+            lastReportedNeedsTimers = needsTimers;
+            window.desktop?.call?.setActive(true, { needsTimers });
+        } else if (state === null) {
+            lastReportedNeedsTimers = null;
+            window.desktop?.call?.setActive(false);
+        }
         voiceCallState.connState = state;
         voiceCallState.roomId = state === null ? null : roomId;
         if (state === null) {
@@ -859,6 +878,21 @@ export function initVoiceCall(): () => void {
                     .catch(() => {});
                 if (updateRejoin)
                     startUpdateRejoin(updateRejoin, bootAt, sweep);
+            });
+        });
+        // Re-notify Electron if timer needs flip mid-call (screen share
+        // toggled, or mic processing switched to/from deepfilter or normalize).
+        $effect(() => {
+            const connected = voiceCallState.connState === "connected";
+            const needsTimers = callNeedsTimers();
+            if (!connected) {
+                lastReportedNeedsTimers = null;
+                return;
+            }
+            if (lastReportedNeedsTimers === needsTimers) return;
+            lastReportedNeedsTimers = needsTimers;
+            untrack(() => {
+                window.desktop?.call?.setActive(true, { needsTimers });
             });
         });
     });

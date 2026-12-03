@@ -211,67 +211,121 @@ function eventFileName(content: {
     return stringField(content.filename) || stringField(content.body);
 }
 
-const eventFavourites = new Map<string, Promise<EventFavourite | null>>();
-/** Object URLs of settled loads, revoked on session teardown. */
+const MAX_EVENT_FAVOURITES = 32;
+const MAX_EVENT_FAVOURITE_BYTES = 48 * 1024 * 1024;
+
+interface EventFavouriteCacheEntry {
+    promise: Promise<EventFavourite | null>;
+    url?: string;
+    bytes: number;
+    settled: boolean;
+}
+
+const eventFavourites = new Map<string, EventFavouriteCacheEntry>();
+/** Object URLs of settled loads, revoked on eviction or session teardown. */
 const eventFavouriteUrls = new Set<string>();
+let eventFavouriteBytes = 0;
 /** Bumped on teardown so a load still in flight revokes its own URL. */
 let eventFavouriteGeneration = 0;
+
+function evictEventFavourites(spare?: string): void {
+    if (
+        eventFavourites.size <= MAX_EVENT_FAVOURITES &&
+        eventFavouriteBytes <= MAX_EVENT_FAVOURITE_BYTES
+    ) {
+        return;
+    }
+    for (const [k, entry] of eventFavourites) {
+        if (
+            eventFavourites.size <= MAX_EVENT_FAVOURITES &&
+            eventFavouriteBytes <= MAX_EVENT_FAVOURITE_BYTES
+        ) {
+            break;
+        }
+        if (k === spare || !entry.settled) continue;
+        eventFavourites.delete(k);
+        eventFavouriteBytes -= entry.bytes;
+        if (entry.url) {
+            eventFavouriteUrls.delete(entry.url);
+            URL.revokeObjectURL(entry.url);
+        }
+    }
+}
 
 onSessionTeardown(() => {
     eventFavouriteGeneration++;
     for (const url of eventFavouriteUrls) URL.revokeObjectURL(url);
     eventFavouriteUrls.clear();
     eventFavourites.clear();
+    eventFavouriteBytes = 0;
 });
 
 /** The event a favourite points at: its decrypted GIF and reusable media. Null
  *  when the event is gone or can't be decrypted. Shared across tiles and
- *  picks, so the event is fetched once; failures aren't cached.
- *
- *  Not size-capped: a tile holds its object URL as an <img> src for as long as
- *  it is mounted, so evicting (and revoking) an entry could break a visible
- *  tile. The entries are released on session teardown instead. */
+ *  picks, so the event is fetched once; failures aren't cached. Bounded LRU
+ *  with URL revocation on eviction and full release on session teardown. */
 function loadEventFavourite(
     source: EventFavouriteSource,
 ): Promise<EventFavourite | null> {
     const key = eventFavouriteKey(source);
-    let p = eventFavourites.get(key);
-    if (!p) {
-        const generation = eventFavouriteGeneration;
-        p = (async () => {
-            const ev = await fetchSingleEvent(source.roomId, source.eventId);
-            const content = ev?.getContent() as
-                | {
-                      file?: Parameters<typeof fetchDecryptedAttachmentBlob>[0];
-                      info?: { mimetype?: string };
-                      filename?: unknown;
-                      body?: unknown;
-                  }
-                | undefined;
-            if (!content?.file) return null;
-            const url = await fetchDecryptedAttachmentBlob(
-                content.file,
-                content.info?.mimetype ?? "image/gif",
-            );
-            if (generation !== eventFavouriteGeneration) {
-                // The session ended while this was loading: nothing will
-                // release this URL, so release it now.
-                URL.revokeObjectURL(url);
-                return null;
-            }
-            eventFavouriteUrls.add(url);
-            return {
-                url,
-                reuse: encryptedReusableMedia(content),
-                name: eventFileName(content),
-            };
-        })().catch(() => {
-            eventFavourites.delete(key);
-            return null;
-        });
-        eventFavourites.set(key, p);
+    const existing = eventFavourites.get(key);
+    if (existing) {
+        eventFavourites.delete(key);
+        eventFavourites.set(key, existing);
+        return existing.promise;
     }
-    return p;
+    const generation = eventFavouriteGeneration;
+    const entry: EventFavouriteCacheEntry = {
+        promise: Promise.resolve(null),
+        bytes: 0,
+        settled: false,
+    };
+    entry.promise = (async () => {
+        const ev = await fetchSingleEvent(source.roomId, source.eventId);
+        const content = ev?.getContent() as
+            | {
+                  file?: Parameters<typeof fetchDecryptedAttachmentBlob>[0];
+                  info?: { mimetype?: string; size?: unknown };
+                  filename?: unknown;
+                  body?: unknown;
+              }
+            | undefined;
+        if (!content?.file) {
+            entry.settled = true;
+            evictEventFavourites(key);
+            return null;
+        }
+        const url = await fetchDecryptedAttachmentBlob(
+            content.file,
+            content.info?.mimetype ?? "image/gif",
+        );
+        if (
+            generation !== eventFavouriteGeneration ||
+            eventFavourites.get(key) !== entry
+        ) {
+            // The session ended while this was loading: nothing will
+            // release this URL, so release it now.
+            URL.revokeObjectURL(url);
+            return null;
+        }
+        const bytes = sizeField(content.info?.size) ?? 0;
+        entry.url = url;
+        entry.bytes = bytes;
+        entry.settled = true;
+        eventFavouriteBytes += bytes;
+        eventFavouriteUrls.add(url);
+        evictEventFavourites(key);
+        return {
+            url,
+            reuse: encryptedReusableMedia(content),
+            name: eventFileName(content),
+        };
+    })().catch(() => {
+        if (eventFavourites.get(key) === entry) eventFavourites.delete(key);
+        return null;
+    });
+    eventFavourites.set(key, entry);
+    return entry.promise;
 }
 
 /** Object URL of the pointed-at GIF, or null when the event is gone or can't

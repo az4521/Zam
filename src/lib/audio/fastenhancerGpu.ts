@@ -153,12 +153,17 @@ export async function createFastEnhancerGpuNode(
             node.port.postMessage({ type: "stop" });
             node.port.onmessage = null;
             node.disconnect();
+            node.port.close();
         },
     };
     node.port.onmessage = (e) => {
         if (e.data?.type === "failed") {
-            // A lost GPU: start the model again for the next chain.
+            // A lost GPU: drop the failed engine and start again for the next chain.
             engines.delete(model);
+            worker?.postMessage({
+                type: "drop-engine",
+                model,
+            } satisfies FeGpuWorkerMessage);
             const cb = res.onFailure;
             res.onFailure = null;
             cb?.(String(e.data.reason));

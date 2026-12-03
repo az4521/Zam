@@ -6,6 +6,90 @@ import { safeMediaBlob } from "$lib/utils/attachmentMime";
 import { downscaleImage } from "$lib/utils/tileImage";
 import { BlobUrlCache } from "$lib/utils/blobUrlCache";
 import { fetchLaneBlob } from "$lib/matrix/mediaLane";
+import { onSessionTeardown } from "$lib/utils/sessionCleanup";
+
+class SessionBlobUrlCache extends BlobUrlCache {
+    private inner: BlobUrlCache;
+    private readonly liveUrls = new Set<string>();
+    private readonly activeHolds = new Map<string, number>();
+    private readonly deferredRevoke = new Set<string>();
+    private readonly maxSize: number;
+    private readonly inUseCheck: (url: string) => boolean;
+
+    constructor(max: number, inUse: (url: string) => boolean = () => false) {
+        super(0);
+        this.maxSize = max;
+        this.inUseCheck = inUse;
+        this.inner = this.makeInner();
+    }
+
+    private makeInner(): BlobUrlCache {
+        return new BlobUrlCache(this.maxSize, this.inUseCheck, (url) => {
+            this.liveUrls.delete(url);
+            this.deferredRevoke.delete(url);
+            URL.revokeObjectURL(url);
+        });
+    }
+
+    override get size(): number {
+        return this.inner.size;
+    }
+
+    override get(
+        key: string,
+        make: () => Promise<string | null>,
+    ): Promise<string | null> {
+        const inner = this.inner;
+        return inner.get(key, async () => {
+            const url = await make();
+            if (url) {
+                if (this.inner !== inner) {
+                    // Session tore down while this fetch was in flight.
+                    URL.revokeObjectURL(url);
+                    throw new Error("session torn down");
+                }
+                this.liveUrls.add(url);
+            }
+            return url;
+        });
+    }
+
+    override peek(key: string): string | undefined {
+        return this.inner.peek(key);
+    }
+
+    override hold(url: string | null | undefined): () => void {
+        if (!url) return () => {};
+        this.activeHolds.set(url, (this.activeHolds.get(url) ?? 0) + 1);
+        const releaseInner = this.inner.hold(url);
+        let released = false;
+        return () => {
+            if (released) return;
+            released = true;
+            const n = (this.activeHolds.get(url) ?? 1) - 1;
+            if (n > 0) this.activeHolds.set(url, n);
+            else this.activeHolds.delete(url);
+            releaseInner();
+            if (n <= 0 && this.deferredRevoke.delete(url)) {
+                this.liveUrls.delete(url);
+                URL.revokeObjectURL(url);
+            }
+        };
+    }
+
+    clear(): void {
+        const prev = [...this.liveUrls];
+        this.liveUrls.clear();
+        this.inner = this.makeInner();
+        for (const url of prev) {
+            if ((this.activeHolds.get(url) ?? 0) > 0) {
+                this.deferredRevoke.add(url);
+            } else {
+                URL.revokeObjectURL(url);
+            }
+        }
+    }
+}
 
 /**
  * Authenticated Matrix media (`/_matrix/client/v1/media/...`) needs an
@@ -163,7 +247,7 @@ export async function accountMediaBlobUrl(
 // place that draws the same avatar at the same size. Most are a few KB, but a
 // link preview's is up to 1024x768, so only the most recent are kept; one a
 // component still shows is held (holdMediaUrl) and outlives the limit.
-const shrunk = new BlobUrlCache(300);
+const shrunk = new SessionBlobUrlCache(300);
 // Each shrink decodes a full image: a large room's member list would
 // otherwise start hundreds at once.
 const SHRINK_CONCURRENCY = 4;
@@ -247,7 +331,7 @@ export function shrunkMediaUrl(
 }
 
 // Still frames of videos that came with no poster, keyed by URL.
-const frames = new BlobUrlCache(50);
+const frames = new SessionBlobUrlCache(50);
 
 /**
  * Keep a URL from shrunkMediaUrl or videoFrameUrl alive while it is shown.
@@ -378,7 +462,28 @@ function logHeal(): void {
 }
 
 /** Avatar images, shared by every place that draws the same one. */
-export const avatarBlobs = new BlobUrlCache(400);
+const avatarBlobsCache = new SessionBlobUrlCache(400);
+export const avatarBlobs: BlobUrlCache = avatarBlobsCache;
+
+// Single window `online` listener shared across every active createMediaRetry
+// instance so hundreds of mounted avatars/images don't register hundreds of
+// listeners on `window`.
+const onlineRetryListeners = new Set<() => void>();
+function dispatchOnlineRetries(): void {
+    for (const cb of [...onlineRetryListeners]) cb();
+}
+function addOnlineRetryListener(cb: () => void): () => void {
+    if (onlineRetryListeners.size === 0 && typeof window !== "undefined") {
+        window.addEventListener("online", dispatchOnlineRetries);
+    }
+    onlineRetryListeners.add(cb);
+    return () => {
+        if (!onlineRetryListeners.delete(cb)) return;
+        if (onlineRetryListeners.size === 0 && typeof window !== "undefined") {
+            window.removeEventListener("online", dispatchOnlineRetries);
+        }
+    };
+}
 
 /** Waits before each automatic retry of a transient authed-fetch failure. */
 export const MEDIA_RETRY_DELAYS_MS = [1_500, 4_000, 10_000];
@@ -556,8 +661,7 @@ export function createMediaRetry(
             failed = false;
             startAuthed(s, gen);
         };
-        window.addEventListener("online", onOnline);
-        return () => window.removeEventListener("online", onOnline);
+        return addOnlineRetryListener(onOnline);
     });
     // Stop and revoke on destroy.
     $effect(() => () => {
@@ -622,11 +726,32 @@ export function createMediaRetry(
 // Healed blobs are shared per URL (the same emote across many reactions is one
 // fetch) in a small LRU. One is only revoked once no <img> on the page shows
 // it; a row that comes back later starts from the authed URL and heals again.
-const healCache = new BlobUrlCache(200, (url) => {
-    for (const img of Array.from(document.images)) {
-        if (img.src === url) return true;
+let activeImageSrcs: Set<string> | null = null;
+function isHealUrlInUse(url: string): boolean {
+    if (typeof document === "undefined") return false;
+    if (!activeImageSrcs) {
+        const srcs = new Set<string>();
+        const imgs = document.images;
+        for (let i = 0; i < imgs.length; i++) {
+            const src = imgs[i].src;
+            if (src) srcs.add(src);
+        }
+        activeImageSrcs = srcs;
+        queueMicrotask(() => {
+            activeImageSrcs = null;
+        });
     }
-    return false;
+    return activeImageSrcs.has(url);
+}
+
+const healCache = new SessionBlobUrlCache(200, isHealUrlInUse);
+
+onSessionTeardown(() => {
+    shrunk.clear();
+    avatarBlobsCache.clear();
+    frames.clear();
+    healCache.clear();
+    activeImageSrcs = null;
 });
 
 function healedBlobUrl(src: string): Promise<string | null> {

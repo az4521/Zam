@@ -285,9 +285,16 @@ contextBridge.exposeInMainWorld("desktop", {
         route: (url) => ipcRenderer.invoke("proxy:route", String(url)),
     },
     // While a call is connected, main raises the OS priority of the
-    // processes it runs through (callPriority.cjs).
+    // processes it runs through (callPriority.cjs). `opts.needsTimers` is only
+    // true for legacy timer-driven mic stages that still need unthrottled page
+    // timers while occluded/hidden.
     call: {
-        setActive: (active) => ipcRenderer.send("call:set-active", !!active),
+        setActive: (active, opts) =>
+            ipcRenderer.send(
+                "call:set-active",
+                !!active,
+                opts ? { needsTimers: !!opts.needsTimers } : undefined,
+            ),
     },
     // Settings > Debug: Chromium's GPU report and the hardware acceleration
     // switch (applied on the next launch, hence relaunch).

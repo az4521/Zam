@@ -16,8 +16,10 @@ vi.mock("$lib/stores/accounts.svelte", () => ({
 }));
 
 import { flushSync } from "svelte";
+import { runSessionTeardown } from "$lib/utils/sessionCleanup";
 import {
     accountMediaBlobUrl,
+    avatarBlobs,
     createMediaRetry,
     installMediaHealer,
     isTransientMediaStatus,
@@ -393,6 +395,59 @@ describe("transient media failures", () => {
         window.dispatchEvent(new Event("online"));
         await vi.advanceTimersByTimeAsync(60_000);
         expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("shares a single window online listener across multiple instances", () => {
+        const addSpy = vi.spyOn(window, "addEventListener");
+        const removeSpy = vi.spyOn(window, "removeEventListener");
+        const a = mount(() => MEDIA + "shared-online-a");
+        const b = mount(() => MEDIA + "shared-online-b");
+        const c = mount(() => MEDIA + "shared-online-c");
+
+        const onlineAdds = addSpy.mock.calls.filter(([t]) => t === "online");
+        expect(onlineAdds).toHaveLength(1);
+
+        a.stop();
+        b.stop();
+        expect(
+            removeSpy.mock.calls.filter(([t]) => t === "online"),
+        ).toHaveLength(0);
+
+        c.stop();
+        expect(
+            removeSpy.mock.calls.filter(([t]) => t === "online"),
+        ).toHaveLength(1);
+
+        addSpy.mockRestore();
+        removeSpy.mockRestore();
+    });
+
+    it("revokes unheld cached avatar URLs on session teardown", async () => {
+        const revokeSpy = vi.fn();
+        URL.revokeObjectURL = revokeSpy;
+        const { retry, stop } = (() => {
+            let r!: MediaRetry;
+            const s = $effect.root(() => {
+                r = createMediaRetry(
+                    () => MEDIA + "teardown-avatar",
+                    undefined,
+                    avatarBlobs,
+                );
+            });
+            flushSync();
+            return { retry: r, stop: s };
+        })();
+        await settle();
+        flushSync();
+        const url = retry.src;
+        expect(url).toMatch(/^blob:retry-/);
+        // Unmount so the entry is cached but unheld.
+        stop();
+        expect(avatarBlobs.peek(MEDIA + "teardown-avatar")).toBe(url);
+
+        runSessionTeardown();
+        expect(avatarBlobs.peek(MEDIA + "teardown-avatar")).toBeUndefined();
+        expect(revokeSpy).toHaveBeenCalledWith(url);
     });
 });
 

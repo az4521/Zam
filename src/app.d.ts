@@ -227,8 +227,14 @@ declare global {
                 route?: (url: string) => Promise<string | null>;
             };
             /** Tell main a call is (dis)connected, to raise process
-             *  priority during it (electron/callPriority.cjs). */
-            call?: { setActive: (active: boolean) => void };
+             *  priority during it (electron/callPriority.cjs) and keep timers
+             *  unthrottled only when the active call needs them. */
+            call?: {
+                setActive: (
+                    active: boolean,
+                    opts?: { needsTimers?: boolean },
+                ) => void;
+            };
             /** The call's pop-out window (electron/main.cjs, "zam-call-pip"):
              *  its size, following the cursor during a drag, and docking
              *  back when it is dropped over the Zam window. Screen

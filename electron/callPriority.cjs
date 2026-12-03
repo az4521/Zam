@@ -2,8 +2,12 @@
 // one is connected, so heavy system load (a game, a build) takes CPU from
 // something else first. Chromium already runs its audio output thread at a
 // real-time priority, but capture processing (the mic chain's AudioWorklet in
-// the renderer), WebRTC's encode/network threads and video encode in the GPU
-// process all run at normal priority.
+// the renderer) and WebRTC's encode/network threads run at normal priority.
+//
+// The GPU process is raised ONLY while hardware video encoding is active
+// (`includeGpu: true`): raising it during audio-only voice calls starves
+// explorer.exe / DWM on Windows for zero voice-audio benefit (voice uses only
+// AudioService, NetworkService, and the renderer's AudioWorklet).
 //
 // Windows: ABOVE_NORMAL priority class, no rights needed. Linux/macOS: a
 // negative nice value, which an unprivileged process isn't allowed (EACCES);
@@ -23,18 +27,39 @@ const SERVICES = new Set([
     "network.mojom.NetworkService",
 ]);
 
-function callProcessPids(app, webContents) {
+function collectPidsFromMetrics(
+    metrics,
+    webContents,
+    { includeGpu = false } = {},
+) {
     const pids = new Set();
     const renderer = webContents?.getOSProcessId?.();
     if (renderer) pids.add(renderer);
-    for (const m of app.getAppMetrics()) {
+    for (const m of metrics) {
         if (
-            m.type === "GPU" ||
+            (includeGpu && m.type === "GPU") ||
             (m.type === "Utility" && SERVICES.has(m.serviceName))
-        )
+        ) {
             pids.add(m.pid);
+        }
     }
     return pids;
+}
+
+function callProcessPids(app, webContents, { includeGpu = false } = {}) {
+    return collectPidsFromMetrics(app.getAppMetrics(), webContents, {
+        includeGpu,
+    });
+}
+
+function liveProcessPids(metrics, webContents) {
+    const live = new Set();
+    const renderer = webContents?.getOSProcessId?.();
+    if (renderer) live.add(renderer);
+    for (const m of metrics) {
+        if (m && m.pid) live.add(m.pid);
+    }
+    return live;
 }
 
 const THREAD_SCAN_MS = 3000;
@@ -63,7 +88,15 @@ function processThreads(pid, procRoot = "/proc") {
     return found;
 }
 
-function createCallPriority(app, { boostThreads, procRoot } = {}) {
+function createCallPriority(
+    app,
+    {
+        boostThreads,
+        procRoot,
+        getPriority = os.getPriority,
+        setPriority = os.setPriority,
+    } = {},
+) {
     // pid -> priority it had before we raised it.
     const raised = new Map();
     let warned = false;
@@ -75,14 +108,41 @@ function createCallPriority(app, { boostThreads, procRoot } = {}) {
     const boosted = new Set(); // "pid:tid"
     let scanTimer = null;
     let target = null;
+    let currentIncludeGpu = false;
 
-    function raise(webContents) {
-        for (const pid of callProcessPids(app, webContents)) {
+    function pruneDeadPids(live) {
+        for (const pid of [...raised.keys()]) {
+            if (!live.has(pid)) raised.delete(pid);
+        }
+    }
+
+    function applyPriorities(webContents, { includeGpu = false } = {}) {
+        const metrics = app.getAppMetrics();
+        const live = liveProcessPids(metrics, webContents);
+        pruneDeadPids(live);
+
+        const desired = collectPidsFromMetrics(metrics, webContents, {
+            includeGpu,
+        });
+
+        // Lower processes that were previously raised but are no longer
+        // desired (e.g. GPU process when hardware encoding turns off).
+        for (const [pid, before] of [...raised.entries()]) {
+            if (desired.has(pid)) continue;
+            raised.delete(pid);
+            try {
+                setPriority(pid, before);
+            } catch {
+                /* process gone */
+            }
+        }
+
+        for (const pid of desired) {
             if (raised.has(pid)) continue;
             try {
-                const before = os.getPriority(pid);
+                const before = getPriority(pid);
                 if (before <= RAISED) continue; // already at least as high
-                os.setPriority(pid, RAISED);
+                setPriority(pid, RAISED);
                 raised.set(pid, before);
             } catch (err) {
                 threadsNeeded = true;
@@ -101,7 +161,9 @@ function createCallPriority(app, { boostThreads, procRoot } = {}) {
     async function scanThreads() {
         if (!threadsNeeded || !portalWorks || !target) return;
         const fresh = [];
-        for (const pid of callProcessPids(app, target))
+        for (const pid of callProcessPids(app, target, {
+            includeGpu: currentIncludeGpu,
+        }))
             for (const t of processThreads(pid, procRoot))
                 if (!boosted.has(`${t.pid}:${t.tid}`)) fresh.push(t);
         if (!fresh.length) return;
@@ -136,15 +198,23 @@ function createCallPriority(app, { boostThreads, procRoot } = {}) {
     function restore() {
         clearInterval(scanTimer);
         scanTimer = null;
+        let live = null;
+        try {
+            live = liveProcessPids(app.getAppMetrics(), target);
+        } catch {
+            /* app shutting down: try restoring everything */
+        }
         target = null;
+        currentIncludeGpu = false;
         // Threads keep their level: a Realtime portal grant can't be taken
         // back the way a process's can, and they stop with the call anyway.
         boosted.clear();
         threadsNeeded = false;
         portalWorks = true;
+        if (live) pruneDeadPids(live);
         for (const [pid, before] of raised) {
             try {
-                os.setPriority(pid, before);
+                setPriority(pid, before);
             } catch {
                 /* process gone */
             }
@@ -153,14 +223,22 @@ function createCallPriority(app, { boostThreads, procRoot } = {}) {
     }
 
     return {
-        set(active, webContents) {
+        set(active, webContents, { includeGpu = false } = {}) {
             if (active) {
-                raise(webContents);
+                currentIncludeGpu = !!includeGpu;
+                target = webContents;
+                applyPriorities(webContents, {
+                    includeGpu: currentIncludeGpu,
+                });
                 startScanning(webContents);
-            } else restore();
+            } else {
+                restore();
+            }
         },
         restore,
+        // Exposed for unit tests.
+        _raised: raised,
     };
 }
 
-module.exports = { createCallPriority, processThreads };
+module.exports = { createCallPriority, callProcessPids, processThreads };

@@ -118,6 +118,16 @@ describe("DecryptedBlobCache", () => {
         expect(revoked).toEqual([big.url]);
     });
 
+    it("evicts unheld entries immediately on hold when over budget", () => {
+        const c = makeCache(100);
+        c.cache("old", blob(60));
+        const held = c.hold("new", blob(60)); // 120 > 100 while "new" is still held
+        expect(revoked).toEqual(["blob:test/1"]);
+        expect(c.get("old")).toBeNull();
+        expect(c.totalBytes).toBe(60);
+        held.release();
+    });
+
     it("clear revokes unheld URLs now and held ones on their last release", () => {
         const c = makeCache(1000);
         c.cache("unheld", blob(10));

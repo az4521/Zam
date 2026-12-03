@@ -81,7 +81,9 @@ export class DecryptedBlobCache {
             this.entries.set(key, e);
             this.bytes += blob.size;
         }
-        return this.holdEntry(e);
+        const held = this.holdEntry(e);
+        if (!oversize) this.evict();
+        return held;
     }
 
     /** Cache `blob` under `key` without keeping a hold on it. */

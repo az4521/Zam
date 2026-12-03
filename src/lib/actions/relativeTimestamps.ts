@@ -16,18 +16,53 @@ const TICK_MS = 30_000;
 
 const live = new Map<HTMLElement, number>();
 let timer: ReturnType<typeof setInterval> | null = null;
+let listeningVisibility = false;
+
+function isHidden(): boolean {
+    return typeof document !== "undefined" && document.hidden;
+}
 
 function refresh(el: HTMLElement, seconds: number): void {
     const out = formatInlineTimestamp(seconds, "R", getLocale(), Date.now());
     if (out && el.textContent !== out.text) el.textContent = out.text;
 }
 
-function stop(): void {
+function stopInterval(): void {
     if (timer !== null) clearInterval(timer);
     timer = null;
 }
 
+function startInterval(): void {
+    if (timer === null && live.size > 0 && !isHidden()) {
+        timer = setInterval(tick, TICK_MS);
+    }
+}
+
+function onVisibilityChange(): void {
+    if (isHidden()) {
+        stopInterval();
+    } else {
+        tick();
+        startInterval();
+    }
+}
+
+function ensureVisibilityListener(): void {
+    if (listeningVisibility || typeof document === "undefined") return;
+    listeningVisibility = true;
+    document.addEventListener("visibilitychange", onVisibilityChange);
+}
+
+function stop(): void {
+    stopInterval();
+    if (listeningVisibility && typeof document !== "undefined") {
+        listeningVisibility = false;
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+    }
+}
+
 function tick(): void {
+    if (isHidden()) return;
     for (const [el, seconds] of live) {
         if (!el.isConnected) {
             live.delete(el);
@@ -43,7 +78,8 @@ function track(el: HTMLElement): void {
     if (!Number.isFinite(seconds)) return;
     live.set(el, seconds);
     refresh(el, seconds);
-    if (timer === null) timer = setInterval(tick, TICK_MS);
+    ensureVisibilityListener();
+    startInterval();
 }
 
 function scan(node: HTMLElement): void {

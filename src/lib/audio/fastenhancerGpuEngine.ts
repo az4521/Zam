@@ -26,8 +26,8 @@ export const FE_NB = 512;
 /** Floats in a frame each way: re then im, FE_NB each. */
 export const FE_SPEC = 2 * FE_NB;
 const WG = 64;
-/** Read-back buffers a session keeps for reuse. */
-const STAGING = 8;
+/** Read-back buffers a session keeps for reuse (must be >= worklet maxInflight). */
+const STAGING = 16;
 
 interface Kernel {
     name: string;
@@ -449,8 +449,10 @@ export class FeGpuModel {
  *  (FE_SPEC floats) and resolves with the mask for it. */
 export class FeGpuSession {
     private readonly free: GPUBuffer[] = [];
+    private readonly inflight = new Set<GPUBuffer>();
     private readonly bindGroup: GPUBindGroup;
     private readonly mem: GPUBuffer;
+    private destroyed = false;
 
     constructor(private readonly model: FeGpuModel) {
         const { device, plan } = model;
@@ -471,7 +473,14 @@ export class FeGpuSession {
         });
     }
 
+    get inflightCount(): number {
+        return this.inflight.size;
+    }
+
     process(spec: Float32Array<ArrayBuffer>): Promise<Float32Array> {
+        if (this.destroyed) {
+            return Promise.reject(new Error("session destroyed"));
+        }
         const { device, plan, pipelines } = this.model;
         const bytes = FE_SPEC * 4;
         const buf =
@@ -491,15 +500,21 @@ export class FeGpuSession {
         cp.end();
         enc.copyBufferToBuffer(this.mem, plan.io.output * 4, buf, 0, bytes);
         device.queue.submit([enc.finish()]);
+        this.inflight.add(buf);
         return buf.mapAsync(GPUMapMode.READ).then(
             () => {
+                this.inflight.delete(buf);
                 const out = new Float32Array(buf.getMappedRange().slice(0));
                 buf.unmap();
-                if (this.free.length < STAGING) this.free.push(buf);
-                else buf.destroy();
+                if (this.destroyed || this.free.length >= STAGING) {
+                    buf.destroy();
+                } else {
+                    this.free.push(buf);
+                }
                 return out;
             },
             (err) => {
+                this.inflight.delete(buf);
                 buf.destroy();
                 throw err;
             },
@@ -507,6 +522,8 @@ export class FeGpuSession {
     }
 
     destroy(): void {
+        if (this.destroyed) return;
+        this.destroyed = true;
         for (const b of this.free) b.destroy();
         this.free.length = 0;
         this.mem.destroy();

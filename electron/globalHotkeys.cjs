@@ -301,6 +301,14 @@ function registerGlobalHotkeys(getWindow) {
         recheck() {
             if (status.state === "permission") apply();
         },
+        /** Cleanly kill and respawn the input hook utility process while
+         *  preserving the active watch list (e.g. if uiohook's TSFN queue
+         *  backed up under a high-polling mouse). */
+        recycle() {
+            if (!child || hookFailed) return;
+            killChild();
+            apply();
+        },
         stop() {
             stopHook();
             portal?.close();

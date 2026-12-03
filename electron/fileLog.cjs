@@ -3,10 +3,12 @@
 // installer that did not run, a renderer that died) would otherwise leave no
 // trace. Writes are synchronous on purpose: the lines must reach disk even when
 // the process is about to die. The file is truncated once at start when it has
-// grown past maxBytes, so it never grows without bound.
+// grown past maxBytes, and rotated to <file>.old while running if it exceeds
+// rotateBytes, so a crash loop can never fill disk or stall on giant appends.
 const fs = require("fs");
 
 const DEFAULT_MAX_BYTES = 1024 * 1024;
+const DEFAULT_ROTATE_BYTES = 10 * 1024 * 1024;
 
 function format(arg) {
     if (arg instanceof Error) return arg.stack || arg.message;
@@ -18,18 +20,49 @@ function format(arg) {
     }
 }
 
-function createFileLog(file, { maxBytes = DEFAULT_MAX_BYTES } = {}) {
+function createFileLog(
+    file,
+    { maxBytes = DEFAULT_MAX_BYTES, rotateBytes = DEFAULT_ROTATE_BYTES } = {},
+) {
+    let bytesWritten = 0;
     try {
-        if (fs.statSync(file).size > maxBytes) fs.truncateSync(file, 0);
+        const size = fs.statSync(file).size;
+        if (size > maxBytes) {
+            fs.truncateSync(file, 0);
+            bytesWritten = 0;
+        } else {
+            bytesWritten = size;
+        }
     } catch {
         // No file yet: nothing to trim.
     }
 
+    const rotate = () => {
+        try {
+            fs.renameSync(file, `${file}.old`);
+            bytesWritten = 0;
+            return;
+        } catch {
+            // Fall back to in-place truncation if rename fails (e.g. file locked).
+        }
+        try {
+            fs.truncateSync(file, 0);
+            bytesWritten = 0;
+        } catch {
+            // Unwritable: nothing more we can do.
+        }
+    };
+
     const write = (level, args) => {
         const text = args.map(format).join(" ");
         const line = `${new Date().toISOString()} ${level} ${text}\n`;
+        const lineBytes = Buffer.byteLength(line, "utf8");
+        if (bytesWritten > 0 && bytesWritten + lineBytes > rotateBytes) {
+            rotate();
+        }
         try {
             fs.appendFileSync(file, line);
+            bytesWritten += lineBytes;
         } catch {
             // Unwritable (disk full, folder gone): there is nowhere else to say so.
         }
@@ -45,4 +78,4 @@ function createFileLog(file, { maxBytes = DEFAULT_MAX_BYTES } = {}) {
     };
 }
 
-module.exports = { createFileLog };
+module.exports = { createFileLog, DEFAULT_MAX_BYTES, DEFAULT_ROTATE_BYTES };

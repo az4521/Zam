@@ -319,6 +319,10 @@ function scheduleSegments(
         );
         osc.connect(gain);
         gain.connect(dest);
+        osc.onended = () => {
+            osc.disconnect();
+            gain.disconnect();
+        };
         osc.start(t0 + seg.at);
         osc.stop(t0 + seg.at + seg.duration + 0.05);
         out?.push(osc);

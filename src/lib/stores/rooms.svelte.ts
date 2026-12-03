@@ -136,8 +136,14 @@ export const roomsState = $state({
     draftDm: null as { userId: string; encrypt: boolean } | null,
 });
 
+let unreadTickQueued = false;
 export function bumpUnreadTick(): void {
-    roomsState.unreadTick++;
+    if (unreadTickQueued) return;
+    unreadTickQueued = true;
+    queueMicrotask(() => {
+        unreadTickQueued = false;
+        roomsState.unreadTick++;
+    });
 }
 
 /**
