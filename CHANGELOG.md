@@ -4,6 +4,20 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.32
+
+✨ **New**
+
+- **Edit history setting.** Settings > Privacy & Safety > Edit history: keep the full history (the default), keep only the latest edit (earlier versions are deleted each time you edit), or also hide the original text. Accounts that had "Hide edit history" on keep that behaviour.
+- **Borderless window capture on Windows 10.** A new option next to OBS game capture shares windows without the yellow border, at the cost of more CPU and a little delay.
+- **Loading rim.** Images, videos and link previews show a ring around them that fills as they download, instead of covering the picture with a "decrypting" box.
+- **YouTube previews** use YouTube's play button and show the title above the video.
+
+🐛 **Fixed**
+
+- **Deleting a message removes all of its edits**, including when a moderator deletes someone else's message.
+- **The call controls no longer spill out of a narrow sidebar.** Controls that don't fit move into a More menu.
+
 ## v1.67.31
 
 ✨ **New**
