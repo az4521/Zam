@@ -12,9 +12,11 @@ export interface MentionInsertResult {
  *
  * `mentionStart` is the index of the "@" and `queryLength` is the run of
  * non-whitespace the user had typed after it (up to the caret). Everything from
- * the caret onward is kept, minus the remainder of the same partly-typed word
- * (the leading `\S*`) — e.g. the caret sitting after "bo" in "@bobby" drops the
- * dangling "bby".
+ * the caret onward is kept, except the remainder of the same partly-typed word
+ * when it is a continuation of the picked label (case-insensitive) — e.g. the
+ * caret sitting after "bo" in "@bobby" drops the dangling "bby" when the label
+ * is "bobby". Unrelated text glued to the caret ("hello|world") is preserved,
+ * with one space inserted before it.
  *
  * Exactly ONE space separates the pill from any following text. If that
  * following text already begins with whitespace (the user was editing an
@@ -32,9 +34,18 @@ export function insertMention(params: {
 }): MentionInsertResult {
     const { text, mentionStart, queryLength, label } = params;
     const before = text.slice(0, mentionStart);
-    // The text after the caret, minus the tail of the word being completed.
-    const rest = text.slice(mentionStart + 1 + queryLength).replace(/^\S*/, "");
+    const afterQuery = text.slice(mentionStart + 1 + queryLength);
+    const query = text.slice(mentionStart + 1, mentionStart + 1 + queryLength);
     const token = "@" + label;
+    // The non-whitespace run straight after the caret. It is only the tail of
+    // the name being completed when query + run is still a prefix of the label
+    // ("@bo|bby" -> "bobby"). Unrelated text glued to the caret ("hello|world")
+    // is kept.
+    const run = afterQuery.match(/^\S*/)?.[0] ?? "";
+    const bareLabel = label.replace(/^@/, "").toLowerCase();
+    const isNameTail =
+        run.length > 0 && bareLabel.startsWith((query + run).toLowerCase());
+    const rest = isNameTail ? afterQuery.slice(run.length) : afterQuery;
     // Add our own separating space only when the remainder doesn't already
     // start with whitespace — never manufacture a double space.
     const gap = /^\s/.test(rest) ? "" : " ";

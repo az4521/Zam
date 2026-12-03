@@ -19,16 +19,54 @@ describe("insertMention", () => {
     });
 
     it("consumes the rest of a partly-typed name after the caret", () => {
-        // Caret sits after "bo" inside "@bobby"; the "bby" tail is the same word
-        // and must be replaced, not left dangling.
+        // Caret sits after "bo" inside "@bobby"; the "bby" tail continues the
+        // picked name "bobby", so it is replaced rather than left dangling.
         expect(
             insertMention({
                 text: "@bobby",
                 mentionStart: 0,
                 queryLength: 2,
-                label: "bob",
+                label: "bobby",
             }),
-        ).toEqual({ text: "@bob ", caret: 5 });
+        ).toEqual({ text: "@bobby ", caret: 7 });
+    });
+
+    it("keeps unrelated text glued to the caret (hello|world)", () => {
+        // Typed "@al" at the caret of "hello|world" -> "hello@alworld". "world"
+        // is not a continuation of "alice", so it survives with one space added.
+        expect(
+            insertMention({
+                text: "hello@alworld",
+                mentionStart: 5,
+                queryLength: 2,
+                label: "alice",
+            }),
+        ).toEqual({ text: "hello@alice world", caret: 12 });
+    });
+
+    it("keeps text after the caret when the typed query is mid-word (hel|lo world)", () => {
+        // Typed "@al" at the caret of "hel|lo world" -> "hel@allo world". "lo" is
+        // not a continuation of "alice", so it survives.
+        expect(
+            insertMention({
+                text: "hel@allo world",
+                mentionStart: 3,
+                queryLength: 2,
+                label: "alice",
+            }),
+        ).toEqual({ text: "hel@alice lo world", caret: 10 });
+    });
+
+    it("drops the tail only when query + tail is a prefix of the label", () => {
+        // Case-insensitive: "@ALi" + "ce" continues "alice".
+        expect(
+            insertMention({
+                text: "@ALice here",
+                mentionStart: 0,
+                queryLength: 3,
+                label: "alice",
+            }),
+        ).toEqual({ text: "@alice here", caret: 7 });
     });
 
     it("does NOT double the space when text already follows the mention", () => {
