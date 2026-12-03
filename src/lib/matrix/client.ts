@@ -10085,11 +10085,40 @@ export async function sendReaction(
     );
 }
 
+/**
+ * Deleting our own echo the server never got (a failed or still-queued send)
+ * means cancelling it, not redacting it: a redaction of a local `~` id cannot
+ * reach the server, and the SDK's send gate blocks it behind the very echo it
+ * targets, while its own echo already hides that echo's row. The failed
+ * message then sat in the pending list, invisible, holding every later send
+ * in the room. Returns true when `eventId` was such an echo and is gone.
+ */
+function cancelUnsentEcho(roomId: string, eventId: string): boolean {
+    if (!matrixClient || !isLocalEchoId(eventId)) return false;
+    let pending: MatrixEvent[];
+    try {
+        pending = matrixClient.getRoom(roomId)?.getPendingEvents() ?? [];
+    } catch {
+        return false;
+    }
+    const echo = pending.find((e) => e.getId() === eventId);
+    if (
+        !echo ||
+        (echo.status !== EventStatus.NOT_SENT &&
+            echo.status !== EventStatus.QUEUED &&
+            echo.status !== EventStatus.ENCRYPTING)
+    )
+        return false;
+    deleteFailedMessage(echo);
+    return true;
+}
+
 export async function removeReaction(
     roomId: string,
     reactionEventId: string,
 ): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    if (cancelUnsentEcho(roomId, reactionEventId)) return;
     await matrixClient.redactEvent(roomId, reactionEventId);
 }
 
@@ -10099,6 +10128,7 @@ export async function deleteMessage(
     reason?: string,
 ): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    if (cancelUnsentEcho(roomId, eventId)) return;
     // 4-arg form: txnId undefined (SDK generates one), opts carries the
     // optional redaction reason. Omitting opts entirely when there is no
     // reason keeps the request byte-identical to the old 2-arg call.
