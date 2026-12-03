@@ -599,13 +599,16 @@ export function initVoiceCall(): () => void {
 
     // Whether the active call relies on JS timers that must stay unthrottled
     // while the Electron window is occluded (DeepFilterNet3 drive timer,
-    // normalize level timer, or an active screen share). The default
-    // FastEnhancer + AGC2 voice call runs purely on AudioWorklet + WebRTC
-    // threads, so Electron can keep backgroundThrottling enabled.
+    // mic/incoming voice normalization timers, speaking-mode vocal cut timer,
+    // or an active screen share). The default FastEnhancer + AGC2 voice call
+    // runs purely on AudioWorklet + WebRTC threads, so Electron can keep
+    // backgroundThrottling enabled.
     const callNeedsTimers = (): boolean =>
         voiceCallState.screenSharing ||
         settingsState.noiseSuppressionMode === "deepfilter" ||
-        settingsState.micGainMode === "normalize";
+        settingsState.micGainMode === "normalize" ||
+        settingsState.normalizeCallAudio ||
+        (settingsState.shareVocalCut && settingsState.shareVocalCutOnlyTalking);
     let lastReportedNeedsTimers: boolean | null = null;
 
     const unsubSessions = onVoiceSessionsChanged(() => {
