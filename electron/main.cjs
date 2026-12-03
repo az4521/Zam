@@ -1163,6 +1163,14 @@ ipcMain.on("tray:set-minimize-to-close", (_e, enabled) => {
 
 ipcMain.on("updates:quit-and-install", () => {
     if (!app.isPackaged) return;
+    // The renderer writes the mid-call rejoin record (localStorage) just before
+    // asking for this, and Chromium commits DOM storage in the background. Flush
+    // it now so the restarted app finds the record (utils/updateRejoin).
+    try {
+        session.defaultSession.flushStorageData();
+    } catch {
+        // Best effort: the update still applies without the rejoin.
+    }
     // A staged web bundle needs a reload, not a restart.
     if (lastUpdateStatus?.kind === "bundle") {
         void applyStagedBundle();

@@ -49,6 +49,7 @@ import {
     getOwnUserId,
     getOwnDeviceId,
     getRoomRejoinState,
+    holdSlidingSyncRoom,
 } from "$lib/matrix/client";
 import {
     PROFILE_FIELDS,
@@ -129,12 +130,15 @@ import {
     shouldOfferRejoin,
 } from "$lib/utils/callRejoin";
 import {
-    shouldRejoinAfterUpdate,
+    UPDATE_REJOIN_POLL_MS,
+    nextUpdateRejoinStep,
     type UpdateRejoinRecord,
+    type UpdateRejoinStep,
 } from "$lib/utils/updateRejoin";
 import {
+    clearUpdateRejoinRecord,
+    readUpdateRejoinRecord,
     setUpdateRejoinSource,
-    takeUpdateRejoinRecord,
 } from "$lib/updateRejoin";
 import { interfaceState, showCallView } from "$lib/stores/interface.svelte";
 import { navigateToRoom, roomsState } from "$lib/stores/rooms.svelte";
@@ -413,25 +417,66 @@ function offerRejoinIfRecorded(): void {
  *  it never opens for a moment before the mute state is restored. */
 let joinMicClosed = false;
 
-/** Consume the record (once, whatever the outcome) and say whether to rejoin. */
-function takeUpdateRejoin(): UpdateRejoinRecord | null {
-    const record = takeUpdateRejoinRecord();
-    if (!record) return null;
-    const state = getRoomRejoinState(record.roomId);
-    const rejoin = shouldRejoinAfterUpdate({
-        record,
-        now: Date.now(),
-        userId: auth.userId,
-        roomJoined: state?.joined ?? false,
-        othersInCall: hasOtherCallParticipants(state?.memberships ?? [], {
-            userId: getOwnUserId(),
-            deviceId: getOwnDeviceId(),
-        }),
-        alreadyInCall:
-            voiceCallState.roomId !== null ||
-            voiceCallState.joinPendingRoomId !== null,
-    });
-    return rejoin ? record : null;
+/** The update rejoin still waiting for its room (at most one at a time). */
+let updateRejoinWait: { cancel(): void } | null = null;
+
+/** Wait for the room and its call members after boot, then rejoin or fall back
+ *  to the crash-rejoin offer. The record is cleared once decided. The room is
+ *  held subscribed meanwhile: the room list state carries no call membership,
+ *  so without it the call would never show its members. */
+function startUpdateRejoin(
+    record: UpdateRejoinRecord,
+    bootAt: number,
+    sweep: Promise<void>,
+): void {
+    updateRejoinWait?.cancel();
+    const release = holdSlidingSyncRoom(record.roomId);
+    let settled = false;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const stop = (): void => {
+        settled = true;
+        if (timer !== undefined) clearInterval(timer);
+        if (updateRejoinWait === handle) updateRejoinWait = null;
+    };
+    const handle = {
+        cancel(): void {
+            stop();
+            release();
+        },
+    };
+    const check = (): void => {
+        if (settled) return;
+        const state = getRoomRejoinState(record.roomId);
+        const step: UpdateRejoinStep = nextUpdateRejoinStep({
+            record,
+            bootAt,
+            now: Date.now(),
+            userId: auth.userId,
+            roomJoined: state?.joined ?? false,
+            othersInCall: hasOtherCallParticipants(state?.memberships ?? [], {
+                userId: getOwnUserId(),
+                deviceId: getOwnDeviceId(),
+            }),
+            alreadyInCall:
+                voiceCallState.roomId !== null ||
+                voiceCallState.joinPendingRoomId !== null,
+        });
+        if (step === "wait") return;
+        stop();
+        clearUpdateRejoinRecord();
+        if (step === "rejoin") {
+            // The hold stays until the join has settled.
+            void sweep
+                .then(() => rejoinAfterUpdate(record))
+                .finally(() => release());
+        } else {
+            release();
+            offerRejoinIfRecorded();
+        }
+    };
+    updateRejoinWait = handle;
+    check();
+    if (!settled) timer = setInterval(check, UPDATE_REJOIN_POLL_MS);
 }
 
 async function rejoinAfterUpdate(record: UpdateRejoinRecord): Promise<void> {
@@ -758,26 +803,28 @@ export function initVoiceCall(): () => void {
             if (!synced || swept) return;
             swept = true;
             untrack(() => {
-                // Read before the sweep, which may drop our own membership.
-                // An update applied mid-call rejoins by itself; otherwise a
-                // call the last session was in is only offered.
-                const updateRejoin = takeUpdateRejoin();
+                // Read at boot, before the sweep may drop our own membership.
+                // An update applied mid-call rejoins by itself (once the room
+                // and its call members have loaded); otherwise a call the last
+                // session was in is only offered.
+                const bootAt = Date.now();
+                const updateRejoin = readUpdateRejoinRecord();
                 if (!updateRejoin) offerRejoinIfRecorded();
                 // A membership a reload left behind, then the call field. The
                 // rejoin waits for both, so neither clears what it sets up.
-                void clearStaleOwnCallMemberships()
+                const sweep = clearStaleOwnCallMemberships()
                     .catch(() => {})
                     .then(() => clearStaleCallStatus())
-                    .catch(() => {})
-                    .then(() => {
-                        if (updateRejoin) void rejoinAfterUpdate(updateRejoin);
-                    });
+                    .catch(() => {});
+                if (updateRejoin)
+                    startUpdateRejoin(updateRejoin, bootAt, sweep);
             });
         });
     });
     return () => {
         clearTimeout(prefetchTimer);
         unsubUpdateRejoin();
+        updateRejoinWait?.cancel();
         stopCallRecordTimer();
         stopSweep();
         clearRecentlyLeftTimer();

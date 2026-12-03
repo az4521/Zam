@@ -24,10 +24,11 @@ export function setUpdateRejoinSource(
 }
 
 /** An update is about to reload or restart the app: note the call we are in,
- *  if any, so the next start rejoins it. */
-export function rememberCallForUpdate(): void {
+ *  if any, so the next start rejoins it. `maxAgeMs` overrides how long the
+ *  record stays valid (the APK path needs longer than a reload). */
+export function rememberCallForUpdate(maxAgeMs?: number): void {
     const record = source
-        ? buildUpdateRejoinRecord(source(), Date.now())
+        ? buildUpdateRejoinRecord(source(), Date.now(), maxAgeMs)
         : null;
     try {
         if (record)
@@ -38,14 +39,25 @@ export function rememberCallForUpdate(): void {
     }
 }
 
-/** Read the record once and remove it, whatever happens next. */
-export function takeUpdateRejoinRecord(): UpdateRejoinRecord | null {
+/** The stored record, left in place: the caller clears it once it decides.
+ *  A malformed record is dropped at once. */
+export function readUpdateRejoinRecord(): UpdateRejoinRecord | null {
     try {
         const raw = localStorage.getItem(UPDATE_REJOIN_KEY);
         if (raw === null) return null;
-        localStorage.removeItem(UPDATE_REJOIN_KEY);
-        return parseUpdateRejoinRecord(raw);
+        const record = parseUpdateRejoinRecord(raw);
+        if (!record) localStorage.removeItem(UPDATE_REJOIN_KEY);
+        return record;
     } catch {
         return null;
+    }
+}
+
+/** Forget the record: the rejoin was decided, one way or the other. */
+export function clearUpdateRejoinRecord(): void {
+    try {
+        localStorage.removeItem(UPDATE_REJOIN_KEY);
+    } catch {
+        // Nothing to clear without storage.
     }
 }

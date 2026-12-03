@@ -8,6 +8,7 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { PluginListenerHandle } from "@capacitor/core";
 import { rememberCallForUpdate } from "$lib/updateRejoin";
+import { UPDATE_REJOIN_APK_MAX_AGE_MS } from "$lib/utils/updateRejoin";
 
 /** Progress event payload emitted by the native downloader. */
 export interface ApkDownloadProgress {
@@ -144,8 +145,8 @@ function startDownload(
 /** Fire the OS package installer for the verified downloaded APK. */
 export async function installApk(): Promise<void> {
     // Mid-call, a launch soon after the install rejoins the call
-    // (utils/updateRejoin).
-    rememberCallForUpdate();
+    // (utils/updateRejoin). The user may only reopen the app minutes later.
+    rememberCallForUpdate(UPDATE_REJOIN_APK_MAX_AGE_MS);
     await ApkUpdater.installApk();
 }
 
