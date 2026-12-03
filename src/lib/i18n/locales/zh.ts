@@ -1549,6 +1549,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.download": "下载",
     "messageItem.openThread": "打开消息列",
     "messageItem.failedToSend": "发送失败。",
+    "sendError.blockedByEarlier":
+        "未发送：本房间中较早的一条消息发送失败，而消息会按顺序发出。请先重试或删除那条失败的消息。",
+    "sendError.retryAll": "全部重试",
+    "sendError.retryAllFailed":
+        "重新发送失败的消息未成功。请检查网络连接后重试。",
+    "messageItem.waitingOnEarlier": "未发送：正在等待之前一条发送失败的消息。",
     "sendError.blockedByPolicyServer": "已被本房间的策略服务器拦截",
     "sendError.blockedByPolicyServerReason":
         "已被本房间的策略服务器拦截：{reason}",

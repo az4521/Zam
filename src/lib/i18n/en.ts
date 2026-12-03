@@ -1620,6 +1620,13 @@ export const en = {
     "messageItem.download": "Download",
     "messageItem.openThread": "Open thread",
     "messageItem.failedToSend": "Failed to send.",
+    "sendError.blockedByEarlier":
+        "Not sent: an earlier message in this room failed, and messages go out in order. Retry or delete the failed one first.",
+    "sendError.retryAll": "Retry all",
+    "sendError.retryAllFailed":
+        "Retrying failed messages did not work. Check your connection and try again.",
+    "messageItem.waitingOnEarlier":
+        "Not sent: waiting on an earlier failed message.",
     "sendError.blockedByPolicyServer": "Blocked by this room's policy server",
     "sendError.blockedByPolicyServerReason":
         "Blocked by this room's policy server: {reason}",

@@ -3,6 +3,8 @@
 // whose join fails: without feedback the click looks like nothing happened).
 // Rendered by ErrorToasts.svelte in the app shell.
 
+import { isSendBlocked } from "$lib/utils/sendBlocked";
+
 /** Optional single action rendered inside the toast (e.g. "Retry"). */
 export interface ToastAction {
     label: string;
@@ -60,9 +62,39 @@ export function showToast(
     return id;
 }
 
+// Set while a blocked send's own explanation is showing (showSendBlockedToast)
+// and cleared at the end of the task: the send's caller then catches the
+// SDK rejection in the same task and would add a second, vaguer toast.
+let blockedNoticeThisTask = false;
+const blockedToastByRoom = new Map<string, number>();
+
 /** Show a red error toast — the app's generic failure surface. */
 export function showErrorToast(message: string, action?: ToastAction): void {
+    if (blockedNoticeThisTask || isSendBlocked(message)) return;
     showToast(message, { action, tone: "danger" });
+}
+
+/**
+ * Explain a send the SDK held back behind an earlier failed message in the
+ * room (utils/sendBlocked), one toast per room, replacing that room's last.
+ */
+export function showSendBlockedToast(
+    roomId: string,
+    message: string,
+    action: ToastAction,
+): void {
+    const previous = blockedToastByRoom.get(roomId);
+    if (previous !== undefined) retireToast(previous);
+    const id = showToast(message, {
+        action,
+        tone: "danger",
+        onDismiss: () => blockedToastByRoom.delete(roomId),
+    });
+    blockedToastByRoom.set(roomId, id);
+    blockedNoticeThisTask = true;
+    setTimeout(() => {
+        blockedNoticeThisTask = false;
+    }, 0);
 }
 
 export function dismissToast(id: number): void {

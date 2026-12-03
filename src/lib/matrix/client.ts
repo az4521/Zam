@@ -157,8 +157,12 @@ import { isMxcPreviewMedia } from "$lib/utils/linkPreviewPolicy";
 import { safePreviewCanonicalUrl } from "$lib/utils/previewCanonicalUrl";
 import { serializeServerAcl, type ServerAcl } from "$lib/utils/serverAcl";
 import { parseRoomPolicy, type RoomPolicyServer } from "$lib/utils/roomPolicy";
-import { isPolicyServerRejection } from "$lib/utils/policyRejection";
+import {
+    isPolicyServerRejection,
+    policyErrorText,
+} from "$lib/utils/policyRejection";
 import { gateLetting } from "$lib/utils/pendingSendGate";
+import { SendBlockedError, echoesToRetry } from "$lib/utils/sendBlocked";
 import {
     POWER_LEVEL_TAGS_EVENT_TYPE,
     UNSTABLE_POWER_LEVEL_TAGS_EVENT_TYPE,
@@ -238,7 +242,10 @@ import {
     type EditHistoryCandidate,
     type EditVersion,
 } from "$lib/utils/editHistory";
-import { showErrorToast } from "$lib/stores/toasts.svelte";
+import {
+    showErrorToast,
+    showSendBlockedToast,
+} from "$lib/stores/toasts.svelte";
 import { withSyncPriorityFetch } from "$lib/utils/requestLanes";
 import {
     limitWatchingFetch,
@@ -2103,7 +2110,7 @@ function letPolicyRefusalsPassSendGate(): void {
     const proto = RoomClass.prototype as unknown as {
         addPendingEvent: (event: MatrixEvent, txnId: string) => void;
     };
-    proto.addPendingEvent = gateLetting(
+    const gated = gateLetting(
         proto.addPendingEvent as (
             this: { getPendingEvents(): MatrixEvent[] },
             event: MatrixEvent,
@@ -2113,6 +2120,59 @@ function letPolicyRefusalsPassSendGate(): void {
         EventStatus.NOT_SENT,
         EventStatus.CANCELLED,
     );
+    proto.addPendingEvent = function (
+        this: Room,
+        event: MatrixEvent,
+        txnId: string,
+    ): void {
+        const wasSending = event.status === EventStatus.SENDING;
+        gated.call(this, event, txnId);
+        // A new echo only turns NOT_SENT here when the gate held it back
+        // behind an earlier failure: say so, with a way out.
+        if (!wasSending || event.status !== EventStatus.NOT_SENT) return;
+        // The SDK types this as MatrixError; it only ever reads it back as unknown.
+        event.error = new SendBlockedError(
+            t("sendError.blockedByEarlier"),
+        ) as unknown as typeof event.error;
+        const roomId = this.roomId;
+        showSendBlockedToast(roomId, t("sendError.blockedByEarlier"), {
+            label: t("sendError.retryAll"),
+            run: () => void retryFailedSends(roomId),
+        });
+    } as typeof proto.addPendingEvent;
+}
+
+/**
+ * Resend every failed echo in the room, oldest first, so a room held by the
+ * send gate drains in order. Stops at the first one that fails again (it
+ * becomes the blocker, and its row and the toast say so).
+ */
+export async function retryFailedSends(roomId: string): Promise<void> {
+    const client = matrixClient;
+    const room = client?.getRoom(roomId);
+    if (!client || !room) return;
+    let pending: MatrixEvent[];
+    try {
+        pending = room.getPendingEvents();
+    } catch {
+        return;
+    }
+    const queue = echoesToRetry(pending, EventStatus.NOT_SENT, (e) =>
+        isPolicyServerRejection(e.error),
+    );
+    for (const ev of queue) {
+        if (matrixClient !== client) return;
+        if (ev.status !== EventStatus.NOT_SENT) continue;
+        try {
+            await resendMessage(ev);
+        } catch (err) {
+            console.error("Retry of a failed send failed:", err);
+            showErrorToast(
+                policyErrorText(err) ?? t("sendError.retryAllFailed"),
+            );
+            return;
+        }
+    }
 }
 
 export async function resendMessage(event: MatrixEvent): Promise<void> {

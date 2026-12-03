@@ -1638,6 +1638,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.download": "Baixar",
     "messageItem.openThread": "Abrir tópico",
     "messageItem.failedToSend": "Falha ao enviar.",
+    "sendError.blockedByEarlier":
+        "Não enviada: uma mensagem anterior nesta sala falhou, e as mensagens são enviadas em ordem. Tente novamente ou exclua a que falhou primeiro.",
+    "sendError.retryAll": "Tentar tudo de novo",
+    "sendError.retryAllFailed":
+        "Não foi possível reenviar as mensagens que falharam. Verifique sua conexão e tente novamente.",
+    "messageItem.waitingOnEarlier":
+        "Não enviada: aguardando uma mensagem anterior que falhou.",
     "sendError.blockedByPolicyServer":
         "Bloqueado pelo servidor de políticas desta sala",
     "sendError.blockedByPolicyServerReason":

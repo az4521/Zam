@@ -1509,6 +1509,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.download": "Herunterladen",
     "messageItem.openThread": "Thread öffnen",
     "messageItem.failedToSend": "Senden fehlgeschlagen.",
+    "sendError.blockedByEarlier":
+        "Nicht gesendet: Eine frühere Nachricht in diesem Raum ist fehlgeschlagen, und Nachrichten gehen der Reihe nach raus. Wiederhole oder lösche zuerst die fehlgeschlagene.",
+    "sendError.retryAll": "Alle wiederholen",
+    "sendError.retryAllFailed":
+        "Das erneute Senden der fehlgeschlagenen Nachrichten hat nicht geklappt. Prüfe deine Verbindung und versuche es erneut.",
+    "messageItem.waitingOnEarlier":
+        "Nicht gesendet: wartet auf eine frühere fehlgeschlagene Nachricht.",
     "sendError.blockedByPolicyServer":
         "Vom Richtlinienserver dieses Raums blockiert",
     "sendError.blockedByPolicyServerReason":

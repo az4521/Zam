@@ -1645,6 +1645,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.download": "Скачать",
     "messageItem.openThread": "Открыть обсуждение",
     "messageItem.failedToSend": "Не удалось отправить.",
+    "sendError.blockedByEarlier":
+        "Не отправлено: предыдущее сообщение в этой комнате не отправилось, а сообщения уходят по порядку. Сначала повторите или удалите его.",
+    "sendError.retryAll": "Повторить все",
+    "sendError.retryAllFailed":
+        "Не удалось повторно отправить сообщения. Проверьте подключение и попробуйте снова.",
+    "messageItem.waitingOnEarlier":
+        "Не отправлено: ожидает предыдущее неотправленное сообщение.",
     "sendError.blockedByPolicyServer":
         "Заблокировано сервером политик этой комнаты",
     "sendError.blockedByPolicyServerReason":

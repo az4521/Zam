@@ -1525,6 +1525,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.download": "Descargar",
     "messageItem.openThread": "Abrir el hilo",
     "messageItem.failedToSend": "No se pudo enviar.",
+    "sendError.blockedByEarlier":
+        "No enviado: un mensaje anterior en esta sala falló y los mensajes se envían en orden. Reintenta o elimina primero el que falló.",
+    "sendError.retryAll": "Reintentar todo",
+    "sendError.retryAllFailed":
+        "No se pudieron reenviar los mensajes fallidos. Comprueba tu conexión e inténtalo de nuevo.",
+    "messageItem.waitingOnEarlier":
+        "No enviado: esperando a un mensaje anterior que falló.",
     "sendError.blockedByPolicyServer":
         "Bloqueado por el servidor de políticas de esta sala",
     "sendError.blockedByPolicyServerReason":

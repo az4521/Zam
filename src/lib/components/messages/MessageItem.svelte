@@ -140,6 +140,7 @@
     } from "$lib/matrix/client";
     import { mentionGroupHandlesFor } from "$lib/stores/mentionGroups.svelte";
     import { policyErrorText } from "$lib/utils/policyRejection";
+    import { isSendBlocked } from "$lib/utils/sendBlocked";
     import { forwardEventPermalink, readForward } from "$lib/utils/forwarded";
     import { saveObjectUrl, revokeLater } from "$lib/utils/saveFile";
     import { editableBody } from "$lib/matrix/editMessage";
@@ -4241,7 +4242,10 @@
                         <line x1="12" y1="16" x2="12.01" y2="16" />
                     </svg>
                     <span>
-                        {policyRefusalText ?? t("messageItem.failedToSend")}
+                        {policyRefusalText ??
+                            (isSendBlocked(event.error)
+                                ? t("messageItem.waitingOnEarlier")
+                                : t("messageItem.failedToSend"))}
                     </span>
                     <button
                         class="font-semibold underline hover:no-underline disabled:opacity-50"

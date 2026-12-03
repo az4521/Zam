@@ -1669,6 +1669,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.download": "Завантажити",
     "messageItem.openThread": "Відкрити гілку",
     "messageItem.failedToSend": "Не вдалося надіслати.",
+    "sendError.blockedByEarlier":
+        "Не надіслано: попереднє повідомлення в цій кімнаті не надіслалося, а повідомлення йдуть по черзі. Спершу повторіть або видаліть його.",
+    "sendError.retryAll": "Повторити всі",
+    "sendError.retryAllFailed":
+        "Не вдалося повторно надіслати повідомлення. Перевірте з’єднання та спробуйте ще раз.",
+    "messageItem.waitingOnEarlier":
+        "Не надіслано: очікує попереднє ненадіслане повідомлення.",
     "sendError.blockedByPolicyServer":
         "Заблоковано сервером політик цієї кімнати",
     "sendError.blockedByPolicyServerReason":

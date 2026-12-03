@@ -1404,6 +1404,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.download": "ダウンロード",
     "messageItem.openThread": "スレッドを開く",
     "messageItem.failedToSend": "送信に失敗しました。",
+    "sendError.blockedByEarlier":
+        "未送信：このルームで以前のメッセージの送信に失敗しました。メッセージは順番に送信されるため、先に失敗したメッセージを再試行するか削除してください。",
+    "sendError.retryAll": "すべて再試行",
+    "sendError.retryAllFailed":
+        "失敗したメッセージを再送できませんでした。接続を確認して、もう一度お試しください。",
+    "messageItem.waitingOnEarlier":
+        "未送信：以前の失敗したメッセージを待っています。",
     "sendError.blockedByPolicyServer":
         "このルームのポリシーサーバーによりブロックされました",
     "sendError.blockedByPolicyServerReason":

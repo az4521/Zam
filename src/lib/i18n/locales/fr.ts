@@ -1491,6 +1491,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.download": "Télécharger",
     "messageItem.openThread": "Ouvrir le fil",
     "messageItem.failedToSend": "Échec de l'envoi.",
+    "sendError.blockedByEarlier":
+        "Non envoyé : un message précédent de ce salon a échoué, et les messages partent dans l'ordre. Réessayez ou supprimez d'abord celui qui a échoué.",
+    "sendError.retryAll": "Tout réessayer",
+    "sendError.retryAllFailed":
+        "Le renvoi des messages en échec n'a pas fonctionné. Vérifiez votre connexion et réessayez.",
+    "messageItem.waitingOnEarlier":
+        "Non envoyé : en attente d'un message précédent en échec.",
     "sendError.blockedByPolicyServer":
         "Bloqué par le serveur de politiques de ce salon",
     "sendError.blockedByPolicyServerReason":
