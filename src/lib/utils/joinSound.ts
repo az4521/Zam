@@ -1,13 +1,10 @@
-// Custom join sounds: a user picks one of their own soundboard sounds, and
-// everyone else in a call hears it when that user joins, in place of the
-// built-in peer-join blip. The choice is kept in the user's own sound pack
-// (account data, so every device of theirs uses it) and published on their
-// call membership as application data, which every client in the call already
-// reads: no extra request is needed to learn it. Pure, so unit-testable.
+// Custom join sounds: a user picks one of their own soundboard sounds. When
+// they join a call, they send it as an ordinary soundboard play, and everyone
+// else hears that play in place of the built-in peer-join blip. The choice is
+// kept in the user's own sound pack (account data, so every device of theirs
+// uses it). Pure, so unit-testable.
 
 import {
-    isMxcUrl,
-    normalizeSoundEmoji,
     soundsFromContent,
     soundNameFromText,
     type Sound,
@@ -17,21 +14,17 @@ import {
 /** Key in the user's own pack content naming the chosen sound's shortcode.
  *  A Zam extra beside `pack`/`sounds`, which withSound/withoutSound keep. */
 export const JOIN_SOUND_CHOICE_KEY = "moe.crafty.join_sound";
-/** Key in the call membership's application data: `{url, shortcode, emoji?}`. */
-export const JOIN_SOUND_MEMBERSHIP_KEY = "moe.crafty.join_sound";
-/** At most this many custom join sounds play from one roster change; more
- *  joiners at once get the plain blip. */
+/** At most this many custom join sounds play within one window; more
+ *  joiners resolved in that window get the plain blip. */
 export const MAX_JOIN_SOUNDS_AT_ONCE = 3;
-
-export interface JoinSound {
-    mxcUrl: string;
-    shortcode: string;
-    emoji?: string;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return !!value && typeof value === "object" && !Array.isArray(value);
-}
+/** The window MAX_JOIN_SOUNDS_AT_ONCE is counted over. */
+export const JOIN_SOUND_WINDOW_MS = 2000;
+/** A joiner's blip plays this long after their LiveKit participant connects
+ *  (their join sound, if any, is sent right after that). */
+export const JOIN_BLIP_CONNECT_MS = 750;
+/** A joiner's blip plays this long after their membership appears, at the
+ *  latest. */
+export const JOIN_BLIP_TIMEOUT_MS = 4000;
 
 /** The shortcode the user chose, or null for the default sound. */
 export function chosenJoinSoundName(
@@ -63,79 +56,155 @@ export function withJoinSoundChoice(
     return next;
 }
 
-/** The application data to put on our call membership for `sound`. Empty when
- *  there is none, which clears an earlier one on a membership update. */
-export function joinSoundApplicationData(
-    sound: Sound | null,
-): Record<string, unknown> {
-    if (!sound || !isMxcUrl(sound.mxcUrl)) return {};
-    const emoji = normalizeSoundEmoji(sound.emoji);
-    return {
-        [JOIN_SOUND_MEMBERSHIP_KEY]: {
-            url: sound.mxcUrl,
-            shortcode: sound.name,
-            ...(emoji ? { emoji } : {}),
-        },
-    };
-}
-
-/** A member's join sound from their membership's application data, or null
- *  when absent or malformed. Only mxc references are accepted: the sender
- *  picks what we fetch. */
-export function parseJoinSound(applicationData: unknown): JoinSound | null {
-    if (!isRecord(applicationData)) return null;
-    const raw = applicationData[JOIN_SOUND_MEMBERSHIP_KEY];
-    if (!isRecord(raw) || !isMxcUrl(raw.url)) return null;
-    const shortcode =
-        typeof raw.shortcode === "string" ? raw.shortcode.slice(0, 100) : "";
-    const emoji = normalizeSoundEmoji(raw.emoji);
-    return { mxcUrl: raw.url, shortcode, ...(emoji ? { emoji } : {}) };
-}
-
+/** One device in the call roster, "userId:deviceId" as `id`. */
 export interface RosterEntry {
-    /** "userId:deviceId". */
     id: string;
     userId: string;
-    joinSound?: JoinSound | null;
 }
 
-export interface PeerJoinPlan {
-    /** Custom sounds to play, one per joining user. */
-    custom: { userId: string; mxcUrl: string }[];
-    /** Whether the default blip plays too (a joiner without a usable custom
-     *  sound, or too many joiners at once). */
-    fallback: boolean;
+export interface JoinBlipClock {
+    now(): number;
+    setTimer(run: () => void, ms: number): unknown;
+    clearTimer(handle: unknown): void;
+}
+
+export interface JoinBlipOptions {
+    clock: JoinBlipClock;
+    /** Plays the default peer-join blip for `userId`. */
+    onBlip: (userId: string) => void;
+    max?: number;
+    windowMs?: number;
+    connectMs?: number;
+    timeoutMs?: number;
+}
+
+/** What to do with an incoming soundboard play from a pending joiner. */
+export interface JoinPlayVerdict {
+    /** Play the clip as a normal soundboard play. */
+    play: boolean;
+    /** Play the default blip instead. */
+    blip: boolean;
+}
+
+interface PendingJoin {
+    joinedAt: number;
+    timer: unknown;
+    connected: boolean;
 }
 
 /**
- * Which join sounds a roster change plays. `prev === null` is the initial
- * snapshot and stays silent, as in diffPeerSounds. A user who joins on two
- * devices at once counts once; our own devices never count. With
- * `allowCustom` off everyone gets the default blip.
+ * Peer-join blips that wait for a joiner's join sound. A joiner's membership
+ * appears, then their LiveKit participant connects, and their join sound (a
+ * soundboard play) follows. A blip is played unless that play shows up first,
+ * which then replaces it. Timers come from `clock`, so tests drive them.
  */
-export function planPeerJoinSounds(
-    prev: string[] | null,
-    next: RosterEntry[],
-    ownUserId: string,
-    allowCustom: boolean,
-    max = MAX_JOIN_SOUNDS_AT_ONCE,
-): PeerJoinPlan {
-    const plan: PeerJoinPlan = { custom: [], fallback: false };
-    if (prev === null) return plan;
-    const before = new Set(prev);
-    const joiners = new Map<string, JoinSound | null>();
-    for (const entry of next) {
-        if (entry.userId === ownUserId || before.has(entry.id)) continue;
-        // A user's first device with a sound wins.
-        if (!joiners.get(entry.userId))
-            joiners.set(entry.userId, entry.joinSound ?? null);
+export class PendingJoinBlips {
+    private readonly pending = new Map<string, PendingJoin>();
+    private readonly connectedAt = new Map<string, number>();
+    private playedAt: number[] = [];
+    private readonly max: number;
+    private readonly windowMs: number;
+    private readonly connectMs: number;
+    private readonly timeoutMs: number;
+
+    constructor(private readonly opts: JoinBlipOptions) {
+        this.max = opts.max ?? MAX_JOIN_SOUNDS_AT_ONCE;
+        this.windowMs = opts.windowMs ?? JOIN_SOUND_WINDOW_MS;
+        this.connectMs = opts.connectMs ?? JOIN_BLIP_CONNECT_MS;
+        this.timeoutMs = opts.timeoutMs ?? JOIN_BLIP_TIMEOUT_MS;
     }
-    for (const [userId, sound] of joiners) {
-        if (allowCustom && sound && plan.custom.length < max)
-            plan.custom.push({ userId, mxcUrl: sound.mxcUrl });
-        else plan.fallback = true;
+
+    /** Whether a blip for `userId` is still waiting. */
+    isPending(userId: string): boolean {
+        return this.pending.has(userId);
     }
-    return plan;
+
+    /** A user's first device appeared in the call. Later devices of a user
+     *  already waiting change nothing. */
+    joined(userId: string): void {
+        if (this.pending.has(userId)) return;
+        const now = this.opts.clock.now();
+        const connected = this.connectedAt.get(userId);
+        // Already connected before the membership showed up: the short wait
+        // runs from that connect, but never past the timeout from now.
+        const delay =
+            connected === undefined
+                ? this.timeoutMs
+                : Math.min(
+                      this.timeoutMs,
+                      Math.max(0, connected + this.connectMs - now),
+                  );
+        this.pending.set(userId, {
+            joinedAt: now,
+            timer: this.opts.clock.setTimer(() => this.fire(userId), delay),
+            connected: connected !== undefined,
+        });
+    }
+
+    /** A joiner's LiveKit participant connected. Starts the short wait for
+     *  their join sound, unless the timeout comes first. */
+    connected(userId: string): void {
+        const now = this.opts.clock.now();
+        if (!this.connectedAt.has(userId)) this.connectedAt.set(userId, now);
+        const entry = this.pending.get(userId);
+        if (!entry || entry.connected) return;
+        entry.connected = true;
+        // Due at the earlier of 750 ms after this connect and the timeout
+        // measured from the membership.
+        const due = Math.min(
+            now + this.connectMs,
+            entry.joinedAt + this.timeoutMs,
+        );
+        this.opts.clock.clearTimer(entry.timer);
+        entry.timer = this.opts.clock.setTimer(
+            () => this.fire(userId),
+            Math.max(0, due - now),
+        );
+    }
+
+    /** A user left the call before their blip resolved: drop it silently. */
+    left(userId: string): void {
+        this.connectedAt.delete(userId);
+        this.drop(userId);
+    }
+
+    /**
+     * A soundboard play from `userId` arrived. While their blip waits, the
+     * play is their join sound: the blip is cancelled. `custom` is whether
+     * join sounds are heard here, `blip` whether the default blip may play.
+     */
+    play(userId: string, custom: boolean, blip: boolean): JoinPlayVerdict {
+        if (!this.drop(userId)) return { play: true, blip: false };
+        if (!custom) return { play: false, blip };
+        const now = this.opts.clock.now();
+        this.playedAt = this.playedAt.filter((t) => t > now - this.windowMs);
+        if (this.playedAt.length >= this.max) return { play: false, blip };
+        this.playedAt.push(now);
+        return { play: true, blip: false };
+    }
+
+    /** Forget everything: the call ended. */
+    clear(): void {
+        for (const entry of this.pending.values())
+            this.opts.clock.clearTimer(entry.timer);
+        this.pending.clear();
+        this.connectedAt.clear();
+        this.playedAt = [];
+    }
+
+    private fire(userId: string): void {
+        if (!this.pending.delete(userId)) return;
+        this.opts.onBlip(userId);
+    }
+
+    /** Cancel and forget a waiting blip. False when there was none. */
+    private drop(userId: string): boolean {
+        const entry = this.pending.get(userId);
+        if (!entry) return false;
+        this.opts.clock.clearTimer(entry.timer);
+        this.pending.delete(userId);
+        return true;
+    }
 }
 
 /** A sound heard in a call, kept so the listener can copy it. */

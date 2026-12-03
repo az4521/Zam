@@ -11,7 +11,9 @@ import {
     setVoicePlaybackMuted,
     onVoiceSessionsChanged,
     onSoundboardHeard,
-    playJoinSound,
+    onSoundboardPlayGate,
+    onPeerConnected,
+    playSoundboardSound,
     onVoiceConnStateChanged,
     onActiveSpeakersChanged,
     onVoiceCallError,
@@ -98,13 +100,13 @@ import {
 } from "$lib/utils/callSounds";
 import { playCallSound, configureCallSounds } from "$lib/audio/soundEffects";
 import {
+    PendingJoinBlips,
     copiedSoundName,
-    planPeerJoinSounds,
     rememberHeardSound,
     type HeardSound,
     type RosterEntry,
 } from "$lib/utils/joinSound";
-import { getAvailableSoundPacks } from "$lib/matrix/soundboard";
+import { getAvailableSoundPacks, getJoinSound } from "$lib/matrix/soundboard";
 import {
     settingsState,
     setParticipantAudioSetting,
@@ -543,7 +545,7 @@ export function initVoiceCall(): () => void {
     }, MODEL_PREFETCH_DELAY_MS);
 
     let selfSound: SelfSoundState = INITIAL_SELF_SOUND_STATE;
-    let peerIds: string[] | null = null;
+    let peerEntries: RosterEntry[] | null = null;
     const lastPlayed = new Map<CallSoundName, number>();
     let recentlyLeftTimer: ReturnType<typeof setTimeout> | null = null;
     const clearRecentlyLeftTimer = () => {
@@ -566,16 +568,30 @@ export function initVoiceCall(): () => void {
             ? getRoomCallMemberships(room).map((m) => ({
                   id: `${m.userId}:${m.deviceId}`,
                   userId: m.userId,
-                  joinSound: m.joinSound,
               }))
             : [];
     };
-    const rosterIds = (roomId: string | null): string[] =>
-        rosterEntries(roomId).map((m) => m.id);
-    // A custom join sound that can't be played gets the default one.
-    const playPeerJoin = (userId: string, mxcUrl: string) => {
-        void playJoinSound(userId, mxcUrl).then((played) => {
-            if (!played) playGated("peerJoin");
+    // A peer's join: the blip, unless their join sound (a soundboard play)
+    // arrives first and replaces it (joinSound.ts).
+    const joinBlips = new PendingJoinBlips({
+        clock: {
+            now: () => Date.now(),
+            setTimer: (run, ms) => setTimeout(run, ms),
+            clearTimer: (handle) =>
+                clearTimeout(handle as ReturnType<typeof setTimeout>),
+        },
+        onBlip: () => playGated("peerJoin"),
+    });
+    // Our first connect: send our join sound as a soundboard play, or the
+    // selfJoin blip when there is none or the send fails.
+    const announceJoin = () => {
+        const joinSound = getJoinSound();
+        if (!joinSound) {
+            playCallSound("selfJoin");
+            return;
+        }
+        void playSoundboardSound(joinSound).then((sent) => {
+            if (!sent) playCallSound("selfJoin");
         });
     };
 
@@ -584,33 +600,41 @@ export function initVoiceCall(): () => void {
         if (voiceCallState.connState !== "connected" || !voiceCallState.roomId)
             return;
         const entries = rosterEntries(voiceCallState.roomId);
-        const ids = entries.map((m) => m.id);
         const me = auth.userId ?? "";
-        const sounds = diffPeerSounds(peerIds, ids, me);
-        if (sounds.length) lastRosterChangeAt = Date.now();
-        const joins = planPeerJoinSounds(
-            peerIds,
-            entries,
+        const prev = peerEntries;
+        const sounds = diffPeerSounds(
+            prev?.map((m) => m.id) ?? null,
+            entries.map((m) => m.id),
             me,
-            settingsState.callSoundsEnabled && settingsState.customJoinSounds,
         );
+        if (sounds.length) lastRosterChangeAt = Date.now();
+        // A new user (not just a new device of someone already here) may
+        // have a join sound coming: their blip waits for it.
+        if (prev !== null) {
+            const prevUsers = new Set(prev.map((m) => m.userId));
+            const nowUsers = new Set(entries.map((m) => m.userId));
+            for (const userId of nowUsers)
+                if (userId !== me && !prevUsers.has(userId))
+                    joinBlips.joined(userId);
+            for (const userId of prevUsers)
+                if (userId !== me && !nowUsers.has(userId))
+                    joinBlips.left(userId);
+        }
         for (const sound of sounds) {
             if (sound !== "peerJoin") playGated(sound);
-            else if (joins.fallback) playGated(sound);
         }
-        for (const { userId, mxcUrl } of joins.custom)
-            playPeerJoin(userId, mxcUrl);
-        peerIds = ids;
+        peerEntries = entries;
     });
     const unsubConn = onVoiceConnStateChanged((state, roomId) => {
         const prevRoomId = voiceCallState.roomId;
         const { sound, state: nextState } = nextSelfSound(state, selfSound);
         selfSound = nextState;
-        if (sound) playCallSound(sound);
+        if (sound === "selfJoin") announceJoin();
+        else if (sound) playCallSound(sound);
         if (state === "connected" && voiceCallState.connState !== "connected") {
             // Baseline the roster silently: peers already in the call when
             // we arrive must not bloop.
-            peerIds = rosterIds(roomId);
+            peerEntries = rosterEntries(roomId);
             // Only the FIRST connect anchors the clock: a reconnect arrives
             // here as reconnecting → connected without passing through null.
             if (voiceCallState.connectedAt === null) {
@@ -656,7 +680,8 @@ export function initVoiceCall(): () => void {
             voiceCallState.onHold = false;
             voiceCallState.audioRoute = null;
             voiceCallState.availableAudioRoutes = [];
-            peerIds = null;
+            peerEntries = null;
+            joinBlips.clear();
             voiceCallState.micMuted = false;
             voiceCallState.deafened = false;
             voiceCallState.mutedByDeafen = false;
@@ -694,6 +719,20 @@ export function initVoiceCall(): () => void {
             }
         }
         voiceCallState.voiceTick++;
+    });
+    const unsubPeerConnected = onPeerConnected((userId) =>
+        joinBlips.connected(userId),
+    );
+    // A soundboard play from a joiner still waiting for their blip is their
+    // join sound: it plays only when join sounds are on, else the blip does.
+    const unsubGate = onSoundboardPlayGate(({ userId }) => {
+        const verdict = joinBlips.play(
+            userId,
+            settingsState.callSoundsEnabled && settingsState.customJoinSounds,
+            settingsState.callSoundsEnabled,
+        );
+        if (verdict.blip) playGated("peerJoin");
+        return verdict.play;
     });
     const unsubHeard = onSoundboardHeard(({ userId, mxcUrl, shortcode }) => {
         // The pack entry it came from, when we have it, for its emoji.
@@ -831,6 +870,9 @@ export function initVoiceCall(): () => void {
         unsubSessions();
         unsubConn();
         unsubHeard();
+        unsubPeerConnected();
+        unsubGate();
+        joinBlips.clear();
         unsubSpeakers();
         unsubWatchers();
         unsubMutes();

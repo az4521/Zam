@@ -9,7 +9,7 @@
 import { t } from "$lib/i18n";
 import { EventTimeline, type Room } from "matrix-js-sdk";
 import { matrixClient } from "./runtime";
-import { getParentSpaceIds, refreshJoinSoundMembership } from "./client";
+import { getParentSpaceIds } from "./client";
 import { faststartMp4 } from "$lib/utils/mp4Faststart";
 import {
     hasEmoteRoom,
@@ -102,8 +102,6 @@ export async function removeUserSound(name: string): Promise<void> {
         USER_SOUNDBOARD_TYPE,
         withoutSound(userContent(), name),
     );
-    // It may have been the join sound, which now falls back to the default.
-    await refreshJoinSoundMembership();
 }
 
 function roomPackFrom(
@@ -333,13 +331,12 @@ export function getJoinSound(): Sound | null {
 }
 
 /** Choose the join sound (a shortcode in the user's pack), or null for the
- *  default. Updates the membership of a call we are in. */
+ *  default. Read when we join a call. */
 export async function setJoinSound(name: string | null): Promise<void> {
     await requireClient().setAccountData(
         USER_SOUNDBOARD_TYPE,
         withJoinSoundChoice(userContent(), name),
     );
-    await refreshJoinSoundMembership();
 }
 
 /** Whether the user's pack already holds this media. */
