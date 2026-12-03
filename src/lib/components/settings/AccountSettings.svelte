@@ -39,6 +39,7 @@
     } from "$lib/utils/accountSecurity";
     import {
         OWN_PRESENCE_OPTIONS,
+        dndInEffect,
         type PresenceState,
     } from "$lib/utils/presence";
     import { presenceControlsShown } from "$lib/utils/profilePresence";
@@ -134,6 +135,9 @@
         displayName.trim() !== (getOwnDisplayName() ?? ""),
     );
     const syncStatus = $derived(syncStateLabel(auth.syncState));
+    const dndOn = $derived(
+        dndInEffect(settingsState.ownPresence, settingsState.doNotDisturb),
+    );
     const selectedPresence = $derived(
         OWN_PRESENCE_OPTIONS.find(
             (option) => option.value === settingsState.ownPresence,
@@ -252,7 +256,7 @@
     async function toggleDoNotDisturb() {
         presenceError = "";
         try {
-            await changeDoNotDisturb(!settingsState.doNotDisturb);
+            await changeDoNotDisturb(!dndOn);
         } catch (error) {
             presenceError =
                 (error as Error)?.message ??
@@ -503,7 +507,7 @@
             <input
                 type="checkbox"
                 class="mt-1"
-                checked={settingsState.doNotDisturb}
+                checked={dndOn}
                 onchange={toggleDoNotDisturb}
             />
             <span>

@@ -8,12 +8,14 @@
     import { aliasUserLocalpart, shownUserId } from "$lib/utils/streamerAlias";
     import { roomsState } from "$lib/stores/rooms.svelte";
     import {
+        dndInEffect,
         presenceDot,
         presenceDotClass,
         presenceLabel,
     } from "$lib/utils/presence";
     import { presenceControlsShown } from "$lib/utils/profilePresence";
     import { settingsState } from "$lib/stores/settings.svelte";
+    import { ownIndicatorPresence } from "$lib/stores/presence.svelte";
     import { openModal, closeModal } from "$lib/stores/interface.svelte";
     import { openProfileCard } from "$lib/stores/profileCard.svelte";
     import { getOwnAvatarUrl, mxcToHttp } from "$lib/matrix/client";
@@ -42,15 +44,13 @@
         return getOwnAvatarUrl();
     });
 
+    const dndOn = $derived(
+        dndInEffect(settingsState.ownPresence, settingsState.doNotDisturb),
+    );
     const ownPresence = $derived.by(() => {
         // The chosen state, not the server's: tuwunel reports the highest
         // state across all our sessions, so an away pick would never show.
-        const state = settingsState.ownPresence;
-        if (settingsState.doNotDisturb && state !== "offline")
-            return {
-                dotClass: "bg-zam-dnd",
-                label: t("presence.doNotDisturb"),
-            };
+        const state = ownIndicatorPresence();
         return {
             dotClass: presenceDotClass(presenceDot(state)),
             label: presenceLabel(state),
@@ -211,7 +211,7 @@
                 id={auth.userId}
                 size={32}
             />
-            {#if presenceControlsShown(settingsState.presenceUnsupported, settingsState.shareProfilePresence) || settingsState.doNotDisturb}
+            {#if presenceControlsShown(settingsState.presenceUnsupported, settingsState.shareProfilePresence) || dndOn}
                 <div
                     title={ownPresence.label}
                     class="absolute bottom-0 end-0 w-3 h-3 {ownPresence.dotClass} rounded-full border-2 border-zam-backgroundTertiary"

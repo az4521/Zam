@@ -4257,6 +4257,7 @@
                             userId: r.userId,
                             name: r.name,
                             avatarUrl: r.avatarUrl,
+                            ts: r.ts,
                         }))}
                         overflow={receiptReaderList.overflow}
                         touch={readerTouch}

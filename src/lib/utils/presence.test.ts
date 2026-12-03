@@ -4,6 +4,10 @@ import {
     activityHidden,
     advertisedPresence,
     presenceProbeVerdict,
+    chosenPresence,
+    dndInEffect,
+    ownIndicatorPresence,
+    presenceSubtitle,
     isPresenceState,
     normalizePresence,
     presenceDot,
@@ -160,5 +164,42 @@ describe("presenceProbeVerdict", () => {
     it("learns nothing when we advertised offline or the request failed", () => {
         expect(presenceProbeVerdict("offline", "offline")).toBeNull();
         expect(presenceProbeVerdict("online", null)).toBeNull();
+    });
+});
+
+describe("Do Not Disturb as a status", () => {
+    it("is in effect only while the chosen presence is online", () => {
+        expect(dndInEffect("online", true)).toBe(true);
+        expect(dndInEffect("online", false)).toBe(false);
+        expect(dndInEffect("unavailable", true)).toBe(false);
+        expect(dndInEffect("offline", true)).toBe(false);
+    });
+
+    it("shows busy for ourselves whenever it is in effect", () => {
+        expect(ownIndicatorPresence("online", true)).toBe("busy");
+        expect(ownIndicatorPresence("online", false)).toBe("online");
+        expect(ownIndicatorPresence("unavailable", true)).toBe("unavailable");
+        expect(ownIndicatorPresence("offline", true)).toBe("offline");
+    });
+
+    it("sends busy when the server takes it, else idle", () => {
+        expect(chosenPresence("online", true, true)).toBe("busy");
+        expect(chosenPresence("online", true, false)).toBe("unavailable");
+        expect(chosenPresence("online", false, true)).toBe("online");
+        expect(chosenPresence("unavailable", true, true)).toBe("unavailable");
+        expect(chosenPresence("offline", true, true)).toBe("offline");
+    });
+});
+
+describe("presenceSubtitle", () => {
+    it("shows the status text when there is one", () => {
+        expect(presenceSubtitle("online", "  in a meeting ")).toBe(
+            "in a meeting",
+        );
+    });
+
+    it("falls back to the presence label", () => {
+        expect(presenceSubtitle("online")).toBe(presenceLabel("online"));
+        expect(presenceSubtitle("busy", "   ")).toBe(presenceLabel("busy"));
     });
 });

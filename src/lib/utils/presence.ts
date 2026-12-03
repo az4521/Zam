@@ -157,3 +157,52 @@ export const OWN_PRESENCE_OPTIONS: ReadonlyArray<{
         description: t("presence.appearOfflineToOtherUsers"),
     },
 ];
+
+/**
+ * Whether Do Not Disturb is in effect. It is one of the statuses, like
+ * Discord's: it only applies while the chosen presence is online. Away and
+ * invisible replace it, so a leftover flag under either shows nothing.
+ */
+export function dndInEffect(
+    chosen: PresenceState,
+    doNotDisturb: boolean,
+): boolean {
+    return doNotDisturb && chosen === "online";
+}
+
+/**
+ * The state this account shows for itself (own dot and status menu): Do Not
+ * Disturb while it is in effect, whether or not the server takes busy, else
+ * the chosen state. Others see the server's version of it (see chosenPresence).
+ */
+export function ownIndicatorPresence(
+    chosen: PresenceState,
+    doNotDisturb: boolean,
+): SeenPresence {
+    return dndInEffect(chosen, doNotDisturb) ? "busy" : chosen;
+}
+
+/**
+ * The state to send to the server: MSC3026 busy for Do Not Disturb, or idle
+ * ("unavailable") on a server without busy. Anything else is sent as chosen.
+ */
+export function chosenPresence(
+    chosen: PresenceState,
+    doNotDisturb: boolean,
+    busySupported: boolean,
+): SeenPresence {
+    if (!dndInEffect(chosen, doNotDisturb)) return chosen;
+    return busySupported ? "busy" : "unavailable";
+}
+
+/**
+ * The secondary line under a person's name: their status text when they have
+ * one, else their presence label.
+ */
+export function presenceSubtitle(
+    state: SeenPresence,
+    statusMsg?: string,
+): string {
+    const text = statusMsg?.trim();
+    return text ? text : presenceLabel(state);
+}

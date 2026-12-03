@@ -38,6 +38,7 @@
         getRoomDisplayName,
         getRoomTopic,
         getRoomAvatar,
+        getDMPartnerId,
         sendReadReceipt,
         getTombstone,
         joinRoom,
@@ -187,6 +188,13 @@
     import { bridgedChannel } from "$lib/stores/bridgedChannels.svelte";
     import { channelIconKind } from "$lib/utils/bridgedChannels";
     import ChannelTypeIcon from "$lib/components/ui/ChannelTypeIcon.svelte";
+    import { presenceFor } from "$lib/stores/presence.svelte";
+    import {
+        presenceDot,
+        presenceDotClass,
+        presenceLabel,
+        presenceSubtitle,
+    } from "$lib/utils/presence";
     import { navigateToRoom } from "$lib/stores/rooms.svelte";
     import RoomHeaderOverflowMenu from "$lib/components/layout/RoomHeaderOverflowMenu.svelte";
     import RoomInfoPopup from "$lib/components/layout/RoomInfoPopup.svelte";
@@ -1112,6 +1120,14 @@
     const roomEncrypted = $derived(
         (void roomsState.roomsTick, isRoomEncrypted(room)),
     );
+    // A DM's partner, whose presence the header shows like Discord's. presenceFor
+    // subscribes to that one user, so only their changes re-run this.
+    const dmPartner = $derived.by(() => {
+        void roomsState.roomsTick;
+        return isDirectRoom ? getDMPartnerId(room) : null;
+    });
+    const dmPresence = $derived(dmPartner ? presenceFor(dmPartner) : null);
+    const dmState = $derived(dmPresence?.state ?? "offline");
     const topic = $derived((void roomsState.roomsTick, getRoomTopic(room)));
     // Header "show call" button gate. Computed here rather than as an {@const}
     // in the markup: the header is a plain <div>, and {@const} may only be an
@@ -3151,27 +3167,60 @@
                     class="hidden sm:block text-zam-textMuted flex-shrink-0 rtl:-scale-x-100"
                 />
             {/if}
-            <ChannelTypeIcon
-                kind={headerIconKind}
-                size={20}
-                class="text-zam-textMuted flex-shrink-0"
-            />
+            {#if dmPartner}
+                <!-- A DM shows its partner's avatar with their presence dot,
+                     like Discord's header. -->
+                <div class="relative flex-shrink-0">
+                    <Avatar
+                        src={getRoomAvatar(room)}
+                        name={roomName}
+                        id={dmPartner}
+                        size={28}
+                    />
+                    <span
+                        title={presenceLabel(dmState)}
+                        class="absolute -bottom-0.5 -end-0.5 w-3 h-3 rounded-full border-2 border-zam-background {presenceDotClass(
+                            presenceDot(dmState),
+                        )}"
+                    ></span>
+                </div>
+            {:else}
+                <ChannelTypeIcon
+                    kind={headerIconKind}
+                    size={20}
+                    class="text-zam-textMuted flex-shrink-0"
+                />
+            {/if}
             <!-- The name keeps its natural width (flex: 0 1 auto) so it is shown
                  in full whenever it fits; the topic takes only the space left over
                  (flex: 1 1 0). The name truncates only when it alone does not fit,
                  and the header buttons never shrink, so the name cannot push them
-                 off-screen. -->
-            <h2 class="flex-initial min-w-0 font-semibold truncate">
-                <button
-                    type="button"
-                    onclick={openRoomInfo}
-                    aria-haspopup="dialog"
-                    title={roomName}
-                    class="block max-w-full truncate text-start text-zam-textPrimary hover:text-zam-textPrimary"
-                >
-                    {@html renderPlainTextWithTwemoji(roomName)}
-                </button>
-            </h2>
+                 off-screen. A DM adds its partner's status line under the name. -->
+            <div class="flex-initial min-w-0 flex flex-col leading-tight">
+                <h2 class="min-w-0 font-semibold truncate">
+                    <button
+                        type="button"
+                        onclick={openRoomInfo}
+                        aria-haspopup="dialog"
+                        title={roomName}
+                        class="block max-w-full truncate text-start text-zam-textPrimary hover:text-zam-textPrimary"
+                    >
+                        {@html renderPlainTextWithTwemoji(roomName)}
+                    </button>
+                </h2>
+                {#if dmPartner}
+                    {@const subtitle = presenceSubtitle(
+                        dmState,
+                        dmPresence?.statusMsg,
+                    )}
+                    <p
+                        class="text-xs text-zam-textMuted truncate"
+                        title={subtitle}
+                    >
+                        {@html renderPlainTextWithTwemoji(subtitle)}
+                    </p>
+                {/if}
+            </div>
             {#if roomEncrypted}
                 <span
                     class="flex-shrink-0 text-zam-textMuted"

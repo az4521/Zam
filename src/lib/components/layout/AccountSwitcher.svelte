@@ -35,6 +35,7 @@
     import {
         changeOwnPresence,
         changeDoNotDisturb,
+        ownIndicatorPresence,
     } from "$lib/stores/presence.svelte";
     import {
         getCachedProfile,
@@ -61,10 +62,12 @@
     import { presenceControlsShown } from "$lib/utils/profilePresence";
     import {
         OWN_PRESENCE_OPTIONS,
+        dndInEffect,
         presenceDot,
         presenceDotClass,
         presenceLabel,
         type PresenceState,
+        type SeenPresence,
     } from "$lib/utils/presence";
 
     interface Props {
@@ -103,8 +106,13 @@
     );
     const avatarSrc = $derived((void roomsState.roomsTick, getOwnAvatarUrl()));
     // The chosen state, not the server's: tuwunel reports the highest state
-    // across all our sessions, so an away pick would never show.
-    const presenceValue = $derived<PresenceState>(settingsState.ownPresence);
+    // across all our sessions, so an away pick would never show. Do Not
+    // Disturb is a status of its own: while it is in effect no presence
+    // option matches, so Online is not ticked.
+    const presenceValue = $derived<SeenPresence>(ownIndicatorPresence());
+    const dndOn = $derived(
+        dndInEffect(settingsState.ownPresence, settingsState.doNotDisturb),
+    );
 
     function serverHost(url: string): string {
         try {
@@ -142,7 +150,7 @@
     async function toggleDoNotDisturb(): Promise<void> {
         presenceError = "";
         try {
-            await changeDoNotDisturb(!settingsState.doNotDisturb);
+            await changeDoNotDisturb(!dndOn);
             view = "main";
         } catch (e) {
             presenceError =
@@ -239,7 +247,7 @@
                 >{t("presence.doNotDisturbDescription")}</span
             >
         </span>
-        {#if settingsState.doNotDisturb}
+        {#if dndOn}
             <Check size={16} class="text-zam-accent flex-shrink-0" />
         {/if}
     </button>

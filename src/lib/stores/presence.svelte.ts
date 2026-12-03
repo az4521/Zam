@@ -31,7 +31,9 @@ import {
 } from "$lib/utils/extendedProfile";
 import {
     advertisedPresence,
+    chosenPresence as presenceToSend,
     normalizePresence,
+    ownIndicatorPresence as indicatorFor,
     presenceProbeVerdict,
     type PresenceState,
     type SeenPresence,
@@ -188,46 +190,76 @@ export function changeShareProfilePresence(on: boolean): void {
     syncProfilePresence();
 }
 
-/** The state the user picked, as the server should see it: Do Not Disturb
- *  is MSC3026 busy (red for others), or idle on a server without busy.
- *  Invisible stays invisible. */
+/** The state the user picked, as the server should see it (see
+ *  presenceToSend): Do Not Disturb is MSC3026 busy, or idle on a server
+ *  without busy. Invisible stays invisible. */
 function chosenPresence(): SeenPresence {
-    if (!settingsState.doNotDisturb || settingsState.ownPresence !== "online")
-        return settingsState.ownPresence;
-    return busySupported ? "busy" : "unavailable";
+    return presenceToSend(
+        settingsState.ownPresence,
+        settingsState.doNotDisturb,
+        busySupported,
+    );
 }
 
-// Whether the homeserver takes busy; read from /versions in initPresence.
-// Until then Do Not Disturb advertises away, as it did before busy.
+// Whether the homeserver takes busy; read from /versions in initPresence and
+// cleared when a PUT of busy is refused. Until it is known Do Not Disturb
+// advertises away, as it did before busy.
 let busySupported = false;
+
+/** What this account shows for itself: Do Not Disturb whenever it is in
+ *  effect (even on a server without busy), else the chosen presence. */
+export function ownIndicatorPresence(): SeenPresence {
+    return indicatorFor(settingsState.ownPresence, settingsState.doNotDisturb);
+}
+
+/** Send `presence` and learn from the answer. A server that refuses busy
+ *  applies idle instead; remember that, so Do Not Disturb stops asking for
+ *  busy (chosenPresence then sends idle) instead of failing silently. */
+async function sendAdvertised(presence: SeenPresence): Promise<void> {
+    const applied = await setOwnPresence(
+        presence,
+        settingsState.ownStatusMessage || undefined,
+    );
+    if (presence === "busy" && applied !== "busy") {
+        busySupported = false;
+        advertised = applied;
+    }
+}
+
+/** Advertise what the choice now says (after a change of choice). Rethrows
+ *  a server failure. */
+async function applyChosenPresence(): Promise<void> {
+    advertised = advertisedPresence(chosenPresence(), 0);
+    syncProfilePresence();
+    await sendAdvertised(advertised);
+}
 
 /** Turn Do Not Disturb on or off: the account's master push rule (so the
  *  server stops pushing to every device), local alerts (see
- *  emitNotificationNow) and idle presence. Rethrows a server failure and
- *  leaves the setting as it was. */
+ *  emitNotificationNow) and busy presence. Like Discord's status menu, it is
+ *  a status: turning it on makes an away or invisible choice online, which
+ *  is what lets it apply. Rethrows a server failure. */
 export async function changeDoNotDisturb(on: boolean): Promise<void> {
     await setAccountNotificationsDisabled(on);
     setDoNotDisturbSetting(on);
+    if (on && settingsState.ownPresence !== "online")
+        setOwnPresenceSetting("online");
     if (on) busySupported = await supportsBusyPresence();
-    advertised = advertisedPresence(chosenPresence(), 0);
-    syncProfilePresence();
-    await setOwnPresence(
-        advertised,
-        settingsState.ownStatusMessage || undefined,
-    );
+    await applyChosenPresence();
 }
 
 /** Change own advertised presence: persist the choice locally and push it to
- *  the homeserver. Rethrows so settings UI can surface the server error. */
+ *  the homeserver. Picking a status ends Do Not Disturb, as in Discord, so
+ *  its master rule is switched back on first. Rethrows so settings UI can
+ *  surface the server error. */
 export async function changeOwnPresence(value: PresenceState): Promise<void> {
+    if (settingsState.doNotDisturb) {
+        await setAccountNotificationsDisabled(false);
+        setDoNotDisturbSetting(false);
+    }
     setOwnPresenceSetting(value);
     // Picking a presence is itself input, so the device is in use.
-    advertised = advertisedPresence(chosenPresence(), 0);
-    syncProfilePresence();
-    await setOwnPresence(
-        advertised,
-        settingsState.ownStatusMessage || undefined,
-    );
+    await applyChosenPresence();
 }
 
 /** Mirror our profile status into the presence status_msg ("" clears it). */
@@ -262,7 +294,7 @@ async function updateAdvertisedPresence(): Promise<void> {
     if (next === advertised) return;
     advertised = next;
     syncProfilePresence();
-    await setOwnPresence(next, settingsState.ownStatusMessage || undefined);
+    await sendAdvertised(next);
 }
 
 /**
@@ -290,6 +322,10 @@ export function initPresence(): () => void {
     // Re-apply the persisted choice — the sync loop advertises "online" by
     // default, so away/invisible must be pushed again each session.
     busySupported = false;
+    // Do Not Disturb is a status, so while it is on it wins over a leftover
+    // away or invisible choice (which it replaced in the UI).
+    if (settingsState.doNotDisturb && settingsState.ownPresence !== "online")
+        setOwnPresenceSetting("online");
     advertised = chosenPresence();
     lastInputTs = Date.now();
     profilePresenceBroken = false;
@@ -314,11 +350,9 @@ export function initPresence(): () => void {
         if (next === advertised) return;
         advertised = next;
         syncProfilePresence();
-        setOwnPresence(next, settingsState.ownStatusMessage || undefined).catch(
-            (err) => {
-                console.warn("[presence] could not apply busy presence", err);
-            },
-        );
+        sendAdvertised(next).catch((err) => {
+            console.warn("[presence] could not apply busy presence", err);
+        });
     });
 
     reconcileStatusMessage().catch((err) => {

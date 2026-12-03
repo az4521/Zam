@@ -9,11 +9,14 @@
     import { focusTrap } from "$lib/actions/focusTrap";
     import type { ModalId } from "$lib/stores/interface.svelte";
     import { openModal, clearModalIfOwner } from "$lib/stores/interface.svelte";
+    import { messageTimestamp } from "$lib/utils/timeFormat";
 
     interface Reactor {
         userId: string;
         name: string;
         avatarUrl: string | null;
+        /** Read-receipt time (ms). Omitted or 0 hides the time. */
+        ts?: number;
     }
 
     interface Props {
@@ -105,6 +108,12 @@
                 <span class="text-sm text-zam-textPrimary truncate"
                     >{r.name}</span
                 >
+                {#if r.ts && r.ts > 0}
+                    <span
+                        class="ms-auto shrink-0 ps-2 text-xs text-zam-textMuted"
+                        >{messageTimestamp(r.ts)}</span
+                    >
+                {/if}
             </div>
         {/each}
         {#if overflow > 0}

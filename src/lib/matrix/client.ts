@@ -3426,6 +3426,19 @@ export function setPluginTimelineTypes(
     pluginTimelineTypes = source;
 }
 
+/**
+ * True for an `m.replace` edit. An encrypted edit keeps `m.relates_to` only
+ * inside the ciphertext, so the SDK relation and the wire content are both
+ * checked, plus the original content, which the decrypted form carries.
+ */
+function isEditEvent(e: MatrixEvent): boolean {
+    if (e.isRelation("m.replace")) return true;
+    return (
+        e.getContent()?.["m.relates_to"]?.rel_type === "m.replace" ||
+        e.getOriginalContent()?.["m.relates_to"]?.rel_type === "m.replace"
+    );
+}
+
 function isRenderableTimelineEvent(e: MatrixEvent): boolean {
     if (settingsState.showAllEvents) return true;
     if (e.isRedacted()) return false;
@@ -3444,8 +3457,7 @@ function isRenderableTimelineEvent(e: MatrixEvent): boolean {
         !pluginTimelineTypes().has(e.getType())
     )
         return false;
-    const rel = e.getContent()?.["m.relates_to"];
-    if (rel?.rel_type === "m.replace") return false;
+    if (isEditEvent(e)) return false;
     // Divert thread replies out of the main timeline (Element behaviour).
     // With threadSupport on the SDK already does this; the clause is the ⚑4
     // backstop against out-of-order Conduit delivery. Read the ORIGINAL
@@ -3900,8 +3912,7 @@ export function onThreadEvent(callback: () => void): () => void {
     if (!matrixClient) return () => {};
     const handler = (event: MatrixEvent) => {
         const isThread = eventThreadRoot(event) !== null;
-        const relType = event.getContent()?.["m.relates_to"]?.rel_type;
-        const isEdit = relType === "m.replace";
+        const isEdit = isEditEvent(event);
         const isRedaction = event.getType() === "m.room.redaction";
         if (isThread || isEdit || isRedaction) callback();
     };
@@ -6428,7 +6439,7 @@ const NOTIFICATION_EVENT_TYPES = [
 function isNotificationEvent(event: MatrixEvent): boolean {
     if (!NOTIFICATION_EVENT_TYPES.includes(event.getType())) return false;
     if (event.isRedacted()) return false;
-    if (event.getRelation()?.rel_type === "m.replace") return false;
+    if (isEditEvent(event)) return false;
     if (event.isRelation(THREAD_NAME_REL_TYPE)) return false;
     return true;
 }
@@ -6614,8 +6625,7 @@ export function onTimelineEvent(
         // re-read. Forward both; `isLiveAppend` tells consumers which it is so
         // the display can re-read (correct ordering) rather than append.
         const isLiveAppend = data?.liveEvent === true;
-        const isReplacement =
-            event.getContent()?.["m.relates_to"]?.rel_type === "m.replace";
+        const isReplacement = isEditEvent(event);
         const isMainTimeline = belongsToMainTimeline({
             relatesTo: event.getOriginalContent()?.["m.relates_to"],
             eventId: event.getId() ?? "",
@@ -6666,8 +6676,7 @@ export function onThreadReplyEvent(
             eventId: event.getId() ?? "",
         });
         if (isMainTimeline) return;
-        const isReplacement =
-            event.getContent()?.["m.relates_to"]?.rel_type === "m.replace";
+        const isReplacement = isEditEvent(event);
         const type = event.getType();
         const isMessage =
             type === "m.room.message" ||
@@ -6699,7 +6708,7 @@ export function onEditEvent(
         if (
             room &&
             event.getType() === "m.room.message" &&
-            event.getContent()?.["m.relates_to"]?.rel_type === "m.replace"
+            isEditEvent(event)
         ) {
             callback(event, room);
         }
@@ -9866,6 +9875,43 @@ export async function deleteMessage(
         }
         throw err;
     }
+    await redactOwnEdits(roomId, eventId);
+}
+
+/**
+ * Redact this user's own `m.replace` edits of a message, best-effort. An edit
+ * is its own event, so redacting the original alone leaves the edited text
+ * visible to other clients. Only own-sender edits are attempted (only the
+ * sender may edit, and we cannot redact anyone else's). Failures are logged,
+ * never thrown, because the original is already gone.
+ */
+async function redactOwnEdits(roomId: string, eventId: string): Promise<void> {
+    const client = matrixClient;
+    const room = client?.getRoom(roomId);
+    const me = client?.getUserId();
+    if (!client || !room || !me) return;
+    // Encrypted rooms index the edit under m.room.encrypted until decryption
+    // re-indexes it under its cleartext type, so both keys are read.
+    const edits = new Map<string, MatrixEvent>();
+    for (const childType of ["m.room.message", "m.room.encrypted"]) {
+        const rel = room.relations.getChildEventsForEvent(
+            eventId,
+            "m.replace",
+            childType,
+        );
+        for (const ev of rel?.getRelations() ?? []) {
+            const id = ev.getId();
+            if (id) edits.set(id, ev);
+        }
+    }
+    for (const [editId, ev] of edits) {
+        if (ev.getSender() !== me || ev.isRedacted()) continue;
+        try {
+            await client.redactEvent(roomId, editId);
+        } catch (err) {
+            console.warn("[deleteMessage] redaction of an edit failed", err);
+        }
+    }
 }
 
 /**
@@ -12724,10 +12770,9 @@ export function onDecryptedTimelineEvent(
         // inside the ciphertext, where it reappears in the clear content once
         // decrypted. Consult BOTH, or an encrypted edit or thread reply gets
         // misfiled as a plain message.
+        if (isEditEvent(event)) return;
         const relatesTo =
             event.getRelation() ?? event.getOriginalContent()?.["m.relates_to"];
-        const isReplacement = relatesTo?.rel_type === "m.replace";
-        if (isReplacement) return;
         // NOT a filter any more (NOTIF-02). A thread reply used to be dropped
         // here on the assumption that onThreadReplyEvent would carry it, but
         // that subscription gates on the cleartext event type and an encrypted
@@ -12828,9 +12873,9 @@ async function recoverSkippedEvents(
         }
         const eventId = event.getId();
         if (!eventId || event.isRedacted()) continue;
+        if (isEditEvent(event)) continue;
         const relatesTo =
             event.getRelation() ?? event.getOriginalContent()?.["m.relates_to"];
-        if (relatesTo?.rel_type === "m.replace") continue;
         const type = event.getType();
         if (
             type !== "m.room.message" &&
@@ -13332,12 +13377,13 @@ async function putBusyPresence(
  * and the set_presence param of subsequent /sync long-polls — without the
  * latter the very next sync would flip us straight back to online.
  *
- * "busy" falls back to "unavailable" on a server that refuses it.
+ * "busy" falls back to "unavailable" on a server that refuses it. Resolves
+ * with the presence actually applied, so callers can tell a refusal apart.
  */
 export async function setOwnPresence(
     presence: SeenPresence,
     statusMsg?: string,
-): Promise<void> {
+): Promise<SeenPresence> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
     const client = matrixClient;
     if (presence === "busy") {
@@ -13347,7 +13393,7 @@ export async function setOwnPresence(
             // the polls must say busy too or the next one undoes the PUT.
             await client.setSyncPresence(busy as SetPresence);
             sendPresenceWithSlidingSync(client)(busy);
-            return;
+            return "busy";
         }
         presence = "unavailable";
     }
@@ -13359,6 +13405,7 @@ export async function setOwnPresence(
         presence,
         ...(statusMsg !== undefined ? { status_msg: statusMsg } : {}),
     });
+    return presence;
 }
 
 /** Subscribe to presence changes of any known user. Returns unsubscribe. */

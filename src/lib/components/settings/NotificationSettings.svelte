@@ -28,6 +28,7 @@
         parseCustomGraceMinutes,
     } from "$lib/utils/activeSession";
     import { validateKeyword } from "$lib/utils/keywordRules";
+    import { changeDoNotDisturb } from "$lib/stores/presence.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import {
         setActiveSessionGraceMs,
@@ -77,7 +78,11 @@
         if (accountNotificationsPending) return;
         accountNotificationsPending = true;
         try {
-            await setAccountNotificationsDisabled(!enabled);
+            // Do Not Disturb is the master rule plus busy presence: turning
+            // notifications back on ends it (and clears the master rule).
+            if (enabled && settingsState.doNotDisturb)
+                await changeDoNotDisturb(false);
+            else await setAccountNotificationsDisabled(!enabled);
         } catch {
             showErrorToast(
                 t("notificationSettings.couldNotUpdateNotifications"),
