@@ -4,6 +4,28 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.31
+
+✨ **New**
+
+- **Hide edit history.** A new setting in Privacy & Safety sends each message as a placeholder followed straight away by an edit with the real text, and editing deletes your earlier versions, so nobody can read what a message used to say. Other apps will show these messages as edited.
+- **Change what you're sharing** without stopping your screen share.
+- **Join sounds play like soundboard sounds.** Your join sound is now sent by you when you join, and replaces the usual join chime for everyone else.
+- **Keep voices clear** now also turns down the speech frequencies of soundboard sounds.
+- **Read receipts show when** each person read a message.
+- **DMs show the other person's status** in the room header, on mobile too.
+- **Link previews** show a blurred preview and a loading rim while their image loads.
+- **Widgets ask first.** Before a widget loads from a new site, Zam shows which site it connects to, which can see your IP address.
+
+🐛 **Fixed**
+
+- **Picking a mention in the middle of a message** no longer deletes the text right after it.
+- **Deleting an edited message** also removes its edits, which could still show in the timeline.
+- **Do not disturb** shows the same everywhere and switches off when you pick another status.
+- **Rejoining a call after an update restart** works again, including after installing an Android update.
+- **Window shares on Windows** no longer show the yellow capture border.
+- **Quick-reaction custom emoji** are no longer cropped.
+
 ## v1.67.30
 
 🐛 **Fixed**
