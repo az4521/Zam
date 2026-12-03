@@ -26,6 +26,7 @@
 #include <codecapi.h>
 #include <oleauto.h>
 #include <d3d11_4.h>
+#include <dwmapi.h>
 #include <icodecapi.h>
 #include <wrl/client.h>
 #include <winrt/Windows.Foundation.h>
@@ -193,6 +194,9 @@ struct Options {
     bool simulcast = false;
     // OBS game-capture files (obs-hook.cpp). Empty = WGC only.
     std::wstring obsHookDir;
+    // GDI window capture (PrintWindow/BitBlt, see the GDI section below) instead of WGC, which
+    // draws a border on Windows 10. Window shares only. Falls back to WGC when GDI cannot read the window.
+    bool gdiCapture = false;
 };
 static Options g_opt;
 
@@ -1435,6 +1439,10 @@ static bool parseArgs(int argc, wchar_t** argv, std::string& err) {
             const wchar_t* v = val(L"--obs-hook-dir");
             if (!v) return false;
             g_opt.obsHookDir = v;
+        } else if (a == L"--gdi-capture") {
+            const wchar_t* v = val(L"--gdi-capture");
+            if (!v) return false;
+            g_opt.gdiCapture = _wtoi(v) != 0;
         } else {
             err = "unknown argument: " + toUtf8(a.c_str());
             return false;
@@ -1444,6 +1452,7 @@ static bool parseArgs(int argc, wchar_t** argv, std::string& err) {
         err = "exactly one of --window <hwnd> or --monitor <index> is required";
         return false;
     }
+    if (!g_opt.useWindow) g_opt.gdiCapture = false;  // monitor shares stay on WGC
     return true;
 }
 
@@ -1622,6 +1631,267 @@ static void stopWgc() {
     g_wgcStarted = false;
 }
 
+// ---------------------------------------------------------------- GDI window capture (--gdi-capture)
+//
+// Windows 10 has no switch for the Windows.Graphics.Capture border, so this path reads the window
+// with GDI: PrintWindow(PW_RENDERFULLCONTENT) into a top-down 32-bit DIB (BitBlt from the window DC
+// when PrintWindow cannot), then UpdateSubresource into a D3D11 texture that goes through
+// publishFrame, the same entry WGC frames use. Encoding, scaling and pacing are unchanged. The cost
+// is one full window copy per frame on the CPU, and a little latency.
+//
+// The captured area is the window's DWM frame bounds (what WGC captures), so the picture matches the
+// WGC path. The DIB is the whole GetWindowRect (PrintWindow writes the whole window); the crop is taken
+// when uploading.
+
+#ifndef PW_RENDERFULLCONTENT
+#define PW_RENDERFULLCONTENT 0x00000002
+#endif
+
+enum class GdiMode { None, PrintWindow, BitBlt };
+
+static std::atomic<bool> g_gdiStarted{false};
+
+struct GdiGeom {
+    int winX = 0, winY = 0;      // window rect origin (screen)
+    int dibW = 0, dibH = 0;      // DIB size: the whole window rect
+    int offX = 0, offY = 0;      // crop origin inside the DIB (frame bounds)
+    int w = 0, h = 0;            // captured size
+};
+
+static bool gdiGeometry(HWND hwnd, GdiGeom& out) {
+    if (IsIconic(hwnd)) return false;
+    RECT win{};
+    if (!GetWindowRect(hwnd, &win)) return false;
+    RECT crop = win;
+    RECT efb{};
+    RECT inter{};
+    if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &efb, sizeof efb)) &&
+        IntersectRect(&inter, &win, &efb)) {
+        crop = inter;
+    }
+    out.winX = win.left;
+    out.winY = win.top;
+    out.dibW = win.right - win.left;
+    out.dibH = win.bottom - win.top;
+    out.offX = crop.left - win.left;
+    out.offY = crop.top - win.top;
+    out.w = crop.right - crop.left;
+    out.h = crop.bottom - crop.top;
+    return out.dibW > 0 && out.dibH > 0 && out.w > 0 && out.h > 0;
+}
+
+// The DIB, its memory DC and the upload texture; rebuilt when the window changes size.
+struct GdiTarget {
+    HDC memDC = nullptr;
+    HGDIOBJ stockBmp = nullptr;
+    HBITMAP dib = nullptr;
+    uint32_t* bits = nullptr;
+    int dibW = 0, dibH = 0;
+    int texW = 0, texH = 0;
+    ComPtr<ID3D11Texture2D> tex;
+
+    ~GdiTarget() {
+        if (memDC) {
+            if (stockBmp) SelectObject(memDC, stockBmp);
+            if (dib) DeleteObject(dib);
+            DeleteDC(memDC);
+        }
+    }
+
+    bool ensure(const GdiGeom& g) {
+        if (!memDC) {
+            memDC = CreateCompatibleDC(nullptr);
+            if (!memDC) return false;
+        }
+        if (!dib || g.dibW != dibW || g.dibH != dibH) {
+            if (dib) {
+                SelectObject(memDC, stockBmp);
+                DeleteObject(dib);
+                dib = nullptr;
+            }
+            BITMAPINFO bmi{};
+            bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+            bmi.bmiHeader.biWidth = g.dibW;
+            bmi.bmiHeader.biHeight = -g.dibH;  // top-down
+            bmi.bmiHeader.biPlanes = 1;
+            bmi.bmiHeader.biBitCount = 32;
+            bmi.bmiHeader.biCompression = BI_RGB;
+            void* p = nullptr;
+            dib = CreateDIBSection(memDC, &bmi, DIB_RGB_COLORS, &p, nullptr, 0);
+            if (!dib || !p) {
+                dib = nullptr;
+                return false;
+            }
+            bits = static_cast<uint32_t*>(p);
+            dibW = g.dibW;
+            dibH = g.dibH;
+            HGDIOBJ prev = SelectObject(memDC, dib);
+            if (!stockBmp) stockBmp = prev;
+        }
+        if (!tex || g.w != texW || g.h != texH) {
+            D3D11_TEXTURE2D_DESC td{};
+            td.Width = g.w;
+            td.Height = g.h;
+            td.MipLevels = 1;
+            td.ArraySize = 1;
+            td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+            td.SampleDesc.Count = 1;
+            td.Usage = D3D11_USAGE_DEFAULT;
+            td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+            ComPtr<ID3D11Texture2D> t;
+            if (FAILED(g_dev->CreateTexture2D(&td, nullptr, &t))) return false;
+            tex = t;
+            texW = g.w;
+            texH = g.h;
+        }
+        return true;
+    }
+};
+
+// Draws the cursor into the DIB at its position over the window (the WGC path draws it the same way).
+static void drawGdiCursor(HDC dc, int winX, int winY) {
+    CURSORINFO ci{};
+    ci.cbSize = sizeof ci;
+    if (!GetCursorInfo(&ci) || !(ci.flags & CURSOR_SHOWING) || !ci.hCursor) return;
+    ICONINFO ii{};
+    if (!GetIconInfo(ci.hCursor, &ii)) return;
+    int x = ci.ptScreenPos.x - winX - (int)ii.xHotspot;
+    int y = ci.ptScreenPos.y - winY - (int)ii.yHotspot;
+    DrawIconEx(dc, x, y, ci.hCursor, 0, 0, 0, nullptr, DI_NORMAL);
+    if (ii.hbmMask) DeleteObject(ii.hbmMask);
+    if (ii.hbmColor) DeleteObject(ii.hbmColor);
+}
+
+// One frame of the window into t's DIB, cursor drawn when asked. False when nothing was read.
+static bool gdiCaptureInto(GdiMode mode, HWND hwnd, GdiTarget& t, const GdiGeom& g, bool cursor) {
+    bool ok = false;
+    if (mode == GdiMode::PrintWindow) {
+        ok = PrintWindow(hwnd, t.memDC, PW_RENDERFULLCONTENT) != FALSE;
+    } else {
+        HDC wdc = GetWindowDC(hwnd);
+        if (wdc) {
+            ok = BitBlt(t.memDC, 0, 0, g.dibW, g.dibH, wdc, 0, 0, SRCCOPY) != FALSE;
+            ReleaseDC(hwnd, wdc);
+        }
+    }
+    if (ok && cursor) drawGdiCursor(t.memDC, g.winX, g.winY);
+    return ok;
+}
+
+// True when any pixel of the crop region has colour (alpha ignored). Used at start to tell a
+// readable window from one that reads back black.
+static bool gdiHasColour(const GdiTarget& t, const GdiGeom& g) {
+    for (int y = 0; y < g.h; y++) {
+        const uint32_t* row = t.bits + (size_t)(g.offY + y) * g.dibW + g.offX;
+        for (int x = 0; x < g.w; x++) {
+            if (row[x] & 0x00FFFFFFu) return true;
+        }
+    }
+    return false;
+}
+
+// Picks the first mode that reads the window with colour: PrintWindow, then BitBlt. Each gets up to
+// 2 s (a window can be black for a moment while it starts). None: the caller hands the share to WGC.
+static GdiMode probeGdi(HWND hwnd, GdiTarget& t) {
+    const GdiMode modes[2] = {GdiMode::PrintWindow, GdiMode::BitBlt};
+    for (GdiMode mode : modes) {
+        for (int attempt = 0; attempt < 20; attempt++) {
+            GdiGeom g;
+            if (IsWindow(hwnd) && gdiGeometry(hwnd, g) && t.ensure(g) &&
+                gdiCaptureInto(mode, hwnd, t, g, false) && gdiHasColour(t, g)) {
+                return mode;
+            }
+            Sleep(100);
+        }
+    }
+    return GdiMode::None;
+}
+
+static void sleepUntilUs(HANDLE timer, int64_t deadlineUs) {
+    int64_t d = deadlineUs - nowUs();
+    if (d < 0) d = 0;
+    LARGE_INTEGER due;
+    due.QuadPart = -(d * 10);  // relative, 100 ns units
+    SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE);
+    WaitForSingleObject(timer, INFINITE);
+}
+
+// Hands the share to WGC (pacer thread starts it) and tells the page why.
+static void gdiGiveUp(const std::string& reason) {
+    logf_("share: GDI capture gave up (%s), starting window capture", reason.c_str());
+    sendInfo("{\"event\":\"capture\",\"mode\":\"wgc\",\"fallback\":" + jsonStr(reason) + "}");
+    g_wgcWanted = true;
+    SetEvent(g_sh.wake);
+}
+
+// The GDI capture loop: one frame per 1/fps (the pacer encodes whatever is newest, as for WGC).
+static void gdiLoop() {
+    HWND hwnd = g_opt.hwnd;
+    GdiTarget t;
+    GdiMode mode = probeGdi(hwnd, t);
+    {
+        std::lock_guard<std::mutex> lk(g_sh.m);
+        if (g_sh.stop) return;
+    }
+    if (mode == GdiMode::None) {
+        gdiGiveUp("gdi could not read the window");
+        return;
+    }
+    sendInfo(std::string("{\"event\":\"capture\",\"mode\":\"") +
+             (mode == GdiMode::PrintWindow ? "gdi-printwindow" : "gdi-bitblt") + "\"}");
+    HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+    if (!timer) timer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
+    if (!timer) {
+        gdiGiveUp("no waitable timer");
+        return;
+    }
+
+    int64_t next = nowUs();
+    uint32_t failures = 0;
+    for (;;) {
+        uint32_t fps = 60;
+        bool stop = false;
+        {
+            std::lock_guard<std::mutex> lk(g_sh.m);
+            stop = g_sh.stop;
+            fps = g_sh.fps ? g_sh.fps : 60;
+        }
+        if (stop) break;
+        const int64_t interval = 1000000 / fps;
+
+        GdiGeom g;
+        bool ok = IsWindow(hwnd) && gdiGeometry(hwnd, g) && t.ensure(g);
+        if (ok) {
+            ok = gdiCaptureInto(mode, hwnd, t, g, g_opt.cursor);
+            // PrintWindow can fail on one frame (a window mid-resize): read that frame by BitBlt.
+            if (!ok && mode == GdiMode::PrintWindow) ok = gdiCaptureInto(GdiMode::BitBlt, hwnd, t, g, g_opt.cursor);
+        }
+        if (ok) {
+            failures = 0;
+            const uint32_t* px = t.bits + (size_t)g.offY * g.dibW + g.offX;
+            g_ctx->UpdateSubresource(t.tex.Get(), 0, nullptr, px, (UINT)g.dibW * 4, 0);
+            publishFrame(t.tex.Get());
+        } else if (++failures >= (uint32_t)(fps * 2)) {
+            // Two seconds of unreadable frames: WGC takes over (its border is the price).
+            CloseHandle(timer);
+            gdiGiveUp("gdi frames failed");
+            return;
+        }
+
+        next += interval;
+        int64_t now = nowUs();
+        if (next < now) next = now;  // behind: capture now, do not burst to catch up
+        sleepUntilUs(timer, next);
+    }
+    CloseHandle(timer);
+}
+
+// Starts the GDI loop once. OBS game capture gives up into this too (its own fallback order).
+static void startGdiThread() {
+    if (g_gdiStarted.exchange(true)) return;
+    std::thread(gdiLoop).detach();
+}
+
 int wmain(int argc, wchar_t** argv) {
     _setmode(_fileno(stdout), _O_BINARY);
     LARGE_INTEGER f;
@@ -1634,6 +1904,11 @@ int wmain(int argc, wchar_t** argv) {
         return 2;
     }
     raisePriority();
+    if (g_opt.gdiCapture) {
+        // GDI reads window rects in physical pixels, like WGC's item size. Without this a DPI-unaware
+        // process gets scaled rects and a crop that is wrong on scaled displays.
+        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
     logf_("share: trace args ok");
 
     winrt::init_apartment(winrt::apartment_type::multi_threaded);
@@ -1678,7 +1953,9 @@ int wmain(int argc, wchar_t** argv) {
                     logf_("share: OBS game capture stopped");
                 } else {
                     logf_("share: OBS game capture ended (%s), starting window capture", reason.c_str());
-                    g_wgcWanted = true;
+                    // Fallback order: OBS hook, then GDI (when asked for), then WGC.
+                    if (g_opt.gdiCapture) startGdiThread();
+                    else g_wgcWanted = true;
                 }
             };
             hc.log = [](const std::string& line) { logf_("%s", line.c_str()); };
@@ -1686,7 +1963,14 @@ int wmain(int argc, wchar_t** argv) {
             hookStarted = obshook::start(hc, herr);
             if (!hookStarted) logf_("share: OBS game capture not used: %s", herr.c_str());
         }
-        if (!hookStarted) {
+        if (!hookStarted && g_opt.gdiCapture) {
+            // The window must be a window; GDI runs on its own thread and gives up to WGC itself.
+            if (!IsWindow(g_opt.hwnd)) {
+                sendError("window handle is not a valid window");
+                ExitProcess(1);
+            }
+            startGdiThread();
+        } else if (!hookStarted) {
             std::string werr;
             if (!startWgc(werr)) {
                 sendError(werr);

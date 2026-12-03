@@ -34,6 +34,7 @@ const libs = [
     "ole32",
     "oleaut32",
     "user32",
+    "gdi32",
     "dwmapi",
 ];
 mkdirSync(outDir, { recursive: true });

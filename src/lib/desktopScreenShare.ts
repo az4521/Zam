@@ -204,6 +204,8 @@ export interface NativeShareSetup {
     /** Window shares also use the OBS game-capture hook files, when installed
      *  (electron/obsHook.cjs). */
     obsGameCapture?: boolean;
+    /** Window shares use GDI capture (no capture border), Windows 10 only. */
+    borderlessWindowCapture?: boolean;
 }
 
 /** What the helper reported when it started (its info JSON, see
@@ -283,6 +285,16 @@ export function nativeShareAvailable(): boolean {
             ? (window.desktop?.pluginNative?.platform ?? "")
             : "";
     return !!bridge()?.configureNative && platform.startsWith("win32");
+}
+
+/** Whether the borderless window option applies on this machine: Windows 10
+ *  with the capture helper present. False everywhere else, and on any error. */
+export async function borderlessWindowSupported(): Promise<boolean> {
+    try {
+        return (await bridge()?.borderlessSupported?.()) === true;
+    } catch {
+        return false;
+    }
 }
 
 /** Set up the native capture helper for the next share. Any port from an

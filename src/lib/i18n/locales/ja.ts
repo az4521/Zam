@@ -2408,6 +2408,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "screenShareQualityChips.obsCaptureLicense": "ライセンス",
     "screenShareQualityChips.obsCaptureSourceCode": "ソースコード",
     "screenShareQualityChips.obsCaptureSourceArchive": "ソースアーカイブ",
+    "screenShareQualityChips.borderlessCapture": "枠なしウィンドウキャプチャ",
+    "screenShareQualityChips.borderlessCaptureHint":
+        "Windows 10 で共有ウィンドウの周りに表示される黄色い枠を隠します。CPU の使用量が増え、わずかに遅延します。",
     "screenShareQualityChips.obsCaptureHelp":
         "OBS Studio のゲームキャプチャファイルを使用します。アンチチートは OBS のゲームキャプチャと同様に扱うはずですが、Zam はブロックやフラグ付けされないことを保証できません。自己責任でご利用ください。",
     "screenShareQualityChips.obsCaptureFailed":

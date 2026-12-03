@@ -8,12 +8,16 @@
         setShareSystemAudio,
         setNativeScreenShare,
         setObsGameCapture,
+        setBorderlessWindowCapture,
         setScreenShareBitrate,
         setUploadSpeedOverride,
         uploadOverride,
     } from "$lib/stores/settings.svelte";
     import { onMount } from "svelte";
-    import { nativeShareAvailable } from "$lib/desktopScreenShare";
+    import {
+        nativeShareAvailable,
+        borderlessWindowSupported,
+    } from "$lib/desktopScreenShare";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import {
         OBS_LICENSE_URL,
@@ -59,6 +63,11 @@
     // desktop bridge says it is supported (Windows x64).
     let obsSupported = $state(false);
     let obsBusy = $state(false);
+    // Windows 10 only (the main process decides): GDI window capture without the border.
+    let borderlessOffered = $state(false);
+    onMount(() => {
+        borderlessWindowSupported().then((v) => (borderlessOffered = v));
+    });
     onMount(() => {
         window.desktop?.obsHook
             ?.status()
@@ -449,6 +458,23 @@
                 >
             </p>
             <p class="mt-1">{t("screenShareQualityChips.obsCaptureHelp")}</p>
+        </div>
+    {/if}
+    {#if nativeOffered && borderlessOffered}
+        <div class="flex items-center justify-between gap-3">
+            <div>
+                <div class="text-sm text-zam-textPrimary">
+                    {t("screenShareQualityChips.borderlessCapture")}
+                </div>
+                <div class="text-xs text-zam-textMuted mt-0.5">
+                    {t("screenShareQualityChips.borderlessCaptureHint")}
+                </div>
+            </div>
+            <ToggleSwitch
+                checked={settingsState.borderlessWindowCapture}
+                onChange={(v) => setBorderlessWindowCapture(v)}
+                label={t("screenShareQualityChips.borderlessCapture")}
+            />
         </div>
     {/if}
 </div>

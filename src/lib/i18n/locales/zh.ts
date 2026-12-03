@@ -2545,6 +2545,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "screenShareQualityChips.obsCaptureLicense": "许可证",
     "screenShareQualityChips.obsCaptureSourceCode": "源代码",
     "screenShareQualityChips.obsCaptureSourceArchive": "源代码压缩包",
+    "screenShareQualityChips.borderlessCapture": "无边框窗口捕获",
+    "screenShareQualityChips.borderlessCaptureHint":
+        "隐藏 Windows 10 上共享窗口周围的黄色边框。会占用更多 CPU，并带来轻微延迟。",
     "screenShareQualityChips.obsCaptureHelp":
         "使用 OBS Studio 的游戏捕获文件。反作弊应将其视为 OBS 游戏捕获，但 Zam 无法保证不会被阻止或标记。使用风险自负。",
     "screenShareQualityChips.obsCaptureFailed":

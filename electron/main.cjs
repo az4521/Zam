@@ -2208,6 +2208,9 @@ const nativeShare = createNativeShare(app, {
 ipcMain.handle("obs-hook:status", () => obsHook.status());
 ipcMain.handle("obs-hook:install", () => obsHook.install());
 ipcMain.handle("obs-hook:remove", () => obsHook.remove());
+ipcMain.handle("native-share:borderless-supported", () =>
+    nativeShare.borderlessSupported(),
+);
 app.on("will-quit", () => nativeShare.stop());
 ipcMain.on("native-share:configure", (e, cfg) => {
     if (!mainWindow || e.sender !== mainWindow.webContents) return;

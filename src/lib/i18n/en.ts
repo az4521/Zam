@@ -2680,6 +2680,9 @@ export const en = {
     "screenShareQualityChips.obsCaptureLicense": "License",
     "screenShareQualityChips.obsCaptureSourceCode": "Source code",
     "screenShareQualityChips.obsCaptureSourceArchive": "Source archive",
+    "screenShareQualityChips.borderlessCapture": "Borderless window capture",
+    "screenShareQualityChips.borderlessCaptureHint":
+        "Hides the yellow border around shared windows on Windows 10. Uses more CPU and adds a little delay.",
     "screenShareQualityChips.obsCaptureHelp":
         "Uses OBS Studio's game capture files. Anti-cheat should treat this like OBS game capture, but Zam can't guarantee it won't be blocked or flagged. Use at your own risk.",
     "screenShareQualityChips.obsCaptureFailed":

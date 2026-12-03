@@ -4442,6 +4442,7 @@ function configureShareNative(call: ActiveVoiceCall): void {
         maxWidth: res.width,
         maxHeight: res.height,
         obsGameCapture: settingsState.obsGameCapture,
+        borderlessWindowCapture: settingsState.borderlessWindowCapture,
     });
 }
 

@@ -2551,6 +2551,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "screenShareQualityChips.obsCaptureLicense": "Licence",
     "screenShareQualityChips.obsCaptureSourceCode": "Code source",
     "screenShareQualityChips.obsCaptureSourceArchive": "Archive du code source",
+    "screenShareQualityChips.borderlessCapture":
+        "Capture de fenêtre sans bordure",
+    "screenShareQualityChips.borderlessCaptureHint":
+        "Masque la bordure jaune autour des fenêtres partagées sous Windows 10. Utilise plus de processeur et ajoute un léger délai.",
     "screenShareQualityChips.obsCaptureHelp":
         "Utilise les fichiers de capture de jeu d'OBS Studio. L'anti-triche devrait le traiter comme la capture de jeu d'OBS, mais Zam ne peut pas garantir qu'il ne sera pas bloqué ou signalé. Utilisation à vos risques et périls.",
     "screenShareQualityChips.obsCaptureFailed":

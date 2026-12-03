@@ -671,6 +671,11 @@ export const settingsState = $state({
      *  files (electron/obsHook.cjs), downloaded when this is turned on. Off by
      *  default. */
     obsGameCapture: readAccountBool("obsGameCapture", false),
+    /** Device-global (Windows 10 desktop): window shares capture with GDI, which
+     *  draws no capture border, instead of Windows Graphics Capture. Uses more
+     *  CPU and adds a little delay. Off by default. Deliberately device-global
+     *  (readBool/writeBool): it follows this PC's OS, not the account. */
+    borderlessWindowCapture: readBool("borderlessWindowCapture", false),
     /** Screen-share capture target, applied when a share starts (a mid-share
      *  change would re-prompt the OS picker). Stored as strings for the
      *  <select>s; fps is parsed to a number at the call site. */
@@ -1461,6 +1466,11 @@ export async function removeCustomFont(): Promise<void> {
 export function setHoldToOpenMessageMenu(value: boolean): void {
     settingsState.holdToOpenMessageMenu = value;
     writeBool("holdToOpenMessageMenu", value);
+}
+
+export function setBorderlessWindowCapture(value: boolean): void {
+    settingsState.borderlessWindowCapture = value;
+    writeBool("borderlessWindowCapture", value);
 }
 
 export function setSpellCheckEnabled(value: boolean): void {

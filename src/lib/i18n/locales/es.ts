@@ -2605,6 +2605,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "screenShareQualityChips.obsCaptureSourceCode": "Código fuente",
     "screenShareQualityChips.obsCaptureSourceArchive":
         "Archivo de código fuente",
+    "screenShareQualityChips.borderlessCapture": "Captura de ventana sin borde",
+    "screenShareQualityChips.borderlessCaptureHint":
+        "Oculta el borde amarillo alrededor de las ventanas compartidas en Windows 10. Usa más CPU y añade un pequeño retraso.",
     "screenShareQualityChips.obsCaptureHelp":
         "Usa los archivos de captura de juegos de OBS Studio. El anticheat debería tratarlo como la captura de juegos de OBS, pero Zam no puede garantizar que no lo bloqueen ni lo marquen. Úsalo bajo tu propio riesgo.",
     "screenShareQualityChips.obsCaptureFailed":

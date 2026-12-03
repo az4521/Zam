@@ -191,6 +191,9 @@ contextBridge.exposeInMainWorld("desktop", {
         // before a share; main validates and applies them at the next grant.
         configureNative: (cfg) =>
             ipcRenderer.send("native-share:configure", cfg),
+        // Whether the borderless window option is offered (Windows 10, helper present).
+        borderlessSupported: () =>
+            ipcRenderer.invoke("native-share:borderless-supported"),
     },
     // OBS game-capture hook files for window shares (obsHook.cjs).
     obsHook: {

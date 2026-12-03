@@ -171,6 +171,7 @@ test("sanitizeConfig clamps and defaults", () => {
         maxHeight: 1080,
         simulcast: false,
         obsGameCapture: false,
+        borderlessWindowCapture: false,
     });
     assert.deepEqual(
         sanitizeConfig({
@@ -189,12 +190,46 @@ test("sanitizeConfig clamps and defaults", () => {
             maxHeight: 7680,
             simulcast: false,
             obsGameCapture: false,
+            borderlessWindowCapture: false,
         },
     );
     assert.equal(sanitizeConfig({ enabled: true }).enabled, true);
     assert.equal(sanitizeConfig({ simulcast: true }).simulcast, true);
     assert.equal(sanitizeConfig({ fps: "abc" }).fps, 30);
     assert.equal(sanitizeConfig({ fps: 0 }).fps, 1);
+});
+
+test("borderless window capture asks the helper for GDI on Windows 10 only", () => {
+    const win = "window:131234:0";
+    const on = sanitizeConfig({ enabled: true, borderlessWindowCapture: true });
+    assert.equal(on.borderlessWindowCapture, true);
+    assert.equal(
+        sanitizeConfig({ enabled: true }).borderlessWindowCapture,
+        false,
+    );
+    assert.deepEqual(helperArgs(win, on, null, true).slice(0, 2), [
+        "--gdi-capture",
+        "1",
+    ]);
+    // Windows 11 keeps no border anyway: the flag is not passed there.
+    assert.equal(
+        helperArgs(win, on, null, false).includes("--gdi-capture"),
+        false,
+    );
+    // Off: unchanged args.
+    const off = sanitizeConfig({ enabled: true });
+    assert.equal(
+        helperArgs(win, off, null, true).includes("--gdi-capture"),
+        false,
+    );
+    // The OBS hook folder still comes first, then GDI (the helper's fallback order).
+    const obs = helperArgs(win, on, "C:\\hook", true);
+    assert.deepEqual(obs.slice(0, 4), [
+        "--obs-hook-dir",
+        "C:\\hook",
+        "--gdi-capture",
+        "1",
+    ]);
 });
 
 test("clampInt returns the fallback for missing values", () => {

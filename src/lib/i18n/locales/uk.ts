@@ -2762,6 +2762,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "screenShareQualityChips.obsCaptureLicense": "Ліцензія",
     "screenShareQualityChips.obsCaptureSourceCode": "Вихідний код",
     "screenShareQualityChips.obsCaptureSourceArchive": "Архів вихідного коду",
+    "screenShareQualityChips.borderlessCapture": "Захоплення вікна без рамки",
+    "screenShareQualityChips.borderlessCaptureHint":
+        "Приховує жовту рамку навколо спільних вікон у Windows 10. Використовує більше ресурсів процесора та додає невелику затримку.",
     "screenShareQualityChips.obsCaptureHelp":
         "Використовує файли захоплення ігор OBS Studio. Античіт має сприймати це як захоплення ігор OBS, але Zam не може гарантувати, що це не буде заблоковано чи позначено. Використовуйте на свій ризик.",
     "screenShareQualityChips.obsCaptureFailed":

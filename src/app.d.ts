@@ -406,7 +406,12 @@ declare global {
                     simulcast?: boolean;
                     /** The OBS game-capture setting (electron/obsHook.cjs). */
                     obsGameCapture?: boolean;
+                    /** Windows 10 borderless window capture (--gdi-capture). */
+                    borderlessWindowCapture?: boolean;
                 }) => void;
+                /** Whether the borderless window option applies here (Windows 10,
+                 *  helper present). */
+                borderlessSupported?: () => Promise<boolean>;
             };
             /** OBS Studio game-capture hook files for window shares
              *  (electron/obsHook.cjs). Windows x64 only. */

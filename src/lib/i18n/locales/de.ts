@@ -2578,6 +2578,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "screenShareQualityChips.obsCaptureLicense": "Lizenz",
     "screenShareQualityChips.obsCaptureSourceCode": "Quellcode",
     "screenShareQualityChips.obsCaptureSourceArchive": "Quellcode-Archiv",
+    "screenShareQualityChips.borderlessCapture": "Randlose Fensteraufnahme",
+    "screenShareQualityChips.borderlessCaptureHint":
+        "Blendet den gelben Rahmen um geteilte Fenster unter Windows 10 aus. Benötigt mehr Prozessorleistung und verursacht eine kleine Verzögerung.",
     "screenShareQualityChips.obsCaptureHelp":
         "Verwendet die Spielaufnahmedateien von OBS Studio. Anti-Cheat sollte dies wie die Spielaufnahme von OBS behandeln, Zam kann aber nicht garantieren, dass sie nicht blockiert oder markiert wird. Nutzung auf eigene Gefahr.",
     "screenShareQualityChips.obsCaptureFailed":

@@ -11,6 +11,7 @@
 // then `u8 type` and a body of `length - 1` bytes. Type 1 is an access unit,
 // type 2 is JSON info. stdin takes JSON lines (key, bitrate, fps, stop).
 
+const os = require("os");
 const path = require("path");
 const fs = require("fs");
 const { spawn } = require("child_process");
@@ -53,17 +54,29 @@ function sanitizeConfig(raw) {
         maxHeight: clampInt(o.maxHeight, 160, 7680, DEFAULTS.maxHeight),
         simulcast: o.simulcast === true,
         obsGameCapture: o.obsGameCapture === true,
+        borderlessWindowCapture: o.borderlessWindowCapture === true,
     };
+}
+
+// Windows 10 (build below 22000): the only Windows where the capture border
+// stays, so the borderless GDI path is offered there only.
+function isWindows10() {
+    if (process.platform !== "win32") return false;
+    const build = Number(String(os.release()).split(".")[2]);
+    return Number.isFinite(build) && build > 0 && build < 22000;
 }
 
 // Command-line arguments for a window source, or null if the source is not a
 // window this helper can capture. `obsDir` is the verified OBS hook folder
 // (obsHook.cjs), passed when the setting is on; the helper decides from there.
-function helperArgs(sourceId, cfg, obsDir = null) {
+// The borderless setting (Windows 10 only) asks the helper for GDI capture,
+// which falls back to WGC itself when GDI cannot read the window.
+function helperArgs(sourceId, cfg, obsDir = null, win10 = isWindows10()) {
     const hwnd = windowSourceHwnd(sourceId);
     if (!hwnd) return null;
     return [
         ...(obsDir ? ["--obs-hook-dir", obsDir] : []),
+        ...(cfg.borderlessWindowCapture && win10 ? ["--gdi-capture", "1"] : []),
         "--window",
         hwnd,
         "--fps",
@@ -307,6 +320,12 @@ function createNativeShare(app, options = {}) {
                 console.error(`native share: ${info.message}`);
                 teardown(s, null, "kill");
             } else if (info.event === "ended") teardown(s, null, "kill");
+            else if (info.event === "capture") {
+                // Before the first frame: which capture path the helper uses.
+                console.info(
+                    `native share: capture ${info.mode}${info.fallback ? ` (fallback: ${info.fallback})` : ""}`,
+                );
+            }
             return;
         }
         if (s.dead) return;
@@ -399,6 +418,16 @@ function createNativeShare(app, options = {}) {
             cfg = sanitizeConfig(raw);
         },
 
+        // Whether the page should offer the borderless window option: Windows
+        // 10 with the helper present. Never throws.
+        borderlessSupported() {
+            try {
+                return isWindows10() && fs.existsSync(helperPath(app));
+            } catch {
+                return false;
+            }
+        },
+
         // Starts the helper for a granted source. Resolves true once the page
         // has its port; false (and nothing sent) when native share does not
         // apply or fails. Never rejects.
@@ -446,4 +475,5 @@ module.exports = {
     helperArgs,
     sanitizeConfig,
     clampInt,
+    isWindows10,
 };
