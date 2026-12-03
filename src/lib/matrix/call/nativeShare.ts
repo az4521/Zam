@@ -183,6 +183,18 @@ export function createNativeShareSource(
     };
 }
 
+/** Fallback when the processor gets no localTrack: keep the capture at its
+ *  smallest, slowest setting (its frames are never sent). */
+async function quietCapture(track: MediaStreamTrack): Promise<void> {
+    await track
+        .applyConstraints({
+            width: { ideal: NATIVE_PLACEHOLDER_SIZE },
+            height: { ideal: NATIVE_PLACEHOLDER_SIZE },
+            frameRate: { ideal: 1 },
+        })
+        .catch(() => {});
+}
+
 /** Build the processor for a helper port (the one the page received from
  *  main), for the Windows share's capture track. Null where the browser can't
  *  hand frames to script. */
@@ -195,34 +207,33 @@ export function createNativeShareProcessor(
     const processor: NativeShareProcessor = {
         name: NATIVE_SHARE_PROCESSOR,
         previewTrack: null,
-        async init({ track }) {
-            // The Chromium capture only keeps the share alive. Its frames are
-            // never sent, so it runs at its smallest, slowest setting.
-            await track
-                .applyConstraints({
-                    width: { ideal: NATIVE_PLACEHOLDER_SIZE },
-                    height: { ideal: NATIVE_PLACEHOLDER_SIZE },
-                    frameRate: { ideal: 1 },
-                })
-                .catch(() => {});
+        async init({ track, localTrack }) {
             source = createNativeShareSource(helper, opts);
             if (!source)
                 throw new Error("native share needs a track generator");
             processor.previewTrack = source.previewTrack;
             processor.processedTrack = source.track;
+            // Chromium's window capture is only there to keep the share
+            // alive; its frames are never sent. A running window capture
+            // draws the yellow capture border, so it is stopped once LiveKit
+            // has swapped the sender onto the helper's track (the event is
+            // emitted after that swap; a failed setProcessor never emits it,
+            // so the browser's capture stays in place as the fallback).
+            // stop() fires no "ended" event, so LiveKit does not unpublish.
+            if (localTrack)
+                (
+                    localTrack as unknown as {
+                        once(event: string, fn: () => void): unknown;
+                    }
+                ).once("trackProcessorUpdate", () => track.stop());
+            else await quietCapture(track);
         },
         async restart({ track }) {
             // The helper port was transferred on the first init and cannot
             // be sent again, and destroying the source ends the share: keep
-            // it and only quiet the new capture track.
+            // it and stop the new capture track, which has no use here.
             if (!source) throw new Error("native share already ended");
-            await track
-                .applyConstraints({
-                    width: { ideal: NATIVE_PLACEHOLDER_SIZE },
-                    height: { ideal: NATIVE_PLACEHOLDER_SIZE },
-                    frameRate: { ideal: 1 },
-                })
-                .catch(() => {});
+            track.stop();
         },
         takeSubstitutionPort() {
             return source?.takeSubstitutionPort() ?? null;

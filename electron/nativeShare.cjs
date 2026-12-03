@@ -229,7 +229,9 @@ function createNativeShare(app, options = {}) {
             });
         } catch (err) {
             console.error("native share: port send failed:", err);
-            teardown(s, null, "kill");
+            // Say so: the page ends the share (its capture is stopped, so a
+            // silent end would leave the share frozen).
+            teardown(s, "error", "kill");
         }
     }
 
@@ -380,7 +382,9 @@ function createNativeShare(app, options = {}) {
             });
             proc.on("error", (err) => {
                 console.error("native share: helper failed:", err.message);
-                teardown(s, null, "kill");
+                // Before the start there is no page share to end (nothing was
+                // handed over); after it, the page must hear about the end.
+                teardown(s, s.started ? "error" : null, "kill");
             });
             proc.on("exit", (code) => {
                 if (s.dead) return;

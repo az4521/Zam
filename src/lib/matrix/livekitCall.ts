@@ -4125,6 +4125,11 @@ let nativeDisabled = false;
 /** Each SFU room's E2EE worker (the encoder of an encrypted room). */
 const roomWorkers = new WeakMap<LivekitRoom, Worker>();
 const NATIVE_PORT_WAIT_MS = 1500;
+/** With the OBS game-capture hook on, the helper's "started" waits for the
+ *  hook's first frame (electron/nativeShare.cjs gives the helper 3 s), so the
+ *  page waits that long too; otherwise the share falls back to Chromium's
+ *  bordered window capture. */
+const NATIVE_OBS_PORT_WAIT_MS = 4000;
 /** How often the helper's bitrate follows WebRTC's uplink estimate. Fast
  *  enough to keep up with the estimate's own swings on a jittery link (2 s
  *  left the helper sending far over it, and the share stuttering). */
@@ -4172,7 +4177,11 @@ async function startNativeShare(
     call: ActiveVoiceCall,
     track: LivekitClient.LocalTrack,
 ): Promise<boolean> {
-    const picked = await takeNativeSharePort(NATIVE_PORT_WAIT_MS);
+    const picked = await takeNativeSharePort(
+        settingsState.obsGameCapture
+            ? NATIVE_OBS_PORT_WAIT_MS
+            : NATIVE_PORT_WAIT_MS,
+    );
     if (!picked) {
         console.warn(
             "[native share] no helper port; using the browser's capture",
