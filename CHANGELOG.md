@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.34
+
+🐛 **Fixed**
+
+- **Incoming voice normalization and speaking-mode vocal cut stay responsive in the background.** When either option is enabled, Zam keeps its call timers unthrottled while hidden behind a game so remote voice levels and vocal-cut ducking still adjust smoothly.
+
 ## v1.67.33
 
 🐛 **Fixed**
