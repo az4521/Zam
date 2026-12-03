@@ -2126,6 +2126,7 @@ function letPolicyRefusalsPassSendGate(): void {
         txnId: string,
     ): void {
         const wasSending = event.status === EventStatus.SENDING;
+        discardRowlessFailedEchoes(this);
         gated.call(this, event, txnId);
         // A new echo only turns NOT_SENT here when the gate held it back
         // behind an earlier failure: say so, with a way out.
@@ -2143,6 +2144,41 @@ function letPolicyRefusalsPassSendGate(): void {
 }
 
 /**
+ * Cancel failed echoes the UI draws no row for (a reaction, an edit, a
+ * deletion, a plugin event): the user has no Retry or Delete to press, yet
+ * each one holds the room's send gate, including ones restored as NOT_SENT
+ * after a reload. Their failure was reported when it happened. Thread replies
+ * are kept: the thread panel draws their failed row.
+ */
+function discardRowlessFailedEchoes(room: Room): void {
+    const client = matrixClient;
+    if (!client) return;
+    let pending: MatrixEvent[];
+    try {
+        pending = room.getPendingEvents();
+    } catch {
+        return; // Not detached: no gate.
+    }
+    for (const ev of pending) {
+        if (
+            ev.status !== EventStatus.NOT_SENT ||
+            isRenderableTimelineEvent(ev) ||
+            !belongsToMainTimeline({
+                relatesTo: ev.getOriginalContent()?.["m.relates_to"],
+                eventId: ev.getId() ?? "",
+            })
+        )
+            continue;
+        forgetHiddenSend(ev);
+        try {
+            client.cancelPendingEvent(ev);
+        } catch (err) {
+            console.warn("Could not discard a failed echo:", err);
+        }
+    }
+}
+
+/**
  * Resend every failed echo in the room, oldest first, so a room held by the
  * send gate drains in order. Stops at the first one that fails again (it
  * becomes the blocker, and its row and the toast say so).
@@ -2153,6 +2189,7 @@ export async function retryFailedSends(roomId: string): Promise<void> {
     if (!client || !room) return;
     let pending: MatrixEvent[];
     try {
+        discardRowlessFailedEchoes(room);
         pending = room.getPendingEvents();
     } catch {
         return;
