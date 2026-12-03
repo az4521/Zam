@@ -3585,6 +3585,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceCallPanel.undeafen": "Включить звук",
     "voiceCallPanel.deafen": "Отключить звук",
     "voiceCallPanel.disconnect": "Отключиться",
+    "voiceCallPanel.moreControls": "Ещё элементы управления звонком",
 
     // src/lib/components/messages/VoiceMessagePlayer.svelte
     "voiceMessagePlayer.seek": "Перемотка",

@@ -16,6 +16,8 @@
         Settings2,
         Volume2,
         VolumeX,
+        AudioLines,
+        Ellipsis,
     } from "lucide-svelte";
     import {
         voiceCallState,
@@ -38,6 +40,7 @@
     import { connStateLabel } from "$lib/utils/voiceCall";
     import { screenShareSupportedHere } from "$lib/utils/videoTiles";
     import { formatCallDuration } from "$lib/utils/callDuration";
+    import { fitControlRow } from "$lib/utils/voiceControlFit";
     import { showCallView, interfaceState } from "$lib/stores/interface.svelte";
     import {
         getRoom,
@@ -48,6 +51,8 @@
     import { navigateToRoom, roomsState } from "$lib/stores/rooms.svelte";
     import ScreenShareQualityPopover from "./ScreenShareQualityPopover.svelte";
     import SoundboardButton from "./SoundboardButton.svelte";
+    import SoundboardPopover from "./SoundboardPopover.svelte";
+    import VoiceCallOverflowMenu from "./VoiceCallOverflowMenu.svelte";
     import CallEncryptionBadge from "./CallEncryptionBadge.svelte";
     import { lazyOnce } from "$lib/utils/lazyOnce";
     // The stats panel loads the first time it opens (see the {#if} below).
@@ -113,6 +118,211 @@
     });
 
     let statsOpen = $state(false);
+
+    // ---- Control row -----------------------------------------------------
+    // Buttons are 20px icons: 32px at p-1.5, 28px at p-1 once the row has to
+    // shrink its padding. gap-1 is 4px. The fit itself is in voiceControlFit.ts.
+    const CONTROL_WIDTH = 32;
+    const CONTROL_WIDTH_COMPACT = 28;
+    const CONTROL_GAP = 4;
+    // Most important first. Hang-up, mic and deafen are pinned: they never go
+    // into the More menu, and the row shrinks its padding instead.
+    const CONTROL_PRIORITY = [
+        "hangup",
+        "mic",
+        "deafen",
+        "camera",
+        "screenShare",
+        "fileShare",
+        "soundboard",
+        "changeSource",
+    ];
+    const PINNED_CONTROLS = new Set(["mic", "deafen", "hangup"]);
+    const IDLE_CLASS = "text-zam-textMuted hover:text-zam-textPrimary";
+
+    interface ControlDef {
+        id: string;
+        label: string;
+        icon: typeof Mic;
+        /** A toggle shows its on/off state as a check in the More menu. */
+        toggle: boolean;
+        active: boolean;
+        activeClass: string;
+        run: () => void;
+    }
+
+    // Everything on the row except hang-up, in display order. Each entry
+    // drives both the row button and its More-menu row, so they cannot drift.
+    const controlDefs = $derived.by((): ControlDef[] => {
+        const defs: ControlDef[] = [];
+        defs.push({
+            id: "mic",
+            label: voiceCallState.micMuted
+                ? t("voiceCallPanel.unmute")
+                : t("common.mute"),
+            icon: voiceCallState.micMuted ? MicOff : Mic,
+            toggle: true,
+            active: voiceCallState.micMuted,
+            activeClass: "text-zam-danger",
+            run: toggleCallMute,
+        });
+        defs.push({
+            id: "deafen",
+            label: voiceCallState.deafened
+                ? t("voiceCallPanel.undeafen")
+                : t("voiceCallPanel.deafen"),
+            icon: voiceCallState.deafened ? HeadphoneOff : Headphones,
+            toggle: true,
+            active: voiceCallState.deafened,
+            activeClass: "text-zam-danger",
+            run: toggleCallDeafen,
+        });
+        if (!settingsState.cameraDisabled) {
+            defs.push({
+                id: "camera",
+                label: voiceCallState.cameraOn
+                    ? t("common.turnOffCamera")
+                    : t("common.turnOnCamera"),
+                icon: voiceCallState.cameraOn ? Video : VideoOff,
+                toggle: true,
+                active: voiceCallState.cameraOn,
+                activeClass: "text-zam-accent",
+                run: () => void toggleCamera(),
+            });
+        }
+        if (screenShareSupported) {
+            defs.push({
+                id: "screenShare",
+                label: voiceCallState.screenSharing
+                    ? t("common.stopSharing")
+                    : t("common.shareYourScreen"),
+                icon: MonitorUp,
+                toggle: true,
+                active: voiceCallState.screenSharing,
+                activeClass: "text-zam-accent",
+                run: () => void toggleScreenShare(),
+            });
+            if (canChangeShareSource()) {
+                defs.push({
+                    id: "changeSource",
+                    label: t("common.changeShareSource"),
+                    icon: RefreshCw,
+                    toggle: false,
+                    active: false,
+                    activeClass: "",
+                    run: () => void changeScreenShareSource(),
+                });
+            }
+        }
+        if (fileShareSupported) {
+            defs.push({
+                id: "fileShare",
+                label: fileShareState.active
+                    ? t("common.stopSharing")
+                    : t("fileShare.shareAFile"),
+                icon: FileVideo,
+                toggle: true,
+                active: fileShareState.active,
+                activeClass: "text-zam-accent",
+                run: () => toggleFileShare(),
+            });
+        }
+        if (soundboardRoom) {
+            defs.push({
+                id: "soundboard",
+                label: t("soundboard.title"),
+                icon: AudioLines,
+                toggle: false,
+                active: false,
+                activeClass: "",
+                // Only reached from the More menu: the row shows its own
+                // SoundboardButton, which owns its popover.
+                run: openSoundboardFromMenu,
+            });
+        }
+        return defs;
+    });
+
+    // Measured with bind:clientWidth (a ResizeObserver under the hood). Zero
+    // means not laid out yet, so everything is shown until it is measured.
+    let controlRowWidth = $state(0);
+
+    const fitItems = $derived([
+        ...controlDefs.map((d) => ({
+            id: d.id,
+            width: CONTROL_WIDTH,
+            compactWidth: CONTROL_WIDTH_COMPACT,
+            pinned: PINNED_CONTROLS.has(d.id),
+        })),
+        {
+            id: "hangup",
+            width: CONTROL_WIDTH,
+            compactWidth: CONTROL_WIDTH_COMPACT,
+            pinned: true,
+        },
+    ]);
+
+    const fit = $derived(
+        controlRowWidth > 0
+            ? fitControlRow({
+                  containerWidth: controlRowWidth,
+                  gap: CONTROL_GAP,
+                  moreWidth: CONTROL_WIDTH,
+                  moreCompactWidth: CONTROL_WIDTH_COMPACT,
+                  items: fitItems,
+                  priority: CONTROL_PRIORITY,
+              })
+            : null,
+    );
+    const shownControls = $derived(
+        new Set(fit ? fit.visible : fitItems.map((i) => i.id)),
+    );
+    const overflowDefs = $derived(
+        fit ? controlDefs.filter((d) => fit.overflow.includes(d.id)) : [],
+    );
+    const controlPad = $derived(fit?.compact ? "p-1" : "p-1.5");
+
+    let moreOpen = $state(false);
+    let moreAnchor = $state<{ x: number; y: number } | null>(null);
+    // Same reopen guard as SoundboardButton: the pointerdown that dismisses the
+    // menu is followed by the click on the More button itself.
+    let moreClosedAt = 0;
+    function toggleMore(e: MouseEvent): void {
+        if (moreOpen) return closeMore();
+        if (performance.now() - moreClosedAt < 300) return;
+        const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        moreAnchor = { x: r.left, y: r.top };
+        moreOpen = true;
+    }
+    function closeMore(): void {
+        moreOpen = false;
+        moreClosedAt = performance.now();
+    }
+    // The window grew and everything fits again: nothing left to show.
+    $effect(() => {
+        if (overflowDefs.length === 0) moreOpen = false;
+    });
+
+    // Soundboard popover opened from the More menu, anchored at the More button.
+    let soundboardAnchor = $state<{ x: number; y: number } | null>(null);
+    function openSoundboardFromMenu(): void {
+        soundboardAnchor = moreAnchor;
+    }
+
+    function chooseOverflow(id: string): void {
+        controlDefs.find((d) => d.id === id)?.run();
+    }
+
+    const menuEntries = $derived(
+        overflowDefs.map((d) => ({
+            id: d.id,
+            label: d.label,
+            icon: d.icon,
+            toggle: d.toggle,
+            active: d.active,
+            activeClass: d.activeClass,
+        })),
+    );
 </script>
 
 {#if voiceCallState.roomId}
@@ -188,12 +398,14 @@
                 role="status"
             >
                 <MonitorUp size={14} class="text-zam-accent flex-shrink-0" />
+                <!-- The text gives way first; the icon and Stop buttons keep
+                     their size (shrink-0) at any sidebar width. -->
                 <span class="flex-1 min-w-0 truncate text-zam-textPrimary"
                     >{t("voiceCallPanel.sharingYourScreen")}</span
                 >
                 <button
                     onclick={openShareQuality}
-                    class="p-0.5 rounded text-zam-textMuted hover:text-zam-textPrimary"
+                    class="shrink-0 p-0.5 rounded text-zam-textMuted hover:text-zam-textPrimary"
                     title={t("voiceCallPanel.shareQuality")}
                     aria-label={t("voiceCallPanel.shareQuality")}
                 >
@@ -202,7 +414,7 @@
                 {#if voiceCallState.ownShareAudio}
                     <button
                         onclick={() => toggleShareAudioMute()}
-                        class="p-0.5 rounded text-zam-textMuted hover:text-zam-textPrimary"
+                        class="shrink-0 p-0.5 rounded text-zam-textMuted hover:text-zam-textPrimary"
                         title={voiceCallState.shareAudioMuted
                             ? t("callView.unmuteShareAudio")
                             : t("callView.muteShareAudio")}
@@ -217,117 +429,61 @@
                 {/if}
                 <button
                     onclick={() => void toggleScreenShare()}
-                    class="px-1.5 py-0.5 rounded bg-zam-danger hover:bg-zam-dangerHover text-white font-medium"
+                    class="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded bg-zam-danger hover:bg-zam-dangerHover text-white font-medium"
                     >{t("voiceCallPanel.stop")}</button
                 >
             </div>
         {/if}
         <!-- Own row, not beside the status text: five 32px controls plus gaps
              leave ~60px of a 240px sidebar, which truncates "Connected" to an
-             ellipsis. Discord splits the same way. -->
-        <div class="mt-1.5 flex items-center gap-1">
-            <button
-                onclick={toggleCallMute}
-                class="p-1.5 rounded hover:bg-zam-messageHover {voiceCallState.micMuted
-                    ? 'text-zam-danger'
-                    : 'text-zam-textMuted hover:text-zam-textPrimary'}"
-                title={voiceCallState.micMuted
-                    ? t("voiceCallPanel.unmute")
-                    : t("common.mute")}
-                aria-label={voiceCallState.micMuted
-                    ? t("voiceCallPanel.unmute")
-                    : t("common.mute")}
-            >
-                {#if voiceCallState.micMuted}<MicOff size={20} />{:else}<Mic
-                        size={20}
-                    />{/if}
-            </button>
-            <button
-                onclick={toggleCallDeafen}
-                class="p-1.5 rounded hover:bg-zam-messageHover {voiceCallState.deafened
-                    ? 'text-zam-danger'
-                    : 'text-zam-textMuted hover:text-zam-textPrimary'}"
-                title={voiceCallState.deafened
-                    ? t("voiceCallPanel.undeafen")
-                    : t("voiceCallPanel.deafen")}
-                aria-label={voiceCallState.deafened
-                    ? t("voiceCallPanel.undeafen")
-                    : t("voiceCallPanel.deafen")}
-            >
-                {#if voiceCallState.deafened}<HeadphoneOff
-                        size={20}
-                    />{:else}<Headphones size={20} />{/if}
-            </button>
-            {#if !settingsState.cameraDisabled}
-                <button
-                    onclick={() => void toggleCamera()}
-                    class="p-1.5 rounded hover:bg-zam-messageHover {voiceCallState.cameraOn
-                        ? 'text-zam-accent'
-                        : 'text-zam-textMuted hover:text-zam-textPrimary'}"
-                    title={voiceCallState.cameraOn
-                        ? t("common.turnOffCamera")
-                        : t("common.turnOnCamera")}
-                    aria-label={voiceCallState.cameraOn
-                        ? t("common.turnOffCamera")
-                        : t("common.turnOnCamera")}
-                >
-                    {#if voiceCallState.cameraOn}<Video
-                            size={20}
-                        />{:else}<VideoOff size={20} />{/if}
-                </button>
-            {/if}
-            {#if screenShareSupported}
-                <button
-                    onclick={() => void toggleScreenShare()}
-                    class="p-1.5 rounded hover:bg-zam-messageHover {voiceCallState.screenSharing
-                        ? 'text-zam-accent'
-                        : 'text-zam-textMuted hover:text-zam-textPrimary'}"
-                    title={voiceCallState.screenSharing
-                        ? t("common.stopSharing")
-                        : t("common.shareYourScreen")}
-                    aria-label={voiceCallState.screenSharing
-                        ? t("common.stopSharing")
-                        : t("common.shareYourScreen")}
-                >
-                    <MonitorUp size={20} />
-                </button>
-                {#if canChangeShareSource()}
-                    <button
-                        onclick={() => void changeScreenShareSource()}
-                        class="p-1.5 rounded hover:bg-zam-messageHover text-zam-textMuted hover:text-zam-textPrimary"
-                        title={t("common.changeShareSource")}
-                        aria-label={t("common.changeShareSource")}
-                    >
-                        <RefreshCw size={20} />
-                    </button>
+             ellipsis. Discord splits the same way. Controls that do not fit
+             move into the More menu (see voiceControlFit.ts). -->
+        <div
+            bind:clientWidth={controlRowWidth}
+            class="mt-1.5 flex items-center gap-1"
+        >
+            {#each controlDefs as def (def.id)}
+                {@const Icon = def.icon}
+                {#if shownControls.has(def.id)}
+                    {#if def.id === "soundboard"}
+                        {#if soundboardRoom}
+                            <SoundboardButton
+                                room={soundboardRoom}
+                                buttonClass="{controlPad} rounded hover:bg-zam-messageHover"
+                                idleClass={IDLE_CLASS}
+                            />
+                        {/if}
+                    {:else}
+                        <button
+                            onclick={def.run}
+                            class="{controlPad} rounded hover:bg-zam-messageHover {def.active
+                                ? def.activeClass
+                                : IDLE_CLASS}"
+                            title={def.label}
+                            aria-label={def.label}
+                        >
+                            <Icon size={20} />
+                        </button>
+                    {/if}
                 {/if}
-            {/if}
-            {#if fileShareSupported}
+            {/each}
+            {#if overflowDefs.length > 0}
                 <button
-                    onclick={() => toggleFileShare()}
-                    class="p-1.5 rounded hover:bg-zam-messageHover {fileShareState.active
+                    onclick={toggleMore}
+                    class="{controlPad} rounded hover:bg-zam-messageHover {moreOpen
                         ? 'text-zam-accent'
-                        : 'text-zam-textMuted hover:text-zam-textPrimary'}"
-                    title={fileShareState.active
-                        ? t("common.stopSharing")
-                        : t("fileShare.shareAFile")}
-                    aria-label={fileShareState.active
-                        ? t("common.stopSharing")
-                        : t("fileShare.shareAFile")}
+                        : IDLE_CLASS}"
+                    title={t("voiceCallPanel.moreControls")}
+                    aria-label={t("voiceCallPanel.moreControls")}
+                    aria-haspopup="menu"
+                    aria-expanded={moreOpen}
                 >
-                    <FileVideo size={20} />
+                    <Ellipsis size={20} />
                 </button>
-            {/if}
-            {#if soundboardRoom}
-                <SoundboardButton
-                    room={soundboardRoom}
-                    buttonClass="p-1.5 rounded hover:bg-zam-messageHover"
-                    idleClass="text-zam-textMuted hover:text-zam-textPrimary"
-                />
             {/if}
             <button
                 onclick={leaveCall}
-                class="ms-auto p-1.5 rounded hover:bg-zam-messageHover text-zam-danger"
+                class="ms-auto {controlPad} rounded hover:bg-zam-messageHover text-zam-danger"
                 title={t("voiceCallPanel.disconnect")}
                 aria-label={t("voiceCallPanel.disconnect")}
             >
@@ -341,6 +497,25 @@
             y={sharePopover.y}
             touch={interfaceState.isTouchscreen}
             onClose={() => (sharePopover = null)}
+        />
+    {/if}
+    {#if moreOpen && moreAnchor}
+        <VoiceCallOverflowMenu
+            x={moreAnchor.x}
+            y={moreAnchor.y}
+            touch={interfaceState.isTouchscreen}
+            entries={menuEntries}
+            onChoose={chooseOverflow}
+            onClose={closeMore}
+        />
+    {/if}
+    {#if soundboardAnchor && soundboardRoom}
+        <SoundboardPopover
+            room={soundboardRoom}
+            x={soundboardAnchor.x}
+            y={soundboardAnchor.y}
+            touch={interfaceState.isTouchscreen}
+            onClose={() => (soundboardAnchor = null)}
         />
     {/if}
     {#if statsOpen}

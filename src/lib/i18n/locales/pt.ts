@@ -3594,6 +3594,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceCallPanel.undeafen": "Desensurdecer",
     "voiceCallPanel.deafen": "Ensurdecer",
     "voiceCallPanel.disconnect": "Desconectar",
+    "voiceCallPanel.moreControls": "Mais controles da chamada",
 
     // src/lib/components/messages/VoiceMessagePlayer.svelte
     "voiceMessagePlayer.seek": "Posição",

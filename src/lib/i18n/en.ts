@@ -3497,6 +3497,7 @@ export const en = {
     "voiceCallPanel.undeafen": "Undeafen",
     "voiceCallPanel.deafen": "Deafen",
     "voiceCallPanel.disconnect": "Disconnect",
+    "voiceCallPanel.moreControls": "More call controls",
 
     // src/lib/components/messages/VoiceMessagePlayer.svelte
     "voiceMessagePlayer.seek": "Seek",

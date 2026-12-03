@@ -3579,6 +3579,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceCallPanel.undeafen": "Увімкнути звук",
     "voiceCallPanel.deafen": "Вимкнути звук",
     "voiceCallPanel.disconnect": "Відключитися",
+    "voiceCallPanel.moreControls": "Ще елементи керування дзвінком",
 
     // src/lib/components/messages/VoiceMessagePlayer.svelte
     "voiceMessagePlayer.seek": "Перемотати",

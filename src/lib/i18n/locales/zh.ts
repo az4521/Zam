@@ -3299,6 +3299,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceCallPanel.undeafen": "取消拒听",
     "voiceCallPanel.deafen": "拒听",
     "voiceCallPanel.disconnect": "断开连接",
+    "voiceCallPanel.moreControls": "更多通话控制",
 
     // src/lib/components/messages/VoiceMessagePlayer.svelte
     "voiceMessagePlayer.seek": "跳转",

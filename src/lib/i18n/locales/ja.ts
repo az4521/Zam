@@ -3190,6 +3190,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceCallPanel.undeafen": "スピーカーミュートを解除",
     "voiceCallPanel.deafen": "スピーカーをミュート",
     "voiceCallPanel.disconnect": "切断",
+    "voiceCallPanel.moreControls": "その他の通話操作",
     "voiceMessagePlayer.seek": "シーク",
     "voiceMessagePlayer.voiceMessage": "ボイスメッセージ",
     "midiPlayer.play": "再生",
