@@ -2118,9 +2118,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.privacy": "Конфиденциальность",
     "privacySafetySettings.privateReadReceipts":
         "Приватные отметки о прочтении",
-    "privacySafetySettings.hideEditHistory": "Скрыть историю правок",
-    "privacySafetySettings.hideEditHistoryHint":
-        'Каждое сообщение отправляется как заглушка, а затем редактируется до настоящего текста. При правке предыдущие версии удаляются, поэтому никто не может прочитать оригинал или историю правок. Другие приложения показывают каждое сообщение как изменённое, а их уведомления могут показывать "_".',
+    "privacySafetySettings.editHistory": "История правок",
+    "privacySafetySettings.editHistoryFull": "Сохранять полную историю",
+    "privacySafetySettings.editHistoryLatest":
+        "Сохранять только последнюю правку",
+    "privacySafetySettings.editHistoryHidden": "Скрыть также исходный текст",
+    "privacySafetySettings.editHistoryFullHint":
+        "Предыдущие версии изменённого сообщения остаются видимыми.",
+    "privacySafetySettings.editHistoryLatestHint":
+        "Предыдущие версии удаляются после каждой правки.",
+    "privacySafetySettings.editHistoryHiddenHint":
+        'Сначала отправляет заглушку "_", а затем редактирует до настоящего текста. Другие приложения показывают каждое сообщение как изменённое, а их уведомления могут показывать "_".',
     "hiddenHistory.editFailed":
         "Не удалось отправить текст сообщения, поэтому сообщение удалено.",
     "hiddenHistory.copyText": "Копировать текст",

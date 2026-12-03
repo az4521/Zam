@@ -740,10 +740,10 @@ async function postMediaEvent(
     const txnId = client.makeTxnId();
     const echo = () =>
         client.getRoom(roomId)?.getPendingEvent(`~${roomId}:${txnId}`) ?? null;
-    // Captioned media under "Hide edit history" goes out as a placeholder plus
+    // Captioned media in the "hidden" edit history mode goes out as a placeholder plus
     // an edit (see hiddenHistorySend.ts); uncaptioned media is sent as is.
     const sent = sendMaybeHidden(client, roomId, content, {
-        enabled: settingsState.hideEditHistory,
+        enabled: settingsState.editHistoryMode === "hidden",
         txnId,
         isCurrent: () => ownedClient(owner) !== null,
     }).catch((err: unknown) => {

@@ -4859,9 +4859,17 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // MSC2545 sharing, typing indicators, layout heading
     "appearanceSettings.layout": "Layout",
-    "privacySafetySettings.hideEditHistory": "Bearbeitungsverlauf verbergen",
-    "privacySafetySettings.hideEditHistoryHint":
-        'Jede Nachricht wird zunächst als Platzhalter gesendet und dann auf den echten Text bearbeitet. Durch das Bearbeiten werden frühere Versionen gelöscht, sodass niemand das Original oder den Bearbeitungsverlauf lesen kann. Andere Apps zeigen jede Nachricht als bearbeitet an, und ihre Benachrichtigungen können "_" anzeigen.',
+    "privacySafetySettings.editHistory": "Bearbeitungsverlauf",
+    "privacySafetySettings.editHistoryFull": "Vollständigen Verlauf behalten",
+    "privacySafetySettings.editHistoryLatest":
+        "Nur die neueste Bearbeitung behalten",
+    "privacySafetySettings.editHistoryHidden": "Auch das Original verbergen",
+    "privacySafetySettings.editHistoryFullHint":
+        "Frühere Versionen einer bearbeiteten Nachricht bleiben sichtbar.",
+    "privacySafetySettings.editHistoryLatestHint":
+        "Frühere Versionen werden nach jeder Bearbeitung gelöscht.",
+    "privacySafetySettings.editHistoryHiddenHint":
+        'Sendet zuerst einen Platzhalter "_" und bearbeitet dann den echten Text. Andere Apps zeigen jede Nachricht als bearbeitet an, und ihre Benachrichtigungen können "_" anzeigen.',
     "hiddenHistory.editFailed":
         "Der Text einer Nachricht konnte nicht gesendet werden, daher wurde die Nachricht entfernt.",
     "hiddenHistory.copyText": "Text kopieren",

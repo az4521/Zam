@@ -1967,9 +1967,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/settings/PrivacySafetySettings.svelte
     "privacySafetySettings.privacy": "隐私",
     "privacySafetySettings.privateReadReceipts": "私密已读回执",
-    "privacySafetySettings.hideEditHistory": "隐藏编辑历史",
-    "privacySafetySettings.hideEditHistoryHint":
-        '每条消息会先以占位内容发送，然后编辑为真实文本。编辑会删除之前的版本，因此无人能看到原文或编辑历史。其他应用会把每条消息显示为已编辑，其通知可能显示 "_"。',
+    "privacySafetySettings.editHistory": "编辑历史",
+    "privacySafetySettings.editHistoryFull": "保留完整历史",
+    "privacySafetySettings.editHistoryLatest": "仅保留最新编辑",
+    "privacySafetySettings.editHistoryHidden": "同时隐藏原文",
+    "privacySafetySettings.editHistoryFullHint":
+        "已编辑消息的早前版本仍然可见。",
+    "privacySafetySettings.editHistoryLatestHint":
+        "每次编辑后都会删除早前版本。",
+    "privacySafetySettings.editHistoryHiddenHint":
+        '先以 "_" 占位内容发送，然后编辑为真实文本。其他应用会把每条消息显示为已编辑，其通知可能显示 "_"。',
     "hiddenHistory.editFailed": "消息文本无法发送，因此该消息已被移除。",
     "hiddenHistory.copyText": "复制文本",
     "privacySafetySettings.sendTypingIndicators": "发送输入状态",

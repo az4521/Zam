@@ -1831,9 +1831,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "portal.fixture.hello": "こんにちは",
     "privacySafetySettings.privacy": "プライバシー",
     "privacySafetySettings.privateReadReceipts": "非公開の既読",
-    "privacySafetySettings.hideEditHistory": "編集履歴を隠す",
-    "privacySafetySettings.hideEditHistoryHint":
-        '各メッセージはプレースホルダーとして送信され、その後実際の本文に編集されます。編集すると以前のバージョンは削除されるため、元の内容も編集履歴も誰も読めなくなります。他のアプリでは全メッセージが編集済みと表示され、通知には "_" と表示される場合があります。',
+    "privacySafetySettings.editHistory": "編集履歴",
+    "privacySafetySettings.editHistoryFull": "完全な履歴を残す",
+    "privacySafetySettings.editHistoryLatest": "最新の編集のみ残す",
+    "privacySafetySettings.editHistoryHidden": "元の内容も隠す",
+    "privacySafetySettings.editHistoryFullHint":
+        "編集されたメッセージの以前のバージョンは表示されたままになります。",
+    "privacySafetySettings.editHistoryLatestHint":
+        "編集するたびに以前のバージョンが削除されます。",
+    "privacySafetySettings.editHistoryHiddenHint":
+        '最初に "_" のプレースホルダーを送信し、その後実際の本文に編集します。他のアプリでは全メッセージが編集済みと表示され、通知には "_" と表示される場合があります。',
     "hiddenHistory.editFailed":
         "メッセージの本文を送信できなかったため、メッセージを削除しました。",
     "hiddenHistory.copyText": "テキストをコピー",

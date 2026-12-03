@@ -6,7 +6,7 @@
     import {
         setPrivateReadReceipts,
         setSendTypingIndicators,
-        setHideEditHistory,
+        setEditHistoryMode,
         setHideNotificationBody,
         setStreamerMode,
         notificationBodyHidden,
@@ -16,6 +16,7 @@
         settingsState,
     } from "$lib/stores/settings.svelte";
     import type { LinkPreviewMedia } from "$lib/utils/linkPreviewPolicy";
+    import type { EditHistoryMode } from "$lib/utils/editRedaction";
     import type { GifPickerMedia } from "$lib/utils/gifPickerMedia";
     import {
         updateServiceWorkerNotificationPrivacy,
@@ -29,6 +30,37 @@
         inviteBlockingState,
         setInvitesBlockedOptimistic,
     } from "$lib/stores/inviteBlocking.svelte";
+
+    const editHistoryOptions: Array<{
+        value: EditHistoryMode;
+        label: string;
+        title: string;
+    }> = [
+        {
+            value: "full",
+            label: t("privacySafetySettings.editHistoryFull"),
+            title: t("privacySafetySettings.editHistoryFullHint"),
+        },
+        {
+            value: "latest",
+            label: t("privacySafetySettings.editHistoryLatest"),
+            title: t("privacySafetySettings.editHistoryLatestHint"),
+        },
+        {
+            value: "hidden",
+            label: t("privacySafetySettings.editHistoryHidden"),
+            title: t("privacySafetySettings.editHistoryHiddenHint"),
+        },
+    ];
+
+    /** Description under the edit history selector for the chosen mode. */
+    function editHistoryHint(mode: EditHistoryMode): string {
+        if (mode === "hidden")
+            return t("privacySafetySettings.editHistoryHiddenHint");
+        if (mode === "latest")
+            return t("privacySafetySettings.editHistoryLatestHint");
+        return t("privacySafetySettings.editHistoryFullHint");
+    }
 
     const linkPreviewOptions: Array<{
         value: LinkPreviewMedia;
@@ -157,19 +189,22 @@
                 label={t("privacySafetySettings.sendTypingIndicators")}
             />
         </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
+        <div
+            class="flex flex-col gap-2 py-2 border-b border-zam-divider sm:flex-row sm:items-center sm:justify-between"
+        >
             <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("privacySafetySettings.hideEditHistory")}
-                </p>
+                <span class="text-sm text-zam-textPrimary"
+                    >{t("privacySafetySettings.editHistory")}</span
+                >
                 <p class="text-xs text-zam-textMuted">
-                    {t("privacySafetySettings.hideEditHistoryHint")}
+                    {editHistoryHint(settingsState.editHistoryMode)}
                 </p>
             </div>
-            <ToggleSwitch
-                checked={settingsState.hideEditHistory}
-                onChange={setHideEditHistory}
-                label={t("privacySafetySettings.hideEditHistory")}
+            <OptionSelector
+                value={settingsState.editHistoryMode}
+                options={editHistoryOptions}
+                onChange={setEditHistoryMode}
+                ariaLabel={t("privacySafetySettings.editHistory")}
             />
         </div>
         <div class="flex items-center gap-3 py-2 border-b border-zam-divider">

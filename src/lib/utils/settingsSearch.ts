@@ -467,8 +467,17 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "privacy",
-        label: t("privacySafetySettings.hideEditHistory"),
-        keywords: ["edit history", "edited", "edits", "hide edits", "privacy"],
+        label: t("privacySafetySettings.editHistory"),
+        keywords: [
+            "edit history",
+            "edited",
+            "edits",
+            "edit",
+            "history",
+            "redact",
+            "hide edits",
+            "privacy",
+        ],
         anchor: "notif-privacy",
     },
     {

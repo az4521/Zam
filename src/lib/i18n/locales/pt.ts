@@ -2108,9 +2108,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.privacy": "Privacidade",
     "privacySafetySettings.privateReadReceipts":
         "Confirmações de leitura privadas",
-    "privacySafetySettings.hideEditHistory": "Ocultar histórico de edições",
-    "privacySafetySettings.hideEditHistoryHint":
-        'Cada mensagem é enviada como um espaço reservado e depois editada para o texto real. Editar apaga as versões anteriores, então ninguém pode ler o original nem o histórico de edições. Outros apps mostram cada mensagem como editada, e as notificações deles podem mostrar "_".',
+    "privacySafetySettings.editHistory": "Histórico de edições",
+    "privacySafetySettings.editHistoryFull": "Manter o histórico completo",
+    "privacySafetySettings.editHistoryLatest": "Manter só a última edição",
+    "privacySafetySettings.editHistoryHidden": "Ocultar também o original",
+    "privacySafetySettings.editHistoryFullHint":
+        "As versões anteriores de uma mensagem editada continuam visíveis.",
+    "privacySafetySettings.editHistoryLatestHint":
+        "As versões anteriores são apagadas após cada edição.",
+    "privacySafetySettings.editHistoryHiddenHint":
+        'Envia primeiro um espaço reservado "_" e depois edita para o texto real. Outros apps mostram cada mensagem como editada, e as notificações deles podem mostrar "_".',
     "hiddenHistory.editFailed":
         "Não foi possível enviar o texto de uma mensagem, então a mensagem foi removida.",
     "hiddenHistory.copyText": "Copiar texto",

@@ -53,6 +53,10 @@ import {
     type GifPickerMedia,
 } from "$lib/utils/gifPickerMedia";
 import { normalizeGraceMs } from "$lib/utils/activeSession";
+import {
+    parseEditHistoryMode,
+    type EditHistoryMode,
+} from "$lib/utils/editRedaction";
 import { normalizeMicGainMode, type MicGainMode } from "$lib/utils/micGainMode";
 import { normalizeAttenuationDb } from "$lib/utils/micProcessing";
 import {
@@ -156,6 +160,15 @@ function readAccountString(key: string): string | null {
 
 function writeAccountString(key: string, value: string): void {
     writeScoped(STORAGE_PREFIX + key, auth.userId, value);
+}
+
+/** Edit history mode for the current account, with the legacy
+ *  "hideEditHistory" boolean migrated (see parseEditHistoryMode). */
+function readEditHistoryModeForAccount(): EditHistoryMode {
+    return parseEditHistoryMode(
+        readAccountString("editHistoryMode"),
+        readAccountString("hideEditHistory"),
+    );
 }
 
 function readAccountBool(key: string, fallback: boolean): boolean {
@@ -549,10 +562,9 @@ export const settingsState = $state({
     /** Tell other room members when you are typing. Default ON. Turning it
      *  off means no typing notification is ever sent (see sendTyping). */
     sendTypingIndicators: readAccountBool("sendTypingIndicators", true),
-    /** Send each message as a placeholder and then edit in the real text, and
-     *  redact earlier versions of edits, so no edit history is kept. Default
-     *  OFF. Only the live online send and edit paths honour it. */
-    hideEditHistory: readAccountBool("hideEditHistory", false),
+    /** How much edit history is kept (see utils/editRedaction.ts). Default
+     *  "full". Per account. "hidden" also sends a placeholder first. */
+    editHistoryMode: readEditHistoryModeForAccount(),
     /** Whether new direct messages are created encrypted. Default ON (see
      *  DEFAULT_ENCRYPT_DMS, user decision 2026-07-30). Account-scoped and only
      *  a fallback: an account that turned the toggle off stays off, because
@@ -966,7 +978,7 @@ export function reloadAccountSettings(): void {
         "sendTypingIndicators",
         true,
     );
-    settingsState.hideEditHistory = readAccountBool("hideEditHistory", false);
+    settingsState.editHistoryMode = readEditHistoryModeForAccount();
     settingsState.encryptNewDms = readAccountBool(
         "encryptNewDms",
         DEFAULT_ENCRYPT_DMS,
@@ -1535,10 +1547,10 @@ export function setSendTypingIndicators(value: boolean): void {
     writeAccountBool("sendTypingIndicators", value);
 }
 
-/** Per-account "Hide edit history" privacy mode. See utils/hiddenHistory.ts. */
-export function setHideEditHistory(value: boolean): void {
-    settingsState.hideEditHistory = value;
-    writeAccountBool("hideEditHistory", value);
+/** Per-account edit history mode. See utils/editRedaction.ts. */
+export function setEditHistoryMode(value: EditHistoryMode): void {
+    settingsState.editHistoryMode = value;
+    writeAccountString("editHistoryMode", value);
 }
 
 export function setEncryptNewDms(value: boolean): void {

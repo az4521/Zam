@@ -2141,9 +2141,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.privacy": "Приватність",
     "privacySafetySettings.privateReadReceipts":
         "Приватні підтвердження прочитання",
-    "privacySafetySettings.hideEditHistory": "Приховати історію редагувань",
-    "privacySafetySettings.hideEditHistoryHint":
-        'Кожне повідомлення надсилається як заповнювач, а потім редагується до справжнього тексту. Під час редагування попередні версії видаляються, тож ніхто не може прочитати оригінал або історію редагувань. Інші застосунки показують кожне повідомлення як змінене, а їхні сповіщення можуть показувати "_".',
+    "privacySafetySettings.editHistory": "Історія редагувань",
+    "privacySafetySettings.editHistoryFull": "Зберігати повну історію",
+    "privacySafetySettings.editHistoryLatest":
+        "Зберігати лише останнє редагування",
+    "privacySafetySettings.editHistoryHidden": "Приховати також оригінал",
+    "privacySafetySettings.editHistoryFullHint":
+        "Попередні версії зміненого повідомлення залишаються видимими.",
+    "privacySafetySettings.editHistoryLatestHint":
+        "Попередні версії видаляються після кожного редагування.",
+    "privacySafetySettings.editHistoryHiddenHint":
+        'Спершу надсилає заповнювач "_", а потім редагує до справжнього тексту. Інші застосунки показують кожне повідомлення як змінене, а їхні сповіщення можуть показувати "_".',
     "hiddenHistory.editFailed":
         "Не вдалося надіслати текст повідомлення, тому повідомлення видалено.",
     "hiddenHistory.copyText": "Копіювати текст",

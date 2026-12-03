@@ -2071,9 +2071,16 @@ export const en = {
     // src/lib/components/settings/PrivacySafetySettings.svelte
     "privacySafetySettings.privacy": "Privacy",
     "privacySafetySettings.privateReadReceipts": "Private read receipts",
-    "privacySafetySettings.hideEditHistory": "Hide edit history",
-    "privacySafetySettings.hideEditHistoryHint":
-        'Each message is sent as a placeholder and then edited to the real text. Editing deletes earlier versions, so nobody can read the original or the edit history. Other apps show every message as edited, and their notifications may show "_".',
+    "privacySafetySettings.editHistory": "Edit history",
+    "privacySafetySettings.editHistoryFull": "Keep full history",
+    "privacySafetySettings.editHistoryLatest": "Keep only the latest edit",
+    "privacySafetySettings.editHistoryHidden": "Hide the original too",
+    "privacySafetySettings.editHistoryFullHint":
+        "Earlier versions of an edited message stay visible.",
+    "privacySafetySettings.editHistoryLatestHint":
+        "Earlier versions are deleted after each edit.",
+    "privacySafetySettings.editHistoryHiddenHint":
+        'Sends a "_" placeholder first, then edits in the real text. Other apps show every message as edited, and their notifications may show "_".',
     "hiddenHistory.editFailed":
         "A message's text could not be sent, so the message was removed.",
     "hiddenHistory.copyText": "Copy text",

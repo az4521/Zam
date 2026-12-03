@@ -390,6 +390,7 @@ import { mapPublicRooms, type DirectoryRoom } from "$lib/utils/roomDirectory";
 import { buildKnockOpts, knockReasonFromContent } from "$lib/utils/knock";
 import { viaFallbackCandidates } from "$lib/utils/joinFallback";
 import { matrixToUrl } from "../utils/matrixLinks";
+import { editIdsToRedact } from "../utils/editRedaction";
 import { extractSubspaceChildren } from "$lib/utils/spaceHierarchy";
 import {
     collectSpaceDescendantRoomIds,
@@ -4763,12 +4764,12 @@ export async function sendTextMessage(
 }
 
 /**
- * Options for a live (online) send: the "Hide edit history" setting as it is
+ * Options for a live (online) send: the "hidden" edit history mode as it is
  * now, and whether the client that started the send is still the current one.
  */
 function hiddenSendOptions(client: MatrixClient, txnId?: string) {
     return {
-        enabled: settingsState.hideEditHistory,
+        enabled: settingsState.editHistoryMode === "hidden",
         txnId,
         isCurrent: () => matrixClient === client,
     };
@@ -4776,7 +4777,7 @@ function hiddenSendOptions(client: MatrixClient, txnId?: string) {
 
 /**
  * Send a fully built composer/slash-command content object on the live path,
- * honouring "Hide edit history". Plugin transforms and encryption are the
+ * honouring the "hidden" edit history mode. Plugin transforms and encryption are the
  * caller's and the SDK's, as for any send.
  */
 export async function sendComposerContent(
@@ -4856,7 +4857,11 @@ export async function sendNotificationQuickReply(
     } else {
         content = { msgtype: "m.text", body: text, "m.mentions": {} };
     }
-    await sendOutboxMessage(roomId, content, settingsState.hideEditHistory);
+    await sendOutboxMessage(
+        roomId,
+        content,
+        settingsState.editHistoryMode === "hidden",
+    );
 
     return { threadRootId };
 }
@@ -7585,11 +7590,11 @@ export async function sendEdit(
         }) as never,
     );
     const editId = res.event_id;
-    // Hide edit history: an earlier version must not outlive this one. The
-    // sweep is background work; redactOwnEdits logs its own failures.
-    if (settingsState.hideEditHistory)
-        void redactOwnEdits(roomId, eventId, editId).catch((err) =>
-            console.warn("[redactOwnEdits] sweep failed", err),
+    // In "latest" and "hidden" modes an earlier version must not outlive this
+    // one. The sweep is background work; redactEditsOf logs its own failures.
+    if (settingsState.editHistoryMode !== "full")
+        void redactEditsOf(roomId, eventId, editId).catch((err) =>
+            console.warn("[redactEditsOf] sweep failed", err),
         );
     return editId;
 }
@@ -9952,17 +9957,22 @@ export async function deleteMessage(
         }
         throw err;
     }
-    await redactOwnEdits(roomId, eventId);
+    await redactEditsOf(roomId, eventId);
 }
 
+/** Relation pages followed per lookup before giving up (safety cap). */
+const MAX_EDIT_RELATION_PAGES = 20;
+
 /**
- * Redact this user's own `m.replace` edits of a message, best-effort. An edit
- * is its own event, so redacting the original alone leaves the edited text
- * visible to other clients. Only own-sender edits are attempted (only the
- * sender may edit, and we cannot redact anyone else's). Failures are logged,
- * never thrown, because the original is already gone.
+ * Redact the `m.replace` edits of a message, best-effort. An edit is its own
+ * event, so redacting the original alone leaves the edited text visible to
+ * other clients. Only edits sent by the ORIGINAL message's sender are
+ * redacted: edits from anyone else are invalid and ignored. A moderator who
+ * deletes someone else's message therefore also deletes that person's edits
+ * (the server refuses without redact power, which is logged per edit).
+ * Failures are logged, never thrown, because the original is already gone.
  */
-async function redactOwnEdits(
+async function redactEditsOf(
     roomId: string,
     eventId: string,
     // An edit that must stay (the one just sent), never redacted.
@@ -9970,49 +9980,93 @@ async function redactOwnEdits(
 ): Promise<void> {
     const client = matrixClient;
     const room = client?.getRoom(roomId);
-    const me = client?.getUserId();
-    if (!client || !room || !me) return;
+    if (!client) return;
+    // Falls back to our own id when the original's sender cannot be found.
+    const originalSender =
+        (await originalSenderOf(client, room, roomId, eventId)) ??
+        client.getUserId();
+    if (!originalSender) return;
     // Encrypted rooms index the edit under m.room.encrypted until decryption
     // re-indexes it under its cleartext type, so both keys are read.
     const edits = new Map<string, MatrixEvent>();
-    for (const childType of ["m.room.message", "m.room.encrypted"]) {
-        const rel = room.relations.getChildEventsForEvent(
-            eventId,
-            "m.replace",
-            childType,
-        );
-        for (const ev of rel?.getRelations() ?? []) {
-            const id = ev.getId();
-            if (id) edits.set(id, ev);
+    if (room) {
+        for (const childType of ["m.room.message", "m.room.encrypted"]) {
+            const rel = room.relations.getChildEventsForEvent(
+                eventId,
+                "m.replace",
+                childType,
+            );
+            for (const ev of rel?.getRelations() ?? []) {
+                const id = ev.getId();
+                if (id) edits.set(id, ev);
+            }
         }
     }
     // Edits this client never received (not loaded, or from before a re-join):
-    // ask the server for every m.replace of the event. Best-effort.
+    // ask the server for every m.replace of the event, following pagination.
+    // Best-effort: pages already read are kept if a later page fails.
     try {
-        const remote = await client.relations(
-            roomId,
-            eventId,
-            "m.replace",
-            null,
-            {
-                limit: 100,
-            },
-        );
-        for (const ev of remote.events) {
-            const id = ev.getId();
-            if (id && !edits.has(id)) edits.set(id, ev);
+        let from: string | undefined;
+        for (let page = 0; page < MAX_EDIT_RELATION_PAGES; page++) {
+            const remote = await client.relations(
+                roomId,
+                eventId,
+                "m.replace",
+                null,
+                {
+                    limit: 100,
+                    ...(from ? { from } : {}),
+                },
+            );
+            for (const ev of remote.events) {
+                const id = ev.getId();
+                if (id && !edits.has(id)) edits.set(id, ev);
+            }
+            if (!remote.nextBatch) break;
+            from = remote.nextBatch;
         }
     } catch (err) {
-        console.warn("[redactOwnEdits] relations lookup failed", err);
+        console.warn("[redactEditsOf] relations lookup failed", err);
     }
-    for (const [editId, ev] of edits) {
-        if (editId === exceptId || ev.getSender() !== me || ev.isRedacted())
-            continue;
+    const byId = new Map(
+        [...edits].map(([id, ev]) => [
+            id,
+            { id, sender: ev.getSender(), redacted: ev.isRedacted() },
+        ]),
+    );
+    // Sequential on purpose: a burst of redactions can hit rate limits. One
+    // failure must not stop the rest.
+    for (const editId of editIdsToRedact(
+        byId.values(),
+        originalSender,
+        exceptId,
+    )) {
         try {
             await client.redactEvent(roomId, editId);
         } catch (err) {
-            console.warn("[deleteMessage] redaction of an edit failed", err);
+            console.warn("[redactEditsOf] redaction of an edit failed", err);
         }
+    }
+}
+
+/**
+ * Sender of the original message: from the loaded timeline when possible,
+ * otherwise from the server. Null when it cannot be determined.
+ */
+async function originalSenderOf(
+    client: MatrixClient,
+    room: Room | null | undefined,
+    roomId: string,
+    eventId: string,
+): Promise<string | null> {
+    const local = room?.findEventById(eventId)?.getSender();
+    if (local) return local;
+    try {
+        const raw = await client.fetchRoomEvent(roomId, eventId);
+        return raw.sender ?? null;
+    } catch (err) {
+        console.warn("[redactEditsOf] original event lookup failed", err);
+        return null;
     }
 }
 

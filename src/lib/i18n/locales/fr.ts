@@ -4830,10 +4830,17 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // MSC2545 sharing, typing indicators, layout heading
     "appearanceSettings.layout": "Mise en page",
-    "privacySafetySettings.hideEditHistory":
-        "Masquer l'historique des modifications",
-    "privacySafetySettings.hideEditHistoryHint":
-        "Chaque message est d'abord envoyé sous forme de substitut, puis modifié pour afficher le vrai texte. La modification supprime les versions précédentes, donc personne ne peut lire l'original ni l'historique des modifications. Les autres applications affichent chaque message comme modifié, et leurs notifications peuvent afficher \"_\".",
+    "privacySafetySettings.editHistory": "Historique des modifications",
+    "privacySafetySettings.editHistoryFull": "Garder l'historique complet",
+    "privacySafetySettings.editHistoryLatest":
+        "Ne garder que la dernière modification",
+    "privacySafetySettings.editHistoryHidden": "Masquer aussi l'original",
+    "privacySafetySettings.editHistoryFullHint":
+        "Les versions précédentes d'un message modifié restent visibles.",
+    "privacySafetySettings.editHistoryLatestHint":
+        "Les versions précédentes sont supprimées après chaque modification.",
+    "privacySafetySettings.editHistoryHiddenHint":
+        'Envoie d\'abord un substitut "_", puis modifie avec le vrai texte. Les autres applications affichent chaque message comme modifié, et leurs notifications peuvent afficher "_".',
     "hiddenHistory.editFailed":
         "Le texte d'un message n'a pas pu être envoyé, le message a donc été supprimé.",
     "hiddenHistory.copyText": "Copier le texte",
