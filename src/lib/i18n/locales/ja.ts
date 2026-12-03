@@ -9,6 +9,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "common.turnOffCamera": "カメラをオフにする",
     "common.turnOnCamera": "カメラをオンにする",
     "common.stopSharing": "共有を停止",
+    "common.changeShareSource": "共有する内容を変更",
     "common.shareYourScreen": "画面を共有",
     "fileShare.shareAFile": "ファイルを共有",
     "fileShare.controls": "ファイル共有の操作",

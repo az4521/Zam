@@ -13829,6 +13829,7 @@ export {
     setShareVocalCut,
     setVoiceInputDevice,
     setScreenShareEnabled,
+    changeScreenShareSource,
     setScreenShareQuality,
     startFileShare,
     stopFileShare,

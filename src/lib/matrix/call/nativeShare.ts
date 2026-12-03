@@ -61,6 +61,10 @@ export type NativeShareProcessor =
         takeSubstitutionPort(): MessagePort | null;
         /** Change the helper's frame rate or bitrate while it runs. */
         send(command: NativeShareCommand): void;
+        /** Plug a new helper's port in (the window was changed). The
+         *  publication, generator track and substitution port stay the same,
+         *  so viewers keep the share tile. False if there is no source. */
+        swapHelper(port: MessagePort): boolean;
     };
 
 /** The placeholder side of a native share, without a capture track to
@@ -75,6 +79,10 @@ export interface NativeShareSource {
     takeSubstitutionPort(): MessagePort | null;
     /** Change the helper's frame rate or bitrate while it runs. */
     send(command: NativeShareCommand): void;
+    /** Plug a new helper's port in (the window was changed). The
+     *  publication, generator track and substitution port stay the same, so
+     *  viewers keep the share tile. False once destroyed. */
+    swapHelper(port: MessagePort): boolean;
     /** Stop the placeholders and the helper. Idempotent. */
     destroy(): void;
 }
@@ -161,6 +169,11 @@ export function createNativeShareSource(
         send(command) {
             if (!destroyed) worker.postMessage(command);
         },
+        swapHelper(port) {
+            if (destroyed) return false;
+            worker.postMessage({ cmd: "swap", helper: port }, [port]);
+            return true;
+        },
         destroy() {
             if (destroyed) return;
             destroyed = true;
@@ -240,6 +253,9 @@ export function createNativeShareProcessor(
         },
         send(command) {
             source?.send(command);
+        },
+        swapHelper(port) {
+            return source?.swapHelper(port) ?? false;
         },
         async destroy() {
             const s = source;

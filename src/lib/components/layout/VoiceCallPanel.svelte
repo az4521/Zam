@@ -9,6 +9,7 @@
         Video,
         VideoOff,
         MonitorUp,
+        RefreshCw,
         FileVideo,
         Signal,
         Maximize2,
@@ -24,6 +25,8 @@
         toggleCallDeafen,
         toggleCamera,
         toggleScreenShare,
+        canChangeShareSource,
+        changeScreenShareSource,
         toggleFileShare,
         toggleShareAudioMute,
     } from "$lib/stores/voiceCall.svelte";
@@ -288,6 +291,16 @@
                 >
                     <MonitorUp size={20} />
                 </button>
+                {#if canChangeShareSource()}
+                    <button
+                        onclick={() => void changeScreenShareSource()}
+                        class="p-1.5 rounded hover:bg-zam-messageHover text-zam-textMuted hover:text-zam-textPrimary"
+                        title={t("common.changeShareSource")}
+                        aria-label={t("common.changeShareSource")}
+                    >
+                        <RefreshCw size={20} />
+                    </button>
+                {/if}
             {/if}
             {#if fileShareSupported}
                 <button

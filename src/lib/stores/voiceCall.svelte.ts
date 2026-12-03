@@ -35,6 +35,7 @@ import {
     getDirectRoomIds,
     getRoomCallMemberships,
     setScreenShareEnabled,
+    changeScreenShareSource as changeCallScreenShare,
     startFileShare,
     stopFileShare,
     setCameraEnabled,
@@ -67,6 +68,7 @@ import type { WatchingMap } from "$lib/utils/shareWatchers";
 import { callWidgetKey } from "$lib/utils/callWidgets";
 import type { CallCodecState, CallEncryptionState } from "$lib/matrix/client";
 import { fileShareState, pickShareFile } from "$lib/stores/fileShare.svelte";
+import { androidShare } from "$lib/stores/androidScreenShare.svelte";
 import {
     DEFAULT_PARTICIPANT_AUDIO,
     withVolume,
@@ -1033,6 +1035,23 @@ export function setUserVideoHidden(userId: string, hidden: boolean): void {
 
 export async function toggleScreenShare(): Promise<void> {
     await setScreenShareEnabled(!voiceCallState.screenSharing);
+}
+
+/** Whether "Change what you're sharing" is offered: our own screen share is
+ *  running. Not for a file share (it has no picker to reopen) nor Android's
+ *  native share (it has none either). */
+export function canChangeShareSource(): boolean {
+    return (
+        voiceCallState.screenSharing &&
+        !fileShareState.active &&
+        !androidShare.native
+    );
+}
+
+/** Reopen the picker for the running share and swap its source in place. */
+export async function changeScreenShareSource(): Promise<void> {
+    if (!canChangeShareSource()) return;
+    await changeCallScreenShare();
 }
 
 /** The "Share a file" control: stops the file share when one runs, else asks
