@@ -4,6 +4,13 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.35
+
+🐛 **Fixed**
+
+- **A room no longer gets stuck refusing every message after a failed send.** Deleting a failed message from its menu now removes it properly, and failed reactions, edits or deletions that have no visible row no longer block later messages.
+- **Clearer message when sends are held up.** Instead of "Event blocked by other events not yet sent", Zam explains that an earlier message failed and messages go out in order, with a **Retry all** button. Held messages say they are waiting on the earlier one.
+
 ## v1.67.34
 
 🐛 **Fixed**
