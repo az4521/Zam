@@ -4,6 +4,14 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.33
+
+🐛 **Fixed**
+
+- **Runaway memory use during voice calls alongside games on Windows.** Fixed WebGPU noise-suppression buffer leaks and queue thrashing, stopped rendering the hidden window at full rate behind fullscreen games during normal voice calls, kept the GPU process at normal priority when not sharing video so it cannot starve Windows Explorer, and added an automatic guard that recycles runaway GPU or global-hotkey processes without dropping call audio.
+- **Switching GPU noise suppression off mid-call now takes effect immediately**, instead of waiting until you rejoin.
+- **Lower steady-state memory and CPU usage across long sessions.** Capped decoded soundboard audio, favourite GIF, and room history caches; fixed leaked call encryption workers on server reconnects; moved the loading rim animation to GPU-composited rotation; reduced work on read receipts and DOM changes; and paused hidden-window timers.
+
 ## v1.67.32
 
 ✨ **New**
