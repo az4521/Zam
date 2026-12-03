@@ -26,6 +26,7 @@ function widget(overrides: Partial<RoomWidget> = {}): RoomWidget {
         senderId: SENDER,
         waitForIframeLoad: true,
         avatarUrl: null,
+        bundle: null,
         ...overrides,
     };
 }
@@ -59,6 +60,7 @@ describe("parseWidgetState", () => {
             senderId: SENDER,
             waitForIframeLoad: false,
             avatarUrl: "mxc://example.org/abc",
+            bundle: null,
         });
     });
 

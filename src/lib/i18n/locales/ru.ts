@@ -5300,6 +5300,20 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.addDialog.add": "Добавить",
     "widgets.addDialog.added": "Виджет добавлен",
     "widgets.addDialog.failed": "Не удалось добавить виджет",
+    "widgets.bundle.loadFailed": "Не удалось загрузить этот виджет.",
+    "widgets.bundle.storedInRoom": "Файл виджета, сохранённый в этой комнате.",
+    "widgets.bundle.added": "Виджет добавлен в эту комнату",
+    "widgets.bundle.addFailed": "Не удалось добавить этот файл как виджет.",
+    "widgets.bundle.addAsWidget": "Добавить как виджет",
+    "widgets.bundle.upload": "Загрузить HTML-файл",
+    "widgets.bundle.helper":
+        "Один HTML-файл, зашифрованный и сохранённый в этой комнате, запускается изолированно от Zam.",
+    "widgets.bundle.updateTo": "Обновить до {version}",
+    "widgets.bundle.updating": "Обновление…",
+    "widgets.bundle.updated": "Виджет обновлён",
+    "widgets.bundle.updateFailed": "Не удалось обновить этот виджет.",
+    "widgets.bundle.upToDate": "Этот виджет уже обновлён.",
+    "widgets.bundle.notHtml": "Выберите HTML-файл (.html или .htm).",
     "widgets.slash.noPermission":
         "У вас нет прав на добавление виджетов в эту комнату.",
     "widgets.slash.invalidUrl": "Введите адрес виджета http:// или https://.",
@@ -5375,6 +5389,32 @@ const messages: Partial<Record<MessageKey, string>> = {
     "scheduledMessages.confirmCancel": "Подтвердить отмену",
     "scheduledMessages.actionFailed":
         "Не удалось изменить запланированное сообщение",
+    // Repo widgets
+    "pluginsSettings.tabPlugins": "Плагины",
+    "pluginsSettings.tabThemes": "Темы",
+    "pluginsSettings.tabWidgets": "Виджеты",
+    "pluginsSettings.noThemesInThisRepoYet": "В этом репозитории пока нет тем.",
+    "pluginsSettings.noWidgetsInThisRepoYet":
+        "В этом репозитории пока нет виджетов.",
+    "pluginsSettings.noRoomsToAddWidget":
+        "Вы не можете добавлять виджеты ни в одну из комнат, в которых состоите.",
+    "pluginsSettings.addWidgetToRoom": "Комната для {name}",
+    "pluginsSettings.chooseRoom": "Выберите комнату",
+    "pluginsSettings.addToRoom": "Добавить в комнату",
+    "pluginsSettings.widgetAdded": "{name} добавлен в комнату.",
+    "pluginsSettings.widgetAddFailed": "Не удалось добавить виджет.",
+    "widgets.repos.title": "Из репозиториев",
+    "widgets.repos.loading": "Загрузка виджетов...",
+    "widgets.repos.empty": "В ваших репозиториях плагинов нет виджетов.",
+    "widgets.repos.addFailed": "Не удалось добавить виджет.",
+    "widgetRepo.indexFetchFailed":
+        "Не удалось прочитать индекс репозитория (HTTP {status}).",
+    "widgetRepo.notFound": "Этого виджета больше нет в репозитории.",
+    "widgetRepo.fetchFailed": "Не удалось скачать виджет (HTTP {status}).",
+    "widgetRepo.sizeMismatch":
+        "Файл виджета не соответствует индексу репозитория.",
+    "widgetRepo.checksumMismatch":
+        "Файл виджета не соответствует опубликованной контрольной сумме.",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ru };

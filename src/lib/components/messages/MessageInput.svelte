@@ -143,6 +143,7 @@
         interfaceState,
         openModal,
         closeModal,
+        openAddWidgetDialog,
         openComposerPicker,
         openComposerActions,
         releaseComposerActions,
@@ -1001,6 +1002,11 @@
         interfaceState.modal === "composer-actions" &&
             interfaceState.composerActionsOwner === effComposerKey,
     );
+    // The "+" menu's Add widget item. Re-derives when power levels change.
+    const canAddWidget = $derived.by(() => {
+        void roomsState.roomsTick;
+        return canManageWidgets(roomId);
+    });
     // Release our "+" menu when this composer unmounts (thread panel closed)
     // or its key changes (room switch). The teardown is untracked, so the
     // effect depends only on effComposerKey.
@@ -3462,6 +3468,9 @@
                                 onScheduleMessage={scheduleAvailable
                                     ? openSchedulePicker
                                     : undefined}
+                                onAddWidget={canAddWidget
+                                    ? () => openAddWidgetDialog(roomId)
+                                    : undefined}
                             />
                         </div>
                     {:else}
@@ -3498,6 +3507,9 @@
                                 onInsertTimestamp={openTimestampPicker}
                                 onScheduleMessage={scheduleAvailable
                                     ? openSchedulePicker
+                                    : undefined}
+                                onAddWidget={canAddWidget
+                                    ? () => openAddWidgetDialog(roomId)
                                     : undefined}
                             />
                         </div>

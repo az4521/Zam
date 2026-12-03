@@ -26,6 +26,7 @@ function widget(overrides: Partial<RoomWidget> = {}): RoomWidget {
         senderId: USER,
         waitForIframeLoad: true,
         avatarUrl: null,
+        bundle: null,
         ...overrides,
     };
 }

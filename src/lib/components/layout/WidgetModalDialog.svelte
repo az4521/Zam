@@ -66,6 +66,7 @@
         senderId: opener.senderId,
         waitForIframeLoad: req.waitForIframeLoad ?? true,
         avatarUrl: null,
+        bundle: null,
     };
 
     const url = templatedWidgetUrl(roomId, modalWidget);

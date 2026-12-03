@@ -4,6 +4,7 @@
     import type { Room } from "matrix-js-sdk";
     import {
         interfaceState,
+        openAddWidgetDialog,
         openModal,
         showCallView,
     } from "$lib/stores/interface.svelte";
@@ -18,18 +19,22 @@
         setActiveWidget,
     } from "$lib/stores/widgets.svelte";
     import { roomsState } from "$lib/stores/rooms.svelte";
-    import { showErrorToast } from "$lib/stores/toasts.svelte";
+    import { showErrorToast, showToast } from "$lib/stores/toasts.svelte";
     import {
         listRoomWidgets,
         onRoomWidgetsChange,
         canManageWidgets,
         removeRoomWidget,
     } from "$lib/matrix/widgetHost";
+    import {
+        findRepoWidgetUpdate,
+        updateRepoWidget,
+    } from "$lib/plugins/widgetRepo";
+    import type { WidgetIndexEntry } from "$lib/plugins/repo";
     import { widgetOrigin, type RoomWidget } from "$lib/utils/widgets";
     import { matrixErrorMessage } from "$lib/utils/knock";
     import WidgetFrame from "$lib/components/layout/WidgetFrame.svelte";
     import { templatedWidgetUrl } from "$lib/stores/widgetBridge";
-    import AddWidgetDialog from "$lib/components/layout/AddWidgetDialog.svelte";
     import WidgetPermissionsDialog from "$lib/components/layout/WidgetPermissionsDialog.svelte";
     import { auth } from "$lib/stores/auth.svelte";
     import { readScoped, writeScoped } from "$lib/utils/scopedStorage";
@@ -172,6 +177,71 @@
         return widgets.find((w) => w.id === id) ?? null;
     });
 
+    // The frame is keyed on the bundle file too. An update replaces the file
+    // under the same widget id, and a frame loads its document only when it is
+    // created (its iframe src does not change), so the frame must be remounted.
+    const activeFrameKey = $derived(
+        activeWidget
+            ? `${activeWidget.id}|${activeWidget.bundle?.file.url ?? ""}`
+            : "",
+    );
+
+    // Newer versions of installed bundle widgets, found on their source repos.
+    // Keyed by room, widget id and installed version, so a completed update
+    // (which changes the installed version) drops its own entry. Each widget is
+    // checked once per panel mount, and only for members who can change widgets
+    // here, since nobody else can act on the result.
+    let offers = $state<Record<string, WidgetIndexEntry>>({});
+    const checkedOffers = new Set<string>();
+    let updatingKey = $state<string | null>(null);
+
+    function offerKey(w: RoomWidget): string {
+        return `${room.roomId}\n${w.id}@${w.bundle?.source?.version ?? ""}`;
+    }
+
+    function offeredUpdate(w: RoomWidget | null): WidgetIndexEntry | null {
+        if (!w || !canManage) return null;
+        return offers[offerKey(w)] ?? null;
+    }
+
+    $effect(() => {
+        if (!canManage) return;
+        for (const w of widgets) {
+            const source = w.bundle?.source;
+            if (!source) continue;
+            const key = offerKey(w);
+            if (checkedOffers.has(key)) continue;
+            checkedOffers.add(key);
+            untrack(() => {
+                void findRepoWidgetUpdate(source).then((entry) => {
+                    if (entry) offers = { ...offers, [key]: entry };
+                });
+            });
+        }
+    });
+
+    async function applyUpdate(w: RoomWidget) {
+        if (updatingKey !== null) return;
+        updatingKey = offerKey(w);
+        try {
+            await updateRepoWidget(room.roomId, w);
+            showToast(t("widgets.bundle.updated"));
+        } catch (err) {
+            showErrorToast(
+                matrixErrorMessage(err, t("widgets.bundle.updateFailed")),
+            );
+        } finally {
+            updatingKey = null;
+        }
+    }
+
+    function updateLabel(w: RoomWidget): string {
+        if (updatingKey === offerKey(w)) return t("widgets.bundle.updating");
+        return t("widgets.bundle.updateTo", {
+            version: offeredUpdate(w)?.version ?? "",
+        });
+    }
+
     // When the list first becomes available, a room with exactly one widget
     // opens it straight away: a list of one is a click the user should not have
     // to make. This happens once per room while the panel is open (the panel
@@ -209,8 +279,12 @@
         untrack(() => (confirmingRemove = false));
     });
 
+    // A bundle is a file in the room, not a web page: there is no address to
+    // open in a browser.
     const openUrl = $derived(
-        activeWidget ? templatedWidgetUrl(room.roomId, activeWidget) : null,
+        activeWidget && !activeWidget.bundle
+            ? templatedWidgetUrl(room.roomId, activeWidget)
+            : null,
     );
 
     // Widgets can also be tiles in this room's call. Only while that call is
@@ -241,12 +315,9 @@
         }
     }
 
-    let adding = $state(false);
+    // The dialog itself is mounted by AppShell from the shared "add-widget" slot.
     function openAddDialog() {
-        openModal("add-widget", () => {
-            adding = false;
-        });
-        adding = true;
+        openAddWidgetDialog(room.roomId);
     }
 </script>
 
@@ -296,6 +367,16 @@
             >
                 {activeWidget.name}
             </h3>
+            {#if activeWidget && offeredUpdate(activeWidget)}
+                <button
+                    type="button"
+                    disabled={updatingKey !== null}
+                    onclick={() => applyUpdate(activeWidget!)}
+                    class="rounded px-2 py-1 text-xs font-medium text-zam-accent hover:underline disabled:opacity-50 whitespace-nowrap"
+                >
+                    {updateLabel(activeWidget)}
+                </button>
+            {/if}
             {#if inThisRoomCall && !inCallHere && activeWidget}
                 <button
                     type="button"
@@ -403,7 +484,7 @@
 
     <div class="flex-1 min-h-0 flex flex-col overflow-y-auto">
         {#if activeWidget}
-            {#key activeWidget.id}
+            {#key activeFrameKey}
                 {#if inCallHere}
                     <div
                         class="p-4 flex flex-col items-center gap-3 text-center"
@@ -444,9 +525,21 @@
                             >
                             <span
                                 class="block text-xs text-zam-textMuted truncate"
-                                >{widgetOrigin(w.url) ?? w.url}</span
+                                >{w.bundle
+                                    ? t("widgets.bundle.storedInRoom")
+                                    : (widgetOrigin(w.url) ?? w.url)}</span
                             >
                         </button>
+                        {#if offeredUpdate(w)}
+                            <button
+                                type="button"
+                                disabled={updatingKey !== null}
+                                onclick={() => applyUpdate(w)}
+                                class="shrink-0 rounded px-2 py-1 text-xs font-medium text-zam-accent hover:underline disabled:opacity-50 whitespace-nowrap"
+                            >
+                                {updateLabel(w)}
+                            </button>
+                        {/if}
                         {#if inThisRoomCall && !voiceCallState.callWidgetIds.includes(w.id)}
                             <button
                                 type="button"
@@ -468,10 +561,6 @@
 {#if resizing}
     <!-- Covers the widget iframes for the length of a width drag. -->
     <div class="fixed inset-0 z-50 cursor-col-resize" aria-hidden="true"></div>
-{/if}
-
-{#if adding && interfaceState.modal === "add-widget"}
-    <AddWidgetDialog roomId={room.roomId} />
 {/if}
 
 {#if interfaceState.modal === "widget-permissions" && activeWidget}

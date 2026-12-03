@@ -1,5 +1,6 @@
 import { readScoped, writeScoped } from "$lib/utils/scopedStorage";
 import type { RoomWidget } from "$lib/utils/widgets";
+import { widgetApprovalUrl } from "$lib/utils/widgetBundle";
 
 /** Which widget is open in which room, and a counter for widget list changes. */
 export const widgetsState = $state<{
@@ -42,10 +43,11 @@ type ApprovalMap = Record<string, WidgetApproval>;
 
 function approvalKey(
     roomId: string,
-    w: Pick<RoomWidget, "id" | "url">,
+    w: Pick<RoomWidget, "id" | "url" | "bundle">,
 ): string {
-    // The raw url is part of the key, so a changed url asks again.
-    return `${roomId}|${w.id}|${w.url}`;
+    // The approval url is part of the key (a bundle's content hash, else the
+    // raw url), so a changed widget asks again.
+    return `${roomId}|${w.id}|${widgetApprovalUrl(w)}`;
 }
 
 /** Reads one stored record. Records written before `denied` existed read as

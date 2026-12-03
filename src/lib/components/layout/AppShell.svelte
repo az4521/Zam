@@ -44,6 +44,15 @@
     const loadShareTargetSheet = lazy(
         () => import("$lib/components/messages/ShareTargetSheet.svelte"),
     );
+    const loadAddWidgetDialog = lazy(
+        () => import("$lib/components/layout/AddWidgetDialog.svelte"),
+    );
+    // After a widget is added, show the widgets panel so the new one is visible.
+    // A no-op when it is already open (the add came from the panel itself).
+    function showWidgetsSidebar() {
+        if (interfaceState.sidebar !== "widgets")
+            openSidebar("widgets", () => {});
+    }
     const loadWhatsNewModal = lazy(
         () => import("$lib/components/layout/WhatsNewModal.svelte"),
     );
@@ -124,6 +133,7 @@
         closeSidebar,
         closeSubPage,
         openAppSettingsTab,
+        openSidebar,
     } from "$lib/stores/interface.svelte";
     import { inviteDialogState } from "$lib/stores/inviteDialog.svelte";
     import { pollDialogState } from "$lib/stores/pollDialog.svelte";
@@ -3420,6 +3430,15 @@
         <KeyboardShortcutsDialog
             onClose={closeModal}
             onCustomize={() => openAppSettingsTab("keybinds")}
+        />
+    {/await}
+{/if}
+
+{#if interfaceState.modal === "add-widget" && interfaceState.addWidgetRoomId}
+    {#await loadAddWidgetDialog() then { default: AddWidgetDialog }}
+        <AddWidgetDialog
+            roomId={interfaceState.addWidgetRoomId}
+            onAdded={showWidgetsSidebar}
         />
     {/await}
 {/if}

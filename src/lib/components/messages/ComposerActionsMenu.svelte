@@ -18,6 +18,8 @@
         onInviteToGame?: () => void;
         onInsertTimestamp?: () => void;
         onScheduleMessage?: () => void;
+        /** Set only when the user may manage the room's widgets. */
+        onAddWidget?: () => void;
     }
     let {
         roomId,
@@ -33,6 +35,7 @@
         onInviteToGame,
         onInsertTimestamp,
         onScheduleMessage,
+        onAddWidget,
     }: Props = $props();
 
     const FALLBACK_ICON =
@@ -142,6 +145,17 @@
                           label: t("composerActionsMenu.createThread"),
                           run: () => onCreateThread?.(),
                           icon: "M21 6h-2v9H6v2c0 .55.45 1 1 1h11l4 4V7c0-.55-.45-1-1-1zm-4 6V3c0-.55-.45-1-1-1H3c-.55 0-1 .45-1 1v14l4-4h10c.55 0 1-.45 1-1z",
+                      },
+                  ]
+                : []),
+            // Filled 2x2 grid, the lucide LayoutGrid shape in this menu's fill style.
+            ...(onAddWidget
+                ? [
+                      {
+                          key: "widget",
+                          label: t("widgets.add"),
+                          run: () => onAddWidget?.(),
+                          icon: "M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z",
                       },
                   ]
                 : []),

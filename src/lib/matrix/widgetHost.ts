@@ -45,6 +45,7 @@ import {
     type IWidgetApiRequest,
 } from "matrix-widget-api";
 import { parseMatrixLink } from "$lib/utils/matrixLinks";
+import { getRoomDisplayName, getRooms } from "$lib/matrix/client";
 import {
     captureClient,
     getClient,
@@ -53,7 +54,23 @@ import {
 } from "$lib/matrix/runtime";
 import type { ClientOwnership } from "$lib/utils/clientGeneration";
 import { configuredRtcFoci } from "$lib/matrix/livekitCall";
-import { mxcToHttp, fetchMediaBytes, uploadContent } from "$lib/matrix/media";
+import {
+    mxcToHttp,
+    fetchMediaBytes,
+    fetchDecryptedBytes,
+    uploadContent,
+    uploadEncryptedBytes,
+} from "$lib/matrix/media";
+import type { EncryptedFileInfo } from "$lib/utils/decryptAttachment";
+import {
+    BUNDLE_FALLBACK_URL,
+    BUNDLE_MAX_BYTES,
+    buildBundleStateData,
+    bundleNameFromFilename,
+    readBundleManifest,
+    type WidgetBundleRef,
+    type WidgetBundleSource,
+} from "$lib/utils/widgetBundle";
 import {
     WIDGET_STATE_TYPES,
     dedupeWidgets,
@@ -235,34 +252,195 @@ export function canManageWidgets(roomId: string): boolean {
     return room.currentState.maySendStateEvent(WIDGET_STATE_TYPE, me);
 }
 
+/**
+ * Joined rooms where the current user may add widgets, with display names,
+ * sorted by name. Used by pickers that add a widget to a chosen room.
+ */
+export function listWidgetTargetRooms(): { roomId: string; name: string }[] {
+    return getRooms()
+        .filter((r) => canManageWidgets(r.roomId))
+        .map((r) => ({ roomId: r.roomId, name: getRoomDisplayName(r) }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Writes one widget state entry under `state.id` in `roomId`, with the current
+ * user as creator. Shared by new widgets and in-place updates. Throws on failure.
+ */
+async function sendRoomWidgetState(
+    roomId: string,
+    state: {
+        stateType: string;
+        id: string;
+        type: string;
+        url: string;
+        name: string;
+        data: object;
+        waitForIframeLoad: boolean;
+    },
+): Promise<void> {
+    const client = ownedClientOrThrow(captureClient());
+    const me = client.getUserId();
+    if (!me) throw new Error("not logged in");
+    const content = {
+        type: state.type,
+        url: state.url.trim(),
+        name: state.name.trim(),
+        data: state.data,
+        creatorUserId: me,
+        id: state.id,
+        waitForIframeLoad: state.waitForIframeLoad,
+    };
+    if (!parseWidgetState(state.stateType, state.id, content, me)) {
+        throw new Error("widget url must be an http(s) address");
+    }
+    await client.sendStateEvent(
+        roomId,
+        state.stateType as never,
+        content as never,
+        state.id,
+    );
+}
+
+/** Sends a new widget state entry for `roomId` and returns its generated id. Throws on failure. */
+async function sendNewRoomWidget(
+    roomId: string,
+    fields: { type: string; url: string; name: string; data: object },
+): Promise<string> {
+    const id = `zam_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    await sendRoomWidgetState(roomId, {
+        ...fields,
+        stateType: WIDGET_STATE_TYPE,
+        id,
+        waitForIframeLoad: true,
+    });
+    return id;
+}
+
 /** Adds a widget entry to `roomId` and returns its generated id. Throws on failure. */
 export async function addRoomWidget(
     roomId: string,
     opts: { url: string; name: string; type?: string },
 ): Promise<string> {
-    const client = ownedClientOrThrow(captureClient());
-    const me = client.getUserId();
-    if (!me) throw new Error("not logged in");
-    const id = `zam_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-    const content = {
+    return sendNewRoomWidget(roomId, {
         type: opts.type ?? "m.custom",
-        url: opts.url.trim(),
-        name: opts.name.trim(),
+        url: opts.url,
+        name: opts.name,
         data: {},
-        creatorUserId: me,
-        id,
-        waitForIframeLoad: true,
-    };
-    if (!parseWidgetState(WIDGET_STATE_TYPE, id, content, me)) {
-        throw new Error("widget url must be an http(s) address");
+    });
+}
+
+/**
+ * Adds a bundle widget: the state carries only the encrypted file pointer,
+ * and `url` is the fallback page other clients show. Returns its id.
+ */
+export async function addBundleWidget(
+    roomId: string,
+    opts: {
+        name: string;
+        file: EncryptedFileInfo & { url: string };
+        source?: WidgetBundleSource;
+    },
+): Promise<string> {
+    return sendNewRoomWidget(roomId, {
+        type: "m.custom",
+        url: BUNDLE_FALLBACK_URL,
+        name: opts.name,
+        data: buildBundleStateData(opts.file, opts.source),
+    });
+}
+
+/**
+ * Replaces the file and name of an existing bundle widget. The state event
+ * keeps the widget's type, url, id and state key, so the widget's stored data
+ * (keyed by room and widget id) carries over. The updater becomes the creator,
+ * since they chose this content. Throws on failure.
+ */
+export async function updateBundleWidget(
+    roomId: string,
+    widget: RoomWidget,
+    opts: {
+        name: string;
+        file: EncryptedFileInfo & { url: string };
+        source?: WidgetBundleSource;
+    },
+): Promise<void> {
+    await sendRoomWidgetState(roomId, {
+        stateType: widget.stateType,
+        id: widget.id,
+        type: widget.type,
+        url: widget.url,
+        name: opts.name,
+        data: buildBundleStateData(opts.file, opts.source),
+        waitForIframeLoad: widget.waitForIframeLoad,
+    });
+}
+
+/**
+ * Prepares a widget bundle from its HTML bytes. Rejects files over
+ * BUNDLE_MAX_BYTES. Reads the optional manifest name, then reuses `existing`
+ * (an encrypted file already in the media repo) or encrypts and uploads the
+ * bytes.
+ */
+export async function prepareBundleFromBytes(
+    html: ArrayBuffer,
+    existing?: EncryptedFileInfo & { url: string },
+): Promise<{ name?: string; file: EncryptedFileInfo & { url: string } }> {
+    if (html.byteLength > BUNDLE_MAX_BYTES) {
+        throw new Error("Widget file is too large (10 MB limit)");
     }
-    await client.sendStateEvent(
-        roomId,
-        WIDGET_STATE_TYPE as never,
-        content as never,
-        id,
+    const text = new TextDecoder("utf-8", { fatal: false }).decode(html);
+    const { name } = readBundleManifest(text);
+    const owner = captureClient();
+    const file = existing ?? (await uploadEncryptedBytes(owner, html));
+    ownedClientOrThrow(owner);
+    return { name, file };
+}
+
+/** Downloads and decrypts a bundle's HTML. Throws if the integrity hash fails. */
+export async function loadWidgetBundleHtml(
+    bundle: WidgetBundleRef,
+    signal?: AbortSignal,
+): Promise<string> {
+    const bytes = await fetchDecryptedBytes(
+        bundle.file,
+        BUNDLE_MAX_BYTES,
+        signal,
     );
-    return id;
+    return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+}
+
+/**
+ * Adds a room HTML file (an `m.file` message) as a bundle widget. An encrypted
+ * file is reused in place, so the bytes are not uploaded again; a plain one is
+ * downloaded and re-encrypted. Returns the new widget id.
+ */
+export async function addBundleWidgetFromFileContent(
+    roomId: string,
+    content: {
+        body?: string;
+        filename?: string;
+        url?: string;
+        file?: EncryptedFileInfo & { url: string };
+    },
+): Promise<string> {
+    const owner = captureClient();
+    let bytes: ArrayBuffer;
+    if (content.file) {
+        bytes = await fetchDecryptedBytes(content.file, BUNDLE_MAX_BYTES);
+    } else {
+        const http = mxcToHttp(content.url);
+        if (!http) throw new Error("file has no media url");
+        bytes = await fetchMediaBytes(http, BUNDLE_MAX_BYTES);
+    }
+    const { name, file } = await prepareBundleFromBytes(bytes, content.file);
+    ownedClientOrThrow(owner);
+    return addBundleWidget(roomId, {
+        name:
+            name ??
+            bundleNameFromFilename(content.filename ?? content.body ?? ""),
+        file,
+    });
 }
 
 /** Removes a widget entry by sending an empty state event for its key. */
@@ -994,6 +1172,14 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
         onNavigate: opts.onNavigate,
     });
     const api = new ClientWidgetApi(widget, opts.iframe, driver);
+    if (opts.widget.bundle) {
+        // The bundle frame has an opaque ("null") origin, so the library's
+        // default target (the widget URL's origin, which is the app origin for
+        // the runner) would drop every message. The frame is our own sandboxed
+        // runner document, so posting to any origin is safe here.
+        (api.transport as unknown as { targetOrigin: string }).targetOrigin =
+            "*";
+    }
     // Without a viewed room the API drops every fed event and state update
     // for a widget that has no timeline capability (most of them), and never
     // pushes the initial room state after capabilities are approved: the

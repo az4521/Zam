@@ -35,11 +35,15 @@
     } from "$lib/plugins/repoList";
     import {
         normalizeRepoRef,
-        rawUrl,
-        parseIndex,
         repoKey,
         type PluginIndexEntry,
+        type WidgetIndexEntry,
     } from "$lib/plugins/repo";
+    import { fetchRepoIndex } from "$lib/plugins/repoIndex";
+    import { installRepoWidget } from "$lib/plugins/widgetRepo";
+    import { listWidgetTargetRooms } from "$lib/matrix/widgetHost";
+    import { matrixErrorMessage } from "$lib/utils/knock";
+    import { showErrorToast, showToast } from "$lib/stores/toasts.svelte";
     import type {
         PullSummary,
         PluginSyncPayload,
@@ -349,34 +353,70 @@
     type BrowseState = {
         loading: boolean;
         entries: PluginIndexEntry[];
+        widgets: WidgetIndexEntry[];
         error: string | null;
     };
     let browse = $state<Record<string, BrowseState>>({});
 
-    async function loadRepo(ref: string) {
-        browse[ref] = { loading: true, entries: [], error: null };
+    // Browse tabs: plugins and themes share the plugin list, split by category.
+    type BrowseTab = "plugins" | "themes" | "widgets";
+    const BROWSE_TABS: BrowseTab[] = ["plugins", "themes", "widgets"];
+    let browseTab = $state<BrowseTab>("plugins");
+
+    /** Entries shown under the current browse tab for one repo. */
+    function visibleEntries(ref: string): PluginIndexEntry[] {
+        const category = browseTab === "themes" ? "theme" : "plugin";
+        return (browse[ref]?.entries ?? []).filter(
+            (e) => e.category === category,
+        );
+    }
+
+    // Joined rooms the user can add widgets to. Recomputed when the tab opens.
+    const targetRooms = $derived.by(() => {
+        void browseTab;
+        return listWidgetTargetRooms();
+    });
+    // Chosen room per widget row, keyed by `${repoRef}|${widgetId}`.
+    let widgetTarget = $state<Record<string, string>>({});
+    let widgetBusy = $state<Record<string, boolean>>({});
+
+    async function addRepoWidget(
+        repoRef: string,
+        entry: WidgetIndexEntry,
+        key: string,
+    ) {
+        const roomId = widgetTarget[key];
+        if (!roomId || widgetBusy[key]) return;
+        widgetBusy[key] = true;
         try {
-            const parsed = normalizeRepoRef(ref);
-            const res = await fetch(rawUrl(parsed, "index.json"));
-            if (!res.ok) {
-                browse[ref] = {
-                    loading: false,
-                    entries: [],
-                    error: t("pluginsSettings.noIndexJson", {
-                        status: res.status,
-                    }),
-                };
-                return;
-            }
+            await installRepoWidget(repoRef, entry.id, roomId);
+            showToast(t("pluginsSettings.widgetAdded", { name: entry.name }), {
+                tone: "accent",
+            });
+        } catch (err) {
+            showErrorToast(
+                matrixErrorMessage(err, t("pluginsSettings.widgetAddFailed")),
+            );
+        } finally {
+            widgetBusy[key] = false;
+        }
+    }
+
+    async function loadRepo(ref: string) {
+        browse[ref] = { loading: true, entries: [], widgets: [], error: null };
+        try {
+            const index = await fetchRepoIndex(ref);
             browse[ref] = {
                 loading: false,
-                entries: parseIndex(await res.json()),
+                entries: index.plugins,
+                widgets: index.widgets,
                 error: null,
             };
         } catch (e) {
             browse[ref] = {
                 loading: false,
                 entries: [],
+                widgets: [],
                 error: (e as Error).message,
             };
         }
@@ -796,6 +836,29 @@
             {#if installError}
                 <p class="text-sm text-zam-danger mb-2">{installError}</p>
             {/if}
+            <div
+                class="flex items-center gap-1 mb-4 p-1 rounded bg-zam-backgroundTertiary"
+                role="tablist"
+            >
+                {#each BROWSE_TABS as tab (tab)}
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={browseTab === tab}
+                        onclick={() => (browseTab = tab)}
+                        class="flex-1 py-1 text-xs rounded transition-colors {browseTab ===
+                        tab
+                            ? 'bg-zam-messageHover text-zam-textPrimary'
+                            : 'text-zam-textMuted hover:text-zam-textPrimary'}"
+                    >
+                        {tab === "plugins"
+                            ? t("pluginsSettings.tabPlugins")
+                            : tab === "themes"
+                              ? t("pluginsSettings.tabThemes")
+                              : t("pluginsSettings.tabWidgets")}
+                    </button>
+                {/each}
+            </div>
             <div class="space-y-4">
                 {#each repoList as repo (repo.ref)}
                     <div>
@@ -812,13 +875,104 @@
                             <p class="text-xs text-zam-textMuted">
                                 {browse[repo.ref].error}
                             </p>
-                        {:else if !browse[repo.ref]?.entries.length}
+                        {:else if browseTab === "widgets"}
+                            {#if !browse[repo.ref]?.widgets.length}
+                                <p class="text-xs text-zam-textMuted">
+                                    {t(
+                                        "pluginsSettings.noWidgetsInThisRepoYet",
+                                    )}
+                                </p>
+                            {:else}
+                                {#if !targetRooms.length}
+                                    <p class="text-xs text-zam-textMuted mb-2">
+                                        {t(
+                                            "pluginsSettings.noRoomsToAddWidget",
+                                        )}
+                                    </p>
+                                {/if}
+                                <div class="space-y-2">
+                                    {#each browse[repo.ref].widgets as widget (widget.id)}
+                                        {@const key = `${repo.ref}|${widget.id}`}
+                                        <div
+                                            class="flex flex-col gap-2 p-2 rounded bg-zam-backgroundSecondary"
+                                        >
+                                            <div>
+                                                <p
+                                                    class="text-sm font-medium text-zam-textPrimary"
+                                                >
+                                                    {widget.name}
+                                                </p>
+                                                <p
+                                                    class="text-xs text-zam-textMuted"
+                                                >
+                                                    v{widget.version} · {widget.author}
+                                                </p>
+                                                <p
+                                                    class="text-xs text-zam-textSecondary mt-0.5"
+                                                >
+                                                    {widget.description}
+                                                </p>
+                                            </div>
+                                            <div
+                                                class="flex items-center gap-2"
+                                            >
+                                                <select
+                                                    value={widgetTarget[key] ??
+                                                        ""}
+                                                    onchange={(e) =>
+                                                        (widgetTarget[key] =
+                                                            e.currentTarget.value)}
+                                                    aria-label={t(
+                                                        "pluginsSettings.addWidgetToRoom",
+                                                        { name: widget.name },
+                                                    )}
+                                                    disabled={!targetRooms.length}
+                                                    class="flex-1 min-w-0 text-xs rounded bg-zam-backgroundTertiary text-zam-textPrimary border border-zam-divider px-1 py-1"
+                                                >
+                                                    <option value=""
+                                                        >{t(
+                                                            "pluginsSettings.chooseRoom",
+                                                        )}</option
+                                                    >
+                                                    {#each targetRooms as room (room.roomId)}
+                                                        <option
+                                                            value={room.roomId}
+                                                            >{room.name}</option
+                                                        >
+                                                    {/each}
+                                                </select>
+                                                <button
+                                                    type="button"
+                                                    onclick={() =>
+                                                        addRepoWidget(
+                                                            repo.ref,
+                                                            widget,
+                                                            key,
+                                                        )}
+                                                    disabled={!widgetTarget[
+                                                        key
+                                                    ] || widgetBusy[key]}
+                                                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                                                    >{t(
+                                                        "pluginsSettings.addToRoom",
+                                                    )}</button
+                                                >
+                                            </div>
+                                        </div>
+                                    {/each}
+                                </div>
+                            {/if}
+                        {:else if !visibleEntries(repo.ref).length}
                             <p class="text-xs text-zam-textMuted">
-                                {t("pluginsSettings.noPluginsInThisRepoYet")}
+                                {browseTab === "themes"
+                                    ? t("pluginsSettings.noThemesInThisRepoYet")
+                                    : t(
+                                          "pluginsSettings.noPluginsInThisRepoYet",
+                                      )}
                             </p>
                         {:else}
                             <div class="space-y-2">
-                                {#each browse[repo.ref].entries as entry (entry.id)}
+                                {#each visibleEntries(repo.ref) as entry (entry.id)}
                                     {@const alreadyInstalled =
                                         entry.id in installedPlugins}
                                     <div

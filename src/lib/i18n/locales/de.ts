@@ -5412,6 +5412,25 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.addDialog.add": "Hinzufügen",
     "widgets.addDialog.added": "Widget hinzugefügt",
     "widgets.addDialog.failed": "Das Widget konnte nicht hinzugefügt werden",
+    "widgets.bundle.loadFailed": "Dieses Widget konnte nicht geladen werden.",
+    "widgets.bundle.storedInRoom":
+        "Eine Widget-Datei, die in diesem Raum gespeichert ist.",
+    "widgets.bundle.added": "Widget zu diesem Raum hinzugefügt",
+    "widgets.bundle.addFailed":
+        "Diese Datei konnte nicht als Widget hinzugefügt werden.",
+    "widgets.bundle.addAsWidget": "Als Widget hinzufügen",
+    "widgets.bundle.upload": "HTML-Datei hochladen",
+    "widgets.bundle.helper":
+        "Eine einzelne HTML-Datei, verschlüsselt in diesem Raum gespeichert und getrennt von Zam ausgeführt.",
+    "widgets.bundle.updateTo": "Auf {version} aktualisieren",
+    "widgets.bundle.updating": "Wird aktualisiert…",
+    "widgets.bundle.updated": "Widget aktualisiert",
+    "widgets.bundle.updateFailed":
+        "Dieses Widget konnte nicht aktualisiert werden.",
+    "widgets.bundle.upToDate":
+        "Dieses Widget ist bereits auf dem neuesten Stand.",
+    "widgets.bundle.notHtml":
+        "Bitte eine HTML-Datei auswählen (.html oder .htm).",
     "widgets.slash.noPermission":
         "Du hast keine Berechtigung, Widgets zu diesem Raum hinzuzufügen.",
     "widgets.slash.invalidUrl":
@@ -5487,6 +5506,35 @@ const messages: Partial<Record<MessageKey, string>> = {
     "scheduledMessages.confirmCancel": "Abbruch bestätigen",
     "scheduledMessages.actionFailed":
         "Geplante Nachricht konnte nicht geändert werden",
+    // Repo widgets
+    "pluginsSettings.tabPlugins": "Plugins",
+    "pluginsSettings.tabThemes": "Themes",
+    "pluginsSettings.tabWidgets": "Widgets",
+    "pluginsSettings.noThemesInThisRepoYet":
+        "Dieses Repo hat noch keine Themes.",
+    "pluginsSettings.noWidgetsInThisRepoYet":
+        "Dieses Repo hat noch keine Widgets.",
+    "pluginsSettings.noRoomsToAddWidget":
+        "Du kannst in keinem deiner Räume Widgets hinzufügen.",
+    "pluginsSettings.addWidgetToRoom": "Raum für {name}",
+    "pluginsSettings.chooseRoom": "Raum wählen",
+    "pluginsSettings.addToRoom": "Zum Raum hinzufügen",
+    "pluginsSettings.widgetAdded": "{name} zum Raum hinzugefügt.",
+    "pluginsSettings.widgetAddFailed":
+        "Widget konnte nicht hinzugefügt werden.",
+    "widgets.repos.title": "Aus Repositories",
+    "widgets.repos.loading": "Widgets werden geladen ...",
+    "widgets.repos.empty": "Keine Widgets in deinen Plugin-Repositories.",
+    "widgets.repos.addFailed": "Widget konnte nicht hinzugefügt werden.",
+    "widgetRepo.indexFetchFailed":
+        "Repository-Index konnte nicht gelesen werden (HTTP {status}).",
+    "widgetRepo.notFound": "Dieses Widget ist nicht mehr im Repository.",
+    "widgetRepo.fetchFailed":
+        "Widget konnte nicht geladen werden (HTTP {status}).",
+    "widgetRepo.sizeMismatch":
+        "Die Widget-Datei passt nicht zum Repository-Index.",
+    "widgetRepo.checksumMismatch":
+        "Die Widget-Datei passt nicht zur veröffentlichten Prüfsumme.",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: de };

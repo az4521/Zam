@@ -1978,6 +1978,30 @@ export const en = {
     "pluginSettingsForm.removeRow": "Remove row",
 
     // src/lib/components/settings/PluginsSettings.svelte
+    "pluginsSettings.tabPlugins": "Plugins",
+    "pluginsSettings.tabThemes": "Themes",
+    "pluginsSettings.tabWidgets": "Widgets",
+    "pluginsSettings.noThemesInThisRepoYet": "This repo has no themes yet.",
+    "pluginsSettings.noWidgetsInThisRepoYet": "This repo has no widgets yet.",
+    "pluginsSettings.noRoomsToAddWidget":
+        "You can't add widgets to any room you have joined.",
+    "pluginsSettings.addWidgetToRoom": "Room for {name}",
+    "pluginsSettings.chooseRoom": "Choose a room",
+    "pluginsSettings.addToRoom": "Add to room",
+    "pluginsSettings.widgetAdded": "Added {name} to the room.",
+    "pluginsSettings.widgetAddFailed": "Couldn't add the widget.",
+    "widgets.repos.title": "From repositories",
+    "widgets.repos.loading": "Loading widgets...",
+    "widgets.repos.empty": "No widgets in your plugin repositories.",
+    "widgets.repos.addFailed": "Couldn't add the widget.",
+    "widgetRepo.indexFetchFailed":
+        "Couldn't read the repository index (HTTP {status}).",
+    "widgetRepo.notFound": "That widget is no longer in the repository.",
+    "widgetRepo.fetchFailed": "Couldn't download the widget (HTTP {status}).",
+    "widgetRepo.sizeMismatch":
+        "The widget file doesn't match the repository index.",
+    "widgetRepo.checksumMismatch":
+        "The widget file doesn't match its published checksum.",
     "pluginsSettings.back": "← Back",
     "pluginsSettings.syncYourEnabledPluginsSettingsTo":
         "Sync your enabled plugins + settings to your Matrix account (per-device otherwise). Pulling shows what will change before anything runs.",
@@ -5163,6 +5187,20 @@ export const en = {
     "widgets.addDialog.add": "Add",
     "widgets.addDialog.added": "Widget added",
     "widgets.addDialog.failed": "Could not add the widget",
+    "widgets.bundle.loadFailed": "This widget could not be loaded.",
+    "widgets.bundle.storedInRoom": "A widget file stored in this room.",
+    "widgets.bundle.added": "Widget added to this room",
+    "widgets.bundle.addFailed": "Could not add this file as a widget.",
+    "widgets.bundle.addAsWidget": "Add as widget",
+    "widgets.bundle.upload": "Upload HTML file",
+    "widgets.bundle.helper":
+        "A single HTML file, stored encrypted in this room and run isolated from Zam.",
+    "widgets.bundle.updateTo": "Update to {version}",
+    "widgets.bundle.updating": "Updating…",
+    "widgets.bundle.updated": "Widget updated",
+    "widgets.bundle.updateFailed": "Could not update this widget.",
+    "widgets.bundle.upToDate": "This widget is already up to date.",
+    "widgets.bundle.notHtml": "Choose an HTML file (.html or .htm).",
     "widgets.slash.noPermission":
         "You do not have permission to add widgets to this room.",
     "widgets.slash.invalidUrl": "Enter an http:// or https:// widget address.",

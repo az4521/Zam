@@ -1,0 +1,134 @@
+<!doctype html>
+<!--
+  Bundle widget runner. The app mounts this page in a sandboxed iframe WITHOUT
+  allow-same-origin, so this document has an opaque ("null") origin and its own
+  CSP, isolated from the app's origin and storage. The app posts the widget HTML
+  to it (zam-widget-runner-load); the runner rewrites itself with that HTML, and
+  the widget talks to the app over the normal Matrix widget postMessage protocol.
+  The handshake is: runner posts zam-widget-runner-ready to the parent, the parent
+  answers with the load message, and only the parent window at the app origin
+  is accepted in either direction.
+-->
+<html>
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; base-uri * data: blob:; form-action *">
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<style>html, body { background: transparent; }</style>
+</head>
+<body>
+<script>
+(function () {
+    // This page runs arbitrary widget HTML. Outside the app's sandboxed iframe
+    // (opaque origin) it would run with the app's origin and could read its
+    // storage, so refuse to do anything unless we really are sandboxed.
+    if (!self.origin || self.origin !== "null") return;
+
+    // location.origin is the URL's origin even in an opaque document: the app origin.
+    var parentOrigin = location.origin;
+    if (window.parent === window) return;
+
+    // Runs inside the widget document, so it must not reference any runner
+    // closure variables. Installs an in-memory localStorage/sessionStorage.
+    // indexedDB and cookies are unavailable in the opaque origin.
+    function shim(initial, parentOrigin) {
+        function makeStorage(persist) {
+            var data = {};
+            if (persist && initial) {
+                for (var k in initial) {
+                    if (Object.prototype.hasOwnProperty.call(initial, k) && typeof initial[k] === "string") {
+                        data[k] = initial[k];
+                    }
+                }
+            }
+            function post(op, key, value) {
+                if (!persist) return;
+                try {
+                    var msg = { type: "zam-widget-storage", op: op };
+                    if (key !== undefined) msg.key = key;
+                    if (value !== undefined) msg.value = value;
+                    window.parent.postMessage(msg, parentOrigin);
+                } catch (e) { /* parent gone: keep the local copy only */ }
+            }
+            var storage = {
+                getItem: function (k) {
+                    k = String(k);
+                    return Object.prototype.hasOwnProperty.call(data, k) ? data[k] : null;
+                },
+                setItem: function (k, v) {
+                    k = String(k);
+                    v = String(v);
+                    data[k] = v;
+                    post("set", k, v);
+                },
+                removeItem: function (k) {
+                    k = String(k);
+                    delete data[k];
+                    post("remove", k);
+                },
+                clear: function () {
+                    data = {};
+                    post("clear");
+                },
+                key: function (i) {
+                    var keys = Object.keys(data);
+                    return i >= 0 && i < keys.length ? keys[i] : null;
+                }
+            };
+            Object.defineProperty(storage, "length", {
+                get: function () { return Object.keys(data).length; },
+                enumerable: true
+            });
+            return storage;
+        }
+        try {
+            Object.defineProperty(window, "localStorage", { value: makeStorage(true), configurable: true });
+        } catch (e) { /* ignore */ }
+        try {
+            Object.defineProperty(window, "sessionStorage", { value: makeStorage(false), configurable: true });
+        } catch (e) { /* ignore */ }
+    }
+
+    function safeJson(value) {
+        return JSON.stringify(value)
+            .replace(/</g, "\\u003c")
+            .replace(/\u2028/g, "\\u2028")
+            .replace(/\u2029/g, "\\u2029");
+    }
+
+    function isPlainObject(v) {
+        return Object.prototype.toString.call(v) === "[object Object]";
+    }
+
+    // Never put anything before a doctype (that would trigger quirks mode).
+    // The head pattern requires whitespace or '>' after "head" so <header> is not matched.
+    function injectShim(html, tag) {
+        var m = /<head(?:\s[^>]*)?>/i.exec(html);
+        if (!m) m = /<!doctype[^>]*>/i.exec(html);
+        if (m) {
+            var at = m.index + m[0].length;
+            return html.slice(0, at) + tag + html.slice(at);
+        }
+        return tag + html;
+    }
+
+    function onMessage(ev) {
+        if (ev.source !== window.parent || ev.origin !== parentOrigin) return;
+        var d = ev.data;
+        if (!d || d.type !== "zam-widget-runner-load" || typeof d.html !== "string") return;
+        window.removeEventListener("message", onMessage);
+        var storage = isPlainObject(d.storage) ? d.storage : {};
+        var tag = "<script>(" + shim.toString() + ")(" + safeJson(storage) + "," +
+            JSON.stringify(parentOrigin) + ");<\/script>";
+        var out = injectShim(d.html, tag);
+        document.open();
+        document.write(out);
+        document.close();
+    }
+
+    window.addEventListener("message", onMessage);
+    window.parent.postMessage({ type: "zam-widget-runner-ready" }, parentOrigin);
+})();
+</script>
+</body>
+</html>

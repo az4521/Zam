@@ -4819,6 +4819,23 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.addDialog.add": "追加",
     "widgets.addDialog.added": "ウィジェットを追加しました",
     "widgets.addDialog.failed": "ウィジェットを追加できませんでした",
+    "widgets.bundle.loadFailed": "このウィジェットを読み込めませんでした。",
+    "widgets.bundle.storedInRoom":
+        "このルームに保存されたウィジェットファイルです。",
+    "widgets.bundle.added": "ウィジェットをこのルームに追加しました",
+    "widgets.bundle.addFailed":
+        "このファイルをウィジェットとして追加できませんでした。",
+    "widgets.bundle.addAsWidget": "ウィジェットとして追加",
+    "widgets.bundle.upload": "HTMLファイルをアップロード",
+    "widgets.bundle.helper":
+        "1つのHTMLファイルを、このルームに暗号化して保存し、Zamから分離して実行します。",
+    "widgets.bundle.updateTo": "{version} に更新",
+    "widgets.bundle.updating": "更新中…",
+    "widgets.bundle.updated": "ウィジェットを更新しました",
+    "widgets.bundle.updateFailed": "このウィジェットを更新できませんでした。",
+    "widgets.bundle.upToDate": "このウィジェットは最新です。",
+    "widgets.bundle.notHtml":
+        "HTMLファイル（.html または .htm）を選択してください。",
     "widgets.slash.noPermission":
         "このルームにウィジェットを追加する権限がありません。",
     "widgets.slash.invalidUrl":
@@ -4886,6 +4903,34 @@ const messages: Partial<Record<MessageKey, string>> = {
     "scheduledMessages.cancel": "キャンセル",
     "scheduledMessages.confirmCancel": "キャンセルを確定",
     "scheduledMessages.actionFailed": "予約メッセージを更新できませんでした",
+    // Repo widgets
+    "pluginsSettings.tabPlugins": "プラグイン",
+    "pluginsSettings.tabThemes": "テーマ",
+    "pluginsSettings.tabWidgets": "ウィジェット",
+    "pluginsSettings.noThemesInThisRepoYet":
+        "このリポジトリにはまだテーマがありません。",
+    "pluginsSettings.noWidgetsInThisRepoYet":
+        "このリポジトリにはまだウィジェットがありません。",
+    "pluginsSettings.noRoomsToAddWidget":
+        "参加しているルームにウィジェットを追加できません。",
+    "pluginsSettings.addWidgetToRoom": "{name} のルーム",
+    "pluginsSettings.chooseRoom": "ルームを選択",
+    "pluginsSettings.addToRoom": "ルームに追加",
+    "pluginsSettings.widgetAdded": "{name} をルームに追加しました。",
+    "pluginsSettings.widgetAddFailed": "ウィジェットを追加できませんでした。",
+    "widgets.repos.title": "リポジトリから",
+    "widgets.repos.loading": "ウィジェットを読み込み中...",
+    "widgets.repos.empty": "プラグインリポジトリにウィジェットはありません。",
+    "widgets.repos.addFailed": "ウィジェットを追加できませんでした。",
+    "widgetRepo.indexFetchFailed":
+        "リポジトリのインデックスを読み込めませんでした (HTTP {status})。",
+    "widgetRepo.notFound": "そのウィジェットはリポジトリにもうありません。",
+    "widgetRepo.fetchFailed":
+        "ウィジェットをダウンロードできませんでした (HTTP {status})。",
+    "widgetRepo.sizeMismatch":
+        "ウィジェットのファイルがリポジトリのインデックスと一致しません。",
+    "widgetRepo.checksumMismatch":
+        "ウィジェットのファイルが公開されたチェックサムと一致しません。",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ja };

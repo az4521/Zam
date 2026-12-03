@@ -9,6 +9,7 @@ import {
     EventKind,
     WidgetEventCapability,
 } from "matrix-widget-api";
+import { parseWidgetBundle, type WidgetBundleRef } from "./widgetBundle";
 
 /** Both state types rooms use for widgets; `m.widget` is the newer one. */
 export const WIDGET_STATE_TYPES = [
@@ -34,6 +35,8 @@ export interface RoomWidget {
     waitForIframeLoad: boolean;
     /** content.avatar_url (mxc) or null. */
     avatarUrl: string | null;
+    /** The encrypted bundle pointer in content.data, or null. */
+    bundle: WidgetBundleRef | null;
 }
 
 const CALL_WIDGET_TYPES: ReadonlySet<string> = new Set([
@@ -108,6 +111,7 @@ export function parseWidgetState(
                 ? content.waitForIframeLoad
                 : true,
         avatarUrl: avatar,
+        bundle: parseWidgetBundle(content.data),
     };
 }
 

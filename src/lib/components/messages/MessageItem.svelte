@@ -82,6 +82,7 @@
         Trash2,
         ChevronRight,
         MessagesSquare,
+        LayoutGrid,
     } from "lucide-svelte";
     import {
         bridgedThreadForEvent,
@@ -269,6 +270,7 @@
     import {
         interfaceState,
         openModal,
+        openSidebar,
         closeModal,
         clearModalIfOwner,
     } from "$lib/stores/interface.svelte";
@@ -284,6 +286,12 @@
         type PowerLevelTag,
     } from "$lib/utils/powerLevelTags";
     import { showErrorToast, showToast } from "$lib/stores/toasts.svelte";
+    import {
+        addBundleWidgetFromFileContent,
+        canManageWidgets,
+    } from "$lib/matrix/widgetHost";
+    import { isWidgetHtmlFile } from "$lib/utils/widgetBundle";
+    import type { EncryptedFileInfo } from "$lib/utils/decryptAttachment";
     import {
         publishMessageMenu,
         type DesktopMenuItem,
@@ -2304,6 +2312,29 @@
      * player's own download can't stand in: for MIDI and tracker modules it
      * holds a WAV rendered here, and for streamed audio a MediaSource.
      */
+    // "Add as widget" on an HTML file message. One add at a time.
+    let addingWidget = $state(false);
+    async function addFileAsWidget() {
+        if (addingWidget) return;
+        addingWidget = true;
+        try {
+            await addBundleWidgetFromFileContent(room.roomId, {
+                body: content?.body as string | undefined,
+                filename: mediaFilename,
+                url: content?.url as string | undefined,
+                file: content?.file as
+                    (EncryptedFileInfo & { url: string }) | undefined,
+            });
+            showToast(t("widgets.bundle.added"), { tone: "accent" });
+            openSidebar("widgets", () => {});
+        } catch (err) {
+            console.error("Failed to add file as widget", err);
+            showErrorToast(t("widgets.bundle.addFailed"));
+        } finally {
+            addingWidget = false;
+        }
+    }
+
     async function downloadAttachment(e: MouseEvent) {
         const quiet = e.shiftKey;
         const file = content?.file as EncryptedFile | undefined;
@@ -3973,6 +4004,17 @@
                             </button>
                         {/if}
                     </div>
+                    {#if isWidgetHtmlFile(fileName, (content?.info as { mimetype?: string } | undefined)?.mimetype) && canManageWidgets(room.roomId)}
+                        <button
+                            type="button"
+                            onclick={addFileAsWidget}
+                            disabled={addingWidget}
+                            class="mt-1 flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium text-zam-accent bg-zam-backgroundTertiary hover:bg-zam-messageHover transition-colors disabled:opacity-50"
+                        >
+                            <LayoutGrid size={14} aria-hidden="true" />
+                            {t("widgets.bundle.addAsWidget")}
+                        </button>
+                    {/if}
                 {:else}
                     <div
                         class={bubble.bubble

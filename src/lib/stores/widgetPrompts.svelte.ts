@@ -18,6 +18,7 @@ import {
     type WidgetApproval,
 } from "./widgets.svelte";
 import { widgetOrigin, type RoomWidget } from "$lib/utils/widgets";
+import { widgetApprovalUrl } from "$lib/utils/widgetBundle";
 
 export interface WidgetPromptDecision {
     /** Approved capability strings ("openid" in OpenID mode). */
@@ -135,7 +136,7 @@ function approvalKey(
     roomId: string,
     w: RoomWidget,
 ): string {
-    return [userId ?? "", roomId, w.id, w.url].join("\u0000");
+    return [userId ?? "", roomId, w.id, widgetApprovalUrl(w)].join("\u0000");
 }
 
 /**

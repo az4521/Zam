@@ -1104,6 +1104,49 @@ export async function fetchDecryptedAttachment(
 }
 
 /**
+ * Fetch an encrypted file (`file`, an EncryptedFile) from the homeserver,
+ * refusing anything over `maxBytes`, verify and decrypt it, and return the
+ * plaintext bytes. Unlike fetchDecryptedAttachment there is no MIME pinning:
+ * the caller interprets the bytes itself. Throws if the integrity hash fails.
+ */
+export async function fetchDecryptedBytes(
+    file: EncryptedFileInfo & { url: string },
+    maxBytes: number,
+    signal?: AbortSignal,
+): Promise<ArrayBuffer> {
+    const httpUrl = mxcToHttp(file.url);
+    if (!httpUrl)
+        throw new Error(t("media.encryptedAttachmentHasAnInvalidUrl"));
+    const ciphertext = await fetchMediaBytes(httpUrl, maxBytes, signal);
+    return decryptAttachment(ciphertext, file);
+}
+
+/**
+ * Encrypt `plaintext` and upload the ciphertext to the media repo, whatever the
+ * room's encryption state. Uploaded as application/octet-stream with no
+ * filename. Returns the EncryptedFile metadata with its `url`.
+ */
+export async function uploadEncryptedBytes(
+    owner: ClientOwnership<MatrixClient>,
+    plaintext: ArrayBuffer,
+): Promise<EncryptedFileInfo & { url: string }> {
+    const { data, info } = await encryptAttachment(plaintext);
+    ownedClientOrThrow(owner);
+    const encryptedBlob = new Blob([data], {
+        type: "application/octet-stream",
+    });
+    const { content_uri } = await watchedUpload(
+        ownedClientOrThrow(owner),
+        encryptedBlob,
+        {
+            type: "application/octet-stream",
+            includeFilename: false,
+        },
+    );
+    return { ...info, url: content_uri };
+}
+
+/**
  * As fetchDecryptedAttachment, but as an object URL the caller owns and must
  * revoke. Prefer decryptedBlobCache when the file is shown more than once.
  */

@@ -146,6 +146,9 @@ export const interfaceState = $state({
      *  semantics as composerPickerOwner: prevents both main and thread menus
      *  from rendering when only one composer's slot is claimed. */
     composerActionsOwner: null as string | null,
+    /** The room the "add-widget" modal adds to. Set alongside that modal by
+     *  openAddWidgetDialog, cleared by its close handler. */
+    addWidgetRoomId: null as string | null,
     /** Focuses the message composer, if one is mounted (set by MessageInput). */
     focusComposer: null as null | (() => void),
     /** Opens the main composer's file picker (set by MessageInput). */
@@ -245,6 +248,16 @@ export function releaseComposerActions(owner: string): void {
     ) {
         closeModal();
     }
+}
+
+/** Open the "Add widget" dialog for `roomId`. Claims the "add-widget" modal
+ *  slot first, then sets the room, per the openModal ordering contract. Callers
+ *  anywhere (widgets sidebar, composer "+" menu) share this one path. */
+export function openAddWidgetDialog(roomId: string): void {
+    openModal("add-widget", () => {
+        interfaceState.addWidgetRoomId = null;
+    });
+    interfaceState.addWidgetRoomId = roomId;
 }
 
 /**

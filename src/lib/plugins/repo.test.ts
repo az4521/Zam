@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
     normalizeRepoRef,
     rawUrl,
-    parseIndex,
+    parseIndex as parseRepoIndex,
     isSafeRelPath,
     isCommitSha,
     pinnedFileUrl,
@@ -10,6 +10,9 @@ import {
     repoKey,
     type RepoRef,
 } from "./repo";
+
+/** Plugins only; the plugin-list tests predate the widgets list. */
+const parseIndex = (input: unknown) => parseRepoIndex(input).plugins;
 
 describe("normalizeRepoRef", () => {
     it("accepts owner/repo and defaults to main branch", () => {
@@ -227,6 +230,7 @@ describe("parseIndex", () => {
                 description: "A foo plugin",
                 author: "Alice",
                 path: "plugins/foo",
+                category: "plugin",
             },
             {
                 id: "bar",
@@ -235,8 +239,105 @@ describe("parseIndex", () => {
                 description: "A bar plugin",
                 author: "Bob",
                 path: "plugins/bar",
+                category: "plugin",
             },
         ]);
+    });
+
+    it("marks category theme and treats missing or unknown category as plugin", () => {
+        const base = {
+            name: "N",
+            version: "1.0.0",
+            description: "d",
+            author: "a",
+        };
+        const out = parseIndex({
+            schema: 1,
+            plugins: [
+                { ...base, id: "t", path: "t", category: "theme" },
+                { ...base, id: "p", path: "p" },
+                { ...base, id: "u", path: "u", category: "weird" },
+            ],
+        });
+        expect(out.map((e) => [e.id, e.category])).toEqual([
+            ["t", "theme"],
+            ["p", "plugin"],
+            ["u", "plugin"],
+        ]);
+    });
+
+    it("parses widgets, returning [] when the field is missing", () => {
+        const plugins = [
+            {
+                id: "p",
+                name: "P",
+                version: "1.0.0",
+                description: "d",
+                author: "a",
+                path: "p",
+            },
+        ];
+        expect(parseRepoIndex({ schema: 1, plugins }).widgets).toEqual([]);
+        expect(parseRepoIndex({ schema: 1, plugins }).plugins).toHaveLength(1);
+    });
+
+    it("throws when widgets is present but not an array", () => {
+        expect(() =>
+            parseRepoIndex({ schema: 1, plugins: [], widgets: {} }),
+        ).toThrow(/widgets/i);
+    });
+
+    it("validates widget entries and drops invalid ones", () => {
+        const good = {
+            id: "clock",
+            name: "Clock",
+            version: "1.2.0",
+            description: "d",
+            author: "a",
+            path: "widgets/clock/widget.html",
+            sha256: "a".repeat(64),
+            size: 1234,
+        };
+        const out = parseRepoIndex({
+            schema: 1,
+            plugins: [],
+            widgets: [
+                good,
+                { ...good, id: "nohtml", path: "widgets/x/widget.js" },
+                { ...good, id: "badhash", sha256: "A".repeat(64) },
+                { ...good, id: "shorthash", sha256: "abc" },
+                { ...good, id: "zero", size: 0 },
+                { ...good, id: "frac", size: 1.5 },
+                { ...good, id: "huge", size: 10 * 1024 * 1024 + 1 },
+                { ...good, id: "stringsize", size: "10" },
+                { ...good, id: "badver", version: "x" },
+                { ...good, id: "dotdot", path: "../widget.html" },
+                { ...good, id: "nosha", sha256: undefined },
+                "not-an-object",
+            ],
+        });
+        expect(out.widgets.map((w) => w.id)).toEqual(["clock"]);
+        expect(out.widgets[0]).toEqual(good);
+    });
+
+    it("accepts a widget at exactly the maximum size", () => {
+        const out = parseRepoIndex({
+            schema: 1,
+            plugins: [],
+            widgets: [
+                {
+                    id: "max",
+                    name: "Max",
+                    version: "1.0.0",
+                    description: "d",
+                    author: "a",
+                    path: "max.html",
+                    sha256: "b".repeat(64),
+                    size: 10 * 1024 * 1024,
+                },
+            ],
+        });
+        expect(out.widgets.map((w) => w.id)).toEqual(["max"]);
     });
 
     it("drops entries with invalid semver but keeps valid ones in order", () => {

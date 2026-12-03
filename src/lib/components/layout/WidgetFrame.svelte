@@ -7,12 +7,20 @@
     import { settingsState } from "$lib/stores/settings.svelte";
     import { getMemberName } from "$lib/matrix/client";
     import { mountWidget, type MountedWidget } from "$lib/matrix/widgetHost";
+    import { attachBundleFrame } from "$lib/matrix/widgetBundleFrame";
     import {
         widgetOrigin,
         isUnsafeWidgetUrl,
         describeCapability,
         type RoomWidget,
     } from "$lib/utils/widgets";
+
+    // Bundle frames have an opaque origin: no allow-same-origin, so the widget
+    // cannot reach the app's storage or DOM. Normal widgets keep their set.
+    const WIDGET_SANDBOX =
+        "allow-forms allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts allow-presentation allow-downloads allow-modals";
+    const BUNDLE_SANDBOX =
+        "allow-forms allow-popups allow-scripts allow-presentation allow-downloads allow-modals";
     import {
         widgetPrompts,
         effectiveApproval,
@@ -34,6 +42,7 @@
         widgetModal,
     } from "$lib/stores/widgetModal.svelte";
     import {
+        bundleFrameUrl,
         navigateWidgetLink,
         templatedWidgetUrl,
     } from "$lib/stores/widgetBridge";
@@ -56,21 +65,28 @@
 
     const roomId = $derived(room.roomId);
     // The theme is read once: a theme change must not change the URL and
-    // reload the widget. It reaches the widget through setTheme instead.
+    // reload the widget. It reaches the widget through setTheme instead. A
+    // bundle's URL is the local runner, built without the state's url at all.
     const url = $derived.by(() => {
         void widget.id;
         void widget.url;
         void roomId;
-        return untrack(() => templatedWidgetUrl(roomId, widget));
+        return untrack(() =>
+            widget.bundle
+                ? bundleFrameUrl(roomId, widget)
+                : templatedWidgetUrl(roomId, widget),
+        );
     });
     // Judge the URL the frame actually loads: a `$key` from the widget's data
     // can rewrite the host, so the raw template alone proves nothing.
     const host = $derived(widgetOrigin(url || widget.url) ?? widget.url);
+    // A bundle's page is the local runner, never a remote origin, so the
+    // URL checks do not apply to it.
     const unsafe = $derived(
-        isUnsafeWidgetUrl(widget.url, location.origin) ||
-            (!!url && isUnsafeWidgetUrl(url, location.origin)),
+        !widget.bundle &&
+            (isUnsafeWidgetUrl(widget.url, location.origin) ||
+                (!!url && isUnsafeWidgetUrl(url, location.origin))),
     );
-
     // Widgets the user created load straight away; anyone else's need consent.
     const isOwnWidget = $derived(widget.creatorUserId === auth.userId);
     const loadAllowed = $derived.by(() => {
@@ -86,6 +102,7 @@
     const urlOrigin = $derived(url ? widgetOrigin(url) : null);
     const originPending = $derived(
         !unsafe &&
+            !widget.bundle &&
             !!url &&
             needsWidgetOriginConsent(
                 url,
@@ -94,9 +111,13 @@
             ),
     );
     const sendsUserId = $derived(
-        !!url && widgetUrlSendsUserId(url, auth.userId),
+        !widget.bundle && !!url && widgetUrlSendsUserId(url, auth.userId),
     );
     let originDeclined = $state(false);
+
+    // Set when a bundle could not be downloaded or decrypted. The frame is
+    // replaced by an inline error instead.
+    let bundleFailed = $state(false);
 
     // Set only after mountWidget has run, so the widget's first request is
     // answered. Setting src before the bridge exists would lose it.
@@ -114,6 +135,25 @@
         const w = widget;
         const rid = roomId;
         const u = url;
+        // The bundle bridge is attached first: the runner announces itself as
+        // soon as its page loads, and that must be heard. It also has to
+        // listen before the widget API does (see attachBundleFrame).
+        const detachBundle = untrack(() =>
+            w.bundle
+                ? attachBundleFrame({
+                      iframe: el,
+                      widget: w,
+                      roomId: rid,
+                      userId: auth.userId,
+                      onError: () => {
+                          bundleFailed = true;
+                          showToast(t("widgets.bundle.loadFailed"), {
+                              tone: "danger",
+                          });
+                      },
+                  })
+                : null,
+        );
         const m: MountedWidget = untrack(() =>
             mountWidget({
                 iframe: el,
@@ -155,6 +195,7 @@
             // opener hears about it.
             closeWidgetModalFor(m);
             m.dispose();
+            detachBundle?.();
             mounted = null;
             frameSrc = null;
         };
@@ -216,6 +257,10 @@
         <p class="p-4 text-sm text-zam-textMuted">
             {t("widgets.unavailable")}
         </p>
+    {:else if bundleFailed}
+        <p class="p-4 text-sm text-zam-danger" role="alert">
+            {t("widgets.bundle.loadFailed")}
+        </p>
     {:else if originPending}
         {#if originDeclined}
             <div class="flex-1 grid place-items-center p-6">
@@ -257,12 +302,18 @@
                 <p class="text-sm text-zam-textMuted">
                     {t("widgets.consent.addedBy", { user: creatorName })}
                 </p>
-                <p class="font-mono text-xs text-zam-textMuted break-all">
-                    {host}
-                </p>
-                <p class="text-sm text-zam-textSecondary">
-                    {t("widgets.consent.shares", { host })}
-                </p>
+                {#if widget.bundle}
+                    <p class="text-sm text-zam-textSecondary">
+                        {t("widgets.bundle.storedInRoom")}
+                    </p>
+                {:else}
+                    <p class="font-mono text-xs text-zam-textMuted break-all">
+                        {host}
+                    </p>
+                    <p class="text-sm text-zam-textSecondary">
+                        {t("widgets.consent.shares", { host })}
+                    </p>
+                {/if}
                 <button
                     type="button"
                     onclick={() => allowLoad(true)}
@@ -285,7 +336,7 @@
                 bind:this={iframeEl}
                 src={frameSrc ?? undefined}
                 title={widget.name}
-                sandbox="allow-forms allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts allow-presentation allow-downloads allow-modals"
+                sandbox={widget.bundle ? BUNDLE_SANDBOX : WIDGET_SANDBOX}
                 allow="camera; microphone; display-capture; encrypted-media; autoplay; clipboard-write; fullscreen"
                 referrerpolicy="no-referrer"
                 class="flex-1 w-full min-h-0 border-0 bg-white"

@@ -6,6 +6,7 @@ import { getLocale } from "$lib/i18n";
 import { settingsState } from "$lib/stores/settings.svelte";
 import { buildWidgetUrl, type RoomWidget } from "$lib/utils/widgets";
 import { widgetUrlContext } from "$lib/matrix/widgetHost";
+import { bundleRunnerUrl } from "$lib/utils/widgetBundle";
 import { getRoom, getRoomIdForAlias } from "$lib/matrix/client";
 import { navigateToRoom, setActiveSpace } from "$lib/stores/rooms.svelte";
 import {
@@ -30,6 +31,24 @@ export function templatedWidgetUrl(
     const ctx = widgetUrlContext(roomId, currentWidgetTheme(), getLocale());
     if (!ctx) return null;
     return buildWidgetUrl(w, ctx, location.origin + location.pathname);
+}
+
+/**
+ * The local runner url a bundle widget's frame loads, or null when there is no
+ * signed-in client. It takes the same values as templatedWidgetUrl but never
+ * reads the widget's state url.
+ */
+export function bundleFrameUrl(roomId: string, w: RoomWidget): string | null {
+    const ctx = widgetUrlContext(roomId, currentWidgetTheme(), getLocale());
+    if (!ctx) return null;
+    return bundleRunnerUrl(location.origin, {
+        widgetId: w.id,
+        parentUrl: location.origin + location.pathname,
+        roomId: ctx.roomId,
+        userId: ctx.userId,
+        theme: ctx.theme,
+        lang: ctx.language,
+    });
 }
 
 /**

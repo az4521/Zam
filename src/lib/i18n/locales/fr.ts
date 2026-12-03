@@ -5381,6 +5381,20 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.addDialog.add": "Ajouter",
     "widgets.addDialog.added": "Widget ajouté",
     "widgets.addDialog.failed": "Impossible d'ajouter le widget",
+    "widgets.bundle.loadFailed": "Impossible de charger ce widget.",
+    "widgets.bundle.storedInRoom": "Fichier de widget stocké dans ce salon.",
+    "widgets.bundle.added": "Widget ajouté à ce salon",
+    "widgets.bundle.addFailed": "Impossible d'ajouter ce fichier comme widget.",
+    "widgets.bundle.addAsWidget": "Ajouter comme widget",
+    "widgets.bundle.upload": "Importer un fichier HTML",
+    "widgets.bundle.helper":
+        "Un seul fichier HTML, stocké chiffré dans ce salon et exécuté isolé de Zam.",
+    "widgets.bundle.updateTo": "Mettre à jour vers {version}",
+    "widgets.bundle.updating": "Mise à jour…",
+    "widgets.bundle.updated": "Widget mis à jour",
+    "widgets.bundle.updateFailed": "Impossible de mettre à jour ce widget.",
+    "widgets.bundle.upToDate": "Ce widget est déjà à jour.",
+    "widgets.bundle.notHtml": "Choisissez un fichier HTML (.html ou .htm).",
     "widgets.slash.noPermission":
         "Vous n'avez pas la permission d'ajouter des widgets à ce salon.",
     "widgets.slash.invalidUrl":
@@ -5457,6 +5471,34 @@ const messages: Partial<Record<MessageKey, string>> = {
     "scheduledMessages.confirmCancel": "Confirmer l'annulation",
     "scheduledMessages.actionFailed":
         "Impossible de modifier le message programmé",
+    // Repo widgets
+    "pluginsSettings.tabPlugins": "Plugins",
+    "pluginsSettings.tabThemes": "Thèmes",
+    "pluginsSettings.tabWidgets": "Widgets",
+    "pluginsSettings.noThemesInThisRepoYet":
+        "Ce dépôt ne contient pas encore de thèmes.",
+    "pluginsSettings.noWidgetsInThisRepoYet":
+        "Ce dépôt ne contient pas encore de widgets.",
+    "pluginsSettings.noRoomsToAddWidget":
+        "Vous ne pouvez ajouter des widgets à aucun salon que vous avez rejoint.",
+    "pluginsSettings.addWidgetToRoom": "Salon pour {name}",
+    "pluginsSettings.chooseRoom": "Choisir un salon",
+    "pluginsSettings.addToRoom": "Ajouter au salon",
+    "pluginsSettings.widgetAdded": "{name} ajouté au salon.",
+    "pluginsSettings.widgetAddFailed": "Impossible d'ajouter le widget.",
+    "widgets.repos.title": "Depuis des dépôts",
+    "widgets.repos.loading": "Chargement des widgets...",
+    "widgets.repos.empty": "Aucun widget dans vos dépôts de plugins.",
+    "widgets.repos.addFailed": "Impossible d'ajouter le widget.",
+    "widgetRepo.indexFetchFailed":
+        "Impossible de lire l'index du dépôt (HTTP {status}).",
+    "widgetRepo.notFound": "Ce widget n'est plus dans le dépôt.",
+    "widgetRepo.fetchFailed":
+        "Impossible de télécharger le widget (HTTP {status}).",
+    "widgetRepo.sizeMismatch":
+        "Le fichier du widget ne correspond pas à l'index du dépôt.",
+    "widgetRepo.checksumMismatch":
+        "Le fichier du widget ne correspond pas à sa somme de contrôle publiée.",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: fr };

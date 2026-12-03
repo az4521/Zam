@@ -69,6 +69,9 @@ function swClassifyRequest(input) {
 	if (parsed.pathname.startsWith("/push-decrypt/")) return "bypass";
 	// Likewise FlashEmbed's sandbox frame, which must never become the app.
 	if (parsed.pathname.startsWith("/flash-sandbox/")) return "bypass";
+	// Bundle widget runner: an opaque-origin sandboxed iframe that must load
+	// from the network, never the cached app shell.
+	if (parsed.pathname === "/widget-runner.html") return "bypass";
 	if (input.mode === "navigate" || input.destination === "document")
 		return "navigate";
 	// `startsWith`, never `includes`: the prefix must open the path, or a

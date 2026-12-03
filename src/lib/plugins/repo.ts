@@ -6,6 +6,7 @@
  */
 
 import { t } from "$lib/i18n";
+import { BUNDLE_MAX_BYTES } from "$lib/utils/widgetBundle";
 import { isValidSemver } from "./semver";
 
 const VALID_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -39,6 +40,29 @@ export interface PluginIndexEntry {
     description: string;
     author: string;
     path: string;
+    /** "theme" entries are installed like plugins; the UI lists them separately. */
+    category: "plugin" | "theme";
+}
+
+/** A single-file room widget published in a repo's index.json `widgets` list. */
+export interface WidgetIndexEntry {
+    id: string;
+    name: string;
+    version: string;
+    description: string;
+    author: string;
+    /** Repo-relative path, always ending in ".html". */
+    path: string;
+    /** Lowercase hex SHA-256 of the file bytes at the pinned commit. */
+    sha256: string;
+    /** Exact byte length of the file. */
+    size: number;
+}
+
+/** The validated contents of a repo's index.json. */
+export interface ParsedIndex {
+    plugins: PluginIndexEntry[];
+    widgets: WidgetIndexEntry[];
 }
 
 /**
@@ -222,11 +246,13 @@ export function repoKey(refOrString: RepoRef | string): string {
 }
 
 /**
- * Parse a plugin index.json (schema 1) into an array of PluginIndexEntry.
- * Throws on bad top-level structure (not object, missing/wrong schema, plugins not array).
- * Drops individual invalid entries (missing fields, invalid semver) rather than throwing.
+ * Parse a repo index.json (schema 1) into its plugins and widgets.
+ * Throws on bad top-level structure (not object, missing/wrong schema, plugins not array,
+ * widgets present but not an array). A missing `widgets` field yields [].
+ * Drops individual invalid entries (missing fields, invalid semver, unsafe paths,
+ * bad hashes or sizes) rather than throwing.
  */
-export function parseIndex(input: unknown): PluginIndexEntry[] {
+export function parseIndex(input: unknown): ParsedIndex {
     // Top-level validation: must be object
     if (typeof input !== "object" || input === null || Array.isArray(input)) {
         throw new Error("Index must be an object");
@@ -248,6 +274,15 @@ export function parseIndex(input: unknown): PluginIndexEntry[] {
     }
     if (!Array.isArray(obj.plugins)) {
         throw new Error("Index 'plugins' must be an array");
+    }
+
+    // Widgets are optional; when present they must be an array.
+    if (
+        "widgets" in obj &&
+        obj.widgets !== undefined &&
+        !Array.isArray(obj.widgets)
+    ) {
+        throw new Error("Index 'widgets' must be an array");
     }
 
     // Filter and validate individual entries
@@ -308,8 +343,79 @@ export function parseIndex(input: unknown): PluginIndexEntry[] {
             description,
             author,
             path,
+            category: e.category === "theme" ? "theme" : "plugin",
         });
     }
 
-    return result;
+    return {
+        plugins: result,
+        widgets: Array.isArray(obj.widgets)
+            ? parseWidgetEntries(obj.widgets)
+            : [],
+    };
+}
+
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+
+/**
+ * Validate the `widgets` array of a repo index. Invalid entries are dropped.
+ * Same id/semver/path rules as plugins, plus: path ends in ".html", sha256 is
+ * 64 lowercase hex, and size is a positive integer within BUNDLE_MAX_BYTES.
+ */
+function parseWidgetEntries(list: unknown[]): WidgetIndexEntry[] {
+    const out: WidgetIndexEntry[] = [];
+    for (const entry of list) {
+        if (
+            typeof entry !== "object" ||
+            entry === null ||
+            Array.isArray(entry)
+        ) {
+            continue;
+        }
+        const e = entry as Record<string, unknown>;
+        const strs = [
+            e.id,
+            e.name,
+            e.version,
+            e.description,
+            e.author,
+            e.path,
+            e.sha256,
+        ];
+        if (strs.some((v) => typeof v !== "string" || v.trim() === "")) {
+            continue;
+        }
+        const id = e.id as string;
+        const name = e.name as string;
+        const version = e.version as string;
+        const description = e.description as string;
+        const author = e.author as string;
+        const path = e.path as string;
+        const sha256 = e.sha256 as string;
+        const size = e.size;
+
+        if (!isValidSemver(version)) continue;
+        if (!isSafeRelPath(path) || !path.endsWith(".html")) continue;
+        if (!SHA256_HEX.test(sha256)) continue;
+        if (
+            typeof size !== "number" ||
+            !Number.isInteger(size) ||
+            size <= 0 ||
+            size > BUNDLE_MAX_BYTES
+        ) {
+            continue;
+        }
+
+        out.push({
+            id,
+            name,
+            version,
+            description,
+            author,
+            path,
+            sha256,
+            size,
+        });
+    }
+    return out;
 }

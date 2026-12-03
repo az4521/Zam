@@ -5294,6 +5294,20 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.addDialog.add": "Додати",
     "widgets.addDialog.added": "Віджет додано",
     "widgets.addDialog.failed": "Не вдалося додати віджет",
+    "widgets.bundle.loadFailed": "Не вдалося завантажити цей віджет.",
+    "widgets.bundle.storedInRoom": "Файл віджета, збережений у цій кімнаті.",
+    "widgets.bundle.added": "Віджет додано до цієї кімнати",
+    "widgets.bundle.addFailed": "Не вдалося додати цей файл як віджет.",
+    "widgets.bundle.addAsWidget": "Додати як віджет",
+    "widgets.bundle.upload": "Завантажити HTML-файл",
+    "widgets.bundle.helper":
+        "Один HTML-файл, зашифрований і збережений у цій кімнаті, запускається ізольовано від Zam.",
+    "widgets.bundle.updateTo": "Оновити до {version}",
+    "widgets.bundle.updating": "Оновлення…",
+    "widgets.bundle.updated": "Віджет оновлено",
+    "widgets.bundle.updateFailed": "Не вдалося оновити цей віджет.",
+    "widgets.bundle.upToDate": "Цей віджет уже оновлено.",
+    "widgets.bundle.notHtml": "Виберіть HTML-файл (.html або .htm).",
     "widgets.slash.noPermission":
         "У вас немає прав додавати віджети до цієї кімнати.",
     "widgets.slash.invalidUrl": "Введіть адресу віджета http:// або https://.",
@@ -5369,6 +5383,33 @@ const messages: Partial<Record<MessageKey, string>> = {
     "scheduledMessages.confirmCancel": "Підтвердити скасування",
     "scheduledMessages.actionFailed":
         "Не вдалося змінити заплановане повідомлення",
+    // Repo widgets
+    "pluginsSettings.tabPlugins": "Плагіни",
+    "pluginsSettings.tabThemes": "Теми",
+    "pluginsSettings.tabWidgets": "Віджети",
+    "pluginsSettings.noThemesInThisRepoYet":
+        "У цьому репозиторії поки немає тем.",
+    "pluginsSettings.noWidgetsInThisRepoYet":
+        "У цьому репозиторії поки немає віджетів.",
+    "pluginsSettings.noRoomsToAddWidget":
+        "Ви не можете додавати віджети до жодної кімнати, до якої приєдналися.",
+    "pluginsSettings.addWidgetToRoom": "Кімната для {name}",
+    "pluginsSettings.chooseRoom": "Виберіть кімнату",
+    "pluginsSettings.addToRoom": "Додати до кімнати",
+    "pluginsSettings.widgetAdded": "{name} додано до кімнати.",
+    "pluginsSettings.widgetAddFailed": "Не вдалося додати віджет.",
+    "widgets.repos.title": "З репозиторіїв",
+    "widgets.repos.loading": "Завантаження віджетів...",
+    "widgets.repos.empty": "У ваших репозиторіях плагінів немає віджетів.",
+    "widgets.repos.addFailed": "Не вдалося додати віджет.",
+    "widgetRepo.indexFetchFailed":
+        "Не вдалося прочитати індекс репозиторію (HTTP {status}).",
+    "widgetRepo.notFound": "Цього віджета більше немає в репозиторії.",
+    "widgetRepo.fetchFailed": "Не вдалося завантажити віджет (HTTP {status}).",
+    "widgetRepo.sizeMismatch":
+        "Файл віджета не відповідає індексу репозиторію.",
+    "widgetRepo.checksumMismatch":
+        "Файл віджета не відповідає опублікованій контрольній сумі.",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: uk };
