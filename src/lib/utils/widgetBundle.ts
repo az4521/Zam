@@ -10,8 +10,14 @@ import type { EncryptedFileInfo } from "$lib/utils/decryptAttachment";
 /** `content.data` key holding the bundle pointer. */
 export const BUNDLE_DATA_KEY = "moe.crafty.bundle";
 
-/** The `url` written into bundle widget state for other clients. */
-export const BUNDLE_FALLBACK_URL = "https://zam.crafty.moe/widget.html";
+/**
+ * The `url` written into bundle widget state for other clients. That page is a
+ * loader: through the widget API it reads this state, downloads and decrypts
+ * the bundle, and runs it. The template variables give it the room, user,
+ * theme and language a Zam-run bundle gets in its query string.
+ */
+export const BUNDLE_FALLBACK_URL =
+    "https://zam.crafty.moe/widget.html?roomId=$matrix_room_id&userId=$matrix_user_id&theme=$org.matrix.msc2873.client_theme&lang=$org.matrix.msc2873.client_language";
 
 /** Largest bundle accepted, in plaintext bytes. */
 export const BUNDLE_MAX_BYTES = 10 * 1024 * 1024;
