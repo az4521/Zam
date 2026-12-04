@@ -573,7 +573,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Votre micro est coupé tant que cette touche est enfoncée.",
     "keybinds.globalVoice": "Fonctionner quand Zam n'est pas au premier plan",
     "keybinds.globalVoiceHint":
-        "Appuyer pour parler, appuyer pour couper le micro, couper le micro et couper le son fonctionnent aussi quand vous êtes dans une autre application. Zam n'écoute que les touches qui leur sont attribuées et ne les retire pas aux autres applications.",
+        "Appuyer pour parler, appuyer pour couper le micro, couper le micro, couper le son et activer/désactiver le mode streamer fonctionnent aussi quand vous êtes dans une autre application. Zam n'écoute que les touches qui leur sont attribuées et ne les retire pas aux autres applications.",
     "keybinds.globalWayland":
         "Indisponible ici : ce bureau Wayland ne propose pas de raccourcis globaux aux applications (le portail GlobalShortcuts), donc les raccourcis vocaux ne fonctionnent que quand Zam est au premier plan.",
     "keybinds.globalPermission":
@@ -582,7 +582,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.globalError":
         "Zam n'a pas pu écouter les touches des autres applications ({error}). Les raccourcis vocaux fonctionnent quand Zam est au premier plan.",
     "keybinds.globalPortalHint":
-        "Appuyer pour parler, appuyer pour couper le micro, couper le micro et couper le son fonctionnent aussi quand vous êtes dans une autre application. Sous Wayland, votre bureau gère ces raccourcis pour Zam : il peut vous demander de les confirmer ou choisir d'autres touches, et les autres applications ne reçoivent plus ces touches.",
+        "Appuyer pour parler, appuyer pour couper le micro, couper le micro, couper le son et activer/désactiver le mode streamer fonctionnent aussi quand vous êtes dans une autre application. Sous Wayland, votre bureau gère ces raccourcis pour Zam : il peut vous demander de les confirmer ou choisir d'autres touches, et les autres applications ne reçoivent plus ces touches.",
     "keybinds.globalPortalAssigned": "Touches attribuées par votre bureau :",
     "keybinds.globalPortalMouse":
         "Les boutons de souris ne peuvent pas être des raccourcis du bureau : choisissez-leur une touche dans les paramètres de votre bureau.",
@@ -643,6 +643,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.action.createOrJoinSpace": "Créer ou rejoindre un espace",
     "keybinds.action.shortcutsHelp": "Afficher les raccourcis clavier",
     "keybinds.action.toggleDebug": "Afficher/masquer le panneau de débogage",
+    "keybinds.action.toggleStreamerMode": "Activer/désactiver le mode streamer",
     "quickSwitcher.title": "Où voulez-vous aller ?",
     "quickSwitcher.placeholder":
         "Rechercher des salons, messages directs et espaces",
@@ -1974,7 +1975,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Masquer vos accusés de lecture aux autres utilisateurs. Vos compteurs de non-lus fonctionnent toujours ; les autres ne voient simplement pas jusqu'où vous avez lu.",
     "privacySafetySettings.streamerMode": "Mode streamer",
     "privacySafetySettings.streamerModeHint":
-        "Floute votre identifiant de compte, vos adresses e-mail et votre clé de récupération, et masque le texte des messages dans les notifications, pour que rien de privé n'apparaisse en direct. S'applique uniquement à cet appareil.",
+        "Floute votre identifiant de compte, vos adresses e-mail et votre clé de récupération, les photos de profil des autres, les noms des MP et les noms de la liste des membres, et masque le texte des messages dans les notifications, pour que rien de privé n'apparaisse en direct. S'applique uniquement à cet appareil.",
+    "privacySafetySettings.hideFromCapture": "Masquer Zam des captures d'écran",
+    "privacySafetySettings.hideFromCaptureHint":
+        "Les captures d'écran, enregistrements et partages d'écran affichent ce qui se trouve derrière les fenêtres de Zam au lieu de Zam, alors que vous le voyez normalement. Vous ne pourrez plus non plus capturer Zam vous-même. Sous macOS, certaines applications de capture récentes peuvent encore le voir. S'applique uniquement à cet appareil.",
     "privacySafetySettings.hideMessageTextInNotifications":
         "Masquer le texte des messages dans les notifications",
     "privacySafetySettings.notificationsOnThisDeviceSayWho":

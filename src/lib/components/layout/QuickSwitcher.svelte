@@ -11,6 +11,7 @@
         getRoomAvatar,
         getRoomUnreadInfo,
         findSpaceForRoom,
+        getDirectRoomIds,
     } from "$lib/matrix/client";
     import {
         roomsState,
@@ -30,6 +31,8 @@
     interface Entry {
         room: Room;
         name: string;
+        /** A DM: its name is the other person's (blurred in streamer mode). */
+        dm: boolean;
         space: boolean;
         /** Where it lives: the space's name, or null for Home. */
         where: string | null;
@@ -47,6 +50,7 @@
     // Built once per open: the dialog is short-lived.
     const entries: Entry[] = (() => {
         void roomsState.unreadTick;
+        const dmIds = getDirectRoomIds();
         return getRooms().map((room) => {
             const space = room.isSpaceRoom();
             const spaceId = space ? null : findSpaceForRoom(room.roomId);
@@ -57,6 +61,7 @@
             return {
                 room,
                 name: getRoomDisplayName(room),
+                dm: dmIds.has(room.roomId),
                 space,
                 where: spaceRoom ? getRoomDisplayName(spaceRoom) : null,
                 unread: info.unread,
@@ -193,7 +198,9 @@
                     <span
                         class="flex-1 min-w-0 truncate text-sm {e.unread
                             ? 'text-zam-textPrimary font-semibold'
-                            : 'text-zam-textSecondary'}">{e.name}</span
+                            : 'text-zam-textSecondary'} {e.dm
+                            ? 'streamer-hide'
+                            : ''}">{e.name}</span
                     >
                     {#if e.mention}
                         <span

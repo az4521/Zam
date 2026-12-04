@@ -573,7 +573,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Tu micrófono se silencia mientras la mantienes pulsada.",
     "keybinds.globalVoice": "Funcionar cuando Zam no está en primer plano",
     "keybinds.globalVoiceHint":
-        "Pulsar para hablar, pulsar para silenciar, silenciar el micrófono y ensordecer también funcionan mientras estás en otra aplicación. Zam solo escucha las teclas asignadas a ellos y no se las quita a otras aplicaciones.",
+        "Pulsar para hablar, pulsar para silenciar, silenciar el micrófono, ensordecer y activar o desactivar el modo streamer también funcionan mientras estás en otra aplicación. Zam solo escucha las teclas asignadas a ellos y no se las quita a otras aplicaciones.",
     "keybinds.globalWayland":
         "No disponible aquí: este escritorio Wayland no ofrece atajos globales a las aplicaciones (el portal GlobalShortcuts), así que los atajos de voz solo funcionan mientras Zam está en primer plano.",
     "keybinds.globalPermission":
@@ -582,7 +582,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.globalError":
         "Zam no pudo empezar a escuchar teclas en otras aplicaciones ({error}). Los atajos de voz funcionan mientras Zam está en primer plano.",
     "keybinds.globalPortalHint":
-        "Pulsar para hablar, pulsar para silenciar, silenciar el micrófono y ensordecer también funcionan mientras estás en otra aplicación. En Wayland tu escritorio gestiona estos atajos para Zam: puede pedirte que los confirmes o elegir otras teclas, y las demás aplicaciones dejan de recibir esas teclas.",
+        "Pulsar para hablar, pulsar para silenciar, silenciar el micrófono, ensordecer y activar o desactivar el modo streamer también funcionan mientras estás en otra aplicación. En Wayland tu escritorio gestiona estos atajos para Zam: puede pedirte que los confirmes o elegir otras teclas, y las demás aplicaciones dejan de recibir esas teclas.",
     "keybinds.globalPortalAssigned": "Teclas que asignó tu escritorio:",
     "keybinds.globalPortalMouse":
         "Los botones del ratón no pueden ser atajos del escritorio: elige una tecla para ellos en los ajustes de tu escritorio.",
@@ -643,6 +643,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.action.createOrJoinSpace": "Crear o unirse a un espacio",
     "keybinds.action.shortcutsHelp": "Mostrar atajos de teclado",
     "keybinds.action.toggleDebug": "Mostrar/ocultar panel de depuración",
+    "keybinds.action.toggleStreamerMode":
+        "Activar o desactivar el modo streamer",
     "quickSwitcher.title": "¿Adónde quieres ir?",
     "quickSwitcher.placeholder": "Buscar salas, mensajes directos y espacios",
     "quickSwitcher.recentAndUnread": "Recientes y sin leer",
@@ -2029,7 +2031,11 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Oculta tus confirmaciones de lectura a otros usuarios. Tus contadores de no leídos siguen funcionando; los demás simplemente no pueden ver hasta dónde has leído.",
     "privacySafetySettings.streamerMode": "Modo streamer",
     "privacySafetySettings.streamerModeHint":
-        "Difumina tu ID de cuenta, correos electrónicos y clave de recuperación, y oculta el texto de los mensajes en las notificaciones, para que nada privado aparezca en un directo. Solo se aplica a este dispositivo.",
+        "Difumina tu ID de cuenta, correos electrónicos y clave de recuperación, las fotos de perfil de otras personas, los nombres de los MD y los nombres de la lista de miembros, y oculta el texto de los mensajes en las notificaciones, para que nada privado aparezca en un directo. Solo se aplica a este dispositivo.",
+    "privacySafetySettings.hideFromCapture":
+        "Ocultar Zam en capturas de pantalla",
+    "privacySafetySettings.hideFromCaptureHint":
+        "Las capturas de pantalla, grabaciones y pantallas compartidas muestran lo que hay detrás de las ventanas de Zam en lugar de Zam, mientras tú lo sigues viendo con normalidad. Tampoco podrás capturar Zam tú mismo. En macOS, algunas apps de captura más recientes aún pueden verlo. Solo se aplica a este dispositivo.",
     "privacySafetySettings.hideMessageTextInNotifications":
         "Ocultar el texto de los mensajes en las notificaciones",
     "privacySafetySettings.notificationsOnThisDeviceSayWho":

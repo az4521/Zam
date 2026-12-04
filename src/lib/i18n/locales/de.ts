@@ -583,7 +583,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.globalVoice":
         "Auch funktionieren, wenn Zam nicht im Vordergrund ist",
     "keybinds.globalVoiceHint":
-        "Push-to-Talk, Push-to-Mute, Stummschalten und Taubschalten funktionieren auch, während du in einer anderen App bist. Zam achtet nur auf die Tasten, die dafür belegt sind, und nimmt sie anderen Apps nicht weg.",
+        "Push-to-Talk, Push-to-Mute, Stummschalten, Taubschalten und das Umschalten des Streamer-Modus funktionieren auch, während du in einer anderen App bist. Zam achtet nur auf die Tasten, die dafür belegt sind, und nimmt sie anderen Apps nicht weg.",
     "keybinds.globalWayland":
         "Hier nicht verfügbar: Dieser Wayland-Desktop bietet Apps keine globalen Tastenkürzel an (das GlobalShortcuts-Portal), daher funktionieren Sprach-Tastenkürzel nur, solange Zam im Vordergrund ist.",
     "keybinds.globalPermission":
@@ -592,7 +592,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.globalError":
         "Zam konnte nicht auf Tasten in anderen Apps achten ({error}). Sprach-Tastenkürzel funktionieren, solange Zam im Vordergrund ist.",
     "keybinds.globalPortalHint":
-        "Push-to-Talk, Push-to-Mute, Stummschalten und Taubschalten funktionieren auch, während du in einer anderen App bist. Unter Wayland übernimmt dein Desktop diese Tastenkürzel für Zam: Er fragt eventuell nach einer Bestätigung oder wählt andere Tasten, und andere Apps bekommen diese Tasten nicht mehr.",
+        "Push-to-Talk, Push-to-Mute, Stummschalten, Taubschalten und das Umschalten des Streamer-Modus funktionieren auch, während du in einer anderen App bist. Unter Wayland übernimmt dein Desktop diese Tastenkürzel für Zam: Er fragt eventuell nach einer Bestätigung oder wählt andere Tasten, und andere Apps bekommen diese Tasten nicht mehr.",
     "keybinds.globalPortalAssigned": "Von deinem Desktop zugewiesene Tasten:",
     "keybinds.globalPortalMouse":
         "Maustasten können keine Desktop-Tastenkürzel sein: Wähle dafür in den Einstellungen deines Desktops eine Taste.",
@@ -654,6 +654,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.action.createOrJoinSpace": "Space erstellen oder beitreten",
     "keybinds.action.shortcutsHelp": "Tastenkürzel anzeigen",
     "keybinds.action.toggleDebug": "Debug-Panel umschalten",
+    "keybinds.action.toggleStreamerMode": "Streamer-Modus umschalten",
     "quickSwitcher.title": "Wohin möchtest du?",
     "quickSwitcher.placeholder": "Räume, Direktnachrichten und Spaces suchen",
     "quickSwitcher.recentAndUnread": "Zuletzt besucht und ungelesen",
@@ -1998,7 +1999,11 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Deine Lesebestätigungen vor anderen Benutzern verbergen. Deine Ungelesen-Zähler funktionieren weiterhin; andere sehen nur nicht, wie weit du gelesen hast.",
     "privacySafetySettings.streamerMode": "Streamer-Modus",
     "privacySafetySettings.streamerModeHint":
-        "Verwischt deine Konto-ID, E-Mail-Adressen und den Wiederherstellungsschlüssel und blendet Nachrichtentext in Benachrichtigungen aus, damit nichts Privates im Stream erscheint. Gilt nur für dieses Gerät.",
+        "Verwischt deine Konto-ID, E-Mail-Adressen und den Wiederherstellungsschlüssel, Profilbilder anderer Personen, DM-Namen und Namen in der Mitgliederliste und blendet Nachrichtentext in Benachrichtigungen aus, damit nichts Privates im Stream erscheint. Gilt nur für dieses Gerät.",
+    "privacySafetySettings.hideFromCapture":
+        "Zam bei Bildschirmaufnahmen ausblenden",
+    "privacySafetySettings.hideFromCaptureHint":
+        "Screenshots, Bildschirmaufnahmen und Bildschirmübertragungen zeigen statt Zam das, was hinter den Zam-Fenstern liegt, während du Zam weiterhin normal siehst. Du kannst Zam dann auch selbst nicht aufnehmen. Unter macOS können einige neuere Aufnahme-Apps es trotzdem sehen. Gilt nur für dieses Gerät.",
     "privacySafetySettings.hideMessageTextInNotifications":
         "Nachrichtentext in Benachrichtigungen ausblenden",
     "privacySafetySettings.notificationsOnThisDeviceSayWho":

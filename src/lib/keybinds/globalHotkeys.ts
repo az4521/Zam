@@ -26,6 +26,7 @@ export const GLOBAL_ACTIONS: readonly KeybindAction[] = [
     "pushToMute",
     "toggleMute",
     "toggleDeafen",
+    "toggleStreamerMode",
 ];
 
 /** One forwarded input, as main sends it ("hotkeys:input"). */

@@ -9,6 +9,7 @@
     import {
         getRoomPolicyServer,
         getServerAclContent,
+        getDirectRoomIds,
     } from "$lib/matrix/client";
     import { summarizeServerAcl } from "$lib/utils/roomPolicy";
 
@@ -19,6 +20,10 @@
         iconKind: ChannelIconKind;
     }
     let { room, roomName, topic, iconKind }: Props = $props();
+    // Streamer mode blurs a DM's name (the other person's).
+    const isDm = $derived(
+        (void roomsState.roomsTick, getDirectRoomIds().has(room.roomId)),
+    );
 
     // Topics are plain text (m.room.topic). Escape first, since linkifyPlainText
     // requires escaped input, then turn URLs / matrix identifiers into anchors.
@@ -61,7 +66,9 @@
             id="room-info-title"
             class="font-semibold text-zam-textPrimary break-words min-w-0 text-lg"
         >
-            {@html renderPlainTextWithTwemoji(roomName)}
+            <span class={isDm ? "streamer-hide" : ""}
+                >{@html renderPlainTextWithTwemoji(roomName)}</span
+            >
         </h2>
     </div>
 

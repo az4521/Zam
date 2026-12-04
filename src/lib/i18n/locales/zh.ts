@@ -590,7 +590,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.pushToMuteHint": "按住时你的麦克风会被静音。",
     "keybinds.globalVoice": "Zam 不在焦点时也生效",
     "keybinds.globalVoiceHint":
-        "按键说话、按键静音、切换静音和切换拒听在你使用其他应用时也能生效。Zam 只监听绑定给它们的按键，不会阻止其他应用接收这些按键。",
+        "按键说话、按键静音、切换静音、切换拒听和切换主播模式在你使用其他应用时也能生效。Zam 只监听绑定给它们的按键，不会阻止其他应用接收这些按键。",
     "keybinds.globalWayland":
         "此处不可用：这个 Wayland 桌面不向应用提供全局快捷键（GlobalShortcuts portal），因此语音快捷键仅在 Zam 处于焦点时生效。",
     "keybinds.globalPermission":
@@ -599,7 +599,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.globalError":
         "Zam 无法开始监听其他应用中的按键（{error}）。语音快捷键在 Zam 处于焦点时生效。",
     "keybinds.globalPortalHint":
-        "按键说话、按键静音、切换静音和切换拒听在你使用其他应用时也能生效。在 Wayland 上，由你的桌面为 Zam 运行这些快捷键：它可能会要求你确认或选择其他按键，其他应用将不再收到这些按键。",
+        "按键说话、按键静音、切换静音、切换拒听和切换主播模式在你使用其他应用时也能生效。在 Wayland 上，由你的桌面为 Zam 运行这些快捷键：它可能会要求你确认或选择其他按键，其他应用将不再收到这些按键。",
     "keybinds.globalPortalAssigned": "你的桌面分配的按键：",
     "keybinds.globalPortalMouse":
         "鼠标按钮不能用作桌面快捷键：请在你桌面的设置中为它们选择一个按键。",
@@ -660,6 +660,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.action.createOrJoinSpace": "创建或加入空间",
     "keybinds.action.shortcutsHelp": "显示键盘快捷键",
     "keybinds.action.toggleDebug": "切换调试面板",
+    "keybinds.action.toggleStreamerMode": "切换主播模式",
     "quickSwitcher.title": "你想去哪里？",
     "quickSwitcher.placeholder": "搜索房间、私信和空间",
     "quickSwitcher.recentAndUnread": "最近和未读",
@@ -1995,7 +1996,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "对其他用户隐藏你的已读回执。你的未读计数仍然有效；别人只是看不到你读到了哪里。",
     "privacySafetySettings.streamerMode": "主播模式",
     "privacySafetySettings.streamerModeHint":
-        "模糊账号 ID、电子邮件地址和恢复密钥，并在通知中隐藏消息文本，避免私人信息出现在直播中。仅适用于此设备。",
+        "模糊账号 ID、电子邮件地址、恢复密钥、其他人的头像、私信名称和成员列表中的名称，并在通知中隐藏消息文本，避免私人信息出现在直播中。仅适用于此设备。",
+    "privacySafetySettings.hideFromCapture": "在屏幕捕获中隐藏 Zam",
+    "privacySafetySettings.hideFromCaptureHint":
+        "截图、屏幕录制和屏幕共享显示的是 Zam 窗口后面的内容，而不是 Zam，你自己仍能正常看到它。你也无法自己截取 Zam。在 macOS 上，部分较新的捕获应用仍可能看到它。仅适用于此设备。",
     "privacySafetySettings.hideMessageTextInNotifications":
         "在通知中隐藏消息文本",
     "privacySafetySettings.notificationsOnThisDeviceSayWho":

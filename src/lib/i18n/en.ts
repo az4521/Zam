@@ -608,7 +608,7 @@ export const en = {
     "keybinds.pushToMuteHint": "Your mic is muted while this is held.",
     "keybinds.globalVoice": "Work when Zam isn't focused",
     "keybinds.globalVoiceHint":
-        "Push to talk, push to mute, toggle mute and toggle deafen also work while you're in another app. Zam only listens for the keys bound to them, and doesn't stop other apps getting them.",
+        "Push to talk, push to mute, toggle mute, toggle deafen and toggle streamer mode also work while you're in another app. Zam only listens for the keys bound to them, and doesn't stop other apps getting them.",
     "keybinds.globalWayland":
         "Not available here: this Wayland desktop doesn't offer global shortcuts to apps (the GlobalShortcuts portal), so voice shortcuts only work while Zam is focused.",
     "keybinds.globalPermission":
@@ -617,7 +617,7 @@ export const en = {
     "keybinds.globalError":
         "Zam couldn't start listening for keys in other apps ({error}). Voice shortcuts work while Zam is focused.",
     "keybinds.globalPortalHint":
-        "Push to talk, push to mute, toggle mute and toggle deafen also work while you're in another app. On Wayland your desktop runs these shortcuts for Zam: it may ask you to confirm them or pick other keys, and other apps stop getting those keys.",
+        "Push to talk, push to mute, toggle mute, toggle deafen and toggle streamer mode also work while you're in another app. On Wayland your desktop runs these shortcuts for Zam: it may ask you to confirm them or pick other keys, and other apps stop getting those keys.",
     "keybinds.globalPortalAssigned": "Keys your desktop assigned:",
     "keybinds.globalPortalMouse":
         "Mouse buttons can't be desktop shortcuts: pick a key for them in your desktop's settings.",
@@ -678,6 +678,7 @@ export const en = {
     "keybinds.action.createOrJoinSpace": "Create or join a space",
     "keybinds.action.shortcutsHelp": "Show keyboard shortcuts",
     "keybinds.action.toggleDebug": "Toggle debug panel",
+    "keybinds.action.toggleStreamerMode": "Toggle streamer mode",
     "quickSwitcher.title": "Where would you like to go?",
     "quickSwitcher.placeholder": "Search rooms, DMs and spaces",
     "quickSwitcher.recentAndUnread": "Recent and unread",
@@ -2126,7 +2127,10 @@ export const en = {
         "Hide your read receipts from other users. Your unread counts still work; others just can't see how far you've read.",
     "privacySafetySettings.streamerMode": "Streamer mode",
     "privacySafetySettings.streamerModeHint":
-        "Blurs your account ID, email addresses and recovery key, and hides message text in notifications, so nothing private shows up on a stream. Applies to this device only.",
+        "Blurs your account ID, email addresses and recovery key, other people's profile pictures, DM names and member list names, and hides message text in notifications, so nothing private shows up on a stream. Applies to this device only.",
+    "privacySafetySettings.hideFromCapture": "Hide Zam from screen capture",
+    "privacySafetySettings.hideFromCaptureHint":
+        "Screenshots, screen recordings and screen shares show whatever is behind Zam's windows instead of Zam, while you still see it normally. This also stops you capturing Zam yourself. On macOS, some newer capture apps can still see it. Applies to this device only.",
     "privacySafetySettings.hideMessageTextInNotifications":
         "Hide message text in notifications",
     "privacySafetySettings.notificationsOnThisDeviceSayWho":

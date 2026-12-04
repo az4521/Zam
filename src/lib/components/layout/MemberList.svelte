@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { auth } from "$lib/stores/auth.svelte";
     import { t } from "$lib/i18n";
     import { untrack } from "svelte";
     import type { Room, RoomMember } from "matrix-js-sdk";
@@ -490,7 +491,9 @@
                         ? 'text-zam-textMuted'
                         : 'text-zam-textPrimary'} {muted && nameColour
                         ? 'opacity-60 group-hover:opacity-100'
-                        : ''}"
+                        : ''} {member.userId === auth.userId
+                        ? ''
+                        : 'streamer-hide'}"
                 >
                     {memberDisplayName(member)}
                 </span>

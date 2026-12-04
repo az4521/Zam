@@ -2088,6 +2088,7 @@
                                         src={avatarSrc}
                                         name={dmName}
                                         size={32}
+                                        person
                                     />
                                     <!-- Presence only: a red unread dot here
                                          read as Do Not Disturb. Unread sits at
@@ -2099,7 +2100,7 @@
                                     ></span>
                                 </div>
                                 <span class="flex-1 min-w-0 flex flex-col">
-                                    <span class="text-sm truncate"
+                                    <span class="text-sm truncate streamer-hide"
                                         >{@html renderPlainTextWithTwemoji(
                                             dmName,
                                         )}</span

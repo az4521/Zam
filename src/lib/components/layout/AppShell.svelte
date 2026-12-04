@@ -209,6 +209,7 @@
         setActiveSessionGraceMs,
         settingsState,
         notificationBodyHidden,
+        setStreamerMode,
         getLastSeenVersion,
         setLastSeenVersion,
     } from "$lib/stores/settings.svelte";
@@ -1434,6 +1435,16 @@
             openQuickAction: (mode) => shortcutActions?.openMode(mode),
             acceptIncomingCall,
             toggleShortcutsHelp,
+            toggleStreamerMode: () => {
+                setStreamerMode(!settingsState.streamerMode);
+                // The SW and the native push service keep their own copies.
+                updateServiceWorkerNotificationPrivacy(
+                    notificationBodyHidden(),
+                );
+                syncNativeNotificationPrivacy(notificationBodyHidden()).catch(
+                    () => {},
+                );
+            },
         });
         return () => setKeybindHost(null);
     });

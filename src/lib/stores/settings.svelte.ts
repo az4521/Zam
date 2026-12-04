@@ -6,6 +6,7 @@
 // stays the synchronous boot cache, the server is the source of truth once a
 // sync lands. See stores/customizationSync.svelte for the transport.
 import { t } from "$lib/i18n";
+import { setCaptureProtection } from "$lib/desktopCapture";
 import { MIN_SOUND_INTERVAL_MS } from "$lib/utils/soundboard";
 import {
     parseReceiptOverrides,
@@ -539,6 +540,9 @@ export const settingsState = $state({
      *  ⚠ Must stay readBool/writeBool (device-global), for the same reason as
      *  hideNotificationBody. */
     streamerMode: readBool("streamerMode", false),
+    /** Device-global, desktop only: hide every Zam window from screenshots and
+     *  screen recordings (Electron setContentProtection). Default OFF. */
+    hideFromCapture: readBool("hideFromCapture", false),
     /** Device-local master switch for notifications on THIS device: popups,
      *  sound and push delivery. Off unregisters this device's pusher; other
      *  devices and the account's push rules are untouched. */
@@ -764,6 +768,7 @@ writeString("themeVars", themeColorsToCssText(bootColors));
 // toggle. The OS media query works independently of this attribute.
 applyReduceMotion(settingsState.reduceMotion);
 applyStreamerMode(settingsState.streamerMode);
+if (settingsState.hideFromCapture) setCaptureProtection(true);
 
 // Boot apply: the user's own stylesheet, unless the URL asks for none.
 applyCustomCss();
@@ -1510,6 +1515,12 @@ export function setStreamerMode(value: boolean): void {
     settingsState.streamerMode = value;
     writeBool("streamerMode", value);
     applyStreamerMode(value);
+}
+
+export function setHideFromCapture(value: boolean): void {
+    settingsState.hideFromCapture = value;
+    writeBool("hideFromCapture", value);
+    setCaptureProtection(value);
 }
 
 /** Whether notification text must be withheld: the explicit setting, or

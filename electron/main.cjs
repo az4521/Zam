@@ -1203,6 +1203,32 @@ ipcMain.on("tray:set-minimize-to-close", (_e, enabled) => {
     minimizeToTrayOnClose = !!enabled;
 });
 
+// "Hide Zam from screen capture" (privacy settings). setContentProtection is
+// WDA_EXCLUDEFROMCAPTURE on Windows 10 2004+ (capture sees what is behind the
+// window, the user still sees it) and NSWindowSharingNone on macOS (apps using
+// ScreenCaptureKit can still capture). Linux has no equivalent. Applies to every
+// window, including the call pop-out and PiP, and to windows opened later.
+let captureProtection = false;
+const CAPTURE_PROTECTION_SUPPORTED =
+    process.platform === "win32" || process.platform === "darwin";
+function applyCaptureProtection(win) {
+    if (!CAPTURE_PROTECTION_SUPPORTED || win.isDestroyed()) return;
+    try {
+        win.setContentProtection(captureProtection);
+    } catch (err) {
+        console.error("[capture-protection] failed:", err);
+    }
+}
+ipcMain.on("window:set-capture-protection", (_e, enabled) => {
+    if (captureProtection === !!enabled) return;
+    captureProtection = !!enabled;
+    for (const win of BrowserWindow.getAllWindows())
+        applyCaptureProtection(win);
+});
+app.on("browser-window-created", (_e, win) => {
+    if (captureProtection) applyCaptureProtection(win);
+});
+
 ipcMain.on("updates:quit-and-install", () => {
     if (!app.isPackaged) return;
     // The renderer writes the mid-call rejoin record (localStorage) just before

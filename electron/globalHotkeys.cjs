@@ -41,6 +41,7 @@ const PORTAL_ACTIONS = new Set([
     "pushToMute",
     "toggleMute",
     "toggleDeafen",
+    "toggleStreamerMode",
 ]);
 const TRIGGER = /^[A-Za-z0-9_+]{0,64}$/;
 // DOM MouseEvent.button numbers: middle, back (mouse 4), forward (mouse 5).

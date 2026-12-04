@@ -9,6 +9,7 @@
         setEditHistoryMode,
         setHideNotificationBody,
         setStreamerMode,
+        setHideFromCapture,
         notificationBodyHidden,
         setLinkPreviewMedia,
         setGifPickerMedia,
@@ -24,6 +25,7 @@
         deleteEventIndex,
     } from "$lib/matrix/client";
     import { syncNativeNotificationPrivacy } from "$lib/nativeSession";
+    import { captureProtectionSupported } from "$lib/desktopCapture";
     import { mirrorReceiptPrivacy } from "$lib/receiptPrivacySync";
     import { auth } from "$lib/stores/auth.svelte";
     import {
@@ -158,6 +160,25 @@
                 label={t("privacySafetySettings.streamerMode")}
             />
         </div>
+        {#if captureProtectionSupported()}
+            <div
+                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            >
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm text-zam-textPrimary">
+                        {t("privacySafetySettings.hideFromCapture")}
+                    </p>
+                    <p class="text-xs text-zam-textMuted">
+                        {t("privacySafetySettings.hideFromCaptureHint")}
+                    </p>
+                </div>
+                <ToggleSwitch
+                    checked={settingsState.hideFromCapture}
+                    onChange={setHideFromCapture}
+                    label={t("privacySafetySettings.hideFromCapture")}
+                />
+            </div>
+        {/if}
         <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
             <div class="flex-1 min-w-0">
                 <p class="text-sm text-zam-textPrimary">

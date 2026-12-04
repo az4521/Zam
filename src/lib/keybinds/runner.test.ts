@@ -57,6 +57,7 @@ import {
     releaseAllHolds,
     resetGlobalInput,
     resetNavHistory,
+    setKeybindHost,
 } from "./runner";
 import { parseBinding } from "./keybinds";
 import type { GlobalInput } from "./globalHotkeys";
@@ -162,6 +163,43 @@ describe("guards", () => {
         Object.defineProperty(e, "defaultPrevented", { value: true });
         expect(handleKeybindDown(e)).toBe(false);
         expect(call.toggleCallMute).not.toHaveBeenCalled();
+    });
+});
+
+describe("streamer mode", () => {
+    const toggleStreamerMode = vi.fn();
+    beforeEach(() =>
+        setKeybindHost({
+            openSettings: vi.fn(),
+            openQuickSwitcher: vi.fn(),
+            openQuickAction: vi.fn(),
+            acceptIncomingCall: vi.fn(),
+            toggleShortcutsHelp: vi.fn(),
+            toggleStreamerMode,
+        }),
+    );
+    afterEach(() => setKeybindHost(null));
+
+    it("is unbound until the user sets a key", () => {
+        expect(keybindsState.overrides.toggleStreamerMode).toBeUndefined();
+        handleKeybindDown(key("s", { ctrlKey: true, altKey: true }, "KeyS"));
+        expect(toggleStreamerMode).not.toHaveBeenCalled();
+    });
+
+    it("toggles from the window and from another app", () => {
+        setKeybind("toggleStreamerMode", parseBinding("Ctrl+Alt+S")!);
+        expect(
+            handleKeybindDown(
+                key("s", { ctrlKey: true, altKey: true }, "KeyS"),
+            ),
+        ).toBe(true);
+        expect(toggleStreamerMode).toHaveBeenCalledTimes(1);
+        setGlobalVoiceKeybinds(true);
+        handleGlobalInput(
+            globalKey("KeyS", true, { ctrl: true, alt: true }),
+            false,
+        );
+        expect(toggleStreamerMode).toHaveBeenCalledTimes(2);
     });
 });
 

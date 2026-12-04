@@ -528,7 +528,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.pushToMuteHint": "押している間はマイクがミュートされます。",
     "keybinds.globalVoice": "Zam がアクティブでなくても有効",
     "keybinds.globalVoiceHint":
-        "プッシュトゥトーク、プッシュトゥミュート、ミュート切り替え、スピーカーミュート切り替えは、他のアプリを使用中でも動作します。Zam はこれらに割り当てたキーだけを監視し、他のアプリがそのキーを受け取れなくなることはありません。",
+        "プッシュトゥトーク、プッシュトゥミュート、ミュート切り替え、スピーカーミュート切り替え、配信者モードの切り替えは、他のアプリを使用中でも動作します。Zam はこれらに割り当てたキーだけを監視し、他のアプリがそのキーを受け取れなくなることはありません。",
     "keybinds.globalWayland":
         "ここでは利用できません。この Wayland デスクトップはアプリにグローバルショートカット（GlobalShortcuts ポータル）を提供していないため、音声ショートカットは Zam がアクティブなときだけ動作します。",
     "keybinds.globalPermission":
@@ -537,7 +537,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.globalError":
         "他のアプリ使用中のキー監視を開始できませんでした（{error}）。音声ショートカットは Zam がアクティブなときだけ動作します。",
     "keybinds.globalPortalHint":
-        "プッシュトゥトーク、プッシュトゥミュート、ミュート切り替え、スピーカーミュート切り替えは、他のアプリを使用中でも動作します。Wayland ではデスクトップがこれらのショートカットを Zam のために実行します。確認を求められたり、別のキーを選ぶよう求められたりすることがあり、他のアプリはそのキーを受け取れなくなります。",
+        "プッシュトゥトーク、プッシュトゥミュート、ミュート切り替え、スピーカーミュート切り替え、配信者モードの切り替えは、他のアプリを使用中でも動作します。Wayland ではデスクトップがこれらのショートカットを Zam のために実行します。確認を求められたり、別のキーを選ぶよう求められたりすることがあり、他のアプリはそのキーを受け取れなくなります。",
     "keybinds.globalPortalAssigned": "デスクトップが割り当てたキー:",
     "keybinds.globalPortalMouse":
         "マウスボタンはデスクトップのショートカットにできません。デスクトップの設定でキーを割り当ててください。",
@@ -598,6 +598,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.action.createOrJoinSpace": "スペースを作成または参加",
     "keybinds.action.shortcutsHelp": "キーボードショートカットを表示",
     "keybinds.action.toggleDebug": "デバッグパネルを切り替え",
+    "keybinds.action.toggleStreamerMode": "配信者モードの切り替え",
     "quickSwitcher.title": "どこへ移動しますか？",
     "quickSwitcher.placeholder": "ルーム、ダイレクトメッセージ、スペースを検索",
     "quickSwitcher.recentAndUnread": "最近と未読",
@@ -1862,7 +1863,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "他のユーザーに既読を表示しません。未読数は引き続き機能し、他の人にはどこまで読んだかが見えなくなります。",
     "privacySafetySettings.streamerMode": "配信者モード",
     "privacySafetySettings.streamerModeHint":
-        "アカウントID、メールアドレス、リカバリーキーにぼかしをかけ、通知のメッセージ本文を非表示にして、配信に個人情報が映らないようにします。このデバイスにのみ適用されます。",
+        "アカウントID、メールアドレス、リカバリーキー、他のユーザーのプロフィール画像、DMの名前、メンバーリストの名前にぼかしをかけ、通知のメッセージ本文を非表示にして、配信に個人情報が映らないようにします。このデバイスにのみ適用されます。",
+    "privacySafetySettings.hideFromCapture": "画面キャプチャからZamを隠す",
+    "privacySafetySettings.hideFromCaptureHint":
+        "スクリーンショット、画面録画、画面共有にはZamの代わりにZamのウィンドウの背後にあるものが映ります。自分の画面では通常どおり表示されます。自分でZamをキャプチャすることもできなくなります。macOSでは、一部の新しいキャプチャアプリには映る場合があります。このデバイスにのみ適用されます。",
     "privacySafetySettings.hideMessageTextInNotifications":
         "通知でメッセージ本文を隠す",
     "privacySafetySettings.notificationsOnThisDeviceSayWho":

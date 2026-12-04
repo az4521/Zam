@@ -64,7 +64,8 @@ export type KeybindAction =
     | "createDm"
     | "createOrJoinSpace"
     | "shortcutsHelp"
-    | "toggleDebug";
+    | "toggleDebug"
+    | "toggleStreamerMode";
 
 export interface KeybindDef {
     id: KeybindAction;
@@ -175,6 +176,7 @@ export const KEYBIND_DEFS: readonly KeybindDef[] = [
     },
     { id: "shortcutsHelp", category: "app", defaultBinding: "Mod+/" },
     { id: "toggleDebug", category: "app", defaultBinding: "Mod+Alt+Shift+D" },
+    { id: "toggleStreamerMode", category: "app", defaultBinding: null },
 ];
 
 export const KEYBIND_CATEGORIES: readonly KeybindCategory[] = [

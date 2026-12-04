@@ -60,6 +60,8 @@ export interface KeybindHost {
     openQuickAction(mode: "create-dm" | "create-space" | "join-room"): void;
     acceptIncomingCall(roomId: string): void;
     toggleShortcutsHelp(): void;
+    /** Flip streamer mode and push the notification-privacy copies. */
+    toggleStreamerMode(): void;
 }
 
 let host: KeybindHost | null = null;
@@ -295,6 +297,10 @@ function run(id: KeybindAction): boolean {
         case "toggleDebug":
             interfaceState.debugOpen = !interfaceState.debugOpen;
             return true;
+        case "toggleStreamerMode":
+            if (!host) return false;
+            host.toggleStreamerMode();
+            return true;
         case "pushToTalk":
         case "pushToMute":
             return false;
@@ -323,6 +329,7 @@ const IN_MODAL: ReadonlySet<KeybindAction> = new Set([
     "toggleDeafen",
     "answerCall",
     "toggleDebug",
+    "toggleStreamerMode",
     "shortcutsHelp",
     "quickSwitcher",
     "openSettings",

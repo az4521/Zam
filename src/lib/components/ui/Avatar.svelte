@@ -12,6 +12,11 @@
         tinyAvatarFor,
         tinyFromImage,
     } from "$lib/utils/avatarTiny";
+    import { settingsState } from "$lib/stores/settings.svelte";
+    import { accountsState } from "$lib/stores/accounts.svelte";
+    import { getDirectRoomIds } from "$lib/matrix/client";
+    import { roomsState } from "$lib/stores/rooms.svelte";
+    import { streamerBlursAvatar } from "$lib/utils/streamerPrivacy";
 
     interface Props {
         src?: string | null;
@@ -20,6 +25,9 @@
         size?: number;
         rounded?: "full" | "lg" | "md" | "xl" | "2xl" | "none";
         class?: string;
+        /** Streamer mode: true blurs this avatar as a person's (a DM row
+         *  without an id), false keeps it sharp. Unset: decided from `id`. */
+        person?: boolean;
     }
 
     let {
@@ -29,7 +37,28 @@
         size = 40,
         rounded = "full",
         class: extraClass = "",
+        person = undefined,
     }: Props = $props();
+
+    const NO_IDS: ReadonlySet<string> = new Set();
+    // Streamer mode blurs other people's pictures and initials (and DM rooms').
+    const streamerBlur = $derived(
+        streamerBlursAvatar(id, {
+            streamerMode: settingsState.streamerMode,
+            // Only built while streaming: every avatar runs this.
+            ownUserIds: settingsState.streamerMode
+                ? new Set(accountsState.registry.accounts.map((a) => a.userId))
+                : NO_IDS,
+            isDmRoom: (roomId) => (
+                void roomsState.roomsTick,
+                getDirectRoomIds().has(roomId)
+            ),
+            person,
+        }),
+    );
+    const blurStyle = $derived(
+        streamerBlur ? `filter: blur(${Math.max(3, size * 0.18)}px);` : "",
+    );
 
     const resolvedSrc = $derived(src ?? null);
     const initials = $derived(getAvatarInitials(name));
@@ -116,6 +145,7 @@
             alt=""
             aria-hidden="true"
             class="absolute inset-0 w-full h-full object-cover {roundedClass()}"
+            style={blurStyle || undefined}
         />
     {/if}
     {#if showImage}
@@ -124,8 +154,8 @@
             alt={name}
             class="relative w-full h-full object-cover {roundedClass()}"
             style={tiny
-                ? `opacity: ${loaded ? 1 : 0}; transition: opacity 200ms ease-out;`
-                : undefined}
+                ? `opacity: ${loaded ? 1 : 0}; transition: opacity 200ms ease-out;${blurStyle}`
+                : blurStyle || undefined}
             data-own-retry
             onload={onLoad}
             onerror={imgRetry.onError}
@@ -133,7 +163,7 @@
     {:else if !tiny}
         <span
             class="text-white font-semibold select-none"
-            style="font-size: {size * 0.4}px;"
+            style="font-size: {size * 0.4}px;{blurStyle}"
         >
             {initials}
         </span>

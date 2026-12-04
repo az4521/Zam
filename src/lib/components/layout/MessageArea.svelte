@@ -1097,6 +1097,9 @@
     const isDirectRoom = $derived(
         (void roomsState.roomsTick, getDirectRoomIds().has(room.roomId)),
     );
+    // Streamer mode: a DM's name is the other person's, so it stays off
+    // stream (blurred where shown, left out of tooltips and the composer).
+    const hideDmName = $derived(isDirectRoom && settingsState.streamerMode);
     // A Discord thread bridged by ZDMB: the header leads with its channel,
     // like Discord's "#channel > thread". Only a joined channel (not a forum,
     // which is a space) gets the link.
@@ -3202,10 +3205,12 @@
                         type="button"
                         onclick={openRoomInfo}
                         aria-haspopup="dialog"
-                        title={roomName}
+                        title={hideDmName ? undefined : roomName}
                         class="block max-w-full truncate text-start text-zam-textPrimary hover:text-zam-textPrimary"
                     >
-                        {@html renderPlainTextWithTwemoji(roomName)}
+                        <span class={isDirectRoom ? "streamer-hide" : ""}
+                            >{@html renderPlainTextWithTwemoji(roomName)}</span
+                        >
                     </button>
                 </h2>
                 {#if dmPartner}
@@ -3490,9 +3495,11 @@
                         />
                     </div>
                     <h3 class="text-2xl font-bold text-zam-textPrimary mb-1">
-                        {@html renderPlainTextWithTwemoji(roomName)}
+                        <span class="streamer-hide"
+                            >{@html renderPlainTextWithTwemoji(roomName)}</span
+                        >
                     </h3>
-                    <p class="text-zam-textMuted">
+                    <p class="text-zam-textMuted streamer-hide">
                         {t("messageArea.dmStart", { name: roomName })}
                     </p>
                 </div>
@@ -3790,7 +3797,7 @@
                 bind:this={messageInputEl}
                 bind:autocompleteOpen={composerAutocompleteOpen}
                 {roomId}
-                {roomName}
+                roomName={hideDmName ? "•••" : roomName}
                 {room}
                 {replyToEvent}
                 {editEvent}

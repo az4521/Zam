@@ -459,6 +459,12 @@ declare global {
                     cb: (ev: { id: number; type: "click" | "close" }) => void,
                 ) => () => void;
             };
+            /** Hide every window from screen capture (setContentProtection).
+             *  `supported` is false on Linux, where it does nothing. */
+            captureProtection?: {
+                supported: boolean;
+                set: (enabled: boolean) => void;
+            };
             tray?: {
                 setUnread: (unread: boolean) => void;
                 setMinimizeToClose: (enabled: boolean) => void;
