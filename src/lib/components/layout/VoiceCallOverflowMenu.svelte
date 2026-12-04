@@ -29,8 +29,18 @@
         entries: OverflowEntry[];
         onChoose: (id: string) => void;
         onClose: () => void;
+        /** Accessible name for the menu. Defaults to the More menu's name. */
+        label?: string;
     }
-    let { x, y, touch = false, entries, onChoose, onClose }: Props = $props();
+    let {
+        x,
+        y,
+        touch = false,
+        entries,
+        onChoose,
+        onClose,
+        label = t("voiceCallPanel.moreControls"),
+    }: Props = $props();
 
     onMount(() => {
         const token = openModal("voice-call-overflow", onClose);
@@ -87,7 +97,7 @@
 </script>
 
 {#snippet rows()}
-    <div role="menu" aria-label={t("voiceCallPanel.moreControls")} class="py-1">
+    <div role="menu" aria-label={label} class="py-1">
         {#each entries as entry (entry.id)}
             {@const Icon = entry.icon}
             <button
@@ -125,7 +135,7 @@
             }}
             class="fixed z-50 w-56 rounded-lg bg-zam-backgroundTertiary border border-zam-divider shadow-xl overflow-y-auto"
             role="dialog"
-            aria-label={t("voiceCallPanel.moreControls")}
+            aria-label={label}
         >
             {@render rows()}
         </div>

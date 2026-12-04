@@ -17,6 +17,7 @@
         Video,
         VideoOff,
         MonitorUp,
+        MonitorOff,
         RefreshCw,
         FileVideo,
         EllipsisVertical,
@@ -32,6 +33,7 @@
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import CallParticipantMenu from "$lib/components/layout/CallParticipantMenu.svelte";
     import ScreenShareQualityPopover from "$lib/components/layout/ScreenShareQualityPopover.svelte";
+    import VoiceCallOverflowMenu from "$lib/components/layout/VoiceCallOverflowMenu.svelte";
     import SoundboardButton from "$lib/components/layout/SoundboardButton.svelte";
     import CallWidgetsButton from "$lib/components/layout/CallWidgetsButton.svelte";
     import CallWidgetLayer from "$lib/components/layout/CallWidgetLayer.svelte";
@@ -423,9 +425,61 @@
     // quality is changed live (the gear on your share tile). A quality step
     // before the picker was a second dialog in a row for every share.
     let sharePopover = $state<{ x: number; y: number } | null>(null);
-    function onShareBtnClick(): void {
-        void toggleScreenShare();
+
+    // While sharing, the share button opens a small menu instead: change the
+    // source or stop. Not sharing, it starts a share as before.
+    let shareMenu = $state<{ x: number; y: number } | null>(null);
+    // Same reopen guard as the voice panel's More menu: the pointerdown that
+    // dismisses the menu is followed by the click on the button itself.
+    let shareMenuClosedAt = 0;
+    const shareMenuEntries = $derived([
+        ...(canChangeShareSource()
+            ? [
+                  {
+                      id: "changeSource",
+                      label: t("common.changeShareSource"),
+                      icon: RefreshCw,
+                      toggle: false,
+                      active: false,
+                      activeClass: "",
+                  },
+              ]
+            : []),
+        {
+            id: "stopSharing",
+            label: t("common.stopSharing"),
+            icon: MonitorOff,
+            toggle: false,
+            active: false,
+            activeClass: "",
+        },
+    ]);
+    function onShareBtnClick(e: MouseEvent): void {
+        if (!voiceCallState.screenSharing) {
+            void toggleScreenShare();
+            return;
+        }
+        if (shareMenu) return closeShareMenu();
+        if (performance.now() - shareMenuClosedAt < 300) return;
+        const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        shareMenu = { x: r.left, y: r.top };
     }
+    function closeShareMenu(): void {
+        shareMenu = null;
+        shareMenuClosedAt = performance.now();
+    }
+    function chooseShareMenu(id: string): void {
+        if (id === "changeSource") void changeScreenShareSource();
+        else void toggleScreenShare();
+    }
+    // A share that ends (including from the browser's own stop bar) must not
+    // strand the menu open.
+    $effect(() => {
+        if (voiceCallState.screenSharing) return;
+        untrack(() => {
+            shareMenu = null;
+        });
+    });
     function openLiveQuality(e: MouseEvent): void {
         e.stopPropagation();
         const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -1181,24 +1235,20 @@
                             ? 'text-zam-accent'
                             : 'text-zam-textPrimary'}"
                         title={voiceCallState.screenSharing
-                            ? t("common.stopSharing")
+                            ? t("common.screenShareOptions")
                             : t("common.shareYourScreen")}
                         aria-label={voiceCallState.screenSharing
-                            ? t("common.stopSharing")
+                            ? t("common.screenShareOptions")
                             : t("common.shareYourScreen")}
+                        aria-haspopup={voiceCallState.screenSharing
+                            ? "menu"
+                            : undefined}
+                        aria-expanded={voiceCallState.screenSharing
+                            ? shareMenu !== null
+                            : undefined}
                     >
                         <MonitorUp size={20} />
                     </button>
-                    {#if canChangeShareSource()}
-                        <button
-                            onclick={() => void changeScreenShareSource()}
-                            class="p-3 rounded-full hover:bg-zam-messageHover text-zam-textPrimary"
-                            title={t("common.changeShareSource")}
-                            aria-label={t("common.changeShareSource")}
-                        >
-                            <RefreshCw size={20} />
-                        </button>
-                    {/if}
                 {/if}
                 {#if fileShareSupported}
                     <button
@@ -1314,6 +1364,17 @@
         y={sharePopover.y}
         touch={interfaceState.isTouchscreen}
         onClose={() => (sharePopover = null)}
+    />
+{/if}
+{#if shareMenu}
+    <VoiceCallOverflowMenu
+        x={shareMenu.x}
+        y={shareMenu.y}
+        touch={interfaceState.isTouchscreen}
+        entries={shareMenuEntries}
+        label={t("common.screenShareOptions")}
+        onChoose={chooseShareMenu}
+        onClose={closeShareMenu}
     />
 {/if}
 

@@ -2576,7 +2576,6 @@ const messages: Partial<Record<MessageKey, string>> = {
         "ܦܬܘܚ ܩܪܝܬܐ ({n, plural, one {# ܒܝܕܝܘ} other {# ܒܝܕܝܘ̈ܣ}})",
     "voiceCallPanel.sharingYourScreen": "ܒܫܘܬܦܐ ܦܪܣܐ ܕܝܠܘܟ݂",
     "voiceCallPanel.shareQuality": "ܐܝܟܢܝܘܬܐ ܕܫܘܬܦܘܬ ܦܪܣܐ",
-    "voiceCallPanel.stop": "ܦܣܘܩ",
     "callStats.title": "ܚܘܝܕܐ ܕܩܪܝܬܐ",
     "callStats.copyJson": "ܢܣܘܟ ܐܝܟ JSON",
     "callStats.copied": "ܡܢܝܢ̈ܐ ܕܩܪܝܬܐ ܢܣܝܟܐ ܝܢܐ",

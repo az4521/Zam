@@ -1,5 +1,6 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
+    import { untrack } from "svelte";
     import {
         Mic,
         MicOff,
@@ -9,6 +10,7 @@
         Video,
         VideoOff,
         MonitorUp,
+        MonitorOff,
         RefreshCw,
         FileVideo,
         Signal,
@@ -155,7 +157,6 @@
         "screenShare",
         "fileShare",
         "soundboard",
-        "changeSource",
     ];
     const PINNED_CONTROLS = new Set(["mic", "deafen", "hangup"]);
     const IDLE_CLASS = "text-zam-textMuted hover:text-zam-textPrimary";
@@ -168,7 +169,8 @@
         toggle: boolean;
         active: boolean;
         activeClass: string;
-        run: () => void;
+        /** Row buttons pass their click event; the More menu passes nothing. */
+        run: (e?: MouseEvent) => void;
     }
 
     // Everything on the row except hang-up, in display order. Each entry
@@ -214,25 +216,14 @@
             defs.push({
                 id: "screenShare",
                 label: voiceCallState.screenSharing
-                    ? t("common.stopSharing")
+                    ? t("common.screenShareOptions")
                     : t("common.shareYourScreen"),
                 icon: MonitorUp,
                 toggle: true,
                 active: voiceCallState.screenSharing,
                 activeClass: "text-zam-accent",
-                run: () => void toggleScreenShare(),
+                run: onScreenShareControl,
             });
-            if (canChangeShareSource()) {
-                defs.push({
-                    id: "changeSource",
-                    label: t("common.changeShareSource"),
-                    icon: RefreshCw,
-                    toggle: false,
-                    active: false,
-                    activeClass: "",
-                    run: () => void changeScreenShareSource(),
-                });
-            }
         }
         if (fileShareSupported) {
             defs.push({
@@ -332,6 +323,66 @@
     function chooseOverflow(id: string): void {
         controlDefs.find((d) => d.id === id)?.run();
     }
+
+    // While sharing, the screen-share control opens a menu (change source or
+    // stop) instead of stopping straight away. Not sharing, it starts a share.
+    // From the More menu there is no event, so the menu anchors at More.
+    let shareMenu = $state<{ x: number; y: number } | null>(null);
+    let shareMenuClosedAt = 0;
+    function onScreenShareControl(e?: MouseEvent): void {
+        if (!voiceCallState.screenSharing) {
+            void toggleScreenShare();
+            return;
+        }
+        if (shareMenu) return closeShareMenu();
+        if (performance.now() - shareMenuClosedAt < 300) return;
+        let anchor: { x: number; y: number } | null = moreAnchor;
+        if (e) {
+            const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+            anchor = { x: r.left, y: r.top };
+        }
+        if (!anchor) return;
+        shareMenu = anchor;
+    }
+    function closeShareMenu(): void {
+        shareMenu = null;
+        shareMenuClosedAt = performance.now();
+    }
+    function chooseShareMenu(id: string): void {
+        if (id === "changeSource") void changeScreenShareSource();
+        else void toggleScreenShare();
+    }
+    // A share that ends (including from the browser's own stop bar) must not
+    // strand the menu open.
+    $effect(() => {
+        if (voiceCallState.screenSharing) return;
+        untrack(() => {
+            shareMenu = null;
+        });
+    });
+
+    const shareMenuEntries = $derived([
+        ...(canChangeShareSource()
+            ? [
+                  {
+                      id: "changeSource",
+                      label: t("common.changeShareSource"),
+                      icon: RefreshCw,
+                      toggle: false,
+                      active: false,
+                      activeClass: "",
+                  },
+              ]
+            : []),
+        {
+            id: "stopSharing",
+            label: t("common.stopSharing"),
+            icon: MonitorOff,
+            toggle: false,
+            active: false,
+            activeClass: "",
+        },
+    ]);
 
     const menuEntries = $derived(
         overflowDefs.map((d) => ({
@@ -447,11 +498,6 @@
                             />{:else}<Volume2 size={14} />{/if}
                     </button>
                 {/if}
-                <button
-                    onclick={() => void toggleScreenShare()}
-                    class="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded bg-zam-danger hover:bg-zam-dangerHover text-white font-medium"
-                    >{t("voiceCallPanel.stop")}</button
-                >
             </div>
         {/if}
         <!-- Own row, not beside the status text: five 32px controls plus gaps
@@ -481,6 +527,14 @@
                                 : IDLE_CLASS}"
                             title={def.label}
                             aria-label={def.label}
+                            aria-haspopup={def.id === "screenShare" &&
+                            def.active
+                                ? "menu"
+                                : undefined}
+                            aria-expanded={def.id === "screenShare" &&
+                            def.active
+                                ? shareMenu !== null
+                                : undefined}
                         >
                             <Icon size={20} />
                         </button>
@@ -517,6 +571,17 @@
             y={sharePopover.y}
             touch={interfaceState.isTouchscreen}
             onClose={() => (sharePopover = null)}
+        />
+    {/if}
+    {#if shareMenu}
+        <VoiceCallOverflowMenu
+            x={shareMenu.x}
+            y={shareMenu.y}
+            touch={interfaceState.isTouchscreen}
+            entries={shareMenuEntries}
+            label={t("common.screenShareOptions")}
+            onChoose={chooseShareMenu}
+            onClose={closeShareMenu}
         />
     {/if}
     {#if moreOpen && moreAnchor}
