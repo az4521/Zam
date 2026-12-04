@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
+    decodeMediaDataUrl,
+    inlineImageRefs,
+    mediaDataUrlKey,
     discordActivityToEntry,
     fillOpenidPlaceholder,
     nextRpcExpiry,
@@ -312,5 +315,68 @@ describe("staleRpcAction", () => {
                 NOW,
             ),
         ).toEqual({ clear: false, recheckAt: NOW + 9000 });
+    });
+});
+
+describe("MSC4544 MediaURL", () => {
+    const b64 = (n: number) => btoa("x".repeat(n));
+    it("decodes allowed raster data: URLs", () => {
+        const d = decodeMediaDataUrl(`data:image/webp;base64,${b64(10)}`);
+        expect(d?.type).toBe("image/webp");
+        expect(d?.data.byteLength).toBe(10);
+    });
+    it("rejects SVG, HTML, non-base64 and oversized pictures", () => {
+        expect(
+            decodeMediaDataUrl(`data:image/svg+xml;base64,${b64(10)}`),
+        ).toBeNull();
+        expect(
+            decodeMediaDataUrl(`data:text/html;base64,${b64(10)}`),
+        ).toBeNull();
+        expect(decodeMediaDataUrl("data:image/png,rawbytes")).toBeNull();
+        expect(
+            decodeMediaDataUrl(`data:image/png;base64,${b64(32 * 1024)}`),
+        ).not.toBeNull();
+        expect(
+            decodeMediaDataUrl(`data:image/png;base64,${b64(32 * 1024 + 1)}`),
+        ).toBeNull();
+    });
+    it("never lets a data: URL into a parsed (profile) entry", () => {
+        const e = parseRpcEntry({
+            id: "a",
+            type: "m.rpc.music",
+            track: "T",
+            expiry: 5,
+            cover_url: `data:image/png;base64,${b64(4)}`,
+        });
+        expect(e && e.kind === "music" && e.coverUrl).toBeFalsy();
+    });
+    it("lists inline pictures to upload, keeping mxc ones and tooltips", () => {
+        const png = `data:image/png;base64,${b64(4)}`;
+        expect(
+            inlineImageRefs({
+                type: "m.rpc.activity",
+                large_icon_url: "mxc://s/l",
+                small_icon_url: png,
+                small_icon_tooltip: "tip",
+            }),
+        ).toEqual({ large: "mxc://s/l", small: png, smallText: "tip" });
+        expect(
+            inlineImageRefs({ type: "m.rpc.music", cover_url: png }),
+        ).toEqual({
+            large: png,
+        });
+        expect(
+            inlineImageRefs({
+                type: "m.rpc.activity",
+                large_icon_url: "mxc://s/l",
+            }),
+        ).toEqual({});
+    });
+    it("keys the same picture the same way", () => {
+        const png = `data:image/png;base64,${b64(4)}`;
+        expect(mediaDataUrlKey(png)).toBe(mediaDataUrlKey(png));
+        expect(mediaDataUrlKey(png)).not.toBe(
+            mediaDataUrlKey(`data:image/png;base64,${b64(5)}`),
+        );
     });
 });

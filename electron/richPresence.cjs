@@ -46,7 +46,8 @@ const {
 
 const PORT_RANGE = [44190, 45190];
 const WS_PATH = "/presence";
-const MAX_PAYLOAD = 16 * 1024;
+// Room for two inline 32 KiB MSC4544 pictures (base64) plus the rest.
+const MAX_PAYLOAD = 128 * 1024;
 // A misbehaving app should not be able to flood the renderer.
 const MAX_MESSAGES_PER_SECOND = 20;
 

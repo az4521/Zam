@@ -284,6 +284,72 @@ describe("rich presence store", () => {
         });
     });
 
+    it("uploads an inline data: picture from a local app and publishes the mxc", async () => {
+        const { settings, rp } = await load();
+        settings.setRichPresenceEnabled(true);
+        await rp.syncRichPresence();
+        const png = `data:image/png;base64,${btoa("PNG fake")}`;
+        const withPic = (details: string) =>
+            ev({
+                presence: {
+                    id: "p1",
+                    type: "m.rpc.activity",
+                    name: "Game",
+                    details,
+                    expiry: Date.now() + 60_000,
+                    large_icon_url: png,
+                    large_icon_tooltip: "Big",
+                    small_icon_url: "mxc://srv/small",
+                },
+            });
+        handler!(withPic("a"));
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(image).not.toHaveBeenCalled();
+        expect(uploadContent).toHaveBeenCalledTimes(1);
+        const last = setOwnProfileField.mock.calls.at(-1) as [
+            string,
+            Array<Record<string, unknown>>,
+        ];
+        expect(last[1][0]).toMatchObject({
+            large_icon_url: "mxc://srv/uploaded",
+            large_icon_tooltip: "Big",
+            small_icon_url: "mxc://srv/small",
+        });
+        expect(JSON.stringify(setOwnProfileField.mock.calls)).not.toContain(
+            "data:",
+        );
+
+        // The same picture is not uploaded again.
+        handler!(withPic("b"));
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(uploadContent).toHaveBeenCalledTimes(1);
+    });
+
+    it("drops an inline SVG picture from a local app", async () => {
+        const { settings, rp } = await load();
+        settings.setRichPresenceEnabled(true);
+        await rp.syncRichPresence();
+        handler!(
+            ev({
+                presence: {
+                    id: "p1",
+                    type: "m.rpc.activity",
+                    name: "Game",
+                    expiry: Date.now() + 60_000,
+                    large_icon_url: `data:image/svg+xml;base64,${btoa("<svg/>")}`,
+                },
+            }),
+        );
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(uploadContent).not.toHaveBeenCalled();
+        const last = setOwnProfileField.mock.calls.at(-1) as [
+            string,
+            Array<Record<string, unknown>>,
+        ];
+        expect(last[1][0].name).toBe("Game");
+        expect(last[1][0].large_icon_url).toBeUndefined();
+    });
+
     it("publishes the game without a picture if the picture cannot be fetched", async () => {
         const { settings, rp } = await load();
         settings.setRichPresenceEnabled(true);

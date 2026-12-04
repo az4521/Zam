@@ -411,6 +411,92 @@ export function discordImageRefs(raw: unknown): DiscordImages {
     };
 }
 
+// ── MediaURL (MSC4544) ────────────────────────────────────────────────────
+// A local app may send a picture inline as a `data:` URL. We upload it and
+// publish the resulting mxc URI; a `data:` URL never goes into the profile.
+
+/** The raster types MSC4544 allows inline. SVG and anything scriptable: no. */
+export const MEDIA_URL_TYPES: readonly string[] = [
+    "image/png",
+    "image/jpeg",
+    "image/gif",
+    "image/webp",
+];
+/** Decoded size limit for an inline picture. */
+export const MAX_MEDIA_URL_BYTES = 32 * 1024;
+
+/** The bytes of a `data:image/<type>;base64,...` MediaURL, or null when it is
+ *  not one, is not an allowed raster type, or decodes to more than 32 KiB. */
+export function decodeMediaDataUrl(
+    value: unknown,
+): { type: string; data: Uint8Array } | null {
+    if (typeof value !== "string") return null;
+    // 4 base64 characters per 3 bytes, plus the header.
+    if (value.length > 64 + Math.ceil(MAX_MEDIA_URL_BYTES / 3) * 4) return null;
+    const m =
+        /^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/]*={0,2})$/i.exec(
+            value.trim(),
+        );
+    if (!m) return null;
+    const type = m[1].toLowerCase();
+    if (!MEDIA_URL_TYPES.includes(type)) return null;
+    let bin: string;
+    try {
+        bin = atob(m[2]);
+    } catch {
+        return null;
+    }
+    if (bin.length === 0 || bin.length > MAX_MEDIA_URL_BYTES) return null;
+    const data = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i);
+    return { type, data };
+}
+
+/** A short, stable cache key for an inline picture (two 32-bit FNV-1a hashes
+ *  and the length), so the same picture is uploaded once. */
+export function mediaDataUrlKey(dataUrl: string): string {
+    let a = 0x811c9dc5;
+    let b = 0x01000193 ^ 0x5bd1e995;
+    for (let i = 0; i < dataUrl.length; i++) {
+        const c = dataUrl.charCodeAt(i);
+        a = Math.imul(a ^ c, 0x01000193);
+        b = Math.imul(b ^ c, 0x5bd1e995);
+        b ^= b >>> 15;
+    }
+    const hex = (n: number) => (n >>> 0).toString(16).padStart(8, "0");
+    return `data:${dataUrl.length}:${hex(a)}${hex(b)}`;
+}
+
+/**
+ * The pictures of a PresenceDataObject a local app sent that are inline
+ * `data:` URLs, with their tooltips, so they can be uploaded and put back as
+ * mxc URIs. A music cover counts as the large picture. A picture that is
+ * already mxc is returned as is so `withIcons` keeps it; one that is neither
+ * is left out. Empty when there is nothing inline to upload.
+ */
+export function inlineImageRefs(raw: unknown): DiscordImages {
+    if (!raw || typeof raw !== "object") return {};
+    const o = raw as Record<string, unknown>;
+    const kind = kindOf(o.type);
+    const pick = (v: unknown) =>
+        decodeMediaDataUrl(v) ? (v as string).trim() : mxc(v);
+    const isData = (v?: string) => !!v && v.startsWith("data:");
+    if (kind === "music") {
+        const large = pick(o.cover_url);
+        return isData(large) ? { large } : {};
+    }
+    if (kind !== "activity") return {};
+    const large = pick(o.large_icon_url);
+    const small = large ? pick(o.small_icon_url) : undefined;
+    if (!isData(large) && !isData(small)) return {};
+    return {
+        large,
+        small,
+        largeText: large ? str(o.large_icon_tooltip) : undefined,
+        smallText: small ? str(o.small_icon_tooltip) : undefined,
+    };
+}
+
 /**
  * `entry` with its pictures set from uploaded media: `large`/`small` are mxc
  * URIs. A small icon only goes with a large one, as the MSC requires, and a

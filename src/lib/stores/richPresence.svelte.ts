@@ -38,6 +38,9 @@ import {
     discordActivityToEntry,
     discordImageRefs,
     parseRpcEntry,
+    inlineImageRefs,
+    decodeMediaDataUrl,
+    mediaDataUrlKey,
     pickPublishable,
     serializeRpcEntry,
     staleRpcAction,
@@ -994,9 +997,13 @@ function handleEvent(ev: DesktopRichPresenceEvent): void {
     if (entry.expiry <= now) return;
     // One id per entry: apps pick their own, so two could collide.
     entry.id = `${id}-${entry.id}`.slice(0, 128);
-    const refs = renewable ? discordImageRefs(ev.presence) : {};
+    // Discord asset keys, or MSC4544 inline `data:` pictures to upload.
+    const inline = !renewable;
+    const refs = renewable
+        ? discordImageRefs(ev.presence)
+        : inlineImageRefs(ev.presence);
     // Pictures already uploaded go straight on; the rest follow when ready.
-    const ready = iconsFromCache(id, refs);
+    const ready = iconsFromCache(id, refs, inline);
     held.set(heldKey, {
         appKey,
         scan: isScan,
@@ -1010,7 +1017,7 @@ function handleEvent(ev: DesktopRichPresenceEvent): void {
     });
     schedulePublish();
     if ((refs.large && !ready.large) || (refs.small && !ready.small))
-        void attachIcons(heldKey, raw, id, refs);
+        void attachIcons(heldKey, raw, id, refs, inline);
 }
 
 // ── Pictures ───────────────────────────────────────────────────────────────
@@ -1049,20 +1056,27 @@ function rememberImage(key: string, mxc: string): void {
     writeRichPresenceImages(JSON.stringify(Object.fromEntries(imageCache)));
 }
 
-const imageKey = (appId: string, ref: string) => `${appId}|${ref}`;
+/** The cache key for a picture. An inline (MSC4544 `data:`) picture is keyed
+ *  by a hash, not by the whole URL. */
+const imageKey = (appId: string, ref: string, inline = false) =>
+    `${appId}|${inline ? mediaDataUrlKey(ref) : ref}`;
+
+/** An inline ref that is already an mxc URI needs no upload. */
+const isMxcRef = (ref: string, inline: boolean) =>
+    inline && ref.startsWith("mxc://");
 
 function iconsFromCache(
     appId: string,
     refs: DiscordImages,
+    inline = false,
 ): { large?: string; small?: string } {
-    return {
-        large: refs.large
-            ? imageCache.get(imageKey(appId, refs.large))
-            : undefined,
-        small: refs.small
-            ? imageCache.get(imageKey(appId, refs.small))
-            : undefined,
-    };
+    const get = (ref?: string) =>
+        !ref
+            ? undefined
+            : isMxcRef(ref, inline)
+              ? ref
+              : imageCache.get(imageKey(appId, ref, inline));
+    return { large: get(refs.large), small: get(refs.small) };
 }
 
 /** createImageBitmap cannot read SVG, so draw it through an <img> instead. */
@@ -1108,9 +1122,16 @@ async function prepareImage(type: string, data: Uint8Array): Promise<File> {
     }
 }
 
-/** The mxc URI for a picture, fetching and uploading it if it is new. */
-function mxcForImage(appId: string, ref: string): Promise<string | null> {
-    return iconOnce(imageKey(appId, ref), async () => {
+/** The mxc URI for a picture, fetching (or, for an inline MSC4544 `data:`
+ *  picture, decoding) and uploading it if it is new. */
+function mxcForImage(
+    appId: string,
+    ref: string,
+    inline = false,
+): Promise<string | null> {
+    if (isMxcRef(ref, inline)) return Promise.resolve(ref);
+    return iconOnce(imageKey(appId, ref, inline), async () => {
+        if (inline) return decodeMediaDataUrl(ref);
         return (await bridge()?.image(appId, ref)) ?? null;
     });
 }
@@ -1203,10 +1224,11 @@ async function attachIcons(
     raw: string,
     appId: string,
     refs: DiscordImages,
+    inline = false,
 ): Promise<void> {
     const [large, small] = await Promise.all([
-        refs.large ? mxcForImage(appId, refs.large) : null,
-        refs.small ? mxcForImage(appId, refs.small) : null,
+        refs.large ? mxcForImage(appId, refs.large, inline) : null,
+        refs.small ? mxcForImage(appId, refs.small, inline) : null,
     ]);
     const current = held.get(heldKey);
     // The app may have moved on, or been blocked, while this uploaded.
