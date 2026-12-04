@@ -352,7 +352,8 @@ export async function addBundleWidget(
 
 /**
  * Replaces the file and name of an existing bundle widget. The state event
- * keeps the widget's type, url, id and state key, so the widget's stored data
+ * keeps the widget's type, id and state key (the url is reset to the current
+ * fallback page), so the widget's stored data
  * (keyed by room and widget id) carries over. The updater becomes the creator,
  * since they chose this content. Throws on failure.
  */
@@ -369,7 +370,9 @@ export async function updateBundleWidget(
         stateType: widget.stateType,
         id: widget.id,
         type: widget.type,
-        url: widget.url,
+        // The current fallback url, so a widget added before it gained its
+        // template variables picks them up on its next update.
+        url: BUNDLE_FALLBACK_URL,
         name: opts.name,
         data: buildBundleStateData(opts.file, opts.source),
         waitForIframeLoad: widget.waitForIframeLoad,
