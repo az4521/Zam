@@ -52,7 +52,10 @@ const MAX_LOADED_SHEETS = 512;
 const FETCH_CONCURRENCY = 4;
 /** Largest thumbnail accepted. Thumbnails are far smaller; this is a ceiling. */
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
-const WEBP_QUALITY = 0.92;
+/** 1 makes Chromium encode lossless WebP. Lossy WebP is always 4:2:0 and
+ *  smeared colour across the hard alpha edges of small emoji (mean error
+ *  ~4/255, full misses on edges); lossless sheets are ~3.5x bigger. */
+const WEBP_QUALITY = 1;
 
 type Owner = ReturnType<typeof captureClient>;
 type SheetCanvas = OffscreenCanvas | HTMLCanvasElement;
@@ -422,6 +425,10 @@ async function buildSheet(
         noCanvas = true;
         return null;
     }
+    // The default ("low") is plain bilinear, which aliases when a ~240 px
+    // thumbnail is shrunk into a cell: emoji came out crunchy.
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
 
     const animated: boolean[] = new Array<boolean>(count).fill(false);
     const missing: boolean[] = new Array<boolean>(count).fill(true);

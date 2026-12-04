@@ -12,8 +12,11 @@ import { EMOJI_THUMB_SIZE } from "./pickerThumbCache";
  * v2: each cell records the rect its image was drawn into (`rects`).
  * v3: emoji are fetched at EMOJI_THUMB_SIZE (128, scale); v2 sheets came from
  * 96px requests the server cropped square, so they are rebuilt.
+ * v4: emoji cells grow from 96 to 128 px and cells are drawn with high
+ * quality smoothing; v3 cells were aliased and too small for 36 px jumbo
+ * emoji on 3x screens.
  */
-export const SHEET_FORMAT_VERSION = 3;
+export const SHEET_FORMAT_VERSION = 4;
 /** Cells per row. Every sheet is this many columns wide. */
 export const SHEET_COLS = 8;
 /** Most cells in one sheet; a bigger pack is split into several sheets. */
@@ -33,7 +36,7 @@ export interface PackSheetKindConfig {
 }
 
 export const PACK_SHEET_KINDS: Record<PackSheetKind, PackSheetKindConfig> = {
-    emoji: { cell: 96, fetchSize: EMOJI_THUMB_SIZE },
+    emoji: { cell: 128, fetchSize: EMOJI_THUMB_SIZE },
     sticker: { cell: 128, fetchSize: 192 },
 };
 

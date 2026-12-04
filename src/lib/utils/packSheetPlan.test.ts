@@ -83,8 +83,8 @@ describe("sheet geometry", () => {
 
     it("sheet pixel size follows the kind's cell", () => {
         expect(sheetDimensions("emoji", 9)).toEqual({
-            width: 768,
-            height: 192,
+            width: 1024,
+            height: 256,
         });
         expect(sheetDimensions("sticker", 64)).toEqual({
             width: 1024,
@@ -362,13 +362,13 @@ describe("parseSheetMeta", () => {
     const valid = (): PackSheetMeta => ({
         v: SHEET_FORMAT_VERSION,
         kind: "emoji",
-        cell: 96,
+        cell: 128,
         cols: SHEET_COLS,
         rows: 2,
         mxcs: Array.from({ length: 9 }, (_, i) => `mxc://a/${i}`),
         animated: Array(9).fill(false),
         missing: Array(9).fill(false),
-        rects: Array.from({ length: 9 }, () => [1, 1, 94, 94] as CellRect),
+        rects: Array.from({ length: 9 }, () => [1, 1, 126, 126] as CellRect),
     });
 
     it("accepts a well-formed manifest", () => {
@@ -376,26 +376,27 @@ describe("parseSheetMeta", () => {
         expect(meta).not.toBeNull();
         expect(meta?.rows).toBe(2);
         expect(meta?.mxcs).toHaveLength(9);
-        expect(meta?.rects[0]).toEqual([1, 1, 94, 94]);
+        expect(meta?.rects[0]).toEqual([1, 1, 126, 126]);
     });
 
     it("rejects a different format version", () => {
         expect(parseSheetMeta({ ...valid(), v: 1 })).toBeNull();
         expect(parseSheetMeta({ ...valid(), v: 2 })).toBeNull();
+        expect(parseSheetMeta({ ...valid(), v: 3 })).toBeNull();
         expect(
             parseSheetMeta({ ...valid(), v: SHEET_FORMAT_VERSION + 1 }),
         ).toBeNull();
     });
 
-    it("is at format v3, the emoji-thumbnail rebuild", () => {
-        expect(SHEET_FORMAT_VERSION).toBe(3);
+    it("is at format v4, the 128 px smoothed emoji rebuild", () => {
+        expect(SHEET_FORMAT_VERSION).toBe(4);
     });
 
     it("fetches emoji above the server's 96px crop bucket", () => {
         expect(EMOJI_THUMB_SIZE).toBeGreaterThan(96);
         expect(PACK_SHEET_KINDS.emoji.fetchSize).toBe(EMOJI_THUMB_SIZE);
-        // The drawn cell stays 96; only the requested thumbnail changes.
-        expect(PACK_SHEET_KINDS.emoji.cell).toBe(96);
+        // 128 px cells cover 36 px jumbo emoji on 3x screens.
+        expect(PACK_SHEET_KINDS.emoji.cell).toBe(128);
     });
 
     it("treats a manifest without rects as stale", () => {
@@ -427,9 +428,9 @@ describe("parseSheetMeta", () => {
     it("rejects a rect that leaves the cell or its gutter", () => {
         const m = valid();
         const rects = [...m.rects];
-        rects[0] = [1, 1, 95, 94]; // 1 + 95 = 96 is not clear of the edge
+        rects[0] = [1, 1, 127, 126]; // 1 + 127 = 128 is not clear of the edge
         expect(parseSheetMeta({ ...m, rects })).toBeNull();
-        rects[0] = [0, 1, 94, 94]; // no gutter on the left
+        rects[0] = [0, 1, 126, 126]; // no gutter on the left
         expect(parseSheetMeta({ ...m, rects })).toBeNull();
     });
 
