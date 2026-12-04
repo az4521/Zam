@@ -4,6 +4,17 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.45
+
+✨ **New**
+
+- **Smarter message search.** Search now understands quoted phrases, `-word` to exclude a word, and `before:`, `after:` and `in:` filters, finds words inside links, and can search all rooms at once. Searching a large local index is faster and no longer blocks the app while it runs.
+- **Search index sync between your devices is more reliable.** Your devices agree on which one shares the index, deleted messages are removed from the index on every device, and background indexing and syncing pause on metered connections.
+
+🐛 **Fixed**
+
+- **Voice message waveforms fit the player.** Long voice messages no longer draw their waveform past the edge of the player.
+
 ## v1.67.44
 
 🐛 **Fixed**
