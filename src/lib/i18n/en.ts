@@ -2132,6 +2132,10 @@ export const en = {
         "Index encrypted rooms on this device",
     "privacySafetySettings.indexEncryptedRoomsHint":
         "Keeps a compressed copy of your encrypted rooms' messages on this device so search and the media list work in them. History is fetched slowly in the background. Turning this off deletes the copy.",
+    "privacySafetySettings.pauseIndexOnMetered":
+        "Pause background indexing on metered connections",
+    "privacySafetySettings.pauseIndexOnMeteredHint":
+        "Waits for Wi-Fi before fetching history and syncing the index with your other devices when you're on mobile data or Data Saver. Turn off to keep going on any connection.",
     "privacySafetySettings.letOthersInARoomSee":
         "Let other people in a room see when you are typing. Turn off to type without anyone being told.",
     "privacySafetySettings.hideYourReadReceiptsFromOther":

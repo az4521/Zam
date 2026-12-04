@@ -70,10 +70,14 @@ public class HistoryPrefetchWorker extends Worker {
         super(context, params);
     }
 
-    /** Every 2 h (flex 30 min), on unmetered networks, battery and storage not low. */
-    static void enqueuePeriodic(Context ctx) {
+    /**
+     * Every 2 h (flex 30 min), battery and storage not low, on unmetered
+     * networks unless the user turned off "pause on metered connections".
+     * UPDATE keeps the existing schedule and only swaps the constraints.
+     */
+    static void enqueuePeriodic(Context ctx, boolean allowMetered) {
         Constraints constraints = new Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.UNMETERED)
+            .setRequiredNetworkType(allowMetered ? NetworkType.CONNECTED : NetworkType.UNMETERED)
             .setRequiresBatteryNotLow(true)
             .setRequiresStorageNotLow(true)
             .build();
@@ -82,7 +86,7 @@ public class HistoryPrefetchWorker extends Worker {
             .setConstraints(constraints)
             .build();
         WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(
-            PERIODIC_NAME, ExistingPeriodicWorkPolicy.KEEP, request);
+            PERIODIC_NAME, ExistingPeriodicWorkPolicy.UPDATE, request);
     }
 
     /** One run soon, on any network, so a fresh plan does not wait two hours. */

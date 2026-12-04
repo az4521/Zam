@@ -67,7 +67,8 @@ import {
 import { buildBlockBloom } from "$lib/utils/trigramBloom";
 import type { ScanBlockInput } from "$lib/utils/indexSearchScan";
 import { scanIndexInWorker } from "$lib/utils/searchIndexWorker";
-import { isMeteredConnection } from "$lib/utils/networkMetered";
+import { shouldPauseForMetered } from "$lib/utils/networkMetered";
+import { settingsState } from "$lib/stores/settings.svelte";
 import { initPpmd } from "$lib/utils/ppmd";
 import {
     mediaFilterDefinition,
@@ -1987,6 +1988,7 @@ async function sendPrefetchPlan(s: Session): Promise<void> {
             ),
             pageSize: CRAWL_PAGE_SIZE,
             rooms: buildPrefetchRooms(crawlRows),
+            allowMetered: !settingsState.pauseIndexOnMetered,
         };
         if (s.stopped) return;
         await setPrefetchPlan(plan);
@@ -2226,7 +2228,7 @@ async function runCrawler(s: Session): Promise<void> {
             const gated =
                 document.hidden ||
                 isSyncStale() ||
-                isMeteredConnection() ||
+                shouldPauseForMetered(settingsState.pauseIndexOnMetered) ||
                 (await storageTight());
             // Checked after the last await, so a full build that started during
             // it is seen here. The step below is then recorded in crawlerStep
@@ -2346,6 +2348,12 @@ export async function deleteEventIndex(
 }
 
 // ── Reads ──────────────────────────────────────────────────────────────────
+
+/** Re-send the native prefetch plan now, e.g. after the metered setting
+ *  changed, so the Android worker picks up its new network constraint. */
+export function refreshPrefetchPlan(): void {
+    if (session && !session.stopped) void pushPrefetchPlan(session);
+}
 
 /** Whether the index is running and can answer for encrypted rooms. */
 export function isEventIndexActive(): boolean {

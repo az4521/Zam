@@ -356,7 +356,8 @@ Search for encrypted rooms runs on a per-device IndexedDB index of decrypted mes
 server can't read them, so `searchLocalIndex` / `searchLocalIndexRooms` scan blocks off the main
 thread in `searchIndex.worker.ts` (`utils/searchIndexWorker.ts`, falling back in-process where
 Workers are unavailable). Background crawling and automatic peer sync pause on metered connections
-(`utils/networkMetered.ts`).
+(`utils/networkMetered.ts`) unless the user turns `pauseIndexOnMetered` off, which also lets the
+Android prefetch worker run on metered networks.
 
 - **Format 2 / Format 3 blocks** (`fmt: 2 | 3` rows, `utils/indexBlock.ts`): columnar metadata
   (senders, msgtypes, timestamps, hashes, flags, plus `FLAG_L` in Format 3 for plain/HTML links)

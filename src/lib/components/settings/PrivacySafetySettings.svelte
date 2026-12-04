@@ -14,6 +14,7 @@
         setLinkPreviewMedia,
         setGifPickerMedia,
         setIndexEncryptedRooms,
+        setPauseIndexOnMetered,
         settingsState,
     } from "$lib/stores/settings.svelte";
     import type { LinkPreviewMedia } from "$lib/utils/linkPreviewPolicy";
@@ -23,6 +24,7 @@
         updateServiceWorkerNotificationPrivacy,
         startEventIndex,
         deleteEventIndex,
+        refreshPrefetchPlan,
     } from "$lib/matrix/client";
     import { syncNativeNotificationPrivacy } from "$lib/nativeSession";
     import { captureProtectionSupported } from "$lib/desktopCapture";
@@ -128,6 +130,11 @@
         if (value) startEventIndex();
         else if (auth.userId && auth.deviceId)
             void deleteEventIndex(auth.userId, auth.deviceId);
+    }
+
+    function onTogglePauseIndexOnMetered(value: boolean) {
+        setPauseIndexOnMetered(value);
+        refreshPrefetchPlan();
     }
 
     function onTogglePrivateReadReceipts(value: boolean) {
@@ -243,6 +250,25 @@
                 label={t("privacySafetySettings.indexEncryptedRooms")}
             />
         </div>
+        {#if settingsState.indexEncryptedRooms}
+            <div
+                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            >
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm text-zam-textPrimary">
+                        {t("privacySafetySettings.pauseIndexOnMetered")}
+                    </p>
+                    <p class="text-xs text-zam-textMuted">
+                        {t("privacySafetySettings.pauseIndexOnMeteredHint")}
+                    </p>
+                </div>
+                <ToggleSwitch
+                    checked={settingsState.pauseIndexOnMetered}
+                    onChange={onTogglePauseIndexOnMetered}
+                    label={t("privacySafetySettings.pauseIndexOnMetered")}
+                />
+            </div>
+        {/if}
         <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
             <div class="flex-1 min-w-0">
                 <p class="text-sm text-zam-textPrimary">

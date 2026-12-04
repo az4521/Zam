@@ -53,7 +53,8 @@ import {
     type Range,
     type RedactionDigest,
 } from "$lib/utils/eventIndexSync";
-import { isMeteredConnection } from "$lib/utils/networkMetered";
+import { shouldPauseForMetered } from "$lib/utils/networkMetered";
+import { settingsState } from "$lib/stores/settings.svelte";
 import type { CompactEntry } from "$lib/utils/indexBlock";
 import {
     deviceAllowed,
@@ -296,7 +297,10 @@ export function attachIndexSync(client: MatrixClient): () => void {
         if (isSyncStale()) {
             return later(() => void ask(manual).catch(warn), 30_000);
         }
-        if (!manual && isMeteredConnection()) {
+        if (
+            !manual &&
+            shouldPauseForMetered(settingsState.pauseIndexOnMetered)
+        ) {
             log("skipping automatic sync: metered connection");
             return;
         }

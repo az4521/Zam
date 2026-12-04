@@ -2146,6 +2146,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Indexar salas criptografadas neste dispositivo",
     "privacySafetySettings.indexEncryptedRoomsHint":
         "Mantém neste dispositivo uma cópia comprimida das mensagens das suas salas criptografadas para que a pesquisa e a lista de mídia funcionem nelas. O histórico é buscado lentamente em segundo plano. Desativar isto exclui a cópia.",
+    "privacySafetySettings.pauseIndexOnMetered":
+        "Pausar a indexação em segundo plano em conexões limitadas",
+    "privacySafetySettings.pauseIndexOnMeteredHint":
+        "Espera pelo Wi-Fi antes de buscar o histórico e sincronizar o índice com seus outros dispositivos quando você está usando dados móveis ou a economia de dados. Desative para continuar em qualquer conexão.",
     "privacySafetySettings.letOthersInARoomSee":
         "Permite que as outras pessoas em uma sala vejam quando você está digitando. Desative para digitar sem que ninguém seja avisado.",
     "privacySafetySettings.hideYourReadReceiptsFromOther":

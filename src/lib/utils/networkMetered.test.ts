@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isMeteredConnection } from "./networkMetered";
+import { isMeteredConnection, shouldPauseForMetered } from "./networkMetered";
 
 describe("isMeteredConnection", () => {
     it("returns false when navigator or connection is unavailable", () => {
@@ -29,6 +29,21 @@ describe("isMeteredConnection", () => {
             isMeteredConnection({
                 connection: { saveData: false, type: "ethernet" },
             }),
+        ).toBe(false);
+    });
+});
+
+describe("shouldPauseForMetered", () => {
+    const cellular = { connection: { type: "cellular" } };
+    it("pauses on a metered connection when the setting is on", () => {
+        expect(shouldPauseForMetered(true, cellular)).toBe(true);
+    });
+    it("never pauses when the setting is off", () => {
+        expect(shouldPauseForMetered(false, cellular)).toBe(false);
+    });
+    it("does not pause on an unmetered connection", () => {
+        expect(
+            shouldPauseForMetered(true, { connection: { type: "wifi" } }),
         ).toBe(false);
     });
 });

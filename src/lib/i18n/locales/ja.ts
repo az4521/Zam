@@ -1868,6 +1868,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "この端末で暗号化ルームをインデックス化",
     "privacySafetySettings.indexEncryptedRoomsHint":
         "暗号化ルームのメッセージの圧縮コピーをこの端末に保持し、それらのルームで検索とメディア一覧を使えるようにします。履歴はバックグラウンドでゆっくり取得されます。オフにするとコピーは削除されます。",
+    "privacySafetySettings.pauseIndexOnMetered":
+        "従量制接続ではバックグラウンドのインデックス作成を一時停止",
+    "privacySafetySettings.pauseIndexOnMeteredHint":
+        "モバイルデータやデータセーバー使用中は、履歴の取得や他の端末とのインデックス同期を Wi-Fi に接続するまで待ちます。オフにするとどの接続でも続行します。",
     "privacySafetySettings.letOthersInARoomSee":
         "ルームの他の人に、入力中であることを表示します。オフにすると誰にも知られずに入力できます。",
     "privacySafetySettings.hideYourReadReceiptsFromOther":

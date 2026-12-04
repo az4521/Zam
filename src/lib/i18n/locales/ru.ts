@@ -2157,6 +2157,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Индексировать зашифрованные комнаты на этом устройстве",
     "privacySafetySettings.indexEncryptedRoomsHint":
         "Хранит на этом устройстве сжатую копию сообщений ваших зашифрованных комнат, чтобы в них работали поиск и список медиа. История медленно загружается в фоне. При выключении копия удаляется.",
+    "privacySafetySettings.pauseIndexOnMetered":
+        "Приостанавливать фоновую индексацию на лимитных подключениях",
+    "privacySafetySettings.pauseIndexOnMeteredHint":
+        "При мобильном интернете или режиме экономии трафика история не загружается и индекс не синхронизируется с другими устройствами до подключения к Wi-Fi. Выключите, чтобы продолжать при любом подключении.",
     "privacySafetySettings.letOthersInARoomSee":
         "Позволяет другим людям в комнате видеть, когда вы печатаете. Выключите, чтобы печатать, никого не оповещая.",
     "privacySafetySettings.hideYourReadReceiptsFromOther":

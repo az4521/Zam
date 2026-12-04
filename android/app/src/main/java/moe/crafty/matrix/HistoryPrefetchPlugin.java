@@ -31,8 +31,8 @@ public class HistoryPrefetchPlugin extends Plugin {
 
     /**
      * Replace the account's plan. Args: accountKey, baseUrl, accessToken,
-     * filter (JSON string), pageSize, rooms: [{ roomId, from }]. Rooms with a
-     * null `from` are skipped.
+     * filter (JSON string), pageSize, rooms: [{ roomId, from }], allowMetered.
+     * Rooms with a null `from` are skipped.
      */
     @PluginMethod
     public void setPlan(PluginCall call) {
@@ -72,7 +72,7 @@ public class HistoryPrefetchPlugin extends Plugin {
             call.reject("history prefetch: could not save the plan");
             return;
         }
-        HistoryPrefetchWorker.enqueuePeriodic(getContext());
+        HistoryPrefetchWorker.enqueuePeriodic(getContext(), call.getBoolean("allowMetered", false));
         HistoryPrefetchWorker.enqueueOnce(getContext());
         call.resolve();
     }

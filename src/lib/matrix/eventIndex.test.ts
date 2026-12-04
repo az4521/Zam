@@ -867,6 +867,7 @@ describe("the Android background download feeds the crawler", () => {
                 filter: JSON.stringify(mediaFilterDefinition(true, 100)),
                 pageSize: 100,
                 rooms: [{ roomId: ENC_ROOM, from: "tokE" }],
+                allowMetered: false,
             }),
         );
     });

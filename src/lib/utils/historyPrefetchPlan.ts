@@ -23,6 +23,8 @@ export interface PrefetchPlanInput {
     filter: string;
     pageSize: number;
     rooms: PrefetchRoomStart[];
+    /** Let the periodic native worker run on metered networks too. */
+    allowMetered: boolean;
 }
 
 /** A page taken from native storage, with its chunk parsed. */

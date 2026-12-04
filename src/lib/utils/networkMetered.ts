@@ -19,3 +19,14 @@ export function isMeteredConnection(
     if (!conn) return false;
     return conn.saveData === true || conn.type === "cellular";
 }
+
+/**
+ * Whether background index transfers should wait right now: only when the
+ * user left "pause on metered connections" on and the connection is metered.
+ */
+export function shouldPauseForMetered(
+    pauseOnMetered: boolean,
+    nav?: NetworkInfoLike,
+): boolean {
+    return pauseOnMetered && isMeteredConnection(nav);
+}

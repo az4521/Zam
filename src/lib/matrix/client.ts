@@ -639,6 +639,7 @@ export {
     stopEventIndex,
     deleteEventIndex,
     isEventIndexActive,
+    refreshPrefetchPlan,
     searchLocalIndex,
     searchLocalIndexRooms,
     resolveIndexedEventId,

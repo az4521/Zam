@@ -395,6 +395,10 @@ export const settingsState = $state({
      *  search and the media drawer work there (the server can't read them).
      *  Default ON. Turning it off deletes the index. Local-only. */
     indexEncryptedRooms: readBool("indexEncryptedRooms", true),
+    /** Device-global: pause background index crawling, automatic peer index
+     *  sync and (Android) native history prefetch on metered connections.
+     *  Default ON. Local-only. */
+    pauseIndexOnMetered: readBool("pauseIndexOnMetered", true),
     /** Device-global: pause a playing inline/embed video when it scrolls out
      *  of the viewport (saves CPU/battery). Resume stays user-driven — we never
      *  auto-play a video. Default ON (least surprising). Local-only, like
@@ -1307,6 +1311,11 @@ export function setShowReadReceiptAvatars(value: boolean): void {
 export function setIndexEncryptedRooms(value: boolean): void {
     settingsState.indexEncryptedRooms = value;
     writeBool("indexEncryptedRooms", value);
+}
+
+export function setPauseIndexOnMetered(value: boolean): void {
+    settingsState.pauseIndexOnMetered = value;
+    writeBool("pauseIndexOnMetered", value);
 }
 
 export function setPauseVideoOnScrollOff(value: boolean): void {

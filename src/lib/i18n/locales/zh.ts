@@ -2000,6 +2000,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.indexEncryptedRooms": "在此设备上为加密房间建立索引",
     "privacySafetySettings.indexEncryptedRoomsHint":
         "在此设备上保留你加密房间消息的压缩副本，使其中的搜索和媒体列表可用。历史记录会在后台缓慢获取。关闭此项会删除该副本。",
+    "privacySafetySettings.pauseIndexOnMetered":
+        "在按流量计费的网络上暂停后台索引",
+    "privacySafetySettings.pauseIndexOnMeteredHint":
+        "使用移动数据或流量节省模式时，等连接 Wi-Fi 后再获取历史记录并与你的其他设备同步索引。关闭后在任何网络上都会继续。",
     "privacySafetySettings.letOthersInARoomSee":
         "让房间中的其他人看到你正在输入。关闭后，输入时不会通知任何人。",
     "privacySafetySettings.hideYourReadReceiptsFromOther":
