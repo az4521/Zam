@@ -6,7 +6,7 @@ import type { ZamPluginApi, Disposable } from "../../types";
 import {
     distinctMessagePermalinks,
     embedIndexForHref,
-    parseMessagePermalink,
+    parseRoomOrMessageLink,
     shouldPillAnchor,
 } from "./links";
 import { pillLabelKey, type PillLabel } from "./label";
@@ -63,7 +63,12 @@ function icon(doc: Document, path: string, filled: boolean): SVGSVGElement {
     return svg;
 }
 
-function renderLabel(anchor: HTMLElement, label: PillLabel, text: PillText) {
+function renderLabel(
+    anchor: HTMLElement,
+    label: PillLabel,
+    text: PillText,
+    isMessage: boolean,
+) {
     const doc = anchor.ownerDocument;
     const span = (cls: string, content: string) => {
         const el = doc.createElement("span");
@@ -102,14 +107,18 @@ function renderLabel(anchor: HTMLElement, label: PillLabel, text: PillText) {
     }
     // A named room or DM ends in a chevron and speech bubble, the way Discord
     // marks a link to a message rather than to the channel itself.
-    if (label.kind !== "unknown") {
+    if (isMessage && label.kind !== "unknown") {
         nodes.push(icon(doc, CHEVRON_PATH, false));
         nodes.push(icon(doc, BUBBLE_PATH, true));
     }
     anchor.replaceChildren(...nodes);
     anchor.setAttribute(
         "aria-label",
-        label.kind === "unknown" ? text.aria : text.ariaIn(label.name),
+        label.kind === "unknown"
+            ? text.aria
+            : isMessage
+              ? text.ariaIn(label.name)
+              : label.name,
     );
 }
 
@@ -125,13 +134,31 @@ export function installMessageLinkPills(
 
     function applyLabel(anchor: HTMLElement, force: boolean) {
         const entry = saved.get(anchor);
-        const target = parseMessagePermalink(anchor.getAttribute("href"));
+        const target = parseRoomOrMessageLink(anchor.getAttribute("href"));
         if (!entry || !target) return;
         const label = labelFor(target.roomOrAlias);
         const key = pillLabelKey(label);
         if (!force && key === entry.labelKey) return;
         entry.labelKey = key;
-        renderLabel(anchor, label, text);
+        const isMessage = target.eventId !== undefined;
+        // A link to a room we can't name has nothing better to show than its
+        // URL; it stays a plain link until the room becomes known.
+        if (!isMessage && label.kind === "unknown") {
+            restore(anchor, entry);
+            return;
+        }
+        anchor.classList.add("zam-linkpill");
+        anchor.setAttribute("title", anchor.getAttribute("href")?.trim() ?? "");
+        renderLabel(anchor, label, text, isMessage);
+    }
+
+    function restore(anchor: HTMLElement, original: Saved) {
+        anchor.textContent = original.text;
+        anchor.classList.remove("zam-linkpill", "zam-linkpill-hot");
+        if (original.title === null) anchor.removeAttribute("title");
+        else anchor.setAttribute("title", original.title);
+        if (original.ariaLabel === null) anchor.removeAttribute("aria-label");
+        else anchor.setAttribute("aria-label", original.ariaLabel);
     }
 
     function pillOne(anchor: HTMLElement) {
@@ -145,8 +172,6 @@ export function installMessageLinkPills(
             ariaLabel: anchor.getAttribute("aria-label"),
             labelKey: "",
         });
-        anchor.classList.add("zam-linkpill");
-        anchor.setAttribute("title", href.trim());
         applyLabel(anchor, true);
     }
 
@@ -155,14 +180,8 @@ export function installMessageLinkPills(
         saved.delete(anchor);
         if (!original) return;
         try {
-            anchor.textContent = original.text;
-            anchor.classList.remove("zam-linkpill", "zam-linkpill-hot");
+            restore(anchor, original);
             anchor.removeAttribute("data-zam-linkpill-embed");
-            if (original.title === null) anchor.removeAttribute("title");
-            else anchor.setAttribute("title", original.title);
-            if (original.ariaLabel === null)
-                anchor.removeAttribute("aria-label");
-            else anchor.setAttribute("aria-label", original.ariaLabel);
         } catch {
             // The anchor may already be gone; nothing to restore.
         }

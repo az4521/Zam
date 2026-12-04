@@ -5,7 +5,11 @@ import {
     resolvePillLabel,
     type PillLookups,
 } from "./label";
-import { parseMessagePermalink, shouldPillAnchor } from "./links";
+import {
+    parseMessagePermalink,
+    parseRoomOrMessageLink,
+    shouldPillAnchor,
+} from "./links";
 
 const lookups = (over: Partial<PillLookups> = {}): PillLookups => ({
     roomIdForAlias: (a) => (a === "#chat:hs" ? "!chat:hs" : null),
@@ -109,6 +113,20 @@ describe("links", () => {
         expect(parseMessagePermalink("https://matrix.to/#/!room:hs")).toBe(
             null,
         );
+    });
+
+    it("parses room links without an event, including v12 room ids", () => {
+        const v12 =
+            "https://matrix.to/#/%214Aj_24jnTkoXvwT_YffWEq_A4sGY6IRYh0enTbtsUdk?via=matrix.crafty.moe";
+        expect(parseRoomOrMessageLink(v12)).toEqual({
+            roomOrAlias: "!4Aj_24jnTkoXvwT_YffWEq_A4sGY6IRYh0enTbtsUdk",
+            href: v12,
+        });
+        expect(parseRoomOrMessageLink("matrix:r/chat:hs")).toMatchObject({
+            roomOrAlias: "#chat:hs",
+        });
+        expect(parseRoomOrMessageLink("matrix:u/u:hs")).toBe(null);
+        expect(shouldPillAnchor(v12, v12)).toBe(true);
     });
 
     it("pills only raw URLs, not custom labels", () => {

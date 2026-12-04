@@ -7,6 +7,13 @@ export interface MessagePermalink {
     href: string;
 }
 
+/** A link to a room or to one message in it; `eventId` is absent for a room. */
+export interface RoomOrMessageLink {
+    roomOrAlias: string;
+    eventId?: string;
+    href: string;
+}
+
 const ROOM_ID_RE = /^!\S+$/;
 const ALIAS_RE = /^#[^\s:]+:[^\s:]+(?::\d+)?$/;
 const EVENT_ID_RE = /^\$\S+$/;
@@ -27,9 +34,15 @@ function splitQuery(rest: string): [string, string] {
 
 function targetFromIdentifier(
     id: string,
-    eventId: string,
-): Omit<MessagePermalink, "href"> | null {
-    if (!eventId || !EVENT_ID_RE.test(eventId)) return null;
+    eventId: string | undefined,
+): Omit<RoomOrMessageLink, "href"> | null {
+    if (eventId !== undefined && !EVENT_ID_RE.test(eventId)) return null;
+    if (eventId === undefined) {
+        if (id.startsWith("!") && ROOM_ID_RE.test(id))
+            return { roomOrAlias: id };
+        if (id.startsWith("#") && ALIAS_RE.test(id)) return { roomOrAlias: id };
+        return null;
+    }
     if (id.startsWith("!")) {
         if (!ROOM_ID_RE.test(id)) return null;
         return { roomOrAlias: id, eventId };
@@ -44,10 +57,12 @@ function targetFromIdentifier(
 function parseMatrixToPath(rest: string) {
     const [pathPart] = splitQuery(rest);
     const segments = pathPart.split("/");
-    if (segments.length !== 2) return null;
+    if (segments.length !== 1 && segments.length !== 2) return null;
     const id = safeDecode(segments[0]);
+    if (!id) return null;
+    if (segments.length === 1) return targetFromIdentifier(id, undefined);
     const eventId = safeDecode(segments[1]);
-    if (!id || !eventId) return null;
+    if (!eventId) return null;
     return targetFromIdentifier(id, eventId);
 }
 
@@ -62,19 +77,21 @@ function parseMatrixUri(rest: string) {
     const segments = pathPart.split("/").map(safeDecode);
     if (segments.some((s) => s === null)) return null;
     const segs = segments as string[];
-    if (segs.length !== 4) return null;
+    if (segs.length !== 2 && segs.length !== 4) return null;
     const sigil = MATRIX_URI_SIGILS[segs[0].toLowerCase()];
     if (!sigil || !segs[1]) return null;
+    if (segs.length === 2)
+        return targetFromIdentifier(sigil + segs[1], undefined);
     if (segs[2] !== "e" && segs[2] !== "E") return null;
     if (!segs[3]) return null;
     const eventId = segs[3].startsWith("$") ? segs[3] : `$${segs[3]}`;
     return targetFromIdentifier(sigil + segs[1], eventId);
 }
 
-/** A link to one specific message (matrix.to or matrix: URI), or null. */
-export function parseMessagePermalink(
+/** A link to a room, or to one message in it (matrix.to or matrix: URI). */
+export function parseRoomOrMessageLink(
     href: string | null | undefined,
-): MessagePermalink | null {
+): RoomOrMessageLink | null {
     const raw = href?.trim();
     if (!raw) return null;
     const matrixTo = raw.match(/^https?:\/\/matrix\.to\/#\/(.*)$/i);
@@ -89,14 +106,23 @@ export function parseMessagePermalink(
     return null;
 }
 
+/** A link to one specific message (matrix.to or matrix: URI), or null. */
+export function parseMessagePermalink(
+    href: string | null | undefined,
+): MessagePermalink | null {
+    const link = parseRoomOrMessageLink(href);
+    if (!link?.eventId) return null;
+    return { ...link, eventId: link.eventId };
+}
+
 /** True when the anchor's visible text is just its own URL. */
 function looksLikeRawUrl(text: string, href: string): boolean {
     const cleanText = text.trim();
     const cleanHref = href.trim();
     if (!cleanText || !cleanHref) return false;
     if (cleanText === cleanHref) return true;
-    const textLink = parseMessagePermalink(cleanText);
-    const hrefLink = parseMessagePermalink(cleanHref);
+    const textLink = parseRoomOrMessageLink(cleanText);
+    const hrefLink = parseRoomOrMessageLink(cleanHref);
     if (!textLink || !hrefLink) return false;
     return (
         textLink.roomOrAlias === hrefLink.roomOrAlias &&
@@ -104,9 +130,9 @@ function looksLikeRawUrl(text: string, href: string): boolean {
     );
 }
 
-/** Pill a link only when it points at a message and shows its raw URL. */
+/** Pill a link only when it points at a room or message and shows its raw URL. */
 export function shouldPillAnchor(href: string, text: string): boolean {
-    return parseMessagePermalink(href) !== null && looksLikeRawUrl(text, href);
+    return parseRoomOrMessageLink(href) !== null && looksLikeRawUrl(text, href);
 }
 
 /** Zam renders at most this many quoted-message cards per message. */
