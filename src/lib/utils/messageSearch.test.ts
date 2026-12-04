@@ -1,11 +1,17 @@
 import { describe, it, expect } from "vitest";
 import {
     buildSnippetSegments,
+    hasHtmlLink,
+    hasPlainLink,
+    isQueryEmpty,
     isSearchUnsupportedError,
+    normalizeForSearch,
+    parseDateBound,
     parseSearchQuery,
     buildServerSearchFilter,
     matchesParsedQuery,
     parsedQueryNeedsClientRefine,
+    searchHighlightTerms,
     isFullMxid,
     type SearchEventMeta,
 } from "./messageSearch";
@@ -143,15 +149,23 @@ describe("parseSearchQuery", () => {
     it("returns all-free-text for a plain query", () => {
         expect(parseSearchQuery("hello world")).toEqual({
             term: "hello world",
+            words: ["hello", "world"],
+            phrases: [],
+            exclude: [],
             senders: [],
             has: [],
+            rooms: [],
         });
     });
     it("extracts from: and has: and keeps free text", () => {
         expect(parseSearchQuery("from:@bob:x has:image lunch")).toEqual({
             term: "lunch",
+            words: ["lunch"],
+            phrases: [],
+            exclude: [],
             senders: ["@bob:x"],
             has: ["image"],
+            rooms: [],
         });
     });
     it("does NOT treat a URL as an operator", () => {
@@ -167,7 +181,15 @@ describe("parseSearchQuery", () => {
     });
     it("drops an empty from: and empty has: from free text", () => {
         const p = parseSearchQuery("from: has: hi");
-        expect(p).toEqual({ term: "hi", senders: [], has: [] });
+        expect(p).toEqual({
+            term: "hi",
+            words: ["hi"],
+            phrases: [],
+            exclude: [],
+            senders: [],
+            has: [],
+            rooms: [],
+        });
     });
     it("dedupes repeated operators, preserves order", () => {
         const p = parseSearchQuery("from:@a:x from:@a:x has:image has:image");
@@ -186,6 +208,57 @@ describe("parseSearchQuery", () => {
     });
     it("collapses to empty term when only operators are present", () => {
         expect(parseSearchQuery("from:@a:x has:link").term).toBe("");
+    });
+    it('parses quoted phrases, -exclusions, and -"phrase" exclusions', () => {
+        const p = parseSearchQuery('hello "exact phrase" -spam -"bad idea" -');
+        expect(p.words).toEqual(["hello", "-"]);
+        expect(p.phrases).toEqual(["exact phrase"]);
+        expect(p.exclude).toEqual(["spam", "bad idea"]);
+        expect(p.term).toBe("hello - exact phrase");
+    });
+    it("parses before:, after:, and in: operators with tightest date bounds", () => {
+        const p = parseSearchQuery(
+            "after:2026-01 after:2026-01-15 before:2026-03 before:2026-02-28 in:#general:x",
+        );
+        expect(p.afterTs).toBe(new Date(2026, 0, 15).getTime());
+        expect(p.beforeTs).toBe(new Date(2026, 1, 28).getTime());
+        expect(p.rooms).toEqual(["#general:x"]);
+        expect(p.term).toBe("");
+    });
+    it("keeps invalid dates as free text", () => {
+        const p = parseSearchQuery("before:2026-02-31 after:nope");
+        expect(p.beforeTs).toBeUndefined();
+        expect(p.afterTs).toBeUndefined();
+        expect(p.words).toEqual(["before:2026-02-31", "after:nope"]);
+    });
+});
+
+describe("parseDateBound / HTML link / query helpers", () => {
+    it("parses YYYY, YYYY-MM, and YYYY-MM-DD at local midnight", () => {
+        expect(parseDateBound("2025")).toBe(new Date(2025, 0, 1).getTime());
+        expect(parseDateBound("2025-07")).toBe(new Date(2025, 6, 1).getTime());
+        expect(parseDateBound("2025-07-04")).toBe(
+            new Date(2025, 6, 4).getTime(),
+        );
+        expect(parseDateBound("2025-02-29")).toBeNull();
+    });
+    it("detects links in plain body and HTML formatted_body", () => {
+        expect(hasPlainLink("visit https://example.com")).toBe(true);
+        expect(hasPlainLink("no link")).toBe(false);
+        expect(
+            hasHtmlLink('<a href="https://example.com">click here</a>'),
+        ).toBe(true);
+        expect(hasHtmlLink('<a href="mailto:a@b.c">mail</a>')).toBe(false);
+        expect(hasHtmlLink(undefined)).toBe(false);
+    });
+    it("reports empty queries and highlight terms accurately", () => {
+        expect(isQueryEmpty(parseSearchQuery("   "))).toBe(true);
+        expect(isQueryEmpty(parseSearchQuery("-spam"))).toBe(false);
+        expect(isQueryEmpty(parseSearchQuery("after:2025"))).toBe(false);
+        expect(
+            searchHighlightTerms(parseSearchQuery('foo "bar baz" -nope foo')),
+        ).toEqual(["bar baz", "foo"]);
+        expect(normalizeForSearch("Café")).toBe("cafe");
     });
 });
 
@@ -216,19 +289,13 @@ describe("buildServerSearchFilter", () => {
         const f = buildServerSearchFilter("!r:x", parseSearchQuery("from:bob"));
         expect(f.senders).toBeUndefined();
     });
-    it("sets contains_url for voice only, never for has:image (galleries have no top-level url)", () => {
+    it("supports null roomScope for global server search and array scope", () => {
+        expect(buildServerSearchFilter(null, parseSearchQuery("hi"))).toEqual(
+            {},
+        );
         expect(
-            buildServerSearchFilter("!r:x", parseSearchQuery("has:voice"))
-                .contains_url,
-        ).toBe(true);
-        expect(
-            buildServerSearchFilter("!r:x", parseSearchQuery("has:image"))
-                .contains_url,
-        ).toBeUndefined();
-        expect(
-            buildServerSearchFilter("!r:x", parseSearchQuery("has:link"))
-                .contains_url,
-        ).toBeUndefined();
+            buildServerSearchFilter(["!a:x", "!b:x"], parseSearchQuery("hi")),
+        ).toEqual({ rooms: ["!a:x", "!b:x"] });
     });
 });
 
@@ -262,7 +329,7 @@ describe("matchesParsedQuery", () => {
             ),
         ).toBe(true);
     });
-    it("matches a link in the body", () => {
+    it("matches a link in the body or HTML formatted_body (hasLink)", () => {
         expect(
             matchesParsedQuery(
                 meta({ body: "see http://x.io" }),
@@ -270,7 +337,44 @@ describe("matchesParsedQuery", () => {
             ),
         ).toBe(true);
         expect(
+            matchesParsedQuery(
+                meta({ body: "click here", hasLink: true }),
+                p("has:link"),
+            ),
+        ).toBe(true);
+        expect(
             matchesParsedQuery(meta({ body: "no links here" }), p("has:link")),
+        ).toBe(false);
+    });
+    it("enforces afterTs inclusive and beforeTs exclusive, plus phrases and exclusions", () => {
+        const after = new Date(2026, 0, 10).getTime();
+        const before = new Date(2026, 0, 20).getTime();
+        const q = p(
+            'after:2026-01-10 before:2026-01-20 "exact match" -banned -"bad thing"',
+        );
+        expect(
+            matchesParsedQuery(
+                meta({ body: "this is an Exact Match!", ts: after }),
+                q,
+            ),
+        ).toBe(true);
+        expect(
+            matchesParsedQuery(meta({ body: "exact match", ts: after - 1 }), q),
+        ).toBe(false);
+        expect(
+            matchesParsedQuery(meta({ body: "exact match", ts: before }), q),
+        ).toBe(false);
+        expect(
+            matchesParsedQuery(
+                meta({ body: "exact match spam banned", ts: after }),
+                q,
+            ),
+        ).toBe(false);
+        expect(
+            matchesParsedQuery(
+                meta({ body: "exact match bad thing", ts: after }),
+                q,
+            ),
         ).toBe(false);
     });
     it("full-mxid sender is exact; partial is substring", () => {
@@ -314,6 +418,20 @@ describe("parsedQueryNeedsClientRefine", () => {
         expect(
             parsedQueryNeedsClientRefine(parseSearchQuery("from:@a:x")),
         ).toBe(false));
+    it("true for phrases, exclusions, and date bounds", () => {
+        expect(
+            parsedQueryNeedsClientRefine(parseSearchQuery('"exact phrase"')),
+        ).toBe(true);
+        expect(parsedQueryNeedsClientRefine(parseSearchQuery("-spam"))).toBe(
+            true,
+        );
+        expect(
+            parsedQueryNeedsClientRefine(parseSearchQuery("after:2026-01-01")),
+        ).toBe(true);
+        expect(
+            parsedQueryNeedsClientRefine(parseSearchQuery("before:2026-01-01")),
+        ).toBe(true);
+    });
     it("false for plain text", () =>
         expect(parsedQueryNeedsClientRefine(parseSearchQuery("hi"))).toBe(
             false,

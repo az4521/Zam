@@ -1,23 +1,31 @@
 <script lang="ts">
+    import { untrack } from "svelte";
     import { t } from "$lib/i18n";
     import type { Room, ISearchResults, MatrixEvent } from "matrix-js-sdk";
     import {
         searchRoomMessages,
         searchRoomMessagesMore,
         searchLocalIndex,
+        searchLocalIndexRooms,
         resolveIndexedEventId,
         isEventIndexActive,
         getMemberName,
         getMemberAvatar,
         getRoomMembers,
+        getRoom,
+        getRooms,
+        getRoomDisplayName,
     } from "$lib/matrix/client";
     import {
         buildSnippetSegments,
+        hasHtmlLink,
+        isQueryEmpty,
         isSearchUnsupportedError,
         parseSearchQuery,
         buildServerSearchFilter,
         matchesParsedQuery,
         parsedQueryNeedsClientRefine,
+        searchHighlightTerms,
         type ParsedSearchQuery,
         type SearchEventMeta,
     } from "$lib/utils/messageSearch";
@@ -26,15 +34,18 @@
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import {
         activeSearchToken,
+        dateSuggestions,
         filterMemberSuggestions,
+        filterRoomSuggestions,
         hasValueSuggestions,
         operatorSuggestions,
         applySuggestion,
         type ActiveSearchToken,
+        type DatePreset,
     } from "$lib/utils/searchAutocomplete";
     import { createStaleGuard } from "$lib/utils/staleGuard";
     import { searchState } from "$lib/stores/search.svelte";
-    import { roomsState } from "$lib/stores/rooms.svelte";
+    import { navigateToRoom, roomsState } from "$lib/stores/rooms.svelte";
     import { interfaceState } from "$lib/stores/interface.svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import { compactDateTime } from "$lib/utils/timeFormat";
@@ -65,9 +76,11 @@
     // hasn't reached yet; the two are merged.
     let localEvents = $state.raw<MatrixEvent[]>([]);
     let usedLocal = $state(false);
+    let scope = $state<"room" | "all">("room");
     // Bumped per search and per room switch: only the latest local search
     // may write its results.
     let localGen = 0;
+    let localAbort: AbortController | null = null;
     let selectedIdx = $state(0);
 
     // The panel is NOT keyed by room (MessageArea passes `room` as a plain
@@ -76,13 +89,10 @@
     // starts last is the only one allowed to write.
     const requests = createStaleGuard();
 
-    // Reset when switching rooms. Cancelling the guard is what stops the old
-    // room's in-flight response from painting itself into the new room; the
-    // spinner flags are cleared here because that superseded run will report
-    // nothing at all.
-    $effect(() => {
-        void room.roomId;
+    function resetSearch() {
         requests.cancel();
+        localAbort?.abort();
+        localAbort = null;
         term = "";
         searched = null;
         results = null;
@@ -94,6 +104,20 @@
         localEvents = [];
         usedLocal = false;
         localGen++;
+    }
+
+    // Reset when switching rooms in single-room mode; in "all" mode keep
+    // global results alive so clicking hits in other rooms works smoothly.
+    $effect(() => {
+        void room.roomId;
+        if (untrack(() => scope) === "room") resetSearch();
+    });
+
+    $effect(() => {
+        return () => {
+            requests.cancel();
+            localAbort?.abort();
+        };
     });
 
     // Focus the input when the panel opens. preventScroll matters: on mobile
@@ -106,16 +130,28 @@
         inputEl?.focus({ preventScroll: true });
     });
 
+    function matchingRoomsForFilters(filters: string[]): Room[] {
+        const joined = getRooms();
+        return joined.filter((r) => {
+            const alias = r.getCanonicalAlias() ?? "";
+            const name = getRoomDisplayName(r);
+            return filters.some((f) => {
+                const fl = f.toLowerCase();
+                return (
+                    r.roomId === f ||
+                    alias.toLowerCase() === fl ||
+                    alias.toLowerCase().includes(fl) ||
+                    name.toLowerCase().includes(fl)
+                );
+            });
+        });
+    }
+
     async function runSearch() {
         const query = term.trim();
         const parsed = parseSearchQuery(query);
         // Block only if the WHOLE query is empty (no term, no operators), or already searching.
-        if (
-            parsed.term === "" &&
-            parsed.senders.length === 0 &&
-            parsed.has.length === 0
-        )
-            return;
+        if (isQueryEmpty(parsed)) return;
         if (searching) return;
         searching = true;
         error = null;
@@ -127,28 +163,73 @@
         // permanently stuck on "Loading…".
         loadingMore = false;
         localEvents = [];
+        localAbort?.abort();
+        const abort = new AbortController();
+        localAbort = abort;
         const gen = ++localGen;
-        usedLocal = isEventIndexActive() && room.hasEncryptionStateEvent();
+
+        const hasInFilter = parsed.rooms.length > 0;
+        const scopedRooms = hasInFilter
+            ? matchingRoomsForFilters(parsed.rooms)
+            : scope === "all"
+              ? getRooms()
+              : [room];
+        const encryptedIds = isEventIndexActive()
+            ? scopedRooms
+                  .filter((r) => r.hasEncryptionStateEvent())
+                  .map((r) => r.roomId)
+            : [];
+        usedLocal = encryptedIds.length > 0;
+
+        if (hasInFilter && scopedRooms.length === 0) {
+            searching = false;
+            searched = query;
+            searchedQuery = parsed;
+            resultsTick++;
+            return;
+        }
+
         // Local hits can paint before the server answers.
         if (usedLocal) {
             searched = query;
             searchedQuery = parsed;
         }
         const local = usedLocal
-            ? searchLocalIndex(room.roomId, parsed, (partial) => {
-                  if (gen === localGen) localEvents = partial;
-              }).then(
+            ? (encryptedIds.length === 1
+                  ? searchLocalIndex(
+                        encryptedIds[0],
+                        parsed,
+                        (partial) => {
+                            if (gen === localGen) localEvents = partial;
+                        },
+                        abort.signal,
+                    )
+                  : searchLocalIndexRooms(
+                        encryptedIds,
+                        parsed,
+                        (partial) => {
+                            if (gen === localGen) localEvents = partial;
+                        },
+                        abort.signal,
+                    )
+              ).then(
                   (r) => {
                       if (gen === localGen) localEvents = r.events;
                   },
                   (e) => console.warn("Local search failed", e),
               )
             : Promise.resolve();
+
+        const serverScope = hasInFilter
+            ? scopedRooms.map((r) => r.roomId)
+            : scope === "all"
+              ? null
+              : room.roomId;
         const outcome = await requests.run(() =>
             searchRoomMessages(
-                room.roomId,
+                Array.isArray(serverScope) ? null : serverScope,
                 parsed.term,
-                buildServerSearchFilter(room.roomId, parsed),
+                buildServerSearchFilter(serverScope, parsed),
             ),
         );
         await local;
@@ -215,6 +296,10 @@
             isVoice:
                 "org.matrix.msc3245.voice" in content || "m.voice" in content,
             itemtypes: galleryItems(content).map((i) => i.msgtype),
+            ts: e.getTs(),
+            hasLink:
+                hasHtmlLink(content.formatted_body) ||
+                content["moe.crafty.zam.has_link"] === true,
         };
     }
 
@@ -225,14 +310,12 @@
         const server = (results?.results ?? []).map((r) =>
             r.context.getEvent(),
         );
-        // A local hit the server also returned (same sender and time) is
+        // A local hit the server also returned (same room, sender and time) is
         // shown once: the two carry different ids.
-        const serverKeys = new Set(
-            server.map((e) => `${e.getSender()}|${e.getTs()}`),
-        );
-        const local = localEvents.filter(
-            (e) => !serverKeys.has(`${e.getSender()}|${e.getTs()}`),
-        );
+        const keyOf = (e: MatrixEvent) =>
+            `${e.getRoomId() ?? room.roomId}|${e.getSender()}|${e.getTs()}`;
+        const serverKeys = new Set(server.map(keyOf));
+        const local = localEvents.filter((e) => !serverKeys.has(keyOf(e)));
         const merged = usedLocal
             ? [...server, ...local].sort((a, b) => b.getTs() - a.getTs())
             : server;
@@ -256,8 +339,10 @@
     const highlights = $derived.by(() => {
         void resultsTick;
         const server = results ? results.highlights : [];
-        if (!usedLocal || !searchedQuery) return server;
-        return [...server, ...searchedQuery.term.split(/\s+/).filter(Boolean)];
+        if (!searchedQuery) return server;
+        const localTerms = searchHighlightTerms(searchedQuery);
+        if (!usedLocal && localTerms.length === 0) return server;
+        return [...new Set([...server, ...localTerms])];
     });
     const hasMore = $derived(
         (void resultsTick, results?.next_batch !== undefined),
@@ -270,19 +355,23 @@
             : (results?.count ?? rows.length)),
     );
 
-    async function jumpTo(eventId: string) {
+    async function jumpTo(eventRoomId: string, eventId: string) {
         // A hit from the local index carries a placeholder id: the server
         // gives the real event, which the timeline needs.
         let target = eventId;
         if (isIndexPlaceholderId(eventId)) {
-            const resolved = await resolveIndexedEventId(room.roomId, eventId);
+            const resolved = await resolveIndexedEventId(eventRoomId, eventId);
             if (!resolved) {
                 showErrorToast(t("messageSearchPanel.jumpFailed"));
                 return;
             }
             target = resolved;
         }
-        onJumpTo(target);
+        if (eventRoomId !== room.roomId) {
+            navigateToRoom(eventRoomId, target);
+        } else {
+            onJumpTo(target);
+        }
         // The panel overlays the whole chat on mobile — close it so the
         // jumped-to message is visible. Desktop keeps it open for browsing.
         if (interfaceState.isMobile) onClose();
@@ -308,6 +397,34 @@
                 return hasValueSuggestions(query).map((v) => ({
                     label: `has:${v}`,
                     completion: `has:${v}`,
+                }));
+            }
+            if (kind === "before" || kind === "after") {
+                const presetLabels: Record<DatePreset, string> = {
+                    today: t("messageSearchPanel.dateToday"),
+                    yesterday: t("messageSearchPanel.dateYesterday"),
+                    weekAgo: t("messageSearchPanel.dateWeekAgo"),
+                    monthAgo: t("messageSearchPanel.dateMonthAgo"),
+                    thisMonth: t("messageSearchPanel.dateThisMonth"),
+                    thisYear: t("messageSearchPanel.dateThisYear"),
+                };
+                return dateSuggestions(query).map((d) => ({
+                    label: `${presetLabels[d.preset]} (${d.value})`,
+                    completion: `${kind}:${d.value}`,
+                }));
+            }
+            if (kind === "in") {
+                return filterRoomSuggestions(
+                    getRooms().map((r) => ({
+                        roomId: r.roomId,
+                        name: getRoomDisplayName(r),
+                        alias: r.getCanonicalAlias(),
+                    })),
+                    query,
+                ).map((r) => ({
+                    label: r.name,
+                    sub: r.alias ?? r.roomId,
+                    completion: `in:${r.alias ?? r.roomId}`,
                 }));
             }
             // kind === "from"
@@ -366,10 +483,34 @@
         class="h-12 flex items-center gap-2 px-4 py-3 border-b border-zam-divider flex-shrink-0"
     >
         <h3
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide flex-1"
+            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide flex-1 truncate"
         >
             {t("messageSearchPanel.searchMessages")}
         </h3>
+        <div
+            class="flex items-center rounded bg-zam-backgroundTertiary p-0.5 text-[11px]"
+        >
+            <button
+                type="button"
+                onclick={() => {
+                    if (scope !== "room") scope = "room";
+                }}
+                class="px-1.5 py-0.5 rounded transition-colors {scope === 'room'
+                    ? 'bg-zam-backgroundSecondary text-zam-textPrimary font-medium'
+                    : 'text-zam-textMuted hover:text-zam-textPrimary'}"
+                >{t("messageSearchPanel.thisRoom")}</button
+            >
+            <button
+                type="button"
+                onclick={() => {
+                    if (scope !== "all") scope = "all";
+                }}
+                class="px-1.5 py-0.5 rounded transition-colors {scope === 'all'
+                    ? 'bg-zam-backgroundSecondary text-zam-textPrimary font-medium'
+                    : 'text-zam-textMuted hover:text-zam-textPrimary'}"
+                >{t("messageSearchPanel.allRooms")}</button
+            >
+        </div>
     </div>
 
     <form
@@ -453,7 +594,9 @@
             </p>
         {:else if searched === null}
             <p class="text-sm text-zam-textMuted text-center mt-8 px-4">
-                {t("messageSearchPanel.searchForMessagesInThisRoom")}
+                {scope === "all"
+                    ? t("messageSearchPanel.searchForMessagesAllRooms")
+                    : t("messageSearchPanel.searchForMessagesInThisRoom")}
             </p>
         {:else if rows.length === 0}
             <p class="text-sm text-zam-textMuted text-center mt-8 px-4">
@@ -480,11 +623,17 @@
             </p>
             <div class="p-2 space-y-1">
                 {#each rows as event (event.getId())}
+                    {@const eventRoomId = event.getRoomId() ?? room.roomId}
+                    {@const eventRoom = getRoom(eventRoomId) ?? room}
                     {@const sender = event.getSender() ?? ""}
-                    {@const avatarUrl = getMemberAvatar(room, sender)}
-                    {@const name = getMemberName(room, sender)}
+                    {@const avatarUrl = getMemberAvatar(eventRoom, sender)}
+                    {@const name = getMemberName(eventRoom, sender)}
+                    {@const showRoomTag =
+                        scope === "all" ||
+                        (searchedQuery?.rooms.length ?? 0) > 0 ||
+                        eventRoomId !== room.roomId}
                     <button
-                        onclick={() => void jumpTo(event.getId()!)}
+                        onclick={() => void jumpTo(eventRoomId, event.getId()!)}
                         class="w-full text-start p-2 rounded-lg hover:bg-zam-messageHover transition-colors"
                     >
                         <div class="flex items-center gap-2 mb-1">
@@ -503,6 +652,13 @@
                                 >{compactDateTime(event.getTs())}</span
                             >
                         </div>
+                        {#if showRoomTag}
+                            <div
+                                class="text-[11px] text-zam-textMuted truncate mb-0.5"
+                            >
+                                #{getRoomDisplayName(eventRoom)}
+                            </div>
+                        {/if}
                         <p
                             class="text-xs text-zam-textMuted line-clamp-3 break-words"
                         >

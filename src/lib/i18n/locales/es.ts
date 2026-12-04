@@ -726,6 +726,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.indexSyncRequestsReceived": "Solicitudes recibidas",
     "debugSettings.indexSyncChunks": "Fragmentos",
     "debugSettings.indexSyncMerged": "Entradas combinadas",
+    "debugSettings.indexSyncRedactions": "Eliminaciones sincronizadas",
     "debugSettings.displayEveryMatrixTimelineEventIn":
         "Muestra cada evento de la cronología de Matrix en el historial del chat.",
     "debugSettings.ignoreCodecSupport":
@@ -1597,10 +1598,20 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/layout/MessageSearchPanel.svelte
     "messageSearchPanel.searchMessages": "Buscar mensajes",
+    "messageSearchPanel.thisRoom": "Esta sala",
+    "messageSearchPanel.allRooms": "Todas las salas",
     "messageSearchPanel.searchTryFromOrHasImage":
-        "Buscar - prueba from: o has:image",
+        "Buscar (from:, has:, before:, after:, in:)",
     "messageSearchPanel.searchForMessagesInThisRoom":
         "Busca mensajes en esta sala.",
+    "messageSearchPanel.searchForMessagesAllRooms":
+        "Busca mensajes en todas las salas.",
+    "messageSearchPanel.dateToday": "Hoy",
+    "messageSearchPanel.dateYesterday": "Ayer",
+    "messageSearchPanel.dateWeekAgo": "Hace 7 días",
+    "messageSearchPanel.dateMonthAgo": "Hace 30 días",
+    "messageSearchPanel.dateThisMonth": "Este mes",
+    "messageSearchPanel.dateThisYear": "Este año",
     "messageSearchPanel.noMatchesInTheResultsLoaded":
         "No hay coincidencias en los resultados cargados hasta ahora.",
     "messageSearchPanel.noResultsFor": 'No hay resultados para "{searched}".',

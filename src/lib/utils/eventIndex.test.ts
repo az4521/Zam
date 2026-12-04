@@ -580,3 +580,47 @@ describe("gallery item types (g)", () => {
         expect(resolved.g).toEqual(["m.video"]);
     });
 });
+
+describe("HTML links, phrases, exclusions, and date bounds", () => {
+    it("indexes HTML <a href> links with l: 1 and matches has:link", () => {
+        const htmlOnly = entryFromEvent(
+            msg("$html", "check this out", 100, {
+                format: "org.matrix.custom.html",
+                formatted_body: '<a href="https://example.org/docs">docs</a>',
+            }),
+        )!;
+        expect(htmlOnly.l).toBe(1);
+        expect(
+            searchEntries([htmlOnly], parseSearchQuery("has:link")).map(
+                (e) => e.h,
+            ),
+        ).toEqual([H("$html")]);
+
+        const mailto = entryFromEvent(
+            msg("$mail", "email me", 100, {
+                format: "org.matrix.custom.html",
+                formatted_body: '<a href="mailto:user@example.com">mail</a>',
+            }),
+        )!;
+        expect(mailto.l).toBeUndefined();
+    });
+
+    it("supports phrases, exclusions, and before:/after: in searchEntries", () => {
+        const d1 = new Date(2026, 2, 10, 12, 0, 0).getTime();
+        const d2 = new Date(2026, 2, 15, 12, 0, 0).getTime();
+        const d3 = new Date(2026, 2, 20, 12, 0, 0).getTime();
+        const entries = [
+            c("$1", d1, "deploy exact build"),
+            c("$2", d2, "deploy exact build with error"),
+            c("$3", d3, "exact deploy build"),
+        ];
+        expect(
+            searchEntries(
+                entries,
+                parseSearchQuery(
+                    '"exact build" -error after:2026-03-01 before:2026-03-18',
+                ),
+            ).map((e) => e.h),
+        ).toEqual([H("$1")]);
+    });
+});

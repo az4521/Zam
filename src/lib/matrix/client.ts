@@ -640,6 +640,7 @@ export {
     deleteEventIndex,
     isEventIndexActive,
     searchLocalIndex,
+    searchLocalIndexRooms,
     resolveIndexedEventId,
     getIndexedMedia,
 } from "./eventIndex";
@@ -8386,17 +8387,18 @@ export function contextWindowCanPaginate(
  *  first). The returned object carries the SDK's pagination state — pass it
  *  to searchRoomMessagesMore to append the next page in place. */
 export async function searchRoomMessages(
-    roomId: string,
+    roomId: string | null,
     term: string,
     filter?: { rooms?: string[]; senders?: string[]; contains_url?: boolean },
 ): Promise<ISearchResults | null> {
     if (!matrixClient) return null;
+    const scopedFilter =
+        roomId !== null && filter?.rooms === undefined
+            ? { rooms: [roomId], ...filter }
+            : (filter ?? {});
     return matrixClient.searchRoomEvents({
         term,
-        // Keep the room scope even if a caller passes a filter without `rooms`;
-        // buildServerSearchFilter already includes it, so the spread is a no-op
-        // in that case and adds the operator-derived `senders`/`contains_url`.
-        filter: { rooms: [roomId], ...filter },
+        filter: scopedFilter,
     });
 }
 

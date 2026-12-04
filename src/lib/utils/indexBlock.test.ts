@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { initPpmd } from "./ppmd";
 import {
     decodeBlockKeys,
+    decodeBlockMetaSummary,
     decodeIndexBlock,
     encodeIndexBlock,
     eventIdHash,
@@ -212,7 +213,7 @@ describe("untrusted input", () => {
     it("rejects an unknown format version", () => {
         const block = small();
         const meta = block.meta.slice();
-        meta[0] = 3;
+        meta[0] = 4;
         expect(() =>
             decodeBlockKeys({ meta, body: block.body }, storedBlockCodec),
         ).toThrow();
@@ -348,5 +349,42 @@ describe("origin timestamps (ot)", () => {
         expect(() =>
             decodeIndexBlock({ meta, body: enc.body }, storedBlockCodec),
         ).toThrow();
+    });
+});
+
+describe("Format 3 (FLAG_L) and decodeBlockMetaSummary", () => {
+    it("round-trips l: 1 in format 3, strips it in format 2, and summarizes meta without body", () => {
+        const entries: CompactEntry[] = [
+            base(0, { s: "@alice:hs", m: "m.text", b: "see link", l: 1 }),
+            base(1, {
+                s: "@bob:hs",
+                m: "m.audio",
+                b: "voice",
+                v: 1,
+                o: eventIdHash("$0"),
+                ot: 1_700_000_000_000,
+            }),
+        ];
+        const v3 = encodeIndexBlock(entries, storedBlockCodec, 3);
+        expect(v3.meta[0]).toBe(3);
+        const backV3 = decodeIndexBlock(v3, storedBlockCodec);
+        expect(backV3[0].l).toBe(1);
+        expect(backV3[1].l).toBeUndefined();
+
+        const summary = decodeBlockMetaSummary(
+            { meta: v3.meta, body: new Uint8Array(0) },
+            storedBlockCodec,
+        );
+        expect(summary.version).toBe(3);
+        expect(summary.senders).toEqual(["@alice:hs", "@bob:hs"]);
+        expect(summary.msgtypes).toEqual(["m.text", "m.audio"]);
+        expect(summary.hasVoice).toBe(true);
+        expect(summary.hasLink).toBe(true);
+        expect(summary.hasEdits).toBe(true);
+
+        const v2 = encodeIndexBlock(entries, storedBlockCodec, 2);
+        expect(v2.meta[0]).toBe(2);
+        const backV2 = decodeIndexBlock(v2, storedBlockCodec);
+        expect(backV2[0].l).toBeUndefined();
     });
 });

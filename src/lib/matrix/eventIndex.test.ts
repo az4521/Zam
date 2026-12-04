@@ -27,11 +27,15 @@ import {
     deleteEventIndex,
     eventIndexDbName,
     getCoverage,
+    getIndexSummary,
+    getRedactedTombstones,
     importPeerEntries,
+    importPeerRedactions,
     runPendingRetries,
     resolveOriginTimes,
     readEntriesInRanges,
     searchLocalIndex,
+    searchLocalIndexRooms,
     startEventIndex,
     stopEventIndex,
 } from "./eventIndex";
@@ -495,7 +499,7 @@ async function storedBodies(): Promise<string[]> {
     for (const row of stores.get("blocks")!.rows.values()) {
         const r = row as Record<string, unknown>;
         const entries =
-            r.fmt === 2
+            r.fmt === 2 || r.fmt === 3
                 ? decodeIndexBlock({
                       meta: r.meta as Uint8Array,
                       body: r.body as Uint8Array,
@@ -1002,7 +1006,7 @@ describe("format 2 migration", () => {
 
         expect(
             [...storesOf().get("blocks")!.rows.values()].every(
-                (r) => r.fmt === 2,
+                (r) => r.fmt === 2 || r.fmt === 3,
             ),
         ).toBe(true);
         expect(
@@ -1391,5 +1395,74 @@ describe("failed lookups are retried", () => {
         expect(originsRow()).toBeUndefined();
         const [edit] = await readEntriesInRanges(ENC_ROOM, [ALL]);
         expect(edit).not.toHaveProperty("ot");
+    });
+});
+
+describe("peer redaction import, summary, and multi-room search", () => {
+    it("imports peer redactions, scrubs blocks/tails, and updates summary", async () => {
+        addRoom(ENC_ROOM, 1000);
+        const chunk = Array.from({ length: 260 }, (_, i) =>
+            plainRaw(
+                `$p${i}`,
+                ENC_ROOM,
+                1000 + i,
+                i === 10 || i === 255 ? `secret-redacted ${i}` : `msg ${i}`,
+            ),
+        );
+        client.script.set(ENC_ROOM, [{ chunk, end: null }]);
+        startEventIndex();
+        await crawlOnceForTests();
+
+        const beforeSummary = await getIndexSummary();
+        expect(beforeSummary.entries).toBe(260);
+        expect(beforeSummary.rooms).toBe(1);
+
+        const applied = await importPeerRedactions(ENC_ROOM, [
+            ["$p10", 1010],
+            ["$p255", 1255],
+        ]);
+        expect(applied).toBe(2);
+        // Re-importing the same tombstones is a no-op.
+        expect(await importPeerRedactions(ENC_ROOM, [["$p10", 1010]])).toBe(0);
+
+        const hits = await searchLocalIndex(
+            ENC_ROOM,
+            parseSearchQuery("secret-redacted"),
+        );
+        expect(hits.events).toHaveLength(0);
+        expect(await getRedactedTombstones(ENC_ROOM)).toEqual([
+            ["$p10", 1010],
+            ["$p255", 1255],
+        ]);
+    });
+
+    it("searches across multiple encrypted rooms sorted newest first", async () => {
+        addRoom(ENC_ROOM, 1000);
+        addRoom(OTHER_ROOM, 1000);
+        client.script.set(ENC_ROOM, [
+            {
+                chunk: [plainRaw("$r1", ENC_ROOM, 2000, "shared needle one")],
+                end: null,
+            },
+        ]);
+        client.script.set(OTHER_ROOM, [
+            {
+                chunk: [plainRaw("$r2", OTHER_ROOM, 3000, "shared needle two")],
+                end: null,
+            },
+        ]);
+        startEventIndex();
+        await crawlOnceForTests();
+        await crawlOnceForTests();
+
+        const res = await searchLocalIndexRooms(
+            [ENC_ROOM, OTHER_ROOM],
+            parseSearchQuery("needle"),
+        );
+        expect(res.complete).toBe(true);
+        expect(res.events.map((e) => [e.getRoomId(), e.getTs()])).toEqual([
+            [OTHER_ROOM, 3000],
+            [ENC_ROOM, 2000],
+        ]);
     });
 });

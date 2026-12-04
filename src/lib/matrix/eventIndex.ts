@@ -52,8 +52,6 @@ import {
     legacyToCompact,
     parseIndexPlaceholderId,
     pickResolvedEventId,
-    resolveEntries,
-    searchEntries,
     type EncodedBlock,
     type LegacyIndexEntry,
 } from "$lib/utils/eventIndex";
@@ -62,9 +60,14 @@ import {
     decodeIndexBlock,
     encodeIndexBlock,
     eventIdHash,
+    ppmdBlockCodec,
     type BlockKeys,
     type CompactEntry,
 } from "$lib/utils/indexBlock";
+import { buildBlockBloom } from "$lib/utils/trigramBloom";
+import type { ScanBlockInput } from "$lib/utils/indexSearchScan";
+import { scanIndexInWorker } from "$lib/utils/searchIndexWorker";
+import { isMeteredConnection } from "$lib/utils/networkMetered";
 import { initPpmd } from "$lib/utils/ppmd";
 import {
     mediaFilterDefinition,
@@ -151,11 +154,11 @@ const FULL_BUILD_MAX_ERRORS = 3;
 /** Stop crawling past this much origin storage (see optionalWritesTight). */
 const STORAGE_CAP_BYTES = 1024 * 1024 * 1024;
 
-/** A format 2 block row (utils/indexBlock.ts). */
+/** A format 2 or 3 block row (utils/indexBlock.ts). */
 interface StoredBlockV2 {
     id?: number;
     roomId: string;
-    fmt: 2;
+    fmt: 2 | 3;
     count: number;
     minTs: number;
     maxTs: number;
@@ -163,6 +166,9 @@ interface StoredBlockV2 {
     bodyRaw: number;
     meta: Uint8Array;
     body: Uint8Array;
+    bloom?: Uint8Array;
+    /** Minimum edit original timestamp (`ot`) in this block, or null if none. */
+    editMinTs?: number | null;
 }
 /** A legacy (format 1) block row, written before format 2. */
 interface StoredBlockLegacy extends EncodedBlock {
@@ -458,27 +464,36 @@ function flush(): Promise<void> {
     return writeChain;
 }
 
-/** A block row in the format 2 layout, from entries (any order). */
+/** A block row in the format 3 layout, from entries (any order). */
 function encodeRoomBlock(
     roomId: string,
     entries: CompactEntry[],
 ): StoredBlockV2 {
-    const enc = encodeIndexBlock(entries);
+    const enc = encodeIndexBlock(entries, ppmdBlockCodec, 3);
     const keys = decodeBlockKeys(enc);
+    let editMinTs: number | null = null;
+    for (const e of entries) {
+        if (e.ot !== undefined) {
+            editMinTs = editMinTs === null ? e.ot : Math.min(editMinTs, e.ot);
+        }
+    }
     return {
         roomId,
-        fmt: 2,
+        fmt: 3,
         count: keys.count,
         minTs: keys.minTs,
         maxTs: keys.maxTs,
         bodyRaw: keys.bodyRaw,
         meta: enc.meta,
         body: enc.body,
+        bloom: buildBlockBloom(entries),
+        editMinTs,
     };
 }
 
 function isV2(b: StoredBlock): b is StoredBlockV2 {
-    return (b as StoredBlockV2).fmt === 2;
+    const fmt = (b as StoredBlockV2).fmt;
+    return fmt === 2 || fmt === 3;
 }
 
 function summaryOf(row: StoredBlock): BlockSummary {
@@ -2209,7 +2224,10 @@ async function runCrawler(s: Session): Promise<void> {
         let delay = CRAWL_PAGE_DELAY_MS;
         try {
             const gated =
-                document.hidden || isSyncStale() || (await storageTight());
+                document.hidden ||
+                isSyncStale() ||
+                isMeteredConnection() ||
+                (await storageTight());
             // Checked after the last await, so a full build that started during
             // it is seen here. The step below is then recorded in crawlerStep
             // before anything else runs, and the build waits for it.
@@ -2364,6 +2382,7 @@ function entryEvent(roomId: string, entry: CompactEntry): MatrixEvent {
         body: entry.b,
     };
     if (entry.v) content["org.matrix.msc3245.voice"] = {};
+    if (entry.l) content["moe.crafty.zam.has_link"] = true;
     return new MatrixEvent({
         event_id: indexPlaceholderId(entry.h, entry.t),
         room_id: roomId,
@@ -2380,22 +2399,35 @@ export interface LocalSearchResult {
     complete: boolean;
 }
 
-/**
- * Search one room's index, newest first. `onPartial` gets the matches from
- * the newest blocks first, so recent hits show while older blocks decompress.
- */
-export async function searchLocalIndex(
+function toScanBlock(b: StoredBlock): ScanBlockInput {
+    if (isV2(b)) {
+        return {
+            fmt: b.fmt,
+            minTs: b.minTs,
+            maxTs: b.maxTs,
+            meta: b.meta,
+            body: b.body,
+            ...(b.bloom ? { bloom: b.bloom } : {}),
+            ...(b.editMinTs !== undefined ? { editMinTs: b.editMinTs } : {}),
+        };
+    }
+    return {
+        minTs: b.minTs,
+        maxTs: b.maxTs,
+        z: b.z,
+        data: b.data,
+    };
+}
+
+async function readRoomSearchData(
+    db: IDBDatabase,
     roomId: string,
-    parsed: ParsedSearchQuery,
-    onPartial?: (events: MatrixEvent[]) => void,
-): Promise<LocalSearchResult> {
-    const s = session;
-    if (!s) return { events: [], complete: false };
-    const toEvents = (entries: CompactEntry[]) =>
-        entries.map((e) => entryEvent(roomId, e));
-    const db = await s.db;
-    // Write what's queued first, so a message that just arrived is findable.
-    await flush();
+): Promise<{
+    blocks: ScanBlockInput[];
+    tail: CompactEntry[];
+    redacted: string[];
+    complete: boolean;
+}> {
     const tx = db.transaction([BLOCKS, TAILS, CRAWL, REDACTED]);
     const [blocks, tail, crawl, redactedRows] = await Promise.all([
         req(tx.objectStore(BLOCKS).index("room").getAll(roomId)) as Promise<
@@ -2408,27 +2440,103 @@ export async function searchLocalIndex(
             CrawlState | undefined
         >,
         req(tx.objectStore(REDACTED).index("room").getAll(roomId)) as Promise<
-            { eventId: string }[]
+            { eventId: string; ts?: number }[]
         >,
     ]);
-    const redacted = redactionKeysOf(redactedRows);
-    const all: CompactEntry[] = [...tailEntries(tail)];
-    blocks.sort((a, b) => b.maxTs - a.maxTs);
-    const PARTIAL_AFTER = 8;
-    for (let i = 0; i < blocks.length; i++) {
-        all.push(...(await blockEntries(blocks[i])));
-        if (
-            onPartial &&
-            i === PARTIAL_AFTER - 1 &&
-            blocks.length > PARTIAL_AFTER
-        )
-            onPartial(
-                toEvents(searchEntries(resolveEntries(all, redacted), parsed)),
-            );
+    return {
+        blocks: blocks.map(toScanBlock),
+        tail: tailEntries(tail),
+        redacted: [...redactionKeysOf(redactedRows)],
+        complete: !!crawl?.done,
+    };
+}
+
+/**
+ * Search one room's index, newest first. `onPartial` gets the matches from
+ * the newest blocks first, so recent hits show while older blocks decompress.
+ */
+export async function searchLocalIndex(
+    roomId: string,
+    parsed: ParsedSearchQuery,
+    onPartial?: (events: MatrixEvent[]) => void,
+    signal?: AbortSignal,
+): Promise<LocalSearchResult> {
+    const s = session;
+    if (!s || signal?.aborted) return { events: [], complete: false };
+    const toEvents = (entries: CompactEntry[]) =>
+        entries.map((e) => entryEvent(roomId, e));
+    const db = await s.db;
+    // Write what's queued first, so a message that just arrived is findable.
+    await flush();
+    if (signal?.aborted) return { events: [], complete: false };
+    const data = await readRoomSearchData(db, roomId);
+    const hits = await scanIndexInWorker({
+        blocks: data.blocks,
+        tail: data.tail,
+        redacted: data.redacted,
+        parsed,
+        onPartial: onPartial
+            ? (entries) => onPartial(toEvents(entries))
+            : undefined,
+        signal,
+    });
+    return {
+        events: toEvents(hits),
+        complete: data.complete,
+    };
+}
+
+/**
+ * Search across multiple encrypted rooms in the local index, merging hits
+ * newest-first (capped at 500) and streaming partial updates as rooms finish.
+ */
+export async function searchLocalIndexRooms(
+    roomIds: readonly string[],
+    parsed: ParsedSearchQuery,
+    onPartial?: (events: MatrixEvent[]) => void,
+    signal?: AbortSignal,
+): Promise<LocalSearchResult> {
+    const s = session;
+    if (!s || signal?.aborted) return { events: [], complete: false };
+    const uniqueRooms = [...new Set(roomIds)];
+    if (uniqueRooms.length === 0) return { events: [], complete: true };
+    if (uniqueRooms.length === 1) {
+        return searchLocalIndex(uniqueRooms[0], parsed, onPartial, signal);
+    }
+    const db = await s.db;
+    await flush();
+    if (signal?.aborted) return { events: [], complete: false };
+
+    const collected: { roomId: string; entry: CompactEntry }[] = [];
+    let allComplete = true;
+    const mergedSorted = () =>
+        collected
+            .slice()
+            .sort((a, b) => b.entry.t - a.entry.t)
+            .slice(0, 500)
+            .map((item) => entryEvent(item.roomId, item.entry));
+
+    for (const roomId of uniqueRooms) {
+        if (signal?.aborted || !isCurrent(s)) break;
+        const data = await readRoomSearchData(db, roomId);
+        if (!data.complete) allComplete = false;
+        const hits = await scanIndexInWorker({
+            blocks: data.blocks,
+            tail: data.tail,
+            redacted: data.redacted,
+            parsed,
+            signal,
+        });
+        if (hits.length > 0) {
+            for (const entry of hits) collected.push({ roomId, entry });
+            if (onPartial && !signal?.aborted) {
+                onPartial(mergedSorted());
+            }
+        }
     }
     return {
-        events: toEvents(searchEntries(resolveEntries(all, redacted), parsed)),
-        complete: !!crawl?.done,
+        events: signal?.aborted ? [] : mergedSorted(),
+        complete: allComplete,
     };
 }
 
@@ -2594,6 +2702,141 @@ export async function importPeerEntries(
         }
     }
     return fresh.length;
+}
+
+/**
+ * Lightweight summary of what this device currently holds in its local index
+ * (reads counts and coverage ranges without decompressing any blocks).
+ */
+export async function getIndexSummary(): Promise<{
+    entries: number;
+    rooms: number;
+    coveredMs: number;
+}> {
+    const s = session;
+    if (!s) return { entries: 0, rooms: 0, coveredMs: 0 };
+    const db = await s.db;
+    await writeChain;
+    const tx = db.transaction([BLOCKS, TAILS, COVERAGE], "readonly");
+    const [blocks, tails, covs] = await Promise.all([
+        req(tx.objectStore(BLOCKS).getAll()) as Promise<StoredBlock[]>,
+        req(tx.objectStore(TAILS).getAll()) as Promise<StoredTail[]>,
+        req(tx.objectStore(COVERAGE).getAll()) as Promise<StoredCoverage[]>,
+    ]);
+    let entries = 0;
+    const roomSet = new Set<string>();
+    for (const b of blocks) {
+        entries += b.count;
+        if (b.count > 0) roomSet.add(b.roomId);
+    }
+    for (const t of tails) {
+        entries += t.entries.length;
+        if (t.entries.length > 0) roomSet.add(t.roomId);
+    }
+    let coveredMs = 0;
+    for (const c of covs) {
+        if (c.ranges.length > 0) roomSet.add(c.roomId);
+        for (const [from, to] of c.ranges) {
+            if (to >= from) coveredMs += to - from + 1;
+        }
+    }
+    return { entries, rooms: roomSet.size, coveredMs };
+}
+
+/** Resolved redaction tombstones (`[eventId, ts]`) held for `roomId`, sorted. */
+export async function getRedactedTombstones(
+    roomId: string,
+): Promise<[string, number][]> {
+    const s = session;
+    if (!s) return [];
+    const db = await s.db;
+    await writeChain;
+    const rows = (await req(
+        db
+            .transaction(REDACTED)
+            .objectStore(REDACTED)
+            .index("room")
+            .getAll(roomId),
+    )) as { eventId: string; ts?: number }[];
+    return rows
+        .filter(
+            (r): r is { eventId: string; ts: number } =>
+                typeof r.ts === "number",
+        )
+        .map((r): [string, number] => [r.eventId, r.ts])
+        .sort(
+            (a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0),
+        );
+}
+
+/**
+ * Merge redaction tombstones received from a peer device, scrubbing any
+ * matching bodies from stored blocks/tail and removing indexed media rows.
+ * Returns the number of newly applied tombstones.
+ */
+export async function importPeerRedactions(
+    roomId: string,
+    items: readonly [string, number][],
+): Promise<number> {
+    if (items.length === 0) return 0;
+    return chained(async () => {
+        const s = session;
+        if (!s || !isCurrent(s)) return 0;
+        const db = await s.db;
+        const existingRows = (await req(
+            db
+                .transaction(REDACTED)
+                .objectStore(REDACTED)
+                .index("room")
+                .getAll(roomId),
+        )) as { eventId: string; ts?: number }[];
+        const known = new Map<string, number | undefined>();
+        for (const r of existingRows) known.set(r.eventId, r.ts);
+
+        const fresh: [string, number][] = [];
+        const seenIds = new Set<string>();
+        for (const [eventId, ts] of items) {
+            if (seenIds.has(eventId)) continue;
+            seenIds.add(eventId);
+            if (known.get(eventId) !== undefined) continue;
+            fresh.push([eventId, ts]);
+        }
+        if (fresh.length === 0) return 0;
+
+        const keys = new Set(
+            fresh.map(([eventId, ts]) =>
+                redactionKeyOf(eventIdHash(eventId), ts),
+            ),
+        );
+        const plan = await planBlockScrub(db, roomId, keys);
+        const tailRow = (await req(
+            db.transaction(TAILS).objectStore(TAILS).get(roomId),
+        )) as StoredTail | undefined;
+        const tailNow = tailEntries(tailRow);
+        const keptTail = dropRedactedEntries(tailNow, keys);
+
+        const tx = db.transaction(
+            [TAILS, BLOCKS, MEDIA, REDACTED],
+            "readwrite",
+        );
+        if (keptTail !== tailNow) {
+            tx.objectStore(TAILS).put({
+                roomId,
+                fmt: 2,
+                entries: keptTail,
+            } satisfies StoredTail);
+        }
+        for (const block of plan.puts) tx.objectStore(BLOCKS).put(block);
+        for (const id of plan.deletes) tx.objectStore(BLOCKS).delete(id);
+        for (const [eventId, ts] of fresh) {
+            tx.objectStore(REDACTED).put({ eventId, roomId, ts });
+            tx.objectStore(MEDIA).delete(eventId);
+            bucket(roomId).redactedIds.add(eventId);
+        }
+        await done(tx);
+        s.rooms.delete(roomId);
+        return fresh.length;
+    });
 }
 
 /** The real event id behind a search hit's placeholder, found through the

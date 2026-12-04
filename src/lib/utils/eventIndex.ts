@@ -16,13 +16,17 @@
  * SDK-free so it can be unit-tested; storage lives in matrix/eventIndex.ts.
  */
 import {
+    hasHtmlLink,
+    hasPlainLink,
     matchesParsedQuery,
+    normalizeForSearch,
     type ParsedSearchQuery,
 } from "$lib/utils/messageSearch";
 import { galleryItems, isGalleryContent } from "$lib/utils/gallery";
 import { eventIdHash, type CompactEntry } from "./indexBlock";
 
 export type { CompactEntry } from "./indexBlock";
+export { normalizeForSearch };
 
 /** The minimum an event has to expose: raw JSON or an unwrapped MatrixEvent. */
 export interface IndexSourceEvent {
@@ -69,6 +73,9 @@ export function entryFromEvent(
     };
     if ("org.matrix.msc3245.voice" in source || "m.voice" in source)
         entry.v = 1;
+    if (hasPlainLink(source.body) || hasHtmlLink(source.formatted_body)) {
+        entry.l = 1;
+    }
     if (isEdit) {
         entry.o = eventIdHash(rel!.event_id as string);
         if (originTs !== undefined) entry.ot = originTs;
@@ -251,10 +258,7 @@ export function dropRedactedEntries(
     return kept.length === entries.length ? entries : kept;
 }
 
-/** Case- and accent-insensitive form for matching. */
-export function normalizeForSearch(s: string): string {
-    return s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
-}
+/** Case- and accent-insensitive form is re-exported from messageSearch.ts. */
 
 /**
  * Resolve edits and drop redactions: each original message appears once,
@@ -301,6 +305,8 @@ export function resolveEntries(
                 b: edit.b,
                 m: useEdit ? edit.m : original.m,
             };
+            if (edit.l) merged.l = 1;
+            else delete merged.l;
             const g = useEdit ? edit.g : original.g;
             if (g) merged.g = g;
             else delete merged.g;
@@ -322,9 +328,9 @@ export function resolveEntries(
     return out.sort((a, b) => b.t - a.t);
 }
 
-/** Whether an entry matches the query: every word of the term appears in the
- *  body (anywhere, so partial words and CJK match), and the from:/has:
- *  operators hold. */
+/** Whether an entry matches the query: every positive word appears in the
+ *  body (anywhere, so partial words and CJK match), and the phrases,
+ *  exclusions, date bounds, from:/has: operators hold. */
 export function entryMatches(
     entry: CompactEntry,
     parsed: ParsedSearchQuery,
@@ -341,12 +347,14 @@ export function entryMatches(
             body: entry.b,
             isVoice: !!entry.v,
             itemtypes: entry.g,
+            ts: entry.t,
+            hasLink: !!entry.l,
         },
         parsed,
     );
 }
 
-/** The normalized words of a search term. */
+/** The normalized positive words of a search query. */
 export function searchWords(term: string): string[] {
     return normalizeForSearch(term).split(/\s+/).filter(Boolean);
 }
@@ -357,7 +365,12 @@ export function searchEntries(
     parsed: ParsedSearchQuery,
     limit = 500,
 ): CompactEntry[] {
-    const words = searchWords(parsed.term);
+    const words =
+        parsed.words.length > 0
+            ? parsed.words.flatMap((w) => searchWords(w))
+            : parsed.phrases.length > 0
+              ? []
+              : searchWords(parsed.term);
     const out: CompactEntry[] = [];
     for (const entry of entries) {
         if (entryMatches(entry, parsed, words)) {

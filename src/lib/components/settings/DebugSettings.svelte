@@ -323,6 +323,10 @@
             t("debugSettings.indexSyncMerged"),
             `${indexSync.entriesMerged} (${ago(indexSync.lastMergeAt)})`,
         ],
+        [
+            t("debugSettings.indexSyncRedactions"),
+            String(indexSync.redactionsImported),
+        ],
     ] as [string, string][]);
 
     const webViewDebugAvailable = canToggleWebViewDebugging();

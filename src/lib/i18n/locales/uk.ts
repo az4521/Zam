@@ -774,6 +774,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.indexSyncRequestsReceived": "Отримано запитів",
     "debugSettings.indexSyncChunks": "Фрагменти",
     "debugSettings.indexSyncMerged": "Об'єднано записів",
+    "debugSettings.indexSyncRedactions": "Синхронізовано вилучень",
     "debugSettings.displayEveryMatrixTimelineEventIn":
         "Показувати в журналі чату кожну подію стрічки Matrix.",
     "debugSettings.ignoreCodecSupport":
@@ -1742,10 +1743,20 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/layout/MessageSearchPanel.svelte
     "messageSearchPanel.searchMessages": "Пошук повідомлень",
+    "messageSearchPanel.thisRoom": "Ця кімната",
+    "messageSearchPanel.allRooms": "Усі кімнати",
     "messageSearchPanel.searchTryFromOrHasImage":
-        "Пошук - спробуйте from: або has:image",
+        "Пошук (from:, has:, before:, after:, in:)",
     "messageSearchPanel.searchForMessagesInThisRoom":
         "Шукайте повідомлення в цій кімнаті.",
+    "messageSearchPanel.searchForMessagesAllRooms":
+        "Шукайте повідомлення в усіх кімнатах.",
+    "messageSearchPanel.dateToday": "Сьогодні",
+    "messageSearchPanel.dateYesterday": "Учора",
+    "messageSearchPanel.dateWeekAgo": "7 днів тому",
+    "messageSearchPanel.dateMonthAgo": "30 днів тому",
+    "messageSearchPanel.dateThisMonth": "Цього місяця",
+    "messageSearchPanel.dateThisYear": "Цього року",
     "messageSearchPanel.noMatchesInTheResultsLoaded":
         "Серед завантажених досі результатів збігів немає.",
     "messageSearchPanel.noResultsFor":

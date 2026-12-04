@@ -737,6 +737,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.indexSyncRequestsReceived": "Empfangene Anfragen",
     "debugSettings.indexSyncChunks": "Chunks",
     "debugSettings.indexSyncMerged": "Zusammengeführte Einträge",
+    "debugSettings.indexSyncRedactions": "Synchronisierte Löschungen",
     "debugSettings.displayEveryMatrixTimelineEventIn":
         "Jedes Matrix-Ereignis des Verlaufs im Chat anzeigen.",
     "debugSettings.ignoreCodecSupport":
@@ -1585,10 +1586,20 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/layout/MessageSearchPanel.svelte
     "messageSearchPanel.searchMessages": "Nachrichten durchsuchen",
+    "messageSearchPanel.thisRoom": "Dieser Raum",
+    "messageSearchPanel.allRooms": "Alle Räume",
     "messageSearchPanel.searchTryFromOrHasImage":
-        "Suche - probiere from: oder has:image",
+        "Suche (from:, has:, before:, after:, in:)",
     "messageSearchPanel.searchForMessagesInThisRoom":
         "Nachrichten in diesem Raum suchen.",
+    "messageSearchPanel.searchForMessagesAllRooms":
+        "Nachrichten in allen Räumen suchen.",
+    "messageSearchPanel.dateToday": "Heute",
+    "messageSearchPanel.dateYesterday": "Gestern",
+    "messageSearchPanel.dateWeekAgo": "Vor 7 Tagen",
+    "messageSearchPanel.dateMonthAgo": "Vor 30 Tagen",
+    "messageSearchPanel.dateThisMonth": "Dieser Monat",
+    "messageSearchPanel.dateThisYear": "Dieses Jahr",
     "messageSearchPanel.noMatchesInTheResultsLoaded":
         "Keine Treffer in den bisher geladenen Ergebnissen.",
     "messageSearchPanel.noResultsFor": "Keine Ergebnisse für „{searched}“.",

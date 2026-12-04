@@ -6,18 +6,27 @@ import {
     intersectRanges,
     rangesCover,
     packEntries,
+    packRedactions,
     unpackBlock,
     dedupeEntries,
     entriesInRange,
     parseSyncBlock,
+    parseSyncInfo,
+    parseSyncProbe,
+    parseSyncRedactions,
     parseSyncRequest,
     peerRefusal,
+    rankPeerCandidates,
+    redactionDigest,
+    selectSyncPeers,
+    shouldYieldSimultaneous,
     windowRanges,
     DAY_MS,
     capAudit,
     dayCounts,
     daysTheyLack,
     type IndexSyncBlock,
+    type PeerCandidate,
     type Range,
 } from "./eventIndexSync";
 import { entryKey } from "./eventIndex";
@@ -829,5 +838,201 @@ describe("parseSyncRequest audit", () => {
                 ],
             }),
         ).toBeNull();
+    });
+});
+
+describe("peer election and redaction tombstone sync", () => {
+    it("ranks non-busy peers by entries, rooms, coveredMs, and deviceId", () => {
+        const ranked = rankPeerCandidates([
+            {
+                deviceId: "BUSY",
+                entries: 99999,
+                rooms: 50,
+                coveredMs: 1e9,
+                busy: true,
+                fmt: [2, 3],
+            },
+            {
+                deviceId: "EMPTY",
+                entries: 0,
+                rooms: 0,
+                coveredMs: 0,
+                busy: false,
+                fmt: [2, 3],
+            },
+            {
+                deviceId: "LEGACY",
+                entries: 500,
+                rooms: 3,
+                coveredMs: 1000,
+                busy: false,
+                fmt: [1],
+            },
+            {
+                deviceId: "B",
+                entries: 200,
+                rooms: 4,
+                coveredMs: 5000,
+                busy: false,
+                fmt: [2],
+            },
+            {
+                deviceId: "A",
+                entries: 200,
+                rooms: 4,
+                coveredMs: 5000,
+                busy: false,
+                fmt: [2, 3],
+            },
+            {
+                deviceId: "TOP",
+                entries: 300,
+                rooms: 1,
+                coveredMs: 100,
+                busy: false,
+                fmt: [2, 3],
+            },
+        ]);
+        expect(ranked.map((c) => c.deviceId)).toEqual(["TOP", "A", "B"]);
+        expect(shouldYieldSimultaneous("DEV_A", "DEV_B")).toBe(true);
+        expect(shouldYieldSimultaneous("DEV_B", "DEV_A")).toBe(false);
+    });
+
+    it("parses and validates probe, info, and redactions messages", () => {
+        expect(parseSyncProbe({ id: "p1", fmt: [2, 3] })).toEqual({
+            id: "p1",
+            fmt: [2, 3],
+        });
+        expect(parseSyncProbe({ id: "", fmt: [2] })).toBeNull();
+
+        expect(
+            parseSyncInfo({
+                id: "p1",
+                entries: 100,
+                rooms: 3,
+                coveredMs: 5000,
+                busy: false,
+                fmt: [2, 3],
+            }),
+        ).toEqual({
+            id: "p1",
+            entries: 100,
+            rooms: 3,
+            coveredMs: 5000,
+            busy: false,
+            fmt: [2, 3],
+        });
+        expect(
+            parseSyncInfo({
+                id: "p1",
+                entries: -1,
+                rooms: 3,
+                coveredMs: 5000,
+                busy: false,
+                fmt: [2],
+            }),
+        ).toBeNull();
+
+        const items: [string, number][] = [
+            ["$e2", 200],
+            ["$e1", 100],
+        ];
+        const packets = packRedactions("!r:x", "req1", items, 1);
+        expect(packets).toHaveLength(2);
+        expect(parseSyncRedactions(packets[0])).toEqual(packets[0]);
+        expect(
+            parseSyncRedactions({
+                ...packets[0],
+                items: [["$e1", -5]],
+            }),
+        ).toBeNull();
+    });
+
+    it("computes an order-independent redaction digest and handles v3 chunks", async () => {
+        const d1 = redactionDigest([
+            ["$b", 200],
+            ["$a", 100],
+        ]);
+        const d2 = redactionDigest([
+            ["$a", 100],
+            ["$b", 200],
+        ]);
+        expect(d1).toEqual(d2);
+        expect(redactionDigest([])).toEqual({ count: 0, hash: 0 });
+
+        const linked: CompactEntry = { ...entry("$l", 500, "see link"), l: 1 };
+        const v3 = packEntries("!r:x", "req", [0, 1000], [linked], 40_000, 3);
+        expect(v3[0].fmt).toBe(3);
+        expect(parseSyncBlock(v3[0])).toEqual(v3[0]);
+        expect(await unpackBlock(v3[0])).toEqual([linked]);
+
+        const v2 = packEntries("!r:x", "req", [0, 1000], [linked], 40_000, 2);
+        expect(v2[0].fmt).toBe(2);
+        expect((await unpackBlock(v2[0]))[0].l).toBeUndefined();
+    });
+
+    it("selects ranked, silent/legacy, mixed-fleet, busy, and empty peers", () => {
+        const peer = (
+            deviceId: string,
+            over: Partial<PeerCandidate> = {},
+        ): PeerCandidate => ({
+            deviceId,
+            entries: 100,
+            rooms: 2,
+            coveredMs: 5000,
+            busy: false,
+            fmt: [2, 3],
+            ...over,
+        });
+
+        // All new ranked peers.
+        expect(
+            selectSyncPeers(
+                ["D1", "D2"],
+                [peer("D1", { entries: 50 }), peer("D2", { entries: 200 })],
+            ),
+        ).toEqual({ primary: ["D2"], followUp: ["D1"], retryBusy: false });
+
+        // All silent/legacy peers (no probe replies).
+        expect(selectSyncPeers(["OLD1", "OLD2"], [])).toEqual({
+            primary: ["OLD1", "OLD2"],
+            followUp: [],
+            retryBusy: false,
+        });
+
+        // Mixed fleet: non-empty new peer + silent old peer.
+        expect(
+            selectSyncPeers(["NEW", "OLD"], [peer("NEW", { entries: 150 })]),
+        ).toEqual({ primary: ["NEW"], followUp: ["OLD"], retryBusy: false });
+
+        // Mixed fleet: empty or busy new peer + silent old peer -> ask OLD now.
+        expect(
+            selectSyncPeers(
+                ["NEW", "OLD"],
+                [peer("NEW", { entries: 0, coveredMs: 0 })],
+            ),
+        ).toEqual({ primary: ["OLD"], followUp: [], retryBusy: false });
+        expect(
+            selectSyncPeers(["NEW", "OLD"], [peer("NEW", { busy: true })]),
+        ).toEqual({ primary: ["OLD"], followUp: [], retryBusy: false });
+
+        // All replied, all busy.
+        expect(
+            selectSyncPeers(
+                ["B1", "B2"],
+                [peer("B1", { busy: true }), peer("B2", { busy: true })],
+            ),
+        ).toEqual({ primary: [], followUp: [], retryBusy: true });
+
+        // All replied, all empty.
+        expect(
+            selectSyncPeers(
+                ["E1", "E2"],
+                [
+                    peer("E1", { entries: 0, coveredMs: 0 }),
+                    peer("E2", { entries: 0, coveredMs: 0 }),
+                ],
+            ),
+        ).toEqual({ primary: [], followUp: [], retryBusy: false });
     });
 });

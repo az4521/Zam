@@ -23,6 +23,10 @@ import {
     DAY_MS,
     INDEX_SYNC_BLOCK,
     INDEX_SYNC_FORMAT,
+    INDEX_SYNC_FORMATS,
+    INDEX_SYNC_INFO,
+    INDEX_SYNC_PROBE,
+    INDEX_SYNC_REDACTIONS,
     INDEX_SYNC_REQUEST,
     capAudit,
     dayCounts,
@@ -30,16 +34,26 @@ import {
     entriesInRange,
     intersectRanges,
     packEntries,
+    packRedactions,
     parseSyncBlock,
+    parseSyncInfo,
+    parseSyncProbe,
+    parseSyncRedactions,
     parseSyncRequest,
     rangesCover,
+    redactionDigest,
     peerRefusal,
+    selectSyncPeers,
+    shouldYieldSimultaneous,
     unpackBlockDetailed,
     type UnpackedEntry,
     windowRanges,
     type IndexSyncBlock,
+    type PeerCandidate,
     type Range,
+    type RedactionDigest,
 } from "$lib/utils/eventIndexSync";
+import { isMeteredConnection } from "$lib/utils/networkMetered";
 import type { CompactEntry } from "$lib/utils/indexBlock";
 import {
     deviceAllowed,
@@ -50,9 +64,12 @@ import { isRoomEncrypted } from "./crypto";
 import { isSyncStale } from "./client";
 import {
     getCoverage,
+    getIndexSummary,
     getMissingRanges,
+    getRedactedTombstones,
     holdBackfill,
     importPeerEntries,
+    importPeerRedactions,
     indexedRoomIds,
     isEventIndexActive,
     recordPendingOrigins,
@@ -62,6 +79,10 @@ import {
 
 /** First ask this long after start, and again if the connection wasn't up. */
 const FIRST_ASK_DELAY_MS = 8_000;
+/** How long we wait for peers to answer an election probe before picking one. */
+const PROBE_WINDOW_MS = 4_000;
+/** Retry delay when all replying peers are busy serving another device. */
+const BUSY_RETRY_MS = 30_000;
 /** Server crawling waits this long for peers to answer. */
 const HOLD_MS = 2 * 60_000;
 /** Asking again after an answer arrived, to collect what was cut off. */
@@ -94,6 +115,8 @@ export interface IndexSyncStatus {
     chunksSent: number;
     chunksReceived: number;
     entriesMerged: number;
+    redactionsImported: number;
+    lastPeer: string | null;
     lastMergeAt: number | null;
     log: string[];
 }
@@ -113,6 +136,8 @@ function freshStatus(): IndexSyncStatus {
         chunksSent: 0,
         chunksReceived: 0,
         entriesMerged: 0,
+        redactionsImported: 0,
+        lastPeer: null,
         lastMergeAt: null,
         log: [],
     };
@@ -170,12 +195,23 @@ export function attachIndexSync(client: MatrixClient): () => void {
             at: number;
         }
     >();
+    const probes = new Map<
+        string,
+        {
+            expected: Set<string>;
+            replies: Map<string, PeerCandidate>;
+            resolve: () => void;
+        }
+    >();
     const assemblies = new Map<string, Assembly>();
     const canAnswer = createRateLimit(10);
     const timers = new Set<ReturnType<typeof setTimeout>>();
     let stopped = false;
     let importedSinceAsk = false;
     let loggedOldPeer = false;
+    let answering = false;
+    let activeProbeCancel: ((yielded?: boolean) => void) | null = null;
+    let followUpPeers: { userId: string; deviceId: string }[] = [];
 
     async function check(
         payload: ReceivedToDevice,
@@ -253,8 +289,17 @@ export function attachIndexSync(client: MatrixClient): () => void {
         timers.add(timer);
     }
 
-    async function ask(): Promise<void> {
-        if (isSyncStale()) return later(() => void ask().catch(warn), 30_000);
+    async function ask(
+        manual = false,
+        preferredPeers?: { userId: string; deviceId: string }[],
+    ): Promise<void> {
+        if (isSyncStale()) {
+            return later(() => void ask(manual).catch(warn), 30_000);
+        }
+        if (!manual && isMeteredConnection()) {
+            log("skipping automatic sync: metered connection");
+            return;
+        }
         const targets = await peers();
         status.lastAskAt = Date.now();
         if (targets.length === 0) {
@@ -273,23 +318,114 @@ export function attachIndexSync(client: MatrixClient): () => void {
         // above aren't the whole story: say what we hold per day, and a
         // session holding more for a day sends it.
         const now = Date.now();
+        const roomIds = indexedRoomIds().slice(0, 200);
         const audit = capAudit(
             await Promise.all(
-                indexedRoomIds()
-                    .slice(0, 200)
-                    .map(async (roomId) => ({
-                        roomId,
-                        days: dayCounts(
-                            await readEntriesInRanges(roomId, [[0, now]]),
-                        ),
-                    })),
+                roomIds.map(async (roomId) => ({
+                    roomId,
+                    days: dayCounts(
+                        await readEntriesInRanges(roomId, [[0, now]]),
+                    ),
+                })),
             ),
         );
-        if (missing.length === 0 && audit.length === 0) {
+        const redactedDigests: RedactionDigest[] = await Promise.all(
+            roomIds.map(async (roomId) => {
+                const items = await getRedactedTombstones(roomId);
+                return { roomId, ...redactionDigest(items) };
+            }),
+        );
+        if (
+            missing.length === 0 &&
+            audit.length === 0 &&
+            redactedDigests.length === 0
+        ) {
             log("not asking: no encrypted rooms indexed");
             return;
         }
+
+        // Elect a single best peer when multiple eligible devices exist.
+        let chosenTargets = targets;
+        followUpPeers = [];
+        if (preferredPeers && preferredPeers.length > 0) {
+            const eligible = new Set(targets.map((t) => t.deviceId));
+            const next = preferredPeers.find((p) => eligible.has(p.deviceId));
+            if (next) {
+                chosenTargets = [next];
+                followUpPeers = preferredPeers.filter(
+                    (p) => p.deviceId !== next.deviceId,
+                );
+            }
+        } else if (targets.length > 1) {
+            const probeId = `${now.toString(36)}p${Math.random().toString(36).slice(2)}`;
+            let probeTimer: ReturnType<typeof setTimeout> | null = null;
+            let probeDone = false;
+            let probeYielded = false;
+            const probePromise = new Promise<void>((resolve) => {
+                const finish = (yielded = false) => {
+                    if (probeDone) return;
+                    probeDone = true;
+                    probeYielded = yielded;
+                    if (probeTimer) {
+                        clearTimeout(probeTimer);
+                        timers.delete(probeTimer);
+                    }
+                    activeProbeCancel = null;
+                    resolve();
+                };
+                probes.set(probeId, {
+                    expected: new Set(targets.map((t) => t.deviceId)),
+                    replies: new Map(),
+                    resolve: () => finish(false),
+                });
+                activeProbeCancel = finish;
+                probeTimer = setTimeout(() => finish(false), PROBE_WINDOW_MS);
+                timers.add(probeTimer);
+            });
+            await send(INDEX_SYNC_PROBE, targets, {
+                id: probeId,
+                fmt: [...INDEX_SYNC_FORMATS],
+            });
+            await probePromise;
+            const state = probes.get(probeId);
+            probes.delete(probeId);
+            if (stopped) return;
+            if (probeYielded) {
+                log("yielding probe to peer");
+                return;
+            }
+
+            const replies = [...(state?.replies.values() ?? [])];
+            const selection = selectSyncPeers(
+                targets.map((t) => t.deviceId),
+                replies,
+            );
+            if (selection.primary.length === 0) {
+                if (selection.retryBusy) {
+                    log("all replying peers are busy; retrying later");
+                    later(() => void ask(manual).catch(warn), BUSY_RETRY_MS);
+                } else {
+                    log("no peer holds newer index entries");
+                }
+                return;
+            }
+            if (replies.length === 0) {
+                // Backward compatibility: older peers don't answer probes.
+                log("no probe replies; falling back to broadcast request");
+            }
+            chosenTargets = selection.primary.map((deviceId) => ({
+                userId: ownUserId!,
+                deviceId,
+            }));
+            followUpPeers = selection.followUp.map((deviceId) => ({
+                userId: ownUserId!,
+                deviceId,
+            }));
+        }
+
         status.asks++;
+        status.lastPeer =
+            chosenTargets.length === 1 ? chosenTargets[0].deviceId : null;
         const id = `${now.toString(36)}${Math.random().toString(36).slice(2)}`;
         for (const [k, v] of requests)
             if (now - v.at > REQUEST_TTL_MS) requests.delete(k);
@@ -303,17 +439,24 @@ export function attachIndexSync(client: MatrixClient): () => void {
         importedSinceAsk = false;
         const days = audit.reduce((n, a) => n + a.days.length, 0);
         log(
-            `asking ${targets.length} sessions: holes in ${missing.length} rooms, day counts for ${audit.length} rooms (${days} days)`,
+            `asking ${chosenTargets.length === 1 ? chosenTargets[0].deviceId : `${chosenTargets.length} sessions`}: holes in ${missing.length} rooms, day counts for ${audit.length} rooms (${days} days)`,
         );
-        await send(INDEX_SYNC_REQUEST, targets, {
+        await send(INDEX_SYNC_REQUEST, chosenTargets, {
             id,
             rooms: missing,
             audit,
-            fmt: [INDEX_SYNC_FORMAT],
+            fmt: [...INDEX_SYNC_FORMATS],
+            redacted: redactedDigests,
         });
-        // A capped answer leaves some missing: ask again while answers help.
+        // A capped answer leaves some missing, or we have fallback peers.
         later(() => {
-            if (importedSinceAsk) void ask().catch(warn);
+            if (importedSinceAsk) {
+                void ask(manual, [...chosenTargets, ...followUpPeers]).catch(
+                    warn,
+                );
+            } else if (followUpPeers.length > 0) {
+                void ask(manual, followUpPeers).catch(warn);
+            }
         }, FOLLOW_UP_MS);
     }
 
@@ -321,14 +464,64 @@ export function attachIndexSync(client: MatrixClient): () => void {
         console.warn("[index-sync] failed", err);
     }
 
+    async function handleProbe(payload: ReceivedToDevice): Promise<void> {
+        const peer = await check(payload);
+        if (!peer) return;
+        const probe = parseSyncProbe(payload.message.content);
+        if (!probe) return;
+        if (
+            activeProbeCancel &&
+            shouldYieldSimultaneous(ownDeviceId!, peer.deviceId)
+        ) {
+            activeProbeCancel(true);
+        }
+        const summary = await getIndexSummary();
+        await send(
+            INDEX_SYNC_INFO,
+            [{ userId: ownUserId!, deviceId: peer.deviceId }],
+            {
+                id: probe.id,
+                entries: summary.entries,
+                rooms: summary.rooms,
+                coveredMs: summary.coveredMs,
+                busy: answering,
+                fmt: [...INDEX_SYNC_FORMATS],
+            },
+        );
+    }
+
+    function handleInfo(payload: ReceivedToDevice): void {
+        const info = parseSyncInfo(payload.message.content);
+        if (!info) return;
+        const active = probes.get(info.id);
+        if (!active) return;
+        void check(payload).then((peer) => {
+            if (!peer) return;
+            const current = probes.get(info.id);
+            if (!current) return;
+            current.replies.set(peer.deviceId, {
+                deviceId: peer.deviceId,
+                entries: info.entries,
+                rooms: info.rooms,
+                coveredMs: info.coveredMs,
+                busy: info.busy,
+                fmt: info.fmt,
+            });
+            if (current.replies.size >= current.expected.size) {
+                current.resolve();
+            }
+        });
+    }
+
     async function answer(payload: ReceivedToDevice): Promise<void> {
         const peer = await check(payload);
         if (!peer) return;
         const request = parseSyncRequest(payload.message.content);
         if (!request) return log(`bad request from ${peer.deviceId}`);
-        // Hashed entries can't be read by a device that lists no format 2:
-        // such a request is not answered (logged once per connection).
-        if (!request.fmt?.includes(INDEX_SYNC_FORMAT)) {
+        const supportsV3 = request.fmt?.includes(3) ?? false;
+        const supportsV2 = request.fmt?.includes(INDEX_SYNC_FORMAT) ?? false;
+        // Hashed entries can't be read by a device that lists neither v2 nor v3.
+        if (!supportsV2 && !supportsV3) {
             if (!loggedOldPeer) {
                 loggedOldPeer = true;
                 log(
@@ -337,86 +530,160 @@ export function attachIndexSync(client: MatrixClient): () => void {
             }
             return;
         }
+        const wireFmt: 2 | 3 = supportsV3 ? 3 : 2;
+        if (answering) {
+            log(`busy serving another peer; refusing ${peer.deviceId}`);
+            await send(
+                INDEX_SYNC_INFO,
+                [{ userId: ownUserId!, deviceId: peer.deviceId }],
+                {
+                    id: request.id,
+                    entries: 0,
+                    rooms: 0,
+                    coveredMs: 0,
+                    busy: true,
+                    fmt: [...INDEX_SYNC_FORMATS],
+                },
+            );
+            return;
+        }
+        if (
+            activeProbeCancel &&
+            shouldYieldSimultaneous(ownDeviceId!, peer.deviceId)
+        ) {
+            activeProbeCancel(true);
+        }
         status.requestsReceived++;
         if (!canAnswer()) return log(`rate limited ${peer.deviceId}`);
-        log(`${peer.deviceId} asks about ${request.rooms.length} rooms`);
-        const target = [{ userId: ownUserId!, deviceId: peer.deviceId }];
-        let chunks = 0;
-        /** Send what we hold in `give` (covered by us), newest window
-         *  first. False once the answer is full. */
-        const sendRanges = async (
-            roomId: string,
-            give: Range[],
-            entries: CompactEntry[],
-        ): Promise<boolean> => {
-            // A window at a time: each is all or nothing.
-            const windows = give
-                .flatMap((r) =>
-                    windowRanges(
-                        entriesInRange(entries, [r]),
-                        r,
-                        WINDOW_ENTRIES,
-                    ),
-                )
-                .sort((a, b) => b[1] - a[1]);
-            for (const range of windows) {
-                if (stopped) return false;
-                const blocks = packEntries(
-                    roomId,
-                    request.id,
-                    range,
-                    entriesInRange(entries, [range]),
-                );
-                if (chunks + blocks.length > MAX_CHUNKS_PER_ANSWER)
-                    return false;
-                for (const block of blocks) {
-                    await send(INDEX_SYNC_BLOCK, target, { ...block });
-                    chunks++;
-                    status.chunksSent++;
-                    await new Promise((r) => setTimeout(r, CHUNK_PAUSE_MS));
+        answering = true;
+        try {
+            log(`${peer.deviceId} asks about ${request.rooms.length} rooms`);
+            const target = [{ userId: ownUserId!, deviceId: peer.deviceId }];
+            let chunks = 0;
+            /** Send what we hold in `give` (covered by us), newest window
+             *  first. False once the answer is full. */
+            const sendRanges = async (
+                roomId: string,
+                give: Range[],
+                entries: CompactEntry[],
+            ): Promise<boolean> => {
+                // A window at a time: each is all or nothing.
+                const windows = give
+                    .flatMap((r) =>
+                        windowRanges(
+                            entriesInRange(entries, [r]),
+                            r,
+                            WINDOW_ENTRIES,
+                        ),
+                    )
+                    .sort((a, b) => b[1] - a[1]);
+                for (const range of windows) {
+                    if (stopped) return false;
+                    const blocks = packEntries(
+                        roomId,
+                        request.id,
+                        range,
+                        entriesInRange(entries, [range]),
+                        40_000,
+                        wireFmt,
+                    );
+                    if (chunks + blocks.length > MAX_CHUNKS_PER_ANSWER)
+                        return false;
+                    for (const block of blocks) {
+                        await send(INDEX_SYNC_BLOCK, target, { ...block });
+                        chunks++;
+                        status.chunksSent++;
+                        await new Promise((r) => setTimeout(r, CHUNK_PAUSE_MS));
+                    }
                 }
-            }
-            return true;
-        };
-        const encrypted = (roomId: string): boolean => {
-            const room = client.getRoom(roomId);
-            return !!room && isRoomEncrypted(room);
-        };
-        let auditDays = 0;
-        const done = async (): Promise<void> => {
-            for (const { roomId, missing } of request.rooms) {
-                if (!encrypted(roomId)) continue;
-                const give = intersectRanges(
-                    await getCoverage(roomId),
-                    missing,
-                );
-                if (give.length === 0) continue;
-                const entries = await readEntriesInRanges(roomId, give);
-                if (!(await sendRanges(roomId, give, entries))) return;
-            }
-            for (const { roomId, days } of request.audit ?? []) {
-                if (!encrypted(roomId)) continue;
-                const coverage = await getCoverage(roomId);
-                if (coverage.length === 0) continue;
-                const entries = await readEntriesInRanges(roomId, coverage);
-                const lacking = daysTheyLack(dayCounts(entries), days);
-                if (lacking.length === 0) continue;
-                auditDays += lacking.length;
-                // Only the parts of each day we have covered ourselves.
-                const give = intersectRanges(
-                    coverage,
-                    lacking.map((d): Range => [
-                        d * DAY_MS,
-                        (d + 1) * DAY_MS - 1,
-                    ]),
-                );
-                if (!(await sendRanges(roomId, give, entries))) return;
-            }
-        };
-        await done();
-        log(
-            `answered ${peer.deviceId} with ${chunks} chunks (${auditDays} days it holds fewer of)`,
-        );
+                return true;
+            };
+            const encrypted = (roomId: string): boolean => {
+                const room = client.getRoom(roomId);
+                return !!room && isRoomEncrypted(room);
+            };
+            let auditDays = 0;
+            let redactionChunks = 0;
+            const done = async (): Promise<void> => {
+                for (const theirs of request.redacted ?? []) {
+                    if (!encrypted(theirs.roomId)) continue;
+                    const items = await getRedactedTombstones(theirs.roomId);
+                    if (items.length === 0) continue;
+                    const mine = redactionDigest(items);
+                    if (
+                        mine.count === theirs.count &&
+                        mine.hash === theirs.hash
+                    ) {
+                        continue;
+                    }
+                    const packets = packRedactions(
+                        theirs.roomId,
+                        request.id,
+                        items,
+                    );
+                    if (chunks + packets.length > MAX_CHUNKS_PER_ANSWER) {
+                        return;
+                    }
+                    for (const pkt of packets) {
+                        if (stopped) return;
+                        await send(INDEX_SYNC_REDACTIONS, target, { ...pkt });
+                        chunks++;
+                        redactionChunks++;
+                        status.chunksSent++;
+                        await new Promise((r) => setTimeout(r, CHUNK_PAUSE_MS));
+                    }
+                }
+                for (const { roomId, missing } of request.rooms) {
+                    if (!encrypted(roomId)) continue;
+                    const give = intersectRanges(
+                        await getCoverage(roomId),
+                        missing,
+                    );
+                    if (give.length === 0) continue;
+                    const entries = await readEntriesInRanges(roomId, give);
+                    if (!(await sendRanges(roomId, give, entries))) return;
+                }
+                for (const { roomId, days } of request.audit ?? []) {
+                    if (!encrypted(roomId)) continue;
+                    const coverage = await getCoverage(roomId);
+                    if (coverage.length === 0) continue;
+                    const entries = await readEntriesInRanges(roomId, coverage);
+                    const lacking = daysTheyLack(dayCounts(entries), days);
+                    if (lacking.length === 0) continue;
+                    auditDays += lacking.length;
+                    // Only the parts of each day we have covered ourselves.
+                    const give = intersectRanges(
+                        coverage,
+                        lacking.map((d): Range => [
+                            d * DAY_MS,
+                            (d + 1) * DAY_MS - 1,
+                        ]),
+                    );
+                    if (!(await sendRanges(roomId, give, entries))) return;
+                }
+            };
+            await done();
+            log(
+                `answered ${peer.deviceId} with ${chunks} chunks (${auditDays} audit days, ${redactionChunks} redaction chunks)`,
+            );
+        } finally {
+            answering = false;
+        }
+    }
+
+    async function receiveRedactions(payload: ReceivedToDevice): Promise<void> {
+        const msg = parseSyncRedactions(payload.message.content);
+        if (!msg) return;
+        if (!requests.has(msg.id)) {
+            return log(`dropped redactions nobody asked for (${msg.roomId})`);
+        }
+        if (!(await check(payload))) return;
+        status.chunksReceived++;
+        const applied = await importPeerRedactions(msg.roomId, msg.items);
+        if (applied > 0) {
+            status.redactionsImported += applied;
+            log(`applied ${applied} peer redactions for ${msg.roomId}`);
+        }
     }
 
     async function receive(payload: ReceivedToDevice): Promise<void> {
@@ -488,12 +755,20 @@ export function attachIndexSync(client: MatrixClient): () => void {
 
     const onToDevice = (payload: ReceivedToDevice): void => {
         const type = payload.message.type;
+        if (type === INDEX_SYNC_INFO) {
+            handleInfo(payload);
+            return;
+        }
         const run =
-            type === INDEX_SYNC_REQUEST
-                ? answer
-                : type === INDEX_SYNC_BLOCK
-                  ? receive
-                  : null;
+            type === INDEX_SYNC_PROBE
+                ? handleProbe
+                : type === INDEX_SYNC_REQUEST
+                  ? answer
+                  : type === INDEX_SYNC_BLOCK
+                    ? receive
+                    : type === INDEX_SYNC_REDACTIONS
+                      ? receiveRedactions
+                      : null;
         run?.(payload).catch(warn);
     };
 
@@ -503,7 +778,7 @@ export function attachIndexSync(client: MatrixClient): () => void {
         if (document.hidden) return;
         const last = status.lastAskAt ?? 0;
         if (Date.now() - last < REASK_ON_VISIBLE_MS) return;
-        later(() => void ask().catch(warn), FIRST_ASK_DELAY_MS);
+        later(() => void ask(false).catch(warn), FIRST_ASK_DELAY_MS);
     };
     document.addEventListener("visibilitychange", onVisible);
 
@@ -512,14 +787,16 @@ export function attachIndexSync(client: MatrixClient): () => void {
         onToDevice as never,
     );
     status = { ...freshStatus(), attached: true };
-    askNow = ask;
+    askNow = () => ask(true);
     // The crawler starts at once; let the first question go out before it
     // spends a server request on something a peer may hold.
     holdBackfill(Date.now() + FIRST_ASK_DELAY_MS + 5_000);
-    later(() => void ask().catch(warn), FIRST_ASK_DELAY_MS);
+    later(() => void ask(false).catch(warn), FIRST_ASK_DELAY_MS);
     return () => {
         stopped = true;
         askNow = null;
+        activeProbeCancel?.();
+        probes.clear();
         document.removeEventListener("visibilitychange", onVisible);
         status.attached = false;
         client.off(

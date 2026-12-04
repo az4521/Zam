@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
     activeSearchToken,
+    dateSuggestions,
     filterMemberSuggestions,
+    filterRoomSuggestions,
     hasValueSuggestions,
     operatorSuggestions,
     applySuggestion,
@@ -36,8 +38,52 @@ describe("activeSearchToken", () => {
     it("returns null for a non-operator word", () => {
         expect(activeSearchToken("hello", 5)).toBeNull();
     });
+    it("classifies before:, after:, and in: tokens and prefixes", () => {
+        expect(activeSearchToken("before:2026", 11)).toMatchObject({
+            kind: "before",
+            query: "2026",
+        });
+        expect(activeSearchToken("after:2025-", 11)).toMatchObject({
+            kind: "after",
+            query: "2025-",
+        });
+        expect(activeSearchToken("in:gen", 6)).toMatchObject({
+            kind: "in",
+            query: "gen",
+        });
+        expect(activeSearchToken("bef", 3)).toMatchObject({
+            kind: "operator",
+            query: "bef",
+        });
+    });
     it("returns null for a URL token", () => {
         expect(activeSearchToken("https://x.io", 12)).toBeNull();
+    });
+});
+
+describe("dateSuggestions / filterRoomSuggestions", () => {
+    it("returns formatted YYYY-MM-DD presets filtered by query", () => {
+        const ref = new Date(2026, 4, 15); // 2026-05-15
+        expect(dateSuggestions("", ref)[0]).toEqual({
+            preset: "today",
+            label: "today",
+            value: "2026-05-15",
+        });
+        expect(dateSuggestions("yest", ref)).toEqual([
+            { preset: "yesterday", label: "yesterday", value: "2026-05-14" },
+        ]);
+    });
+    it("filters rooms by id, name, or alias", () => {
+        const rooms = [
+            { roomId: "!1:x", name: "General", alias: "#gen:x" },
+            { roomId: "!2:x", name: "Random", alias: null },
+        ];
+        expect(
+            filterRoomSuggestions(rooms, "gen").map((r) => r.roomId),
+        ).toEqual(["!1:x"]);
+        expect(filterRoomSuggestions(rooms, "!2").map((r) => r.roomId)).toEqual(
+            ["!2:x"],
+        );
     });
 });
 
@@ -75,7 +121,13 @@ describe("operatorSuggestions", () => {
     it("prefix-filters operators", () => {
         expect(operatorSuggestions("f")).toEqual(["from:"]);
         expect(operatorSuggestions("h")).toEqual(["has:"]);
-        expect(operatorSuggestions("")).toEqual(["from:", "has:"]);
+        expect(operatorSuggestions("")).toEqual([
+            "from:",
+            "has:",
+            "before:",
+            "after:",
+            "in:",
+        ]);
     });
 });
 

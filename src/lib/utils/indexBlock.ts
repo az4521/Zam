@@ -34,6 +34,8 @@ export interface CompactEntry {
      *  exactly (hash AND timestamp); absent when it could not be found. */
     ot?: number;
     g?: string[];
+    /** 1 when the message contains a link (plain URL or HTML <a href>). */
+    l?: 1;
 }
 
 /**
@@ -74,7 +76,23 @@ export interface BlockKeys {
     targetTs: Float64Array;
 }
 
-const FORMAT_VERSION = 2;
+/** Metadata summary decoded from `meta` alone (body never touched). */
+export interface BlockMetaSummary {
+    version: 2 | 3;
+    count: number;
+    minTs: number;
+    maxTs: number;
+    senders: string[];
+    msgtypes: string[];
+    hasVoice: boolean;
+    hasLink: boolean;
+    hasEdits: boolean;
+    targets: Uint32Array;
+    targetTs: Float64Array;
+}
+
+const FORMAT_V2 = 2;
+const FORMAT_V3 = 3;
 const CODEC_STORED = 0;
 const CODEC_PPMD = 1;
 const MAX_COUNT = 200000;
@@ -88,7 +106,10 @@ const FLAG_O = 2;
 const FLAG_G = 4;
 /** The entry has `ot`; its column follows the `o` column. */
 const FLAG_T = 8;
-const FLAG_MASK = FLAG_V | FLAG_O | FLAG_G | FLAG_T;
+/** Format 3: the entry contains a link (`entry.l === 1`). */
+const FLAG_L = 16;
+const FLAG_MASK_V2 = FLAG_V | FLAG_O | FLAG_G | FLAG_T;
+const FLAG_MASK_V3 = FLAG_MASK_V2 | FLAG_L;
 
 /* PPMd parameters. Tune here: meta is small and benefits from a short order,
  * bodies are text and get a longer context and a bigger model. */
@@ -369,6 +390,7 @@ function writeIndexColumn(
 export function encodeIndexBlock(
     entries: readonly CompactEntry[],
     codec: BlockCodec = ppmdBlockCodec,
+    version: 2 | 3 = FORMAT_V3,
 ): EncodedIndexBlock {
     const count = entries.length;
     if (count > MAX_COUNT) throw new Error("index block: too many entries");
@@ -412,7 +434,8 @@ export function encodeIndexBlock(
             (e.v !== undefined ? FLAG_V : 0) |
                 (e.o !== undefined ? FLAG_O : 0) |
                 (e.g !== undefined ? FLAG_G : 0) |
-                (e.ot !== undefined ? FLAG_T : 0),
+                (e.ot !== undefined ? FLAG_T : 0) |
+                (version >= FORMAT_V3 && e.l !== undefined ? FLAG_L : 0),
         );
     }
     for (const e of sorted) {
@@ -444,7 +467,7 @@ export function encodeIndexBlock(
     const mc = codec.encode(rawMeta, "meta");
     const bc = codec.encode(rawBody, "body");
     const hw = new ByteWriter();
-    hw.u8(FORMAT_VERSION);
+    hw.u8(version);
     hw.varint(count);
     hw.u8(mc.codec);
     hw.u8(mc.p1);
@@ -459,6 +482,7 @@ export function encodeIndexBlock(
 }
 
 interface ParsedMeta {
+    version: 2 | 3;
     count: number;
     bodyRaw: number;
     bodyCodec: number;
@@ -518,6 +542,7 @@ function readTimestamps(r: ByteReader, count: number): Float64Array {
 }
 
 function readHeaderAndMeta(meta: Uint8Array): {
+    version: 2 | 3;
     count: number;
     metaCodec: number;
     metaP1: number;
@@ -530,7 +555,10 @@ function readHeaderAndMeta(meta: Uint8Array): {
     payload: Uint8Array;
 } {
     const r = new ByteReader(meta);
-    if (r.u8() !== FORMAT_VERSION) throw corrupt("unknown format version");
+    const version = r.u8();
+    if (version !== FORMAT_V2 && version !== FORMAT_V3) {
+        throw corrupt("unknown format version");
+    }
     const count = r.varint();
     if (count > MAX_COUNT) throw corrupt("count too large");
     const metaCodec = r.u8();
@@ -544,6 +572,7 @@ function readHeaderAndMeta(meta: Uint8Array): {
     const bodyRaw = r.varint();
     if (bodyRaw > MAX_RAW_SIZE) throw corrupt("body size too large");
     return {
+        version,
         count,
         metaCodec,
         metaP1,
@@ -576,8 +605,9 @@ function parseMeta(meta: Uint8Array, codec: BlockCodec): ParsedMeta {
     const h = new Uint32Array(count);
     for (let i = 0; i < count; i++) h[i] = r.u32();
     const flags = r.bytes(count);
+    const flagMask = hdr.version === FORMAT_V2 ? FLAG_MASK_V2 : FLAG_MASK_V3;
     for (let i = 0; i < count; i++) {
-        if ((flags[i] & ~FLAG_MASK) !== 0) throw corrupt("reserved flag bits");
+        if ((flags[i] & ~flagMask) !== 0) throw corrupt("reserved flag bits");
     }
     const o = new Uint32Array(count);
     for (let i = 0; i < count; i++) {
@@ -609,6 +639,7 @@ function parseMeta(meta: Uint8Array, codec: BlockCodec): ParsedMeta {
     }
     if (r.remaining !== 0) throw corrupt("trailing meta bytes");
     return {
+        version: hdr.version,
         count,
         bodyRaw: hdr.bodyRaw,
         bodyCodec: hdr.bodyCodec,
@@ -644,6 +675,41 @@ export function decodeBlockKeys(
         minTs: p.count > 0 ? p.t[0] : 0,
         maxTs: p.count > 0 ? p.t[p.count - 1] : 0,
         bodyRaw: p.bodyRaw,
+        targets: Uint32Array.from(targetIdx.map((i) => p.o[i])),
+        targetTs: Float64Array.from(targetIdx.map((i) => p.ot[i] as number)),
+    };
+}
+
+/**
+ * Decodes only the meta part of a block into a query-pruning summary; the
+ * body is never touched.
+ */
+export function decodeBlockMetaSummary(
+    block: EncodedIndexBlock,
+    codec: BlockCodec = ppmdBlockCodec,
+): BlockMetaSummary {
+    const p = parseMeta(block.meta, codec);
+    let hasVoice = false;
+    let hasLink = false;
+    let hasEdits = false;
+    const targetIdx: number[] = [];
+    for (let i = 0; i < p.count; i++) {
+        const f = p.flags[i];
+        if (f & FLAG_V) hasVoice = true;
+        if (f & FLAG_L) hasLink = true;
+        if (f & FLAG_O) hasEdits = true;
+        if (p.ot[i] !== undefined) targetIdx.push(i);
+    }
+    return {
+        version: p.version,
+        count: p.count,
+        minTs: p.count > 0 ? p.t[0] : 0,
+        maxTs: p.count > 0 ? p.t[p.count - 1] : 0,
+        senders: p.senders,
+        msgtypes: p.msgtypes,
+        hasVoice,
+        hasLink,
+        hasEdits,
         targets: Uint32Array.from(targetIdx.map((i) => p.o[i])),
         targetTs: Float64Array.from(targetIdx.map((i) => p.ot[i] as number)),
     };
@@ -690,6 +756,7 @@ export function decodeIndexBlock(
             b: bodies[i],
         };
         if (p.flags[i] & FLAG_V) e.v = 1;
+        if (p.flags[i] & FLAG_L) e.l = 1;
         if (p.flags[i] & FLAG_O) e.o = p.o[i];
         if (p.ot[i] !== undefined) e.ot = p.ot[i];
         const g = p.g[i];

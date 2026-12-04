@@ -758,6 +758,7 @@ export const en = {
     "debugSettings.indexSyncRequestsReceived": "Requests received",
     "debugSettings.indexSyncChunks": "Chunks",
     "debugSettings.indexSyncMerged": "Entries merged",
+    "debugSettings.indexSyncRedactions": "Redactions synced",
     "debugSettings.displayEveryMatrixTimelineEventIn":
         "Display every Matrix timeline event in the chat log.",
     "debugSettings.ignoreCodecSupport": "Ignore reported codec support",
@@ -1688,10 +1689,20 @@ export const en = {
 
     // src/lib/components/layout/MessageSearchPanel.svelte
     "messageSearchPanel.searchMessages": "Search Messages",
+    "messageSearchPanel.thisRoom": "This room",
+    "messageSearchPanel.allRooms": "All rooms",
     "messageSearchPanel.searchTryFromOrHasImage":
-        "Search - try from: or has:image",
+        "Search (from:, has:, before:, after:, in:)",
     "messageSearchPanel.searchForMessagesInThisRoom":
         "Search for messages in this room.",
+    "messageSearchPanel.searchForMessagesAllRooms":
+        "Search for messages across all rooms.",
+    "messageSearchPanel.dateToday": "Today",
+    "messageSearchPanel.dateYesterday": "Yesterday",
+    "messageSearchPanel.dateWeekAgo": "7 days ago",
+    "messageSearchPanel.dateMonthAgo": "30 days ago",
+    "messageSearchPanel.dateThisMonth": "This month",
+    "messageSearchPanel.dateThisYear": "This year",
     "messageSearchPanel.noMatchesInTheResultsLoaded":
         "No matches in the results loaded so far.",
     "messageSearchPanel.noResultsFor": 'No results for "{searched}".',

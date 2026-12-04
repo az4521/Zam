@@ -350,17 +350,23 @@ replaces our SFU publish but not listening: we still receive from everyone else'
 plugin transports ask first (`meshConsent.svelte.ts`): the mesh before opening direct connections, a
 plugin transport before the first receive over it in a call.
 
-### Local message index (`matrix/eventIndex.ts`, `utils/eventIndex.ts`, `utils/indexBlock.ts`)
+### Local message index (`matrix/eventIndex.ts`, `utils/eventIndex.ts`, `utils/indexBlock.ts`, `workers/searchIndex.worker.ts`)
 
 Search for encrypted rooms runs on a per-device IndexedDB index of decrypted messages. The
-server can't read them, so `searchLocalIndex` decompresses a room's blocks and scans them.
+server can't read them, so `searchLocalIndex` / `searchLocalIndexRooms` scan blocks off the main
+thread in `searchIndex.worker.ts` (`utils/searchIndexWorker.ts`, falling back in-process where
+Workers are unavailable). Background crawling and automatic peer sync pause on metered connections
+(`utils/networkMetered.ts`).
 
-- **Format 2 blocks** (`fmt: 2` rows, `utils/indexBlock.ts`): columnar metadata (senders,
-  msgtypes, timestamps, hashes, flags) plus message bodies, both PPMd-compressed by the
-  WASM codec in `native/ppmd-wasm` (built by `scripts/build-ppmd-wasm.mjs`). The meta part
-  decodes alone, so keys and timestamps are read without touching bodies. Entries carry
-  `h`, a 32-bit FNV-1a hash of the event id, never the full id. Tombstones (REDACTED) keep
-  full ids. Legacy rows (deflated JSON, no `fmt`) are read until migrated.
+- **Format 2 / Format 3 blocks** (`fmt: 2 | 3` rows, `utils/indexBlock.ts`): columnar metadata
+  (senders, msgtypes, timestamps, hashes, flags, plus `FLAG_L` in Format 3 for plain/HTML links)
+  and message bodies, both PPMd-compressed by the WASM codec in `native/ppmd-wasm`. Format 3 blocks
+  also carry a per-block normalized trigram Bloom filter (`utils/trigramBloom.ts`) and `editMinTs`
+  on the IndexedDB row. `scanBlocksForSearch` (`utils/indexSearchScan.ts`) prunes blocks outside
+  `before:`/`after:`, skips non-matching Bloom filters, and checks `meta` alone for `from:`/`has:`
+  before touching `body`, with a second pass checking edit targets in skipped newer blocks.
+  Entries carry `h`, a 32-bit FNV-1a hash of the event id, never the full id. Tombstones (REDACTED)
+  keep full ids. Legacy rows (deflated JSON, no `fmt`) are read until migrated.
 - **Migration**: once per DB, on the write chain (`migrateLegacyIndex`). Each room with legacy
   rows is rewritten in one transaction: duplicates dropped, tombstoned messages dropped,
   blocks re-cut. A META flag records completion, and an interrupted room is redone.
@@ -379,9 +385,12 @@ server can't read them, so `searchLocalIndex` decompresses a room's blocks and s
 - **Search hits** carry placeholder ids `$zamidx_<hash>_<ts>`. `jumpTo` in
   `MessageSearchPanel` calls `resolveIndexedEventId`: the server's `timestamp_to_event`,
   then `/context` around it, picking the event whose hash and timestamp match.
-- **Peer sync** (`utils/eventIndexSync.ts`): requests carry `fmt: [2]`. Only requests that
-  list 2 are answered, with format 2 chunks (`fmt: 2`). Chunks without `fmt` are legacy and
-  still accepted, converted on import; imports go through the same key dedup.
+- **Peer sync** (`utils/eventIndexSync.ts`): when multiple verified devices are eligible, a
+  `probe` / `info` round elects the single best non-busy peer (falling back to broadcast for older
+  devices). Requests carry `fmt: [2, 3]` plus per-room redaction digests (`redacted`); peers answer
+  in the highest mutually supported format (`fmt: 2` or `fmt: 3`), send missing redaction tombstones
+  (`moe.crafty.zam.index_sync.redactions`) so receivers scrub offline-missed redactions, and stream
+  missing/audited time windows.
 
 ### Threads
 

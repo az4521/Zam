@@ -677,6 +677,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.indexSyncRequestsReceived": "受信したリクエスト",
     "debugSettings.indexSyncChunks": "チャンク",
     "debugSettings.indexSyncMerged": "統合したエントリ",
+    "debugSettings.indexSyncRedactions": "同期した削除",
     "debugSettings.displayEveryMatrixTimelineEventIn":
         "チャットログにすべての Matrix タイムラインイベントを表示します。",
     "debugSettings.ignoreCodecSupport": "報告されたコーデック対応を無視",
@@ -1468,10 +1469,20 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageReportAction.reporting": "報告しています…",
     "messageReportAction.report": "報告",
     "messageSearchPanel.searchMessages": "メッセージを検索",
+    "messageSearchPanel.thisRoom": "このルーム",
+    "messageSearchPanel.allRooms": "すべてのルーム",
     "messageSearchPanel.searchTryFromOrHasImage":
-        "検索 - from: や has:image も試せます",
+        "検索 (from:, has:, before:, after:, in:)",
     "messageSearchPanel.searchForMessagesInThisRoom":
         "このルームのメッセージを検索します。",
+    "messageSearchPanel.searchForMessagesAllRooms":
+        "すべてのルームからメッセージを検索します。",
+    "messageSearchPanel.dateToday": "今日",
+    "messageSearchPanel.dateYesterday": "昨日",
+    "messageSearchPanel.dateWeekAgo": "7日前",
+    "messageSearchPanel.dateMonthAgo": "30日前",
+    "messageSearchPanel.dateThisMonth": "今月",
+    "messageSearchPanel.dateThisYear": "今年",
     "messageSearchPanel.noMatchesInTheResultsLoaded":
         "これまでに読み込んだ結果には一致がありません。",
     "messageSearchPanel.noResultsFor": "「{searched}」の結果はありません。",

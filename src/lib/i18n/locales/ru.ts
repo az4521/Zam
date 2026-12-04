@@ -754,6 +754,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.indexSyncRequestsReceived": "Получено запросов",
     "debugSettings.indexSyncChunks": "Фрагменты",
     "debugSettings.indexSyncMerged": "Объединено записей",
+    "debugSettings.indexSyncRedactions": "Синхронизировано удалений",
     "debugSettings.displayEveryMatrixTimelineEventIn":
         "Показывать в ленте чата каждое событие временной шкалы Matrix.",
     "debugSettings.ignoreCodecSupport":
@@ -1716,10 +1717,20 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/layout/MessageSearchPanel.svelte
     "messageSearchPanel.searchMessages": "Поиск сообщений",
+    "messageSearchPanel.thisRoom": "Эта комната",
+    "messageSearchPanel.allRooms": "Все комнаты",
     "messageSearchPanel.searchTryFromOrHasImage":
-        "Поиск - попробуйте from: или has:image",
+        "Поиск (from:, has:, before:, after:, in:)",
     "messageSearchPanel.searchForMessagesInThisRoom":
         "Поиск сообщений в этой комнате.",
+    "messageSearchPanel.searchForMessagesAllRooms":
+        "Поиск сообщений во всех комнатах.",
+    "messageSearchPanel.dateToday": "Сегодня",
+    "messageSearchPanel.dateYesterday": "Вчера",
+    "messageSearchPanel.dateWeekAgo": "7 дней назад",
+    "messageSearchPanel.dateMonthAgo": "30 дней назад",
+    "messageSearchPanel.dateThisMonth": "Этот месяц",
+    "messageSearchPanel.dateThisYear": "Этот год",
     "messageSearchPanel.noMatchesInTheResultsLoaded":
         "Совпадений среди загруженных пока результатов нет.",
     "messageSearchPanel.noResultsFor":

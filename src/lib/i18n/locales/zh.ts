@@ -734,6 +734,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.indexSyncRequestsReceived": "收到的请求",
     "debugSettings.indexSyncChunks": "数据块",
     "debugSettings.indexSyncMerged": "已合并条目",
+    "debugSettings.indexSyncRedactions": "已同步撤回",
     "debugSettings.displayEveryMatrixTimelineEventIn":
         "在聊天记录中显示每一个 Matrix 时间线事件。",
     "debugSettings.ignoreCodecSupport": "忽略报告的编解码器支持情况",
@@ -1614,9 +1615,18 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/layout/MessageSearchPanel.svelte
     "messageSearchPanel.searchMessages": "搜索消息",
+    "messageSearchPanel.thisRoom": "当前房间",
+    "messageSearchPanel.allRooms": "全部房间",
     "messageSearchPanel.searchTryFromOrHasImage":
-        "搜索 - 试试 from: 或 has:image",
+        "搜索 (from:, has:, before:, after:, in:)",
     "messageSearchPanel.searchForMessagesInThisRoom": "在此房间中搜索消息。",
+    "messageSearchPanel.searchForMessagesAllRooms": "在所有房间中搜索消息。",
+    "messageSearchPanel.dateToday": "今天",
+    "messageSearchPanel.dateYesterday": "昨天",
+    "messageSearchPanel.dateWeekAgo": "7 天前",
+    "messageSearchPanel.dateMonthAgo": "30 天前",
+    "messageSearchPanel.dateThisMonth": "本月",
+    "messageSearchPanel.dateThisYear": "今年",
     "messageSearchPanel.noMatchesInTheResultsLoaded":
         "到目前为止加载的结果中没有匹配项。",
     "messageSearchPanel.noResultsFor": "没有“{searched}”的结果。",

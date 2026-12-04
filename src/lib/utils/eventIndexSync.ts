@@ -28,9 +28,18 @@ export type Range = [from: number, to: number];
 
 export const INDEX_SYNC_REQUEST = "moe.crafty.zam.index_sync.request";
 export const INDEX_SYNC_BLOCK = "moe.crafty.zam.index_sync.block";
+export const INDEX_SYNC_PROBE = "moe.crafty.zam.index_sync.probe";
+export const INDEX_SYNC_INFO = "moe.crafty.zam.index_sync.info";
+export const INDEX_SYNC_REDACTIONS = "moe.crafty.zam.index_sync.redactions";
 
-/** The block format this build writes and answers with. */
+/** The block format this build writes by default for legacy-compatible answers. */
 export const INDEX_SYNC_FORMAT = 2;
+/** Format 3 adds FLAG_L (HTML/plain link bit) on index entries. */
+export const INDEX_SYNC_FORMAT_V3 = 3;
+export const INDEX_SYNC_FORMATS: readonly number[] = [
+    INDEX_SYNC_FORMAT,
+    INDEX_SYNC_FORMAT_V3,
+];
 
 /** Asks a device for the entries it has in the given ranges, per room.
  *
@@ -42,11 +51,49 @@ export const INDEX_SYNC_FORMAT = 2;
  *
  * `fmt` lists the block formats the asker reads. Optional: a request without
  * it comes from a device that only reads legacy blocks, and is not answered. */
+export interface RedactionDigest {
+    roomId: string;
+    count: number;
+    hash: number;
+}
+
 export interface IndexSyncRequest {
     id: string;
     rooms: { roomId: string; missing: Range[] }[];
     audit?: { roomId: string; days: DayCount[] }[];
     fmt?: number[];
+    redacted?: RedactionDigest[];
+}
+
+export interface IndexSyncProbe {
+    id: string;
+    fmt: number[];
+}
+
+export interface IndexSyncInfo {
+    id: string;
+    entries: number;
+    rooms: number;
+    coveredMs: number;
+    busy: boolean;
+    fmt: number[];
+}
+
+export interface IndexSyncRedactions {
+    id: string;
+    roomId: string;
+    seq: number;
+    total: number;
+    items: [string, number][];
+}
+
+export interface PeerCandidate {
+    deviceId: string;
+    entries: number;
+    rooms: number;
+    coveredMs: number;
+    busy: boolean;
+    fmt: number[];
 }
 
 /** [UTC day number (ms / DAY_MS, floored), entries held that day]. */
@@ -54,9 +101,9 @@ export type DayCount = [day: number, count: number];
 
 export const DAY_MS = 24 * 60 * 60_000;
 
-/** One chunk of an answer. `data` is base64 of a format 2 chunk (varint
- *  metaLen, meta, body; see indexBlock.ts) when `fmt` is 2, otherwise base64
- *  of a legacy deflate-raw JSON array of entries. */
+/** One chunk of an answer. `data` is base64 of a format 2/3 chunk (varint
+ *  metaLen, meta, body; see indexBlock.ts) when `fmt` is 2 or 3, otherwise
+ *  base64 of a legacy deflate-raw JSON array of entries. */
 export interface IndexSyncBlock {
     id: string;
     roomId: string;
@@ -64,7 +111,7 @@ export interface IndexSyncBlock {
     seq: number;
     total: number;
     data: string;
-    fmt?: 2;
+    fmt?: 2 | 3;
 }
 
 /** Limits the parse functions enforce on untrusted input. */
@@ -73,6 +120,8 @@ const MAX_DATA = 100_000;
 const MAX_ROOMS = 200;
 const MAX_RANGES = 50;
 const MAX_FMT = 8;
+const MAX_REDACTION_ITEMS = 500;
+const MAX_EVENT_ID_LEN = 512;
 /** Day counts one request may carry, across all its rooms. */
 export const MAX_AUDIT_DAYS = 2500;
 
@@ -196,9 +245,12 @@ function unpackV2(bytes: Uint8Array): CompactEntry[] {
     });
 }
 
-/** Base64 of the format 2 chunk for these entries. */
-function encodeChunk(entries: CompactEntry[]): string {
-    const block = encodeIndexBlock(entries);
+/** Base64 of the format 2 or 3 chunk for these entries. */
+function encodeChunk(
+    entries: CompactEntry[],
+    format: 2 | 3 = INDEX_SYNC_FORMAT,
+): string {
+    const block = encodeIndexBlock(entries, undefined, format);
     return toBase64(packV2(block.meta, block.body));
 }
 
@@ -210,6 +262,7 @@ function fitSingle(
     entry: CompactEntry,
     text: string,
     maxBytes: number,
+    format: 2 | 3 = INDEX_SYNC_FORMAT,
 ): string {
     let body = entry.b;
     let fitted = text;
@@ -221,7 +274,7 @@ function fitSingle(
         body = body.slice(0, Math.max(0, keep));
         // Don't leave a lone high surrogate at the cut.
         if (/[\uD800-\uDBFF]$/.test(body)) body = body.slice(0, -1);
-        fitted = encodeChunk([{ ...entry, b: body }]);
+        fitted = encodeChunk([{ ...entry, b: body }], format);
     }
     if (fitted.length > maxBytes) {
         throw new RangeError(
@@ -232,25 +285,31 @@ function fitSingle(
 }
 
 /** Encoded chunks of `entries` (already sorted), each at most maxBytes long. */
-function splitToFit(entries: CompactEntry[], maxBytes: number): string[] {
-    const text = encodeChunk(entries);
+function splitToFit(
+    entries: CompactEntry[],
+    maxBytes: number,
+    format: 2 | 3 = INDEX_SYNC_FORMAT,
+): string[] {
+    const text = encodeChunk(entries, format);
     if (text.length <= maxBytes) return [text];
     if (entries.length === 0) {
         throw new RangeError(`maxBytes ${maxBytes} is too small for a block`);
     }
-    if (entries.length === 1) return [fitSingle(entries[0], text, maxBytes)];
+    if (entries.length === 1) {
+        return [fitSingle(entries[0], text, maxBytes, format)];
+    }
     const mid = Math.floor(entries.length / 2);
     return [
-        ...splitToFit(entries.slice(0, mid), maxBytes),
-        ...splitToFit(entries.slice(mid), maxBytes),
+        ...splitToFit(entries.slice(0, mid), maxBytes, format),
+        ...splitToFit(entries.slice(mid), maxBytes, format),
     ];
 }
 
 /**
- * Pack entries for one room and range into format 2 blocks whose `data` is at
- * most maxBytes (base64 length). Entries are sorted by timestamp and split in
- * halves until each block fits. An entry too big on its own has its body
- * shortened. Always returns at least one block, so an empty answer still
+ * Pack entries for one room and range into format 2 or 3 blocks whose `data`
+ * is at most maxBytes (base64 length). Entries are sorted by timestamp and
+ * split in halves until each block fits. An entry too big on its own has its
+ * body shortened. Always returns at least one block, so an empty answer still
  * tells the requester that the range is covered.
  */
 export function packEntries(
@@ -259,9 +318,10 @@ export function packEntries(
     range: Range,
     entries: CompactEntry[],
     maxBytes = 40_000,
+    format: 2 | 3 = INDEX_SYNC_FORMAT,
 ): IndexSyncBlock[] {
     const sorted = [...entries].sort((a, b) => a.t - b.t);
-    const chunks = splitToFit(sorted, maxBytes);
+    const chunks = splitToFit(sorted, maxBytes, format);
     return chunks.map((data, seq): IndexSyncBlock => ({
         id: requestId,
         roomId,
@@ -269,7 +329,7 @@ export function packEntries(
         seq,
         total: chunks.length,
         data,
-        fmt: 2,
+        fmt: format,
     }));
 }
 
@@ -310,7 +370,7 @@ export async function unpackBlockDetailed(
     b: IndexSyncBlock,
 ): Promise<UnpackedEntry[]> {
     const bytes = fromBase64(b.data);
-    if (b.fmt === INDEX_SYNC_FORMAT) {
+    if (b.fmt === INDEX_SYNC_FORMAT || b.fmt === INDEX_SYNC_FORMAT_V3) {
         return unpackV2(bytes).map((entry) => ({ entry }));
     }
     const decoded = await decodeLegacyBlock({ z: true, data: bytes });
@@ -378,9 +438,17 @@ export function parseSyncBlock(content: unknown): IndexSyncBlock | null {
     if (!isInt(seq) || seq < 0 || seq >= total) return null;
     if (typeof data !== "string" || data.length === 0) return null;
     if (data.length > MAX_DATA) return null;
-    if (fmt !== undefined && fmt !== INDEX_SYNC_FORMAT) return null;
+    if (
+        fmt !== undefined &&
+        fmt !== INDEX_SYNC_FORMAT &&
+        fmt !== INDEX_SYNC_FORMAT_V3
+    ) {
+        return null;
+    }
     const block: IndexSyncBlock = { id, roomId, range, seq, total, data };
-    if (fmt === INDEX_SYNC_FORMAT) block.fmt = INDEX_SYNC_FORMAT;
+    if (fmt === INDEX_SYNC_FORMAT || fmt === INDEX_SYNC_FORMAT_V3) {
+        block.fmt = fmt;
+    }
     return block;
 }
 
@@ -418,11 +486,188 @@ export function parseSyncRequest(content: unknown): IndexSyncRequest | null {
             return null;
         request.fmt = c.fmt as number[];
     }
-    if (c.audit === undefined) return request;
-    const audit = parseAudit(c.audit);
-    if (!audit) return null;
-    request.audit = audit;
+    if (c.audit !== undefined) {
+        const audit = parseAudit(c.audit);
+        if (!audit) return null;
+        request.audit = audit;
+    }
+    if (c.redacted !== undefined) {
+        const redacted = parseRedactionDigests(c.redacted);
+        if (!redacted) return null;
+        request.redacted = redacted;
+    }
     return request;
+}
+
+function parseRedactionDigests(v: unknown): RedactionDigest[] | null {
+    if (!Array.isArray(v) || v.length > MAX_ROOMS) return null;
+    const out: RedactionDigest[] = [];
+    for (const item of v) {
+        if (!item || typeof item !== "object") return null;
+        const r = item as Record<string, unknown>;
+        if (!nonEmptyString(r.roomId)) return null;
+        if (!isInt(r.count) || r.count < 0) return null;
+        if (!isInt(r.hash) || r.hash < 0 || r.hash > 0xffffffff) return null;
+        out.push({ roomId: r.roomId, count: r.count, hash: r.hash });
+    }
+    return out;
+}
+
+export function parseSyncProbe(content: unknown): IndexSyncProbe | null {
+    if (!content || typeof content !== "object") return null;
+    const c = content as Record<string, unknown>;
+    if (!nonEmptyString(c.id)) return null;
+    if (
+        !Array.isArray(c.fmt) ||
+        c.fmt.length > MAX_FMT ||
+        !c.fmt.every(isInt)
+    ) {
+        return null;
+    }
+    return { id: c.id, fmt: c.fmt as number[] };
+}
+
+export function parseSyncInfo(content: unknown): IndexSyncInfo | null {
+    if (!content || typeof content !== "object") return null;
+    const c = content as Record<string, unknown>;
+    if (!nonEmptyString(c.id)) return null;
+    if (!isInt(c.entries) || c.entries < 0) return null;
+    if (!isInt(c.rooms) || c.rooms < 0) return null;
+    if (
+        typeof c.coveredMs !== "number" ||
+        !Number.isFinite(c.coveredMs) ||
+        c.coveredMs < 0
+    ) {
+        return null;
+    }
+    if (typeof c.busy !== "boolean") return null;
+    if (
+        !Array.isArray(c.fmt) ||
+        c.fmt.length > MAX_FMT ||
+        !c.fmt.every(isInt)
+    ) {
+        return null;
+    }
+    return {
+        id: c.id,
+        entries: c.entries,
+        rooms: c.rooms,
+        coveredMs: c.coveredMs,
+        busy: c.busy,
+        fmt: c.fmt as number[],
+    };
+}
+
+export function parseSyncRedactions(
+    content: unknown,
+): IndexSyncRedactions | null {
+    if (!content || typeof content !== "object") return null;
+    const c = content as Record<string, unknown>;
+    if (!nonEmptyString(c.id) || !nonEmptyString(c.roomId)) return null;
+    if (!isInt(c.total) || c.total < 1 || c.total > MAX_TOTAL) return null;
+    if (!isInt(c.seq) || c.seq < 0 || c.seq >= c.total) return null;
+    if (!Array.isArray(c.items) || c.items.length > MAX_REDACTION_ITEMS) {
+        return null;
+    }
+    const items: [string, number][] = [];
+    for (const pair of c.items) {
+        if (!Array.isArray(pair) || pair.length !== 2) return null;
+        const [eventId, ts] = pair;
+        if (!nonEmptyString(eventId) || eventId.length > MAX_EVENT_ID_LEN) {
+            return null;
+        }
+        if (typeof ts !== "number" || !Number.isSafeInteger(ts) || ts < 0) {
+            return null;
+        }
+        items.push([eventId, ts]);
+    }
+    return { id: c.id, roomId: c.roomId, seq: c.seq, total: c.total, items };
+}
+
+/** Order-independent 32-bit FNV-1a digest over `[eventId, ts]` tombstones. */
+export function redactionDigest(items: readonly [string, number][]): {
+    count: number;
+    hash: number;
+} {
+    if (items.length === 0) return { count: 0, hash: 0 };
+    const sorted = items
+        .slice()
+        .sort(
+            (a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0),
+        );
+    let h = 0x811c9dc5;
+    for (const [id, ts] of sorted) {
+        const line = `${id}\0${ts}\n`;
+        for (let i = 0; i < line.length; i++) {
+            h ^= line.charCodeAt(i);
+            h = Math.imul(h, 0x01000193);
+        }
+    }
+    return { count: sorted.length, hash: h >>> 0 };
+}
+
+export function packRedactions(
+    roomId: string,
+    requestId: string,
+    items: readonly [string, number][],
+    maxItems = 200,
+): IndexSyncRedactions[] {
+    if (items.length === 0) return [];
+    const cap = Math.max(1, Math.min(maxItems, MAX_REDACTION_ITEMS));
+    const chunks: [string, number][][] = [];
+    for (let i = 0; i < items.length; i += cap) {
+        chunks.push(items.slice(i, i + cap));
+    }
+    return chunks.map((chunk, seq) => ({
+        id: requestId,
+        roomId,
+        seq,
+        total: chunks.length,
+        items: chunk,
+    }));
+}
+
+/**
+ * Rank replying peers for election: drop busy/empty/unsupported peers, then
+ * sort by entries descending, rooms descending, coveredMs descending, and
+ * deviceId ascending as deterministic tie-break.
+ */
+export function rankPeerCandidates(
+    candidates: readonly PeerCandidate[],
+): PeerCandidate[] {
+    return candidates
+        .filter(
+            (c) =>
+                !c.busy &&
+                (c.entries > 0 || c.coveredMs > 0) &&
+                c.fmt.some(
+                    (f) =>
+                        f === INDEX_SYNC_FORMAT || f === INDEX_SYNC_FORMAT_V3,
+                ),
+        )
+        .slice()
+        .sort(
+            (a, b) =>
+                b.entries - a.entries ||
+                b.rooms - a.rooms ||
+                b.coveredMs - a.coveredMs ||
+                (a.deviceId < b.deviceId
+                    ? -1
+                    : a.deviceId > b.deviceId
+                      ? 1
+                      : 0),
+        );
+}
+
+/**
+ * When two devices probe/request each other simultaneously, the device with
+ * the smaller device ID drops its active outbound ask and serves.
+ */
+export function shouldYieldSimultaneous(
+    ownDeviceId: string,
+    peerDeviceId: string,
+): boolean {
+    return ownDeviceId < peerDeviceId;
 }
 
 function parseAudit(v: unknown): IndexSyncRequest["audit"] | null {
@@ -527,4 +772,44 @@ export function peerRefusal(input: {
     if (!input.verified) return "session is not verified";
     if (!input.allowed) return "session excluded by our settings";
     return null;
+}
+
+export interface SyncPeerSelection {
+    primary: string[];
+    followUp: string[];
+    retryBusy: boolean;
+}
+
+/**
+ * Choose which peers to ask from the full targeted set and the probe replies
+ * received before the timeout. Silent peers (e.g. older Format 2 devices that
+ * ignore probes) are kept as fallbacks behind ranked replying peers, or asked
+ * immediately when no replying peer can serve.
+ */
+export function selectSyncPeers(
+    targetDeviceIds: readonly string[],
+    replies: readonly PeerCandidate[],
+): SyncPeerSelection {
+    const repliedIds = new Set(replies.map((r) => r.deviceId));
+    const silent = targetDeviceIds.filter((id) => !repliedIds.has(id));
+    const ranked = rankPeerCandidates(replies).map((c) => c.deviceId);
+    if (ranked.length > 0) {
+        return {
+            primary: [ranked[0]],
+            followUp: [...ranked.slice(1), ...silent],
+            retryBusy: false,
+        };
+    }
+    if (silent.length > 0) {
+        return {
+            primary: silent,
+            followUp: [],
+            retryBusy: false,
+        };
+    }
+    return {
+        primary: [],
+        followUp: [],
+        retryBusy: replies.some((r) => r.busy),
+    };
 }
