@@ -242,22 +242,6 @@
         });
     }
 
-    // When the list first becomes available, a room with exactly one widget
-    // opens it straight away: a list of one is a click the user should not have
-    // to make. This happens once per room while the panel is open (the panel
-    // stays mounted across room switches). Later list changes (a
-    // removal, a widget added by someone else, Back to the list) never
-    // auto-open anything.
-    let autoOpenedRoom: string | null = null;
-    $effect(() => {
-        const rid = room.roomId;
-        if (autoOpenedRoom === rid || widgets.length === 0) return;
-        autoOpenedRoom = rid;
-        if (widgets.length !== 1) return;
-        const only = widgets[0]!;
-        untrack(() => setActiveWidget(rid, only.id));
-    });
-
     // Live updates while the panel is open. Leaving the room (or closing the
     // panel) drops the selection, so reopening starts from the list.
     $effect(() => {
@@ -269,14 +253,16 @@
         };
     });
 
-    let confirmingRemove = $state(false);
+    // The widget whose removal is awaiting confirmation, from the open
+    // widget's header or its row in the list.
+    let confirmingRemoveId = $state<string | null>(null);
     let removing = $state(false);
 
     // Clearing the confirm step when the selection changes keeps it from
     // carrying over to a different widget.
     $effect(() => {
         void activeWidget?.id;
-        untrack(() => (confirmingRemove = false));
+        untrack(() => (confirmingRemoveId = null));
     });
 
     // A bundle is a file in the room, not a web page: there is no address to
@@ -301,17 +287,17 @@
         showCallView(room.roomId);
     }
 
-    async function removeActive(w: RoomWidget) {
+    async function removeWidget(w: RoomWidget) {
         if (removing) return;
         removing = true;
         try {
             await removeRoomWidget(room.roomId, w);
-            setActiveWidget(null, null);
+            if (activeWidget?.id === w.id) setActiveWidget(null, null);
         } catch (err) {
             showErrorToast(matrixErrorMessage(err, t("widgets.removeFailed")));
         } finally {
             removing = false;
-            confirmingRemove = false;
+            confirmingRemoveId = null;
         }
     }
 
@@ -351,17 +337,15 @@
         class="h-12 flex items-center gap-2 px-4 py-3 border-b border-zam-divider flex-shrink-0"
     >
         {#if activeWidget}
-            {#if widgets.length > 1}
-                <button
-                    type="button"
-                    onclick={() => setActiveWidget(null, null)}
-                    class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
-                    title={t("widgets.back")}
-                    aria-label={t("widgets.back")}
-                >
-                    <ArrowLeft size={16} />
-                </button>
-            {/if}
+            <button
+                type="button"
+                onclick={() => setActiveWidget(null, null)}
+                class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                title={t("widgets.back")}
+                aria-label={t("widgets.back")}
+            >
+                <ArrowLeft size={16} />
+            </button>
             <h3
                 class="text-xs font-semibold text-zam-textPrimary truncate flex-1 min-w-0"
             >
@@ -410,8 +394,6 @@
                 <ShieldCheck size={16} />
             </button>
             {#if canManage}
-                <!-- The list header is the only other place with Add. A room
-                     with one widget opens straight to it, so Add also lives here. -->
                 <button
                     type="button"
                     onclick={openAddDialog}
@@ -421,18 +403,18 @@
                 >
                     <Plus size={16} />
                 </button>
-                {#if confirmingRemove}
+                {#if confirmingRemoveId === activeWidget.id}
                     <button
                         type="button"
                         disabled={removing}
-                        onclick={() => removeActive(activeWidget!)}
+                        onclick={() => removeWidget(activeWidget!)}
                         class="rounded px-2 py-1 text-xs font-medium text-zam-danger hover:underline disabled:opacity-50"
                     >
                         {t("widgets.confirmRemoveButton")}
                     </button>
                     <button
                         type="button"
-                        onclick={() => (confirmingRemove = false)}
+                        onclick={() => (confirmingRemoveId = null)}
                         class="rounded px-2 py-1 text-xs font-medium text-zam-textPrimary hover:underline"
                     >
                         {t("common.cancel")}
@@ -440,7 +422,7 @@
                 {:else}
                     <button
                         type="button"
-                        onclick={() => (confirmingRemove = true)}
+                        onclick={() => (confirmingRemoveId = activeWidget!.id)}
                         class="p-1 rounded text-zam-textMuted hover:text-zam-danger hover:bg-zam-messageHover"
                         title={t("widgets.remove")}
                         aria-label={t("widgets.remove")}
@@ -550,6 +532,35 @@
                             >
                                 <LayoutGrid size={16} />
                             </button>
+                        {/if}
+                        {#if canManage}
+                            {#if confirmingRemoveId === w.id}
+                                <button
+                                    type="button"
+                                    disabled={removing}
+                                    onclick={() => removeWidget(w)}
+                                    class="shrink-0 rounded px-2 py-1 text-xs font-medium text-zam-danger hover:underline disabled:opacity-50 whitespace-nowrap"
+                                >
+                                    {t("widgets.confirmRemoveButton")}
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick={() => (confirmingRemoveId = null)}
+                                    class="shrink-0 rounded px-2 py-1 text-xs font-medium text-zam-textPrimary hover:underline whitespace-nowrap"
+                                >
+                                    {t("common.cancel")}
+                                </button>
+                            {:else}
+                                <button
+                                    type="button"
+                                    onclick={() => (confirmingRemoveId = w.id)}
+                                    class="p-2 rounded-lg text-zam-textMuted hover:text-zam-danger hover:bg-zam-messageHover"
+                                    title={t("widgets.remove")}
+                                    aria-label={t("widgets.remove")}
+                                >
+                                    <Trash2 size={16} />
+                                </button>
+                            {/if}
                         {/if}
                     </li>
                 {/each}
