@@ -12,7 +12,7 @@ the same way an attachment is. The widget's state event points at the file and c
 hash. A client that supports this downloads the file, checks it, and runs it in an isolated frame
 it controls. It talks to the client over the ordinary widget API, so nothing about capabilities or
 the widget API itself changes. Clients that do not support it see an ordinary widget whose `url` is
-a loader page that does the same work through the widget API.
+a fallback page.
 
 The key words MUST, SHOULD and MAY are used as in RFC 2119. Names below are the stable ones; see
 [Unstable prefix](#unstable-prefix).
@@ -30,8 +30,7 @@ The key words MUST, SHOULD and MAY are used as in RFC 2119. Names below are the 
    hash, decrypts it, and runs it in a frame with an [opaque origin](#running-a-bundle).
 4. The bundle uses the normal widget API. The client asks the user to approve its capabilities as
    it would for any widget, keyed by the bundle's hash.
-5. A client that does not support bundles loads `url`, which SHOULD be a
-   [fallback loader](#fallback-url).
+5. A client that does not support bundles loads `url`, a [fallback page](#fallback-url).
 
 ### The bundle pointer
 
@@ -161,35 +160,13 @@ API.
 
 ### Fallback URL
 
-The `url` of a bundle widget is shown by clients that don't support bundles. It SHOULD point at a
-loader page that runs the bundle through the widget API, so the widget works there too. Senders
-SHOULD include the template variables `$matrix_room_id`, `$matrix_user_id`,
-`$org.matrix.msc2873.client_theme` and `$org.matrix.msc2873.client_language`, which the loader
-passes on to the bundle.
+The `url` of a bundle widget is what clients that don't support bundles load instead. Its contents
+are up to the sender; at minimum it can tell the user that the widget needs a client that supports
+bundle widgets.
 
-The loader, running as an ordinary widget:
-
-1. asks for `org.matrix.msc2762.receive.state_event:<state type>#<widget id>` and
-   `org.matrix.msc4039.download_file`;
-2. reads its own widget state event with `org.matrix.msc2876.read_events` (`type` and
-   `state_key`), takes the pointer, downloads the file with
-   [MSC4039](https://github.com/matrix-org/matrix-spec-proposals/pull/4039), checks the hash and
-   decrypts it with WebCrypto;
-3. runs the bundle in an opaque-origin frame of its own, as above;
-4. relays the widget API between the bundle and the client. It answers the bundle's capability
-   handshake itself, then asks the real client for the bundle's capabilities with
-   [MSC2974](https://github.com/matrix-org/matrix-spec-proposals/pull/2974), and forwards
-   `notify_capabilities` showing the bundle only the capabilities it asked for.
-
-The loader SHOULD NOT advertise `org.matrix.msc2762_update_state`: matrix-widget-api clients that
-see it answer state `read_events` from the timeline window rather than from room state, and the
-widget's own state event is usually outside that window.
-
-If the client lacks any of these, the loader SHOULD say that the widget needs a client that
-supports bundle widgets.
-
-The loader page SHOULD be served with `Cache-Control: no-cache`; a stale cached copy keeps showing
-an old loader long after it has been fixed.
+The fallback page MAY itself act as a widget that loads and runs bundled widgets, for example by
+reading its own state event and downloading the file through the widget API, and relaying the
+widget API between the bundle and the client. How it does so is outside this proposal.
 
 ### Provenance
 
@@ -251,8 +228,8 @@ about the file: the sender chose it. Clients MUST NOT treat a bundle as more tru
 - A bundle may still load remote resources and send data anywhere. The opaque origin isolates it
   from the client, not from the network.
 - The size limit and the hash check MUST happen before the HTML is handed to the frame.
-- The fallback loader runs on a third-party origin chosen by the sender. A client that does not
-  support bundles trusts that origin as it trusts any widget URL.
+- The fallback page runs on an origin chosen by the sender. A client that does not support bundles
+  trusts that origin as it trusts any widget URL.
 
 ## Unstable prefix
 
@@ -267,8 +244,4 @@ proposal.
 
 ## Dependencies
 
-None for supporting clients. The fallback loader needs
-[MSC2762](https://github.com/matrix-org/matrix-spec-proposals/pull/2762),
-[MSC2876](https://github.com/matrix-org/matrix-spec-proposals/pull/2876),
-[MSC2974](https://github.com/matrix-org/matrix-spec-proposals/pull/2974) and
-[MSC4039](https://github.com/matrix-org/matrix-spec-proposals/pull/4039) in the client it runs in.
+None.
