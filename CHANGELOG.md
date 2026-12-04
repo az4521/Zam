@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.37
+
+✨ **New**
+
+- **Bundle widgets work in other Matrix clients.** Element and other clients that support widget file downloads can now open bundle widgets, and so can older versions of Zam: the fallback page reads the widget from the room, decrypts it and runs it in its own sandbox. Widgets added from now on also tell those clients your room, account, theme and language; updating an existing repo widget picks this up too.
+
 ## v1.67.36
 
 ✨ **New**
