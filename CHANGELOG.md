@@ -4,6 +4,20 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.47
+
+✨ **New**
+
+- **Change or stop a screen share from one button.** While you share, the share button opens a menu with "Change what you're sharing" and "Stop sharing", replacing the separate change-source button.
+
+🐛 **Fixed**
+
+- **Screen shares keep their quality across a restart.** When a share changes resolution, it resumes at the bitrate and quality it had settled on instead of climbing back up from the start.
+- **Moving the caret in the composer on iOS no longer opens the member list.** Drags that start in a text field are no longer treated as swipes.
+- **Mention group pings highlight for group members.** A message that pings a group you belong to now shows as a mention.
+- **Long code blocks show in full in the message actions sheet.** The preview no longer cuts them off.
+- **Custom emoji look sharper.**
+
 ## v1.67.46
 
 ✨ **New**
