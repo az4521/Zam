@@ -39,7 +39,9 @@ import {
     sealBlockParts,
     sealedLength,
     sealPacket,
+    homeserverSlotIdentity,
     transferIdentity,
+    transferMemberId,
     transferPeerIdentities,
     transferRoomAlias,
     transferSlotIdentity,
@@ -145,12 +147,26 @@ describe("names", () => {
         ).toBe("J+T45tGruxc+HrUOqJJlyQSV33m728Cme4+vt8/SWrU");
     });
 
-    it("lists both identities a peer may have", async () => {
+    it("matches MSC4195's homeserver identity test vector", async () => {
+        expect(
+            await homeserverSlotIdentity("@alice:example.com", "memberABC"),
+        ).toBe("M3VnsLXrkbxIDINXO64u8PZzFyD9ZYFiQULR2dshWYs");
+    });
+
+    it("lists every identity a peer may have", async () => {
         const ids = await transferPeerIdentities("@a:b", "DEV", "t1");
         expect(ids).toEqual([
             await transferSlotIdentity("@a:b", "DEV", "t1"),
             "@a:b:DEV",
+            await homeserverSlotIdentity("@a:b", "t1:DEV"),
         ]);
+    });
+
+    it("puts the device in the member ID only for a homeserver token", () => {
+        expect(transferMemberId("t1", "DEV", "https://lk.example")).toBe("t1");
+        expect(transferMemberId("t1", "DEV", "wss://sfu.example")).toBe(
+            "t1:DEV",
+        );
     });
 
     it("names the LiveKit room by its secret alone", () => {

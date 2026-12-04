@@ -282,8 +282,8 @@ other's address. Each end:
 - joins a LiveKit room on its own homeserver's SFU and names it in its request or accept
   (`alias`, `service_url`), and joins the peer's room;
 - publishes data only in its own room;
-- listens for data in both rooms, from the peer's LiveKit identity only (`<user_id>:<device_id>`, as
-  the token service assigns it), and subscribes to no tracks;
+- listens for data in both rooms, from the peer's LiveKit identity only (as the token service
+  assigns it; see below), and subscribes to no tracks;
 - sends every packet as LiveKit reliable data with the topic `m.file_transfer`, addressed to the
   peer's identity only (`destinationIdentities`);
 - rejoins a room it loses for longer than LiveKit can resume, with a new token. Neither end discards
@@ -299,9 +299,24 @@ In addition:
 - The room name is `m.file_transfer-<secret>`, with at least 128 random bits. It SHOULD NOT contain
   the Matrix room ID: `rtc_foci` may point at an SFU run by someone other than the homeserver, and
   the random part is enough.
-- These rooms have no matching Matrix call, so getting a token relies on the SFU's token service
-  accepting any room name, as lk-jwt-service's legacy `/sfu/get` does. A token endpoint that ties
-  tokens to a Matrix room would need a separate grant for this.
+- These rooms have no matching Matrix call. A device asks for a token with the MSC4195 `get_token`
+  shape: `room_id` = the offer's Matrix room (which both devices have joined), `slot_id` = the room
+  name above, and a member ID for the transfer. Neither lk-jwt-service's `/get_token` nor a
+  homeserver's own `POST /_matrix/client/v1/rtc/livekit/get_token` (tuwunel's native mode, for an
+  SFU advertised by its `wss://` `url`) requires a MatrixRTC membership in the slot; both only check
+  that the caller has joined the Matrix room. A device falls back to legacy `/sfu/get` with the room
+  name only when an lk-jwt-service has no `/get_token`.
+- The member ID is the `transfer_id` for an lk-jwt-service, which hashes the device into the
+  identity (`[user_id, device_id, member_id]`). A homeserver's own endpoint hashes only
+  `[user_id, member_id]`, so two devices of one account would share an identity and LiveKit would
+  remove one; there the member ID is `<transfer_id>:<device_id>`.
+- So the peer's identity is one of: unpadded base64 SHA-256 of `[user_id, device_id, transfer_id]`
+  (lk-jwt-service `/get_token`), `<user_id>:<device_id>` (legacy `/sfu/get`), or unpadded base64
+  SHA-256 of `[user_id, "<transfer_id>:<device_id>"]` (homeserver endpoint). Each end accepts and
+  addresses all three.
+- For a peer's `wss://` SFU, a device sends the peer's server name as `server_name`, so its own
+  homeserver fetches the token from the peer's over federation instead of refusing an SFU it does
+  not run.
 - A receiver whose homeserver advertises no SFU joins only the sender's room. Its acknowledgements
   then go only as `m.file_transfer.ack` to-device messages, since a publish in the sender's room may
   be dropped.

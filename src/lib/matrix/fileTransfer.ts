@@ -64,12 +64,15 @@ import {
     importTransferKey,
     parseAckContent,
     randomToken,
+    transferMemberId,
     transferPeerIdentities,
     transferRoomAlias,
     type AckPacket,
     type FileOffer,
 } from "$lib/utils/fileTransfer";
 import { withRandomFileName } from "$lib/utils/randomFileName";
+import { isWsSfuUrl } from "$lib/utils/voiceCall";
+import { serverName } from "$lib/utils/joinConsent";
 import {
     requestRefusal,
     type RefusalReason,
@@ -178,6 +181,9 @@ interface Session {
 interface SfuRoomTarget {
     serviceUrl: string;
     alias: string;
+    /** MSC4195 `server_name`: the homeserver whose own token endpoint issues
+     *  tokens for a `wss://` SFU, when that is the peer's. */
+    serverName?: string;
 }
 
 interface TransferRooms extends TransferLink {
@@ -472,7 +478,7 @@ function keyBytes(value: unknown): Uint8Array<ArrayBuffer> | null {
 function openLink(
     identities: Promise<string[]>,
     session: Session,
-    hidden: HiddenSlot,
+    transfer: { roomId: string; transferId: string },
 ): TransferRooms {
     type LkRoom = Awaited<ReturnType<typeof joinHiddenSfuRoom>>["room"];
     let handler: (packet: Uint8Array) => void = () => {};
@@ -489,6 +495,16 @@ function openLink(
         slot: "own" | "peer",
     ): Promise<void> {
         peerIdentities = await identities;
+        const deviceId = liveCrypto().client.getDeviceId();
+        if (!deviceId) throw new Error("no device");
+        const hidden: HiddenSlot = {
+            roomId: transfer.roomId,
+            memberId: transferMemberId(
+                transfer.transferId,
+                deviceId,
+                target.serviceUrl,
+            ),
+        };
         const { room, lk } = await joinHiddenSfuRoom(target, hidden);
         // Heard in either room: an older receiver publishes in the sender's.
         room.on(
@@ -588,7 +604,15 @@ async function trustedPeerRoom(
 ): Promise<SfuRoomTarget | null> {
     const room = namedRoom(content);
     if (!room) return null;
-    if (await sfuAdvertisedBy(peerUserId, room.serviceUrl)) return room;
+    if (await sfuAdvertisedBy(peerUserId, room.serviceUrl)) {
+        // A `wss://` SFU's tokens come from its homeserver's own endpoint:
+        // name the peer's, so ours fetches the token from it over federation
+        // instead of refusing an SFU it does not run.
+        const server = serverName(peerUserId);
+        return isWsSfuUrl(room.serviceUrl) && server
+            ? { ...room, serverName: server }
+            : room;
+    }
     console.warn(
         `[file-transfer] ${peerUserId} named an SFU their homeserver doesn't advertise`,
     );
@@ -710,7 +734,7 @@ async function serveRequest(
             rooms = openLink(
                 transferPeerIdentities(peer.userId, peer.deviceId, transferId),
                 session,
-                { roomId: offered.roomId, memberId: transferId },
+                { roomId: offered.roomId, transferId },
             );
             await rooms.joinOwn(target);
             // Without it, acknowledgements still come over to-device messages.
@@ -1182,7 +1206,7 @@ async function receiveFile(
         rooms = openLink(
             transferPeerIdentities(peer.userId, peer.deviceId, transferId),
             session,
-            { roomId, memberId: transferId },
+            { roomId, transferId },
         );
         // Joined before the sender hears of it: our SFU may only let us make
         // it. With no room of our own, we try publishing in the sender's.

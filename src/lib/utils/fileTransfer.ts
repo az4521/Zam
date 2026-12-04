@@ -161,8 +161,41 @@ export async function transferSlotIdentity(
     return bytesToBase64(hash).replace(/=+$/, "");
 }
 
+/**
+ * The LiveKit identity a homeserver's own MSC4195 token endpoint (tuwunel's
+ * native mode) gives a member: unpadded standard base64 of the SHA-256 of the
+ * JSON array `[userId, memberId]`. The device is not part of it.
+ */
+export async function homeserverSlotIdentity(
+    userId: string,
+    memberId: string,
+): Promise<string> {
+    const data = new TextEncoder().encode(JSON.stringify([userId, memberId]));
+    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+    return bytesToBase64(hash).replace(/=+$/, "");
+}
+
+/**
+ * The MatrixRTC member ID a device joins a transfer's slot as. An
+ * lk-jwt-service hashes the device into the identity itself, so there it is
+ * the transfer ID (what older clients send). A homeserver's own endpoint
+ * (a `wss://` SFU URL) hashes only user and member, so two devices of one
+ * account would share an identity and LiveKit would remove one of them; the
+ * device goes into the member ID instead.
+ */
+export function transferMemberId(
+    transferId: string,
+    deviceId: string,
+    serviceUrl: string,
+): string {
+    return /^wss?:\/\//i.test(serviceUrl)
+        ? `${transferId}:${deviceId}`
+        : transferId;
+}
+
 /** Every LiveKit identity the peer's device may have in a transfer's rooms:
- *  its SFU may have answered `/get_token` or only the legacy `/sfu/get`. */
+ *  its SFU may have answered lk-jwt-service's `/get_token`, only the legacy
+ *  `/sfu/get`, or a homeserver's own MSC4195 endpoint. */
 export async function transferPeerIdentities(
     userId: string,
     deviceId: string,
@@ -171,6 +204,7 @@ export async function transferPeerIdentities(
     return [
         await transferSlotIdentity(userId, deviceId, transferId),
         transferIdentity(userId, deviceId),
+        await homeserverSlotIdentity(userId, `${transferId}:${deviceId}`),
     ];
 }
 
