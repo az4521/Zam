@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.41
+
+🐛 **Fixed**
+
+- **Mobile push notifications decrypt reliably on Android and iOS PWA.** Cached the crypto engine in the service worker and made failed loads retryable, queued overlapping pushes instead of dropping them, released background store locks on iOS PWA and Android (including OAuth token refresh in the service worker), fetched pending room keys over sliding sync with retry and key backup fallback, and served Android headless decryption from the active OTA web bundle.
+
 ## v1.67.40
 
 🔧 **Changed**
