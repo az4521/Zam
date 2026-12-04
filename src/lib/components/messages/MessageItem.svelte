@@ -4457,7 +4457,7 @@
                 ? 'flex'
                 : `hidden ${
                       interfaceState.isTouchscreen ? '' : 'group-hover:flex'
-                  } group-focus-visible:flex group-has-[:focus-visible]:flex`} absolute end-4 top-0 -translate-y-1/2 items-center gap-1 bg-zam-backgroundSecondary border border-zam-divider rounded-lg px-1 py-0.5 shadow-md z-20"
+                  } group-focus-visible:flex group-has-[:focus-visible]:flex`} absolute end-4 top-0 -translate-y-3/4 items-center gap-1 bg-zam-backgroundSecondary border border-zam-divider rounded-lg px-1 py-0.5 shadow-md z-20"
         >
             {#if !interfaceState.isTouchscreen && canEditMessage}
                 <button
