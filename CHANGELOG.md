@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.46
+
+✨ **New**
+
+- **Choose whether indexing pauses on mobile data.** A new setting in Privacy & Safety lets background search indexing and index sync between your devices keep running on metered connections instead of waiting for Wi-Fi.
+
 ## v1.67.45
 
 ✨ **New**
