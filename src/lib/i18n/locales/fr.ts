@@ -2851,6 +2851,27 @@ const messages: Partial<Record<MessageKey, string>> = {
     "qrLogin.chooseIntro":
         "Plusieurs nouvelles sessions se sont connectées au même moment. Choisissez celle que vous configurez.",
     "qrLogin.linkClose": "Fermer",
+    "qrLogin.tokenNoRoom":
+        "Rejoignez d'abord au moins un salon. Le relais de connexion en a besoin d'un.",
+    "qrLogin.tokenNoRelay":
+        "Votre serveur n'a pas de serveur d'appels pour relayer la connexion.",
+    "qrLogin.tokenNotOffered":
+        "Votre serveur ne délivre pas de code de connexion pour ce compte.",
+    "qrLogin.tokenPasswordWrong":
+        "Ce mot de passe n'a pas fonctionné. Réessayez.",
+    "qrLogin.tokenScanShowNumber":
+        "Saisissez ce numéro sur l'appareil connecté. Il vous demandera ensuite votre mot de passe.",
+    "qrLogin.tokenSectionIntro":
+        "Affichez ici un code à scanner par un nouvel appareil. Saisissez ensuite le numéro affiché par cet appareil, puis votre mot de passe.",
+    "qrLogin.copyCode": "Copier le code",
+    "qrLogin.copied": "Copié",
+    "qrLogin.passwordIntro":
+        "Saisissez votre mot de passe pour permettre au nouvel appareil de se connecter.",
+    "qrLogin.passwordLabel": "Mot de passe",
+    "qrLogin.pasteToggle": "Impossible de scanner ? Collez le code",
+    "qrLogin.pasteLabel": "Code de votre autre appareil",
+    "qrLogin.showTextHint":
+        "Ou copiez ce code et collez-le sur le nouvel appareil.",
     "sessionSettings.loadingSessions": "Chargement des sessions…",
     "sessionSettings.otherSessions": "Autres sessions {value}",
     "sessionSettings.noOtherSessionsYouReOnly":

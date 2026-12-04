@@ -5020,6 +5020,26 @@ const messages: Partial<Record<MessageKey, string>> = {
     "qrLogin.chooseIntro":
         "Mais de uma nova sessão entrou ao mesmo tempo. Escolha a que você está configurando.",
     "qrLogin.linkClose": "Fechar",
+    "qrLogin.tokenNoRoom":
+        "Entre primeiro em pelo menos uma sala. O relé de login precisa de uma.",
+    "qrLogin.tokenNoRelay":
+        "Seu servidor não tem um servidor de chamadas para retransmitir o login.",
+    "qrLogin.tokenNotOffered":
+        "Seu servidor não emite um código de login para esta conta.",
+    "qrLogin.tokenPasswordWrong": "Essa senha não funcionou. Tente novamente.",
+    "qrLogin.tokenScanShowNumber":
+        "Digite este número no dispositivo conectado. Depois ele pedirá sua senha.",
+    "qrLogin.tokenSectionIntro":
+        "Mostre aqui um código para um novo dispositivo escanear. Depois digite o número que ele mostra e informe sua senha.",
+    "qrLogin.copyCode": "Copiar código",
+    "qrLogin.copied": "Copiado",
+    "qrLogin.passwordIntro":
+        "Digite sua senha para que o novo dispositivo possa entrar.",
+    "qrLogin.passwordLabel": "Senha",
+    "qrLogin.pasteToggle": "Não consegue escanear? Cole o código",
+    "qrLogin.pasteLabel": "Código do seu outro dispositivo",
+    "qrLogin.showTextHint":
+        "Ou copie este código e cole-o no novo dispositivo.",
     // src/lib/components/messages/MessageEmbed.svelte
     "messageEmbed.deleted": "Mensagem excluída",
     "messageEmbed.inRoom": "em {room}",

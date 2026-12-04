@@ -35,28 +35,56 @@ import { QrLoginError } from "$lib/matrix/qrLoginError";
 const UNSTABLE_FEATURE = "org.matrix.msc4108";
 const VERSIONS_TIMEOUT_MS = 8000;
 
-/** Whether `/versions` advertises the rendezvous endpoint. */
+const AUTH_METADATA_PATHS = [
+    "/_matrix/client/v1/auth_metadata",
+    "/_matrix/client/unstable/org.matrix.msc2965/auth_metadata",
+];
+
+/** GET with a timeout; null when the request fails or times out. */
+async function fetchWithTimeout(
+    fetchFn: typeof fetch,
+    url: string,
+): Promise<Response | null> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), VERSIONS_TIMEOUT_MS);
+    try {
+        return await fetchFn(url, { signal: controller.signal });
+    } catch {
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+/**
+ * Whether the server can run the rendezvous: `/versions` advertises MSC4108
+ * AND it serves OAuth metadata. matrix.crafty.moe advertises MSC4108 while
+ * its rendezvous and auth_metadata endpoints 404 ("OIDC server not
+ * configured"), so the flag alone would send the user into a failing flow.
+ */
 export async function serverAdvertisesQrLogin(
     baseUrl: string,
     fetchFn: typeof fetch = (...args) => fetch(...args),
 ): Promise<boolean> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), VERSIONS_TIMEOUT_MS);
+    const root = baseUrl.replace(/\/$/, "");
+    const versions = await fetchWithTimeout(
+        fetchFn,
+        `${root}/_matrix/client/versions`,
+    );
+    if (!versions?.ok) return false;
     try {
-        const res = await fetchFn(
-            `${baseUrl.replace(/\/$/, "")}/_matrix/client/versions`,
-            { signal: controller.signal },
-        );
-        if (!res.ok) return false;
-        const doc = (await res.json()) as {
+        const doc = (await versions.json()) as {
             unstable_features?: Record<string, boolean>;
         };
-        return doc.unstable_features?.[UNSTABLE_FEATURE] === true;
+        if (doc.unstable_features?.[UNSTABLE_FEATURE] !== true) return false;
     } catch {
         return false;
-    } finally {
-        clearTimeout(timer);
     }
+    for (const path of AUTH_METADATA_PATHS) {
+        const res = await fetchWithTimeout(fetchFn, `${root}${path}`);
+        if (res?.status === 200) return true;
+    }
+    return false;
 }
 
 /** Two digits, as the secure channel's check code is rendered. */

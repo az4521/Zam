@@ -24,7 +24,14 @@
         (typeof import("$lib/components/ui/QrScanner.svelte"))["default"];
 
     let step = $state<
-        "scan" | "show" | "number" | "approve" | "choose" | "done"
+        | "scan"
+        | "show"
+        | "number"
+        | "password"
+        | "working"
+        | "approve"
+        | "choose"
+        | "done"
     >("scan");
     let candidates = $state<NewDeviceInfo[]>([]);
     let pickDevice: ((id: string | null) => void) | null = null;
@@ -34,6 +41,9 @@
     let expectedNumber = "";
     let typedCode = $state("");
     let verifying = $state(true);
+    // Showing a code hands the new device our keys (MSC4108 or login
+    // token), so it arrives verified: no verification window follows.
+    let keysShared = $state(false);
     let Scanner = $state.raw<ScannerComponent | null>(null);
     let approvalUrl = $state("");
     // MSC4108 only: the number the new device asks for.
@@ -41,6 +51,15 @@
     let error = $state("");
     let attempt = $state(0);
     let abort = new AbortController();
+    // Token QR sign-in (show mode): the copyable text form of the code.
+    let shownText = $state("");
+    let copied = $state(false);
+    let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+    // Token QR sign-in: the password the signed-in device asks for.
+    let password = $state("");
+    let passwordRetry = $state(false);
+    let passwordPrompts = 0;
+    let answerPassword: ((value: string | null) => void) | null = null;
 
     const approvalHost = $derived.by(() => {
         try {
@@ -99,13 +118,19 @@
         error = "";
         typedNumber = "";
         shownCode = null;
+        shownText = "";
+        passwordPrompts = 0;
+        answerPassword = null;
         abort = new AbortController();
         step = "show";
         try {
             await linkDeviceByShowingQr({
                 client,
                 signal: abort.signal,
-                onCode: (bytes) => (shownCode = bytes),
+                onCode: (code) => {
+                    shownCode = code.bytes;
+                    shownText = code.text ?? "";
+                },
                 onScanned: () => (step = "number"),
                 askCheckCode: (expected) =>
                     new Promise<boolean>((resolve) => {
@@ -116,8 +141,17 @@
                     approvalUrl = url;
                     step = "approve";
                 },
+                askPassword: () =>
+                    new Promise<string | null>((resolve) => {
+                        passwordRetry = passwordPrompts > 0;
+                        passwordPrompts++;
+                        password = "";
+                        answerPassword = resolve;
+                        step = "password";
+                    }),
             });
             verifying = true;
+            keysShared = true;
             step = "done";
         } catch (err) {
             if (abort.signal.aborted) return;
@@ -128,6 +162,39 @@
             // A fresh code is one tap away.
             step = "show";
             shownCode = null;
+            shownText = "";
+        }
+    }
+
+    function submitPassword(event: SubmitEvent) {
+        event.preventDefault();
+        if (!answerPassword) return;
+        const value = password;
+        const resolve = answerPassword;
+        answerPassword = null;
+        password = "";
+        step = "working";
+        resolve(value);
+    }
+
+    function cancelPassword() {
+        if (!answerPassword) return;
+        const resolve = answerPassword;
+        answerPassword = null;
+        password = "";
+        step = "working";
+        resolve(null);
+    }
+
+    async function copyShownText() {
+        try {
+            await navigator.clipboard.writeText(shownText);
+            copied = true;
+            clearTimeout(copiedTimer);
+            copiedTimer = setTimeout(() => (copied = false), 2000);
+        } catch (err) {
+            console.warn("[qr-login] copy failed", err);
+            error = t("userProfileCard.couldNotCopyToClipboard");
         }
     }
 
@@ -173,6 +240,7 @@
 
     function close() {
         abort.abort();
+        clearTimeout(copiedTimer);
         onClose();
     }
 </script>
@@ -217,6 +285,65 @@
                 <Loader2 size={28} class="animate-spin text-zam-accent" />
             {/if}
         </div>
+        {#if shownText}
+            <p class="mt-3 text-xs text-zam-textMuted">
+                {t("qrLogin.showTextHint")}
+            </p>
+            <div class="mt-2 flex items-center gap-2">
+                <!-- One line: the code is for copying, not reading. -->
+                <code
+                    class="flex-1 min-w-0 px-2 py-1 font-mono text-xs truncate whitespace-nowrap select-all bg-zam-backgroundTertiary text-zam-textPrimary rounded"
+                >
+                    {shownText}
+                </code>
+                <button
+                    type="button"
+                    onclick={copyShownText}
+                    class="shrink-0 px-3 py-1 text-xs rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary"
+                >
+                    {copied ? t("qrLogin.copied") : t("qrLogin.copyCode")}
+                </button>
+            </div>
+        {/if}
+    {:else if step === "password"}
+        <form onsubmit={submitPassword} class="mt-3 flex flex-col gap-3">
+            <p class="text-sm text-zam-textSecondary">
+                {t("qrLogin.passwordIntro")}
+            </p>
+            {#if passwordRetry}
+                <p class="text-sm text-zam-danger" role="alert">
+                    {t("qrLogin.tokenPasswordWrong")}
+                </p>
+            {/if}
+            <label class="text-xs text-zam-textMuted" for="show-password">
+                {t("qrLogin.passwordLabel")}
+            </label>
+            <!-- svelte-ignore a11y_autofocus -->
+            <input
+                id="show-password"
+                type="password"
+                bind:value={password}
+                autocomplete="current-password"
+                autofocus
+                class="w-full px-3 py-2 bg-zam-backgroundTertiary text-zam-textPrimary rounded border border-zam-divider focus:border-zam-accent focus:outline-none"
+            />
+            <div class="flex gap-2">
+                <button
+                    type="button"
+                    onclick={cancelPassword}
+                    class="flex-1 py-2 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary text-sm"
+                >
+                    {t("qrLogin.cancel")}
+                </button>
+                <button
+                    type="submit"
+                    disabled={password.length === 0}
+                    class="flex-1 py-2 bg-zam-accent hover:bg-zam-accentHover text-white font-semibold rounded text-sm disabled:opacity-60"
+                >
+                    {t("qrLogin.confirm")}
+                </button>
+            </div>
+        </form>
     {:else if step === "number"}
         <form onsubmit={submitNumber} class="mt-3 flex flex-col gap-3">
             <p class="text-sm text-zam-textSecondary">
@@ -273,7 +400,7 @@
                 </li>
             {/each}
         </ul>
-    {:else if step === "show" || step === "number"}
+    {:else if step === "show" || step === "number" || step === "password"}
         <!-- shown above -->
     {:else if step === "scan" && mode === "code"}
         <form onsubmit={onSubmitCode} class="mt-3 flex flex-col gap-3">
@@ -360,11 +487,18 @@
                 <Loader2 size={24} class="animate-spin text-zam-accent" />
             </div>
         {/if}
+    {:else if step === "working"}
+        <div class="mt-5 flex justify-center">
+            <Loader2 size={28} class="animate-spin text-zam-accent" />
+        </div>
+        <p class="mt-2 text-center text-sm text-zam-textSecondary">
+            {t("qrLogin.signingIn")}
+        </p>
     {:else}
         <div class="mt-5 flex flex-col items-center gap-2 text-center">
             <CheckCircle2 size={40} class="text-zam-accent" />
             <p class="text-sm text-zam-textPrimary">
-                {checkCode
+                {checkCode || keysShared
                     ? t("qrLogin.linkDoneVerified")
                     : verifying
                       ? t("qrLogin.linkDone")

@@ -1241,16 +1241,6 @@
                                 {ssoHint}
                             </p>
                         {/if}
-                        {#if qrAvailable && mode === "login"}
-                            <button
-                                type="button"
-                                disabled={isLoading || !optionsCurrent}
-                                onclick={() => (showQr = true)}
-                                class="w-full py-2.5 bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary rounded transition-colors disabled:opacity-60 text-sm"
-                            >
-                                {t("qrLogin.signInButton")}
-                            </button>
-                        {/if}
                     {/if}
 
                     {#if showPasswordForm && !registrationClosed}
@@ -1276,6 +1266,19 @@
                             {:else}
                                 {t("loginView.createAccount")}
                             {/if}
+                        </button>
+                    {/if}
+
+                    <!-- OAuth servers sign in by device code; others by a
+                     login token a signed-in device mints (MSC3882). -->
+                    {#if (qrAvailable || loginOptions?.loginToken) && mode === "login" && !stage}
+                        <button
+                            type="button"
+                            disabled={isLoading || !optionsCurrent}
+                            onclick={() => (showQr = true)}
+                            class="w-full py-2.5 bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary rounded transition-colors disabled:opacity-60 text-sm"
+                        >
+                            {t("qrLogin.signInButton")}
                         </button>
                     {/if}
                 </form>
@@ -1487,10 +1490,10 @@
     </div>
 </div>
 
-{#if showQr && oauthMeta && optionsBaseUrl}
+{#if showQr && optionsBaseUrl && (qrAvailable || loginOptions?.loginToken)}
     <QrSignInPanel
         baseUrl={optionsBaseUrl}
-        metadata={oauthMeta}
+        metadata={qrAvailable ? oauthMeta : null}
         slidingSync={useSlidingSync}
         onSignedIn={finishQrSignIn}
         onClose={() => (showQr = false)}

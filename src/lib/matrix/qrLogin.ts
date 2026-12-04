@@ -39,13 +39,23 @@ import {
     signInByScanningRendezvous,
     signInWithRendezvous,
     type RendezvousScanSignInOptions,
-    type RendezvousShowLinkOptions,
 } from "$lib/matrix/qrLoginRendezvous";
 
 export { serverAdvertisesQrLogin };
 import { isMatrixQrPayload } from "$lib/utils/qrCode";
+import { isTokenQr } from "$lib/utils/tokenQrLogin";
 
-export { QrLoginError };
+export { QrLoginError, isTokenQr };
+
+/**
+ * Whether this account can show a login-token code (MSC3882). Those codes
+ * need no OAuth, so they cover homeservers without it. Loaded on first use.
+ */
+export async function serverSupportsLoginToken(): Promise<boolean> {
+    const { serverSupportsLoginToken: supported } =
+        await import("$lib/matrix/qrLoginToken");
+    return supported();
+}
 
 const DEVICE_FRAGMENT = "zam-device=";
 const DEVICE_ID = /^[A-Za-z0-9]{6,32}$/;
@@ -390,7 +400,7 @@ export interface QrSignInOptions extends Omit<
 export interface QrSignInResult {
     session: LoginResult;
     /** Which protocol ran. */
-    method: "rendezvous" | "device-code";
+    method: "rendezvous" | "device-code" | "token";
     /** MSC4108 only; false when the keys could not be imported. */
     secretsImported: boolean;
 }
@@ -459,21 +469,81 @@ export async function linkDevice(opts: QrLinkOptions): Promise<void> {
     opts.onDone(verifying);
 }
 
-export type QrScanSignInOptions = RendezvousScanSignInOptions;
+export interface QrScanSignInOptions extends Omit<
+    RendezvousScanSignInOptions,
+    "metadata"
+> {
+    /** Null on a homeserver without OAuth; only login-token codes work there. */
+    metadata: ValidatedAuthMetadata | null;
+}
 
 /** Sign this device in by scanning a code a signed-in device shows. */
 export async function signInByScanningQr(
     opts: QrScanSignInOptions,
 ): Promise<QrSignInResult> {
-    const { session, secretsImported } = await signInByScanningRendezvous(opts);
+    if (isTokenQr(opts.bytes)) {
+        const { signInByScanningTokenQr } =
+            await import("$lib/matrix/qrLoginToken");
+        const { session, secretsImported } = await signInByScanningTokenQr({
+            text: new TextDecoder().decode(opts.bytes),
+            baseUrl: opts.baseUrl,
+            slidingSync: opts.slidingSync,
+            signal: opts.signal,
+            onCheckCode: opts.onCheckCode,
+            onSigningIn: opts.onWaitingForApproval,
+        });
+        return { session, method: "token", secretsImported };
+    }
+    if (!opts.metadata) throw new QrLoginError(t("qrLogin.notALoginCode"));
+    const { session, secretsImported } = await signInByScanningRendezvous({
+        ...opts,
+        metadata: opts.metadata,
+    });
     return { session, method: "rendezvous", secretsImported };
 }
 
-export type QrShowLinkOptions = RendezvousShowLinkOptions;
+export interface QrShowLinkOptions {
+    client: MatrixClient;
+    signal: AbortSignal;
+    /** `text` is set for a login-token code, which is also copyable. */
+    onCode: (code: { bytes: Uint8ClampedArray; text?: string }) => void;
+    /** The new device has scanned; ask the user to type its check code. */
+    onScanned: () => void;
+    /** Resolve true when the user typed `expected`. */
+    askCheckCode: (expected: string) => Promise<boolean>;
+    /** Where to approve the login (MSC4108 only). */
+    onApprovalUrl: (url: string) => void;
+    /** Login-token codes only: the password, for the homeserver's UIA step. */
+    askPassword: () => Promise<string | null>;
+}
 
-/** Show a code for a new device to scan; it signs in and gets the keys. */
+/**
+ * Show a code for a new device to scan. Over MSC4108 when the homeserver
+ * serves it, otherwise a login-token code (MSC3882).
+ */
 export async function linkDeviceByShowingQr(
     opts: QrShowLinkOptions,
 ): Promise<void> {
-    await linkDeviceByShowingRendezvous(opts);
+    const metadata = await opts.client.getAuthMetadata().catch(() => null);
+    if (metadata && (await serverAdvertisesQrLogin(opts.client.baseUrl))) {
+        await linkDeviceByShowingRendezvous({
+            ...opts,
+            onCode: (bytes) => opts.onCode({ bytes }),
+        });
+        return;
+    }
+    const { linkDeviceByShowingTokenQr } =
+        await import("$lib/matrix/qrLoginToken");
+    await linkDeviceByShowingTokenQr({
+        client: opts.client,
+        signal: opts.signal,
+        onCode: (text) =>
+            opts.onCode({
+                bytes: Uint8ClampedArray.from(new TextEncoder().encode(text)),
+                text,
+            }),
+        onScanned: opts.onScanned,
+        askCheckCode: opts.askCheckCode,
+        askPassword: opts.askPassword,
+    });
 }

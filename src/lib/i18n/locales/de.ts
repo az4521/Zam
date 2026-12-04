@@ -2877,6 +2877,27 @@ const messages: Partial<Record<MessageKey, string>> = {
     "qrLogin.chooseIntro":
         "Mehrere neue Sitzungen haben sich im selben Moment angemeldet. Wähle die aus, die du gerade einrichtest.",
     "qrLogin.linkClose": "Schließen",
+    "qrLogin.tokenNoRoom":
+        "Tritt zuerst mindestens einem Raum bei. Das Anmelde-Relais braucht einen.",
+    "qrLogin.tokenNoRelay":
+        "Dein Server hat keinen Anrufserver, über den die Anmeldung weitergeleitet werden kann.",
+    "qrLogin.tokenNotOffered":
+        "Dein Server stellt für dieses Konto keinen Anmeldecode aus.",
+    "qrLogin.tokenPasswordWrong":
+        "Das Passwort war falsch. Versuche es erneut.",
+    "qrLogin.tokenScanShowNumber":
+        "Gib diese Zahl auf dem angemeldeten Gerät ein. Dort wirst du dann nach deinem Passwort gefragt.",
+    "qrLogin.tokenSectionIntro":
+        "Zeige hier einen Code, den ein neues Gerät scannen kann. Gib dann die Zahl ein, die dieses Gerät anzeigt, und bestätige mit deinem Passwort.",
+    "qrLogin.copyCode": "Code kopieren",
+    "qrLogin.copied": "Kopiert",
+    "qrLogin.passwordIntro":
+        "Gib dein Passwort ein, damit sich das neue Gerät anmelden kann.",
+    "qrLogin.passwordLabel": "Passwort",
+    "qrLogin.pasteToggle": "Scannen nicht möglich? Code einfügen",
+    "qrLogin.pasteLabel": "Code von deinem anderen Gerät",
+    "qrLogin.showTextHint":
+        "Oder kopiere diesen Code und füge ihn auf dem neuen Gerät ein.",
     "sessionSettings.loadingSessions": "Sitzungen werden geladen…",
     "sessionSettings.otherSessions": "Andere Sitzungen {value}",
     "sessionSettings.noOtherSessionsYouReOnly":

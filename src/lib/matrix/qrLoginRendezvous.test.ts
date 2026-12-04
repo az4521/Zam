@@ -72,4 +72,38 @@ describe("serverAdvertisesQrLogin", () => {
             false,
         );
     });
+    it("needs OAuth metadata too, not just the flag", async () => {
+        // matrix.crafty.moe: advertises MSC4108, but its metadata 404s.
+        const flagOnly = vi.fn(async (input: RequestInfo | URL) => {
+            const url = String(input);
+            if (url.endsWith("/_matrix/client/versions"))
+                return Response.json({
+                    unstable_features: { "org.matrix.msc4108": true },
+                });
+            return new Response("{}", { status: 404 });
+        });
+        expect(await serverAdvertisesQrLogin("https://hs.test", flagOnly)).toBe(
+            false,
+        );
+        expect(flagOnly.mock.calls.map((c) => String(c[0]))).toEqual([
+            "https://hs.test/_matrix/client/versions",
+            "https://hs.test/_matrix/client/v1/auth_metadata",
+            "https://hs.test/_matrix/client/unstable/org.matrix.msc2965/auth_metadata",
+        ]);
+    });
+    it("accepts the unstable metadata path when the stable one is missing", async () => {
+        const unstable = vi.fn(async (input: RequestInfo | URL) => {
+            const url = String(input);
+            if (url.endsWith("/_matrix/client/versions"))
+                return Response.json({
+                    unstable_features: { "org.matrix.msc4108": true },
+                });
+            if (url.includes("msc2965"))
+                return Response.json({ issuer: "https://auth.hs.test/" });
+            return new Response("{}", { status: 404 });
+        });
+        expect(await serverAdvertisesQrLogin("https://hs.test", unstable)).toBe(
+            true,
+        );
+    });
 });

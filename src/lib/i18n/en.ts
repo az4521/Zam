@@ -4909,6 +4909,25 @@ export const en = {
     "qrLogin.chooseIntro":
         "More than one new session signed in at the same moment. Pick the one you are setting up.",
     "qrLogin.linkClose": "Close",
+    "qrLogin.tokenNoRoom":
+        "Join at least one room first. The sign-in relay needs one.",
+    "qrLogin.tokenNoRelay":
+        "Your server has no call server to relay the sign-in through.",
+    "qrLogin.tokenNotOffered":
+        "Your server won't issue a sign-in code for this account.",
+    "qrLogin.tokenPasswordWrong": "That password didn't work. Try again.",
+    "qrLogin.tokenScanShowNumber":
+        "Type this number on the signed-in device. It will then ask for your password.",
+    "qrLogin.tokenSectionIntro":
+        "Show a code here for a new device to scan. Then type the number that device shows, and enter your password.",
+    "qrLogin.copyCode": "Copy code",
+    "qrLogin.copied": "Copied",
+    "qrLogin.passwordIntro":
+        "Enter your password to let the new device sign in.",
+    "qrLogin.passwordLabel": "Password",
+    "qrLogin.pasteToggle": "Can't scan? Paste the code",
+    "qrLogin.pasteLabel": "Code from your other device",
+    "qrLogin.showTextHint": "Or copy this code and paste it on the new device.",
     // src/lib/components/messages/MessageEmbed.svelte
     "messageEmbed.deleted": "Message deleted",
     "messageEmbed.inRoom": "in {room}",

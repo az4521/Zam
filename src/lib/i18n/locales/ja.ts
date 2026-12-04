@@ -4379,6 +4379,27 @@ const messages: Partial<Record<MessageKey, string>> = {
     "qrLogin.chooseIntro":
         "同時に複数の新しいセッションがサインインしました。設定中のセッションを選んでください。",
     "qrLogin.linkClose": "閉じる",
+    "qrLogin.tokenNoRoom":
+        "まずルームに1つ以上参加してください。サインインの中継にはルームが必要です。",
+    "qrLogin.tokenNoRelay":
+        "サインインを中継するための通話サーバーがサーバーにありません。",
+    "qrLogin.tokenNotOffered":
+        "このアカウントのサインインコードは、サーバーから発行されません。",
+    "qrLogin.tokenPasswordWrong":
+        "パスワードが正しくありません。もう一度お試しください。",
+    "qrLogin.tokenScanShowNumber":
+        "この番号をサインイン済みのデバイスに入力してください。その後、パスワードを求められます。",
+    "qrLogin.tokenSectionIntro":
+        "新しいデバイスにスキャンしてもらうコードをここに表示します。そのデバイスに表示された番号を入力し、パスワードを入力してください。",
+    "qrLogin.copyCode": "コードをコピー",
+    "qrLogin.copied": "コピーしました",
+    "qrLogin.passwordIntro":
+        "新しいデバイスがサインインできるよう、パスワードを入力してください。",
+    "qrLogin.passwordLabel": "パスワード",
+    "qrLogin.pasteToggle": "スキャンできませんか? コードを貼り付け",
+    "qrLogin.pasteLabel": "もう一方のデバイスのコード",
+    "qrLogin.showTextHint":
+        "または、このコードをコピーして新しいデバイスに貼り付けてください。",
     // src/lib/components/messages/MessageEmbed.svelte
     "messageEmbed.deleted": "削除されたメッセージ",
     "messageEmbed.inRoom": "{room} 内",

@@ -4549,6 +4549,21 @@ const messages: Partial<Record<MessageKey, string>> = {
     "qrLogin.chooseIntro":
         "有多个新会话在同一时刻登录。请选择你正在设置的那个。",
     "qrLogin.linkClose": "关闭",
+    "qrLogin.tokenNoRoom": "请先加入至少一个房间。登录中继需要一个房间。",
+    "qrLogin.tokenNoRelay": "你的服务器没有可用于中继登录的通话服务器。",
+    "qrLogin.tokenNotOffered": "你的服务器不会为此账户签发登录代码。",
+    "qrLogin.tokenPasswordWrong": "密码不正确，请重试。",
+    "qrLogin.tokenScanShowNumber":
+        "请在已登录的设备上输入此数字，随后它会要求输入密码。",
+    "qrLogin.tokenSectionIntro":
+        "在此显示一个代码，供新设备扫描。然后输入新设备显示的数字，并输入密码。",
+    "qrLogin.copyCode": "复制代码",
+    "qrLogin.copied": "已复制",
+    "qrLogin.passwordIntro": "输入密码，让新设备完成登录。",
+    "qrLogin.passwordLabel": "密码",
+    "qrLogin.pasteToggle": "无法扫描？粘贴代码",
+    "qrLogin.pasteLabel": "来自另一台设备的代码",
+    "qrLogin.showTextHint": "或复制此代码并粘贴到新设备上。",
     // src/lib/components/messages/MessageEmbed.svelte
     "messageEmbed.deleted": "消息已删除",
     "messageEmbed.inRoom": "在 {room}",

@@ -23,6 +23,7 @@
     import {
         isQrLoginAvailable,
         serverAdvertisesQrLogin,
+        serverSupportsLoginToken,
     } from "$lib/matrix/qrLogin";
     import { getBackupStatus } from "$lib/matrix/crypto";
     import { getClient } from "$lib/matrix/runtime";
@@ -84,19 +85,26 @@
     // session whose provider grants by device code.
     let canLinkDevice = $state(false);
     let linkMode = $state<"scan" | "code" | "show" | null>(null);
-    // Showing a code for the new device to scan needs the full QR protocol.
+    // Showing a code for the new device to scan needs the full QR protocol
+    // (OAuth), or the token fallback that any signed-in session can offer.
     let canShowQr = $state(false);
-    if (oauthSession) {
+    async function loadQrCapabilities(): Promise<void> {
         const client = getClient();
-        void client
-            ?.getAuthMetadata()
-            .then(async (meta) => {
-                canLinkDevice = isQrLoginAvailable(meta);
+        if (oauthSession && client) {
+            try {
+                canLinkDevice = isQrLoginAvailable(
+                    await client.getAuthMetadata(),
+                );
                 if (canLinkDevice)
                     canShowQr = await serverAdvertisesQrLogin(client.baseUrl);
-            })
-            .catch(() => {});
+            } catch {
+                // No provider metadata: fall through to the token fallback.
+            }
+        }
+        if (!canShowQr)
+            canShowQr = await serverSupportsLoginToken().catch(() => false);
     }
+    void loadQrCapabilities();
 
     // Signing out the only session loses this device's encryption keys; ask
     // first. A failed device lookup falls through to a plain logout.
@@ -317,7 +325,7 @@
 </script>
 
 <div class="space-y-6">
-    {#if canLinkDevice}
+    {#if canLinkDevice || canShowQr}
         <section class="space-y-3">
             <h3
                 class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
@@ -325,19 +333,23 @@
                 {t("qrLogin.loginSectionTitle")}
             </h3>
             <p class="text-sm text-zam-textMuted">
-                {t("qrLogin.loginSectionIntro")}
+                {canLinkDevice
+                    ? t("qrLogin.loginSectionIntro")
+                    : t("qrLogin.tokenSectionIntro")}
             </p>
             <div class="flex flex-wrap gap-2">
-                <button
-                    onclick={() => (linkMode = "scan")}
-                    class="px-3 py-2 rounded text-sm bg-zam-accent hover:bg-zam-accentHover text-white font-medium"
-                    >{t("qrLogin.linkButton")}</button
-                >
-                <button
-                    onclick={() => (linkMode = "code")}
-                    class="px-3 py-2 rounded text-sm bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary font-medium"
-                    >{t("qrLogin.codeButton")}</button
-                >
+                {#if canLinkDevice}
+                    <button
+                        onclick={() => (linkMode = "scan")}
+                        class="px-3 py-2 rounded text-sm bg-zam-accent hover:bg-zam-accentHover text-white font-medium"
+                        >{t("qrLogin.linkButton")}</button
+                    >
+                    <button
+                        onclick={() => (linkMode = "code")}
+                        class="px-3 py-2 rounded text-sm bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary font-medium"
+                        >{t("qrLogin.codeButton")}</button
+                    >
+                {/if}
                 {#if canShowQr}
                     <button
                         onclick={() => (linkMode = "show")}

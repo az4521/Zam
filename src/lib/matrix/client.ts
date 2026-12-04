@@ -6124,6 +6124,34 @@ export async function renameDevice(
     await matrixClient.setDeviceDetails(deviceId, { display_name: name });
 }
 
+/** Whether the signed-in homeserver issues login tokens to a signed-in device
+ *  (MSC3882, for signing in a new device without OAuth). Never throws. */
+export async function loginTokenOffered(): Promise<boolean> {
+    if (!matrixClient) return false;
+    try {
+        const caps = (await matrixClient.getCapabilities()) as Record<
+            string,
+            { enabled?: unknown } | undefined
+        >;
+        const enabled = (name: string) => caps[name]?.enabled === true;
+        return (
+            enabled("m.get_login_token") ||
+            enabled("org.matrix.msc3882.get_login_token")
+        );
+    } catch {
+        return false;
+    }
+}
+
+/** Ask the homeserver for a short-lived `m.login.token` for a new device.
+ *  Without `auth` this normally fails with a UIA challenge (401). */
+export async function requestLoginToken(
+    auth?: Parameters<MatrixClient["requestLoginToken"]>[0],
+): Promise<{ login_token: string; expires_in_ms?: number }> {
+    if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    return matrixClient.requestLoginToken(auth);
+}
+
 export type DeleteDeviceResult = "deleted" | "password-required";
 
 /**
@@ -14203,5 +14231,9 @@ export {
     setVoiceCaptureConstraints,
     getRemoteAudioStreams,
     clearStaleOwnCallMemberships,
+    connectHiddenRoom,
+    hiddenSlotTokens,
+    NoRelayError,
+    ownSfuTarget,
 } from "./livekitCall";
 export type { CallCodecState, CallEncryptionState } from "./livekitCall";

@@ -7,6 +7,7 @@
     import QrCodeImage from "$lib/components/ui/QrCodeImage.svelte";
     import {
         QrLoginError,
+        isTokenQr,
         serverAdvertisesQrLogin,
         signInByScanningQr,
         signInWithQr,
@@ -23,7 +24,11 @@
         onClose,
     }: {
         baseUrl: string;
-        metadata: ValidatedAuthMetadata;
+        /**
+         * Null when the server only offers token-based QR sign-in: there is no
+         * code to show here, so the panel starts by scanning or pasting one.
+         */
+        metadata: ValidatedAuthMetadata | null;
         slidingSync: boolean;
         onSignedIn: (result: QrSignInResult) => void | Promise<void>;
         onClose: () => void;
@@ -53,6 +58,9 @@
     let userCode = $state("");
     let error = $state("");
     let typed = $state("");
+    // Scan step: fallback for cameras that cannot read the code.
+    let pasteOpen = $state(false);
+    let pasteText = $state("");
     let answer: ((ok: boolean) => void) | null = null;
     let expectedCode = "";
     let abort = new AbortController();
@@ -66,12 +74,24 @@
         resolve(ok);
     }
 
+    function acceptScanned(bytes: ArrayLike<number>): boolean {
+        return isMatrixQrPayload(bytes) || isTokenQr(bytes);
+    }
+
+    function submitPaste(event: SubmitEvent) {
+        event.preventDefault();
+        const text = pasteText.trim();
+        if (!text) return;
+        void onScan(Uint8ClampedArray.from(new TextEncoder().encode(text)));
+    }
+
     function close() {
         abort.abort();
         onClose();
     }
 
     async function runShowFlow() {
+        if (!metadata) return;
         abort = new AbortController();
         const signal = abort.signal;
         step = "preparing";
@@ -145,14 +165,20 @@
             console.warn("[qr-login] scan sign-in failed", err);
             scanError =
                 err instanceof QrLoginError ? err.message : t("qrLogin.failed");
+            pasteOpen = pasteOpen && scanError !== "";
             step = "scan";
             scanAttempt++;
         }
     }
 
     onMount(() => {
-        void serverAdvertisesQrLogin(baseUrl).then((ok) => (canScan = ok));
-        void runShowFlow();
+        if (metadata) {
+            void serverAdvertisesQrLogin(baseUrl).then((ok) => (canScan = ok));
+            void runShowFlow();
+        } else {
+            canScan = true;
+            switchToScan();
+        }
         return () => abort.abort();
     });
 </script>
@@ -215,7 +241,7 @@
                 {#if Scanner}
                     <Scanner
                         {onScan}
-                        accept={isMatrixQrPayload}
+                        accept={acceptScanned}
                         onError={(message) => (scanError = message)}
                     />
                 {:else if !scanError}
@@ -230,15 +256,49 @@
         {/if}
         <button
             type="button"
-            onclick={switchToShow}
+            onclick={() => (pasteOpen = !pasteOpen)}
+            aria-expanded={pasteOpen}
             class="mt-3 w-full py-2 text-sm text-zam-accent hover:underline"
         >
-            {t("qrLogin.showInstead")}
+            {t("qrLogin.pasteToggle")}
         </button>
+        {#if pasteOpen}
+            <form onsubmit={submitPaste} class="mt-1 flex flex-col gap-2">
+                <label class="text-xs text-zam-textMuted" for="qr-paste">
+                    {t("qrLogin.pasteLabel")}
+                </label>
+                <textarea
+                    id="qr-paste"
+                    bind:value={pasteText}
+                    rows="3"
+                    autocomplete="off"
+                    spellcheck="false"
+                    class="w-full px-3 py-2 font-mono text-xs break-all bg-zam-backgroundTertiary text-zam-textPrimary rounded border border-zam-divider focus:border-zam-accent focus:outline-none"
+                ></textarea>
+                <button
+                    type="submit"
+                    disabled={pasteText.trim().length === 0}
+                    class="py-2 bg-zam-accent hover:bg-zam-accentHover text-white font-semibold rounded text-sm disabled:opacity-60"
+                >
+                    {t("qrLogin.confirm")}
+                </button>
+            </form>
+        {/if}
+        {#if metadata}
+            <button
+                type="button"
+                onclick={switchToShow}
+                class="mt-3 w-full py-2 text-sm text-zam-accent hover:underline"
+            >
+                {t("qrLogin.showInstead")}
+            </button>
+        {/if}
     {:else if step === "scanNumber"}
         {#if shownNumber}
             <p class="mt-3 text-sm text-zam-textSecondary">
-                {t("qrLogin.scanShowNumber")}
+                {metadata
+                    ? t("qrLogin.scanShowNumber")
+                    : t("qrLogin.tokenScanShowNumber")}
             </p>
             <p
                 class="mt-2 text-center text-4xl font-semibold tracking-widest text-zam-textPrimary"

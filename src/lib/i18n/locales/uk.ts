@@ -4986,6 +4986,25 @@ const messages: Partial<Record<MessageKey, string>> = {
     "qrLogin.chooseIntro":
         "У той самий момент увійшло більше ніж один новий сеанс. Виберіть той, який ви налаштовуєте.",
     "qrLogin.linkClose": "Закрити",
+    "qrLogin.tokenNoRoom":
+        "Спершу приєднайтеся принаймні до однієї кімнати. Для ретрансляції входу потрібна кімната.",
+    "qrLogin.tokenNoRelay":
+        "На вашому сервері немає сервера викликів для ретрансляції входу.",
+    "qrLogin.tokenNotOffered":
+        "Ваш сервер не видає код входу для цього облікового запису.",
+    "qrLogin.tokenPasswordWrong": "Пароль не підійшов. Спробуйте ще раз.",
+    "qrLogin.tokenScanShowNumber":
+        "Введіть це число на пристрої, на якому ви ввійшли. Після цього пристрій запитає пароль.",
+    "qrLogin.tokenSectionIntro":
+        "Покажіть тут код, який новий пристрій має відсканувати. Потім введіть число, яке показує той пристрій, і пароль.",
+    "qrLogin.copyCode": "Копіювати код",
+    "qrLogin.copied": "Скопійовано",
+    "qrLogin.passwordIntro": "Введіть пароль, щоб новий пристрій міг увійти.",
+    "qrLogin.passwordLabel": "Пароль",
+    "qrLogin.pasteToggle": "Не можете сканувати? Вставте код",
+    "qrLogin.pasteLabel": "Код з іншого пристрою",
+    "qrLogin.showTextHint":
+        "Або скопіюйте цей код і вставте його на новому пристрої.",
     // src/lib/components/messages/MessageEmbed.svelte
     "messageEmbed.deleted": "Повідомлення видалено",
     "messageEmbed.inRoom": "у {room}",

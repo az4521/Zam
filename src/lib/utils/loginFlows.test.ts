@@ -6,6 +6,7 @@ describe("parseLoginFlows", () => {
     it("reports password-only servers", () => {
         expect(parseLoginFlows([{ type: "m.login.password" }])).toEqual({
             password: true,
+            loginToken: false,
             sso: null,
         });
     });
@@ -25,6 +26,7 @@ describe("parseLoginFlows", () => {
         ] as LoginFlow[];
         expect(parseLoginFlows(flows)).toEqual({
             password: true,
+            loginToken: false,
             sso: {
                 loginType: "sso",
                 providers: [
@@ -59,5 +61,30 @@ describe("parseLoginFlows", () => {
             parseLoginFlows([{ type: "m.login.cas" }] as LoginFlow[]).sso
                 ?.loginType,
         ).toBe("cas");
+    });
+
+    it("offers token login only when get_login_token is true", () => {
+        expect(
+            parseLoginFlows([
+                { type: "m.login.password" },
+                { type: "m.login.token", get_login_token: true },
+            ] as unknown as LoginFlow[]).loginToken,
+        ).toBe(true);
+        expect(
+            parseLoginFlows([{ type: "m.login.token" }] as LoginFlow[])
+                .loginToken,
+        ).toBe(false);
+        expect(
+            parseLoginFlows([
+                { type: "m.login.token", get_login_token: false },
+            ] as unknown as LoginFlow[]).loginToken,
+        ).toBe(false);
+        // Token login alongside SSO still reports the SSO branch.
+        const withSso = parseLoginFlows([
+            { type: "m.login.sso" },
+            { type: "m.login.token", get_login_token: true },
+        ] as unknown as LoginFlow[]);
+        expect(withSso.loginToken).toBe(true);
+        expect(withSso.sso?.loginType).toBe("sso");
     });
 });

@@ -10,6 +10,11 @@ export interface LoginOptions {
     /** The homeserver accepts m.login.password. */
     password: boolean;
     /**
+     * The homeserver offers m.login.token with `get_login_token`, so a signed-in
+     * device can mint a one-time code for QR sign-in on a new device.
+     */
+    loginToken: boolean;
+    /**
      * SSO sign-in, when offered. `loginType` is "sso" for m.login.sso (OIDC,
      * SAML, OAuth providers and OIDC-native servers through their compat
      * layer) or "cas" for a server that only speaks m.login.cas. `providers`
@@ -38,10 +43,15 @@ export function pickSignInMethod(oauthMetadata: unknown | null): SignInMethod {
 /** Read the GET /login flows into what the sign-in form needs to show. */
 export function parseLoginFlows(flows: LoginFlow[]): LoginOptions {
     const password = flows.some((f) => f.type === "m.login.password");
+    const loginToken = flows.some(
+        (f) =>
+            f.type === "m.login.token" &&
+            (f as { get_login_token?: unknown }).get_login_token === true,
+    );
     const ssoFlow =
         flows.find((f) => f.type === "m.login.sso") ??
         flows.find((f) => f.type === "m.login.cas");
-    if (!ssoFlow) return { password, sso: null };
+    if (!ssoFlow) return { password, loginToken, sso: null };
 
     const raw = ssoFlow as {
         identity_providers?: unknown;
@@ -68,6 +78,7 @@ export function parseLoginFlows(flows: LoginFlow[]): LoginOptions {
     }
     return {
         password,
+        loginToken,
         sso: {
             loginType: ssoFlow.type === "m.login.cas" ? "cas" : "sso",
             providers,

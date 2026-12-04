@@ -2911,6 +2911,27 @@ const messages: Partial<Record<MessageKey, string>> = {
     "qrLogin.chooseIntro":
         "Se iniciaron varias sesiones nuevas en el mismo momento. Elige la que estás configurando.",
     "qrLogin.linkClose": "Cerrar",
+    "qrLogin.tokenNoRoom":
+        "Únete primero a al menos una sala. El relé de inicio de sesión necesita una.",
+    "qrLogin.tokenNoRelay":
+        "Tu servidor no tiene un servidor de llamadas para retransmitir el inicio de sesión.",
+    "qrLogin.tokenNotOffered":
+        "Tu servidor no emite un código de inicio de sesión para esta cuenta.",
+    "qrLogin.tokenPasswordWrong":
+        "Esa contraseña no funcionó. Inténtalo de nuevo.",
+    "qrLogin.tokenScanShowNumber":
+        "Escribe este número en el dispositivo con sesión iniciada. Después te pedirá tu contraseña.",
+    "qrLogin.tokenSectionIntro":
+        "Muestra aquí un código para que un nuevo dispositivo lo escanee. Luego escribe el número que muestra ese dispositivo e introduce tu contraseña.",
+    "qrLogin.copyCode": "Copiar código",
+    "qrLogin.copied": "Copiado",
+    "qrLogin.passwordIntro":
+        "Introduce tu contraseña para que el nuevo dispositivo pueda iniciar sesión.",
+    "qrLogin.passwordLabel": "Contraseña",
+    "qrLogin.pasteToggle": "¿No puedes escanear? Pega el código",
+    "qrLogin.pasteLabel": "Código de tu otro dispositivo",
+    "qrLogin.showTextHint":
+        "O copia este código y pégalo en el nuevo dispositivo.",
     "sessionSettings.loadingSessions": "Cargando las sesiones…",
     "sessionSettings.otherSessions": "Otras sesiones {value}",
     "sessionSettings.noOtherSessionsYouReOnly":

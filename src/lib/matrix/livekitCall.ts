@@ -1547,12 +1547,42 @@ export async function joinHiddenSfuRoom(
     target: LivekitTarget,
     slot: HiddenSlot,
 ) {
-    const lk = await livekit.load();
     const { url, jwt } = await fetchSlotJwt(target, slot);
+    return connectHiddenRoom(url, jwt);
+}
+
+/** No LiveKit relay on this account's homeserver, so no hidden room exists. */
+export class NoRelayError extends Error {
+    constructor() {
+        super(t("qrLogin.tokenNoRelay"));
+        this.name = "NoRelayError";
+    }
+}
+
+/** Connect to a LiveKit room with a token already in hand. Needs no Matrix
+ *  client, so a device that is not signed in yet can use it. */
+export async function connectHiddenRoom(url: string, jwt: string) {
+    const lk = await livekit.load();
     await bypassProxyFor(url);
     const room = new lk.Room({ ...SEPARATE_PEER_CONNECTIONS });
     await room.connect(url, jwt, { autoSubscribe: false });
     return { room, lk };
+}
+
+/** One LiveKit token per member id for the same hidden slot, in order. Both
+ *  tokens meet in one room; the caller hands one of them to another device. */
+export async function hiddenSlotTokens(
+    roomId: string,
+    alias: string,
+    memberIds: string[],
+): Promise<{ url: string; jwt: string }[]> {
+    const target = await ownSfuTarget(alias);
+    if (!target) throw new NoRelayError();
+    const tokens: { url: string; jwt: string }[] = [];
+    for (const memberId of memberIds) {
+        tokens.push(await fetchSlotJwt(target, { roomId, memberId }));
+    }
+    return tokens;
 }
 
 /** Remote identities with no open mic, across every connection. */
