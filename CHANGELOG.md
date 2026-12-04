@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.39
+
+🐛 **Fixed**
+
+- **Direct file transfers on homeservers that issue call tokens themselves.** On servers such as tuwunel 2.1 with no separate LiveKit token service, transfers connected but never moved any data. They now work, including between two of your own devices and with people on other servers.
+
 ## v1.67.38
 
 ✨ **New**
