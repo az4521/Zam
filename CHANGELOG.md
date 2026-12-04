@@ -4,6 +4,15 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.36
+
+✨ **New**
+
+- **Bundle widgets.** A widget can now be a single HTML file stored encrypted in the room. Add one by uploading an HTML file, from an HTML file message ("Add as widget"), from a plugin repo's widget list, or from "Add widget" in the composer's + menu. Each runs isolated in its own sandbox, asks for approval again if its content changes, and repo widgets show an Update button when a newer version is out. Settings > Plugins now has Plugins / Themes / Widgets tabs.
+- **Hide Zam from screen capture** (desktop, Windows 10 2004+ and macOS). A new setting next to streamer mode keeps Zam's windows out of screenshots, recordings and screen shares.
+- **Streamer mode hides more.** It now also blurs other people's profile pictures and DM avatars, and hides DM names and member list names.
+- **Toggle streamer mode keybind.** Unbound by default; also works while Zam isn't focused when global keybinds are on.
+
 ## v1.67.35
 
 🐛 **Fixed**
