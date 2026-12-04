@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.44
+
+🐛 **Fixed**
+
+- **Resizing a Flash (SWF) player no longer makes it disappear.** Dragging the resize grip on a Flash embed in a message used to shrink the player to zero width.
+
 ## v1.67.43
 
 ✨ **New**
