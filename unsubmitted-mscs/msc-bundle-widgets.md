@@ -128,16 +128,6 @@ the bundle document's query string: `widgetId`, `parentUrl`, `roomId`, `userId`,
 The client SHOULD show the user, somewhere in the widget's chrome, that the widget's content is
 stored in the room rather than served from a website.
 
-#### Implementation note (non-normative)
-
-Zam renders the bundle by framing a small runner page from its own origin with the sandbox above.
-The runner's document is opaque because of the sandbox, and has its own permissive CSP so the
-bundle is not bound by the client's. The runner announces itself to the parent, receives the HTML
-by `postMessage`, and replaces itself with `document.open()`/`write()`. The iframe therefore fires
-two `load` events (runner, then bundle); the client swallows the first so the widget API's
-capability handshake starts only on the second. The runner's announcement can arrive before its
-own `load` event, so the client waits for both.
-
 ### Approval
 
 Clients that remember a user's approval of a widget (to load it, or of its capabilities) usually
@@ -237,10 +227,6 @@ about the file: the sender chose it. Clients MUST NOT treat a bundle as more tru
 |---|---|
 | `m.bundle` (in widget `data`) | `moe.crafty.bundle` |
 | manifest `id="m.widget"` | `id="zam-widget"` |
-
-The runner messages in the implementation note (`zam-widget-runner-ready`,
-`zam-widget-runner-load`, `zam-widget-storage`) are internal to one client and are not part of the
-proposal.
 
 ## Dependencies
 
