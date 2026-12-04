@@ -7,6 +7,7 @@
         mxcToHttp,
     } from "$lib/matrix/client";
     import { formatCallDuration } from "$lib/utils/callDuration";
+    import { fitWaveform } from "$lib/utils/voiceMessage";
 
     type EncryptedFile = {
         url: string;
@@ -44,6 +45,13 @@
     let currentMs = $state(0);
     let mediaDurationMs = $state(0);
     let raf = 0;
+    let waveWidth = $state(0);
+
+    // Each bar needs 2px of width plus a 2px gap; a long stored waveform would
+    // otherwise overrun the slot, so shrink it to what fits.
+    const bars = $derived(
+        fitWaveform(waveform, Math.floor((waveWidth + 2) / 4)),
+    );
 
     // Prefer the media's real duration once known — but MediaRecorder webm blobs
     // often report Infinity/NaN until fully buffered, so fall back to the
@@ -159,7 +167,8 @@
                 aria-valuemin="0"
                 aria-valuemax="100"
                 aria-valuenow={Math.round(progress * 100)}
-                class="relative h-6 w-full cursor-pointer"
+                class="relative h-6 w-full cursor-pointer overflow-hidden"
+                bind:clientWidth={waveWidth}
                 onclick={(e) => seekFromEvent(e, e.currentTarget)}
                 onkeydown={(e) => {
                     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -179,7 +188,7 @@
                 <div
                     class="absolute inset-0 flex items-center gap-[2px] pointer-events-none"
                 >
-                    {#each waveform as bar}
+                    {#each bars as bar}
                         <div
                             class="flex-1 min-w-[2px] rounded-full bg-zam-divider"
                             style="height: {Math.max(8, (bar / 1024) * 100)}%"
@@ -192,7 +201,7 @@
                     class="absolute inset-0 flex items-center gap-[2px] pointer-events-none"
                     style="clip-path: inset(0 {(1 - progress) * 100}% 0 0)"
                 >
-                    {#each waveform as bar}
+                    {#each bars as bar}
                         <div
                             class="flex-1 min-w-[2px] rounded-full bg-zam-accent"
                             style="height: {Math.max(8, (bar / 1024) * 100)}%"

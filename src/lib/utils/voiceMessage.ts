@@ -32,6 +32,28 @@ export function computeWaveform(samples: Float32Array, bars: number): number[] {
     return out;
 }
 
+/**
+ * Shrink a stored waveform to at most `maxBars` bars by taking the peak of each
+ * bucket, so a long waveform still fits the player's width. Returns the input
+ * unchanged when it already fits or `maxBars` isn't a positive integer.
+ */
+export function fitWaveform(waveform: number[], maxBars: number): number[] {
+    if (!Number.isInteger(maxBars) || maxBars <= 0) return waveform;
+    if (waveform.length <= maxBars) return waveform;
+    const out = new Array<number>(maxBars);
+    const step = waveform.length / maxBars;
+    for (let b = 0; b < maxBars; b++) {
+        const start = Math.floor(b * step);
+        const end = Math.max(start + 1, Math.floor((b + 1) * step));
+        let peak = 0;
+        for (let i = start; i < end; i++) {
+            if (waveform[i] > peak) peak = waveform[i];
+        }
+        out[b] = peak;
+    }
+    return out;
+}
+
 const MIME_PREFERENCE = [
     "audio/webm;codecs=opus",
     "audio/ogg;codecs=opus",

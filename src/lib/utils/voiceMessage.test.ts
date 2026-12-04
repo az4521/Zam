@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
     computeWaveform,
+    fitWaveform,
     pickAudioMimeType,
     parseVoiceContent,
 } from "./voiceMessage";
@@ -109,5 +110,26 @@ describe("parseVoiceContent", () => {
                 "org.matrix.msc3245.voice": {},
             }),
         ).toEqual({ waveform: [], durationMs: 0 });
+    });
+});
+
+describe("fitWaveform", () => {
+    it("returns the input when it already fits", () => {
+        const w = [1, 2, 3];
+        expect(fitWaveform(w, 3)).toBe(w);
+        expect(fitWaveform(w, 10)).toBe(w);
+    });
+    it("returns the input for a non-positive limit", () => {
+        const w = [1, 2, 3];
+        expect(fitWaveform(w, 0)).toBe(w);
+    });
+    it("shrinks to maxBars using bucket peaks", () => {
+        expect(fitWaveform([1, 5, 2, 0, 9, 3], 3)).toEqual([5, 2, 9]);
+    });
+    it("handles uneven bucket sizes", () => {
+        const w = Array.from({ length: 101 }, (_, i) => i);
+        const out = fitWaveform(w, 7);
+        expect(out.length).toBe(7);
+        expect(out[6]).toBe(100);
     });
 });
