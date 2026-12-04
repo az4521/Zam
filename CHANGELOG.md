@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.48
+
+🐛 **Fixed**
+
+- **OAuth sign-in works in the desktop app on more servers.** Servers such as tuwunel no longer refuse to let the desktop app register for sign-in.
+
 ## v1.67.47
 
 ✨ **New**
