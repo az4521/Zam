@@ -80,6 +80,25 @@ export function reloadRegistryFromStorage(): void {
     accountsState.registry = fresh;
 }
 
+/**
+ * Re-read the registry and merge any newer OAuth tokens written by a headless
+ * push refresh (IndexedDB backup or native vault) while the app was suspended.
+ */
+export async function syncRefreshedTokensFromStorage(): Promise<void> {
+    reloadRegistryFromStorage();
+    const backup = await readRegistryBackup();
+    let merged = mergeNewerTokens(accountsState.registry, backup);
+    const fromVault = mergeNewerTokens(
+        merged ?? accountsState.registry,
+        await readVaultRegistry(),
+    );
+    if (fromVault) merged = fromVault;
+    if (merged) {
+        accountsState.registry = merged;
+        persist();
+    }
+}
+
 /** The vault's registry copy, or null (no vault, or the read failed). */
 async function readVaultRegistry(): Promise<string | null> {
     if (!vaultAvailable()) return null;

@@ -14,11 +14,36 @@
 import type { ComposerDraft } from "$lib/stores/composerDrafts.svelte";
 
 /**
- * How long the app stays hidden before letting go. The page has to still be
- * running to do it: Android froze the renderer about 16s after the app left
- * the screen on a Galaxy S24, so this lands well before that.
+ * How long the app stays hidden before letting go on Android / mobile
+ * standalone PWAs. Short enough to beat aggressive OS/OEM freezing, long
+ * enough to skip accidental brief app switches.
  */
-export const RELEASE_AFTER_HIDDEN_MS = 10_000;
+export const ANDROID_RELEASE_AFTER_HIDDEN_MS = 1_500;
+/** iOS freezes standalone PWAs almost immediately on background. */
+export const IOS_PWA_RELEASE_AFTER_HIDDEN_MS = 0;
+/** Retry interval when a transient blocker (e.g. send in flight) clears. */
+export const BLOCKER_RETRY_MS = 2_000;
+/** Backwards-compatible alias. */
+export const RELEASE_AFTER_HIDDEN_MS = ANDROID_RELEASE_AFTER_HIDDEN_MS;
+
+export interface BackgroundReleaseEnv {
+    isAndroidNative: boolean;
+    isIosPwa: boolean;
+    isMobileStandalonePwa: boolean;
+}
+
+/**
+ * Delay (ms) before releasing the crypto store when the app becomes hidden,
+ * or `null` when this runtime does not use background release (e.g. desktop).
+ */
+export function backgroundReleaseDelayMs(
+    env: BackgroundReleaseEnv,
+): number | null {
+    if (env.isIosPwa) return IOS_PWA_RELEASE_AFTER_HIDDEN_MS;
+    if (env.isAndroidNative || env.isMobileStandalonePwa)
+        return ANDROID_RELEASE_AFTER_HIDDEN_MS;
+    return null;
+}
 
 export interface ReleaseInput {
     /** In a call, or joining one: the page carries the call's media. */

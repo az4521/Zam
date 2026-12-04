@@ -27,6 +27,8 @@ import {
     initAsync,
 } from "@matrix-org/matrix-sdk-crypto-wasm";
 import { getCryptoDbName, getCryptoLockName } from "./utils/cryptoStore";
+import { cryptoStoreExists } from "./utils/cryptoStoreExists";
+import { acquireExclusiveLock, hasSharedLock } from "./utils/pushDecryptLock";
 import {
     APP_PAGE_LOCK,
     REGISTRY_STORAGE_KEY,
@@ -35,6 +37,7 @@ import {
 import { parseRegistry } from "./utils/accounts";
 import {
     mergeNewerTokens,
+    pickRecoveredRegistry,
     readRegistryBackup,
     writeRegistryBackup,
 } from "./utils/registryBackup";
@@ -71,7 +74,10 @@ export interface HeadlessDecryptResult {
  * opens meanwhile waits for the lock (crypto.ts, 30s), so everything done
  * under it has to finish well inside that.
  */
-const TO_DEVICE_FETCH_TIMEOUT_MS = 8000;
+const TO_DEVICE_MSC4186_TIMEOUT_MS = 4000;
+const TO_DEVICE_CLASSIC_TIMEOUT_MS = 5000;
+const TO_DEVICE_RETRY_DELAY_MS = 1200;
+const BACKUP_KEY_FETCH_TIMEOUT_MS = 2500;
 
 /**
  * Progress for logcat (HeadlessDecryptor forwards the console) and the worker
@@ -93,6 +99,19 @@ const TO_DEVICE_ONLY_FILTER = JSON.stringify({
 });
 
 /**
+ * Whether a running page currently holds the crypto store lock in shared mode.
+ * Used by the Service Worker to skip waiting on a backgrounded page.
+ */
+export async function hasSharedStoreLock(
+    userId: string,
+    deviceId: string,
+): Promise<boolean | null> {
+    if (!userId || !deviceId) return null;
+    const locks = (globalThis.navigator as Navigator | undefined)?.locks;
+    return hasSharedLock(locks, getCryptoLockName(userId, deviceId));
+}
+
+/**
  * Decrypt one event without a running client. Null when the store is in use
  * by a page, the room key is not available, or anything fails. Never throws.
  */
@@ -111,14 +130,15 @@ export async function decryptHeadless(
         // wait for us.
         await initAsync(params.wasmUrl);
         trace("wasm ready");
-        return await locks.request(
+        return await acquireExclusiveLock(
+            locks,
             getCryptoLockName(params.userId, params.deviceId),
-            { mode: "exclusive", ifAvailable: true },
-            (lock) => {
-                if (lock) return decryptWithStore(params);
-                trace("store in use by a running page");
-                return null;
+            {
+                sharedWaitMs: 2000,
+                exclusiveWaitMs: 9000,
+                onBusy: (reason) => trace(reason),
             },
+            () => decryptWithStore(params),
         );
     } catch (e) {
         trace("failed", e);
@@ -157,6 +177,10 @@ async function decryptWithStore(
     } catch (e) {
         trace("vault restore", e);
     }
+    if (!(await cryptoStoreExists(prefix))) {
+        trace("crypto store missing, skipping");
+        return null;
+    }
     const store = await StoreHandle.open(prefix, undefined);
     startMirroring(mirrorNames, { verify: false });
     let machine: OlmMachine | null = null;
@@ -174,13 +198,27 @@ async function decryptWithStore(
         // message in a sync no client has run yet. Fetch the pending ones and
         // try again. Nothing is acknowledged (no `since`), so the app's own
         // next sync still receives every one of them.
-        if (!(await receivePendingToDevice(machine, params))) {
-            trace("no room key, and no pending to-device messages");
-            return null;
-        }
+        await receivePendingToDevice(machine, params);
         const second = await tryDecrypt(machine, params);
-        if (!second) trace("no room key after to-device messages");
-        return second;
+        if (second) return second;
+
+        // A federated room event can beat its m.room_key to-device message by
+        // ~1s. Wait briefly and poll pending to-device events once more.
+        await new Promise((resolve) =>
+            setTimeout(resolve, TO_DEVICE_RETRY_DELAY_MS),
+        );
+        await receivePendingToDevice(machine, params);
+        const third = await tryDecrypt(machine, params);
+        if (third) return third;
+
+        // Last resort: fetch the single session from server-side key backup if
+        // this device already has the backup decryption key cached.
+        if (await tryImportFromBackup(machine, params)) {
+            const fourth = await tryDecrypt(machine, params);
+            if (fourth) return fourth;
+        }
+        trace("no room key after retries and backup");
+        return null;
     } finally {
         try {
             machine?.close();
@@ -194,7 +232,7 @@ async function decryptWithStore(
         }
         // Every exit after the open, errors included, writes what changed
         // before the page reports its result.
-        await flushVaultBounded();
+        if (vaultAvailable()) await flushVaultBounded();
     }
 }
 
@@ -236,34 +274,130 @@ async function receivePendingToDevice(
     params: HeadlessDecryptParams,
 ): Promise<boolean> {
     const base = params.homeserverUrl.replace(/\/+$/, "");
-    const url =
-        `${base}/_matrix/client/v3/sync?timeout=0&set_presence=offline` +
-        `&filter=${encodeURIComponent(TO_DEVICE_ONLY_FILTER)}`;
-    const res = await fetch(url, {
-        headers: { Authorization: `Bearer ${params.accessToken}` },
-        signal: AbortSignal.timeout(TO_DEVICE_FETCH_TIMEOUT_MS),
-    });
-    if (!res.ok) {
-        trace(`to-device fetch: HTTP ${res.status}`);
-        return false;
+    let events: unknown[] | null = null;
+
+    try {
+        const mscRes = await fetch(
+            `${base}/_matrix/client/unstable/org.matrix.simplified_msc3575/sync?timeout=0`,
+            {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${params.accessToken}`,
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    conn_id: "zam-push-todevice",
+                    extensions: { to_device: { enabled: true } },
+                }),
+                signal: AbortSignal.timeout(TO_DEVICE_MSC4186_TIMEOUT_MS),
+            },
+        );
+        if (mscRes.ok) {
+            const sync = (await mscRes.json()) as {
+                extensions?: { to_device?: { events?: unknown[] } };
+            };
+            events = sync.extensions?.to_device?.events ?? [];
+            trace(`to-device msc4186: ${events.length} events`);
+        } else {
+            trace(`to-device msc4186: HTTP ${mscRes.status}`);
+        }
+    } catch (e) {
+        trace("to-device msc4186", e);
     }
-    const sync = (await res.json()) as {
-        to_device?: { events?: unknown[] };
-        device_one_time_keys_count?: Record<string, number>;
-        device_unused_fallback_key_types?: string[];
-    };
-    const events = sync.to_device?.events ?? [];
-    trace(`to-device fetch: ${events.length} events`);
+
+    if (events === null) {
+        const url =
+            `${base}/_matrix/client/v3/sync?timeout=0&set_presence=offline` +
+            `&filter=${encodeURIComponent(TO_DEVICE_ONLY_FILTER)}`;
+        const res = await fetch(url, {
+            headers: { Authorization: `Bearer ${params.accessToken}` },
+            signal: AbortSignal.timeout(TO_DEVICE_CLASSIC_TIMEOUT_MS),
+        });
+        if (!res.ok) {
+            trace(`to-device fetch: HTTP ${res.status}`);
+            return false;
+        }
+        const sync = (await res.json()) as {
+            to_device?: { events?: unknown[] };
+        };
+        events = sync.to_device?.events ?? [];
+        trace(`to-device fetch: ${events.length} events`);
+    }
+
     if (!events.length) return false;
-    await machine.receiveSyncChanges(
+    await machine.receiveSyncChangesMsc4186(
         JSON.stringify(events),
         new DeviceLists(),
-        new Map(Object.entries(sync.device_one_time_keys_count ?? {})),
-        sync.device_unused_fallback_key_types
-            ? new Set(sync.device_unused_fallback_key_types)
-            : undefined,
+        new Map(),
+        undefined,
     );
     return true;
+}
+
+/**
+ * Fetch the single Megolm session from server key backup if the crypto store
+ * already holds a backup decryption key. Best-effort, never throws.
+ */
+async function tryImportFromBackup(
+    machine: OlmMachine,
+    params: HeadlessDecryptParams,
+): Promise<boolean> {
+    try {
+        const content = params.event.content as
+            Record<string, unknown> | undefined;
+        const sessionId = content?.session_id;
+        if (typeof sessionId !== "string" || !sessionId) return false;
+        const bk = await machine.getBackupKeys();
+        if (!bk.backupVersion || !bk.decryptionKey) return false;
+
+        const base = params.homeserverUrl.replace(/\/+$/, "");
+        const url =
+            `${base}/_matrix/client/v3/room_keys/keys/` +
+            `${encodeURIComponent(params.roomId)}/${encodeURIComponent(sessionId)}` +
+            `?version=${encodeURIComponent(bk.backupVersion)}`;
+        const res = await fetch(url, {
+            headers: { Authorization: `Bearer ${params.accessToken}` },
+            signal: AbortSignal.timeout(BACKUP_KEY_FETCH_TIMEOUT_MS),
+        });
+        if (!res.ok) {
+            trace(`backup fetch: HTTP ${res.status}`);
+            return false;
+        }
+        const body = (await res.json()) as {
+            session_data?: {
+                ephemeral?: unknown;
+                mac?: unknown;
+                ciphertext?: unknown;
+            };
+        };
+        const sd = body.session_data;
+        if (
+            !sd ||
+            typeof sd.ephemeral !== "string" ||
+            typeof sd.mac !== "string" ||
+            typeof sd.ciphertext !== "string"
+        ) {
+            return false;
+        }
+        const decrypted = JSON.parse(
+            bk.decryptionKey.decryptV1(sd.ephemeral, sd.mac, sd.ciphertext),
+        ) as Record<string, unknown>;
+        decrypted.session_id = sessionId;
+        decrypted.room_id = params.roomId;
+        const keysByRoom = new Map([
+            [new RoomId(params.roomId), new Map([[sessionId, decrypted]])],
+        ]);
+        await machine.importBackedUpRoomKeys(
+            keysByRoom,
+            () => {},
+            bk.backupVersion,
+        );
+        trace("imported key from backup");
+        return true;
+    } catch (e) {
+        trace("backup", e);
+        return false;
+    }
 }
 
 export interface HeadlessRefreshParams {
@@ -297,18 +431,24 @@ export async function refreshHeadless(
             trace("refresh: no Web Locks, giving up");
             return null;
         }
-        return await locks.request(
+        return await acquireExclusiveLock(
+            locks,
             APP_PAGE_LOCK,
-            { mode: "exclusive", ifAvailable: true },
-            async (lock) => {
-                if (!lock) {
-                    trace("refresh: an app page is running, it refreshes");
-                    return null;
-                }
+            {
+                sharedWaitMs: 1500,
+                exclusiveWaitMs: 6000,
+                onBusy: (reason) => trace(`refresh: ${reason}`),
+            },
+            async () => {
+                const hasLocalStorage = typeof localStorage !== "undefined";
                 // localStorage may have lost the last refresh's write when the
-                // process died before Chromium committed it; the IndexedDB
-                // copy then holds the live refresh token (mergeNewerTokens).
-                const storedRaw = localStorage.getItem(REGISTRY_STORAGE_KEY);
+                // process died before Chromium committed it (and Service
+                // Workers have no localStorage at all); the IndexedDB copy
+                // holds the live refresh token.
+                const storedRaw = hasLocalStorage
+                    ? localStorage.getItem(REGISTRY_STORAGE_KEY)
+                    : null;
+                const backupRaw = await readRegistryBackup();
                 // The native vault copy is a third source for the same pair.
                 let vaultRaw: string | null = null;
                 if (vaultAvailable()) {
@@ -319,20 +459,33 @@ export async function refreshHeadless(
                     }
                 }
                 let base = parseRegistry(storedRaw);
-                const fromBackup = mergeNewerTokens(
-                    base,
-                    await readRegistryBackup(),
-                );
-                if (fromBackup) base = fromBackup;
-                const merged = mergeNewerTokens(base, vaultRaw) ?? fromBackup;
-                const registryRaw = merged ? JSON.stringify(merged) : storedRaw;
-                if (merged) {
+                let tookFromBackup = false;
+                if (base.accounts.length === 0) {
+                    const recovered =
+                        pickRecoveredRegistry(base, backupRaw) ??
+                        pickRecoveredRegistry(base, vaultRaw);
+                    if (recovered) {
+                        base = recovered;
+                        tookFromBackup = true;
+                    }
+                } else {
+                    const fromBackup = mergeNewerTokens(base, backupRaw);
+                    if (fromBackup) {
+                        base = fromBackup;
+                        tookFromBackup = true;
+                    }
+                    const fromVault = mergeNewerTokens(base, vaultRaw);
+                    if (fromVault) {
+                        base = fromVault;
+                        tookFromBackup = true;
+                    }
+                }
+                const registryRaw =
+                    base.accounts.length > 0 ? JSON.stringify(base) : storedRaw;
+                if (tookFromBackup && hasLocalStorage && registryRaw) {
                     trace("refresh: took newer tokens from the backup");
                     try {
-                        localStorage.setItem(
-                            REGISTRY_STORAGE_KEY,
-                            registryRaw!,
-                        );
+                        localStorage.setItem(REGISTRY_STORAGE_KEY, registryRaw);
                     } catch (e) {
                         trace("refresh: registry write", e);
                     }
@@ -352,13 +505,15 @@ export async function refreshHeadless(
                 if (outcome.registryRaw !== null) {
                     // Still under the lock: the rotated refresh token must be
                     // stored before any app page can read the registry.
-                    try {
-                        localStorage.setItem(
-                            REGISTRY_STORAGE_KEY,
-                            outcome.registryRaw,
-                        );
-                    } catch (e) {
-                        trace("refresh: registry write", e);
+                    if (hasLocalStorage) {
+                        try {
+                            localStorage.setItem(
+                                REGISTRY_STORAGE_KEY,
+                                outcome.registryRaw,
+                            );
+                        } catch (e) {
+                            trace("refresh: registry write", e);
+                        }
                     }
                     await writeRegistryBackup(outcome.registryRaw);
                     if (vaultAvailable()) {

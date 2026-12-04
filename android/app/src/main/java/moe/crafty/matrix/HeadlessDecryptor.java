@@ -20,6 +20,8 @@ import android.webkit.WebViewClient;
 
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.InputStream;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -52,6 +54,7 @@ final class HeadlessDecryptor {
     private static final String CRYPTO_WASM = "/_app/immutable/assets/matrix_sdk_crypto_wasm_bg.";
     // Capacitor copies the built web app here (webDir → assets/public).
     private static final String ASSET_ROOT = "public";
+    private static final Object DECRYPT_LOCK = new Object();
 
     private HeadlessDecryptor() {}
 
@@ -65,9 +68,9 @@ final class HeadlessDecryptor {
         if (Looper.myLooper() == Looper.getMainLooper()) return null;
         if (deviceId == null || deviceId.isEmpty()) {
             Log.i(TAG, "no device id in the session record");
+            PushLog.log(ctx, "headless decrypt skipped: no device id");
             return null;
         }
-        final long started = SystemClock.elapsedRealtime();
         final String params;
         try {
             JSONObject p = new JSONObject();
@@ -82,17 +85,32 @@ final class HeadlessDecryptor {
             return null;
         }
 
-        String json = runPage(ctx, params, timeoutMs, started);
-        if (json == null || json.isEmpty()) return null;
+        final AtomicReference<String> lastStage = new AtomicReference<>("");
+        final long started;
+        final String json;
+        synchronized (DECRYPT_LOCK) {
+            started = SystemClock.elapsedRealtime();
+            json = runPage(ctx, params, timeoutMs, started, 0L, lastStage);
+        }
+        long elapsed = SystemClock.elapsedRealtime() - started;
+        String stage = lastStage.get();
+        String stageSuffix = stage != null && !stage.isEmpty() ? " (" + stage + ")" : "";
+        if (json == null || json.isEmpty()) {
+            PushLog.log(ctx, "headless decrypt failed in " + elapsed + "ms" + stageSuffix);
+            return null;
+        }
         try {
             JSONObject r = new JSONObject(json);
             String type = r.optString("type", "");
             JSONObject content = r.optJSONObject("content");
             if (type.isEmpty() || "m.room.encrypted".equals(type) || content == null) {
+                PushLog.log(ctx, "headless decrypt failed in " + elapsed + "ms" + stageSuffix);
                 return null;
             }
+            PushLog.log(ctx, "headless decrypt ok in " + elapsed + "ms" + stageSuffix);
             return new PushDecryptPlugin.Result(type, content);
         } catch (Throwable t) {
+            PushLog.log(ctx, "headless decrypt parse error in " + elapsed + "ms" + stageSuffix);
             return null;
         }
     }
@@ -103,7 +121,7 @@ final class HeadlessDecryptor {
      */
     private static String runPage(Context ctx, final String params, long timeoutMs,
             long started) {
-        return runPage(ctx, params, timeoutMs, started, 0L);
+        return runPage(ctx, params, timeoutMs, started, 0L, null);
     }
 
     /**
@@ -114,6 +132,11 @@ final class HeadlessDecryptor {
      */
     private static String runPage(Context ctx, final String params, long timeoutMs,
             long started, long lingerMs) {
+        return runPage(ctx, params, timeoutMs, started, lingerMs, null);
+    }
+
+    private static String runPage(Context ctx, final String params, long timeoutMs,
+            long started, long lingerMs, AtomicReference<String> lastStage) {
         final Context app = ctx.getApplicationContext();
         final CountDownLatch done = new CountDownLatch(1);
         final AtomicReference<String> answer = new AtomicReference<>(null);
@@ -123,7 +146,7 @@ final class HeadlessDecryptor {
         main.post(() -> {
             try {
                 installServiceWorkerClient(app);
-                view.set(createWebView(app, params, answer, done));
+                view.set(createWebView(app, params, answer, done, lastStage));
                 view.get().loadUrl(PAGE);
             } catch (Throwable t) {
                 Log.w(TAG, "could not start the WebView", t);
@@ -218,7 +241,8 @@ final class HeadlessDecryptor {
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     private static WebView createWebView(Context app, String params,
-            AtomicReference<String> answer, CountDownLatch done) {
+            AtomicReference<String> answer, CountDownLatch done,
+            AtomicReference<String> lastStage) {
         WebView w = new WebView(app);
         WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true);
@@ -251,7 +275,11 @@ final class HeadlessDecryptor {
         w.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onConsoleMessage(ConsoleMessage m) {
-                Log.i(TAG, m.message());
+                String msg = m.message();
+                Log.i(TAG, msg);
+                if (lastStage != null && msg != null && msg.startsWith("[push-decrypt] ")) {
+                    lastStage.set(msg.substring("[push-decrypt] ".length()));
+                }
                 return true;
             }
         });
@@ -297,6 +325,18 @@ final class HeadlessDecryptor {
                 || path.contains("..")) {
             return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
                 null, null);
+        }
+        String bundleRoot = WebBundleHost.activeServerPath(app);
+        if (bundleRoot != null) {
+            try {
+                File root = new File(bundleRoot).getCanonicalFile();
+                File f = new File(root, path.substring(1)).getCanonicalFile();
+                if (f.getPath().startsWith(root.getPath() + File.separator) && f.isFile()) {
+                    return new WebResourceResponse(mimeFor(path), null, new FileInputStream(f));
+                }
+            } catch (Throwable t) {
+                Log.w(TAG, "bundle asset read failed " + path, t);
+            }
         }
         try {
             InputStream in = app.getAssets().open(ASSET_ROOT + path);

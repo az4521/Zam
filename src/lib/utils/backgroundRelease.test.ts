@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
+    ANDROID_RELEASE_AFTER_HIDDEN_MS,
     DRAFT_SNAPSHOT_MAX_AGE_MS,
+    IOS_PWA_RELEASE_AFTER_HIDDEN_MS,
+    backgroundReleaseDelayMs,
     parseDraftSnapshot,
     releaseBlocker,
     serializeDraftSnapshot,
@@ -73,5 +76,44 @@ describe("draft snapshot", () => {
         expect(parseDraftSnapshot(raw, now)).toEqual({
             "!ok:x": { text: "hi", mentions: [["@a", "@a:x"]] },
         });
+    });
+});
+
+describe("backgroundReleaseDelayMs", () => {
+    it("releases immediately for the iOS Home Screen PWA", () => {
+        expect(
+            backgroundReleaseDelayMs({
+                isAndroidNative: false,
+                isIosPwa: true,
+                isMobileStandalonePwa: false,
+            }),
+        ).toBe(IOS_PWA_RELEASE_AFTER_HIDDEN_MS);
+    });
+
+    it("uses the short delay on Android native and mobile standalone PWAs", () => {
+        expect(
+            backgroundReleaseDelayMs({
+                isAndroidNative: true,
+                isIosPwa: false,
+                isMobileStandalonePwa: false,
+            }),
+        ).toBe(ANDROID_RELEASE_AFTER_HIDDEN_MS);
+        expect(
+            backgroundReleaseDelayMs({
+                isAndroidNative: false,
+                isIosPwa: false,
+                isMobileStandalonePwa: true,
+            }),
+        ).toBe(ANDROID_RELEASE_AFTER_HIDDEN_MS);
+    });
+
+    it("returns null on desktop browsers", () => {
+        expect(
+            backgroundReleaseDelayMs({
+                isAndroidNative: false,
+                isIosPwa: false,
+                isMobileStandalonePwa: false,
+            }),
+        ).toBeNull();
     });
 });

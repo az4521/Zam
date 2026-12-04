@@ -106,10 +106,20 @@ public class PushDecryptPlugin extends Plugin {
         }
     }
 
+    static boolean isPageActive() {
+        return pageActive;
+    }
+
     /** The web layer saying whether it can answer: { active }. */
     @PluginMethod
     public void setActive(PluginCall call) {
-        pageActive = call.getBoolean("active", true);
+        boolean active = call.getBoolean("active", true);
+        pageActive = active;
+        if (!active) {
+            for (Pending req : pending.values()) {
+                req.latch.countDown();
+            }
+        }
         call.resolve();
     }
 

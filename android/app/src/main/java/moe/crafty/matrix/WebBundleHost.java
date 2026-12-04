@@ -70,6 +70,14 @@ final class WebBundleHost {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_AUTO, enabled).apply();
     }
 
+    /** Currently configured WebBundle folder (Capacitor's CAP_SERVER_PATH), or null. */
+    static String activeServerPath(Context context) {
+        String path = context
+            .getSharedPreferences(com.getcapacitor.plugin.WebView.WEBVIEW_PREFS_NAME, Activity.MODE_PRIVATE)
+            .getString(com.getcapacitor.plugin.WebView.CAP_SERVER_PATH, null);
+        return path != null && !path.isEmpty() ? path : null;
+    }
+
     /** Tell Capacitor which folder to serve at launch (null: the APK's own). */
     static void persistServerPath(Context context, String root) {
         SharedPreferences.Editor editor = context

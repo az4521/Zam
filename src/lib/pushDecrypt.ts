@@ -9,12 +9,16 @@
 //
 // This module lets them ask a running page instead: given a room and event id,
 // it decrypts the event with the live client and answers with the cleartext
-// type and content. When no page is running (the app was killed, no tab open)
-// nobody answers and the callers keep their generic fallback after a timeout.
+// type and content. When no page is running (or the page released its store in
+// the background) nobody answers and the headless decryptor takes over.
 
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { PluginListenerHandle } from "@capacitor/core";
-import { fetchSingleEvent } from "$lib/matrix/client";
+import {
+    fetchSingleEvent,
+    isBackgroundReleased,
+    waitForEventDecryption,
+} from "$lib/matrix/client";
 import { getClient } from "$lib/matrix/runtime";
 
 export interface DecryptedForPush {
@@ -35,6 +39,10 @@ export async function decryptForPush(
 ): Promise<DecryptedForPush | null> {
     if (typeof roomId !== "string" || typeof eventId !== "string") return null;
     try {
+        if (isBackgroundReleased()) {
+            mark("released");
+            return null;
+        }
         const client = getClient();
         const room = client?.getRoom(roomId);
         // Not in this room → the push belongs to some other session; say
@@ -55,6 +63,14 @@ export async function decryptForPush(
         ) {
             ev = await fetchSingleEvent(roomId, eventId);
             mark("fetched");
+        }
+        if (
+            !ev ||
+            ev.isDecryptionFailure() ||
+            ev.getType() === "m.room.encrypted"
+        ) {
+            ev = await waitForEventDecryption(roomId, eventId, ev, 1500);
+            mark("waited");
         }
         if (!ev || ev.isDecryptionFailure()) {
             mark("undecryptable");

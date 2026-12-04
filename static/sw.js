@@ -658,6 +658,24 @@ function validUserId(value) {
 // Mirrors isValidPushTag in src/lib/utils/pushTag.ts.
 const PUSH_TAG_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 
+function parseOAuthFields(rawOauth, rawExpiresAt) {
+	const clientId =
+		rawOauth && typeof rawOauth === "object"
+			? nonBlank(rawOauth.clientId)
+			: null;
+	const issuer =
+		rawOauth && typeof rawOauth === "object"
+			? nonBlank(rawOauth.issuer)
+			: null;
+	if (!clientId || !issuer) return {};
+	return {
+		oauth: { clientId, issuer },
+		...(typeof rawExpiresAt === "number" && Number.isFinite(rawExpiresAt)
+			? { accessTokenExpiresAt: rawExpiresAt }
+			: {}),
+	};
+}
+
 function parseSessionRecord(raw) {
 	if (typeof raw !== "string" || raw.trim().length === 0) return null;
 	let parsed;
@@ -691,6 +709,7 @@ function parseSessionRecord(raw) {
 		accessToken,
 		userId,
 		deviceId: nonBlank(rawDevice),
+		...parseOAuthFields(parsed.oauth, parsed.accessTokenExpiresAt),
 		// The account's push tag (src/lib/utils/pushTag.ts), when it has a
 		// well-formed one. Only the account map uses it.
 		pushTag:
@@ -705,7 +724,7 @@ function parseSessionRecord(raw) {
  * the whole credential tuple is present and well-formed: a three-field best
  * effort is precisely the tear this record exists to make impossible.
  */
-function buildSessionRecord(hs, token, user, device) {
+function buildSessionRecord(hs, token, user, device, oauthInfo, expiresAt) {
 	const homeserverUrl = validHomeserverUrl(hs);
 	const accessToken = nonBlank(token);
 	const userId = validUserId(user);
@@ -718,6 +737,7 @@ function buildSessionRecord(hs, token, user, device) {
 		// Always present, explicitly null when unknown: an omitted key would be
 		// indistinguishable from a truncated record.
 		deviceId: nonBlank(device),
+		...parseOAuthFields(oauthInfo, expiresAt),
 	});
 }
 
@@ -728,6 +748,8 @@ let homeserverUrl = null;
 // always resolves to "show the notification".
 let userId = null;
 let deviceId = null;
+let oauth = null;
+let accessTokenExpiresAt = null;
 // Cached active-session heartbeat, read by shouldStayQuiet() below and reset
 // here whenever the identity changes. Declared with the rest of the module
 // state so the `message` listener never references it before its `let`.
@@ -779,7 +801,14 @@ function parseAccountSessions(raw) {
 // The active account's session, or null.
 function activeSessionRecord() {
 	if (!accessToken || !homeserverUrl || !userId) return null;
-	return { accessToken, homeserverUrl, userId, deviceId };
+	return {
+		accessToken,
+		homeserverUrl,
+		userId,
+		deviceId,
+		oauth,
+		accessTokenExpiresAt,
+	};
 }
 
 // The user id a push names, from its payload: the account whose push tag it
@@ -875,6 +904,8 @@ const authReady = (async () => {
 		homeserverUrl = session.homeserverUrl;
 		userId = session.userId;
 		deviceId = session.deviceId;
+		oauth = session.oauth || null;
+		accessTokenExpiresAt = session.accessTokenExpiresAt ?? null;
 	}
 })();
 
@@ -1107,6 +1138,8 @@ self.addEventListener("message", (event) => {
 					event.data.accessToken,
 					event.data.userId,
 					event.data.deviceId,
+					event.data.oauth,
+					event.data.accessTokenExpiresAt,
 				);
 				// Guaranteed non-null whenever `record` is: build and parse run
 				// the same checks over the same values.
@@ -1121,6 +1154,10 @@ self.addEventListener("message", (event) => {
 				homeserverUrl = session ? session.homeserverUrl : null;
 				userId = session ? session.userId : null;
 				deviceId = session ? session.deviceId : null;
+				oauth = session ? session.oauth || null : null;
+				accessTokenExpiresAt = session
+					? (session.accessTokenExpiresAt ?? null)
+					: null;
 				// A new identity invalidates any cached heartbeat decision.
 				activeSessionCache = {};
 				await queueWrite(async () => {
@@ -1184,6 +1221,8 @@ self.addEventListener("message", (event) => {
 				homeserverUrl = null;
 				userId = null;
 				deviceId = null;
+				oauth = null;
+				accessTokenExpiresAt = null;
 				activeSessionCache = {};
 				await queueWrite(async () => {
 					// The record holds the token, so it goes FIRST and alone:
@@ -1677,11 +1716,97 @@ async function prunePickerThumbCaches() {
 // event/room/sender from the homeserver (using the stored auth) to show a
 // useful notification, then fall back to a generic one.
 
+const SW_TOKEN_REFRESH_MARGIN_MS = 60000;
+const swRefreshInFlight = new Map();
+
+function sessionNeedsRefresh(session, now) {
+	return !!(
+		session &&
+		session.oauth &&
+		typeof session.accessTokenExpiresAt === "number" &&
+		session.accessTokenExpiresAt > 0 &&
+		session.accessTokenExpiresAt - now <= SW_TOKEN_REFRESH_MARGIN_MS
+	);
+}
+
+async function refreshSwSession(session) {
+	if (!session || !session.oauth || !session.userId) return null;
+	const existing = swRefreshInFlight.get(session.userId);
+	if (existing) return existing;
+	const run = (async () => {
+		const headless = self.pushDecryptHeadless;
+		if (!headless || typeof headless.refreshHeadless !== "function") return null;
+		const fresh = await headless
+			.refreshHeadless({
+				userId: session.userId,
+				accessToken: session.accessToken,
+			})
+			.catch(() => null);
+		if (!fresh || typeof fresh.accessToken !== "string" || !fresh.accessToken) {
+			return null;
+		}
+		session.accessToken = fresh.accessToken;
+		if (typeof fresh.expiresAt === "number") {
+			session.accessTokenExpiresAt = fresh.expiresAt;
+		}
+		if (userId === session.userId) {
+			accessToken = fresh.accessToken;
+			if (typeof fresh.expiresAt === "number") {
+				accessTokenExpiresAt = fresh.expiresAt;
+			}
+			const updatedRecord = buildSessionRecord(
+				homeserverUrl,
+				accessToken,
+				userId,
+				deviceId,
+				oauth,
+				accessTokenExpiresAt,
+			);
+			if (updatedRecord) {
+				await queueWrite(() => dbSet(SESSION_KEY, updatedRecord)).catch(() => {});
+			}
+		}
+		if (accountSessions[session.userId]) {
+			accountSessions[session.userId].accessToken = fresh.accessToken;
+			if (typeof fresh.expiresAt === "number") {
+				accountSessions[session.userId].accessTokenExpiresAt = fresh.expiresAt;
+			}
+			await queueWrite(async () => {
+				const rawAccounts = await dbGet(ACCOUNTS_KEY).catch(() => null);
+				if (!rawAccounts || typeof rawAccounts !== "object" || Array.isArray(rawAccounts)) {
+					return;
+				}
+				const entryRaw = rawAccounts[session.userId];
+				if (typeof entryRaw !== "string") return;
+				try {
+					const parsed = JSON.parse(entryRaw);
+					if (!parsed || typeof parsed !== "object") return;
+					parsed.accessToken = fresh.accessToken;
+					if (typeof fresh.expiresAt === "number") {
+						parsed.accessTokenExpiresAt = fresh.expiresAt;
+					}
+					await dbSet(ACCOUNTS_KEY, {
+						...rawAccounts,
+						[session.userId]: JSON.stringify(parsed),
+					});
+				} catch {
+					/* best effort */
+				}
+			}).catch(() => {});
+		}
+		return session;
+	})().finally(() => {
+		swRefreshInFlight.delete(session.userId);
+	});
+	swRefreshInFlight.set(session.userId, run);
+	return run;
+}
+
 // `session` is the account to ask as; omitted, the active account.
-async function mxGet(path, session) {
+async function mxGetWithStatus(path, session) {
 	await authReady;
 	const s = session === undefined ? activeSessionRecord() : session;
-	if (!s) return null;
+	if (!s) return { ok: false, status: 0, errcode: null, json: null };
 	const base = s.homeserverUrl.endsWith("/")
 		? s.homeserverUrl.slice(0, -1)
 		: s.homeserverUrl;
@@ -1689,11 +1814,27 @@ async function mxGet(path, session) {
 		const res = await fetch(base + path, {
 			headers: { Authorization: `Bearer ${s.accessToken}` },
 		});
-		if (!res.ok) return null;
-		return await res.json();
+		if (!res.ok) {
+			let errcode = null;
+			try {
+				const errJson = await res.json();
+				if (errJson && typeof errJson.errcode === "string") {
+					errcode = errJson.errcode;
+				}
+			} catch {
+				/* ignore */
+			}
+			return { ok: false, status: res.status, errcode, json: null };
+		}
+		return { ok: true, status: res.status, errcode: null, json: await res.json() };
 	} catch {
-		return null;
+		return { ok: false, status: -1, errcode: null, json: null };
 	}
+}
+
+async function mxGet(path, session) {
+	const res = await mxGetWithStatus(path, session);
+	return res.json;
 }
 
 // #region mirrored:mentions
@@ -1816,6 +1957,10 @@ function roomUnreadFromSync(json, roomId) {
 async function fetchRoomUnreadCounts(roomIds, session) {
 	await authReady;
 	if (!session || !roomIds.length) return null;
+	if (sessionNeedsRefresh(session, Date.now())) {
+		const refreshed = await refreshSwSession(session);
+		if (refreshed) session = refreshed;
+	}
 	const base = session.homeserverUrl.endsWith("/")
 		? session.homeserverUrl.slice(0, -1)
 		: session.homeserverUrl;
@@ -1886,6 +2031,7 @@ async function closeReadRoomNotifications(session) {
  * the first `{ type, content }` answer, or null when no page answers in time.
  */
 const DECRYPT_VIA_PAGE_TIMEOUT_MS = 3000;
+const DECRYPT_VIA_HIDDEN_PAGE_TIMEOUT_MS = 2000;
 async function decryptViaPage(roomId, eventId) {
 	let clients = [];
 	try {
@@ -1897,13 +2043,17 @@ async function decryptViaPage(roomId, eventId) {
 		return null;
 	}
 	if (!clients.length) return null;
+	const allHidden = clients.every((c) => c.visibilityState === "hidden");
+	const timeoutMs = allHidden
+		? DECRYPT_VIA_HIDDEN_PAGE_TIMEOUT_MS
+		: DECRYPT_VIA_PAGE_TIMEOUT_MS;
 	return new Promise((resolve) => {
 		let pending = clients.length;
 		const done = (value) => {
 			clearTimeout(timer);
 			resolve(value);
 		};
-		const timer = setTimeout(() => resolve(null), DECRYPT_VIA_PAGE_TIMEOUT_MS);
+		const timer = setTimeout(() => done(null), timeoutMs);
 		for (const client of clients) {
 			const channel = new MessageChannel();
 			channel.port1.onmessage = (e) => {
@@ -1940,7 +2090,7 @@ try {
 }
 
 // Matches HEADLESS_DECRYPT_TIMEOUT on Android (MatrixMessagingService.java).
-const HEADLESS_DECRYPT_TIMEOUT_MS = 8000;
+const HEADLESS_DECRYPT_TIMEOUT_MS = 12000;
 
 /**
  * Decrypt in this worker when no page could: opens the crypto store itself,
@@ -2137,17 +2287,47 @@ async function buildNotification(data, session) {
 
 	if (roomId && eventId && session) {
 		const rid = encodeURIComponent(roomId);
+		let refreshedThisPush = false;
+		if (sessionNeedsRefresh(session, Date.now())) {
+			refreshedThisPush = true;
+			const refreshed = await refreshSwSession(session);
+			if (refreshed) session = refreshed;
+		}
 
-		const nameRes = await mxGet(
+		let nameRes = await mxGet(
 			`/_matrix/client/v3/rooms/${rid}/state/m.room.name/`,
 			session,
 		);
 		if (nameRes && nameRes.name) title = nameRes.name;
 
-		let event = await mxGet(
+		let eventRes = await mxGetWithStatus(
 			`/_matrix/client/v3/rooms/${rid}/event/${encodeURIComponent(eventId)}`,
 			session,
 		);
+		if (
+			!eventRes.ok &&
+			(eventRes.status === 401 || eventRes.errcode === "M_UNKNOWN_TOKEN") &&
+			session.oauth &&
+			!refreshedThisPush
+		) {
+			refreshedThisPush = true;
+			const refreshed = await refreshSwSession(session);
+			if (refreshed) {
+				session = refreshed;
+				eventRes = await mxGetWithStatus(
+					`/_matrix/client/v3/rooms/${rid}/event/${encodeURIComponent(eventId)}`,
+					session,
+				);
+				if (!nameRes) {
+					nameRes = await mxGet(
+						`/_matrix/client/v3/rooms/${rid}/state/m.room.name/`,
+						session,
+					);
+					if (nameRes && nameRes.name) title = nameRes.name;
+				}
+			}
+		}
+		let event = eventRes.json;
 		// A thread reply, read from the wire content: the relation stays
 		// outside the encryption, so it is there before any decryption.
 		// Mirrors isThreadReplyContent in src/lib/utils/threadNotification.ts.
@@ -2193,10 +2373,23 @@ async function buildNotification(data, session) {
 		// pushes are worth asking it about; any other account's store is free
 		// for the worker's own decryptor.
 		if (event && event.type === "m.room.encrypted") {
-			const clear =
-				(session.userId === userId
-					? await decryptViaPage(roomId, eventId)
-					: null) || (await decryptInWorker(roomId, event, session));
+			let clear = null;
+			if (session.userId === userId) {
+				const pageHoldsLock =
+					session.deviceId &&
+					self.pushDecryptHeadless &&
+					typeof self.pushDecryptHeadless.hasSharedStoreLock === "function"
+						? await self.pushDecryptHeadless
+								.hasSharedStoreLock(session.userId, session.deviceId)
+								.catch(() => null)
+						: null;
+				if (pageHoldsLock !== false) {
+					clear = await decryptViaPage(roomId, eventId);
+				}
+			}
+			if (!clear) {
+				clear = await decryptInWorker(roomId, event, session);
+			}
 			if (clear) event = { ...event, type: clear.type, content: clear.content };
 			// A "mentions only" room: the server pushed this only because it
 			// cannot read it. Show it if it mentions us; otherwise (or when it
@@ -2634,7 +2827,11 @@ self.addEventListener("push", (event) => {
 				authReady,
 				new Promise((resolve) => setTimeout(resolve, 3000)),
 			]).catch(() => {});
-			const session = sessionForAccount(accountOfPush(data));
+			let session = sessionForAccount(accountOfPush(data));
+			if (session && sessionNeedsRefresh(session, Date.now())) {
+				const refreshed = await refreshSwSession(session);
+				if (refreshed) session = refreshed;
+			}
 			// Another device is demonstrably in use → stay quiet. Checked first
 			// so none of the enrichment fetches below run when we won't show
 			// anything. Never throws; returns false on any doubt.

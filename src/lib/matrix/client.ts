@@ -407,6 +407,11 @@ import {
 import { mapWithConcurrency } from "$lib/utils/async";
 import { createBoundedIdMap } from "$lib/utils/notifyDecrypted";
 import {
+    getActiveAccount,
+    syncRefreshedTokensFromStorage,
+} from "$lib/stores/accounts.svelte";
+import { holdAppPageLock, releaseAppPageLock } from "$lib/appPageLock";
+import {
     shouldPrimePaginationToken,
     shouldRecheckHistoryStart,
 } from "$lib/utils/roomStateHealth";
@@ -499,6 +504,7 @@ import {
     rememberPendingWipe,
 } from "$lib/utils/pendingCryptoWipe";
 import { dropMirror, flushMirror } from "$lib/idbMirror";
+import { vaultAvailable } from "$lib/nativeVault";
 import { runLogoutSequence } from "$lib/utils/logoutSequence";
 import {
     ROOM_ENCRYPTION_EVENT_TYPE,
@@ -1582,6 +1588,10 @@ export function setSyncRestarter(restart: (() => Promise<void>) | null): void {
     syncRestarter = restart;
 }
 
+export function isBackgroundReleased(): boolean {
+    return backgroundReleased;
+}
+
 /**
  * Bring the client back after releaseClientForBackground, without a reload:
  * a fresh crypto engine (once the push decryptor has let go of the store),
@@ -1593,6 +1603,17 @@ export async function restartAfterBackgroundRelease(): Promise<boolean> {
     const userId = client.getUserId();
     const deviceId = client.getDeviceId();
     if (!userId || !deviceId) return false;
+    await holdAppPageLock();
+    await syncRefreshedTokensFromStorage();
+    const stored = getActiveAccount();
+    if (
+        stored &&
+        stored.userId === userId &&
+        stored.accessToken !== client.getAccessToken()
+    ) {
+        logSync("tokens rotated while backgrounded, reloading");
+        return false;
+    }
     if (!(await restartCrypto(client, userId, deviceId))) return false;
     backgroundReleased = false;
     retryEngineLostDecryptions(client);
@@ -1702,7 +1723,21 @@ export async function releaseClientForBackground(): Promise<boolean> {
         );
         return false;
     }
+    if (vaultAvailable()) {
+        let flushTimer: ReturnType<typeof setTimeout> | undefined;
+        try {
+            await Promise.race([
+                flushMirror(),
+                new Promise<void>((resolve) => {
+                    flushTimer = setTimeout(resolve, 2000);
+                }),
+            ]);
+        } finally {
+            if (flushTimer !== undefined) clearTimeout(flushTimer);
+        }
+    }
     releaseCryptoStoreLocks();
+    releaseAppPageLock();
     logSync("released in the background");
     return true;
 }
@@ -5257,12 +5292,16 @@ export async function initServiceWorker(): Promise<void> {
     const uid = matrixClient.getUserId() ?? undefined;
     const devId = matrixClient.getDeviceId() ?? undefined;
     if (!token || !hsUrl) return;
+    const account = getActiveAccount();
+    const sameAccount = account && account.userId === uid ? account : null;
     const authMsg = {
         type: "SET_AUTH",
         accessToken: token,
         homeserverUrl: hsUrl,
         userId: uid,
         deviceId: devId,
+        oauth: sameAccount?.oauth ?? null,
+        accessTokenExpiresAt: sameAccount?.accessTokenExpiresAt ?? null,
     };
     const notifMsg = {
         type: "SET_NOTIF_PRIVACY",
@@ -5311,12 +5350,17 @@ export function updateServiceWorkerAuth(accessToken?: string): void {
     const token = accessToken ?? matrixClient.getAccessToken();
     const hsUrl = matrixClient.getHomeserverUrl();
     if (!token || !hsUrl) return;
+    const uid = matrixClient?.getUserId() ?? undefined;
+    const account = getActiveAccount();
+    const sameAccount = account && account.userId === uid ? account : null;
     const authMsg = {
         type: "SET_AUTH",
         accessToken: token,
         homeserverUrl: hsUrl,
-        userId: matrixClient?.getUserId() ?? undefined,
+        userId: uid,
         deviceId: matrixClient?.getDeviceId() ?? undefined,
+        oauth: sameAccount?.oauth ?? null,
+        accessTokenExpiresAt: sameAccount?.accessTokenExpiresAt ?? null,
     };
     // Keep the controllerchange re-post on the new account's token.
     latestSwAuthMessage = authMsg;
@@ -7974,6 +8018,12 @@ export function fetchSingleEvent(
             // timelineTick bump) — await it here instead. No-op when the room
             // is unencrypted.
             await matrixClient!.decryptEventIfNeeded(ev);
+            if (
+                ev.isDecryptionFailure() &&
+                singleEventCache.get(key) === promise
+            ) {
+                singleEventCache.delete(key);
+            }
             return ev;
         })
         .catch(() => {
@@ -7988,6 +8038,88 @@ export function fetchSingleEvent(
         singleEventCache.delete(oldest);
     }
     return promise;
+}
+
+/**
+ * Wait briefly for a fetched or local encrypted event to decrypt as room keys
+ * arrive, retrying once mid-wait. Never throws.
+ */
+export async function waitForEventDecryption(
+    roomId: string,
+    eventId: string,
+    initialEv: MatrixEvent | null,
+    timeoutMs: number,
+): Promise<MatrixEvent | null> {
+    const client = matrixClient;
+    if (!client) return initialEv;
+
+    const isClear = (e: MatrixEvent | null | undefined): boolean =>
+        !!e && !e.isDecryptionFailure() && e.getType() !== "m.room.encrypted";
+
+    const localNow = client.getRoom(roomId)?.findEventById(eventId);
+    if (localNow && isClear(localNow)) return localNow;
+    if (initialEv && isClear(initialEv)) return initialEv;
+
+    const targetEv = localNow ?? initialEv;
+
+    return await new Promise<MatrixEvent | null>((resolve) => {
+        let settled = false;
+        let retryTimer: ReturnType<typeof setTimeout> | undefined;
+        let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
+
+        const finish = (result: MatrixEvent | null) => {
+            if (settled) return;
+            settled = true;
+            if (retryTimer !== undefined) clearTimeout(retryTimer);
+            if (timeoutTimer !== undefined) clearTimeout(timeoutTimer);
+            client.off(
+                MatrixEventEvent.Decrypted as never,
+                onDecrypted as never,
+            );
+            resolve(result);
+        };
+
+        const onDecrypted = (ev: MatrixEvent) => {
+            if (ev.getId() === eventId && isClear(ev)) {
+                finish(ev);
+            }
+        };
+
+        client.on(MatrixEventEvent.Decrypted as never, onDecrypted as never);
+
+        retryTimer = setTimeout(
+            () => {
+                const latest =
+                    client.getRoom(roomId)?.findEventById(eventId) ?? targetEv;
+                if (isClear(latest)) {
+                    finish(latest);
+                    return;
+                }
+                const backend = (
+                    client as unknown as {
+                        cryptoBackend?: Parameters<
+                            MatrixEvent["attemptDecryption"]
+                        >[0];
+                    }
+                ).cryptoBackend;
+                if (latest && backend && latest.isDecryptionFailure()) {
+                    void latest
+                        .attemptDecryption(backend, { isRetry: true })
+                        .then(() => {
+                            if (isClear(latest)) finish(latest);
+                        })
+                        .catch(() => {});
+                }
+            },
+            Math.min(500, timeoutMs),
+        );
+
+        timeoutTimer = setTimeout(() => {
+            const latest =
+                client.getRoom(roomId)?.findEventById(eventId) ?? targetEv;
+            finish(isClear(latest) ? latest : initialEv);
+        }, timeoutMs);
+    });
 }
 
 /** Pages backwards until `eventId` appears in the live timeline or `maxBatches` is exhausted.

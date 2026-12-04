@@ -107,7 +107,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
     private static final long DECRYPT_TIMEOUT = 4000L;
     // ...and for the hidden WebView to start, load the crypto WASM and decrypt
     // it when the app is not running.
-    private static final long HEADLESS_DECRYPT_TIMEOUT = 8000L;
+    private static final long HEADLESS_DECRYPT_TIMEOUT = 12000L;
     // How long a push waits for the network to be validated after the phone
     // wakes from Doze (waitForValidatedNetwork), and the pause before the one
     // retry of a failed enrichment request.
@@ -428,9 +428,11 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                         // The running app only holds the ACTIVE account's
                         // keys; another account's store is free for the
                         // hidden decryptor even while the app is open.
+                        boolean pageWasActive = sessionIsActive && PushDecryptPlugin.isPageActive();
                         PushDecryptPlugin.Result clear = sessionIsActive
                             ? PushDecryptPlugin.request(roomId, eventId, DECRYPT_TIMEOUT)
                             : null;
+                        boolean fromPage = clear != null;
                         if (clear == null) {
                             clear = HeadlessDecryptor.decrypt(ctx, hs, token,
                                 selfUserId, selfDeviceId, roomId, event,
@@ -439,6 +441,11 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                         if (clear != null) {
                             event.put("type", clear.type);
                             event.put("content", clear.content);
+                            PushLog.log(ctx, tag + "decrypted via "
+                                + (fromPage ? "page" : "headless"));
+                        } else {
+                            PushLog.log(ctx, tag + "decryption failed (pageActive="
+                                + pageWasActive + ")");
                         }
                         // A mentions-only room gets every encrypted message
                         // pushed (via the e2ee_mentions override), so notify

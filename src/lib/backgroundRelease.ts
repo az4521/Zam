@@ -1,25 +1,24 @@
-// Android: keep push decryption working while the app sits in the background.
+// Mobile (Android native, iOS PWA, mobile standalone PWA): keep push
+// decryption working while the app sits in the background.
 //
 // A push is decrypted by asking this page (pushDecrypt.ts) or, failing that,
-// by the hidden decryptor (pushDecryptHeadless.ts), which may only open the
-// crypto store while no page holds its lock. But the page's JavaScript doesn't
-// run while the app is in the background: the WebView holds a push's request
-// until the activity resumes (seen answering 6.5 minutes late, the moment the
-// app was opened), even when Android thaws the renderer for the push. So a
-// backgrounded page can't decrypt anything, and its lock shuts the hidden
-// decryptor out.
+// by the headless decryptor (pushDecryptHeadless.ts), which may only open the
+// crypto store while no page holds its lock. When the OS freezes a
+// backgrounded page, its JavaScript stops running so it can't decrypt pushes,
+// yet it still holds the crypto store lock and shuts the headless decryptor
+// out.
 //
-// So once the app has been hidden for RELEASE_AFTER_HIDDEN_MS, the page tells
-// the push service not to ask it, stops its client (closing its OlmMachine)
-// and, once the engine has finished the calls it had already taken, releases
-// the store's lock: every push is then decrypted by the hidden decryptor. Coming back restarts crypto and sync in place (the lock is
-// waited for if a push decrypt holds it). If that fails the app reloads, as
-// an account switch does, with drafts carried across. Skipped while anything
-// a reload would cut off is running (see releaseBlocker).
+// So once hidden (immediately on iOS PWA, after a short delay on Android and
+// mobile standalone PWAs), the page marks itself inactive, stops its client
+// (closing its OlmMachine), and releases the store lock and app-page lock once
+// the crypto engine is idle. Coming back re-acquires the app-page lock, syncs
+// any tokens refreshed while backgrounded, and restarts crypto and sync in
+// place (reloading with drafts saved if tokens rotated or restart fails).
 
 import { Capacitor } from "@capacitor/core";
 import {
-    RELEASE_AFTER_HIDDEN_MS,
+    BLOCKER_RETRY_MS,
+    backgroundReleaseDelayMs,
     releaseBlocker,
 } from "$lib/utils/backgroundRelease";
 import {
@@ -35,22 +34,46 @@ import { voiceCallState } from "$lib/stores/voiceCall.svelte";
 import { liveLocationState } from "$lib/stores/liveLocation.svelte";
 import { hasOutboxItems } from "$lib/stores/outbox.svelte";
 import { pageKeepAliveHolds } from "$lib/stores/pageKeepAlive";
+import { isIosHomeScreenApp } from "$lib/webPush";
 
 /** Start watching for the app going to the background. Returns the teardown. */
 export function initBackgroundRelease(): () => void {
-    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android")
-        return () => {};
+    const isAndroidNative =
+        Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
+    const isIosPwa = isIosHomeScreenApp();
+    const isMobileStandalonePwa =
+        !Capacitor.isNativePlatform() &&
+        !isIosPwa &&
+        typeof window !== "undefined" &&
+        typeof navigator !== "undefined" &&
+        navigator.maxTouchPoints > 0 &&
+        !!window.matchMedia?.("(display-mode: standalone)").matches;
+
+    const delay = backgroundReleaseDelayMs({
+        isAndroidNative,
+        isIosPwa,
+        isMobileStandalonePwa,
+    });
+    if (delay === null) return () => {};
 
     let timer: ReturnType<typeof setTimeout> | null = null;
     // The release in progress or done; null while the page holds the store.
     let release: Promise<void> | null = null;
     // Coming back: restarting in place (or reloading). One at a time.
     let returning: Promise<void> | null = null;
+    let lastBlockerReason: string | null = null;
 
-    const tryRelease = () => {
+    const clearTimer = () => {
+        if (timer !== null) {
+            clearTimeout(timer);
+            timer = null;
+        }
+    };
+
+    const tryRelease = (force = false) => {
         timer = null;
-        if (release || returning || document.visibilityState !== "hidden")
-            return;
+        if (release || returning) return;
+        if (!force && document.visibilityState !== "hidden") return;
         if (!getClient()) return;
         const why = releaseBlocker({
             inCall:
@@ -62,16 +85,34 @@ export function initBackgroundRelease(): () => void {
             keepAliveHolds: pageKeepAliveHolds(),
         });
         if (why) {
-            // Stays as before: the push service asks this page first.
-            logSync(`background release skipped: ${why}`);
+            // Re-check periodically while hidden so a transient blocker (such
+            // as an outgoing send finishing) does not strand the lock forever.
+            if (why !== lastBlockerReason) {
+                lastBlockerReason = why;
+                logSync(`background release skipped: ${why}`);
+            }
+            if (!force && document.visibilityState === "hidden") {
+                timer = setTimeout(() => tryRelease(false), BLOCKER_RETRY_MS);
+            }
             return;
         }
-        release = (async () => {
-            // First, so a push arriving meanwhile goes straight to the
-            // hidden decryptor (which waits for the lock if it must).
-            await setPushDecryptPageActive(false);
-            await releaseClientForBackground();
-        })();
+        lastBlockerReason = null;
+        release = Promise.all([
+            setPushDecryptPageActive(false),
+            releaseClientForBackground(),
+        ]).then(() => {});
+    };
+
+    const scheduleOrRelease = () => {
+        if (release || returning || document.visibilityState !== "hidden") {
+            return;
+        }
+        if (delay === 0) {
+            clearTimer();
+            tryRelease(false);
+        } else if (timer === null) {
+            timer = setTimeout(() => tryRelease(false), delay);
+        }
     };
 
     const comeBack = async (released: Promise<void>) => {
@@ -83,8 +124,8 @@ export function initBackgroundRelease(): () => void {
             logSync(`restart after the background release failed: ${err}`);
         }
         if (!restarted) {
-            // The client is gone for good: start over, as an account switch
-            // does. The open room and drafts come back with it.
+            // The client is gone for good (or tokens rotated while away):
+            // start over, as an account switch does. Drafts come back with it.
             saveDraftsForReload();
             window.location.reload();
             return;
@@ -92,28 +133,52 @@ export function initBackgroundRelease(): () => void {
         await setPushDecryptPageActive(true);
     };
 
-    const onVisibility = () => {
-        if (document.visibilityState === "hidden") {
-            if (!release && !returning && timer === null)
-                timer = setTimeout(tryRelease, RELEASE_AFTER_HIDDEN_MS);
-            return;
-        }
-        if (timer !== null) {
-            clearTimeout(timer);
-            timer = null;
-        }
+    const startComeBack = () => {
+        lastBlockerReason = null;
+        clearTimer();
         if (release && !returning) {
             const released = release;
             returning = comeBack(released).finally(() => {
                 release = null;
                 returning = null;
+                // A quick visible->hidden transition while restarting must not
+                // leave the hidden app holding the store lock.
+                if (document.visibilityState === "hidden") {
+                    scheduleOrRelease();
+                }
             });
         }
     };
 
+    const onVisibility = () => {
+        if (document.visibilityState === "hidden") {
+            scheduleOrRelease();
+            return;
+        }
+        startComeBack();
+    };
+
+    const onPageHide = () => {
+        clearTimer();
+        tryRelease(true);
+    };
+
+    const onPageShow = () => {
+        if (document.visibilityState === "visible") startComeBack();
+    };
+
     document.addEventListener("visibilitychange", onVisibility);
+    if (delay === 0) {
+        window.addEventListener("pagehide", onPageHide);
+        window.addEventListener("pageshow", onPageShow);
+    }
+
     return () => {
         document.removeEventListener("visibilitychange", onVisibility);
-        if (timer !== null) clearTimeout(timer);
+        if (delay === 0) {
+            window.removeEventListener("pagehide", onPageHide);
+            window.removeEventListener("pageshow", onPageShow);
+        }
+        clearTimer();
     };
 }

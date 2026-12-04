@@ -36,6 +36,90 @@ if (wasmFiles.length !== 1) {
 }
 const wasmPath = `/_app/immutable/assets/${wasmFiles[0]}`;
 
+const bindingsPath = join(
+    root,
+    "node_modules/@matrix-org/matrix-sdk-crypto-wasm/pkg/matrix_sdk_crypto_wasm_bg.js",
+);
+const wasmCachePath = join(root, "src/lib/utils/pushWasmCache.ts");
+
+// Replace @matrix-org/matrix-sdk-crypto-wasm's default entrypoint with a
+// CacheStorage-backed, retryable loader: its own initAsync uses bare fetch()
+// (bypassing CacheStorage in a Service Worker) and caches a rejected promise
+// forever.
+const cryptoWasmCachePlugin = {
+    name: "zam-crypto-wasm-cache",
+    setup(buildApi) {
+        buildApi.onResolve(
+            { filter: /^@matrix-org\/matrix-sdk-crypto-wasm$/ },
+            () => ({
+                path: "zam-crypto-wasm-entry",
+                namespace: "zam-crypto-wasm",
+            }),
+        );
+        buildApi.onLoad(
+            { filter: /^zam-crypto-wasm-entry$/, namespace: "zam-crypto-wasm" },
+            () => ({
+                resolveDir: root,
+                loader: "js",
+                contents: `
+import * as bindings from ${JSON.stringify(bindingsPath)};
+import { fetchCryptoWasm } from ${JSON.stringify(wasmCachePath)};
+
+bindings.__wbg_set_wasm(
+    new Proxy(
+        {},
+        {
+            get() {
+                throw new Error(
+                    "@matrix-org/matrix-sdk-crypto-wasm was used before it was initialized. Call \`initAsync\` first.",
+                );
+            },
+        },
+    ),
+);
+
+let loaded = false;
+let modPromise = null;
+
+async function loadModuleAsync(url) {
+    const res = await fetchCryptoWasm(url);
+    const imports = { "./matrix_sdk_crypto_wasm_bg.js": bindings };
+    let instance;
+    if (typeof WebAssembly.instantiateStreaming === "function") {
+        const fallback = res.clone();
+        try {
+            ({ instance } = await WebAssembly.instantiateStreaming(res, imports));
+        } catch {
+            const bytes = await fallback.arrayBuffer();
+            ({ instance } = await WebAssembly.instantiate(bytes, imports));
+        }
+    } else {
+        const bytes = await res.arrayBuffer();
+        ({ instance } = await WebAssembly.instantiate(bytes, imports));
+    }
+    bindings.__wbg_set_wasm(instance.exports);
+    instance.exports.__wbindgen_start();
+    loaded = true;
+}
+
+export async function initAsync(url) {
+    if (loaded) return;
+    if (!modPromise) {
+        modPromise = loadModuleAsync(url).catch((err) => {
+            modPromise = null;
+            throw err;
+        });
+    }
+    await modPromise;
+}
+
+export * from ${JSON.stringify(bindingsPath)};
+`,
+            }),
+        );
+    },
+};
+
 await build({
     entryPoints: [join(root, "src/lib/pushDecryptHeadless.ts")],
     outfile: join(outDir, "decrypt.js"),
@@ -45,6 +129,7 @@ await build({
     platform: "browser",
     target: "es2020",
     minify: true,
+    plugins: [cryptoWasmCachePlugin],
     // The WASM loader computes a default URL from import.meta.url at load
     // time, which a classic script has no value for. The URL is always passed
     // explicitly, so any valid base will do.
