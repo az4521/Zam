@@ -136,12 +136,23 @@
         return getComputedStyle(el).direction === "rtl" ? -1 : 1;
     }
 
-    // Width up to the parent's width, height up to 90% of the window.
+    // The width the embed can take: its nearest ancestor that has a box. A
+    // `display: contents` wrapper (the message body is one) has no box and
+    // reports clientWidth 0, which would clamp the drag to zero width.
+    function availableWidth(): number {
+        let el = wrapperEl?.parentElement;
+        while (el && getComputedStyle(el).display === "contents")
+            el = el.parentElement;
+        const w = el?.clientWidth ?? 0;
+        return w > 0 ? w : window.innerWidth;
+    }
+
+    // Width up to the available width, height up to 90% of the window.
     function bounds() {
         return {
             minW: MIN_W,
             minH: MIN_H,
-            maxW: wrapperEl?.parentElement?.clientWidth ?? window.innerWidth,
+            maxW: Math.max(MIN_W, availableWidth()),
             maxH: window.innerHeight * 0.9,
         };
     }
