@@ -4738,7 +4738,7 @@
         use:spoilers
         use:relativeTimestamps={formattedBody()}
         dir="auto"
-        class="message-body text-sm text-zam-textPrimary leading-relaxed break-words"
+        class="message-body sheet-preview text-sm text-zam-textPrimary leading-relaxed break-words"
         class:opacity-50={isPending}
         class:text-zam-textMuted={awaitingHiddenEdit}
         aria-label={awaitingHiddenEdit
@@ -4911,6 +4911,12 @@
     :global(.message-body pre:not([data-code-expanded])) {
         max-height: 24rem;
         overflow-y: hidden;
+    }
+    /* The long-press sheet's preview has no expand toggle and scrolls as a
+       whole, so a code block there shows in full. */
+    :global(.message-body.sheet-preview pre:not([data-code-expanded])) {
+        max-height: none;
+        overflow-y: visible;
     }
     :global(.message-body pre > .code-block-toggle) {
         position: sticky;
