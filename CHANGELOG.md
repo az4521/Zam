@@ -4,6 +4,13 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.40
+
+🔧 **Changed**
+
+- **The Widgets panel always opens to the list.** A room with only one widget no longer jumps straight into it, and an open widget always has a Back button to the list.
+- **Remove widgets from the list.** Each widget in the list has its own remove button, with the same confirm step as the open widget's header.
+
 ## v1.67.39
 
 🐛 **Fixed**

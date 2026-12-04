@@ -1,6 +1,6 @@
 {
     "name": "zam",
-    "version": "1.67.39",
+    "version": "1.67.40",
     "private": true,
     "main": "electron/main.cjs",
     "scripts": {
