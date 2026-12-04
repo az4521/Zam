@@ -40,9 +40,16 @@ export interface LayerSample {
 }
 
 export class ShareLayerHold {
-    private layer: ShareLayer = "high";
+    private layer: ShareLayer;
     private recent: boolean[] = [];
-    private lowSince = 0;
+    private lowSince: number;
+
+    /** A hold starts on the top layer, or on the layer a viewer already held
+     *  for this share (`start`, from utils/shareLayerMemory) at `now`. */
+    constructor(start: ShareLayer = "high", now = 0) {
+        this.layer = start;
+        this.lowSince = now;
+    }
 
     /** The layer the viewer should ask for now. */
     current(): ShareLayer {

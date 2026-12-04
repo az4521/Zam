@@ -272,4 +272,46 @@ export class ShareRateCap {
     current(): number | null {
         return this.cap;
     }
+
+    /** Resume from the cap a share held before it restarted (a new resolution,
+     *  a republish). Like after a cut, the cap isn't raised until the viewers
+     *  have been fine for a while. Ignored when it isn't under the pick. */
+    seed(bps: number, picked: number, now: number): void {
+        if (!(bps > 0) || bps >= picked) return;
+        this.cap = bps;
+        this.lastCongested = now;
+        this.lastDecrease = this.lastIncrease = -Infinity;
+    }
+}
+
+/** How long a held cap is remembered after its share stops or restarts. */
+export const SHARE_CAP_MEMORY_MS = 120_000;
+/** Shares remembered at once (a call has a handful at most). */
+const SHARE_CAP_MEMORY_MAX = 8;
+
+/** The last cap a sharer held, per share (a key such as identity + source),
+ *  so a share that restarts resumes from it instead of from the top. Bounded
+ *  and expiring; each entry is handed out once (take). */
+export class ShareCapMemory {
+    private last = new Map<string, { bps: number; at: number }>();
+
+    remember(key: string, bps: number, now: number): void {
+        if (!(bps > 0)) return;
+        this.last.delete(key);
+        this.last.set(key, { bps, at: now });
+        while (this.last.size > SHARE_CAP_MEMORY_MAX) {
+            const oldest = this.last.keys().next().value;
+            if (oldest === undefined) break;
+            this.last.delete(oldest);
+        }
+    }
+
+    /** The remembered cap for a key, removed from the memory; null when none
+     *  is held or it has expired. */
+    take(key: string, now: number): number | null {
+        const r = this.last.get(key);
+        if (!r) return null;
+        this.last.delete(key);
+        return now - r.at <= SHARE_CAP_MEMORY_MS ? r.bps : null;
+    }
 }

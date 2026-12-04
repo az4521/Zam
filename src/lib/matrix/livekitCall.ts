@@ -175,8 +175,10 @@ import { lazyModule } from "$lib/utils/lazyModule";
 import { RedundancyController } from "$lib/utils/audioRedundancy";
 import { deadTransceivers } from "$lib/utils/deadTransceivers";
 import { ShareLayerHold } from "$lib/utils/shareLayerHold";
+import { ShareLayerMemory } from "$lib/utils/shareLayerMemory";
 import {
     SHARE_HEALTH_TOPIC,
+    ShareCapMemory,
     ShareRateCap,
     decodeShareHealth,
     encodeShareHealth,
@@ -6795,6 +6797,21 @@ function shareRateCapOf(call: ActiveVoiceCall): ShareRateCap {
     return c;
 }
 
+/** The cap our share last held, kept across a restart of the share (a new
+ *  resolution republishes it). Per call, so it goes with the call. */
+const shareCapMemories = new WeakMap<ActiveVoiceCall, ShareCapMemory>();
+/** Our own share: one per call, so identity + source is just this. */
+const OWN_SHARE_KEY = "self\u0000screen";
+
+function shareCapMemoryOf(call: ActiveVoiceCall): ShareCapMemory {
+    let m = shareCapMemories.get(call);
+    if (!m) {
+        m = new ShareCapMemory();
+        shareCapMemories.set(call, m);
+    }
+    return m;
+}
+
 const NO_COUNTERS: InboundShareCounters = {
     packetsReceived: 0,
     packetsLost: 0,
@@ -6863,6 +6880,18 @@ function retargetShareEncodings(call: ActiveVoiceCall): void {
     });
 }
 
+/** The layer each share was last held on, per call (utils/shareLayerMemory). */
+const shareLayerMemories = new WeakMap<ActiveVoiceCall, ShareLayerMemory>();
+
+function shareLayerMemoryOf(call: ActiveVoiceCall): ShareLayerMemory {
+    let m = shareLayerMemories.get(call);
+    if (!m) {
+        m = new ShareLayerMemory();
+        shareLayerMemories.set(call, m);
+    }
+    return m;
+}
+
 /** Each watched simulcast share's layer hold (utils/shareLayerHold) and its
  *  last inbound counters. */
 const layerHolds = new WeakMap<
@@ -6891,11 +6920,22 @@ async function holdShareLayers(call: ActiveVoiceCall): Promise<void> {
                 const track = pub.track;
                 if (pub.source !== share || !track || !pub.isEnabled) continue;
                 if (!pub.simulcasted) continue;
+                // Per share, not per publication: a republished share is a
+                // new publication, and resumes the layer held for it before.
+                const memoryKey = `${p.identity}\u0000${String(pub.source)}`;
+                const memory = shareLayerMemoryOf(call);
                 let state = layerHolds.get(pub);
                 if (!state) {
-                    state = { hold: new ShareLayerHold(), prev: null };
+                    const recalled = memory.recall(memoryKey, now);
+                    state = {
+                        hold: new ShareLayerHold(recalled ?? "high", now),
+                        prev: null,
+                    };
                     layerHolds.set(pub, state);
+                    if (recalled === "low")
+                        pub.setVideoQuality(call.lk.VideoQuality.LOW);
                 }
+                memory.remember(memoryKey, state.hold.current(), now);
                 const report = await track
                     .getRTCStatsReport()
                     .catch(() => undefined);
@@ -7024,10 +7064,22 @@ function applyShareRateCap(call: ActiveVoiceCall): void {
     const cap = shareRateCapOf(call);
     const track = call.local.getTrack(call.lk.Track.Source.ScreenShare);
     if (!track) {
+        // The share is stopping or restarting (a new resolution republishes
+        // it): keep the cap it held, so the next share resumes from it
+        // rather than climbing back from the top into the same stutter.
+        const held = cap.current();
+        if (held !== null)
+            shareCapMemoryOf(call).remember(OWN_SHARE_KEY, held, Date.now());
         cap.reset();
         return;
     }
     const before = cap.current();
+    if (before === null) {
+        const now = Date.now();
+        const remembered = shareCapMemoryOf(call).take(OWN_SHARE_KEY, now);
+        if (remembered !== null)
+            cap.seed(remembered, screenShareBitratePicked(), now);
+    }
     // With simulcast the cap is for the low layer (applyShareLayers), so it
     // is measured from that layer's own bitrate, not the top's.
     const layered = (track.sender?.getParameters().encodings?.length ?? 0) > 1;

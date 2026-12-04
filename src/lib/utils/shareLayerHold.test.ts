@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ShareLayerHold } from "./shareLayerHold";
+import { SHARE_LAYER_MEMORY_MS, ShareLayerMemory } from "./shareLayerMemory";
 
 const ok = { loss: 0, stalled: false };
 const bad = { loss: 0.3, stalled: false };
@@ -46,5 +47,45 @@ describe("ShareLayerHold", () => {
         for (let t = 4000; t < 3_600_000; t += 1000)
             expect(h.sample(ok, t)).toBeNull();
         expect(h.current()).toBe("low");
+    });
+});
+
+describe("ShareLayerHold seeded start", () => {
+    it("starts on a seeded low layer and reports it as held from the start", () => {
+        const h = new ShareLayerHold("low", 5000);
+        expect(h.holdingLow()).toBe(true);
+        expect(h.heldLowFor(9000)).toBe(4000);
+        expect(h.sample(ok, 6000)).toBeNull();
+        expect(h.current()).toBe("low");
+    });
+});
+
+describe("ShareLayerMemory", () => {
+    it("recalls the layer last remembered for a share, without forgetting it", () => {
+        const m = new ShareLayerMemory();
+        m.remember("a\0screen", "low", 0);
+        expect(m.recall("a\0screen", 1)).toBe("low");
+        expect(m.recall("a\0screen", 2)).toBe("low");
+    });
+
+    it("keeps the latest layer per share", () => {
+        const m = new ShareLayerMemory();
+        m.remember("a\0screen", "low", 0);
+        m.remember("a\0screen", "high", 1);
+        expect(m.recall("a\0screen", 2)).toBe("high");
+        expect(m.recall("b\0screen", 2)).toBeNull();
+    });
+
+    it("expires after the memory window", () => {
+        const m = new ShareLayerMemory();
+        m.remember("a\0screen", "low", 0);
+        expect(m.recall("a\0screen", SHARE_LAYER_MEMORY_MS + 1)).toBeNull();
+    });
+
+    it("stays bounded, dropping the oldest", () => {
+        const m = new ShareLayerMemory();
+        for (let i = 0; i < 40; i++) m.remember(`k${i}`, "low", 0);
+        expect(m.recall("k0", 1)).toBeNull();
+        expect(m.recall("k39", 1)).toBe("low");
     });
 });

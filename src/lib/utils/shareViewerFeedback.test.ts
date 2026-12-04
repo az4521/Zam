@@ -3,7 +3,9 @@ import {
     decodeShareHealth,
     encodeShareHealth,
     SHARE_CAP_FLOOR,
+    SHARE_CAP_MEMORY_MS,
     SHARE_HEALTH_TTL_MS,
+    ShareCapMemory,
     ShareRateCap,
     shareHealthBetween,
     shareHealthCongested,
@@ -257,5 +259,56 @@ describe("heavy loss: a full link", () => {
             3,
         );
         expect(h?.kbps).toBe(2000);
+    });
+});
+
+describe("ShareRateCap seed", () => {
+    const picked = 8_000_000;
+
+    it("resumes from a seeded cap and waits before raising it", () => {
+        const c = new ShareRateCap();
+        c.seed(2_000_000, picked, 0);
+        expect(c.current()).toBe(2_000_000);
+        // Fine since the seed, but not for the raise delay yet.
+        expect(c.update(picked, 10_000)).toBe(2_000_000);
+        // After the recovery wait, it climbs by the usual step.
+        expect(c.update(picked, 15_000)).toBe(Math.round(2_000_000 * 1.15));
+    });
+
+    it("ignores a seed at or above the pick, or not positive", () => {
+        const c = new ShareRateCap();
+        c.seed(picked, picked, 0);
+        c.seed(0, picked, 0);
+        expect(c.current()).toBeNull();
+    });
+});
+
+describe("ShareCapMemory", () => {
+    it("hands a remembered cap out once", () => {
+        const m = new ShareCapMemory();
+        m.remember("k", 3_000_000, 0);
+        expect(m.take("k", 1_000)).toBe(3_000_000);
+        expect(m.take("k", 1_000)).toBeNull();
+    });
+
+    it("forgets a cap after the memory window", () => {
+        const m = new ShareCapMemory();
+        m.remember("k", 3_000_000, 0);
+        expect(m.take("k", SHARE_CAP_MEMORY_MS + 1)).toBeNull();
+    });
+
+    it("keeps the keys apart and ignores non-positive caps", () => {
+        const m = new ShareCapMemory();
+        m.remember("a", 3_000_000, 0);
+        m.remember("b", 0, 0);
+        expect(m.take("b", 1)).toBeNull();
+        expect(m.take("a", 1)).toBe(3_000_000);
+    });
+
+    it("stays bounded, dropping the oldest", () => {
+        const m = new ShareCapMemory();
+        for (let i = 0; i < 20; i++) m.remember(`k${i}`, 1_000_000 + i, 0);
+        expect(m.take("k0", 1)).toBeNull();
+        expect(m.take("k19", 1)).toBe(1_000_019);
     });
 });
