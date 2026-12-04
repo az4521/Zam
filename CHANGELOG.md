@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.38
+
+✨ **New**
+
+- **QR sign-in on servers without an OAuth provider.** On a signed-in device, open Settings > Account and show a code. On the new device choose Sign in with QR code, then scan the code or paste its text. Type the number the new device shows on the signed-in one and enter your password there. The new device signs in already verified, with your message history readable. Works on homeservers that offer login tokens (such as tuwunel) and have a call server.
+
 ## v1.67.37
 
 ✨ **New**
