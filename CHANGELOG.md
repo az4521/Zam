@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.42
+
+🐛 **Fixed**
+
+- **Room links show as pills.** A pasted matrix.to link to a room (not just to a message) now shows as the room's name, or the person's avatar and name for a DM, when you are in that room.
+
 ## v1.67.41
 
 🐛 **Fixed**
