@@ -12,6 +12,7 @@ import {
     type SwipeStage,
 } from "$lib/utils/swipeGesture";
 import { targetCanScrollHoriz } from "$lib/utils/scrollHoriz";
+import { canStartLayoutSwipe } from "$lib/utils/gestureTarget";
 
 // Vertical scroll dominates over horizontal swipe beyond this threshold.
 const VERTICAL_LOCK_PX = 8;
@@ -50,7 +51,13 @@ export function swipePan(node: HTMLElement, params: SwipePanParams) {
     }
 
     function onTouchStart(e: TouchEvent) {
-        if (!p.enabled || e.touches.length !== 1) {
+        // A touch inside an editable field (the inline edit box) is a caret or
+        // selection gesture, never a swipe-to-reply.
+        if (
+            !p.enabled ||
+            e.touches.length !== 1 ||
+            !canStartLayoutSwipe(e.target)
+        ) {
             reset();
             return;
         }

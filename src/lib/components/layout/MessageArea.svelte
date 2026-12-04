@@ -117,6 +117,11 @@
         getCustomEmojiPacks,
     } from "$lib/matrix/client";
     import { ensurePackSheets, sheetImagesOf } from "$lib/matrix/packSheets";
+    import { mentionGroupsFor } from "$lib/stores/mentionGroups.svelte";
+    import {
+        isGroupPingOfUser,
+        type MentionGroup,
+    } from "$lib/utils/mentionGroups";
     import {
         shouldShowHeader,
         dateSeparatorLabel,
@@ -126,6 +131,7 @@
     } from "$lib/utils/timelineDisplay";
     import { shouldDismissSelectionOnScroll } from "$lib/utils/scrollDismiss";
     import { targetCanScrollHoriz } from "$lib/utils/scrollHoriz";
+    import { canStartLayoutSwipe } from "$lib/utils/gestureTarget";
     import { daySeparator, messageTimestamp } from "$lib/utils/timeFormat";
     import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { canSendReceipt } from "$lib/utils/receiptGate";
@@ -1542,11 +1548,38 @@
     // per-row isHighlightEvent(event) call never re-ran: decryption mutates the
     // SAME MatrixEvent, so the row saw no change and a mention that arrived as
     // ciphertext stayed unhighlighted (issue #39).
-    const highlightedIds = $derived(
-        new Set(
-            messages.filter(isHighlightEvent).map((event) => event.getId()),
-        ),
-    );
+    /** Plain-text message whose body pings a group the local user belongs to. */
+    function isGroupPingEvent(
+        event: MatrixEvent,
+        groups: MentionGroup[],
+        userId: string | null,
+    ): boolean {
+        if (!userId || !groups.length) return false;
+        if (event.getType() !== "m.room.message") return false;
+        const content = event.isEncrypted()
+            ? event.getClearContent()
+            : event.getContent();
+        const body = content?.body;
+        if (typeof body !== "string") return false;
+        return isGroupPingOfUser(body, groups, userId, event.getSender());
+    }
+
+    // A message also highlights when its body pings a group the user is in
+    // (see isGroupPingOfUser): a sender whose client did not expand the group
+    // into m.mentions would otherwise leave its members unhighlighted.
+    const highlightedIds = $derived.by(() => {
+        const groups = mentionGroupsFor(roomId);
+        const me = getOwnUserId();
+        return new Set(
+            messages
+                .filter(
+                    (event) =>
+                        isHighlightEvent(event) ||
+                        isGroupPingEvent(event, groups, me),
+                )
+                .map((event) => event.getId()),
+        );
+    });
     // Liveness comes from the room's MatrixRTC memberships, which the SDK
     // recomputes asynchronously AFTER the m.call.member event reaches the
     // timeline; voiceTick re-folds once it lands, or a just-started call
@@ -3072,6 +3105,12 @@
     ondragover={onDragOver}
     ondrop={onDrop}
     ontouchstart={(e) => {
+        // A touch that begins in the composer (caret drag on iOS) belongs to
+        // the field, never to the member/pinned drawers.
+        if (!canStartLayoutSwipe(e.target)) {
+            dragTarget = null;
+            return;
+        }
         dragTarget = e.target instanceof Element ? e.target : null;
         memberDragStart(e);
         pinnedDragStart(e);

@@ -8,6 +8,8 @@
  *  finger does not fire. */
 
 /** Movement before a drag engages, so taps on menu buttons survive jitter. */
+import { canStartLayoutSwipe } from "$lib/utils/gestureTarget";
+
 export const ENGAGE_PX = 8;
 /** Dismiss when dragged past this fraction of the sheet height. */
 export const DISMISS_FRACTION = 0.3;
@@ -105,7 +107,7 @@ export function sheetDrag(node: HTMLElement, params: SheetDragParams) {
     function onTouchStart(e: TouchEvent) {
         engaged = false;
         armed = false;
-        if (e.touches.length !== 1) return;
+        if (e.touches.length !== 1 || !canStartLayoutSwipe(e.target)) return;
         // A new touch during a settle/spring-back takes over from wherever it is.
         clearTimeout(settleTimer);
         sheet().style.transition = "";

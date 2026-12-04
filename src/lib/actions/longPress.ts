@@ -1,3 +1,5 @@
+import { canStartLayoutSwipe } from "$lib/utils/gestureTarget";
+
 /** Parameters for the {@link longPress} action. */
 export interface LongPressParams {
     /** Fired when a press is held past `delayMs` without moving too far.
@@ -42,6 +44,8 @@ export function longPress(node: HTMLElement, params: LongPressParams) {
 
     function onTouchStart(e: TouchEvent) {
         if (p.shouldStart && !p.shouldStart(e)) return;
+        // A press that starts in an editable field is a caret/selection gesture.
+        if (!canStartLayoutSwipe(e.target)) return;
         const t = e.touches[0];
         startX = t.clientX;
         startY = t.clientY;

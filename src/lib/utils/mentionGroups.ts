@@ -237,3 +237,23 @@ export function expandGroupMentions(
     }
     return out;
 }
+
+/**
+ * Whether a received message pings `userId` through a group that lists them:
+ * its body has a standalone `@handle` of one of `groups` the user belongs to.
+ * Own messages never count. This is the receiver-side fallback for a sender
+ * whose client did not expand the group into `m.mentions` (another client, or
+ * one that could not see the group), so the row still highlights for the
+ * members the ping was meant for.
+ */
+export function isGroupPingOfUser(
+    body: string,
+    groups: MentionGroup[],
+    userId: string,
+    senderId: string | null | undefined,
+): boolean {
+    if (!userId || senderId === userId) return false;
+    const memberOf = groups.filter((group) => group.users.includes(userId));
+    if (!memberOf.length) return false;
+    return findGroupMentions(body, memberOf).length > 0;
+}

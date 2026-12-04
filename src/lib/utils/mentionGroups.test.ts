@@ -7,6 +7,7 @@ import {
     mergeMentionGroups,
     normalizeHandle,
     parseMentionGroup,
+    isGroupPingOfUser,
     validateHandle,
     type MentionGroup,
 } from "./mentionGroups";
@@ -311,5 +312,45 @@ describe("findGroupTokenSpans", () => {
         expect(findGroupTokenSpans("mods", ["mods"])).toEqual([]);
         expect(findGroupTokenSpans("@mods", [])).toEqual([]);
         expect(findGroupTokenSpans("@mods", [""])).toEqual([]);
+    });
+});
+
+describe("isGroupPingOfUser", () => {
+    const ME = "@me:example.org";
+    const OTHER = "@other:example.org";
+    const mods = group("mods", [ME, OTHER]);
+    const staff = group("staff", [OTHER]);
+
+    it("is true for a member of a group the body pings", () => {
+        expect(isGroupPingOfUser("@mods hello", [mods, staff], ME, OTHER)).toBe(
+            true,
+        );
+    });
+
+    it("is false for a group the user is not in", () => {
+        expect(
+            isGroupPingOfUser("@staff hello", [mods, staff], ME, OTHER),
+        ).toBe(false);
+    });
+
+    it("is false when no group is pinged", () => {
+        expect(isGroupPingOfUser("hello mods", [mods], ME, OTHER)).toBe(false);
+    });
+
+    it("never counts the user's own message", () => {
+        expect(isGroupPingOfUser("@mods hello", [mods], ME, ME)).toBe(false);
+    });
+
+    it("needs a standalone token, not a fragment of a longer word", () => {
+        expect(isGroupPingOfUser("x@mods hello", [mods], ME, OTHER)).toBe(
+            false,
+        );
+        expect(isGroupPingOfUser("@modsters hello", [mods], ME, OTHER)).toBe(
+            false,
+        );
+    });
+
+    it("is false without a user id", () => {
+        expect(isGroupPingOfUser("@mods hello", [mods], "", OTHER)).toBe(false);
     });
 });

@@ -5,6 +5,7 @@
     import { motionOK } from "$lib/utils/motionPreference";
     import { isSilentZamEvent } from "$lib/utils/silentZamEvents";
     import { targetCanScrollHoriz } from "$lib/utils/scrollHoriz";
+    import { canStartLayoutSwipe } from "$lib/utils/gestureTarget";
     import { bootMark } from "$lib/utils/bootTiming";
     // Modal-only components are fetched on first open. The promise is cached
     // so reopening does not re-enter the loader; a failed load is retried.
@@ -612,7 +613,8 @@
             dragPending ||
             interfaceState.sidebar !== null ||
             interfaceState.lightboxOpen ||
-            interfaceState.modal !== null
+            interfaceState.modal !== null ||
+            !canStartLayoutSwipe(e.target)
         )
             return;
         dragStartX = e.touches[0].clientX;
