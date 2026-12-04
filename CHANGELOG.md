@@ -4,6 +4,16 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.43
+
+✨ **New**
+
+- **Pictures in rich presence from local apps.** Apps that talk to Zam's local rich presence socket can now send their icons and cover art inline (PNG, JPEG, GIF or WebP up to 32 KiB), following the updated MSC4544. Zam uploads each picture once and shares it with your status.
+
+🐛 **Fixed**
+
+- **The message hover bar no longer covers the text.** The action bar that appears when you hover a message now sits above the message instead of over its first line.
+
 ## v1.67.42
 
 🐛 **Fixed**
