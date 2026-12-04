@@ -153,6 +153,30 @@ export function redirectTarget(
     };
 }
 
+/**
+ * The redirect URI as registered with the provider. A native loopback
+ * redirect is registered without its port (RFC 8252 §7.3, MSC2966): the
+ * provider then accepts it on any port. tuwunel refuses a loopback
+ * registration that names a port, and the Electron server's port can change
+ * between runs, so registering it would also tie the client to one port.
+ * The authorize and token requests still send the real, ported URI.
+ */
+export function registeredRedirectUri(redirectUri: string): string {
+    let url: URL;
+    try {
+        url = new URL(redirectUri);
+    } catch {
+        return redirectUri;
+    }
+    const loopback =
+        url.hostname === "127.0.0.1" ||
+        url.hostname === "localhost" ||
+        url.hostname === "[::1]";
+    if (url.protocol !== "http:" || !loopback || !url.port) return redirectUri;
+    url.port = "";
+    return url.href;
+}
+
 // ----------------------------------------------------- client registration
 
 interface RegisteredClient {
@@ -213,7 +237,8 @@ export async function ensureClientId(
     target: RedirectTarget,
     opts: { deviceGrant?: boolean } = {},
 ): Promise<string> {
-    const key = clientKey(baseUrl, target.redirectUri, opts.deviceGrant);
+    const registered = registeredRedirectUri(target.redirectUri);
+    const key = clientKey(baseUrl, registered, opts.deviceGrant);
     const clients = readClients();
     const cached = clients[key];
     if (cached && cached.issuer === metadata.issuer) return cached.clientId;
@@ -224,7 +249,7 @@ export async function ensureClientId(
             client_name: "Zam",
             client_uri: target.clientUri,
             application_type: target.applicationType,
-            redirect_uris: [target.redirectUri],
+            redirect_uris: [registered],
             grant_types: opts.deviceGrant
                 ? [
                       "authorization_code",

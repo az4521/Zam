@@ -16,6 +16,7 @@ import {
     isPendingOAuthCallback,
     readOAuthCallback,
     redirectTarget,
+    registeredRedirectUri,
     withoutOAuthParams,
 } from "./oauth";
 import { pickSignInMethod } from "$lib/utils/loginFlows";
@@ -182,6 +183,31 @@ describe("redirectTarget", () => {
     });
 });
 
+describe("registeredRedirectUri", () => {
+    it("drops the port of an http loopback redirect", () => {
+        expect(
+            registeredRedirectUri("http://127.0.0.1:51234/sso-callback"),
+        ).toBe("http://127.0.0.1/sso-callback");
+        expect(registeredRedirectUri("http://localhost:5173/")).toBe(
+            "http://localhost/",
+        );
+        expect(registeredRedirectUri("http://[::1]:8080/cb")).toBe(
+            "http://[::1]/cb",
+        );
+    });
+
+    it("leaves every other redirect alone", () => {
+        for (const uri of [
+            "https://zam.example/",
+            "https://localhost:8443/",
+            "http://192.168.1.5:5173/",
+            "http://127.0.0.1/sso-callback",
+            "moe.crafty.matrix:/oauth",
+        ])
+            expect(registeredRedirectUri(uri)).toBe(uri);
+    });
+});
+
 describe("ensureClientId", () => {
     const target = {
         redirectUri: "https://zam.example/",
@@ -244,6 +270,29 @@ describe("ensureClientId", () => {
         ).rejects.toBeInstanceOf(OAuthRegistrationRefusedError);
         // Nothing was cached for the failed attempt.
         expect(localStorage.getItem("zam_oauth_clients")).toBeNull();
+    });
+
+    it("registers a native loopback redirect without its port, once for any port", async () => {
+        const { fn } = stubFetch({
+            "/oauth2/registration": () => json({ client_id: "client-1" }),
+        });
+        const loopback = {
+            redirectUri: "http://127.0.0.1:51234/sso-callback",
+            applicationType: "native" as const,
+            clientUri: "https://matrix.crafty.moe",
+        };
+        await ensureClientId("https://hs.example", metadata(), loopback);
+        const body = JSON.parse(String(fn.mock.calls[0][1]?.body));
+        expect(body.redirect_uris).toEqual(["http://127.0.0.1/sso-callback"]);
+
+        // The server fell back to another port: same registration.
+        expect(
+            await ensureClientId("https://hs.example", metadata(), {
+                ...loopback,
+                redirectUri: "http://127.0.0.1:40000/sso-callback",
+            }),
+        ).toBe("client-1");
+        expect(fn).toHaveBeenCalledTimes(1);
     });
 
     it("refuses when the server does not offer the grants we need", async () => {
