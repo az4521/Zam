@@ -3184,6 +3184,7 @@
                 <button
                     type="button"
                     class="flex w-full text-start items-start gap-1 mb-1 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zam-accent"
+                    class:justify-end={bubble.alignOwn}
                     onclick={(e) => {
                         e.preventDefault();
                         jumpToReply(replyTarget.getId()!);
@@ -3227,6 +3228,7 @@
                 <button
                     type="button"
                     class="flex w-full text-start items-start gap-1 mb-1 rounded cursor-pointer opacity-60 hover:opacity-80 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zam-accent"
+                    class:justify-end={bubble.alignOwn}
                     onclick={(e) => {
                         e.preventDefault();
                         jumpToReply(inReplyToId);
