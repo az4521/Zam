@@ -648,11 +648,12 @@
             <div class="bg-zam-background rounded-lg shadow-2xl p-8">
                 <!-- Header -->
                 <div class="text-center mb-8">
-                    <div
-                        class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-zam-accent mb-4"
-                    >
-                        <span class="text-3xl font-bold text-white">#</span>
-                    </div>
+                    <img
+                        src="/favicon.svg"
+                        alt=""
+                        aria-hidden="true"
+                        class="inline-block w-16 h-16 mb-4"
+                    />
                     {#if mode === "login"}
                         <h1 class="text-2xl font-bold text-zam-textPrimary">
                             {isAddAccountMode
