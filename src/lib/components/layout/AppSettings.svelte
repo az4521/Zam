@@ -77,6 +77,19 @@
         pluginsNavTick++;
     }
 
+    // The content pane (desktop panel or mobile sub-page) is one scroll
+    // container shared by every category, so a new category would otherwise
+    // open at the previous category's scroll offset (#72). Reset it whenever
+    // the selected category changes. Reading selectedTab only (not the
+    // reselection tick) keeps a same-tab reselect from jumping the view.
+    let contentEl = $state<HTMLElement | undefined>(undefined);
+    $effect(() => {
+        void selectedTab;
+        untrack(() => {
+            if (contentEl) contentEl.scrollTop = 0;
+        });
+    });
+
     // Tabs with no content on this platform (General off packaged desktop)
     // are hidden from the nav and from search (audit UX-12), as are search
     // entries for single settings this platform doesn't show. Both facts are
@@ -359,7 +372,10 @@
             </nav>
         {:else if view.mode === "detail"}
             <!-- Mobile sub-page: one category, full screen. -->
-            <div class="flex-1 overflow-y-auto p-4 min-w-0">
+            <div
+                bind:this={contentEl}
+                class="flex-1 overflow-y-auto p-4 min-w-0"
+            >
                 {#key view.tab}
                     <div
                         in:fade={{ duration: motionOK() ? 120 : 0 }}
@@ -395,7 +411,10 @@
                     {/each}
                 </nav>
 
-                <div class="flex-1 overflow-y-auto p-6 min-w-0">
+                <div
+                    bind:this={contentEl}
+                    class="flex-1 overflow-y-auto p-6 min-w-0"
+                >
                     {#key view.tab}
                         <div
                             in:fade={{ duration: motionOK() ? 120 : 0 }}
