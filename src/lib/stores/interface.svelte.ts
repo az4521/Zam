@@ -6,6 +6,8 @@
 //              drill-down) — popped first, leaving the modal open.
 //   - modal:   the single open popup / modal / context-menu / picker.
 //   - sidebar: the single open side panel (member list, pinned, notifications).
+//   - thread:  the open thread panel (MessageArea); mobile back only, after
+//              the slots above (not Escape).
 //
 // Each slot holds at most one owner, but the slots are not exclusive of one
 // another: a sub-page exists precisely while its modal is also open.
@@ -169,6 +171,9 @@ export const interfaceState = $state({
      *  Popped by Escape / mobile back BEFORE the modal itself closes. Holds
      *  the "go back one level" handler, or null when no sub-page is open. */
     subPageClose: null as null | (() => void),
+    /** Closes the open thread panel (set by MessageArea while a thread is
+     *  open). Dismissed by mobile back after the slots above. */
+    threadClose: null as null | (() => void),
     /** The single open side panel, or null. */
     sidebar: null as SidebarId | null,
     /** Closes the open sidebar (runs its cleanup). Set alongside `sidebar`. */
@@ -360,6 +365,27 @@ export function closeSubPage(): void {
 export function clearSubPageIfOwner(close: () => void): void {
     if (interfaceState.subPageClose === close) {
         interfaceState.subPageClose = null;
+    }
+}
+
+/** Register the open thread panel's close handler (MessageArea). */
+export function setThreadClose(close: () => void): void {
+    interfaceState.threadClose = close;
+}
+
+/** Close the open thread panel, if any. Returns whether one was open. */
+export function closeThreadPanel(): boolean {
+    const close = interfaceState.threadClose;
+    if (!close) return false;
+    interfaceState.threadClose = null;
+    close();
+    return true;
+}
+
+/** Release the thread slot on close/unmount, only if `close` still owns it. */
+export function clearThreadCloseIfOwner(close: () => void): void {
+    if (interfaceState.threadClose === close) {
+        interfaceState.threadClose = null;
     }
 }
 

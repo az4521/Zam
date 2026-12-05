@@ -133,6 +133,7 @@
         closeModal,
         closeSidebar,
         closeSubPage,
+        closeThreadPanel,
         openAppSettingsTab,
         openSidebar,
     } from "$lib/stores/interface.svelte";
@@ -737,16 +738,20 @@
             interfaceState.isMobile &&
             (interfaceState.modal !== null ||
                 interfaceState.sidebar !== null ||
+                interfaceState.threadClose !== null ||
                 !interfaceState.leftOpen)
         ) {
             ensureBackGuard();
         }
     });
 
-    /** Shared back action: dismiss modal → sidebar → open drawer.
-     *  Returns false when nothing was handled (caller decides: navigate / exit). */
+    /** Shared back action: dismiss modal → sidebar → thread → open drawer.
+     *  Returns false when nothing was handled (caller decides: navigate / exit).
+     *  The thread is closed here rather than in dismissTopmost so Escape
+     *  (which the composer also uses to cancel a reply/edit) leaves it open. */
     function handleBack(): boolean {
         if (dismissTopmost()) return true;
+        if (closeThreadPanel()) return true;
         if (!interfaceState.leftOpen) {
             interfaceState.leftOpen = true;
             return true;

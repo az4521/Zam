@@ -80,6 +80,8 @@
         interfaceState,
         openSidebar,
         closeSidebar,
+        setThreadClose,
+        clearThreadCloseIfOwner,
         openModal,
         closeModal,
         showCallView,
@@ -320,6 +322,14 @@
         threadRootId = null;
         threadJumpEventId = null;
     }
+    // Expose the open thread to AppShell's mobile back handling, so
+    // back closes the thread instead of falling through to the drawer or
+    // exiting the app.
+    $effect(() => {
+        if (!threadRootId) return;
+        setThreadClose(closeThread);
+        return () => clearThreadCloseIfOwner(closeThread);
+    });
     // Blocked-message placeholders the user chose to reveal, by event id.
     let revealedBlockedIds = $state<Record<string, boolean>>({});
 
