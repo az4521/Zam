@@ -131,25 +131,30 @@
         class="w-full px-2 py-1.5 flex items-center gap-2 bg-zam-backgroundTertiary border-t border-zam-divider flex-shrink-0"
     >
         <div class="w-2 h-2 rounded-full {toneClass} bg-current"></div>
-        <p class="flex-1 text-xs {toneClass} truncate" title={nudge.detail}>
+        <p
+            class="flex-1 min-w-0 text-xs {toneClass} truncate"
+            title={nudge.detail}
+        >
             {nudge.label}
         </p>
-        {#if nudge.actionLabel}
-            <button
-                onclick={() => openEncryptionSetup()}
-                class="px-2 py-0.5 text-xs {toneClass} hover:underline"
-            >
-                {nudge.actionLabel}
-            </button>
-        {/if}
-        {#if nudge.kind === "unverified"}
-            <button
-                onclick={startVerifyWithAnotherDevice}
-                class="px-2 py-0.5 text-xs {toneClass} hover:underline whitespace-nowrap"
-            >
-                {t("verification.useAnotherDevice")}
-            </button>
-        {/if}
+        <div class="flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
+            {#if nudge.actionLabel}
+                <button
+                    onclick={() => openEncryptionSetup()}
+                    class="px-1 py-0.5 text-xs font-medium text-zam-accent underline underline-offset-2 hover:opacity-80"
+                >
+                    {nudge.actionLabel}
+                </button>
+            {/if}
+            {#if nudge.kind === "unverified"}
+                <button
+                    onclick={startVerifyWithAnotherDevice}
+                    class="px-1 py-0.5 text-xs font-medium text-zam-accent underline underline-offset-2 hover:opacity-80"
+                >
+                    {t("verification.useAnotherDevice")}
+                </button>
+            {/if}
+        </div>
         <button
             onclick={dismissVerificationNudge}
             aria-label={t("profileFooter.dismiss")}
