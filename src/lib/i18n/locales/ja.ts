@@ -4888,17 +4888,23 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.cap.uploadFile": "ファイルをアップロードする",
     "widgets.cap.downloadFile": "ファイルをダウンロードする",
     "widgets.cap.timelineAll": "すべてのルームのメッセージを読む",
-    "widgets.cap.timelineRoom": "ルーム {roomId} のメッセージを読む",
+    "widgets.cap.timelineRoom": "ルーム {roomName} のメッセージを読む",
     "widgets.cap.sendState":
         "キー {stateKey} で {eventType} のルーム状態を送信する",
     "widgets.cap.sendStateAny": "任意の {eventType} のルーム状態を送信する",
     "widgets.cap.receiveState":
         "キー {stateKey} で {eventType} のルーム状態を受信する",
     "widgets.cap.receiveStateAny": "任意の {eventType} のルーム状態を受信する",
+    "widgets.cap.sendStateEmpty":
+        "state key が空のルーム状態 {eventType} を送信",
+    "widgets.cap.receiveStateEmpty":
+        "state key が空のルーム状態 {eventType} を受信",
     "widgets.cap.sendEvent": "{eventType} イベントを送信する",
     "widgets.cap.sendMessage": "{msgtype} メッセージを送信する",
     "widgets.cap.receiveEvent": "{eventType} イベントを受信する",
     "widgets.cap.receiveMessage": "{msgtype} メッセージを受信する",
+    "widgets.cap.sendEmptyMessage": "空の msgtype のメッセージを送信",
+    "widgets.cap.receiveEmptyMessage": "空の msgtype のメッセージを受信",
     "widgets.cap.sendToDevice": "{eventType} のデバイスメッセージを送信する",
     "widgets.cap.receiveToDevice": "{eventType} のデバイスメッセージを受信する",
     "widgets.cap.unknown": "不明な権限: {capability}",

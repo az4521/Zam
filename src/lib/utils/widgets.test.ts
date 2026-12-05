@@ -427,7 +427,7 @@ describe("describeCapability", () => {
             describeCapability("org.matrix.msc2762.timeline:!r:example.org"),
         ).toEqual({
             key: "widgets.cap.timelineRoom",
-            params: { roomId: "!r:example.org" },
+            params: { roomName: "!r:example.org" },
         });
     });
 
@@ -435,6 +435,14 @@ describe("describeCapability", () => {
         expect(
             describeCapability(
                 "org.matrix.msc2762.send.state_event:m.room.topic#",
+            ),
+        ).toEqual({
+            key: "widgets.cap.sendStateEmpty",
+            params: { eventType: "m.room.topic" },
+        });
+        expect(
+            describeCapability(
+                "org.matrix.msc2762.send.state_event:m.room.topic",
             ),
         ).toEqual({
             key: "widgets.cap.sendStateAny",
@@ -453,7 +461,7 @@ describe("describeCapability", () => {
                 "org.matrix.msc2762.receive.state_event:m.room.topic#",
             ),
         ).toEqual({
-            key: "widgets.cap.receiveStateAny",
+            key: "widgets.cap.receiveStateEmpty",
             params: { eventType: "m.room.topic" },
         });
         expect(
@@ -497,6 +505,14 @@ describe("describeCapability", () => {
             key: "widgets.cap.receiveMessage",
             params: { msgtype: "m.image" },
         });
+        expect(
+            describeCapability("org.matrix.msc2762.send.event:m.room.message#"),
+        ).toEqual({ key: "widgets.cap.sendEmptyMessage", params: {} });
+        expect(
+            describeCapability(
+                "org.matrix.msc2762.receive.event:m.room.message#",
+            ),
+        ).toEqual({ key: "widgets.cap.receiveEmptyMessage", params: {} });
     });
 
     it("maps to-device capabilities", () => {
@@ -565,6 +581,10 @@ describe("describeCapability", () => {
                 "org.matrix.msc2762.send.event:m.room.message#m.text",
                 "org.matrix.msc2762.receive.event:a",
                 "org.matrix.msc2762.receive.event:m.room.message#m.text",
+                "org.matrix.msc2762.send.event:m.room.message#",
+                "org.matrix.msc2762.receive.event:m.room.message#",
+                "org.matrix.msc2762.send.state_event:a",
+                "org.matrix.msc2762.receive.state_event:a",
                 "org.matrix.msc3819.send.to_device:a",
                 "org.matrix.msc3819.receive.to_device:a",
                 "com.beeper.capabilities.receive.room_account_data:a",
@@ -573,5 +593,19 @@ describe("describeCapability", () => {
             ].map((c) => describeCapability(c).key),
         );
         expect([...produced].sort()).toEqual([...WIDGET_CAP_KEYS].sort());
+    });
+});
+
+describe("describeCapability room labels", () => {
+    it("names the room with the resolver's label", () => {
+        expect(
+            describeCapability(
+                "org.matrix.msc2762.timeline:!r:example.org",
+                () => "General",
+            ),
+        ).toEqual({
+            key: "widgets.cap.timelineRoom",
+            params: { roomName: "General" },
+        });
     });
 });

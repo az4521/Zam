@@ -5359,7 +5359,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.cap.uploadFile": "Вивантажувати файли",
     "widgets.cap.downloadFile": "Завантажувати файли",
     "widgets.cap.timelineAll": "Читати повідомлення всіх кімнат",
-    "widgets.cap.timelineRoom": "Читати повідомлення кімнати {roomId}",
+    "widgets.cap.timelineRoom": "Читати повідомлення кімнати {roomName}",
     "widgets.cap.sendState":
         "Надсилати стан кімнати типу {eventType} з ключем {stateKey}",
     "widgets.cap.sendStateAny":
@@ -5368,10 +5368,17 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Отримувати стан кімнати типу {eventType} з ключем {stateKey}",
     "widgets.cap.receiveStateAny":
         "Отримувати будь-який стан кімнати типу {eventType}",
+    "widgets.cap.sendStateEmpty":
+        "Надсилати стан кімнати {eventType} з порожнім ключем стану",
+    "widgets.cap.receiveStateEmpty":
+        "Отримувати стан кімнати {eventType} з порожнім ключем стану",
     "widgets.cap.sendEvent": "Надсилати події типу {eventType}",
     "widgets.cap.sendMessage": "Надсилати повідомлення типу {msgtype}",
     "widgets.cap.receiveEvent": "Отримувати події типу {eventType}",
     "widgets.cap.receiveMessage": "Отримувати повідомлення типу {msgtype}",
+    "widgets.cap.sendEmptyMessage": "Надсилати повідомлення з порожнім msgtype",
+    "widgets.cap.receiveEmptyMessage":
+        "Отримувати повідомлення з порожнім msgtype",
     "widgets.cap.sendToDevice":
         "Надсилати повідомлення пристроям типу {eventType}",
     "widgets.cap.receiveToDevice":

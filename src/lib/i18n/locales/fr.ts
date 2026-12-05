@@ -5448,7 +5448,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.cap.uploadFile": "Envoyer des fichiers",
     "widgets.cap.downloadFile": "Télécharger des fichiers",
     "widgets.cap.timelineAll": "Lire les messages de tous les salons",
-    "widgets.cap.timelineRoom": "Lire les messages du salon {roomId}",
+    "widgets.cap.timelineRoom": "Lire les messages du salon {roomName}",
     "widgets.cap.sendState":
         "Envoyer l'état du salon de type {eventType} avec la clé {stateKey}",
     "widgets.cap.sendStateAny":
@@ -5457,10 +5457,17 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Recevoir l'état du salon de type {eventType} avec la clé {stateKey}",
     "widgets.cap.receiveStateAny":
         "Recevoir n'importe quel état du salon de type {eventType}",
+    "widgets.cap.sendStateEmpty":
+        "Envoyer l'état du salon {eventType} avec une clé d'état vide",
+    "widgets.cap.receiveStateEmpty":
+        "Recevoir l'état du salon {eventType} avec une clé d'état vide",
     "widgets.cap.sendEvent": "Envoyer des événements {eventType}",
     "widgets.cap.sendMessage": "Envoyer des messages {msgtype}",
     "widgets.cap.receiveEvent": "Recevoir des événements {eventType}",
     "widgets.cap.receiveMessage": "Recevoir des messages {msgtype}",
+    "widgets.cap.sendEmptyMessage": "Envoyer des messages avec un msgtype vide",
+    "widgets.cap.receiveEmptyMessage":
+        "Recevoir des messages avec un msgtype vide",
     "widgets.cap.sendToDevice": "Envoyer des messages d'appareil {eventType}",
     "widgets.cap.receiveToDevice":
         "Recevoir des messages d'appareil {eventType}",

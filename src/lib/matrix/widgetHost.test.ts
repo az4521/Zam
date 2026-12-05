@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { EventEmitter } from "events";
 import { MatrixEvent, RoomEvent } from "matrix-js-sdk";
-import { ClientWidgetApi } from "matrix-widget-api";
+import { ClientWidgetApi, Symbols } from "matrix-widget-api";
 
 const fakeClient = new EventEmitter();
 
@@ -21,6 +21,7 @@ vi.mock("$lib/matrix/media", () => ({
 }));
 
 import {
+    ZamWidgetDriver,
     coalescedFetch,
     filterStateEvents,
     isSupportedCapability,
@@ -255,6 +256,301 @@ describe("mountWidget", () => {
             msc4354_sticky: { duration_ms: 3_600_000 },
         });
         expect(ev.event).not.toHaveProperty("msc4354_sticky");
+        m.dispose();
+    });
+});
+
+const OTHER = "!other:example.org";
+const THIRD = "!third:example.org";
+
+function msg(roomId: string, eventId: string, ts = Date.now()): MatrixEvent {
+    return new MatrixEvent({
+        type: "m.room.message",
+        room_id: roomId,
+        event_id: eventId,
+        sender: "@me:example.org",
+        origin_server_ts: ts,
+        content: { msgtype: "m.text", body: eventId },
+    });
+}
+
+describe("ZamWidgetDriver across rooms", () => {
+    const timelines = new Map<string, MatrixEvent[]>();
+    const stateByRoom = new Map<string, ServerStateEvent[]>();
+    const joined = [ROOM, OTHER, THIRD];
+    const fake = fakeClient as unknown as Record<string, unknown>;
+
+    /** OTHER is covered by a timeline capability, THIRD is not. */
+    function driver(canUse: (id: string) => boolean = (id) => id === OTHER) {
+        return new ZamWidgetDriver({
+            roomId: ROOM,
+            owner: undefined as never,
+            canUseRoom: canUse,
+            hasExplicitTimeline: () => false,
+            requestCapabilities: async (r) => r,
+            requestOpenId: async () => false,
+        });
+    }
+
+    beforeEach(() => {
+        timelines.clear();
+        stateByRoom.clear();
+        fake.getRooms = () =>
+            joined.map((id) => ({
+                roomId: id,
+                getMyMembership: () => "join",
+            }));
+        fake.getRoom = (id: string) => ({
+            roomId: id,
+            getLiveTimeline: () => ({
+                getEvents: () => timelines.get(id) ?? [],
+            }),
+            currentState: { getStateEvents: () => [] },
+            getAccountData: () => undefined,
+        });
+        fake.roomState = vi.fn(async (id: string) => stateByRoom.get(id) ?? []);
+        fake.sendEvent = vi.fn(async () => ({ event_id: "$sent" }));
+        fake.redactEvent = vi.fn(async () => ({ event_id: "$red" }));
+    });
+
+    afterEach(() => {
+        for (const k of [
+            "getRooms",
+            "getRoom",
+            "roomState",
+            "sendEvent",
+            "redactEvent",
+        ])
+            delete fake[k];
+    });
+
+    it("sends to another covered room under that room id", async () => {
+        const res = await driver().sendEvent(
+            "m.room.message",
+            { body: "hi" },
+            null,
+            OTHER,
+        );
+        expect(fake.sendEvent).toHaveBeenCalledWith(OTHER, "m.room.message", {
+            body: "hi",
+        });
+        expect(res).toEqual({ roomId: OTHER, eventId: "$sent" });
+    });
+
+    it("sends to the viewed room when no room is named", async () => {
+        const res = await driver().sendEvent("m.room.message", {}, null, null);
+        expect(fake.sendEvent).toHaveBeenCalledWith(ROOM, "m.room.message", {});
+        expect(res.roomId).toBe(ROOM);
+    });
+
+    it("refuses to send to a room no timeline capability covers", async () => {
+        await expect(
+            driver().sendEvent("m.room.message", {}, null, THIRD),
+        ).rejects.toThrow();
+        expect(fake.sendEvent).not.toHaveBeenCalled();
+    });
+
+    it("reads the timeline of several named rooms and drops uncovered ones", async () => {
+        timelines.set(ROOM, [msg(ROOM, "$a", 1000)]);
+        timelines.set(OTHER, [msg(OTHER, "$b", 2000)]);
+        timelines.set(THIRD, [msg(THIRD, "$c")]);
+        const events = await driver().readRoomEvents(
+            "m.room.message",
+            undefined,
+            0,
+            [ROOM, OTHER, THIRD],
+        );
+        expect(events.map((e) => e.event_id)).toEqual(["$a", "$b"]);
+        expect(events[1].room_id).toBe(OTHER);
+    });
+
+    it("reads every joined room that is covered for the wildcard", async () => {
+        timelines.set(ROOM, [msg(ROOM, "$a", 1000)]);
+        timelines.set(OTHER, [msg(OTHER, "$b", 2000)]);
+        timelines.set(THIRD, [msg(THIRD, "$c")]);
+        const events = await driver().readRoomTimeline(
+            Symbols.AnyRoom,
+            "m.room.message",
+            undefined,
+            undefined,
+            0,
+            undefined,
+        );
+        expect(events.map((e) => e.event_id)).toEqual(["$a", "$b"]);
+    });
+
+    it("reads the state of each named room from that room", async () => {
+        const ev = (content: Record<string, unknown>): ServerStateEvent => ({
+            type: "net.nordeck.whiteboard",
+            state_key: "board",
+            event_id: "$s",
+            sender: "@me:example.org",
+            origin_server_ts: 1,
+            content,
+        });
+        stateByRoom.set(ROOM, [ev({ x: 1 })]);
+        stateByRoom.set(OTHER, [ev({ x: 2 })]);
+        const d = driver();
+        // The request named OTHER, so its state comes from the server.
+        d.noteNamedRooms([OTHER]);
+        const both = await d.readStateEvents(
+            "net.nordeck.whiteboard",
+            undefined,
+            0,
+            [ROOM, OTHER],
+        );
+        expect(both.map((e) => [e.room_id, e.content])).toEqual([
+            [ROOM, { x: 1 }],
+            [OTHER, { x: 2 }],
+        ]);
+        const other = await d.readRoomState(
+            OTHER,
+            "net.nordeck.whiteboard",
+            "board",
+        );
+        expect(other[0].content).toEqual({ x: 2 });
+        expect(fake.roomState).toHaveBeenCalledWith(OTHER);
+        expect(fake.roomState).toHaveBeenCalledWith(ROOM);
+    });
+
+    it("reads the state of a wildcard over many rooms from the viewed room only", async () => {
+        const many = Array.from({ length: 20 }, (_, i) => `!r${i}:example.org`);
+        fake.getRooms = () =>
+            [ROOM, ...many].map((id) => ({
+                roomId: id,
+                getMyMembership: () => "join",
+            }));
+        await driver(() => true).readStateEvents(
+            "net.nordeck.whiteboard",
+            undefined,
+            0,
+            [Symbols.AnyRoom],
+        );
+        expect(fake.roomState).toHaveBeenCalledTimes(1);
+        expect(fake.roomState).toHaveBeenCalledWith(ROOM);
+    });
+
+    it("runs at most four server state reads at once", async () => {
+        const ids = Array.from({ length: 12 }, (_, i) => `!n${i}:example.org`);
+        let inFlight = 0;
+        let peak = 0;
+        fake.roomState = vi.fn(async () => {
+            inFlight++;
+            peak = Math.max(peak, inFlight);
+            await new Promise((r) => setTimeout(r, 5));
+            inFlight--;
+            return [];
+        });
+        const d = driver(() => true);
+        d.noteNamedRooms(ids);
+        await d.readStateEvents("net.nordeck.whiteboard", undefined, 0, ids);
+        expect(fake.roomState).toHaveBeenCalledTimes(12);
+        expect(peak).toBe(4);
+    });
+
+    it("redacts through the SDK's redaction call, not a raw event", async () => {
+        const res = await driver().sendEvent(
+            "m.room.redaction",
+            { redacts: "$x", reason: "spam" },
+            null,
+            OTHER,
+        );
+        expect(fake.redactEvent).toHaveBeenCalledWith(OTHER, "$x", undefined, {
+            reason: "spam",
+        });
+        expect(fake.sendEvent).not.toHaveBeenCalled();
+        expect(res).toEqual({ roomId: OTHER, eventId: "$red" });
+    });
+
+    it("refuses a redaction without an event id", async () => {
+        await expect(
+            driver().sendEvent("m.room.redaction", {}, null, ROOM),
+        ).rejects.toThrow();
+        expect(fake.redactEvent).not.toHaveBeenCalled();
+    });
+
+    it("limits a state read across rooms", async () => {
+        const st = (content: Record<string, unknown>): ServerStateEvent => ({
+            type: "net.nordeck.whiteboard",
+            state_key: "board",
+            event_id: "$s",
+            sender: "@me:example.org",
+            origin_server_ts: 1,
+            content,
+        });
+        stateByRoom.set(ROOM, [st({ x: 1 })]);
+        stateByRoom.set(OTHER, [st({ x: 2 })]);
+        const d = driver();
+        d.noteNamedRooms([OTHER]);
+        const one = await d.readStateEvents(
+            "net.nordeck.whiteboard",
+            undefined,
+            1,
+            [ROOM, OTHER],
+        );
+        expect(one).toHaveLength(1);
+    });
+
+    it("answers nothing for an uncovered room's state", async () => {
+        stateByRoom.set(THIRD, [
+            {
+                type: "net.nordeck.whiteboard",
+                state_key: "board",
+                content: {},
+            },
+        ]);
+        const events = await driver().readRoomState(
+            THIRD,
+            "net.nordeck.whiteboard",
+            undefined,
+        );
+        expect(events).toEqual([]);
+        expect(fake.roomState).not.toHaveBeenCalledWith(THIRD);
+    });
+});
+
+describe("mountWidget cross-room feeds", () => {
+    beforeEach(() => fakeClient.removeAllListeners());
+    afterEach(() => vi.restoreAllMocks());
+
+    it("feeds timeline events from a covered room, and no other", () => {
+        vi.spyOn(
+            ClientWidgetApi.prototype,
+            "canUseRoomTimeline",
+        ).mockImplementation((id) => id === OTHER);
+        const feed = vi
+            .spyOn(ClientWidgetApi.prototype, "feedEvent")
+            .mockResolvedValue(undefined);
+        let api: ClientWidgetApi | null = null;
+        const orig = ClientWidgetApi.prototype.setViewedRoomId;
+        vi.spyOn(
+            ClientWidgetApi.prototype,
+            "setViewedRoomId",
+        ).mockImplementation(function (this: ClientWidgetApi, id) {
+            api = this;
+            return orig.call(this, id);
+        });
+        const m = mount();
+        api!.emit("ready");
+        fakeClient.emit(
+            RoomEvent.Timeline,
+            msg(OTHER, "$o"),
+            { roomId: OTHER },
+            false,
+            false,
+        );
+        fakeClient.emit(
+            RoomEvent.Timeline,
+            msg(THIRD, "$h"),
+            { roomId: THIRD },
+            false,
+            false,
+        );
+        expect(feed).toHaveBeenCalledTimes(1);
+        expect(feed.mock.calls[0][0]).toMatchObject({
+            event_id: "$o",
+            room_id: OTHER,
+        });
         m.dispose();
     });
 });

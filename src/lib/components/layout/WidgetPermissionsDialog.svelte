@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { roomLabelFor } from "$lib/matrix/widgetHost";
     import { t, type MessageKey } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
     import { ShieldAlert } from "lucide-svelte";
@@ -51,7 +52,7 @@
     );
 
     function capLabel(cap: string): string {
-        const desc = describeCapability(cap);
+        const desc = describeCapability(cap, roomLabelFor);
         return t(desc.key as MessageKey, desc.params);
     }
 

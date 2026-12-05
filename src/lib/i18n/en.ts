@@ -5250,16 +5250,22 @@ export const en = {
     "widgets.cap.uploadFile": "Upload files",
     "widgets.cap.downloadFile": "Download files",
     "widgets.cap.timelineAll": "Read the messages of every room",
-    "widgets.cap.timelineRoom": "Read the messages of room {roomId}",
+    "widgets.cap.timelineRoom": "Read the messages of room {roomName}",
     "widgets.cap.sendState": "Send {eventType} room state with key {stateKey}",
     "widgets.cap.sendStateAny": "Send any {eventType} room state",
     "widgets.cap.receiveState":
         "Receive {eventType} room state with key {stateKey}",
     "widgets.cap.receiveStateAny": "Receive any {eventType} room state",
+    "widgets.cap.sendStateEmpty":
+        "Send {eventType} room state with an empty state key",
+    "widgets.cap.receiveStateEmpty":
+        "Receive {eventType} room state with an empty state key",
     "widgets.cap.sendEvent": "Send {eventType} events",
     "widgets.cap.sendMessage": "Send {msgtype} messages",
     "widgets.cap.receiveEvent": "Receive {eventType} events",
     "widgets.cap.receiveMessage": "Receive {msgtype} messages",
+    "widgets.cap.sendEmptyMessage": "Send messages with an empty msgtype",
+    "widgets.cap.receiveEmptyMessage": "Receive messages with an empty msgtype",
     "widgets.cap.sendToDevice": "Send {eventType} device messages",
     "widgets.cap.receiveToDevice": "Receive {eventType} device messages",
     "widgets.cap.unknown": "Unknown permission: {capability}",

@@ -3,8 +3,9 @@
  * ARCHITECTURE.md "Widgets"). It is the only place that runs a
  * matrix-widget-api `ClientWidgetApi`, feeds it room events, and reads or
  * writes the `im.vector.modular.widgets` / `m.widget` room state. Everything
- * the widget may do is gated by the capabilities the user approved; the
- * driver below answers only for the room the widget was mounted in.
+ * the widget may do is gated by the capabilities the user approved. The
+ * driver below defaults to the room the widget was mounted in, and reaches
+ * other rooms only when a timeline capability (MSC2762) covers them.
  */
 import {
     ClientEvent,
@@ -22,6 +23,8 @@ import {
     ClientWidgetApi,
     OpenIDRequestState,
     SimpleObservable,
+    Symbols,
+    WidgetApiFromWidgetAction,
     Widget,
     WidgetDriver,
     type Capability,
@@ -201,6 +204,37 @@ export function coalescedFetch<T>(
 
 /** How long one server state read is shared by the reads around it. */
 const STATE_FETCH_TTL_MS = 2000;
+/** Server state requests in flight at once for one widget. */
+const MAX_STATE_READS = 4;
+
+/**
+ * Runs tasks with at most `max` in flight; the rest wait in order. Pure, so
+ * the limit is testable on its own.
+ */
+export function concurrencyLimit(
+    max: number,
+): <T>(task: () => Promise<T>) => Promise<T> {
+    let active = 0;
+    const queue: Array<() => void> = [];
+    const next = () => {
+        if (active < max) queue.shift()?.();
+    };
+    return <T>(task: () => Promise<T>) =>
+        new Promise<T>((resolve, reject) => {
+            const run = () => {
+                active++;
+                Promise.resolve()
+                    .then(task)
+                    .then(resolve, reject)
+                    .finally(() => {
+                        active--;
+                        next();
+                    });
+            };
+            if (active < max) run();
+            else queue.push(run);
+        });
+}
 
 // ---------------------------------------------------------------------------
 // Room state: reading, watching and writing widget entries.
@@ -493,6 +527,16 @@ export function widgetUrlContext(
     };
 }
 
+/**
+ * The name of a room the user is in, or its id. Used to label the timeline
+ * capabilities a widget asks for in the consent dialogs.
+ */
+export function roomLabelFor(roomId: string): string {
+    const room = getClient()?.getRoom(roomId);
+    if (!room || room.getMyMembership() !== "join") return roomId;
+    return getRoomDisplayName(room) || roomId;
+}
+
 // ---------------------------------------------------------------------------
 // Timeline and state reads.
 // ---------------------------------------------------------------------------
@@ -539,8 +583,16 @@ function collectTimeline(
 // ---------------------------------------------------------------------------
 
 interface DriverDeps {
+    /** The room the widget is mounted in (the viewed room). */
     roomId: string;
     owner: ClientOwnership<MatrixClient>;
+    /**
+     * Whether a timeline capability (MSC2762) covers `roomId`, as the widget
+     * API reports it. The viewed room is always allowed without it.
+     */
+    canUseRoom(roomId: string): boolean;
+    /** Whether the widget holds a timeline capability naming `roomId` itself (not `*`). */
+    hasExplicitTimeline(roomId: string): boolean;
     requestCapabilities(requested: Set<string>): Promise<Set<string>>;
     requestOpenId(): Promise<boolean>;
     onUnsupportedCapabilities?(caps: string[]): void;
@@ -548,12 +600,24 @@ interface DriverDeps {
 }
 
 /**
- * Answers the widget API for one room. Methods that touch the SDK go through
- * the captured owner, so a widget that outlives its account gets an error
- * instead of acting on the successor's client.
+ * Answers the widget API. The viewed room is the default for every call that
+ * names no room. Any other room is reachable only when a timeline capability
+ * covers it (the widget API checks this too; the driver checks again, since
+ * explicit room lists reach it unchecked). Methods that touch the SDK go
+ * through the captured owner, so a widget that outlives its account gets an
+ * error instead of acting on the successor's client.
  */
-class ZamWidgetDriver extends WidgetDriver {
+export class ZamWidgetDriver extends WidgetDriver {
     private readonly deps: DriverDeps;
+    /** One coalesced server state read per room, so rooms never share a result. */
+    private readonly stateFetchers = new Map<
+        string,
+        () => ReturnType<MatrixClient["roomState"]>
+    >();
+    /** Rooms the widget named in a request. Only these are read from the server. */
+    private readonly namedRooms = new Set<string>();
+    /** At most MAX_STATE_READS server state requests run at once for this widget. */
+    private readonly stateLimit = concurrencyLimit(MAX_STATE_READS);
 
     constructor(deps: DriverDeps) {
         super();
@@ -565,23 +629,88 @@ class ZamWidgetDriver extends WidgetDriver {
     }
 
     /**
-     * The whole room state from the server, shared across rapid reads. A
-     * widget reads several types at startup; this makes that one request.
+     * The whole room state of `roomId` from the server, shared across rapid
+     * reads. A widget reads several types at startup; this makes one request.
      */
-    private readonly fetchRoomState = coalescedFetch(
-        () => this.client().roomState(this.deps.roomId),
-        STATE_FETCH_TTL_MS,
-    );
-
-    /** The bound room only: a widget may not act on another room. */
-    private resolveRoom(requested: string | null | undefined): string {
-        if (!requested || requested === this.deps.roomId)
-            return this.deps.roomId;
-        throw new Error("widget may only act on its own room");
+    private fetchRoomState(roomId: string) {
+        let fetch = this.stateFetchers.get(roomId);
+        if (!fetch) {
+            fetch = coalescedFetch(
+                () => this.stateLimit(() => this.client().roomState(roomId)),
+                STATE_FETCH_TTL_MS,
+            );
+            this.stateFetchers.set(roomId, fetch);
+        }
+        return fetch();
     }
 
+    /**
+     * Records the rooms a request names explicitly (not through `*`). Called
+     * for every incoming request before the widget API handles it.
+     */
+    noteNamedRooms(roomIds: readonly string[]): void {
+        for (const id of roomIds) {
+            if (id !== Symbols.AnyRoom) this.namedRooms.add(id);
+        }
+    }
+
+    /**
+     * Whether the state of `roomId` is read from the server. Only the viewed
+     * room and rooms the widget named (or holds an explicit timeline
+     * capability for) are. Rooms reached only through `*` answer from the
+     * local room state, which costs no request. Sliding sync keeps widget
+     * state types out of that local state, so such answers may be partial.
+     */
+    private readsStateFromServer(roomId: string): boolean {
+        return (
+            roomId === this.deps.roomId ||
+            this.namedRooms.has(roomId) ||
+            this.deps.hasExplicitTimeline(roomId)
+        );
+    }
+
+    /** Whether the widget may read or act on `roomId`. */
+    canAccessRoom(roomId: string): boolean {
+        return roomId === this.deps.roomId || this.deps.canUseRoom(roomId);
+    }
+
+    /**
+     * The room a call acts on: the viewed room when none is named, and a
+     * named room only when it is accessible. Wildcards are not a room to act on.
+     */
+    private resolveRoom(requested: string | null | undefined): string {
+        if (!requested) return this.deps.roomId;
+        if (requested === Symbols.AnyRoom || !this.canAccessRoom(requested))
+            throw new Error("widget may not act on this room");
+        return requested;
+    }
+
+    /**
+     * The rooms a read names. No list means the viewed room; `*` in the list
+     * means every joined room. Rooms the widget cannot access are dropped.
+     */
+    private expandRoomIds(
+        roomIds: readonly string[] | null | undefined,
+    ): string[] {
+        if (!roomIds) return [this.deps.roomId];
+        const out = new Set<string>();
+        for (const id of roomIds) {
+            if (id === Symbols.AnyRoom) {
+                for (const joined of this.getKnownRooms()) out.add(joined);
+            } else {
+                out.add(id);
+            }
+        }
+        return [...out].filter((id) => this.canAccessRoom(id));
+    }
+
+    /** The viewed room plus the user's joined rooms, for wildcard reads. */
     override getKnownRooms(): string[] {
-        return [this.deps.roomId];
+        const joined = ownedClient(this.deps.owner)
+            ?.getRooms()
+            .filter((r) => r.getMyMembership() === "join")
+            .map((r) => r.roomId);
+        return [...new Set([this.deps.roomId, ...(joined ?? [])])];
     }
 
     /**
@@ -636,6 +765,28 @@ class ZamWidgetDriver extends WidgetDriver {
     ): Promise<ISendEventDetails> {
         const target = this.resolveRoom(roomId);
         const client = this.client();
+        if (eventType === "m.room.redaction" && stateKey === null) {
+            // Through the SDK's redaction call, as Element does, not as a raw event.
+            const body = (content ?? {}) as {
+                redacts?: unknown;
+                reason?: unknown;
+            };
+            if (typeof body.redacts !== "string" || !body.redacts)
+                throw new Error(
+                    "a redaction needs the id of the event to redact",
+                );
+            const reason =
+                typeof body.reason === "string" && body.reason
+                    ? body.reason
+                    : undefined;
+            const redacted = await client.redactEvent(
+                target,
+                body.redacts,
+                undefined,
+                reason ? { reason } : undefined,
+            );
+            return { roomId: target, eventId: redacted.event_id };
+        }
         const res =
             stateKey === null
                 ? await client.sendEvent(
@@ -861,6 +1012,11 @@ class ZamWidgetDriver extends WidgetDriver {
         await this.client().sendToDevice(eventType, map);
     }
 
+    /**
+     * The timeline of `roomId`, or of every room a `*` or a list names, read
+     * from the local timeline. Rooms the widget cannot access give nothing.
+     * The limit applies per room, as the widget API expects.
+     */
     override async readRoomTimeline(
         roomId: string,
         eventType: string,
@@ -869,33 +1025,45 @@ class ZamWidgetDriver extends WidgetDriver {
         limit: number,
         since: string | undefined,
     ): Promise<IRoomEvent[]> {
-        if (roomId !== this.deps.roomId) return [];
-        const room = this.client().getRoom(roomId);
-        if (!room) return [];
-        return collectTimeline(room, {
-            eventType,
-            msgtype,
-            stateKey,
-            limit,
-            since,
-        });
+        const client = this.client();
+        const out: IRoomEvent[] = [];
+        for (const id of this.expandRoomIds([roomId])) {
+            const room = client.getRoom(id);
+            if (!room) continue;
+            out.push(
+                ...collectTimeline(room, {
+                    eventType,
+                    msgtype,
+                    stateKey,
+                    limit,
+                    since,
+                }),
+            );
+        }
+        return out;
     }
 
     override async readRoomEvents(
         eventType: string,
         msgtype: string | undefined,
         limit: number,
-        _roomIds?: string[] | null,
+        roomIds?: string[] | null,
         since?: string,
     ): Promise<IRoomEvent[]> {
-        return this.readRoomTimeline(
-            this.deps.roomId,
-            eventType,
-            msgtype,
-            undefined,
-            limit,
-            since,
-        );
+        const out: IRoomEvent[] = [];
+        for (const id of this.expandRoomIds(roomIds)) {
+            out.push(
+                ...(await this.readRoomTimeline(
+                    id,
+                    eventType,
+                    msgtype,
+                    undefined,
+                    limit,
+                    since,
+                )),
+            );
+        }
+        return out;
     }
 
     /**
@@ -952,13 +1120,30 @@ class ZamWidgetDriver extends WidgetDriver {
         eventType: string,
         stateKey: string | undefined,
     ): Promise<IRoomEvent[]> {
-        if (roomId !== this.deps.roomId) return [];
+        const targets = this.expandRoomIds([roomId]);
+        const parts = await Promise.all(
+            targets.map((id) => this.readOneRoomState(id, eventType, stateKey)),
+        );
+        return parts.flat();
+    }
+
+    /** The state of one room, from the server with a local fallback. */
+    private async readOneRoomState(
+        roomId: string,
+        eventType: string,
+        stateKey: string | undefined,
+    ): Promise<IRoomEvent[]> {
         this.client();
         let fetched: ServerStateEvent[] | null = null;
-        try {
-            fetched = await this.fetchRoomState();
-        } catch (e) {
-            console.warn("[zam] widget state read fell back to local state", e);
+        if (this.readsStateFromServer(roomId)) {
+            try {
+                fetched = await this.fetchRoomState(roomId);
+            } catch (e) {
+                console.warn(
+                    "[zam] widget state read fell back to local state",
+                    e,
+                );
+            }
         }
         const client = ownedClientOrThrow(this.deps.owner);
         if (fetched)
@@ -974,22 +1159,39 @@ class ZamWidgetDriver extends WidgetDriver {
     override async readStateEvents(
         eventType: string,
         stateKey: string | undefined,
-        _limit: number,
-        _roomIds?: string[] | null,
+        limit: number,
+        roomIds?: string[] | null,
     ): Promise<IRoomEvent[]> {
-        return this.readRoomState(this.deps.roomId, eventType, stateKey);
+        const parts = await Promise.all(
+            this.expandRoomIds(roomIds).map((id) =>
+                this.readRoomState(id, eventType, stateKey),
+            ),
+        );
+        const all = parts.flat();
+        // Newest first and limited across rooms, as the timeline reads are.
+        all.sort(
+            (a, b) => (b.origin_server_ts ?? 0) - (a.origin_server_ts ?? 0),
+        );
+        return limit > 0 ? all.slice(0, limit) : all;
     }
 
-    /** The widget's own room's account data of one type. `_roomIds` is ignored: other rooms are never read. */
+    /** The account data of one type in each room the call names (the viewed room by default). */
     override async readRoomAccountData(
         eventType: string,
-        _roomIds?: string[] | null,
+        roomIds?: string[] | null,
     ): Promise<IRoomAccountData[]> {
-        const roomId = this.deps.roomId;
-        const room = this.client().getRoom(roomId);
-        const ev = room?.getAccountData(eventType);
-        if (!ev) return [];
-        return [{ type: eventType, room_id: roomId, content: ev.getContent() }];
+        const client = this.client();
+        const out: IRoomAccountData[] = [];
+        for (const roomId of this.expandRoomIds(roomIds)) {
+            const ev = client.getRoom(roomId)?.getAccountData(eventType);
+            if (ev)
+                out.push({
+                    type: eventType,
+                    room_id: roomId,
+                    content: ev.getContent(),
+                });
+        }
+        return out;
     }
 
     override askOpenID(observer: SimpleObservable<IOpenIDUpdate>): void {
@@ -1169,12 +1371,21 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
     const driver = new ZamWidgetDriver({
         roomId: opts.roomId,
         owner,
+        // Read from the API, which holds the approved capabilities. It is
+        // only called once the API exists, so the forward reference is safe.
+        canUseRoom: (roomId: string) => api.canUseRoomTimeline(roomId),
+        hasExplicitTimeline: (roomId: string) =>
+            api.hasCapability(`org.matrix.msc2762.timeline:${roomId}`),
         requestCapabilities: opts.requestCapabilities,
         requestOpenId: opts.requestOpenId,
         onUnsupportedCapabilities: opts.onUnsupportedCapabilities,
         onNavigate: opts.onNavigate,
     });
-    const api = new ClientWidgetApi(widget, opts.iframe, driver);
+    const api: ClientWidgetApi = new ClientWidgetApi(
+        widget,
+        opts.iframe,
+        driver,
+    );
     if (opts.widget.bundle) {
         // The bundle frame has an opaque ("null") origin, so the library's
         // default target (the widget URL's origin, which is the app origin for
@@ -1186,7 +1397,8 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
     // Without a viewed room the API drops every fed event and state update
     // for a widget that has no timeline capability (most of them), and never
     // pushes the initial room state after capabilities are approved: the
-    // widget then waits forever. The widget only ever sees its own room.
+    // widget then waits forever. The API filters the fed events per room, so
+    // events from other rooms are fed too (see canFeedRoom below).
     api.setViewedRoomId(opts.roomId);
     // The API is listening for the iframe load now, so the caller sets the
     // src next. Setting it here as well would navigate the frame twice (a
@@ -1202,6 +1414,14 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
     const pendingEncrypted = new Set<string>();
     const fed = new Set<string>();
     const live = () => !disposed && ownedClient(owner) !== null;
+    /**
+     * Whether events of `roomId` may reach the widget API: the viewed room, or
+     * a room a timeline capability covers. Checked before any conversion, so a
+     * widget with no room capability costs one Set lookup per event. The API
+     * repeats the same check when it receives them.
+     */
+    const canFeedRoom = (roomId: string | null | undefined): boolean =>
+        !!roomId && (roomId === opts.roomId || api.canUseRoomTimeline(roomId));
 
     const feedEvent = (event: MatrixEvent) => {
         const id = event.getId();
@@ -1222,7 +1442,7 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
             removed?: boolean,
         ) => {
             if (!live() || toStartOfTimeline || removed) return;
-            if (!room || room.roomId !== opts.roomId) return;
+            if (!room || !canFeedRoom(room.roomId)) return;
             // State events are fed here too, as Element does: a widget
             // without MSC2762 update_state only learns of them as send_event,
             // and feedStateUpdate below covers the ones that do support it.
@@ -1234,13 +1454,13 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
             feedEvent(event);
         };
         const onState = (event: MatrixEvent) => {
-            if (!live() || event.getRoomId() !== opts.roomId) return;
+            if (!live() || !canFeedRoom(event.getRoomId())) return;
             api.feedStateUpdate(toRaw(event)).catch((e) =>
                 console.warn("[zam] widget feedStateUpdate failed", e),
             );
         };
         const onDecrypted = (event: MatrixEvent) => {
-            if (!live() || event.getRoomId() !== opts.roomId) return;
+            if (!live() || !canFeedRoom(event.getRoomId())) return;
             const id = event.getId();
             if (!id || !pendingEncrypted.delete(id)) return;
             if (event.getType() === "m.room.encrypted") return;
@@ -1273,6 +1493,32 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
             client.off(ClientEvent.ToDeviceEvent as never, onToDevice as never);
         });
     };
+
+    // Rooms a request names are recorded before the API answers it (the
+    // event is emitted first, and it is not prevented), so state reads for
+    // them go to the server while rooms reached only through `*` do not.
+    const noteNamed = (ev: CustomEvent<IWidgetApiRequest>) => {
+        const data = ev.detail.data as {
+            room_id?: unknown;
+            room_ids?: unknown;
+        };
+        const ids = [
+            ...(typeof data.room_id === "string" ? [data.room_id] : []),
+            ...(Array.isArray(data.room_ids)
+                ? data.room_ids.filter(
+                      (id): id is string => typeof id === "string",
+                  )
+                : []),
+        ];
+        driver.noteNamedRooms(ids);
+    };
+    for (const action of [
+        WidgetApiFromWidgetAction.SendEvent,
+        WidgetApiFromWidgetAction.MSC2876ReadEvents,
+        WidgetApiFromWidgetAction.MSC3869ReadRelations,
+    ]) {
+        api.on(`action:${action}`, noteNamed as never);
+    }
 
     api.on("ready", () => {
         if (disposed) return;

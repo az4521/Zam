@@ -651,8 +651,13 @@ capabilities, and the driver in `matrix/widgetHost.ts` offers only those it supp
 sticky events, RTC transports, LiveKit tokens and room account data are filtered out before the
 prompt). OpenID identity is a separate yes or no. Approvals are kept per room, widget id and raw
 URL in scoped storage (`stores/widgets.svelte.ts`, key `zam_widget_approvals`), so a changed URL
-asks again. The driver answers for its own room only: other rooms, and anything it cannot do, are
-refused.
+asks again. The driver defaults to the viewed room. Other rooms are reached only through MSC2762
+timeline capabilities (`timeline:<roomId>` or `timeline:*`): events from every joined room are fed
+to the widget API, which filters them per capability, and `*` in a request expands to the joined
+rooms. A widget's state read goes to the server only for the viewed room and rooms the request
+names or an explicit timeline capability covers; rooms reached only through `*` answer from local
+room state, with no request. Server state reads run at most four at a time per widget. Anything
+else the driver cannot do is refused.
 
 The iframe sandbox must not get same-origin with allow-scripts. `isUnsafeWidgetUrl` refuses any
 non-http(s) URL and any URL on the app's own origin, so a widget can never run as the app.

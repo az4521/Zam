@@ -5365,7 +5365,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.cap.uploadFile": "Загружать файлы",
     "widgets.cap.downloadFile": "Скачивать файлы",
     "widgets.cap.timelineAll": "Читать сообщения всех комнат",
-    "widgets.cap.timelineRoom": "Читать сообщения комнаты {roomId}",
+    "widgets.cap.timelineRoom": "Читать сообщения комнаты {roomName}",
     "widgets.cap.sendState":
         "Отправлять состояние комнаты типа {eventType} с ключом {stateKey}",
     "widgets.cap.sendStateAny":
@@ -5374,10 +5374,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Получать состояние комнаты типа {eventType} с ключом {stateKey}",
     "widgets.cap.receiveStateAny":
         "Получать любое состояние комнаты типа {eventType}",
+    "widgets.cap.sendStateEmpty":
+        "Отправлять состояние комнаты {eventType} с пустым ключом состояния",
+    "widgets.cap.receiveStateEmpty":
+        "Получать состояние комнаты {eventType} с пустым ключом состояния",
     "widgets.cap.sendEvent": "Отправлять события типа {eventType}",
     "widgets.cap.sendMessage": "Отправлять сообщения типа {msgtype}",
     "widgets.cap.receiveEvent": "Получать события типа {eventType}",
     "widgets.cap.receiveMessage": "Получать сообщения типа {msgtype}",
+    "widgets.cap.sendEmptyMessage": "Отправлять сообщения с пустым msgtype",
+    "widgets.cap.receiveEmptyMessage": "Получать сообщения с пустым msgtype",
     "widgets.cap.sendToDevice":
         "Отправлять сообщения устройствам типа {eventType}",
     "widgets.cap.receiveToDevice":

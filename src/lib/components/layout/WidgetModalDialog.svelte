@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { roomLabelFor } from "$lib/matrix/widgetHost";
     import { t, getLocale, type MessageKey } from "$lib/i18n";
     import { untrack } from "svelte";
     import { auth } from "$lib/stores/auth.svelte";
@@ -122,7 +123,10 @@
                             widget: req.name,
                             features: caps
                                 .map((c) => {
-                                    const d = describeCapability(c);
+                                    const d = describeCapability(
+                                        c,
+                                        roomLabelFor,
+                                    );
                                     return t(d.key as MessageKey, d.params);
                                 })
                                 .join(", "),

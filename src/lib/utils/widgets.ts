@@ -269,6 +269,10 @@ export const WIDGET_CAP_KEYS: string[] = [
     "widgets.cap.sendStateAny",
     "widgets.cap.receiveState",
     "widgets.cap.receiveStateAny",
+    "widgets.cap.sendStateEmpty",
+    "widgets.cap.receiveStateEmpty",
+    "widgets.cap.sendEmptyMessage",
+    "widgets.cap.receiveEmptyMessage",
     "widgets.cap.sendEvent",
     "widgets.cap.sendMessage",
     "widgets.cap.receiveEvent",
@@ -278,8 +282,15 @@ export const WIDGET_CAP_KEYS: string[] = [
     "widgets.cap.unknown",
 ];
 
-/** Maps a capability string to an i18n key under `widgets.cap.*` plus params. */
-export function describeCapability(cap: string): CapabilityDescription {
+/**
+ * Maps a capability string to an i18n key under `widgets.cap.*` plus params.
+ * `roomLabel` names a room for timeline capabilities (the room's name when
+ * the user is in it); without it the raw room id is shown.
+ */
+export function describeCapability(
+    cap: string,
+    roomLabel?: (roomId: string) => string,
+): CapabilityDescription {
     const simple = SIMPLE_CAPABILITY_KEYS[cap];
     if (simple) return { key: simple, params: {} };
 
@@ -287,7 +298,10 @@ export function describeCapability(cap: string): CapabilityDescription {
         const roomId = cap.slice(TIMELINE_PREFIX.length);
         if (roomId === "*")
             return { key: "widgets.cap.timelineAll", params: {} };
-        return { key: "widgets.cap.timelineRoom", params: { roomId } };
+        return {
+            key: "widgets.cap.timelineRoom",
+            params: { roomName: roomLabel ? roomLabel(roomId) : roomId },
+        };
     }
 
     const [parsed] = WidgetEventCapability.findEventCapabilities([cap]);
@@ -300,28 +314,45 @@ export function describeCapability(cap: string): CapabilityDescription {
     if (parsed) {
         const send = parsed.direction === EventDirection.Send;
         const eventType = parsed.eventType;
+        // keyStr is null for "any" (no '#'), and "" for the empty key or msgtype.
         if (parsed.kind === EventKind.State) {
-            const stateKey = parsed.keyStr ?? "";
-            if (send) {
-                return stateKey
-                    ? {
-                          key: "widgets.cap.sendState",
-                          params: { eventType, stateKey },
-                      }
+            if (parsed.keyStr === null) {
+                return send
+                    ? { key: "widgets.cap.sendStateAny", params: { eventType } }
                     : {
-                          key: "widgets.cap.sendStateAny",
+                          key: "widgets.cap.receiveStateAny",
                           params: { eventType },
                       };
             }
-            return stateKey
+            if (parsed.keyStr === "") {
+                return send
+                    ? {
+                          key: "widgets.cap.sendStateEmpty",
+                          params: { eventType },
+                      }
+                    : {
+                          key: "widgets.cap.receiveStateEmpty",
+                          params: { eventType },
+                      };
+            }
+            const stateKey = parsed.keyStr;
+            return send
                 ? {
-                      key: "widgets.cap.receiveState",
+                      key: "widgets.cap.sendState",
                       params: { eventType, stateKey },
                   }
-                : { key: "widgets.cap.receiveStateAny", params: { eventType } };
+                : {
+                      key: "widgets.cap.receiveState",
+                      params: { eventType, stateKey },
+                  };
         }
         if (parsed.kind === EventKind.Event) {
-            if (parsed.keyStr) {
+            if (parsed.keyStr === "") {
+                return send
+                    ? { key: "widgets.cap.sendEmptyMessage", params: {} }
+                    : { key: "widgets.cap.receiveEmptyMessage", params: {} };
+            }
+            if (parsed.keyStr !== null) {
                 const msgtype = parsed.keyStr;
                 return send
                     ? { key: "widgets.cap.sendMessage", params: { msgtype } }

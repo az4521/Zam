@@ -5485,7 +5485,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.cap.uploadFile": "Dateien hochladen",
     "widgets.cap.downloadFile": "Dateien herunterladen",
     "widgets.cap.timelineAll": "Die Nachrichten aller Räume lesen",
-    "widgets.cap.timelineRoom": "Die Nachrichten von Raum {roomId} lesen",
+    "widgets.cap.timelineRoom": "Die Nachrichten von Raum {roomName} lesen",
     "widgets.cap.sendState":
         "Raumstatus vom Typ {eventType} mit dem Schlüssel {stateKey} senden",
     "widgets.cap.sendStateAny":
@@ -5494,10 +5494,17 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Raumstatus vom Typ {eventType} mit dem Schlüssel {stateKey} empfangen",
     "widgets.cap.receiveStateAny":
         "Beliebigen Raumstatus vom Typ {eventType} empfangen",
+    "widgets.cap.sendStateEmpty":
+        "Raumstatus {eventType} mit leerem Statusschlüssel senden",
+    "widgets.cap.receiveStateEmpty":
+        "Raumstatus {eventType} mit leerem Statusschlüssel empfangen",
     "widgets.cap.sendEvent": "{eventType}-Ereignisse senden",
     "widgets.cap.sendMessage": "{msgtype}-Nachrichten senden",
     "widgets.cap.receiveEvent": "{eventType}-Ereignisse empfangen",
     "widgets.cap.receiveMessage": "{msgtype}-Nachrichten empfangen",
+    "widgets.cap.sendEmptyMessage": "Nachrichten mit leerem msgtype senden",
+    "widgets.cap.receiveEmptyMessage":
+        "Nachrichten mit leerem msgtype empfangen",
     "widgets.cap.sendToDevice": "Geräte-Nachrichten vom Typ {eventType} senden",
     "widgets.cap.receiveToDevice":
         "Geräte-Nachrichten vom Typ {eventType} empfangen",

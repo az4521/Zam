@@ -5429,7 +5429,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.cap.uploadFile": "Subir archivos",
     "widgets.cap.downloadFile": "Descargar archivos",
     "widgets.cap.timelineAll": "Leer los mensajes de todas las salas",
-    "widgets.cap.timelineRoom": "Leer los mensajes de la sala {roomId}",
+    "widgets.cap.timelineRoom": "Leer los mensajes de la sala {roomName}",
     "widgets.cap.sendState":
         "Enviar estado de sala de tipo {eventType} con la clave {stateKey}",
     "widgets.cap.sendStateAny":
@@ -5438,10 +5438,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Recibir estado de sala de tipo {eventType} con la clave {stateKey}",
     "widgets.cap.receiveStateAny":
         "Recibir cualquier estado de sala de tipo {eventType}",
+    "widgets.cap.sendStateEmpty":
+        "Enviar el estado de sala {eventType} con una clave de estado vacía",
+    "widgets.cap.receiveStateEmpty":
+        "Recibir el estado de sala {eventType} con una clave de estado vacía",
     "widgets.cap.sendEvent": "Enviar eventos de tipo {eventType}",
     "widgets.cap.sendMessage": "Enviar mensajes de tipo {msgtype}",
     "widgets.cap.receiveEvent": "Recibir eventos de tipo {eventType}",
     "widgets.cap.receiveMessage": "Recibir mensajes de tipo {msgtype}",
+    "widgets.cap.sendEmptyMessage": "Enviar mensajes con un msgtype vacío",
+    "widgets.cap.receiveEmptyMessage": "Recibir mensajes con un msgtype vacío",
     "widgets.cap.sendToDevice":
         "Enviar mensajes de dispositivo de tipo {eventType}",
     "widgets.cap.receiveToDevice":
