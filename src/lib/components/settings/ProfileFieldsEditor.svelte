@@ -53,6 +53,7 @@
         type FieldOp,
         type ProfileConnection,
     } from "$lib/utils/extendedProfile";
+    import { bannerThumbSize } from "$lib/utils/bannerThumb";
     import {
         profileFieldAllowed,
         type Capabilities,
@@ -168,7 +169,11 @@
             (connectionsDirty && allowed(PROFILE_FIELDS.connections)),
     );
 
-    const bannerSrc = $derived(mxcToHttp(bannerMxc, 480, 160, "crop"));
+    // Rendered max-w-sm x h-20 (384 x 80 CSS px); sized by devicePixelRatio (issue #75).
+    const bannerSrc = $derived.by(() => {
+        const px = bannerThumbSize(384, 80, globalThis.devicePixelRatio);
+        return mxcToHttp(bannerMxc, px.width, px.height, "scale");
+    });
 
     function resetDrafts() {
         pronounsText = pronounsToText(savedPronouns);

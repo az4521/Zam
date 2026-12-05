@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { bannerThumbSize } from "$lib/utils/bannerThumb";
     import { t } from "$lib/i18n";
     import { goto } from "$app/navigation";
     import {
@@ -97,9 +98,16 @@
         readFieldWithLegacy(profile, PROFILE_FIELDS[key]);
     const status = $derived(parseStatus(field("status")));
     const pronouns = $derived(pronounsToText(parsePronouns(field("pronouns"))));
-    const bannerSrc = $derived(
-        mxcToHttp(parseBanner(field("banner")), 320, 96, "crop"),
-    );
+    // Rendered h-24 (96 CSS px) across the card; sized by devicePixelRatio (issue #75).
+    const bannerSrc = $derived.by(() => {
+        const px = bannerThumbSize(320, 96, globalThis.devicePixelRatio);
+        return mxcToHttp(
+            parseBanner(field("banner")),
+            px.width,
+            px.height,
+            "scale",
+        );
+    });
     const nameColour = $derived(nameColourFor(me));
     const displayName = $derived(
         (void roomsState.roomsTick, getOwnDisplayName() ?? me),

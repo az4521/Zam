@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { bannerThumbSize } from "$lib/utils/bannerThumb";
     import { untrack } from "svelte";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
@@ -184,9 +185,16 @@
     );
     const field = (key: keyof typeof PROFILE_FIELDS) =>
         readFieldWithLegacy(extended, PROFILE_FIELDS[key]);
-    const bannerSrc = $derived(
-        mxcToHttp(parseBanner(field("banner")), 288, 96, "crop"),
-    );
+    // Rendered 288 x 64 CSS px (h-16); sized by devicePixelRatio (issue #75).
+    const bannerSrc = $derived.by(() => {
+        const px = bannerThumbSize(288, 64, globalThis.devicePixelRatio);
+        return mxcToHttp(
+            parseBanner(field("banner")),
+            px.width,
+            px.height,
+            "scale",
+        );
+    });
     const pronouns = $derived(pronounsToText(parsePronouns(field("pronouns"))));
     const status = $derived(parseStatus(field("status")));
     // Rich presence (MSC4544): what they are doing now. Entries lapse at their
