@@ -4,6 +4,24 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.49
+
+✨ **New**
+
+- **Right-click a message on the web to open its menu.** The same options as the ⋯ button open at the pointer. Right-clicking selected text, links or images, or holding Shift, still gives the browser's menu.
+- **Widgets can work across rooms.** Widgets that ask for access to other rooms (MSC2762) can now read and send there once you allow it, and deleting messages from a widget works.
+
+🐛 **Fixed**
+
+- **Desktop sign-in with a self-hosted server on your network or localhost opens the sign-in page.** If a server refuses to let Zam register for sign-in, the error now says why.
+- **Reply previews line up with your own message bubbles.**
+- **Each settings category opens at the top** instead of at the previous category's scroll position.
+- **The Verify and Use another device actions in the unverified banner look like links.**
+- **Letters in placeholder avatars are centred.**
+- **Profile banners are sharp** instead of blurry.
+- **The sign-in screen shows the Zam logo.**
+- **Files dropped into an open thread go to the thread**, and the back button on mobile closes an open thread.
+
 ## v1.67.48
 
 🐛 **Fixed**
