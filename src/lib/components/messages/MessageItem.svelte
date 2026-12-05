@@ -155,6 +155,15 @@
     import { readBundledPreview } from "$lib/utils/bundledPreview";
     import { resolveBubbleLayout } from "$lib/utils/bubbleLayout";
     import {
+        classifyContextTarget,
+        hasTextSelection,
+        installPointerTypeTracker,
+        lastPointerWasMouse,
+        shouldOpenWebMessageMenu,
+    } from "$lib/utils/messageContextMenu";
+
+    installPointerTypeTracker();
+    import {
         parseMatrixLink,
         matrixLinkTitle,
         mergeViaServers,
@@ -907,6 +916,9 @@
     // touch row only shows its bar while selected (`mobileSelected`).
     // Desktop "⋯" popup on the hover bar (touch uses the actions sheet).
     let showMoreMenu = $state(false);
+    // Set when the menu was opened by a right-click (web): it opens at this
+    // viewport point rather than under the ⋯ button.
+    let menuPoint = $state<{ x: number; y: number } | null>(null);
     let moreBtnEl = $state<HTMLButtonElement | undefined>(undefined);
     let rowHovered = $state(false);
     let rowFocused = $state(false);
@@ -1350,6 +1362,7 @@
             closeModal();
             return;
         }
+        menuPoint = null;
         slotToken = openModal("message-actions", () => {
             showMoreMenu = false;
         });
@@ -1512,11 +1525,44 @@
 
     // Desktop right-click: hand the native menu this row's actions (plugin
     // actions before the destructive rows) and run whichever one is picked.
+    // Web/PWA (no Electron bridge): Zam's options menu at the pointer, in
+    // place of the browser's. Selection, links, media, fields and Shift keep
+    // the browser's menu (messageContextMenu.ts).
+    function openWebMessageMenu(e: MouseEvent) {
+        const target = classifyContextTarget(e.target);
+        const hasSelection = hasTextSelection(window.getSelection());
+        if (
+            !shouldOpenWebMessageMenu({
+                shiftKey: e.shiftKey,
+                hasSelection,
+                ...target,
+            })
+        )
+            return;
+        e.preventDefault();
+        menuPoint = { x: e.clientX, y: e.clientY };
+        slotToken = openModal("message-actions", () => {
+            showMoreMenu = false;
+        });
+        showMoreMenu = true;
+    }
+
     function onRowContextMenu(e: MouseEvent) {
-        if (interfaceState.isTouchscreen) {
-            // A long-press raises the browser's own menu on some Androids; the
-            // actions sheet is the menu here.
+        const desktopBridge = !!window.desktop?.contextMenu;
+        // A touch long-press raises the browser's menu on some devices; the
+        // actions sheet is the menu here. A touch-capable device with a mouse
+        // right-click is not a touch, so on the web it falls through below.
+        if (
+            interfaceState.isTouchscreen &&
+            (desktopBridge || !lastPointerWasMouse())
+        ) {
             e.preventDefault();
+            return;
+        }
+        // Right-click, or Ctrl+click (macOS): keyboard-invoked menus (no
+        // button) keep the browser's menu.
+        if (!desktopBridge) {
+            if (e.button === 2 || e.ctrlKey) openWebMessageMenu(e);
             return;
         }
         // Taken now, so the indexes in the submenu's keys still point at the
@@ -4792,11 +4838,12 @@
     />
 {/if}
 
-{#if showMoreMenu && moreBtnEl && !interfaceState.isTouchscreen}
+{#if showMoreMenu && (menuPoint || (moreBtnEl && !interfaceState.isTouchscreen))}
     <MessageActionsPopover
         rows={overflowRows}
         pluginRows={pluginActionViews}
-        anchor={moreBtnEl}
+        anchor={menuPoint ? null : moreBtnEl}
+        point={menuPoint}
         onChoose={handleActionChoose}
         onChoosePlugin={handlePluginAction}
         onClose={closeModal}

@@ -21,8 +21,11 @@
         rows: MessageActionRow[];
         pluginRows?: PluginMessageActionView[];
         /** The ⋯ button: the menu hangs under it, and clicking it again
-         *  closes the menu rather than reopening it. */
-        anchor: HTMLElement;
+         *  closes the menu rather than reopening it. Omitted when the menu
+         *  opens at `point` instead (a right-click). */
+        anchor?: HTMLElement | null;
+        /** Viewport point to open at (a right-click); used when no anchor. */
+        point?: { x: number; y: number } | null;
         onChoose: (key: MessageActionKey) => void;
         onChoosePlugin?: (key: string) => void;
         onClose: () => void;
@@ -30,7 +33,8 @@
     let {
         rows,
         pluginRows = [],
-        anchor,
+        anchor = null,
+        point = null,
         onChoose,
         onChoosePlugin,
         onClose,
@@ -40,19 +44,29 @@
     const dangerRows = $derived(rows.filter((r) => r.danger));
 
     // End-aligned under the anchor; flipped above it when there is no room
-    // below, and clamped to the viewport.
+    // below, and clamped to the viewport. A pointer point opens at its
+    // top-left corner instead.
     function place(node: HTMLElement) {
         const raf = requestAnimationFrame(() => {
-            const a = anchor.getBoundingClientRect();
             const vw = window.innerWidth;
             const vh = window.innerHeight;
             const w = node.offsetWidth;
             const h = node.offsetHeight;
             const rtl = getComputedStyle(node).direction === "rtl";
-            let left = rtl ? a.left : a.right - w;
+            let left: number;
+            let top: number;
+            if (anchor) {
+                const a = anchor.getBoundingClientRect();
+                left = rtl ? a.left : a.right - w;
+                top = a.bottom + 4;
+                if (top + h > vh - 4 && a.top - h - 4 >= 4) top = a.top - h - 4;
+            } else {
+                const p = point ?? { x: 0, y: 0 };
+                left = rtl ? p.x - w : p.x;
+                top = p.y;
+                if (top + h > vh - 4 && p.y - h >= 4) top = p.y - h;
+            }
             left = Math.max(4, Math.min(left, vw - w - 4));
-            let top = a.bottom + 4;
-            if (top + h > vh - 4 && a.top - h - 4 >= 4) top = a.top - h - 4;
             top = Math.max(4, top);
             if (top + h > vh - 4) node.style.maxHeight = vh - top - 4 + "px";
             node.style.left = left + "px";
@@ -120,7 +134,10 @@
         aria-label={t("messageActionsSheet.messageActions")}
         use:place
         use:focusTrap={{ onEscape: onClose }}
-        use:dismissOnOutsidePointer={{ onDismiss: onClose, ignore: anchor }}
+        use:dismissOnOutsidePointer={{
+            onDismiss: onClose,
+            ignore: anchor ?? undefined,
+        }}
         style:visibility="hidden"
         class="fixed z-50 bg-zam-backgroundTertiary border border-zam-divider rounded-lg shadow-xl py-1 min-w-48 max-w-64 overflow-y-auto"
     >

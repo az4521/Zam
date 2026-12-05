@@ -1,0 +1,77 @@
+// Right-click on a message row in the web/PWA build (no Electron menu bridge).
+// Zam's message options menu opens in place of the browser's menu, except where
+// the browser's own menu is what the user wants: selected text, links, media,
+// editable fields, or Shift held (the standard override).
+
+const LINK_SELECTOR = "a[href]";
+const MEDIA_SELECTOR = "img, video, audio, canvas";
+const EDITABLE_SELECTOR =
+    "input, textarea, [contenteditable]:not([contenteditable='false'])";
+
+export interface ContextTargetInfo {
+    inLink: boolean;
+    inMedia: boolean;
+    inEditable: boolean;
+}
+
+export interface WebMessageMenuInput {
+    shiftKey: boolean;
+    hasSelection: boolean;
+    inLink: boolean;
+    inMedia: boolean;
+    inEditable: boolean;
+}
+
+/** True when the right-click should open Zam's menu (and suppress the browser's). */
+export function shouldOpenWebMessageMenu(input: WebMessageMenuInput): boolean {
+    return !(
+        input.shiftKey ||
+        input.hasSelection ||
+        input.inLink ||
+        input.inMedia ||
+        input.inEditable
+    );
+}
+
+/** Whether a selection holds some text (a collapsed caret does not count). */
+export function hasTextSelection(sel: Selection | null | undefined): boolean {
+    if (!sel || sel.isCollapsed) return false;
+    return sel.toString().trim() !== "";
+}
+
+/** What the right-click landed on, from the event target. */
+export function classifyContextTarget(
+    target: EventTarget | null,
+): ContextTargetInfo {
+    const el = target as Element | null;
+    const closest = (sel: string) =>
+        typeof el?.closest === "function" ? el.closest(sel) !== null : false;
+    return {
+        inLink: closest(LINK_SELECTOR),
+        inMedia: closest(MEDIA_SELECTOR),
+        inEditable: closest(EDITABLE_SELECTOR),
+    };
+}
+
+// The last pointer type seen, so a touch-capable device with a mouse can tell
+// a mouse right-click from a touch long-press (both fire `contextmenu`).
+let lastPointerType = "";
+let trackerInstalled = false;
+
+/** Start recording pointer types. Idempotent; a no-op outside the browser. */
+export function installPointerTypeTracker(): void {
+    if (trackerInstalled || typeof window === "undefined") return;
+    trackerInstalled = true;
+    window.addEventListener(
+        "pointerdown",
+        (e) => {
+            lastPointerType = e.pointerType;
+        },
+        { capture: true, passive: true },
+    );
+}
+
+/** True when the most recent pointer press was a mouse. */
+export function lastPointerWasMouse(): boolean {
+    return lastPointerType === "mouse";
+}
