@@ -307,6 +307,8 @@
         };
     });
     let threadRootId = $state<string | null>(null);
+    // The rendered thread panel (only one branch below renders at a time).
+    let threadPanelEl: ReturnType<typeof ThreadPanel> | undefined = $state();
     // Desktop: thread replaces the timeline instead of docking as a side
     // panel. Sticky for the session so an expanded reader stays expanded
     // across threads; reset on room switch. Mobile always renders fullscreen.
@@ -450,9 +452,17 @@
         dragCounter = 0;
         isDragOver = false;
         const files = e.dataTransfer?.files;
-        if (files && files.length > 0) {
-            messageInputEl?.addFiles([...files]);
-        }
+        if (!files || files.length === 0) return;
+        // A thread that covers the timeline (mobile, desktop fullscreen) owns
+        // every drop; a docked thread panel owns drops that land on it.
+        const onThread =
+            threadPanelEl &&
+            (isMobile ||
+                threadFullscreen ||
+                (e.target instanceof Element &&
+                    !!e.target.closest("[data-thread-panel]")));
+        if (onThread) threadPanelEl?.addFiles([...files]);
+        else messageInputEl?.addFiles([...files]);
     }
 
     function requestEditLastMessage() {
@@ -4061,6 +4071,7 @@
             {#if isMobile}
                 <div class="absolute inset-0 z-40">
                     <ThreadPanel
+                        bind:this={threadPanelEl}
                         {room}
                         rootEventId={threadRootId}
                         jumpToEventId={threadJumpEventId}
@@ -4072,6 +4083,7 @@
             {:else if threadFullscreen}
                 <div class="absolute inset-0 z-30">
                     <ThreadPanel
+                        bind:this={threadPanelEl}
                         {room}
                         rootEventId={threadRootId}
                         jumpToEventId={threadJumpEventId}
@@ -4084,6 +4096,7 @@
                 </div>
             {:else}
                 <ThreadPanel
+                    bind:this={threadPanelEl}
                     {room}
                     rootEventId={threadRootId}
                     jumpToEventId={threadJumpEventId}

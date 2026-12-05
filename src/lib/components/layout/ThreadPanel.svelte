@@ -62,7 +62,14 @@
     let replyToEvent = $state<MatrixEvent | null>(null);
     // The message being edited in this thread's composer (edit mode).
     let editEvent = $state<MatrixEvent | null>(null);
-    let messageInputEl: { focus: () => void } | undefined = $state();
+    let messageInputEl:
+        { focus: () => void; addFiles: (files: File[]) => void } | undefined =
+        $state();
+
+    /** Queue files in this thread's composer (MessageArea's drop handler). */
+    export function addFiles(files: File[]) {
+        messageInputEl?.addFiles(files);
+    }
     // Plain (non-reactive) scroll bookkeeping for the auto-scroll effect below.
     let atBottom = true;
     let lastLatestId: string | null = null;
@@ -280,6 +287,7 @@
 </script>
 
 <div
+    data-thread-panel
     class="{fullscreen
         ? 'w-full'
         : 'w-80 border-l'} h-full flex-shrink-0 flex flex-col border-zam-divider bg-zam-background overflow-hidden"
