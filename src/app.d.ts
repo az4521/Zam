@@ -361,6 +361,10 @@ declare global {
             sso?: {
                 /** SSO redirect caught by the local server (path + query). */
                 onCallback: (cb: (url: string) => void) => () => void;
+                /** Open a sign-in page in the system browser. Localhost and LAN
+                 *  homeservers included; main accepts http(s) URLs only. */
+                // Missing on shells older than 1.67.49.
+                openExternal?: (url: string) => void;
             };
             updates?: {
                 check: () => void;

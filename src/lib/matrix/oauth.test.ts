@@ -16,6 +16,7 @@ import {
     isPendingOAuthCallback,
     readOAuthCallback,
     redirectTarget,
+    registerOAuthClient,
     registeredRedirectUri,
     withoutOAuthParams,
 } from "./oauth";
@@ -65,9 +66,10 @@ function stubFetch(routes: Record<string, () => Response>) {
 beforeEach(() => {
     localStorage.clear();
     platform.native = false;
-    // The Electron path opens the provider via window.open, which jsdom lets
-    // us spy on (unlike location.assign).
-    window.desktop = { sso: { onCallback: () => () => {} } };
+    // The Electron path opens the provider through the sign-in bridge.
+    window.desktop = {
+        sso: { onCallback: () => () => {}, openExternal: vi.fn() },
+    };
     vi.spyOn(window, "open").mockReturnValue(null);
 });
 afterEach(() => {
@@ -306,6 +308,99 @@ describe("ensureClientId", () => {
     });
 });
 
+describe("registerOAuthClient refusals", () => {
+    const req = {
+        client_name: "Zam",
+        client_uri: "https://zam.example",
+        application_type: "web" as const,
+        redirect_uris: ["https://zam.example/"],
+    };
+
+    it("keeps the server's status, error code and description", async () => {
+        stubFetch({
+            "/oauth2/registration": () =>
+                json(
+                    {
+                        error: "invalid_redirect_uri",
+                        error_description: "  Redirect host is not allowed  ",
+                    },
+                    400,
+                ),
+        });
+        const err = await registerOAuthClient(metadata(), req).catch(
+            (e: unknown) => e,
+        );
+        expect(err).toBeInstanceOf(OAuthRegistrationRefusedError);
+        const refused = err as OAuthRegistrationRefusedError;
+        expect(refused.status).toBe(400);
+        expect(refused.serverError).toBe("invalid_redirect_uri");
+        expect(refused.serverDescription).toBe("Redirect host is not allowed");
+        expect(refused.networkError).toBe(false);
+    });
+
+    it("caps a long description at 300 characters", async () => {
+        stubFetch({
+            "/oauth2/registration": () =>
+                json({ error_description: "x".repeat(1000) }, 403),
+        });
+        const err = (await registerOAuthClient(metadata(), req).catch(
+            (e: unknown) => e,
+        )) as OAuthRegistrationRefusedError;
+        expect(err.serverDescription).toHaveLength(300);
+        expect(err.serverError).toBeUndefined();
+        expect(err.status).toBe(403);
+    });
+
+    it("reports a network failure as networkError, with no status", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => {
+                throw new TypeError("Failed to fetch");
+            }),
+        );
+        const err = (await registerOAuthClient(metadata(), req).catch(
+            (e: unknown) => e,
+        )) as OAuthRegistrationRefusedError;
+        expect(err).toBeInstanceOf(OAuthRegistrationRefusedError);
+        expect(err.networkError).toBe(true);
+        expect(err.status).toBeUndefined();
+    });
+
+    it("refuses a success answer with a missing or empty client_id", async () => {
+        for (const body of [{}, { client_id: "" }, { client_id: 42 }]) {
+            stubFetch({ "/oauth2/registration": () => json(body) });
+            await expect(
+                registerOAuthClient(metadata(), req),
+            ).rejects.toBeInstanceOf(OAuthRegistrationRefusedError);
+        }
+    });
+
+    it("sends the port-less loopback redirect with token_endpoint_auth_method none", async () => {
+        const { fn } = stubFetch({
+            "/oauth2/registration": () => json({ client_id: "client-1" }),
+        });
+        await ensureClientId("https://hs.example", metadata(), {
+            redirectUri: "http://127.0.0.1:51234/sso-callback",
+            applicationType: "native",
+            clientUri: "https://matrix.crafty.moe",
+        });
+        const [url, init] = fn.mock.calls[0] as unknown as [
+            string,
+            RequestInit,
+        ];
+        expect(url).toBe(`${ISSUER}oauth2/registration`);
+        expect(init.method).toBe("POST");
+        expect(init.headers).toMatchObject({
+            Accept: "application/json",
+            "Content-Type": "application/json",
+        });
+        const body = JSON.parse(String(init.body));
+        expect(body.redirect_uris).toEqual(["http://127.0.0.1/sso-callback"]);
+        expect(body.token_endpoint_auth_method).toBe("none");
+        expect(body.application_type).toBe("native");
+    });
+});
+
 /** Start an attempt (registering first) and return the provider URL it opened. */
 async function startAttempt(
     opts: { register?: boolean; meta?: ValidatedAuthMetadata } = {},
@@ -319,8 +414,10 @@ async function startAttempt(
         register: opts.register,
         slidingSync: true,
     });
-    const calls = (window.open as unknown as ReturnType<typeof vi.fn>).mock
-        .calls;
+    const open = window.desktop!.sso!.openExternal as unknown as ReturnType<
+        typeof vi.fn
+    >;
+    const calls = open.mock.calls;
     return new URL(String(calls[calls.length - 1][0]));
 }
 
@@ -388,7 +485,7 @@ describe("beginOAuthLogin", () => {
                 slidingSync: false,
             }),
         ).rejects.toBeInstanceOf(OAuthRegistrationRefusedError);
-        expect(window.open).not.toHaveBeenCalled();
+        expect(window.desktop!.sso!.openExternal).not.toHaveBeenCalled();
         expect(localStorage.getItem("zam_oauth_pending")).toBeNull();
     });
 });

@@ -31,7 +31,11 @@ const { detectInstallSource } = require("./installSource.cjs");
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-const { resolveStaticPath, isSafeExternalUrl } = require("./serverGuards.cjs");
+const {
+    resolveStaticPath,
+    isSafeExternalUrl,
+    isSignInUrl,
+} = require("./serverGuards.cjs");
 const { createBundleUpdater } = require("./bundleUpdater.cjs");
 const { PACK_PATH, openTwemojiPack } = require("./twemojiPack.cjs");
 const { BUNDLE_PUBLIC_KEY } = require("./bundleKey.cjs");
@@ -185,6 +189,15 @@ function handleSsoCallback(reqUrl) {
     mainWindow.webContents.send("sso:callback", reqUrl);
     showWindow();
 }
+
+// The renderer opens its sign-in page (OAuth or SSO) here. The general link
+// guard (openExternalSafely) refuses localhost and LAN hosts, but a
+// self-hosted homeserver's provider often lives there, so this path accepts
+// them. It takes only http(s) URLs from the main window, never other links.
+ipcMain.on("sso:open-external", (e, rawUrl) => {
+    if (!mainWindow || e.sender !== mainWindow.webContents) return;
+    if (isSignInUrl(rawUrl)) shell.openExternal(rawUrl);
+});
 
 // The Twemoji pack of the site being served, opened on first use and again
 // when a web bundle changes webRoot (twemojiPack.cjs).

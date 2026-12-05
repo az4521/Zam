@@ -25,7 +25,6 @@
 import { Capacitor } from "@capacitor/core";
 import {
     OAuth2,
-    OAuth2Error,
     isValidAuthMetadata,
     type ValidatedAuthMetadata,
 } from "matrix-js-sdk";
@@ -70,9 +69,30 @@ export type OAuthCallback =
 
 /** The provider (or this server) refused to register Zam as a client. */
 export class OAuthRegistrationRefusedError extends Error {
-    constructor(options?: { cause?: unknown }) {
-        super("OAuth client registration refused", options);
+    /** HTTP status of the refusal; undefined when no HTTP answer came back. */
+    readonly status: number | undefined;
+    /** RFC 7591 `error` code from the response body. */
+    readonly serverError: string | undefined;
+    /** RFC 7591 `error_description`, trimmed and capped. */
+    readonly serverDescription: string | undefined;
+    /** The registration request never reached the server (fetch failed). */
+    readonly networkError: boolean;
+
+    constructor(
+        options: {
+            cause?: unknown;
+            status?: number;
+            serverError?: string;
+            serverDescription?: string;
+            networkError?: boolean;
+        } = {},
+    ) {
+        super("OAuth client registration refused", { cause: options.cause });
         this.name = "OAuthRegistrationRefusedError";
+        this.status = options.status;
+        this.serverError = options.serverError;
+        this.serverDescription = options.serverDescription;
+        this.networkError = options.networkError ?? false;
     }
 }
 
@@ -224,6 +244,112 @@ function writeClients(clients: Record<string, RegisteredClient>): void {
     }
 }
 
+/** RFC 7591 client metadata Zam sends when registering. */
+export interface ClientRegistrationRequest {
+    client_name: string;
+    client_uri: string;
+    application_type: "web" | "native";
+    redirect_uris: string[];
+    grant_types?: string[];
+    response_types?: string[];
+    token_endpoint_auth_method?: string;
+}
+
+const MAX_DESCRIPTION_CHARS = 300;
+
+/**
+ * RFC 7591 dynamic client registration against the provider's registration
+ * endpoint. Same request as matrix-js-sdk's `OAuth2.registerClient` (its
+ * defaults, and the grant check against `grant_types_supported`), but a
+ * refusal keeps the server's `error` and `error_description` so the sign-in
+ * screen can say why. Resolves with the client id.
+ */
+export async function registerOAuthClient(
+    metadata: ValidatedAuthMetadata,
+    client: ClientRegistrationRequest,
+    fetchFn: typeof fetch = (...args) => fetch(...args),
+): Promise<string> {
+    const supported = metadata.grant_types_supported ?? [];
+    const defaultGrants = ["authorization_code", "refresh_token"];
+    if (supported.includes("urn:ietf:params:oauth:grant-type:device_code")) {
+        defaultGrants.push("urn:ietf:params:oauth:grant-type:device_code");
+    }
+    const grantTypes = client.grant_types ?? defaultGrants;
+    if (grantTypes.some((g) => !supported.includes(g))) {
+        console.warn("[oauth] provider does not offer the grants Zam needs", {
+            wanted: grantTypes,
+            supported,
+        });
+        throw new OAuthRegistrationRefusedError();
+    }
+    const body = {
+        response_types: ["code"],
+        token_endpoint_auth_method: "none",
+        ...client,
+        grant_types: grantTypes,
+    };
+
+    let res: Response;
+    try {
+        res = await fetchFn(metadata.registration_endpoint, {
+            method: "POST",
+            headers: {
+                Accept: "application/json",
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(body),
+        });
+    } catch (cause) {
+        console.warn("[oauth] client registration request failed", cause);
+        throw new OAuthRegistrationRefusedError({
+            cause,
+            networkError: true,
+        });
+    }
+
+    let payload: unknown = null;
+    try {
+        payload = await res.json();
+    } catch {
+        payload = null;
+    }
+    const obj =
+        payload && typeof payload === "object" && !Array.isArray(payload)
+            ? (payload as Record<string, unknown>)
+            : {};
+    const serverError =
+        typeof obj.error === "string" && obj.error ? obj.error : undefined;
+    const serverDescription =
+        typeof obj.error_description === "string"
+            ? obj.error_description.trim().slice(0, MAX_DESCRIPTION_CHARS) ||
+              undefined
+            : undefined;
+
+    if (res.status >= 400) {
+        console.warn("[oauth] client registration refused", {
+            status: res.status,
+            error: serverError,
+            description: serverDescription,
+        });
+        throw new OAuthRegistrationRefusedError({
+            status: res.status,
+            serverError,
+            serverDescription,
+        });
+    }
+    if (typeof obj.client_id === "string" && obj.client_id) {
+        return obj.client_id;
+    }
+    console.warn("[oauth] client registration answered without a client_id", {
+        status: res.status,
+    });
+    throw new OAuthRegistrationRefusedError({
+        status: res.status,
+        serverError,
+        serverDescription,
+    });
+}
+
 /**
  * The client id this app is registered under for `baseUrl` and the current
  * redirect URI, registering on first use. A cached id is only reused while the
@@ -243,34 +369,21 @@ export async function ensureClientId(
     const cached = clients[key];
     if (cached && cached.issuer === metadata.issuer) return cached.clientId;
 
-    let clientId: string;
-    try {
-        clientId = await OAuth2.registerClient(metadata, {
-            client_name: "Zam",
-            client_uri: target.clientUri,
-            application_type: target.applicationType,
-            redirect_uris: [registered],
-            grant_types: opts.deviceGrant
-                ? [
-                      "authorization_code",
-                      "refresh_token",
-                      "urn:ietf:params:oauth:grant-type:device_code",
-                  ]
-                : ["authorization_code", "refresh_token"],
-            response_types: ["code"],
-            token_endpoint_auth_method: "none",
-        });
-    } catch (err) {
-        if (
-            err instanceof Error &&
-            (err.message === OAuth2Error.DynamicRegistrationFailed ||
-                err.message === OAuth2Error.DynamicRegistrationNotSupported ||
-                err.message === OAuth2Error.DynamicRegistrationInvalid)
-        ) {
-            throw new OAuthRegistrationRefusedError({ cause: err });
-        }
-        throw err;
-    }
+    const clientId = await registerOAuthClient(metadata, {
+        client_name: "Zam",
+        client_uri: target.clientUri,
+        application_type: target.applicationType,
+        redirect_uris: [registered],
+        grant_types: opts.deviceGrant
+            ? [
+                  "authorization_code",
+                  "refresh_token",
+                  "urn:ietf:params:oauth:grant-type:device_code",
+              ]
+            : ["authorization_code", "refresh_token"],
+        response_types: ["code"],
+        token_endpoint_auth_method: "none",
+    });
     writeClients({
         ...clients,
         [key]: { clientId, issuer: metadata.issuer },

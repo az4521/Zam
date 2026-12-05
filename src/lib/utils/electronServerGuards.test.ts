@@ -8,7 +8,47 @@ const __dirname = dirname(__filename);
 const require = createRequire(import.meta.url);
 
 const serverGuardsPath = join(__dirname, "../../../electron/serverGuards.cjs");
-const { resolveStaticPath, isSafeExternalUrl } = require(serverGuardsPath);
+const { resolveStaticPath, isSafeExternalUrl, isSignInUrl } = require(
+    serverGuardsPath,
+);
+
+describe("isSignInUrl", () => {
+    it("accepts localhost and LAN homeserver sign-in pages", () => {
+        expect(isSignInUrl("http://localhost:8008/sso")).toBe(true);
+        expect(isSignInUrl("http://192.168.1.20:8080/auth/authorize?x=1")).toBe(
+            true,
+        );
+        expect(isSignInUrl("https://10.0.0.5/login")).toBe(true);
+        expect(isSignInUrl("http://[::1]:8080/")).toBe(true);
+    });
+
+    it("accepts public https sign-in pages", () => {
+        expect(isSignInUrl("https://auth.example.org/authorize")).toBe(true);
+    });
+
+    it("refuses non-web schemes, credentials, empty hosts and junk", () => {
+        for (const bad of [
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "mailto:a@b.c",
+            "smb://192.168.1.1/share",
+            "https://user:pass@auth.example.org/",
+            "https://",
+            "not a url",
+            "",
+        ])
+            expect(isSignInUrl(bad)).toBe(false);
+        expect(isSignInUrl(undefined)).toBe(false);
+        expect(isSignInUrl(`https://a.example/${"x".repeat(5000)}`)).toBe(
+            false,
+        );
+    });
+
+    it("leaves the general link guard refusing localhost and LAN", () => {
+        expect(isSafeExternalUrl("http://localhost:8008/sso")).toBe(false);
+        expect(isSafeExternalUrl("http://192.168.1.20:8080/")).toBe(false);
+    });
+});
 
 describe("resolveStaticPath", () => {
     const buildDir = "C:\\app\\build";

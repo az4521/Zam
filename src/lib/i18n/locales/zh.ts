@@ -1279,6 +1279,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "loginView.oauthRegistrationRefused": "此服务器不允许 Zam 注册登录。",
     "loginView.oauthRegistrationRefusedFallback":
         "此服务器不允许 Zam 注册登录。请使用下方的其他选项。",
+    "loginView.oauthRegistrationRefusedReason": "服务器返回：{reason}",
+    "loginView.oauthRegistrationNetworkError":
+        "Zam 无法连接服务器完成登录注册，请检查网络连接后重试。",
     "loginView.checkingServer": "正在检查服务器…",
     "loginView.homeserverHint":
         "你的账户所在的服务器：@you:server 中冒号后面的部分。",

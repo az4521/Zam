@@ -108,6 +108,28 @@ function isSafeExternalUrl(rawUrl) {
 }
 
 /**
+ * Check a sign-in page URL (OAuth or SSO) before the system browser opens it.
+ * A self-hosted homeserver's identity provider often lives on localhost or a
+ * LAN address, which isSafeExternalUrl refuses, so this accepts those hosts.
+ * It is only for the renderer's sign-in bridge; links keep isSafeExternalUrl.
+ * Only plain http(s) URLs without credentials pass.
+ * @param {string} rawUrl - URL to check
+ * @returns {boolean} True if it is a web URL that may be opened for sign-in
+ */
+function isSignInUrl(rawUrl) {
+    if (typeof rawUrl !== "string" || rawUrl.length > 4096) return false;
+    let u;
+    try {
+        u = new URL(rawUrl);
+    } catch {
+        return false;
+    }
+    if (u.protocol !== "http:" && u.protocol !== "https:") return false;
+    if (!u.hostname || u.username || u.password) return false;
+    return true;
+}
+
+/**
  * Check if an IPv4 address (as 4 octets) is in a blocked range.
  * @param {number[]} octets - IPv4 address as [a, b, c, d]
  * @returns {boolean} True if blocked
@@ -220,4 +242,5 @@ function isBlockedIPv6(ipv6) {
 module.exports = {
     resolveStaticPath,
     isSafeExternalUrl,
+    isSignInUrl,
 };

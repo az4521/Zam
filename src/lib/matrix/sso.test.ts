@@ -39,7 +39,9 @@ describe("readSsoCallback", () => {
     beforeEach(() => {
         localStorage.clear();
         mocks.getSsoRedirectUrl.mockClear();
-        window.desktop = { sso: { onCallback: () => () => {} } };
+        window.desktop = {
+            sso: { onCallback: () => () => {}, openExternal: () => {} },
+        };
         vi.spyOn(window, "open").mockReturnValue(null);
     });
     afterEach(() => {

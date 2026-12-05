@@ -140,6 +140,9 @@ contextBridge.exposeInMainWorld("desktop", {
             ipcRenderer.on("sso:callback", h);
             return () => ipcRenderer.removeListener("sso:callback", h);
         },
+        // Open a sign-in page in the system browser. Main accepts http(s) only.
+        openExternal: (url) =>
+            ipcRenderer.send("sso:open-external", String(url)),
     },
     // Updates: a web bundle where the shell allows it (bundleUpdater.cjs),
     // else the installer, or in Flatpak the Flatpak portal.

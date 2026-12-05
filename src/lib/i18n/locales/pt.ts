@@ -1339,6 +1339,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Este servidor não permitiu que o Zam se registrasse para o login.",
     "loginView.oauthRegistrationRefusedFallback":
         "Este servidor não permitiu que o Zam se registrasse para o login. Use uma das outras opções abaixo.",
+    "loginView.oauthRegistrationRefusedReason": "O servidor disse: {reason}",
+    "loginView.oauthRegistrationNetworkError":
+        "O Zam não conseguiu contactar o servidor para se registar no início de sessão. Verifique a ligação e tente novamente.",
     "loginView.checkingServer": "Verificando servidor…",
     "loginView.homeserverHint":
         "O servidor em que sua conta está: a parte depois dos dois-pontos em @voce:servidor.",

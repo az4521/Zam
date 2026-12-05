@@ -35,8 +35,14 @@ export function openInAppBrowser(url: string): boolean {
 /** Leave for the provider's page: in-app browser on Android, system browser on desktop, navigation elsewhere. */
 export function openLoginUrl(url: string): void {
     if (openInAppBrowser(url)) return;
-    if (isElectronWithSso()) {
-        // The window-open handler hands this to the system browser.
+    const openExternal = window.desktop?.sso?.openExternal;
+    if (typeof openExternal === "function") {
+        // Own bridge: the general window-open guard refuses localhost and LAN
+        // hosts, which a self-hosted sign-in page often is.
+        openExternal(url);
+    } else if (isElectronWithSso()) {
+        // A shell older than the bridge (web bundles update on their own):
+        // its window-open handler hands this to the system browser.
         window.open(url, "_blank", "noopener");
     } else {
         // Web: a plain navigation.

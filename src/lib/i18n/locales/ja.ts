@@ -1128,6 +1128,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "このサーバーはZamのサインイン用登録を許可しませんでした。",
     "loginView.oauthRegistrationRefusedFallback":
         "このサーバーはZamのサインイン用登録を許可しませんでした。下のいずれかの方法をお使いください。",
+    "loginView.oauthRegistrationRefusedReason": "サーバーの応答: {reason}",
+    "loginView.oauthRegistrationNetworkError":
+        "サインインのための登録でサーバーに接続できませんでした。接続を確認してもう一度お試しください。",
     "loginView.checkingServer": "サーバーを確認しています…",
     "loginView.homeserverHint":
         "アカウントのあるサーバーです。@you:server のコロンより後ろの部分です。",

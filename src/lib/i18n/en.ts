@@ -1332,6 +1332,9 @@ export const en = {
         "This server would not let Zam register for sign-in.",
     "loginView.oauthRegistrationRefusedFallback":
         "This server would not let Zam register for sign-in. Use one of the other options below.",
+    "loginView.oauthRegistrationRefusedReason": "The server said: {reason}",
+    "loginView.oauthRegistrationNetworkError":
+        "Zam could not reach the server to register for sign-in. Check your connection and try again.",
     "loginView.checkingServer": "Checking server…",
     "loginView.homeserverHint":
         "The server your account is on: the part after the colon in @you:server.",

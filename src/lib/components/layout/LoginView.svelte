@@ -132,6 +132,8 @@
     // fallback for servers without it (or that refused to register this app).
     let oauthMeta = $state<ValidatedAuthMetadata | null>(null);
     let oauthRefused = $state(false);
+    // Why the registration was refused, shown under the error (text only).
+    let oauthDetail = $state("");
     // QR sign-in: offered when the provider grants by device code.
     let showQr = $state(false);
     let optionsFor = $state("");
@@ -349,10 +351,26 @@
         confirmPassword = "";
     }
 
+    /** The server's reason for a refused registration, as text; "" when it gave none. */
+    function registrationRefusalDetail(
+        err: OAuthRegistrationRefusedError,
+    ): string {
+        if (err.networkError)
+            return t("loginView.oauthRegistrationNetworkError");
+        const reason =
+            err.serverDescription ||
+            err.serverError ||
+            (err.status !== undefined ? `HTTP ${err.status}` : "");
+        return reason
+            ? t("loginView.oauthRegistrationRefusedReason", { reason })
+            : "";
+    }
+
     async function startOAuth() {
         if (!oauthMeta || !optionsBaseUrl || !optionsCurrent || isLoading)
             return;
         error = "";
+        oauthDetail = "";
         void requestWebPushPermission().catch(() => {});
         isLoading = true;
         statusMsg = t("loginView.redirectingToSso");
@@ -373,6 +391,7 @@
                     loginOptions?.password || loginOptions?.sso
                         ? t("loginView.oauthRegistrationRefusedFallback")
                         : t("loginView.oauthRegistrationRefused");
+                oauthDetail = registrationRefusalDetail(err);
             } else {
                 console.warn("[oauth] could not start sign-in", err);
                 error = t("loginView.oauthFailed");
@@ -683,6 +702,11 @@
                         class="mb-4 p-3 bg-zam-danger/10 border border-zam-danger/30 rounded-lg"
                     >
                         <p class="text-zam-danger text-sm">{error}</p>
+                        {#if oauthDetail}
+                            <p class="text-zam-danger text-sm mt-1 break-words">
+                                {oauthDetail}
+                            </p>
+                        {/if}
                     </div>
                 {/if}
 
