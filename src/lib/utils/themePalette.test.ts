@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+    derivedSurfaceColors,
     THEME_TOKENS,
     DEFAULT_THEME_COLORS,
     ALL_MANAGED_CSS_VARS,
@@ -124,7 +125,7 @@ describe("paletteContrastWarnings", () => {
 });
 
 describe("18-token expansion", () => {
-    it("THEME_TOKENS registry contains all 19 keys", () => {
+    it("THEME_TOKENS registry contains all 21 keys", () => {
         const keys = THEME_TOKENS.map((t) => t.key);
         expect(keys).toContain("accent");
         expect(keys).toContain("link");
@@ -136,7 +137,7 @@ describe("18-token expansion", () => {
         expect(keys).toContain("divider");
         expect(keys).toContain("spoilerBackground");
         expect(keys).toContain("ownBubbleBackground");
-        expect(keys).toHaveLength(19);
+        expect(keys).toHaveLength(21);
     });
 
     it("link token expands to both hex and rgb vars", () => {
@@ -183,9 +184,9 @@ describe("18-token expansion", () => {
         expect(pairs).toEqual([["--zam-spoiler-bg", "#1e1f22"]]);
     });
 
-    it("DEFAULT_THEME_COLORS.dark has all 19 tokens", () => {
+    it("DEFAULT_THEME_COLORS.dark has all 21 tokens", () => {
         const keys = Object.keys(DEFAULT_THEME_COLORS.dark);
-        expect(keys).toHaveLength(19);
+        expect(keys).toHaveLength(21);
         expect(DEFAULT_THEME_COLORS.dark.link).toBe("#8fa1e2");
         expect(DEFAULT_THEME_COLORS.dark.warning).toBe("#faa61a");
         expect(DEFAULT_THEME_COLORS.dark.online).toBe("#3ba55c");
@@ -196,9 +197,9 @@ describe("18-token expansion", () => {
         expect(DEFAULT_THEME_COLORS.dark.spoilerBackground).toBe("#1e1f22");
     });
 
-    it("DEFAULT_THEME_COLORS.light has all 19 tokens", () => {
+    it("DEFAULT_THEME_COLORS.light has all 21 tokens", () => {
         const keys = Object.keys(DEFAULT_THEME_COLORS.light);
-        expect(keys).toHaveLength(19);
+        expect(keys).toHaveLength(21);
         expect(DEFAULT_THEME_COLORS.light.link).toBe("#4e5d94");
         expect(DEFAULT_THEME_COLORS.light.warning).toBe("#a86600");
         expect(DEFAULT_THEME_COLORS.light.online).toBe("#248046");
@@ -209,10 +210,10 @@ describe("18-token expansion", () => {
         expect(DEFAULT_THEME_COLORS.light.spoilerBackground).toBe("#c9ccd1");
     });
 
-    it("DEFAULT_THEME_COLORS.amoled exists and has all 19 tokens", () => {
+    it("DEFAULT_THEME_COLORS.amoled exists and has all 21 tokens", () => {
         expect(DEFAULT_THEME_COLORS.amoled).toBeDefined();
         const keys = Object.keys(DEFAULT_THEME_COLORS.amoled);
-        expect(keys).toHaveLength(19);
+        expect(keys).toHaveLength(21);
         expect(DEFAULT_THEME_COLORS.amoled.background).toBe("#000000");
         expect(DEFAULT_THEME_COLORS.amoled.backgroundSecondary).toBe("#000000");
         expect(DEFAULT_THEME_COLORS.amoled.backgroundTertiary).toBe("#000000");
@@ -265,5 +266,45 @@ describe("18-token expansion", () => {
         expect(result.link).toBeUndefined();
         expect(result.warning).toBeUndefined();
         expect(result.online).toBeUndefined();
+    });
+});
+
+describe("derivedSurfaceColors", () => {
+    it("derives nothing when the backgrounds are not overridden", () => {
+        expect(derivedSurfaceColors({ accent: "#ff0000" })).toEqual({});
+    });
+
+    it("shades a recoloured background like the built-in themes do", () => {
+        // The dark theme's own hover is its background 7% darker.
+        expect(derivedSurfaceColors({ background: "#36393f" })).toEqual({
+            backgroundHover: "#32353b",
+        });
+        // Near-black lifts instead of darkening.
+        const amoled = derivedSurfaceColors({
+            background: "#000000",
+            backgroundSecondary: "#000000",
+        });
+        expect(amoled.backgroundHover).toBe("#121212");
+        expect(amoled.backgroundSelected).toBe("#242424");
+    });
+
+    it("never overrides an explicit hover or selected colour", () => {
+        expect(
+            derivedSurfaceColors({
+                background: "#ffcc00",
+                backgroundSecondary: "#ffcc00",
+                backgroundHover: "#123456",
+                backgroundSelected: "#654321",
+            }),
+        ).toEqual({});
+    });
+
+    it("feeds the CSS vars and the editor's effective palette", () => {
+        const colors = { backgroundSecondary: "#ffcc00" };
+        const vars = new Map(themeColorsToCssVars(colors));
+        expect(vars.get("--zam-bg-selected")).toBe("#dbaf00");
+        expect(resolveEffectiveColors("dark", colors).backgroundSelected).toBe(
+            "#dbaf00",
+        );
     });
 });

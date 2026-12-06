@@ -4776,6 +4776,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themePalette.background": "Arrière-plan",
     "themePalette.secondaryBackground": "Arrière-plan secondaire",
     "themePalette.tertiaryBackground": "Arrière-plan tertiaire",
+    "themePalette.hoverBackground": "Arrière-plan au survol",
+    "themePalette.selectedBackground": "Arrière-plan sélectionné",
     "themePalette.primaryText": "Texte principal",
     "themePalette.secondaryText": "Texte secondaire",
     "themePalette.mutedText": "Texte atténué",

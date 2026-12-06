@@ -4804,6 +4804,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themePalette.background": "Fundo",
     "themePalette.secondaryBackground": "Fundo secundário",
     "themePalette.tertiaryBackground": "Fundo terciário",
+    "themePalette.hoverBackground": "Fundo ao passar o cursor",
+    "themePalette.selectedBackground": "Fundo selecionado",
     "themePalette.primaryText": "Texto principal",
     "themePalette.secondaryText": "Texto secundário",
     "themePalette.mutedText": "Texto esmaecido",

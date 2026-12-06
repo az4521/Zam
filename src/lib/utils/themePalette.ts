@@ -13,6 +13,8 @@ export type ThemeTokenKey =
     | "background"
     | "backgroundSecondary"
     | "backgroundTertiary"
+    | "backgroundHover"
+    | "backgroundSelected"
     | "textPrimary"
     | "textSecondary"
     | "textMuted"
@@ -72,6 +74,18 @@ export const THEME_TOKENS: readonly ThemeToken[] = [
         key: "backgroundTertiary",
         label: t("themePalette.tertiaryBackground"),
         hexVars: ["--zam-bg-tertiary"],
+        rgbVars: [],
+    },
+    {
+        key: "backgroundHover",
+        label: t("themePalette.hoverBackground"),
+        hexVars: ["--zam-bg-hover"],
+        rgbVars: [],
+    },
+    {
+        key: "backgroundSelected",
+        label: t("themePalette.selectedBackground"),
+        hexVars: ["--zam-bg-selected"],
         rgbVars: [],
     },
     {
@@ -182,6 +196,8 @@ export const DEFAULT_THEME_COLORS = {
         background: "#36393f",
         backgroundSecondary: "#2f3136",
         backgroundTertiary: "#202225",
+        backgroundHover: "#32353b",
+        backgroundSelected: "#282b30",
         textPrimary: "#dcddde",
         textSecondary: "#babec4",
         textMuted: "#a4a7ae",
@@ -203,6 +219,8 @@ export const DEFAULT_THEME_COLORS = {
         background: "#f2f3f5",
         backgroundSecondary: "#ffffff",
         backgroundTertiary: "#e3e5e8",
+        backgroundHover: "#e7e9ed",
+        backgroundSelected: "#d8dbe0",
         textPrimary: "#2e3338",
         textSecondary: "#4e5058",
         textMuted: "#5f6169",
@@ -224,6 +242,8 @@ export const DEFAULT_THEME_COLORS = {
         background: "#000000",
         backgroundSecondary: "#000000",
         backgroundTertiary: "#000000",
+        backgroundHover: "#17191d",
+        backgroundSelected: "#202329",
         textPrimary: "#dcddde",
         textSecondary: "#babec4",
         textMuted: "#a4a7ae",
@@ -281,6 +301,38 @@ export function sanitizeThemeColors(raw: unknown): ThemeColors {
     return result;
 }
 
+/** Pure: mix `hex` toward black (or toward white for a near-black colour) by
+ *  `amount` (0..1). The app's own hover/selected shades sit this way: a few
+ *  percent darker than their surface, lighter only on AMOLED black. */
+function shiftSurface(hex: string, amount: number): string | null {
+    const rgb = parseHexColor(hex);
+    if (!rgb) return null;
+    const nearBlack = Math.max(...rgb) < 24;
+    const out = rgb.map((c) =>
+        Math.round(nearBlack ? c + (255 - c) * amount : c * (1 - amount)),
+    );
+    return `#${out.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/**
+ * Pure: hover and selected shades for a theme that sets its backgrounds but
+ * not these two, so a recoloured theme does not keep the base theme's greys.
+ * Hover follows the main background (a message row hovers on it), selected
+ * follows the secondary one (the room list). An explicit value always wins.
+ */
+export function derivedSurfaceColors(colors: ThemeColors): ThemeColors {
+    const out: ThemeColors = {};
+    if (!colors.backgroundHover && colors.background) {
+        const v = shiftSurface(colors.background, 0.07);
+        if (v) out.backgroundHover = v;
+    }
+    if (!colors.backgroundSelected && colors.backgroundSecondary) {
+        const v = shiftSurface(colors.backgroundSecondary, 0.14);
+        if (v) out.backgroundSelected = v;
+    }
+    return out;
+}
+
 /**
  * Expand a partial ThemeColors map to CSS variable assignments.
  * Emits both hex vars (as-is) and rgb vars (as "r g b" triples).
@@ -290,6 +342,7 @@ export function themeColorsToCssVars(
     colors: ThemeColors,
 ): Array<[string, string]> {
     const result: Array<[string, string]> = [];
+    colors = { ...colors, ...derivedSurfaceColors(colors) };
 
     for (const token of THEME_TOKENS) {
         const hex = colors[token.key];
@@ -314,13 +367,18 @@ export function themeColorsToCssVars(
 
 /**
  * Resolve effective theme colors by overlaying partial overrides on a base theme.
- * Returns a complete map with all 19 tokens.
+ * Returns a complete map with every token.
  */
 export function resolveEffectiveColors(
     base: "dark" | "light" | "amoled",
     overrides: ThemeColors,
 ): Record<ThemeTokenKey, string> {
-    return { ...DEFAULT_THEME_COLORS[base], ...sanitizeThemeColors(overrides) };
+    const clean = sanitizeThemeColors(overrides);
+    return {
+        ...DEFAULT_THEME_COLORS[base],
+        ...derivedSurfaceColors(clean),
+        ...clean,
+    };
 }
 
 /**

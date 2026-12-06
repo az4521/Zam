@@ -4364,6 +4364,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themePalette.background": "背景",
     "themePalette.secondaryBackground": "次级背景",
     "themePalette.tertiaryBackground": "三级背景",
+    "themePalette.hoverBackground": "悬停背景",
+    "themePalette.selectedBackground": "选中背景",
     "themePalette.primaryText": "主要文字",
     "themePalette.secondaryText": "次要文字",
     "themePalette.mutedText": "弱化文字",

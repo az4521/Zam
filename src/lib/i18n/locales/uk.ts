@@ -4774,6 +4774,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themePalette.background": "Фон",
     "themePalette.secondaryBackground": "Другорядний фон",
     "themePalette.tertiaryBackground": "Третинний фон",
+    "themePalette.hoverBackground": "Фон при наведенні",
+    "themePalette.selectedBackground": "Фон вибраного",
     "themePalette.primaryText": "Основний текст",
     "themePalette.secondaryText": "Другорядний текст",
     "themePalette.mutedText": "Приглушений текст",

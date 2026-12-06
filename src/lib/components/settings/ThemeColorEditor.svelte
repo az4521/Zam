@@ -603,7 +603,7 @@
                 {t("themeColorEditor.backgrounds")}
             </p>
             <div class="flex flex-col gap-2">
-                {#each THEME_TOKENS.filter( (t) => ["background", "backgroundSecondary", "backgroundTertiary"].includes(t.key) ) as token}
+                {#each THEME_TOKENS.filter( (t) => ["background", "backgroundSecondary", "backgroundTertiary", "backgroundHover", "backgroundSelected"].includes(t.key) ) as token}
                     <div
                         class="flex items-center gap-2 py-2 border-b border-zam-divider"
                     >

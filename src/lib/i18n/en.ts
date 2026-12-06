@@ -4700,6 +4700,8 @@ export const en = {
     "themePalette.background": "Background",
     "themePalette.secondaryBackground": "Secondary background",
     "themePalette.tertiaryBackground": "Tertiary background",
+    "themePalette.hoverBackground": "Hover background",
+    "themePalette.selectedBackground": "Selected background",
     "themePalette.primaryText": "Primary text",
     "themePalette.secondaryText": "Secondary text",
     "themePalette.mutedText": "Muted text",
