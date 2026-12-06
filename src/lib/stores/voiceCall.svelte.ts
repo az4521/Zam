@@ -11,6 +11,7 @@ import {
     setVoicePlaybackMuted,
     onVoiceSessionsChanged,
     onSoundboardHeard,
+    onSoundboardPlay,
     onSoundboardPlayGate,
     onPeerConnected,
     playSoundboardSound,
@@ -109,6 +110,7 @@ import {
     type RosterEntry,
 } from "$lib/utils/joinSound";
 import { getAvailableSoundPacks, getJoinSound } from "$lib/matrix/soundboard";
+import { soundIndicatorMs, type Sound } from "$lib/utils/soundboard";
 import {
     settingsState,
     setParticipantAudioSetting,
@@ -176,6 +178,11 @@ const CHUNK_LOAD_MESSAGE = t("voiceCall.couldnTLoadTheCallComponent");
 // Active-call view state plus a tick for "who is in a call" derivations
 // anywhere in the app (room list, banners). Media/SDK wiring stays in
 // $lib/matrix/client; this store only mirrors it for the UI.
+export interface SoundPlayMark {
+    emoji: string | null;
+    seq: number;
+}
+
 class VoiceCallState {
     roomId = $state<string | null>(null);
     connState = $state<VoiceConnState>(null);
@@ -196,14 +203,23 @@ class VoiceCallState {
      *  per-user (earliest device) but LiveKit speaking/mute is per user:device,
      *  so a second-device speak/mute must still light the single row. */
     // Our own mic closed (muted or deafened) never lights our own tile.
+    /** Users playing a soundboard sound right now, with the sound's emoji
+     *  (null when it has none) and a counter that changes on every play, so
+     *  a repeat play bursts again. Cleared when the call ends. */
+    soundPlays = $state<Record<string, SoundPlayMark>>({});
+    // A soundboard play lights the indicator too, even with the mic closed:
+    // everyone hears it.
     speakingUserIds = $derived(
-        usersFromIdentities(
-            audibleSpeakerIds(
-                this.speakingMemberIds,
-                getOwnUserId(),
-                this.micMuted || this.deafened,
+        new Set([
+            ...usersFromIdentities(
+                audibleSpeakerIds(
+                    this.speakingMemberIds,
+                    getOwnUserId(),
+                    this.micMuted || this.deafened,
+                ),
             ),
-        ),
+            ...Object.keys(this.soundPlays),
+        ]),
     );
     /** Who watches which screen share (see utils/shareWatchers). */
     shareWatchers = $state<WatchingMap>({});
@@ -260,6 +276,42 @@ export const voiceCallState = new VoiceCallState();
 // disallows the field, must never get in the way of a call.
 
 /** Profile keys we wrote for the current call, so leaving deletes only those. */
+// ── Soundboard plays on the speaking indicator ─────────────────────────────
+const soundPlayTimers = new Map<string, ReturnType<typeof setTimeout>>();
+let soundPlaySeq = 0;
+
+/** The pack entry a played sound came from, when we can see it. */
+function knownCallSound(mxcUrl: string): Sound | undefined {
+    const room = voiceCallState.roomId ? getRoom(voiceCallState.roomId) : null;
+    return getAvailableSoundPacks(room)
+        .flatMap((pack) => pack.sounds)
+        .find((s) => s.mxcUrl === mxcUrl);
+}
+
+/** Show `userId` as playing a sound for `ms`; a new play restarts it. */
+function markSoundPlay(userId: string, emoji: string | null, ms: number) {
+    const prev = soundPlayTimers.get(userId);
+    if (prev) clearTimeout(prev);
+    voiceCallState.soundPlays = {
+        ...voiceCallState.soundPlays,
+        [userId]: { emoji, seq: ++soundPlaySeq },
+    };
+    soundPlayTimers.set(
+        userId,
+        setTimeout(() => {
+            soundPlayTimers.delete(userId);
+            const { [userId]: _gone, ...rest } = voiceCallState.soundPlays;
+            voiceCallState.soundPlays = rest;
+        }, ms),
+    );
+}
+
+function clearSoundPlays() {
+    for (const timer of soundPlayTimers.values()) clearTimeout(timer);
+    soundPlayTimers.clear();
+    voiceCallState.soundPlays = {};
+}
+
 let publishedCallKeys: string[] = [];
 
 async function publishCallStatus(joinedAtMs: number): Promise<void> {
@@ -722,6 +774,7 @@ export function initVoiceCall(): () => void {
             voiceCallState.focusedTileKey = null;
             voiceCallState.callWidgetIds = [];
             voiceCallState.heardSounds = [];
+            clearSoundPlays();
             callPipState.dismissed = false;
             void clearCallStatus();
             if (prevRoomId) {
@@ -758,23 +811,30 @@ export function initVoiceCall(): () => void {
         if (verdict.blip) playGated("peerJoin");
         return verdict.play;
     });
-    const unsubHeard = onSoundboardHeard(({ userId, mxcUrl, shortcode }) => {
-        // The pack entry it came from, when we have it, for its emoji.
-        const room = voiceCallState.roomId
-            ? getRoom(voiceCallState.roomId)
-            : null;
-        const known = getAvailableSoundPacks(room)
-            .flatMap((pack) => pack.sounds)
-            .find((s) => s.mxcUrl === mxcUrl);
-        voiceCallState.heardSounds = rememberHeardSound(
-            voiceCallState.heardSounds,
-            {
-                mxcUrl,
-                name: known?.name ?? copiedSoundName(shortcode),
-                ...(known?.emoji ? { emoji: known.emoji } : {}),
-                userId,
-                at: Date.now(),
-            },
+    const unsubHeard = onSoundboardHeard(
+        ({ userId, mxcUrl, shortcode, emoji }) => {
+            const known = knownCallSound(mxcUrl);
+            // The sender's emoji first: they may play from a pack we can't
+            // see (their own), which is the common case.
+            const shown = emoji ?? known?.emoji;
+            voiceCallState.heardSounds = rememberHeardSound(
+                voiceCallState.heardSounds,
+                {
+                    mxcUrl,
+                    name: known?.name ?? copiedSoundName(shortcode),
+                    ...(shown ? { emoji: shown } : {}),
+                    userId,
+                    at: Date.now(),
+                },
+            );
+        },
+    );
+    const unsubPlay = onSoundboardPlay(({ userId, mxcUrl, emoji }) => {
+        const known = knownCallSound(mxcUrl);
+        markSoundPlay(
+            userId,
+            emoji ?? known?.emoji ?? null,
+            soundIndicatorMs(known?.info?.duration),
         );
     });
     const unsubSpeakers = onActiveSpeakersChanged((ids) => {
@@ -909,6 +969,8 @@ export function initVoiceCall(): () => void {
         unsubSessions();
         unsubConn();
         unsubHeard();
+        unsubPlay();
+        clearSoundPlays();
         unsubPeerConnected();
         unsubGate();
         joinBlips.clear();

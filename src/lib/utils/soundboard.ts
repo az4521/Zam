@@ -278,6 +278,9 @@ export function isMp4Audio(file: { type: string; name: string }): boolean {
 export interface SoundboardMessage {
     mxcUrl: string;
     shortcode: string;
+    /** The sound's emoji, so listeners without the sender's pack can show it
+     *  (a Zam extra; receivers that do not know it ignore it). */
+    emoji?: string;
 }
 
 /** A shortcode cut to at most 100 bytes, on a code point. */
@@ -294,12 +297,14 @@ export function encodeSoundboardMessage(
     msg: SoundboardMessage,
 ): Uint8Array<ArrayBuffer> {
     const shortcode = clipShortcode(msg.shortcode);
+    const emoji = normalizeSoundEmoji(msg.emoji);
     return new TextEncoder().encode(
         JSON.stringify({
             url: msg.mxcUrl,
             shortcode,
             v: 1,
             name: shortcode.slice(0, 48),
+            ...(emoji ? { emoji } : {}),
         }),
     );
 }
@@ -324,7 +329,12 @@ export function decodeSoundboardMessage(
             : typeof raw.name === "string"
               ? raw.name
               : "";
-    return { mxcUrl: raw.url, shortcode: clipShortcode(shortcode) };
+    const emoji = normalizeSoundEmoji(raw.emoji);
+    return {
+        mxcUrl: raw.url,
+        shortcode: clipShortcode(shortcode),
+        ...(emoji ? { emoji } : {}),
+    };
 }
 
 /** Per-sender throttle for incoming sounds. */
@@ -374,4 +384,24 @@ export function soundGain(
             ? 1
             : Math.min(MAX_SOUND_VOLUME, Math.max(0, level));
     return m * l;
+}
+
+/** How long a soundboard play lights its player's speaking indicator when the
+ *  clip's length is unknown. */
+export const SOUND_INDICATOR_DEFAULT_MS = 2000;
+const SOUND_INDICATOR_MIN_MS = 800;
+
+/** How long to show someone as playing a sound: the clip's length (ms) when
+ *  known, else a default, kept between a short floor and the longest clip. */
+export function soundIndicatorMs(durationMs: number | undefined): number {
+    const ms =
+        typeof durationMs === "number" &&
+        Number.isFinite(durationMs) &&
+        durationMs > 0
+            ? durationMs
+            : SOUND_INDICATOR_DEFAULT_MS;
+    return Math.min(
+        Math.max(ms, SOUND_INDICATOR_MIN_MS),
+        MAX_SOUND_SECONDS * 1000,
+    );
 }

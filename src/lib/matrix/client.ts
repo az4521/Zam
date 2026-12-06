@@ -14410,6 +14410,7 @@ export {
     setParticipantSoundVolume,
     playSoundboardSound,
     onSoundboardHeard,
+    onSoundboardPlay,
     onSoundboardPlayGate,
     onPeerConnected,
     refreshDecodeSupport,

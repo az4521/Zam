@@ -1,6 +1,7 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
     import { tick, untrack } from "svelte";
+    import SoundConfetti from "./SoundConfetti.svelte";
     import { flip } from "svelte/animate";
     import { scale } from "svelte/transition";
     import type { Room } from "matrix-js-sdk";
@@ -776,6 +777,7 @@
                         }}
                         title={name}
                     >
+                        <SoundConfetti userId={p.userId} size={16} range={40} />
                         {#if cam}
                             <VideoTile
                                 tile={cam}
@@ -950,6 +952,12 @@
                                 openParticipantMenu(p.userId, x, y, true),
                         }}
                     >
+                        <SoundConfetti
+                            userId={p.userId}
+                            size={22}
+                            range={90}
+                            count={8}
+                        />
                         {#if cam}
                             <VideoTile
                                 tile={cam}

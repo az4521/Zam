@@ -1,5 +1,6 @@
 <script lang="ts">
     import { untrack } from "svelte";
+    import SoundConfetti from "./SoundConfetti.svelte";
     import { roomPrefetchRow } from "$lib/actions/roomPrefetchRow";
     import { HIERARCHY_TTL_MS } from "$lib/utils/hierarchyRefresh";
     import { t } from "$lib/i18n";
@@ -1432,7 +1433,7 @@
                             title={t("roomList.inVoice", { name })}
                         >
                             <div
-                                class="rounded-full flex-shrink-0 ring-2 {speaking.has(
+                                class="relative rounded-full flex-shrink-0 ring-2 {speaking.has(
                                     p.userId,
                                 )
                                     ? 'ring-zam-accent'
@@ -1444,6 +1445,13 @@
                                     id={p.userId}
                                     size={20}
                                 />
+                                {#if inThisCall}
+                                    <SoundConfetti
+                                        userId={p.userId}
+                                        size={12}
+                                        range={28}
+                                    />
+                                {/if}
                             </div>
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center gap-1 min-w-0">

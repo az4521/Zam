@@ -1833,7 +1833,12 @@ function handleCallData(
     const msg = decodeSoundboardMessage(payload);
     if (!msg) return;
     const userId = userIdFromIdentity(identity);
-    const play = { userId, mxcUrl: msg.mxcUrl, shortcode: msg.shortcode };
+    const play = {
+        userId,
+        mxcUrl: msg.mxcUrl,
+        shortcode: msg.shortcode,
+        ...(msg.emoji ? { emoji: msg.emoji } : {}),
+    };
     let audible = true;
     for (const gate of soundboardPlayGates) {
         try {
@@ -1842,7 +1847,10 @@ function handleCallData(
             console.warn("[voice] soundboard play gate failed", err);
         }
     }
-    if (audible) void playSoundboardClip(call, userId, msg.mxcUrl);
+    if (audible) {
+        void playSoundboardClip(call, userId, msg.mxcUrl);
+        announceSoundboardPlay(play);
+    }
     for (const cb of soundboardHeardSubscribers) {
         try {
             cb(play);
@@ -2266,11 +2274,33 @@ async function playSoundboardClip(
     }
 }
 
-type SoundboardHeardCb = (sound: {
+interface SoundboardPlay {
     userId: string;
     mxcUrl: string;
     shortcode: string;
-}) => void;
+    /** The sender's emoji for the sound, when they sent one. */
+    emoji?: string;
+}
+type SoundboardHeardCb = (sound: SoundboardPlay) => void;
+const soundboardPlaySubscribers = new Set<SoundboardHeardCb>();
+
+/** Anyone in the call played a soundboard sound meant to be heard here
+ *  (a gated-off join sound is not), ourselves included. For the speaking
+ *  indicator. */
+export function onSoundboardPlay(cb: SoundboardHeardCb): () => void {
+    soundboardPlaySubscribers.add(cb);
+    return () => soundboardPlaySubscribers.delete(cb);
+}
+
+function announceSoundboardPlay(play: SoundboardPlay): void {
+    for (const cb of soundboardPlaySubscribers) {
+        try {
+            cb(play);
+        } catch (err) {
+            console.warn("[voice] soundboard play listener failed", err);
+        }
+    }
+}
 const soundboardHeardSubscribers = new Set<SoundboardHeardCb>();
 
 /** Someone else in the call played a soundboard sound. */
@@ -2281,11 +2311,7 @@ export function onSoundboardHeard(cb: SoundboardHeardCb): () => void {
 
 /** Decides whether someone else's soundboard play is heard here. Every gate
  *  runs; one returning false drops the clip (it is still reported as heard). */
-type SoundboardPlayGate = (sound: {
-    userId: string;
-    mxcUrl: string;
-    shortcode: string;
-}) => boolean;
+type SoundboardPlayGate = (sound: SoundboardPlay) => boolean;
 const soundboardPlayGates = new Set<SoundboardPlayGate>();
 
 export function onSoundboardPlayGate(cb: SoundboardPlayGate): () => void {
@@ -2496,6 +2522,7 @@ export async function playSoundboardSound(sound: Sound): Promise<boolean> {
             encodeSoundboardMessage({
                 mxcUrl: sound.mxcUrl,
                 shortcode: sound.name,
+                ...(sound.emoji ? { emoji: sound.emoji } : {}),
             }),
             { reliable: true, topic: SOUNDBOARD_TOPIC },
         );
@@ -2504,6 +2531,12 @@ export async function playSoundboardSound(sound: Sound): Promise<boolean> {
         return false;
     }
     void playSoundboardClip(call, me, sound.mxcUrl);
+    announceSoundboardPlay({
+        userId: me,
+        mxcUrl: sound.mxcUrl,
+        shortcode: sound.name,
+        ...(sound.emoji ? { emoji: sound.emoji } : {}),
+    });
     return true;
 }
 

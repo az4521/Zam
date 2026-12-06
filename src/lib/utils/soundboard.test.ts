@@ -6,6 +6,8 @@ import {
     createSenderLimiter,
     decodeSoundboardMessage,
     encodeSoundboardMessage,
+    soundIndicatorMs,
+    SOUND_INDICATOR_DEFAULT_MS,
     isMp4Audio,
     isValidSoundEmoji,
     isValidSoundName,
@@ -243,6 +245,29 @@ describe("data-channel message", () => {
         });
     });
 
+    it("carries the emoji, and drops one that is not valid", () => {
+        const bytes = encodeSoundboardMessage({
+            mxcUrl: "mxc://s/1",
+            shortcode: "boom",
+            emoji: " 💥 ",
+        });
+        expect(decodeSoundboardMessage(bytes)).toEqual({
+            mxcUrl: "mxc://s/1",
+            shortcode: "boom",
+            emoji: "💥",
+        });
+        expect(
+            decodeSoundboardMessage(
+                enc({ url: "mxc://s/1", shortcode: "a", emoji: "two words" }),
+            ),
+        ).toEqual({ mxcUrl: "mxc://s/1", shortcode: "a" });
+        expect(
+            decodeSoundboardMessage(
+                enc({ url: "mxc://s/1", shortcode: "a", emoji: 5 }),
+            ),
+        ).toEqual({ mxcUrl: "mxc://s/1", shortcode: "a" });
+    });
+
     it("still speaks the earlier revision both ways", () => {
         // Zam before 1.49.0 sends {v, url, name} and drops anything without
         // v: 1, so we keep sending those alongside the MSC fields.
@@ -321,5 +346,15 @@ describe("isMp4Audio", () => {
         expect(isMp4Audio({ type: "audio/aac", name: "clip.M4A" })).toBe(true);
         expect(isMp4Audio({ type: "audio/mpeg", name: "a.mp3" })).toBe(false);
         expect(isMp4Audio({ type: "video/mp4", name: "a.mp4" })).toBe(false);
+    });
+});
+
+describe("soundIndicatorMs", () => {
+    it("follows the clip, with a default, floor and ceiling", () => {
+        expect(soundIndicatorMs(3000)).toBe(3000);
+        expect(soundIndicatorMs(undefined)).toBe(SOUND_INDICATOR_DEFAULT_MS);
+        expect(soundIndicatorMs(Number.NaN)).toBe(SOUND_INDICATOR_DEFAULT_MS);
+        expect(soundIndicatorMs(100)).toBe(800);
+        expect(soundIndicatorMs(60_000)).toBe(15_000);
     });
 });

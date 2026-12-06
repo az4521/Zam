@@ -1,5 +1,6 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
+    import SoundConfetti from "./SoundConfetti.svelte";
     import type { Room } from "matrix-js-sdk";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import SoundboardButton from "./SoundboardButton.svelte";
@@ -104,7 +105,9 @@
             <div class="flex -space-x-1.5 mirror:space-x-reverse">
                 {#each participants as p (p.userId)}
                     <div
-                        class="rounded-full ring-2 {speaking.has(p.userId)
+                        class="relative rounded-full ring-2 {speaking.has(
+                            p.userId,
+                        )
                             ? 'ring-zam-accent'
                             : 'ring-transparent'}"
                         title={getMemberName(room, p.userId)}
@@ -115,6 +118,7 @@
                             id={p.userId}
                             size={24}
                         />
+                        <SoundConfetti userId={p.userId} size={12} range={28} />
                     </div>
                 {/each}
             </div>
