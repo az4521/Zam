@@ -50,8 +50,15 @@ export interface Sound {
     emoji?: string;
 }
 
-/** Longest emoji accepted, in code points (a ZWJ sequence counts each part). */
-export const MAX_SOUND_EMOJI_CODE_POINTS = 16;
+/** Where a sound's emoji is kept, on a pack's sound object and in the play
+ *  message. WizardChat's key and format (a string of at most
+ *  MAX_SOUND_EMOJI_BYTES), so the two clients show each other's emoji. */
+export const SOUND_EMOJI_KEY = "org.wizardchat.emoji";
+/** The key Zam wrote on sound objects before adopting WizardChat's. Still
+ *  read; dropped when the sound is saved again. */
+export const LEGACY_SOUND_EMOJI_KEY = "emoji";
+/** Longest emoji accepted, in UTF-8 bytes (WizardChat's limit). */
+export const MAX_SOUND_EMOJI_BYTES = 32;
 
 export interface SoundPack {
     id: string;
@@ -114,12 +121,12 @@ export function soundNameFromText(text: string): string {
 }
 
 /** Whether `value` is a usable sound emoji: non-empty, at most
- *  MAX_SOUND_EMOJI_CODE_POINTS code points, no whitespace. Only the shape is
+ *  MAX_SOUND_EMOJI_BYTES UTF-8 bytes, no whitespace. Only the shape is
  *  checked here; the editor offers emoji from the picker. */
 export function isValidSoundEmoji(value: unknown): value is string {
     if (typeof value !== "string" || value.length === 0) return false;
     if (/\s/.test(value)) return false;
-    return [...value].length <= MAX_SOUND_EMOJI_CODE_POINTS;
+    return new TextEncoder().encode(value).byteLength <= MAX_SOUND_EMOJI_BYTES;
 }
 
 /** The emoji to store for `value` (trimmed), or undefined when there is none
@@ -197,7 +204,9 @@ export function soundsFromContent(
             typeof value.body === "string" && value.body.trim()
                 ? value.body
                 : undefined;
-        const emoji = normalizeSoundEmoji(value.emoji);
+        const emoji =
+            normalizeSoundEmoji(value[SOUND_EMOJI_KEY]) ??
+            normalizeSoundEmoji(value[LEGACY_SOUND_EMOJI_KEY]);
         out.push({
             name,
             mxcUrl: value.url,
@@ -224,7 +233,14 @@ export function withSound(
     const kept: Record<string, unknown> = isRecord(previous)
         ? { ...previous }
         : {};
-    for (const key of ["url", "body", "info", "emoji"]) delete kept[key];
+    for (const key of [
+        "url",
+        "body",
+        "info",
+        SOUND_EMOJI_KEY,
+        LEGACY_SOUND_EMOJI_KEY,
+    ])
+        delete kept[key];
     const emoji = normalizeSoundEmoji(sound.emoji);
     return {
         ...current,
@@ -239,7 +255,7 @@ export function withSound(
                 url: sound.mxcUrl,
                 ...(sound.body ? { body: sound.body } : {}),
                 ...(sound.info ? { info: sound.info } : {}),
-                ...(emoji ? { emoji } : {}),
+                ...(emoji ? { [SOUND_EMOJI_KEY]: emoji } : {}),
             },
         },
     };
@@ -278,8 +294,9 @@ export function isMp4Audio(file: { type: string; name: string }): boolean {
 export interface SoundboardMessage {
     mxcUrl: string;
     shortcode: string;
-    /** The sound's emoji, so listeners without the sender's pack can show it
-     *  (a Zam extra; receivers that do not know it ignore it). */
+    /** The sound's emoji, so listeners without the sender's pack can show it.
+     *  Sent as SOUND_EMOJI_KEY, as WizardChat does; receivers that do not know
+     *  it ignore it. */
     emoji?: string;
 }
 
@@ -304,7 +321,7 @@ export function encodeSoundboardMessage(
             shortcode,
             v: 1,
             name: shortcode.slice(0, 48),
-            ...(emoji ? { emoji } : {}),
+            ...(emoji ? { [SOUND_EMOJI_KEY]: emoji } : {}),
         }),
     );
 }
@@ -329,7 +346,7 @@ export function decodeSoundboardMessage(
             : typeof raw.name === "string"
               ? raw.name
               : "";
-    const emoji = normalizeSoundEmoji(raw.emoji);
+    const emoji = normalizeSoundEmoji(raw[SOUND_EMOJI_KEY]);
     return {
         mxcUrl: raw.url,
         shortcode: clipShortcode(shortcode),

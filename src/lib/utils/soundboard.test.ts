@@ -126,8 +126,9 @@ describe("sound emoji", () => {
         expect(isValidSoundEmoji("")).toBe(false);
         expect(isValidSoundEmoji("🔊 🔔")).toBe(false);
         expect(isValidSoundEmoji("a\tb")).toBe(false);
-        expect(isValidSoundEmoji("🔊".repeat(17))).toBe(false);
-        expect(isValidSoundEmoji("🔊".repeat(16))).toBe(true);
+        // 32 UTF-8 bytes at most, as WizardChat: eight 4-byte emoji.
+        expect(isValidSoundEmoji("🔊".repeat(9))).toBe(false);
+        expect(isValidSoundEmoji("🔊".repeat(8))).toBe(true);
         expect(isValidSoundEmoji(42)).toBe(false);
     });
 
@@ -141,15 +142,24 @@ describe("sound emoji", () => {
     it("reads emoji from content and skips invalid ones", () => {
         const sounds = soundsFromContent({
             sounds: {
-                a: { url: "mxc://s/1", emoji: "🥁" },
-                b: { url: "mxc://s/2", emoji: "two words" },
+                a: { url: "mxc://s/1", "org.wizardchat.emoji": "🥁" },
+                b: { url: "mxc://s/2", "org.wizardchat.emoji": "two words" },
                 c: { url: "mxc://s/3" },
+                // Zam's earlier key still reads; WizardChat's wins.
+                d: { url: "mxc://s/4", emoji: "🎺" },
+                e: {
+                    url: "mxc://s/5",
+                    emoji: "🎺",
+                    "org.wizardchat.emoji": "📯",
+                },
             },
         });
         expect(sounds.map((s) => [s.name, s.emoji])).toEqual([
             ["a", "🥁"],
             ["b", undefined],
             ["c", undefined],
+            ["d", "🎺"],
+            ["e", "📯"],
         ]);
     });
 
@@ -169,9 +179,10 @@ describe("sound emoji", () => {
             { name: "boom", mxcUrl: "mxc://s/1", emoji: "🔥" },
             "P",
         );
+        // Written under WizardChat's key; Zam's earlier one is dropped.
         expect(edited.sounds?.boom).toEqual({
             url: "mxc://s/1",
-            emoji: "🔥",
+            "org.wizardchat.emoji": "🔥",
             future_field: { x: 1 },
         });
         const cleared = withSound(
@@ -251,21 +262,34 @@ describe("data-channel message", () => {
             shortcode: "boom",
             emoji: " 💥 ",
         });
+        expect(
+            JSON.parse(new TextDecoder().decode(bytes))["org.wizardchat.emoji"],
+        ).toBe("💥");
         expect(decodeSoundboardMessage(bytes)).toEqual({
             mxcUrl: "mxc://s/1",
             shortcode: "boom",
             emoji: "💥",
         });
+        // WizardChat's play message.
         expect(
             decodeSoundboardMessage(
-                enc({ url: "mxc://s/1", shortcode: "a", emoji: "two words" }),
+                enc({
+                    url: "mxc://s/1",
+                    shortcode: "a",
+                    "org.wizardchat.emoji": "🎉",
+                }),
             ),
-        ).toEqual({ mxcUrl: "mxc://s/1", shortcode: "a" });
-        expect(
-            decodeSoundboardMessage(
-                enc({ url: "mxc://s/1", shortcode: "a", emoji: 5 }),
-            ),
-        ).toEqual({ mxcUrl: "mxc://s/1", shortcode: "a" });
+        ).toEqual({ mxcUrl: "mxc://s/1", shortcode: "a", emoji: "🎉" });
+        for (const bad of ["two words", 5, "🔊".repeat(9)])
+            expect(
+                decodeSoundboardMessage(
+                    enc({
+                        url: "mxc://s/1",
+                        shortcode: "a",
+                        "org.wizardchat.emoji": bad,
+                    }),
+                ),
+            ).toEqual({ mxcUrl: "mxc://s/1", shortcode: "a" });
     });
 
     it("still speaks the earlier revision both ways", () => {
