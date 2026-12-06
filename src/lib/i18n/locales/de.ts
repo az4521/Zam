@@ -410,7 +410,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.packName": "Paketname",
     "soundboard.enterAPackName": "Gib einen Paketnamen ein.",
     "soundboard.name": "Sound-Name",
-    "soundboard.upload": "Sound hochladen",
     "soundboard.uploadFailed": "Der Sound konnte nicht hochgeladen werden.",
     "soundboard.removeFailed": "Das konnte nicht entfernt werden.",
     "soundboard.previewFailed": "Der Sound konnte nicht abgespielt werden.",
@@ -454,9 +453,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.clearEmoji": "Emoji entfernen",
     "soundboard.editEmoji": "Emoji bearbeiten",
     "soundboard.emojiFailed": "Das Emoji konnte nicht gespeichert werden.",
-    "soundboard.addStaged": "Sound hinzufügen",
 
     // src/lib/components/settings/CustomPackSettings.svelte
+    // src/lib/components/ui/PackUploadForm.svelte
+    "packUpload.chooseImage": "Bild auswählen",
+    "packUpload.chooseSound": "Sound auswählen",
+    "packUpload.stop": "Stopp",
+    "packUpload.failed": "Die Datei konnte nicht hinzugefügt werden.",
     "customPackSettings.add": "Hinzufügen: {singular}",
     "customPackSettings.shortcode": "Kürzel",
     "customPackSettings.sticker": "Sticker",
@@ -464,14 +467,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "customPackSettings.image": "Bild",
     "customPackSettings.chooseAtLeastOneUsage":
         "Wähle mindestens eine Verwendung.",
-    "customPackSettings.uploadFailed": "Hochladen fehlgeschlagen",
     "customPackSettings.failedToRemove": "Entfernen fehlgeschlagen: {singular}",
     "customPackSettings.failedToUpdateUsage":
         "Verwendung konnte nicht aktualisiert werden",
     "customPackSettings.noCustomImages": "Keine eigenen Bilder",
     "customPackSettings.noCustomEmojis": "Keine eigenen Emojis",
     "customPackSettings.noCustomStickers": "Keine eigenen Sticker",
-    "customPackSettings.chooseAnother": "Andere Datei wählen",
     "customPackSettings.stagedPreview": "Vorschau des ausgewählten Bildes",
 
     // src/lib/components/debug/DebugEventItem.svelte

@@ -403,7 +403,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.packName": "Nombre del paquete",
     "soundboard.enterAPackName": "Introduce un nombre para el paquete.",
     "soundboard.name": "Nombre del sonido",
-    "soundboard.upload": "Subir sonido",
     "soundboard.uploadFailed": "No se pudo subir el sonido.",
     "soundboard.removeFailed": "No se pudo quitar.",
     "soundboard.previewFailed": "No se pudo reproducir ese sonido.",
@@ -445,22 +444,24 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.clearEmoji": "Quitar emoji",
     "soundboard.editEmoji": "Editar emoji",
     "soundboard.emojiFailed": "No se pudo guardar ese emoji.",
-    "soundboard.addStaged": "Añadir sonido",
 
     // src/lib/components/settings/CustomPackSettings.svelte
+    // src/lib/components/ui/PackUploadForm.svelte
+    "packUpload.chooseImage": "Elegir imagen",
+    "packUpload.chooseSound": "Elegir sonido",
+    "packUpload.stop": "Detener",
+    "packUpload.failed": "No se pudo añadir ese archivo.",
     "customPackSettings.add": "Añadir {singular}",
     "customPackSettings.shortcode": "código corto",
     "customPackSettings.sticker": "Sticker",
     "customPackSettings.remove": "Quitar {toLowerCase}",
     "customPackSettings.image": "Imagen",
     "customPackSettings.chooseAtLeastOneUsage": "Elige al menos un uso.",
-    "customPackSettings.uploadFailed": "Error al subir",
     "customPackSettings.failedToRemove": "No se pudo quitar {singular}",
     "customPackSettings.failedToUpdateUsage": "No se pudo actualizar el uso",
     "customPackSettings.noCustomImages": "No hay imágenes personalizadas",
     "customPackSettings.noCustomEmojis": "No hay emojis personalizados",
     "customPackSettings.noCustomStickers": "No hay stickers personalizados",
-    "customPackSettings.chooseAnother": "Elegir otro archivo",
     "customPackSettings.stagedPreview":
         "Vista previa de la imagen seleccionada",
 

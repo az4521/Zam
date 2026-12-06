@@ -408,7 +408,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.clearEmoji": "Limpar emoji",
     "soundboard.editEmoji": "Editar emoji",
     "soundboard.emojiFailed": "Não foi possível salvar esse emoji.",
-    "soundboard.addStaged": "Adicionar som",
     "soundboard.limits":
         "Arquivos de áudio de até {seconds} segundos e {kb} KB.",
     "soundboard.pack": "Pacote",
@@ -416,7 +415,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.packName": "Nome do pacote",
     "soundboard.enterAPackName": "Digite um nome para o pacote.",
     "soundboard.name": "Nome do som",
-    "soundboard.upload": "Enviar som",
     "soundboard.uploadFailed": "Não foi possível enviar o som.",
     "soundboard.removeFailed": "Não foi possível remover isso.",
     "soundboard.previewFailed": "Não foi possível reproduzir esse som.",
@@ -453,19 +451,22 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.unreadable": "Não foi possível ler esse arquivo de áudio.",
 
     // src/lib/components/settings/CustomPackSettings.svelte
+    // src/lib/components/ui/PackUploadForm.svelte
+    "packUpload.chooseImage": "Escolher imagem",
+    "packUpload.chooseSound": "Escolher som",
+    "packUpload.stop": "Parar",
+    "packUpload.failed": "Não foi possível adicionar esse arquivo.",
     "customPackSettings.add": "Adicionar {singular}",
     "customPackSettings.shortcode": "código curto",
     "customPackSettings.sticker": "Figurinha",
     "customPackSettings.remove": "Remover {toLowerCase}",
     "customPackSettings.image": "Imagem",
     "customPackSettings.chooseAtLeastOneUsage": "Escolha pelo menos um uso.",
-    "customPackSettings.uploadFailed": "Falha no envio",
     "customPackSettings.failedToRemove": "Falha ao remover {singular}",
     "customPackSettings.failedToUpdateUsage": "Falha ao atualizar o uso",
     "customPackSettings.noCustomImages": "Nenhuma imagem personalizada",
     "customPackSettings.noCustomEmojis": "Nenhum emoji personalizado",
     "customPackSettings.noCustomStickers": "Nenhuma figurinha personalizada",
-    "customPackSettings.chooseAnother": "Escolher outro arquivo",
     "customPackSettings.stagedPreview": "Prévia da imagem selecionada",
 
     // src/lib/components/debug/DebugEventItem.svelte

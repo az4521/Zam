@@ -1,13 +1,14 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
-    import { onDestroy, untrack } from "svelte";
+    import { untrack } from "svelte";
     import { Play, X } from "lucide-svelte";
     import EmojiPicker from "$lib/components/ui/EmojiPicker.svelte";
     import {
         USER_SOUND_PACK_NAME,
         addRoomSound,
         addUserSound,
+        audioDuration,
         canEditRoomSounds,
         deleteRoomSoundPack,
         getManageableSoundPacks,
@@ -24,6 +25,7 @@
     import { roomsState } from "$lib/stores/rooms.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import RenameInline from "$lib/components/ui/RenameInline.svelte";
+    import PackUploadForm from "$lib/components/ui/PackUploadForm.svelte";
     import {
         MAX_SOUND_BYTES,
         MAX_SOUND_SECONDS,
@@ -51,10 +53,7 @@
     let error = $state("");
     let notice = $state("");
 
-    // A picked file waits here until Add or Cancel decides its fate.
-    let stagedFile = $state<File | null>(null);
-    let stagedUrl = $state("");
-    let stagedName = $state("");
+    // The emoji for the picked sound, chosen beside the name.
     let stagedEmoji = $state("");
     let stagedPicker = $state(false);
 
@@ -66,6 +65,20 @@
     const canCreate = $derived(room ? canEditRoomSounds(room) : true);
     const editablePacks = $derived(packs.filter((pack) => pack.editable));
     const canAdd = $derived(!room || canCreate || editablePacks.length > 0);
+    // The pack a new sound goes into: the chosen one, or the name typed for a
+    // new pack.
+    const targetKey = $derived(
+        selectedKey === "__new" ? newPackName.trim() : selectedKey,
+    );
+    const extraError = $derived(
+        room && !targetKey ? t("soundboard.enterAPackName") : "",
+    );
+    const takenNames = $derived(
+        (room
+            ? packs.find((pack) => pack.stateKey === selectedKey)?.sounds
+            : packs[0]?.sounds
+        )?.map((sound) => sound.name) ?? [],
+    );
 
     function load() {
         packs = room
@@ -94,101 +107,51 @@
         untrack(() => load());
     });
 
-    onDestroy(() => {
-        if (stagedUrl) URL.revokeObjectURL(stagedUrl);
-    });
+    /** Checks a picked file against the sound limits, so a problem shows when
+     *  the file is picked rather than after the upload. */
+    async function checkSoundFile(file: File): Promise<string | null> {
+        const problem = soundFileProblem(file);
+        if (problem === "notAudio") return t("soundboard.notAudio");
+        if (problem === "tooBig") return t("soundboard.tooBig");
+        const duration = await audioDuration(file);
+        if (duration === null) return t("soundboard.unreadable");
+        if (duration > MAX_SOUND_SECONDS)
+            return t("soundboard.tooLong", { seconds: MAX_SOUND_SECONDS });
+        return null;
+    }
 
-    function clearStaged() {
-        if (stagedUrl) URL.revokeObjectURL(stagedUrl);
-        stagedUrl = "";
-        stagedFile = null;
-        stagedName = "";
+    /** Upload the picked file and add it. The typed name becomes the shortcode;
+     *  when that had to change, the typed text is kept as the description. */
+    async function addFile(file: File, typed: string) {
+        const cleaned = normalizeSoundName(typed);
+        const wanted = soundNameFromText(cleaned);
+        const body = cleaned !== wanted ? cleaned : undefined;
+        const emoji = normalizeSoundEmoji(stagedEmoji);
+        const stateKey = targetKey;
+        const { mxcUrl, info } = await uploadSoundFile(file);
+        if (room) {
+            const packName =
+                packs.find((pack) => pack.stateKey === stateKey)?.name ||
+                stateKey;
+            await addRoomSound(
+                room,
+                stateKey,
+                wanted,
+                mxcUrl,
+                packName,
+                info,
+                body,
+                emoji,
+            );
+            selectedKey = stateKey;
+        } else {
+            await addUserSound(wanted, mxcUrl, info, body, emoji);
+        }
         stagedEmoji = "";
         stagedPicker = false;
-    }
-
-    /** Pick a file: check it and stage it for review. Nothing is uploaded
-     *  until Add. */
-    function stageFile(event: Event) {
-        const input = event.currentTarget as HTMLInputElement;
-        const file = input.files?.[0];
-        input.value = "";
-        if (!file) return;
-        error = "";
-        notice = "";
-        const problem = soundFileProblem(file);
-        if (problem === "notAudio") {
-            error = t("soundboard.notAudio");
-            return;
-        }
-        if (problem === "tooBig") {
-            error = t("soundboard.tooBig");
-            return;
-        }
-        clearStaged();
-        stagedFile = file;
-        stagedUrl = URL.createObjectURL(file);
-        stagedName = soundNameFromText(file.name.replace(/\.[^.]+$/, ""));
-    }
-
-    function cancelStaged() {
-        error = "";
-        clearStaged();
-    }
-
-    /** Upload the staged file and add it. The typed name becomes a shortcode;
-     *  when that had to change it, the original is kept as the description. */
-    async function addStaged() {
-        const file = stagedFile;
-        if (!file) return;
-        error = "";
-        notice = "";
-        const typed = normalizeSoundName(
-            stagedName || file.name.replace(/\.[^.]+$/, ""),
-        );
-        const wanted = soundNameFromText(typed);
-        if (!isValidSoundName(wanted)) {
-            error = t("soundboard.badName");
-            return;
-        }
-        const body = typed !== wanted ? typed : undefined;
-        const emoji = normalizeSoundEmoji(stagedEmoji);
-        const stateKey =
-            selectedKey === "__new" ? newPackName.trim() : selectedKey;
-        if (room && !stateKey) {
-            error = t("soundboard.enterAPackName");
-            return;
-        }
-        uploading = true;
-        try {
-            const { mxcUrl, info } = await uploadSoundFile(file);
-            if (room) {
-                const packName =
-                    packs.find((pack) => pack.stateKey === stateKey)?.name ||
-                    stateKey;
-                await addRoomSound(
-                    room,
-                    stateKey,
-                    wanted,
-                    mxcUrl,
-                    packName,
-                    info,
-                    body,
-                    emoji,
-                );
-                selectedKey = stateKey;
-            } else {
-                await addUserSound(wanted, mxcUrl, info, body, emoji);
-            }
-            clearStaged();
-            newPackName = "";
-            roomsState.roomsTick++;
-            load();
-        } catch (err) {
-            error = (err as Error)?.message ?? t("soundboard.uploadFailed");
-        } finally {
-            uploading = false;
-        }
+        newPackName = "";
+        roomsState.roomsTick++;
+        load();
     }
 
     function soundKey(pack: SoundPack, sound: Sound): string {
@@ -395,75 +358,49 @@
                     kb: Math.round(MAX_SOUND_BYTES / 1024),
                 })}
             </p>
-            {#if room}
-                <div class="grid gap-2 min-w-0">
-                    <select
-                        bind:value={selectedKey}
-                        disabled={uploading}
-                        aria-label={t("soundboard.pack")}
-                        class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
-                    >
-                        {#each editablePacks as pack (pack.id)}
-                            <option value={pack.stateKey}>{pack.name}</option>
-                        {/each}
-                        {#if canCreate}
-                            <option value="__new"
-                                >{t("soundboard.newPack")}</option
-                            >
-                        {/if}
-                    </select>
-                    {#if selectedKey === "__new"}
-                        <input
-                            bind:value={newPackName}
-                            disabled={uploading}
-                            placeholder={t("soundboard.packName")}
-                            class="min-w-0 bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
-                        />
-                    {/if}
-                </div>
-            {/if}
-            <label
-                class="inline-block cursor-pointer px-3 py-2 rounded bg-zam-accent text-white text-sm font-semibold text-center {uploading ||
-                (room && editablePacks.length === 0 && !canCreate)
-                    ? 'opacity-50 pointer-events-none'
-                    : ''}"
+            <PackUploadForm
+                kind="sound"
+                {takenNames}
+                nameLabel={t("soundboard.name")}
+                namePlaceholder={t("soundboard.name")}
+                disabled={!!room && editablePacks.length === 0 && !canCreate}
+                bind:uploading
+                checkFile={checkSoundFile}
+                {extraError}
+                onAdd={addFile}
             >
-                {uploading ? t("common.uploading") : t("soundboard.upload")}
-                <input
-                    type="file"
-                    accept="audio/*"
-                    class="hidden"
-                    onchange={stageFile}
-                    disabled={uploading}
-                />
-            </label>
-
-            {#if stagedFile}
-                <div class="space-y-2 rounded bg-zam-backgroundTertiary p-3">
-                    <p
-                        class="text-xs text-zam-textMuted truncate"
-                        title={stagedFile.name}
-                    >
-                        {stagedFile.name}
-                    </p>
-                    <audio
-                        controls
-                        src={stagedUrl}
-                        aria-label={t("soundboard.preview")}
-                        class="w-full"
-                    ></audio>
-                    <label class="grid gap-1">
-                        <span
-                            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                        >
-                            {t("soundboard.name")}
-                        </span>
-                        <input
-                            bind:value={stagedName}
-                            disabled={uploading}
-                            class="min-w-0 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
-                        />
-                    </label>
+                {#snippet leading()}
+                    {#if room}
+                        <div class="grid gap-2 min-w-0">
+                            <select
+                                bind:value={selectedKey}
+                                disabled={uploading}
+                                aria-label={t("soundboard.pack")}
+                                class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+                            >
+                                {#each editablePacks as pack (pack.id)}
+                                    <option value={pack.stateKey}
+                                        >{pack.name}</option
+                                    >
+                                {/each}
+                                {#if canCreate}
+                                    <option value="__new"
+                                        >{t("soundboard.newPack")}</option
+                                    >
+                                {/if}
+                            </select>
+                            {#if selectedKey === "__new"}
+                                <input
+                                    bind:value={newPackName}
+                                    disabled={uploading}
+                                    placeholder={t("soundboard.packName")}
+                                    class="min-w-0 bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+                                />
+                            {/if}
+                        </div>
+                    {/if}
+                {/snippet}
+                {#snippet extra()}
                     <div class="flex items-center gap-2">
                         <span
                             class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
@@ -506,28 +443,8 @@
                             onClose={() => (stagedPicker = false)}
                         />
                     {/if}
-                    <div class="flex justify-end gap-2">
-                        <button
-                            type="button"
-                            onclick={cancelStaged}
-                            disabled={uploading}
-                            class="px-3 py-1.5 rounded text-sm text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50"
-                        >
-                            {t("common.cancel")}
-                        </button>
-                        <button
-                            type="button"
-                            onclick={addStaged}
-                            disabled={uploading}
-                            class="px-3 py-1.5 rounded bg-zam-accent text-white text-sm font-semibold disabled:opacity-50"
-                        >
-                            {uploading
-                                ? t("common.uploading")
-                                : t("soundboard.addStaged")}
-                        </button>
-                    </div>
-                </div>
-            {/if}
+                {/snippet}
+            </PackUploadForm>
         </section>
     {/if}
 

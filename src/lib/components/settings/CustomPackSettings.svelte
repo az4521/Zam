@@ -21,8 +21,8 @@
     import { roomsState } from "$lib/stores/rooms.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import RenameInline from "$lib/components/ui/RenameInline.svelte";
-    import { shortcodeFromFileName } from "$lib/utils/emoteShortcode";
     import { normalizeImageShortcodeName } from "$lib/utils/packRename";
+    import PackUploadForm from "$lib/components/ui/PackUploadForm.svelte";
     import TelegramImport from "./TelegramImport.svelte";
 
     type PackKind = "emotes" | "emojis" | "stickers";
@@ -39,7 +39,6 @@
 
     let { kind }: Props = $props();
     let items = $state<PackItem[]>([]);
-    let shortcode = $state("");
     let uploading = $state(false);
     let pending = $state<string | null>(null);
     let error = $state("");
@@ -47,11 +46,6 @@
     let renamingShortcode = $state<string | null>(null);
     let asEmoji = $state(true);
     let asSticker = $state(false);
-    // A picked file waits here until the user confirms with Add.
-    let staged = $state<{ file: File; previewUrl: string } | null>(null);
-    // The shortcode last filled in from a file name; replaced on the next pick
-    // only while the user has not typed their own.
-    let autoShortcode = "";
 
     const singular = $derived(
         kind === "emotes"
@@ -84,77 +78,39 @@
         ];
     }
 
-    function releaseStaged(entry: { previewUrl: string }) {
-        URL.revokeObjectURL(entry.previewUrl);
-        if (staged === entry) staged = null;
-    }
+    // Usage is chosen next to the file; with none picked the file is refused.
+    const usageError = $derived(
+        kind === "emotes" && usage(asEmoji, asSticker).length === 0
+            ? t("customPackSettings.chooseAtLeastOneUsage")
+            : "",
+    );
+    const takenNames = $derived(items.map((item) => item.shortcode));
 
-    // Picking a file only stages it; nothing is uploaded until Add.
-    function stageFile(event: Event) {
-        const input = event.currentTarget as HTMLInputElement;
-        const file = input.files?.[0];
-        input.value = "";
-        if (!file) return;
-        error = "";
-        const suggested = shortcodeFromFileName(file.name);
-        if (shortcode === "" || shortcode === autoShortcode) {
-            shortcode = suggested;
-        }
-        autoShortcode = suggested;
-        if (staged) URL.revokeObjectURL(staged.previewUrl);
-        staged = { file, previewUrl: URL.createObjectURL(file) };
-    }
-
-    function cancelStaged() {
-        if (!staged) return;
-        if (shortcode === autoShortcode) shortcode = "";
-        autoShortcode = "";
-        error = "";
-        releaseStaged(staged);
-    }
-
-    async function addStaged() {
-        const entry = staged;
-        if (!entry) return;
-        error = validateEmojiShortcode(shortcode) ?? "";
+    /** Upload the picked file and add it under the typed shortcode. */
+    async function addFile(file: File, typed: string) {
+        const shortcode = normalizeImageShortcodeName(typed);
         const selectedUsage = usage(asEmoji, asSticker);
-        if (kind === "emotes" && selectedUsage.length === 0) {
-            error = t("customPackSettings.chooseAtLeastOneUsage");
+        const mxcUrl = await uploadContent(file);
+        const normalized =
+            kind === "emotes"
+                ? await addUserEmote(shortcode, mxcUrl, selectedUsage)
+                : kind === "emojis"
+                  ? await addUserEmoji(shortcode, mxcUrl)
+                  : await addUserSticker(shortcode, mxcUrl);
+        const url = mxcToHttp(mxcUrl);
+        if (url) {
+            items = sort([
+                ...items.filter((item) => item.shortcode !== normalized),
+                {
+                    shortcode: normalized,
+                    mxcUrl,
+                    url,
+                    canEmoji: selectedUsage.includes("emoticon"),
+                    canSticker: selectedUsage.includes("sticker"),
+                },
+            ]);
         }
-        if (error) return;
-        uploading = true;
-        try {
-            const mxcUrl = await uploadContent(entry.file);
-            const normalized =
-                kind === "emotes"
-                    ? await addUserEmote(shortcode, mxcUrl, selectedUsage)
-                    : kind === "emojis"
-                      ? await addUserEmoji(shortcode, mxcUrl)
-                      : await addUserSticker(shortcode, mxcUrl);
-            const url = mxcToHttp(mxcUrl);
-            if (url) {
-                items = sort([
-                    ...items.filter((item) => item.shortcode !== normalized),
-                    {
-                        shortcode: normalized,
-                        mxcUrl,
-                        url,
-                        canEmoji: selectedUsage.includes("emoticon"),
-                        canSticker: selectedUsage.includes("sticker"),
-                    },
-                ]);
-            }
-            shortcode = "";
-            autoShortcode = "";
-            releaseStaged(entry);
-            roomsState.roomsTick++;
-        } catch (uploadError) {
-            error =
-                (uploadError as Error)?.message ??
-                t("customPackSettings.uploadFailed");
-        } finally {
-            uploading = false;
-        }
+        roomsState.roomsTick++;
     }
 
     async function remove(item: PackItem) {
@@ -258,116 +214,51 @@
         void kind;
         load();
     });
-
-    // Free the preview URL when the component goes away with a file staged.
-    $effect(() => () => {
-        if (staged) URL.revokeObjectURL(staged.previewUrl);
-    });
 </script>
 
 <div class="space-y-4">
     <section class="space-y-2">
-        <label
+        <h3
             class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-            for={`user-${kind}-shortcode`}
         >
             {t("customPackSettings.add", { singular })}
-        </label>
-        <div
-            class="grid gap-2 {kind === 'emotes'
-                ? 'sm:grid-cols-[1fr_auto_auto]'
-                : 'sm:grid-cols-[1fr_auto]'}"
+        </h3>
+        <PackUploadForm
+            kind="image"
+            {takenNames}
+            nameLabel={t("customPackSettings.shortcode")}
+            namePlaceholder={t("customPackSettings.shortcode")}
+            bind:uploading
+            extraError={usageError}
+            onAdd={addFile}
         >
-            <div
-                class="flex items-center bg-zam-backgroundTertiary rounded border border-transparent focus-within:border-zam-accent/50"
-            >
-                <span class="ps-3 text-sm text-zam-textMuted">:</span>
-                <input
-                    id={`user-${kind}-shortcode`}
-                    bind:value={shortcode}
-                    disabled={uploading}
-                    placeholder={t("customPackSettings.shortcode")}
-                    class="min-w-0 flex-1 bg-transparent text-zam-textPrimary text-sm py-2 outline-none"
-                />
-                <span class="pe-3 text-sm text-zam-textMuted">:</span>
-            </div>
-            {#if kind === "emotes"}
-                <div
-                    class="flex items-center gap-3 px-3 py-2 rounded bg-zam-backgroundTertiary"
-                >
-                    <label
-                        class="flex items-center gap-1.5 text-xs text-zam-textPrimary"
-                        ><input
-                            type="checkbox"
-                            bind:checked={asEmoji}
-                            disabled={uploading}
-                        />
-                        {t("common.emoji")}</label
+            {#snippet extra()}
+                {#if kind === "emotes"}
+                    <div
+                        class="flex items-center gap-3 px-3 py-2 rounded bg-zam-backgroundTertiary"
                     >
-                    <label
-                        class="flex items-center gap-1.5 text-xs text-zam-textPrimary"
-                        ><input
-                            type="checkbox"
-                            bind:checked={asSticker}
-                            disabled={uploading}
-                        />
-                        {t("customPackSettings.sticker")}</label
-                    >
-                </div>
-            {/if}
-            <label
-                class="cursor-pointer px-3 py-2 rounded bg-zam-accent text-white text-sm font-semibold text-center {uploading
-                    ? 'opacity-50 pointer-events-none'
-                    : ''}"
-            >
-                {uploading
-                    ? t("common.uploading")
-                    : staged
-                      ? t("customPackSettings.chooseAnother")
-                      : t("common.uploadImage")}
-                <input
-                    type="file"
-                    accept="image/*"
-                    class="hidden"
-                    onchange={stageFile}
-                    disabled={uploading}
-                />
-            </label>
-        </div>
-        {#if staged}
-            <div
-                class="flex items-center gap-3 p-2 rounded bg-zam-backgroundTertiary"
-            >
-                <div
-                    class="w-12 h-12 rounded bg-zam-backgroundSecondary flex-shrink-0 overflow-hidden flex items-center justify-center"
-                >
-                    <img
-                        src={staged.previewUrl}
-                        alt={t("customPackSettings.stagedPreview")}
-                        class="max-w-full max-h-full object-contain"
-                    />
-                </div>
-                <p class="flex-1 min-w-0 text-sm text-zam-textPrimary truncate">
-                    {staged.file.name}
-                </p>
-                <button
-                    type="button"
-                    onclick={cancelStaged}
-                    disabled={uploading}
-                    class="px-3 py-1.5 rounded text-sm text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50"
-                >
-                    {t("common.cancel")}
-                </button>
-                <button
-                    type="button"
-                    onclick={addStaged}
-                    disabled={uploading}
-                    class="px-3 py-1.5 rounded bg-zam-accent text-white text-sm font-semibold disabled:opacity-50"
-                >
-                    {t("common.add")}
-                </button>
-            </div>
-        {/if}
+                        <label
+                            class="flex items-center gap-1.5 text-xs text-zam-textPrimary"
+                            ><input
+                                type="checkbox"
+                                bind:checked={asEmoji}
+                                disabled={uploading}
+                            />
+                            {t("common.emoji")}</label
+                        >
+                        <label
+                            class="flex items-center gap-1.5 text-xs text-zam-textPrimary"
+                            ><input
+                                type="checkbox"
+                                bind:checked={asSticker}
+                                disabled={uploading}
+                            />
+                            {t("customPackSettings.sticker")}</label
+                        >
+                    </div>
+                {/if}
+            {/snippet}
+        </PackUploadForm>
     </section>
 
     {#if kind !== "emojis"}

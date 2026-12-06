@@ -413,14 +413,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.clearEmoji": "Убрать эмодзи",
     "soundboard.editEmoji": "Изменить эмодзи",
     "soundboard.emojiFailed": "Не удалось сохранить это эмодзи.",
-    "soundboard.addStaged": "Добавить звук",
     "soundboard.limits": "Аудиофайлы до {seconds} с и {kb} КБ.",
     "soundboard.pack": "Набор",
     "soundboard.newPack": "Новый набор",
     "soundboard.packName": "Название набора",
     "soundboard.enterAPackName": "Введите название набора.",
     "soundboard.name": "Название звука",
-    "soundboard.upload": "Загрузить звук",
     "soundboard.uploadFailed": "Не удалось загрузить звук.",
     "soundboard.removeFailed": "Не удалось удалить.",
     "soundboard.previewFailed": "Не удалось воспроизвести этот звук.",
@@ -457,6 +455,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.unreadable": "Не удалось прочитать этот аудиофайл.",
 
     // src/lib/components/settings/CustomPackSettings.svelte
+    // src/lib/components/ui/PackUploadForm.svelte
+    "packUpload.chooseImage": "Выбрать изображение",
+    "packUpload.chooseSound": "Выбрать звук",
+    "packUpload.stop": "Остановить",
+    "packUpload.failed": "Не удалось добавить файл.",
     "customPackSettings.add": "Добавить: {singular}",
     "customPackSettings.shortcode": "короткий код",
     "customPackSettings.sticker": "Стикер",
@@ -464,13 +467,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "customPackSettings.image": "Изображение",
     "customPackSettings.chooseAtLeastOneUsage":
         "Выберите хотя бы одно применение.",
-    "customPackSettings.uploadFailed": "Не удалось загрузить",
     "customPackSettings.failedToRemove": "Не удалось удалить: {singular}",
     "customPackSettings.failedToUpdateUsage": "Не удалось обновить применение",
     "customPackSettings.noCustomImages": "Нет своих изображений",
     "customPackSettings.noCustomEmojis": "Нет своих эмодзи",
     "customPackSettings.noCustomStickers": "Нет своих стикеров",
-    "customPackSettings.chooseAnother": "Выбрать другой файл",
     "customPackSettings.stagedPreview": "Превью выбранного изображения",
 
     // src/lib/components/debug/DebugEventItem.svelte

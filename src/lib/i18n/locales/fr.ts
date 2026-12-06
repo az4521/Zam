@@ -403,7 +403,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.packName": "Nom du pack",
     "soundboard.enterAPackName": "Saisissez un nom de pack.",
     "soundboard.name": "Nom du son",
-    "soundboard.upload": "Envoyer un son",
     "soundboard.uploadFailed": "Impossible d'envoyer le son.",
     "soundboard.removeFailed": "Impossible de le retirer.",
     "soundboard.previewFailed": "Impossible de lire ce son.",
@@ -445,23 +444,25 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.clearEmoji": "Effacer l'emoji",
     "soundboard.editEmoji": "Modifier l'emoji",
     "soundboard.emojiFailed": "Impossible d'enregistrer cet emoji.",
-    "soundboard.addStaged": "Ajouter le son",
 
     // src/lib/components/settings/CustomPackSettings.svelte
+    // src/lib/components/ui/PackUploadForm.svelte
+    "packUpload.chooseImage": "Choisir une image",
+    "packUpload.chooseSound": "Choisir un son",
+    "packUpload.stop": "Arrêter",
+    "packUpload.failed": "Impossible d'ajouter ce fichier.",
     "customPackSettings.add": "Ajouter : {singular}",
     "customPackSettings.shortcode": "code court",
     "customPackSettings.sticker": "Sticker",
     "customPackSettings.remove": "Retirer : {toLowerCase}",
     "customPackSettings.image": "Image",
     "customPackSettings.chooseAtLeastOneUsage": "Choisissez au moins un usage.",
-    "customPackSettings.uploadFailed": "Échec de l'envoi",
     "customPackSettings.failedToRemove": "Impossible de retirer : {singular}",
     "customPackSettings.failedToUpdateUsage":
         "Impossible de mettre à jour l'usage",
     "customPackSettings.noCustomImages": "Aucune image personnalisée",
     "customPackSettings.noCustomEmojis": "Aucun émoji personnalisé",
     "customPackSettings.noCustomStickers": "Aucun sticker personnalisé",
-    "customPackSettings.chooseAnother": "Choisir un autre fichier",
     "customPackSettings.stagedPreview": "Aperçu de l'image sélectionnée",
 
     // src/lib/components/debug/DebugEventItem.svelte

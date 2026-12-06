@@ -427,7 +427,6 @@ export const en = {
     "soundboard.packName": "Pack name",
     "soundboard.enterAPackName": "Enter a pack name.",
     "soundboard.name": "Sound name",
-    "soundboard.upload": "Upload sound",
     "soundboard.uploadFailed": "Couldn't upload the sound.",
     "soundboard.removeFailed": "Couldn't remove that.",
     "soundboard.previewFailed": "Couldn't play that sound.",
@@ -467,22 +466,24 @@ export const en = {
     "soundboard.clearEmoji": "Clear emoji",
     "soundboard.editEmoji": "Edit emoji",
     "soundboard.emojiFailed": "Couldn't save that emoji.",
-    "soundboard.addStaged": "Add sound",
 
     // src/lib/components/settings/CustomPackSettings.svelte
+    // src/lib/components/ui/PackUploadForm.svelte
+    "packUpload.chooseImage": "Choose image",
+    "packUpload.chooseSound": "Choose sound",
+    "packUpload.stop": "Stop",
+    "packUpload.failed": "Couldn't add that file.",
     "customPackSettings.add": "Add {singular}",
     "customPackSettings.shortcode": "shortcode",
     "customPackSettings.sticker": "Sticker",
     "customPackSettings.remove": "Remove {toLowerCase}",
     "customPackSettings.image": "Image",
     "customPackSettings.chooseAtLeastOneUsage": "Choose at least one usage.",
-    "customPackSettings.uploadFailed": "Upload failed",
     "customPackSettings.failedToRemove": "Failed to remove {singular}",
     "customPackSettings.failedToUpdateUsage": "Failed to update usage",
     "customPackSettings.noCustomImages": "No custom images",
     "customPackSettings.noCustomEmojis": "No custom emojis",
     "customPackSettings.noCustomStickers": "No custom stickers",
-    "customPackSettings.chooseAnother": "Choose another file",
     "customPackSettings.stagedPreview": "Selected image preview",
 
     // src/lib/components/debug/DebugEventItem.svelte

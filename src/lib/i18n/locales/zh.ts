@@ -386,7 +386,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.packName": "音效包名称",
     "soundboard.enterAPackName": "请输入音效包名称。",
     "soundboard.name": "音效名称",
-    "soundboard.upload": "上传音效",
     "soundboard.uploadFailed": "无法上传该音效。",
     "soundboard.removeFailed": "无法移除。",
     "soundboard.previewFailed": "无法播放该音效。",
@@ -417,7 +416,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.clearEmoji": "清除表情符号",
     "soundboard.editEmoji": "编辑表情符号",
     "soundboard.emojiFailed": "无法保存该表情符号。",
-    "soundboard.addStaged": "添加音效",
     // src/lib/matrix/soundboard.ts
     "soundboard.badName":
         "请使用 1 到 100 个字母、数字、短横线或下划线（A-Z、0-9）。空格会变成下划线。",
@@ -428,19 +426,22 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.unreadable": "无法读取该音频文件。",
 
     // src/lib/components/settings/CustomPackSettings.svelte
+    // src/lib/components/ui/PackUploadForm.svelte
+    "packUpload.chooseImage": "选择图片",
+    "packUpload.chooseSound": "选择声音",
+    "packUpload.stop": "停止",
+    "packUpload.failed": "无法添加该文件。",
     "customPackSettings.add": "添加{singular}",
     "customPackSettings.shortcode": "短代码",
     "customPackSettings.sticker": "贴纸",
     "customPackSettings.remove": "移除{toLowerCase}",
     "customPackSettings.image": "图片",
     "customPackSettings.chooseAtLeastOneUsage": "请至少选择一种用途。",
-    "customPackSettings.uploadFailed": "上传失败",
     "customPackSettings.failedToRemove": "移除{singular}失败",
     "customPackSettings.failedToUpdateUsage": "更新用途失败",
     "customPackSettings.noCustomImages": "没有自定义图片",
     "customPackSettings.noCustomEmojis": "没有自定义表情",
     "customPackSettings.noCustomStickers": "没有自定义贴纸",
-    "customPackSettings.chooseAnother": "选择其他文件",
     "customPackSettings.stagedPreview": "所选图片预览",
 
     // src/lib/components/settings/TelegramImport.svelte

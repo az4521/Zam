@@ -30,6 +30,7 @@
     import { normalizeImageShortcodeName } from "$lib/utils/packRename";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import RenameInline from "$lib/components/ui/RenameInline.svelte";
+    import PackUploadForm from "$lib/components/ui/PackUploadForm.svelte";
 
     interface Props {
         room: Room;
@@ -44,7 +45,6 @@
     let emotePacks = $state<CustomImagePack[]>([]);
     let selectedEmotePackKey = $state("");
     let newEmotePackName = $state("");
-    let emoteShortcode = $state("");
     let emoteUploading = $state(false);
     let emoteActionPending = $state<string | null>(null);
     let emoteError = $state("");
@@ -160,95 +160,88 @@
         );
     }
 
-    async function handleEmoteUpload(e: Event) {
-        const input = e.target as HTMLInputElement;
-        const file = input.files?.[0];
-        if (!file) return;
-
-        emoteError = validateEmojiShortcode(emoteShortcode) ?? "";
-        const usage = usageFromFlags(newEmoteAsEmoji, newEmoteAsSticker);
-        if (!emoteError && usage.length === 0) {
-            emoteError = t("imagePackEditor.chooseAtLeastOneUsage");
-        }
-        if (
-            !emoteError &&
-            selectedEmotePackKey === "__new" &&
+    // Usage and the new pack's name are checked next to the file; a problem
+    // there blocks Add with a message instead of an error after the upload.
+    const usageError = $derived(
+        usageFromFlags(newEmoteAsEmoji, newEmoteAsSticker).length === 0
+            ? t("imagePackEditor.chooseAtLeastOneUsage")
+            : "",
+    );
+    const packNameError = $derived(
+        selectedEmotePackKey === "__new" &&
             currentEmotePacks().length > 0 &&
             !newEmotePackName.trim()
-        ) {
-            emoteError = t("imagePackEditor.enterAPackName");
-        }
-        if (emoteError) {
-            input.value = "";
-            return;
-        }
+            ? t("imagePackEditor.enterAPackName")
+            : "",
+    );
+    const extraError = $derived(usageError || packNameError);
+    const takenNames = $derived(
+        currentEmotePacks()
+            .find((pack) => packKey(pack) === selectedEmotePackKey)
+            ?.images.map((item) => item.shortcode) ?? [],
+    );
 
-        emoteUploading = true;
-        try {
-            const [mxcUrl, info] = await Promise.all([
-                uploadContent(file),
-                readImageInfo(file),
-            ]);
-            const stateKey = selectedEmoteStateKey();
-            const normalized = await addRoomEmote(
-                room.roomId,
+    /** Upload the picked image and add it to the chosen pack under the typed
+     *  shortcode. */
+    async function addFile(file: File, typed: string) {
+        const usage = usageFromFlags(newEmoteAsEmoji, newEmoteAsSticker);
+        const stateKey = selectedEmoteStateKey();
+        const [mxcUrl, info] = await Promise.all([
+            uploadContent(file),
+            readImageInfo(file),
+        ]);
+        const normalized = await addRoomEmote(
+            room.roomId,
+            stateKey,
+            typed,
+            mxcUrl,
+            selectedEmotePackName(),
+            usage,
+            { info },
+        );
+        const httpUrl = mxcToHttp(mxcUrl);
+        const nextImage = {
+            shortcode: normalized,
+            mxcUrl,
+            url: httpUrl ?? "",
+            usage,
+            canEmoji: usage.includes("emoticon"),
+            canSticker: usage.includes("sticker"),
+            info,
+        };
+        const existingPack = currentEmotePacks().find(
+            (pack) => packKey(pack) === stateKey,
+        );
+        const updatedPack: CustomImagePack = {
+            ...(existingPack ?? {
+                id: `${room.roomId}:${stateKey}`,
+                roomId: room.roomId,
                 stateKey,
-                emoteShortcode,
-                mxcUrl,
-                selectedEmotePackName(),
-                usage,
-                { info },
-            );
-            const httpUrl = mxcToHttp(mxcUrl);
-            const nextImage = {
-                shortcode: normalized,
-                mxcUrl,
-                url: httpUrl ?? "",
-                usage,
-                canEmoji: usage.includes("emoticon"),
-                canSticker: usage.includes("sticker"),
-                info,
-            };
-            const existingPack = currentEmotePacks().find(
-                (pack) => packKey(pack) === stateKey,
-            );
-            const updatedPack: CustomImagePack = {
-                ...(existingPack ?? {
-                    id: `${room.roomId}:${stateKey}`,
-                    roomId: room.roomId,
-                    stateKey,
-                    name: selectedEmotePackName(),
-                    sourceName: room.name || room.roomId,
-                    avatarUrl: currentAvatarUrl ?? undefined,
-                    editable: true,
-                    images: [],
-                }),
-                images: [
-                    ...(existingPack?.images ?? []).filter(
-                        (item) => item.shortcode !== normalized,
-                    ),
-                    nextImage,
-                ].filter((item) => item.url),
-            };
-            emotePacks = sortEmotePacks([
-                ...emotePacks.filter(
-                    (pack) =>
-                        pack.inherited ||
-                        pack.roomId !== room.roomId ||
-                        packKey(pack) !== stateKey,
+                name: selectedEmotePackName(),
+                sourceName: room.name || room.roomId,
+                avatarUrl: currentAvatarUrl ?? undefined,
+                editable: true,
+                images: [],
+            }),
+            images: [
+                ...(existingPack?.images ?? []).filter(
+                    (item) => item.shortcode !== normalized,
                 ),
-                updatedPack,
-            ]);
-            emoteShortcode = "";
-            selectedEmotePackKey = stateKey;
-            roomsState.roomsTick++;
-            onUpdate?.();
-        } catch (err: any) {
-            emoteError = err?.message ?? t("imagePackEditor.uploadFailed");
-        } finally {
-            emoteUploading = false;
-            input.value = "";
-        }
+                nextImage,
+            ].filter((item) => item.url),
+        };
+        emotePacks = sortEmotePacks([
+            ...emotePacks.filter(
+                (pack) =>
+                    pack.inherited ||
+                    pack.roomId !== room.roomId ||
+                    packKey(pack) !== stateKey,
+            ),
+            updatedPack,
+        ]);
+        selectedEmotePackKey = stateKey;
+        roomsState.roomsTick++;
+        onUpdate?.();
     }
 
     async function setRoomEmoteFlag(
@@ -504,95 +497,78 @@
 <div class="space-y-4">
     {#if canAdd}
         <div class="space-y-2">
-            <label
+            <h3
                 class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                for="room-emote-shortcode"
             >
                 {t("imagePackEditor.addImage")}
-            </label>
-            <div class="grid gap-2 sm:grid-cols-[1fr_auto]">
-                <div class="grid gap-2 min-w-0">
-                    <select
-                        bind:value={selectedEmotePackKey}
-                        disabled={!canAdd || emoteUploading}
-                        class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50 disabled:opacity-50"
-                    >
-                        {#each editableEmotePacks() as pack (pack.id)}
-                            <option value={packKey(pack)}>{pack.name}</option>
-                        {/each}
-                        {#if canEdit}
-                            <option value="__new"
-                                >{t("imagePackEditor.newPack")}</option
-                            >
-                        {/if}
-                    </select>
-                    {#if selectedEmotePackKey === "__new"}
-                        <input
-                            bind:value={newEmotePackName}
-                            disabled={!canAdd || emoteUploading}
-                            placeholder={t("imagePackEditor.packName")}
-                            class="w-full min-w-0 text-ellipsis bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50 disabled:opacity-50"
-                        />
-                    {/if}
-                    <div
-                        class="flex items-center bg-zam-backgroundTertiary rounded border border-transparent focus-within:border-zam-accent/50"
-                    >
-                        <span class="ps-3 text-sm text-zam-textMuted">:</span>
-                        <input
-                            id="room-emote-shortcode"
-                            bind:value={emoteShortcode}
-                            disabled={!canAdd || emoteUploading}
-                            placeholder={t("imagePackEditor.shortcode")}
-                            class="min-w-0 flex-1 bg-transparent text-zam-textPrimary placeholder-zam-textMuted text-sm py-2 outline-none disabled:opacity-50"
-                        />
-                        <span class="pe-3 text-sm text-zam-textMuted">:</span>
-                    </div>
-                </div>
-                {#if canAdd}
-                    <label
-                        class="shrink-0 self-start cursor-pointer px-3 py-2 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-sm font-semibold transition-colors text-center {emoteUploading
-                            ? 'opacity-50 pointer-events-none'
-                            : ''}"
-                    >
-                        {emoteUploading
-                            ? t("common.uploading")
-                            : t("common.uploadImage")}
-                        <input
-                            type="file"
-                            accept="image/*"
-                            class="hidden"
-                            onchange={handleEmoteUpload}
-                            disabled={emoteUploading}
-                        />
-                    </label>
-                {/if}
-            </div>
-            <div
-                class="flex items-center gap-3 px-3 py-2 rounded bg-zam-backgroundTertiary"
+            </h3>
+            <PackUploadForm
+                kind="image"
+                {takenNames}
+                nameLabel={t("imagePackEditor.shortcode")}
+                namePlaceholder={t("imagePackEditor.shortcode")}
+                disabled={!canAdd}
+                bind:uploading={emoteUploading}
+                {extraError}
+                onAdd={addFile}
             >
-                <label
-                    class="flex items-center gap-1.5 text-xs text-zam-textPrimary"
-                >
-                    <input
-                        type="checkbox"
-                        bind:checked={newEmoteAsEmoji}
-                        disabled={!canAdd || emoteUploading}
-                        class="accent-zam-accent"
-                    />
-                    {t("imagePackEditor.useAsEmoji")}
-                </label>
-                <label
-                    class="flex items-center gap-1.5 text-xs text-zam-textPrimary"
-                >
-                    <input
-                        type="checkbox"
-                        bind:checked={newEmoteAsSticker}
-                        disabled={!canAdd || emoteUploading}
-                        class="accent-zam-accent"
-                    />
-                    {t("imagePackEditor.useAsSticker")}
-                </label>
-            </div>
+                {#snippet leading()}
+                    <div class="grid gap-2 min-w-0">
+                        <select
+                            bind:value={selectedEmotePackKey}
+                            disabled={!canAdd || emoteUploading}
+                            class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50 disabled:opacity-50"
+                        >
+                            {#each editableEmotePacks() as pack (pack.id)}
+                                <option value={packKey(pack)}
+                                    >{pack.name}</option
+                                >
+                            {/each}
+                            {#if canEdit}
+                                <option value="__new"
+                                    >{t("imagePackEditor.newPack")}</option
+                                >
+                            {/if}
+                        </select>
+                        {#if selectedEmotePackKey === "__new"}
+                            <input
+                                bind:value={newEmotePackName}
+                                disabled={!canAdd || emoteUploading}
+                                placeholder={t("imagePackEditor.packName")}
+                                class="w-full min-w-0 text-ellipsis bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50 disabled:opacity-50"
+                            />
+                        {/if}
+                    </div>
+                {/snippet}
+                {#snippet extra()}
+                    <div
+                        class="flex items-center gap-3 px-3 py-2 rounded bg-zam-backgroundTertiary"
+                    >
+                        <label
+                            class="flex items-center gap-1.5 text-xs text-zam-textPrimary"
+                        >
+                            <input
+                                type="checkbox"
+                                bind:checked={newEmoteAsEmoji}
+                                disabled={!canAdd || emoteUploading}
+                                class="accent-zam-accent"
+                            />
+                            {t("imagePackEditor.useAsEmoji")}
+                        </label>
+                        <label
+                            class="flex items-center gap-1.5 text-xs text-zam-textPrimary"
+                        >
+                            <input
+                                type="checkbox"
+                                bind:checked={newEmoteAsSticker}
+                                disabled={!canAdd || emoteUploading}
+                                class="accent-zam-accent"
+                            />
+                            {t("imagePackEditor.useAsSticker")}
+                        </label>
+                    </div>
+                {/snippet}
+            </PackUploadForm>
         </div>
     {/if}
 

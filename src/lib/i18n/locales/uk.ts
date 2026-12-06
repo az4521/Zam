@@ -409,7 +409,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.packName": "Назва набору",
     "soundboard.enterAPackName": "Введіть назву набору.",
     "soundboard.name": "Назва звуку",
-    "soundboard.upload": "Вивантажити звук",
     "soundboard.uploadFailed": "Не вдалося вивантажити звук.",
     "soundboard.removeFailed": "Не вдалося вилучити це.",
     "soundboard.previewFailed": "Не вдалося відтворити цей звук.",
@@ -440,7 +439,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.clearEmoji": "Очистити емодзі",
     "soundboard.editEmoji": "Змінити емодзі",
     "soundboard.emojiFailed": "Не вдалося зберегти цей емодзі.",
-    "soundboard.addStaged": "Додати звук",
     // src/lib/matrix/soundboard.ts
     "soundboard.badName":
         "Використовуйте від 1 до 100 літер, цифр, дефісів або підкреслень (A-Z, 0-9). Пробіли стають підкресленнями.",
@@ -451,6 +449,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.unreadable": "Не вдалося прочитати цей аудіофайл.",
 
     // src/lib/components/settings/CustomPackSettings.svelte
+    // src/lib/components/ui/PackUploadForm.svelte
+    "packUpload.chooseImage": "Вибрати зображення",
+    "packUpload.chooseSound": "Вибрати звук",
+    "packUpload.stop": "Зупинити",
+    "packUpload.failed": "Не вдалося додати файл.",
     "customPackSettings.add": "Додати {singular}",
     "customPackSettings.shortcode": "короткий код",
     "customPackSettings.sticker": "Стікер",
@@ -458,13 +461,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "customPackSettings.image": "Зображення",
     "customPackSettings.chooseAtLeastOneUsage":
         "Виберіть принаймні одне призначення.",
-    "customPackSettings.uploadFailed": "Не вдалося вивантажити",
     "customPackSettings.failedToRemove": "Не вдалося вилучити {singular}",
     "customPackSettings.failedToUpdateUsage": "Не вдалося оновити призначення",
     "customPackSettings.noCustomImages": "Власних зображень немає",
     "customPackSettings.noCustomEmojis": "Власних емодзі немає",
     "customPackSettings.noCustomStickers": "Власних стікерів немає",
-    "customPackSettings.chooseAnother": "Вибрати інший файл",
     "customPackSettings.stagedPreview":
         "Попередній перегляд вибраного зображення",
 

@@ -396,7 +396,7 @@ export async function addHeardSoundToUserPack(
 }
 
 /** Clip length in seconds, or null when the browser cannot read the file. */
-function audioDuration(file: File): Promise<number | null> {
+export function audioDuration(file: File): Promise<number | null> {
     return new Promise((resolve) => {
         const url = URL.createObjectURL(file);
         const audio = new Audio();
