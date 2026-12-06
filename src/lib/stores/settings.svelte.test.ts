@@ -387,7 +387,7 @@ describe("themePresets (legacy, pre-unified)", () => {
     it("saveThemePreset stores the preset and makes it available", () => {
         saveThemePreset("A", { accent: "#010203" });
         // Now wraps as {base, colors}
-        expect(settingsState.themePresets.A).toEqual({
+        expect(settingsState.themePresets.A).toMatchObject({
             base: "dark",
             colors: { accent: "#010203" },
         });
@@ -419,7 +419,7 @@ describe("themePresets (legacy, pre-unified)", () => {
         setActivePreset("A");
         const snap = customizationSnapshot();
         // Now in {base, colors} format
-        expect(snap.themePresets).toEqual({
+        expect(snap.themePresets).toMatchObject({
             A: { base: "dark", colors: { accent: "#010203" } },
         });
         expect(snap.activePreset).toBe("A");
@@ -480,7 +480,7 @@ describe("unified theming (base + overlay)", () => {
             background: "#111111",
             accent: "#ff0000",
         });
-        expect(settingsState.themePresets.Custom).toEqual({
+        expect(settingsState.themePresets.Custom).toMatchObject({
             base: "dark",
             colors: { background: "#111111", accent: "#ff0000" },
         });
@@ -491,7 +491,7 @@ describe("unified theming (base + overlay)", () => {
             accent: "#abc",
             bogus: "nope",
         } as any);
-        expect(settingsState.themePresets.Custom).toEqual({
+        expect(settingsState.themePresets.Custom).toMatchObject({
             base: "light",
             colors: { accent: "#aabbcc" },
         });
@@ -524,7 +524,7 @@ describe("unified theming (base + overlay)", () => {
     it("forkActivePreset creates a new custom preset from a built-in", () => {
         setActivePreset("Default Light");
         forkActivePreset("My Light", { accent: "#fedcba" });
-        expect(settingsState.themePresets["My Light"]).toEqual({
+        expect(settingsState.themePresets["My Light"]).toMatchObject({
             base: "light",
             colors: { accent: "#fedcba" },
         });
@@ -535,10 +535,12 @@ describe("unified theming (base + overlay)", () => {
     it("forkActivePreset dedupes the name if shadowing a built-in", () => {
         setActivePreset("Default Dark");
         forkActivePreset("Default Dark", { accent: "#abcdef" });
-        expect(settingsState.themePresets["Default Dark (Copy)"]).toEqual({
-            base: "dark",
-            colors: { accent: "#abcdef" },
-        });
+        expect(settingsState.themePresets["Default Dark (Copy)"]).toMatchObject(
+            {
+                base: "dark",
+                colors: { accent: "#abcdef" },
+            },
+        );
     });
 
     it("compat: setTheme(base) switches to the matching built-in preset", () => {
@@ -569,7 +571,7 @@ describe("unified theming (base + overlay)", () => {
         );
         vi.resetModules();
         const fresh = await import("./settings.svelte");
-        expect(fresh.settingsState.themePresets.OldPreset).toEqual({
+        expect(fresh.settingsState.themePresets.OldPreset).toMatchObject({
             base: "dark",
             colors: { accent: "#123456" },
         });
@@ -579,7 +581,7 @@ describe("unified theming (base + overlay)", () => {
         saveCustomPreset("OldName", "light", { accent: "#123456" });
         const result = renameCustomPreset("OldName", "NewName");
         expect(result).toBe(true);
-        expect(settingsState.themePresets.NewName).toEqual({
+        expect(settingsState.themePresets.NewName).toMatchObject({
             base: "light",
             colors: { accent: "#123456" },
         });
@@ -592,7 +594,7 @@ describe("unified theming (base + overlay)", () => {
         const result = renameCustomPreset("Current", "Renamed");
         expect(result).toBe(true);
         expect(settingsState.activePreset).toBe("Renamed");
-        expect(settingsState.themePresets.Renamed).toEqual({
+        expect(settingsState.themePresets.Renamed).toMatchObject({
             base: "dark",
             colors: { background: "#111111" },
         });
@@ -614,7 +616,7 @@ describe("unified theming (base + overlay)", () => {
         saveCustomPreset("Custom", "dark", { accent: "#123456" });
         const result = renameCustomPreset("Custom", "Default Dark");
         expect(result).toBe(false);
-        expect(settingsState.themePresets.Custom).toEqual({
+        expect(settingsState.themePresets.Custom).toMatchObject({
             base: "dark",
             colors: { accent: "#123456" },
         });
@@ -626,11 +628,11 @@ describe("unified theming (base + overlay)", () => {
         saveCustomPreset("Second", "light", { accent: "#222222" });
         const result = renameCustomPreset("First", "Second");
         expect(result).toBe(false);
-        expect(settingsState.themePresets.First).toEqual({
+        expect(settingsState.themePresets.First).toMatchObject({
             base: "dark",
             colors: { accent: "#111111" },
         });
-        expect(settingsState.themePresets.Second).toEqual({
+        expect(settingsState.themePresets.Second).toMatchObject({
             base: "light",
             colors: { accent: "#222222" },
         });
@@ -640,7 +642,7 @@ describe("unified theming (base + overlay)", () => {
         saveCustomPreset("Custom", "dark", { accent: "#123456" });
         const result = renameCustomPreset("Custom", "   ");
         expect(result).toBe(false);
-        expect(settingsState.themePresets.Custom).toEqual({
+        expect(settingsState.themePresets.Custom).toMatchObject({
             base: "dark",
             colors: { accent: "#123456" },
         });
@@ -650,7 +652,7 @@ describe("unified theming (base + overlay)", () => {
         saveCustomPreset("Same", "dark", { accent: "#123456" });
         const result = renameCustomPreset("Same", "Same");
         expect(result).toBe(true);
-        expect(settingsState.themePresets.Same).toEqual({
+        expect(settingsState.themePresets.Same).toMatchObject({
             base: "dark",
             colors: { accent: "#123456" },
         });

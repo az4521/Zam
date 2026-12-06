@@ -2,46 +2,99 @@
 // data under `moe.crafty.matrix.customization`, so they follow the account
 // across devices the way favourite GIFs already do.
 //
-// Model: the server is the source of truth once a sync lands; localStorage
-// remains the synchronous boot cache, so a cold start paints the right theme
-// with no flash and an offline boot keeps working. On conflict the last
-// device to write a setting wins — there is no per-field merge.
+// Model: the server is the source of truth once a LIVE sync has landed;
+// localStorage remains the synchronous boot cache, so a cold start paints the
+// right theme with no flash and an offline boot keeps working.
+//
+// Scalar settings are last-writer-wins. Custom theme presets are merged, never
+// replaced: each device keeps what it has, and deletions travel as tombstones
+// (see utils/themePresetMerge). Nothing is seeded or uploaded until a live
+// sync has been processed, because a cache-only boot holds stale data that
+// would otherwise overwrite the server copy.
 
 import {
     getClient,
-    isInitialSyncComplete,
-    loadCustomization,
-    persistCustomization,
+    loadCustomizationRaw,
     onAccountData,
-    onSyncPrepared,
+    onLiveSyncDelivered,
+    persistCustomization,
 } from "$lib/matrix/client";
 import {
     applyCustomization,
     customizationSnapshot,
+    mergeRemotePresets,
     setCustomizationListener,
 } from "$lib/stores/settings.svelte";
+import {
+    buildCustomizationContent,
+    canonicalJson,
+    sanitizeCustomization,
+} from "$lib/utils/customization";
+import { onSessionTeardown } from "$lib/utils/sessionCleanup";
+import type { PresetCollection } from "$lib/utils/themePresetMerge";
 
 /** Coalesce bursts of changes (dragging a slider, typing a date pattern)
  *  into one PUT rather than one per keystroke. */
 const UPLOAD_DEBOUNCE_MS = 500;
 
-/** Serialized form of the last payload we sent or received. Guards the echo:
- *  our own upload comes back as an account-data event, which would otherwise
- *  apply → notify → upload → … forever. */
+const CUSTOMIZATION_TYPE = "moe.crafty.matrix.customization";
+
+/** Set once a live sync response has been processed. Until then the account
+ *  data may come from the IndexedDB cache, so nothing is merged or uploaded. */
+let live = false;
+/** Canonical form of the last content we sent. Guards the echo: our own write
+ *  comes back as an account-data event, which must not upload again. */
 let lastSynced: string | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 
-function upload(): void {
-    // Before login there is nowhere to write. Don't record the payload as
-    // synced either, or the seeding pull once sync lands would no-op.
-    if (!getClient()) return;
+function presetsOf(raw: Record<string, unknown>): PresetCollection {
+    const s = sanitizeCustomization(raw);
+    return {
+        presets: s.themePresets ?? {},
+        tombstones: s.themePresetTombstones ?? {},
+    };
+}
+
+/**
+ * Reconcile this device with the server copy the SDK holds.
+ *
+ * `pulled` is true when the call follows a server update: its scalar settings
+ * are then adopted. A local change passes false, so an older server value
+ * cannot revert it. Presets are merged in both cases.
+ */
+function sync(pulled: boolean): void {
+    if (!live || !getClient()) return;
+
+    const raw = loadCustomizationRaw();
+    if (raw) {
+        if (pulled) applyCustomization(sanitizeCustomization(raw));
+        mergeRemotePresets(presetsOf(raw));
+    }
+
     const snapshot = customizationSnapshot();
-    const serialized = JSON.stringify(snapshot);
+    // Absent on the server and nothing preset-related here to seed: do not
+    // create the event from a pull (the stored cache may be a stale copy).
+    if (
+        pulled &&
+        !raw &&
+        Object.keys(snapshot.themePresets ?? {}).length === 0
+    ) {
+        return;
+    }
+
+    const content = buildCustomizationContent(raw, snapshot);
+    const serialized = canonicalJson(sanitizeCustomization(content));
+    // Already the server's content (nothing to do), or already on its way.
+    if (raw && serialized === canonicalJson(sanitizeCustomization(raw))) {
+        lastSynced = serialized;
+        return;
+    }
     if (serialized === lastSynced) return;
+
     lastSynced = serialized;
-    persistCustomization(snapshot).catch((err) => {
+    persistCustomization(content).catch((err) => {
         // Forget the payload so the next change retries rather than being
-        // skipped as already-synced. Uploads are full snapshots, not deltas,
+        // skipped as already-synced. Each upload is the full merged content,
         // so a later upload subsumes this failed one.
         lastSynced = null;
         console.error("Failed to sync customization settings", err);
@@ -52,42 +105,28 @@ function scheduleUpload(): void {
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
         timer = null;
-        upload();
+        sync(false);
     }, UPLOAD_DEBOUNCE_MS);
 }
 
 function pull(): void {
-    const remote = loadCustomization();
-    if (!remote) {
-        // Absent, or simply not synced yet? Before the initial sync completes
-        // the account-data store is empty, and seeding from this device's
-        // cache here would upload stale local values over whatever another
-        // device saved — silently losing that change on every cold boot. Only
-        // seed once we know the event is genuinely absent; the sync-PREPARED
-        // pull comes back through here to do it.
-        if (!isInitialSyncComplete()) return;
-        // First run on this account: nothing on the server. Seed from local so
-        // existing settings are adopted rather than dropped. Clearing
-        // lastSynced first matters after an account switch, where it still
-        // holds the previous account's payload and would suppress the seed.
-        lastSynced = null;
-        upload();
-        return;
-    }
-    lastSynced = JSON.stringify(remote);
-    applyCustomization(remote);
-    // The server may hold a subset (older build, partial write). Our snapshot
-    // is then a superset, and the next local change uploads it in full.
+    sync(true);
 }
+
+// A sign-out or client stop: the next live sync is a fresh start.
+onSessionTeardown(() => {
+    live = false;
+    lastSynced = null;
+});
 
 /** Call once on app mount. Returns a cleanup function. */
 export function initCustomizationSync(): () => void {
-    // Pull immediately in case sync already completed before this ran.
-    pull();
-
-    const unsubSync = onSyncPrepared(pull);
+    const unsubLive = onLiveSyncDelivered(() => {
+        live = true;
+        pull();
+    });
     const unsubAccount = onAccountData((type) => {
-        if (type === "moe.crafty.matrix.customization") pull();
+        if (type === CUSTOMIZATION_TYPE) pull();
     });
     setCustomizationListener(scheduleUpload);
 
@@ -98,7 +137,7 @@ export function initCustomizationSync(): () => void {
         }
         setCustomizationListener(null);
         lastSynced = null;
-        unsubSync();
+        unsubLive();
         unsubAccount();
     };
 }

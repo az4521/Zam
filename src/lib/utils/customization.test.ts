@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { sanitizeCustomization } from "./customization";
+import {
+    buildCustomizationContent,
+    canonicalJson,
+    sanitizeCustomization,
+} from "./customization";
 
 describe("sanitizeCustomization", () => {
     it("keeps known keys with the right primitive type", () => {
@@ -123,19 +127,34 @@ describe("sanitizeCustomization", () => {
         ).toEqual({ themePresets: {} });
     });
 
-    it("caps themePresets at 50 entries, keeping the first 50 in iteration order", () => {
-        const tooMany: Record<string, unknown> = {};
-        for (let i = 0; i < 60; i++) {
-            tooMany[`preset${i}`] = {
+    it("does not trim themePresets at 50: the merge enforces the 200 limit by age", () => {
+        const many: Record<string, unknown> = {};
+        for (let i = 0; i < 260; i++) {
+            many[`preset${i}`] = {
                 base: "dark",
                 colors: { accent: "#010203" },
             };
         }
-        const result = sanitizeCustomization({ themePresets: tooMany });
-        expect(Object.keys(result.themePresets ?? {}).length).toBe(50);
-        expect(result.themePresets).toHaveProperty("preset0");
-        expect(result.themePresets).toHaveProperty("preset49");
-        expect(result.themePresets).not.toHaveProperty("preset50");
+        const result = sanitizeCustomization({ themePresets: many });
+        expect(Object.keys(result.themePresets ?? {}).length).toBe(260);
+    });
+
+    it("keeps updatedAt on a preset and drops a non-numeric one", () => {
+        const result = sanitizeCustomization({
+            themePresets: {
+                a: { base: "dark", colors: {}, updatedAt: 1234.7 },
+                b: { base: "dark", colors: {}, updatedAt: "soon" },
+            },
+        });
+        expect(result.themePresets?.a.updatedAt).toBe(1234);
+        expect(result.themePresets?.b).not.toHaveProperty("updatedAt");
+    });
+
+    it("keeps valid tombstones and drops invalid ones", () => {
+        const result = sanitizeCustomization({
+            themePresetTombstones: { gone: 500, bad: "x", neg: -1 },
+        });
+        expect(result.themePresetTombstones).toEqual({ gone: 500 });
     });
 
     it("rejects non-object themePresets", () => {
@@ -144,6 +163,51 @@ describe("sanitizeCustomization", () => {
         ).toEqual({});
         expect(sanitizeCustomization({ themePresets: null })).toEqual({});
         expect(sanitizeCustomization({ themePresets: [] })).toEqual({});
+    });
+});
+
+describe("buildCustomizationContent", () => {
+    it("keeps unknown top-level keys from the remote content", () => {
+        const out = buildCustomizationContent(
+            { futureField: { a: 1 }, theme: "dark" },
+            { theme: "light" },
+        );
+        expect(out).toEqual({ futureField: { a: 1 }, theme: "light" });
+    });
+
+    it("removes an owned key that is absent from the owned value", () => {
+        const out = buildCustomizationContent({ activePreset: "X" }, {});
+        expect(out).toEqual({});
+    });
+
+    it("works with no remote content", () => {
+        expect(buildCustomizationContent(null, { theme: "dark" })).toEqual({
+            theme: "dark",
+        });
+    });
+
+    it("does not mutate the remote object", () => {
+        const remote = { theme: "dark", extra: 1 };
+        buildCustomizationContent(remote, { theme: "light" });
+        expect(remote).toEqual({ theme: "dark", extra: 1 });
+    });
+});
+
+describe("canonicalJson", () => {
+    it("is the same for objects with keys in a different order", () => {
+        expect(canonicalJson({ b: 1, a: { d: 2, c: 3 } })).toBe(
+            canonicalJson({ a: { c: 3, d: 2 }, b: 1 }),
+        );
+    });
+
+    it("skips undefined values", () => {
+        expect(canonicalJson({ a: 1, b: undefined })).toBe(
+            canonicalJson({ a: 1 }),
+        );
+    });
+
+    it("keeps array order", () => {
+        expect(canonicalJson([2, 1])).not.toBe(canonicalJson([1, 2]));
     });
 });
 

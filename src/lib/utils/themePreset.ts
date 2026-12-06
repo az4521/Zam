@@ -25,6 +25,9 @@ export type ThemeBase = keyof typeof DEFAULT_THEME_COLORS;
 export interface CustomPreset {
     base: ThemeBase;
     colors: Partial<Record<ThemeTokenKey, string>>;
+    /** When this preset was last saved (ms since epoch). Absent on presets
+     *  saved before sync existed; they count as 0 in the merge. */
+    updatedAt?: number;
 }
 
 interface BuiltinPreset {
@@ -147,6 +150,18 @@ export function sanitizeCustomPreset(value: unknown): CustomPreset | null {
     // Sanitize colors
     const colors = sanitizeThemeColors(obj.colors);
 
+    const updatedAt = obj.updatedAt;
+    if (
+        typeof updatedAt === "number" &&
+        Number.isFinite(updatedAt) &&
+        updatedAt >= 0
+    ) {
+        return {
+            base: base as ThemeBase,
+            colors,
+            updatedAt: Math.floor(updatedAt),
+        };
+    }
     return {
         base: base as ThemeBase,
         colors,

@@ -3722,6 +3722,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settings.couldNotReadThatFile": "无法读取该文件。",
     "settings.thatFileIsnTAValid": "该文件不是有效的字体。",
     "settings.fontCouldnTBeSavedOn": "无法在此设备上保存字体。",
+    "settings.themePresetRemovedRemotely":
+        "主题预设「{name}」已在其他设备上删除。",
     "settings.cannotSaveAPresetWithBuilt": "无法保存使用内置名称的预设：{name}",
 
     // src/lib/stores/shareInbox.svelte.ts

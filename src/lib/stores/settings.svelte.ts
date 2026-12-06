@@ -43,7 +43,20 @@ import {
     type ParticipantAudio,
 } from "$lib/utils/participantAudio";
 import { auth } from "$lib/stores/auth.svelte";
-import { readScoped, writeScoped } from "$lib/utils/scopedStorage";
+import { getActiveAccount } from "$lib/stores/accounts.svelte";
+import { showToast } from "$lib/stores/toasts.svelte";
+import { onSessionTeardown } from "$lib/utils/sessionCleanup";
+import {
+    readScoped,
+    removeScoped,
+    writeScoped,
+} from "$lib/utils/scopedStorage";
+import {
+    capPresets,
+    mergeThemePresets,
+    presetStamp,
+    type PresetCollection,
+} from "$lib/utils/themePresetMerge";
 import { DEFAULT_ENCRYPT_DMS } from "$lib/utils/roomEncryption";
 import {
     normalizeLinkPreviewMedia,
@@ -69,7 +82,10 @@ import {
     normalizeDesktopAlertMode,
     type DesktopAlertMode,
 } from "$lib/utils/desktopAlert";
-import type { ClientCustomization } from "$lib/utils/customization";
+import {
+    canonicalJson,
+    type ClientCustomization,
+} from "$lib/utils/customization";
 import { applyThemeColors } from "$lib/utils/theme";
 import { sanitizeThemeColors, type ThemeColors } from "$lib/utils/themePalette";
 import {
@@ -246,9 +262,44 @@ function applySpellCheck(enabled: boolean): void {
     else document.documentElement.setAttribute("spellcheck", "false");
 }
 
-function readThemePresets(): Record<string, CustomPreset> {
+// The preset cache is per account (scopedStorage). The account is the one the
+// registry marks active, because the boot read runs before auth is restored.
+// readScoped adopts the pre-multi-account bare key once, for whichever account
+// reads first; sync then merges it with the server copy.
+const PRESETS_CACHE = "settings:themePresets";
+const TOMBSTONES_CACHE = "settings:themePresetTombstones";
+
+function currentUserIdOrActive(): string | null {
+    return auth.userId ?? getActiveAccount()?.userId ?? null;
+}
+
+function readPresetTombstones(userId: string | null): Record<string, number> {
     try {
-        const parsed = JSON.parse(readString("themePresets") ?? "{}");
+        const parsed = JSON.parse(readScoped(TOMBSTONES_CACHE, userId) ?? "{}");
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+            return {};
+        const result: Record<string, number> = {};
+        for (const [name, at] of Object.entries(parsed)) {
+            if (typeof at === "number" && Number.isFinite(at) && at >= 0)
+                result[name] = at;
+        }
+        return result;
+    } catch {
+        return {};
+    }
+}
+
+/** The cached preset collection for `userId`, or empty for no account. */
+function readPresetCollection(userId: string | null): PresetCollection {
+    return {
+        presets: readThemePresets(userId),
+        tombstones: readPresetTombstones(userId),
+    };
+}
+
+function readThemePresets(userId: string | null): Record<string, CustomPreset> {
+    try {
+        const parsed = JSON.parse(readScoped(PRESETS_CACHE, userId) ?? "{}");
         if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
             return {};
         const result: Record<string, CustomPreset> = {};
@@ -284,6 +335,7 @@ const storedActivePreset = readString("activePreset") || "";
 const initialActivePreset =
     storedActivePreset ||
     (legacyTheme ? migrateThemeToPresetName(legacyTheme) : "");
+const bootPresets = readPresetCollection(currentUserIdOrActive());
 
 // The sticky-membership toggle used to be device-global. Drop that bare key
 // before anything reads it: readScoped() would otherwise hand it to whichever
@@ -740,8 +792,10 @@ export const settingsState = $state({
     ringtone: readAccountString("ringtone") ?? "",
     /** Per-user call volume/mute, keyed by user id. */
     participantAudio: parseAudioMap(readAccountString("participantAudio")),
-    /** Theme color presets. */
-    themePresets: readThemePresets(),
+    /** Theme color presets (synced; see adoptPresetCollection). */
+    themePresets: bootPresets.presets,
+    /** Deleted preset name -> deletion time (ms). Synced with the presets. */
+    themePresetTombstones: bootPresets.tombstones,
     /** Active theme preset name. */
     activePreset: initialActivePreset,
 });
@@ -879,9 +933,148 @@ export function customizationSnapshot(): ClientCustomization {
                 { ...v },
             ]),
         ),
+        themePresetTombstones: { ...settingsState.themePresetTombstones },
         activePreset: settingsState.activePreset,
     };
 }
+
+/** This device's preset collection (presets and tombstones), as merged. */
+export function presetCollection(): PresetCollection {
+    return {
+        presets: settingsState.themePresets,
+        tombstones: settingsState.themePresetTombstones,
+    };
+}
+
+/**
+ * Combine the remote preset collection into this device's, never replacing
+ * either side. Presets only this device has survive; a preset deleted
+ * elsewhere is removed here unless it was saved after the deletion.
+ */
+export function mergeRemotePresets(remote: PresetCollection): void {
+    adoptPresetCollection(mergeThemePresets(presetCollection(), remote));
+}
+
+/** Store a collection as this device's, and cache it for the account. Applies
+ *  the active preset again only if its resolved look changed. Warns once when
+ *  a remote deletion removed the active preset. Does not notify the transport. */
+function adoptPresetCollection(next: PresetCollection): void {
+    const active = settingsState.activePreset;
+    const before = canonicalJson(
+        resolveActivePreset(active, settingsState.themePresets),
+    );
+    const removedActive =
+        active !== "" &&
+        settingsState.themePresets[active] !== undefined &&
+        next.presets[active] === undefined &&
+        next.tombstones[active] !== undefined;
+
+    commitPresetCollection(next);
+
+    if (
+        canonicalJson(
+            resolveActivePreset(active, settingsState.themePresets),
+        ) !== before
+    ) {
+        reapplyActivePreset();
+    }
+    if (removedActive) {
+        showToast(t("settings.themePresetRemovedRemotely", { name: active }), {
+            tone: "accent",
+        });
+    }
+}
+
+/** Set the in-memory collection (capped) and write it to the account cache.
+ *  Does not notify the transport: callers decide whether to sync. */
+function commitPresetCollection(next: PresetCollection): void {
+    settingsState.themePresets = capPresets(next.presets);
+    settingsState.themePresetTombstones = next.tombstones;
+    persistPresetCache();
+}
+
+function persistPresetCache(): void {
+    const userId = auth.userId;
+    if (!userId) return;
+    writeScoped(
+        PRESETS_CACHE,
+        userId,
+        JSON.stringify(settingsState.themePresets),
+    );
+    writeScoped(
+        TOMBSTONES_CACHE,
+        userId,
+        JSON.stringify(settingsState.themePresetTombstones),
+    );
+}
+
+/** Re-resolve the active preset and apply it, using the stored presets. */
+function reapplyActivePreset(): void {
+    const resolved = resolveActivePreset(
+        settingsState.activePreset,
+        settingsState.themePresets,
+    );
+    writeString("themeBase", resolved.base);
+    const colors =
+        Object.keys(resolved.colors).length === 0 ? null : resolved.colors;
+    writeString("themeVars", themeColorsToCssText(colors));
+    applyPreset(resolved.base as Theme, colors);
+}
+
+/**
+ * A stamp for a save or delete of `name` that is newer than the preset as it
+ * stands and than any tombstone, so the change wins the merge even if this
+ * device's clock is behind.
+ */
+function nextPresetStamp(name: string): number {
+    let floor = settingsState.themePresetTombstones[name] ?? 0;
+    const existing = settingsState.themePresets[name];
+    if (existing) floor = Math.max(floor, presetStamp(existing));
+    return Math.max(Date.now(), floor + 1);
+}
+
+/** Remove a preset locally and tombstone it so the deletion syncs. */
+function removePresetLocally(name: string): void {
+    const presets = { ...settingsState.themePresets };
+    delete presets[name];
+    commitPresetCollection({
+        presets,
+        tombstones: {
+            ...settingsState.themePresetTombstones,
+            [name]: nextPresetStamp(name),
+        },
+    });
+}
+
+/** Store a preset locally with a fresh stamp, clearing any tombstone for it. */
+function savePresetLocally(name: string, preset: CustomPreset): void {
+    const tombstones = { ...settingsState.themePresetTombstones };
+    delete tombstones[name];
+    commitPresetCollection({
+        presets: {
+            ...settingsState.themePresets,
+            [name]: { ...preset, updatedAt: nextPresetStamp(name) },
+        },
+        tombstones,
+    });
+}
+
+/** Load the cached preset collection for `userId`, as the boot read does. */
+export function reloadPresetCache(): void {
+    const next = readPresetCollection(auth.userId);
+    settingsState.themePresets = next.presets;
+    settingsState.themePresetTombstones = next.tombstones;
+    reapplyActivePreset();
+}
+
+// Presets are per account: a sign-out drops this account's cache. The server
+// copy restores it on the next sign-in.
+onSessionTeardown(() => {
+    const userId = auth.userId;
+    if (!userId) return;
+    removeScoped(PRESETS_CACHE, userId);
+    removeScoped(TOMBSTONES_CACHE, userId);
+});
 
 /**
  * Adopt customization settings from account data, normalizing each field the
@@ -967,36 +1160,18 @@ export function applyCustomization(c: ClientCustomization): void {
         settingsState.keepSidebarOpen = c.keepSidebarOpen;
         writeBool("keepSidebarOpen", c.keepSidebarOpen);
     }
-    if (c.themePresets !== undefined) {
-        const clean: Record<string, CustomPreset> = {};
-        for (const [name, preset] of Object.entries(c.themePresets)) {
-            const sanitized = sanitizeCustomPreset(preset);
-            if (sanitized !== null) {
-                clean[name] = sanitized;
-            }
-        }
-        settingsState.themePresets = clean;
-        writeString("themePresets", JSON.stringify(clean));
-    }
+    // Presets are not taken here: mergeRemotePresets combines them with this
+    // device's copy, so a pull never discards a preset only this device has.
     if (c.activePreset !== undefined) {
         settingsState.activePreset = c.activePreset;
         writeString("activePreset", c.activePreset);
-    }
-    if (c.themePresets !== undefined || c.activePreset !== undefined) {
-        const resolved = resolveActivePreset(
-            settingsState.activePreset,
-            settingsState.themePresets,
-        );
-        writeString("themeBase", resolved.base);
-        const colors =
-            Object.keys(resolved.colors).length === 0 ? null : resolved.colors;
-        writeString("themeVars", themeColorsToCssText(colors));
-        applyPreset(resolved.base as Theme, colors);
+        reapplyActivePreset();
     }
 }
 
 /** Reload settings whose meaning belongs to the active Matrix account. */
 export function reloadAccountSettings(): void {
+    reloadPresetCache();
     settingsState.privateReadReceipts = readAccountBool(
         "privateReadReceipts",
         false,
@@ -1957,21 +2132,13 @@ export function setParticipantAudioSetting(
 export function saveThemePreset(name: string, colors: ThemeColors): void {
     if (!name) return;
     const clean = sanitizeThemeColors(colors);
-    const preset: CustomPreset = { base: "dark", colors: clean };
-    settingsState.themePresets = {
-        ...settingsState.themePresets,
-        [name]: preset,
-    };
-    writeString("themePresets", JSON.stringify(settingsState.themePresets));
+    savePresetLocally(name, { base: "dark", colors: clean });
     if (settingsState.activePreset === name) applyThemeColors(clean);
     customizationChanged();
 }
 
 export function deleteThemePreset(name: string): void {
-    const next = { ...settingsState.themePresets };
-    delete next[name];
-    settingsState.themePresets = next;
-    writeString("themePresets", JSON.stringify(next));
+    removePresetLocally(name);
     if (settingsState.activePreset === name) {
         setActivePreset("");
         return; // setActivePreset already notifies + applies
@@ -2002,12 +2169,7 @@ export function saveCustomPreset(
         throw new Error(t("settings.cannotSaveAPresetWithBuilt", { name }));
     }
     const clean = sanitizeThemeColors(colors);
-    const preset: CustomPreset = { base, colors: clean };
-    settingsState.themePresets = {
-        ...settingsState.themePresets,
-        [name]: preset,
-    };
-    writeString("themePresets", JSON.stringify(settingsState.themePresets));
+    savePresetLocally(name, { base, colors: clean });
     if (settingsState.activePreset === name) {
         applyPreset(base as Theme, clean);
     }
@@ -2017,10 +2179,7 @@ export function saveCustomPreset(
 /** Delete a custom preset. Refuses to delete a built-in. Falls back to Default Dark if deleting the active preset. */
 export function deleteCustomPreset(name: string): void {
     if (isBuiltinPreset(name)) return; // No-op for built-ins
-    const next = { ...settingsState.themePresets };
-    delete next[name];
-    settingsState.themePresets = next;
-    writeString("themePresets", JSON.stringify(next));
+    removePresetLocally(name);
     if (settingsState.activePreset === name) {
         setActivePreset(defaultActivePresetName());
         return; // setActivePreset already notifies + applies
@@ -2062,13 +2221,22 @@ export function renameCustomPreset(oldName: string, newName: string): boolean {
     // Reject collision with existing custom (other than oldName)
     if (settingsState.themePresets[trimmedNew]) return false;
 
-    // Move the preset
+    // Move the preset. The old name is tombstoned so other devices drop it
+    // rather than bring it back; the new name is stamped as a fresh save.
     const preset = settingsState.themePresets[oldName];
-    const next = { ...settingsState.themePresets };
-    delete next[oldName];
-    next[trimmedNew] = preset;
-    settingsState.themePresets = next;
-    writeString("themePresets", JSON.stringify(next));
+    const oldStamp = nextPresetStamp(oldName);
+    const presets = { ...settingsState.themePresets };
+    delete presets[oldName];
+    const tombstones = { ...settingsState.themePresetTombstones };
+    delete tombstones[trimmedNew];
+    tombstones[oldName] = oldStamp;
+    commitPresetCollection({
+        presets: {
+            ...presets,
+            [trimmedNew]: { ...preset, updatedAt: nextPresetStamp(trimmedNew) },
+        },
+        tombstones,
+    });
 
     // Update activePreset if renaming the active one
     if (settingsState.activePreset === oldName) {

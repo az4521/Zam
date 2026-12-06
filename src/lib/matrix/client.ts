@@ -2378,19 +2378,35 @@ export async function persistPrivateAccountData(
 // same convention as the private account data types (privateAccountData.svelte.ts).
 const CUSTOMIZATION_KEY = "moe.crafty.matrix.customization";
 
-/** Raw customization account data, or null when absent / not logged in. */
+// Fires once a live (non-cached) sync response has been processed in this sync
+// run, and again on each later run. The customization transport waits on this,
+// not on PREPARED, which can come straight from the IndexedDB cache.
+export { onLiveSyncDelivered } from "./roomHealing";
+
+/** Customization account data, sanitized, or null when absent / not logged in. */
 export function loadCustomization(): ClientCustomization | null {
+    const raw = loadCustomizationRaw();
+    return raw ? sanitizeCustomization(raw) : null;
+}
+
+/** Customization account data exactly as the server holds it, unsanitized, so
+ *  the write path can keep keys this build does not know. Null when absent. */
+export function loadCustomizationRaw(): Record<string, unknown> | null {
     if (!matrixClient) return null;
     const event = matrixClient.getAccountData(CUSTOMIZATION_KEY);
     if (!event) return null;
-    return sanitizeCustomization(event.getContent());
+    const content = event.getContent();
+    if (!content || typeof content !== "object" || Array.isArray(content))
+        return null;
+    return { ...(content as Record<string, unknown>) };
 }
 
+/** Write the customization event. `content` is the complete event body. */
 export async function persistCustomization(
-    value: ClientCustomization,
+    content: Record<string, unknown>,
 ): Promise<void> {
     if (!matrixClient) return;
-    await matrixClient.setAccountData(CUSTOMIZATION_KEY, value);
+    await matrixClient.setAccountData(CUSTOMIZATION_KEY, content as never);
 }
 
 // Recently used emoji (utils/recentEmoji.ts). Raw on read: the store validates

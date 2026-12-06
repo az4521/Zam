@@ -3609,6 +3609,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "そのファイルは有効なフォントではありません。",
     "settings.fontCouldnTBeSavedOn":
         "フォントをこのデバイスに保存できませんでした。",
+    "settings.themePresetRemovedRemotely":
+        "テーマプリセット「{name}」は別のデバイスで削除されました。",
     "settings.cannotSaveAPresetWithBuilt":
         "組み込み名ではプリセットを保存できません: {name}",
     "shareInbox.youReOfflineTheShareWas":

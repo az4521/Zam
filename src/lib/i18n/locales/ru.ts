@@ -4063,6 +4063,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settings.thatFileIsnTAValid": "Этот файл не является допустимым шрифтом.",
     "settings.fontCouldnTBeSavedOn":
         "Не удалось сохранить шрифт на этом устройстве.",
+    "settings.themePresetRemovedRemotely":
+        "Пресет темы «{name}» был удалён на другом устройстве.",
     "settings.cannotSaveAPresetWithBuilt":
         "Нельзя сохранить пресет со встроенным названием: {name}",
 

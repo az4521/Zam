@@ -4082,6 +4082,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settings.thatFileIsnTAValid": "Esse arquivo não é uma fonte válida.",
     "settings.fontCouldnTBeSavedOn":
         "Não foi possível salvar a fonte neste dispositivo.",
+    "settings.themePresetRemovedRemotely":
+        'O predefinido de tema "{name}" foi excluído em outro dispositivo.',
     "settings.cannotSaveAPresetWithBuilt":
         "Não é possível salvar uma predefinição com o nome de uma integrada: {name}",
 

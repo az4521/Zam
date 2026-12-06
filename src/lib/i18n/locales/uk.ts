@@ -4059,6 +4059,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settings.thatFileIsnTAValid": "Цей файл не є дійсним шрифтом.",
     "settings.fontCouldnTBeSavedOn":
         "Не вдалося зберегти шрифт на цьому пристрої.",
+    "settings.themePresetRemovedRemotely":
+        "Пресет теми «{name}» було видалено на іншому пристрої.",
     "settings.cannotSaveAPresetWithBuilt":
         "Не можна зберегти шаблон із вбудованою назвою: {name}",
 

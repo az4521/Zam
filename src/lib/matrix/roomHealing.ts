@@ -320,6 +320,7 @@ let liveReconcileRunning = false;
 // cache-wipe reload (the boot "loads two or three times" loop), and would now
 // still cost a needless /join and /state fetch. Reset by startSync.
 let liveSyncDelivered = false;
+const liveSyncListeners = new Set<() => void>();
 
 /** startSync: a new sync run has not had a live response yet. */
 export function resetLiveSyncDelivered(): void {
@@ -331,6 +332,27 @@ export function noteLiveSyncResponse(): void {
     if (liveSyncDelivered) return;
     liveSyncDelivered = true;
     void reconcileJoinedRoomsLive();
+    for (const fn of [...liveSyncListeners]) {
+        try {
+            fn();
+        } catch (err) {
+            console.warn("[sync] live-sync listener failed", err);
+        }
+    }
+}
+
+/**
+ * Run `fn` now if a live response has already landed in this sync run, and
+ * again each time a new run's first live response lands. Unlike PREPARED,
+ * which can come straight from the IndexedDB cache, this fires only once the
+ * server's own state has been processed. Returns an unsubscribe.
+ */
+export function onLiveSyncDelivered(fn: () => void): () => void {
+    liveSyncListeners.add(fn);
+    if (liveSyncDelivered) fn();
+    return () => {
+        liveSyncListeners.delete(fn);
+    };
 }
 
 /**

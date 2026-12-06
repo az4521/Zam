@@ -4046,6 +4046,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settings.thatFileIsnTAValid": "Ce fichier n'est pas une police valide.",
     "settings.fontCouldnTBeSavedOn":
         "La police n'a pas pu être enregistrée sur cet appareil.",
+    "settings.themePresetRemovedRemotely":
+        "Le thème personnalisé « {name} » a été supprimé sur un autre appareil.",
     "settings.cannotSaveAPresetWithBuilt":
         "Impossible d'enregistrer un préréglage avec un nom intégré : {name}",
 

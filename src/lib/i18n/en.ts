@@ -3983,6 +3983,8 @@ export const en = {
     "settings.couldNotReadThatFile": "Could not read that file.",
     "settings.thatFileIsnTAValid": "That file isn't a valid font.",
     "settings.fontCouldnTBeSavedOn": "Font couldn't be saved on this device.",
+    "settings.themePresetRemovedRemotely":
+        'Theme preset "{name}" was deleted on another device.',
     "settings.cannotSaveAPresetWithBuilt":
         "Cannot save a preset with built-in name: {name}",
 

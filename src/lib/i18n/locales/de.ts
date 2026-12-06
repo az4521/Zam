@@ -4072,6 +4072,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settings.thatFileIsnTAValid": "Diese Datei ist keine gültige Schriftart.",
     "settings.fontCouldnTBeSavedOn":
         "Die Schriftart konnte auf diesem Gerät nicht gespeichert werden.",
+    "settings.themePresetRemovedRemotely":
+        'Die Designvorlage "{name}" wurde auf einem anderen Gerät gelöscht.',
     "settings.cannotSaveAPresetWithBuilt":
         "Eine Vorlage mit integriertem Namen kann nicht gespeichert werden: {name}",
 
