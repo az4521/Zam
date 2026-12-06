@@ -4,6 +4,19 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.52
+
+✨ **New**
+
+- **Soundboard sounds show who's playing them.** The player's speaking ring lights up and emoji confetti floats up from their avatar or tile, so a sound is easy to tell apart from someone talking. With reduced motion you get a still emoji badge instead.
+- **Sound emoji work with WizardChat.** Emoji on soundboard sounds are stored and sent the way WizardChat does it, so each app shows the other's.
+
+🐛 **Fixed**
+
+- **"Played in this call" shows each sound's emoji**, including sounds from someone else's own soundboard.
+- **A sound's emoji can be any single emoji**, including long ones like families or people holding hands with skin tones.
+- **Short swipes open and close the side panels on mobile** more reliably.
+
 ## v1.67.51
 
 ✨ **New**
