@@ -16,6 +16,7 @@
     import { interfaceState } from "$lib/stores/interface.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
+    import PinnedMessageContent from "$lib/components/layout/PinnedMessageContent.svelte";
     import { pinnedDate } from "$lib/utils/timeFormat";
     import { createStaleGuard } from "$lib/utils/staleGuard";
 
@@ -110,11 +111,6 @@
         const pinPl = pl.events?.["m.room.pinned_events"] ?? pl.state_default;
         return myPl >= pinPl;
     });
-
-    function excerpt(event: MatrixEvent): string {
-        const content = event.getContent();
-        return content.body ?? content.msgtype ?? "(message)";
-    }
 </script>
 
 <div
@@ -168,11 +164,7 @@
                                 >{pinnedDate(event.getTs())}</span
                             >
                         </div>
-                        <p
-                            class="text-xs text-zam-textMuted line-clamp-3 break-words"
-                        >
-                            {excerpt(event)}
-                        </p>
+                        <PinnedMessageContent {event} />
                         <div
                             class="flex gap-1 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity"
                         >

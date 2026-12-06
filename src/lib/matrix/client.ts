@@ -153,6 +153,7 @@ import {
     type EmoteRoomsContent,
     type PackMetaUpdate,
 } from "$lib/utils/emotePacks";
+import { renameImagePackEntry } from "$lib/utils/packRename";
 import { isMxcPreviewMedia } from "$lib/utils/linkPreviewPolicy";
 import { safePreviewCanonicalUrl } from "$lib/utils/previewCanonicalUrl";
 import { serializeServerAcl, type ServerAcl } from "$lib/utils/serverAcl";
@@ -11183,6 +11184,32 @@ export async function removeRoomSticker(
     await removeRoomPackImage(roomId, stateKey, shortcode, "sticker");
 }
 
+/** Rename an emoji or sticker in a room pack (its shortcode key). Returns the
+ *  new shortcode. The clash check runs on the server's copy of the pack. */
+export async function renameRoomEmote(
+    roomId: string,
+    stateKey: string,
+    oldName: string,
+    newName: string,
+): Promise<string> {
+    if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    const normalized = normalizeEmojiShortcode(newName);
+    const error = validateEmojiShortcode(normalized);
+    if (error) throw new Error(error);
+    await updateRoomPack(roomId, stateKey, (current) => {
+        const result = renameImagePackEntry(current, oldName, normalized);
+        if (!result.ok) throw new Error(renameProblemMessage(result.problem));
+        return result.content;
+    });
+    return normalized;
+}
+
+function renameProblemMessage(problem: "missing" | "clash"): string {
+    return problem === "clash"
+        ? t("common.nameTaken")
+        : t("client.imageNotFound");
+}
+
 export async function removeRoomEmoteImage(
     roomId: string,
     stateKey: string,
@@ -11443,6 +11470,23 @@ export async function addUserSticker(
 
 export async function removeUserSticker(shortcode: string): Promise<void> {
     await removeUserPackImage(shortcode, "sticker");
+}
+
+/** Rename an emoji or sticker in the user's own pack (the pack holds both, so
+ *  this serves all three lists). Returns the new shortcode. */
+export async function renameUserEmote(
+    oldName: string,
+    newName: string,
+): Promise<string> {
+    if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    const normalized = normalizeEmojiShortcode(newName);
+    const error = validateEmojiShortcode(normalized);
+    if (error) throw new Error(error);
+    const current = await fetchUserEmoteContent();
+    const result = renameImagePackEntry(current, oldName, normalized);
+    if (!result.ok) throw new Error(renameProblemMessage(result.problem));
+    await writeUserEmoteContent(result.content);
+    return normalized;
 }
 
 export async function removeUserEmoteImage(shortcode: string): Promise<void> {

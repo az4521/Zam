@@ -1185,11 +1185,7 @@
                 ? new Set(getRoomMembers(room).map((m) => m.userId))
                 : undefined,
         });
-        const groupIds = expandGroupMentions(
-            plain,
-            mentionGroupsFor(roomId),
-            getOwnUserId() ?? undefined,
-        );
+        const groupIds = expandGroupMentions(plain, mentionGroupsFor(roomId));
         if (!groupIds.length) return built;
         return {
             ...built,

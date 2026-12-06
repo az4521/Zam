@@ -217,20 +217,30 @@ export function findGroupMentions(
     return groups.filter((group) => hit.has(group.handle.toLowerCase()));
 }
 
+/** The groups that list `userId` as a member, in the order given. */
+export function groupsWithUser(
+    groups: MentionGroup[],
+    userId: string,
+): MentionGroup[] {
+    if (!userId) return [];
+    return groups.filter((group) => group.users.includes(userId));
+}
+
 /**
- * The union of the members of every group mentioned in the text, deduplicated
- * and without `ownUserId` (nobody pings themselves).
+ * The union of the members of every group mentioned in the text, deduplicated.
+ * The sender is included when they belong to a mentioned group: the server never
+ * pushes a user their own events, so this costs nothing and it lets the sender's
+ * own message highlight through the same m.mentions path as everyone else's.
  */
 export function expandGroupMentions(
     text: string,
     groups: MentionGroup[],
-    ownUserId?: string,
 ): string[] {
     const out: string[] = [];
     const seen = new Set<string>();
     for (const group of findGroupMentions(text, groups)) {
         for (const user of group.users) {
-            if (user === ownUserId || seen.has(user)) continue;
+            if (seen.has(user)) continue;
             seen.add(user);
             out.push(user);
         }
@@ -239,21 +249,18 @@ export function expandGroupMentions(
 }
 
 /**
- * Whether a received message pings `userId` through a group that lists them:
- * its body has a standalone `@handle` of one of `groups` the user belongs to.
- * Own messages never count. This is the receiver-side fallback for a sender
- * whose client did not expand the group into `m.mentions` (another client, or
- * one that could not see the group), so the row still highlights for the
- * members the ping was meant for.
+ * Whether a message pings `userId` through a group that lists them: its body
+ * has a standalone `@handle` of one of `groups` the user belongs to. This also
+ * covers the user's own messages, which the SDK never highlights, and it is the
+ * fallback for a sender whose client did not expand the group into `m.mentions`
+ * (another client, or one that could not see the group).
  */
 export function isGroupPingOfUser(
     body: string,
     groups: MentionGroup[],
     userId: string,
-    senderId: string | null | undefined,
 ): boolean {
-    if (!userId || senderId === userId) return false;
-    const memberOf = groups.filter((group) => group.users.includes(userId));
+    const memberOf = groupsWithUser(groups, userId);
     if (!memberOf.length) return false;
     return findGroupMentions(body, memberOf).length > 0;
 }

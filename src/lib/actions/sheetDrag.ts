@@ -15,11 +15,13 @@ export const ENGAGE_PX = 8;
 export const DISMISS_FRACTION = 0.3;
 /** Dismiss on a flick faster than this (px/ms, downward). */
 export const DISMISS_VELOCITY = 0.5;
-const RUBBER_BAND = 0.25;
-
-/** 1:1 downward, damped upward. */
+/**
+ * 1:1 downward, never upward. The sheet is pinned to the bottom edge at its
+ * resting height (its max height), so any negative translate would lift its top
+ * past that maximum. Dragging back up past the rest position just holds it there.
+ */
 export function dragOffset(dy: number): number {
-    return dy >= 0 ? dy : dy * RUBBER_BAND;
+    return Math.max(0, dy);
 }
 
 export function shouldEngageSheetDrag(dx: number, dy: number): boolean {

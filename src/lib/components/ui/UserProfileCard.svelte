@@ -107,6 +107,8 @@
         verificationState,
         verifyUser,
     } from "$lib/stores/verification.svelte";
+    import { mentionGroupsFor } from "$lib/stores/mentionGroups.svelte";
+    import { groupsWithUser } from "$lib/utils/mentionGroups";
     import { pluginRegistry } from "$lib/stores/plugins.svelte";
     import { pluginMount } from "$lib/plugins/pluginMount";
     import { visibleUserActions } from "$lib/plugins/pluginMembers";
@@ -236,6 +238,13 @@
             ...summarizeMutualRooms(rooms.map((r) => r.name)),
             total: rooms.length,
         };
+    });
+
+    // Mention groups (own room, then parent spaces) that list this user, shown
+    // like Discord roles. Empty hides the section.
+    const userMentionGroups = $derived.by(() => {
+        void roomsState.roomsTick;
+        return groupsWithUser(mentionGroupsFor(room.roomId), userId);
     });
 
     const myPowerRank = $derived(
@@ -719,6 +728,29 @@
             <p class="mt-1 text-xs text-zam-textMuted">
                 {t("userProfileCard.notAMemberOfThisRoom")}
             </p>
+        {/if}
+
+        {#if userMentionGroups.length > 0}
+            <div class="mt-3 pt-3 border-t border-zam-divider">
+                <p
+                    class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1"
+                >
+                    {t("userProfileCard.mentionGroups")}
+                </p>
+                <ul class="flex flex-wrap gap-1">
+                    {#each userMentionGroups as group (group.handle)}
+                        <li
+                            class="max-w-full inline-flex items-center gap-1 rounded-full bg-zam-backgroundTertiary px-2 py-0.5 text-[11px] text-zam-textSecondary"
+                            title="@{group.handle}"
+                        >
+                            <span class="truncate">{group.name}</span>
+                            <span class="flex-shrink-0 text-zam-textMuted"
+                                >@{group.handle}</span
+                            >
+                        </li>
+                    {/each}
+                </ul>
+            </div>
         {/if}
 
         {#if !isSelf && mutual.total > 0}

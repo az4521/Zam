@@ -11,6 +11,7 @@
         removeUserEmoji,
         removeUserEmoteImage,
         removeUserSticker,
+        renameUserEmote,
         setUserEmoteUsage,
         uploadContent,
         validateEmojiShortcode,
@@ -18,7 +19,10 @@
     } from "$lib/matrix/client";
     import { X } from "lucide-svelte";
     import { roomsState } from "$lib/stores/rooms.svelte";
+    import { showErrorToast } from "$lib/stores/toasts.svelte";
+    import RenameInline from "$lib/components/ui/RenameInline.svelte";
     import { shortcodeFromFileName } from "$lib/utils/emoteShortcode";
+    import { normalizeImageShortcodeName } from "$lib/utils/packRename";
     import TelegramImport from "./TelegramImport.svelte";
 
     type PackKind = "emotes" | "emojis" | "stickers";
@@ -39,6 +43,8 @@
     let uploading = $state(false);
     let pending = $state<string | null>(null);
     let error = $state("");
+    // The shortcode whose rename field is open.
+    let renamingShortcode = $state<string | null>(null);
     let asEmoji = $state(true);
     let asSticker = $state(false);
     // A picked file waits here until the user confirms with Add.
@@ -166,6 +172,47 @@
             error =
                 (removeError as Error)?.message ??
                 t("customPackSettings.failedToRemove", { singular });
+        } finally {
+            pending = null;
+        }
+    }
+
+    /** Rename an item. The new name shows at once; a failure restores the old
+     *  one and says why. */
+    async function saveRename(item: PackItem, typed: string) {
+        const next = normalizeImageShortcodeName(typed);
+        if (pending !== null) return;
+        if (next === item.shortcode) {
+            renamingShortcode = null;
+            return;
+        }
+        const problem = validateEmojiShortcode(next);
+        if (problem) {
+            showErrorToast(problem);
+            return;
+        }
+        if (items.some((other) => other.shortcode === next)) {
+            showErrorToast(t("common.nameTaken"));
+            return;
+        }
+        const before = items;
+        pending = `${item.shortcode}:rename`;
+        items = sort(
+            items.map((existing) =>
+                existing.shortcode === item.shortcode
+                    ? { ...existing, shortcode: next }
+                    : existing,
+            ),
+        );
+        renamingShortcode = null;
+        try {
+            await renameUserEmote(item.shortcode, next);
+            roomsState.roomsTick++;
+        } catch (renameError) {
+            items = before;
+            showErrorToast(
+                (renameError as Error)?.message ?? t("common.renameFailed"),
+            );
         } finally {
             pending = null;
         }
@@ -342,16 +389,26 @@
                         class="max-w-full max-h-full object-contain"
                     />
                 </div>
-                <div class="flex-1 min-w-0">
-                    <p
-                        class="text-sm font-medium text-zam-textPrimary truncate"
-                    >
-                        :{item.shortcode}:
-                    </p>
-                    <p class="text-xs text-zam-textMuted truncate">
-                        {item.mxcUrl}
-                    </p>
-                </div>
+                {#if renamingShortcode === item.shortcode}
+                    <RenameInline
+                        value={item.shortcode}
+                        label={t("common.rename")}
+                        busy={pending !== null}
+                        onSave={(name) => saveRename(item, name)}
+                        onCancel={() => (renamingShortcode = null)}
+                    />
+                {:else}
+                    <div class="flex-1 min-w-0">
+                        <p
+                            class="text-sm font-medium text-zam-textPrimary truncate"
+                        >
+                            :{item.shortcode}:
+                        </p>
+                        <p class="text-xs text-zam-textMuted truncate">
+                            {item.mxcUrl}
+                        </p>
+                    </div>
+                {/if}
                 {#if kind === "emotes"}
                     <label
                         class="flex items-center gap-1.5 text-xs text-zam-textPrimary"
@@ -386,6 +443,13 @@
                         {t("customPackSettings.sticker")}</label
                     >
                 {/if}
+                <button
+                    onclick={() => (renamingShortcode = item.shortcode)}
+                    disabled={pending !== null}
+                    class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50"
+                >
+                    {t("common.rename")}
+                </button>
                 <button
                     onclick={() => remove(item)}
                     disabled={pending === `${item.shortcode}:remove`}

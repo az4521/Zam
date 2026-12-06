@@ -57,15 +57,6 @@
         },
     ];
 
-    /** Description under the edit history selector for the chosen mode. */
-    function editHistoryHint(mode: EditHistoryMode): string {
-        if (mode === "hidden")
-            return t("privacySafetySettings.editHistoryHiddenHint");
-        if (mode === "latest")
-            return t("privacySafetySettings.editHistoryLatestHint");
-        return t("privacySafetySettings.editHistoryFullHint");
-    }
-
     const linkPreviewOptions: Array<{
         value: LinkPreviewMedia;
         label: string;
@@ -217,23 +208,38 @@
                 label={t("privacySafetySettings.sendTypingIndicators")}
             />
         </div>
-        <div
-            class="flex flex-col gap-2 py-2 border-b border-zam-divider sm:flex-row sm:items-center sm:justify-between"
-        >
-            <div class="flex-1 min-w-0">
-                <span class="text-sm text-zam-textPrimary"
-                    >{t("privacySafetySettings.editHistory")}</span
-                >
-                <p class="text-xs text-zam-textMuted">
-                    {editHistoryHint(settingsState.editHistoryMode)}
-                </p>
+        <div class="py-2 border-b border-zam-divider">
+            <span
+                id="edit-history-label"
+                class="block text-sm text-zam-textPrimary"
+                >{t("privacySafetySettings.editHistory")}</span
+            >
+            <div
+                class="mt-2 space-y-1.5"
+                role="radiogroup"
+                aria-labelledby="edit-history-label"
+            >
+                {#each editHistoryOptions as option (option.value)}
+                    <label class="flex items-start gap-2.5 cursor-pointer">
+                        <input
+                            type="radio"
+                            name="edit-history-mode"
+                            class="mt-1 accent-zam-accent"
+                            checked={settingsState.editHistoryMode ===
+                                option.value}
+                            onchange={() => setEditHistoryMode(option.value)}
+                        />
+                        <span class="flex-1 min-w-0">
+                            <span class="block text-sm text-zam-textPrimary"
+                                >{option.label}</span
+                            >
+                            <span class="block text-xs text-zam-textMuted"
+                                >{option.title}</span
+                            >
+                        </span>
+                    </label>
+                {/each}
             </div>
-            <OptionSelector
-                value={settingsState.editHistoryMode}
-                options={editHistoryOptions}
-                onChange={setEditHistoryMode}
-                ariaLabel={t("privacySafetySettings.editHistory")}
-            />
         </div>
         <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
             <div class="flex-1 min-w-0">

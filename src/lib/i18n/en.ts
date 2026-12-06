@@ -72,6 +72,9 @@ export const en = {
     "common.loadMore": "Load more",
     "common.notifications": "Notifications",
     "common.save": "Save",
+    "common.rename": "Rename",
+    "common.nameTaken": "That name is already used in this pack.",
+    "common.renameFailed": "Could not rename it.",
     "common.topic": "Topic",
     "common.videoRoom": "Video room",
     "common.reasonOptional": "Reason (optional)",
@@ -430,6 +433,7 @@ export const en = {
     "soundboard.previewFailed": "Couldn't play that sound.",
     "soundboard.preview": "Preview",
     "soundboard.remove": "Remove sound",
+    "soundboard.notFound": "That sound is no longer in the pack.",
     "soundboard.noSounds": "No sounds in this pack",
     "soundboard.deletePack": "Delete pack",
     "soundboard.confirmDeletePack":
@@ -3197,6 +3201,7 @@ export const en = {
     "userProfileCard.powerLevelCreator": "Power level: Creator",
     "userProfileCard.mutualRooms": "Mutual rooms: {total}",
     "userProfileCard.more": "+{moreCount} more",
+    "userProfileCard.mentionGroups": "Mention groups",
     "userProfileCard.sessions": "Sessions",
     "userProfileCard.sessionsCount": "Sessions: {total}",
     "userProfileCard.refreshSessions":

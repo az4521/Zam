@@ -15,11 +15,15 @@
         importSoundsToUserPack,
         removeRoomSound,
         removeUserSound,
+        renameRoomSound,
+        renameUserSound,
         setSoundPackGlobal,
         uploadSoundFile,
     } from "$lib/matrix/soundboard";
     import { fetchMediaBytes, mxcToHttp } from "$lib/matrix/media";
     import { roomsState } from "$lib/stores/rooms.svelte";
+    import { showErrorToast } from "$lib/stores/toasts.svelte";
+    import RenameInline from "$lib/components/ui/RenameInline.svelte";
     import {
         MAX_SOUND_BYTES,
         MAX_SOUND_SECONDS,
@@ -56,6 +60,8 @@
 
     // The sound whose emoji picker is open, as `soundKey(pack, sound)`.
     let emojiEditKey = $state<string | null>(null);
+    // The sound whose name is being edited, as `soundKey(pack, sound)`.
+    let renamingKey = $state<string | null>(null);
 
     const canCreate = $derived(room ? canEditRoomSounds(room) : true);
     const editablePacks = $derived(packs.filter((pack) => pack.editable));
@@ -229,6 +235,56 @@
             load();
         } catch (err) {
             error = (err as Error)?.message ?? t("soundboard.emojiFailed");
+        } finally {
+            pending = null;
+        }
+    }
+
+    /** Rename a sound. The new name shows at once; a failure puts the old one
+     *  back and says why. The room's copy is re-read after the event syncs
+     *  back, so the optimistic name is not reverted in between. */
+    async function saveRename(pack: SoundPack, sound: Sound, typed: string) {
+        const next = normalizeSoundName(typed);
+        if (pending !== null) return;
+        if (next === sound.name) {
+            renamingKey = null;
+            return;
+        }
+        if (!isValidSoundName(next)) {
+            showErrorToast(t("soundboard.badName"));
+            return;
+        }
+        if (pack.sounds.some((other) => other.name === next)) {
+            showErrorToast(t("common.nameTaken"));
+            return;
+        }
+        const before = packs;
+        const key = soundKey(pack, sound);
+        pending = `${key}:rename`;
+        error = "";
+        packs = packs.map((p) =>
+            p.id === pack.id
+                ? {
+                      ...p,
+                      sounds: p.sounds
+                          .map((s) =>
+                              s.name === sound.name ? { ...s, name: next } : s,
+                          )
+                          .sort((a, b) => a.name.localeCompare(b.name)),
+                  }
+                : p,
+        );
+        renamingKey = null;
+        try {
+            if (room && pack.stateKey !== undefined)
+                await renameRoomSound(room, pack.stateKey, sound.name, next);
+            else await renameUserSound(sound.name, next);
+            setTimeout(() => {
+                roomsState.roomsTick++;
+            }, 600);
+        } catch (err) {
+            packs = before;
+            showErrorToast((err as Error)?.message ?? t("common.renameFailed"));
         } finally {
             pending = null;
         }
@@ -544,23 +600,36 @@
                             >
                                 <Play size={14} aria-hidden="true" />
                             </button>
-                            <div class="flex-1 min-w-0">
-                                <p
-                                    class="text-sm font-medium text-zam-textPrimary truncate"
-                                    title={sound.body}
-                                >
-                                    {#if sound.emoji}<span
-                                            class="me-1"
-                                            aria-hidden="true"
-                                            >{sound.emoji}</span
-                                        >{/if}{sound.name}
-                                </p>
-                                {#if sound.info?.duration !== undefined}
-                                    <p class="text-xs text-zam-textMuted">
-                                        {formatDuration(sound.info.duration)}
+                            {#if pack.editable && renamingKey === soundKey(pack, sound)}
+                                <RenameInline
+                                    value={sound.name}
+                                    label={t("common.rename")}
+                                    busy={pending !== null}
+                                    onSave={(name) =>
+                                        saveRename(pack, sound, name)}
+                                    onCancel={() => (renamingKey = null)}
+                                />
+                            {:else}
+                                <div class="flex-1 min-w-0">
+                                    <p
+                                        class="text-sm font-medium text-zam-textPrimary truncate"
+                                        title={sound.body}
+                                    >
+                                        {#if sound.emoji}<span
+                                                class="me-1"
+                                                aria-hidden="true"
+                                                >{sound.emoji}</span
+                                            >{/if}{sound.name}
                                     </p>
-                                {/if}
-                            </div>
+                                    {#if sound.info?.duration !== undefined}
+                                        <p class="text-xs text-zam-textMuted">
+                                            {formatDuration(
+                                                sound.info.duration,
+                                            )}
+                                        </p>
+                                    {/if}
+                                </div>
+                            {/if}
                             {#if room}
                                 <button
                                     onclick={() => addToMine([sound])}
@@ -570,6 +639,14 @@
                                 </button>
                             {/if}
                             {#if pack.editable}
+                                <button
+                                    onclick={() =>
+                                        (renamingKey = soundKey(pack, sound))}
+                                    disabled={pending !== null}
+                                    class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50"
+                                >
+                                    {t("common.rename")}
+                                </button>
                                 <button
                                     onclick={() => toggleEmojiEdit(pack, sound)}
                                     disabled={pending === soundKey(pack, sound)}

@@ -36,6 +36,7 @@ import {
     type SoundPack,
     type SoundPackContent,
 } from "$lib/utils/soundboard";
+import { renameSoundEntry } from "$lib/utils/packRename";
 import {
     chosenJoinSound,
     copiedSoundName,
@@ -102,6 +103,25 @@ export async function removeUserSound(name: string): Promise<void> {
         USER_SOUNDBOARD_TYPE,
         withoutSound(userContent(), name),
     );
+}
+
+function renameProblemMessage(problem: "missing" | "clash"): string {
+    return problem === "clash"
+        ? t("common.nameTaken")
+        : t("soundboard.notFound");
+}
+
+/** Rename a sound in the user's own pack. Returns the new name. */
+export async function renameUserSound(
+    oldName: string,
+    newName: string,
+): Promise<string> {
+    const client = requireClient();
+    const normalized = validatedName(newName);
+    const result = renameSoundEntry(userContent(), oldName, normalized);
+    if (!result.ok) throw new Error(renameProblemMessage(result.problem));
+    await client.setAccountData(USER_SOUNDBOARD_TYPE, result.content);
+    return normalized;
 }
 
 function roomPackFrom(
@@ -290,6 +310,22 @@ export async function removeRoomSound(
     await updateRoomSoundPack(room, stateKey, (current) =>
         withoutSound(current, name),
     );
+}
+
+/** Rename a sound in a room pack. Returns the new name. */
+export async function renameRoomSound(
+    room: Room,
+    stateKey: string,
+    oldName: string,
+    newName: string,
+): Promise<string> {
+    const normalized = validatedName(newName);
+    await updateRoomSoundPack(room, stateKey, (current) => {
+        const result = renameSoundEntry(current, oldName, normalized);
+        if (!result.ok) throw new Error(renameProblemMessage(result.problem));
+        return result.content;
+    });
+    return normalized;
 }
 
 /** Delete a whole room pack (an empty event removes it). */

@@ -1,0 +1,257 @@
+<script lang="ts">
+    import { untrack } from "svelte";
+    import type { MatrixEvent } from "matrix-js-sdk";
+    import { mxcToHttp, fetchDecryptedAttachment } from "$lib/matrix/media";
+    import { createMediaRetry } from "$lib/stores/mediaAuth.svelte";
+    import { messagesState } from "$lib/stores/messages.svelte";
+    import LazyLightbox from "$lib/components/ui/LazyLightbox.svelte";
+    import { cancelOffscreenImage } from "$lib/actions/cancelOffscreenImage";
+    import {
+        encryptedFileRef,
+        videoPoster,
+        type EncryptedFileRef,
+        type MediaSource as MediaRef,
+    } from "$lib/utils/roomMedia";
+
+    interface Props {
+        event: MatrixEvent;
+    }
+
+    let { event }: Props = $props();
+
+    // Reads timelineTick: an encrypted image decrypts in place on the same
+    // MatrixEvent, and the decryption bumps the tick.
+    const content = $derived.by((): Record<string, unknown> => {
+        void messagesState.timelineTick;
+        return (event.getContent() ?? {}) as Record<string, unknown>;
+    });
+
+    type Kind = "image" | "sticker" | "video" | null;
+    const kind = $derived.by((): Kind => {
+        void messagesState.timelineTick;
+        if (event.getType() === "m.sticker") return "sticker";
+        const msgtype = content.msgtype;
+        if (msgtype === "m.image") return "image";
+        if (msgtype === "m.video") return "video";
+        return null;
+    });
+
+    function objectOf(v: unknown): Record<string, unknown> {
+        return v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+    }
+
+    /** The image to show in the chat row: the sender's thumbnail when there is
+     *  one, else the picture itself; a video shows its poster, never the file. */
+    function previewSource(
+        c: Record<string, unknown>,
+        k: Kind,
+    ): MediaRef | null {
+        if (k === "video") return videoPoster(c);
+        const info = objectOf(c.info);
+        if (k === "image") {
+            const thumb = encryptedFileRef(info.thumbnail_file);
+            if (thumb) {
+                return {
+                    kind: "encrypted",
+                    file: thumb,
+                    mimetype:
+                        typeof objectOf(info.thumbnail_info).mimetype ===
+                        "string"
+                            ? (objectOf(info.thumbnail_info).mimetype as string)
+                            : null,
+                };
+            }
+        }
+        const file = encryptedFileRef(c.file);
+        if (file) {
+            return {
+                kind: "encrypted",
+                file,
+                mimetype:
+                    typeof info.mimetype === "string" ? info.mimetype : null,
+            };
+        }
+        if (typeof c.url === "string") return { kind: "plain", mxc: c.url };
+        return null;
+    }
+
+    const source = $derived(kind ? previewSource(content, kind) : null);
+
+    // An encrypted source is decrypted once per file, not once per tick: the
+    // effect keys on the file's identity and reads the source untracked.
+    const encryptedKey = $derived(
+        source?.kind === "encrypted"
+            ? `${source.file.url}\0${source.file.iv ?? ""}`
+            : null,
+    );
+    let decryptedThumb = $state<string | null>(null);
+    let decryptFailed = $state(false);
+    $effect(() => {
+        if (encryptedKey === null) return;
+        const s = untrack(() => source);
+        if (s?.kind !== "encrypted") return;
+        const file = s.file;
+        const mimetype = s.mimetype ?? undefined;
+        decryptFailed = false;
+        const ac = new AbortController();
+        let url: string | null = null;
+        fetchDecryptedAttachment(file, mimetype, { signal: ac.signal })
+            .then((blob) => {
+                if (ac.signal.aborted) return;
+                url = URL.createObjectURL(blob);
+                decryptedThumb = url;
+            })
+            .catch(() => {
+                if (!ac.signal.aborted) decryptFailed = true;
+            });
+        return () => {
+            ac.abort();
+            if (url) URL.revokeObjectURL(url);
+            url = null;
+            decryptedThumb = null;
+        };
+    });
+
+    const plainSrc = $derived.by((): string | null => {
+        const s = source;
+        if (s?.kind !== "plain") return null;
+        // A GIF is shown at full size so it keeps animating; a server thumbnail
+        // would drop the animation. Stickers are small, so they are never scaled.
+        const isGif = objectOf(content.info).mimetype === "image/gif";
+        if (kind === "image" && !isGif) {
+            return (
+                mxcToHttp(s.mxc, 800, 600, "scale") ?? mxcToHttp(s.mxc) ?? null
+            );
+        }
+        return mxcToHttp(s.mxc);
+    });
+
+    const mediaSrc = $derived(decryptedThumb ?? plainSrc);
+    // Authed media that 401s (the media service worker not yet controlling the
+    // page) heals through the same retry the timeline uses.
+    const retry = createMediaRetry(
+        () => mediaSrc,
+        () => undefined,
+    );
+
+    // Full-size viewer. Images only: a sticker or video poster is not opened.
+    let viewerSrc = $state<string | null>(null);
+    let fullBlobUrl: string | null = null;
+    let openingFull = $state(false);
+    $effect(() => () => {
+        if (fullBlobUrl) URL.revokeObjectURL(fullBlobUrl);
+        fullBlobUrl = null;
+    });
+
+    async function openViewer(): Promise<void> {
+        if (kind !== "image" || openingFull) return;
+        const c = content;
+        const file = encryptedFileRef(c.file);
+        if (!file) {
+            const full = typeof c.url === "string" ? mxcToHttp(c.url) : null;
+            if (full) viewerSrc = full;
+            return;
+        }
+        if (!fullBlobUrl) {
+            openingFull = true;
+            try {
+                const blob = await fetchDecryptedAttachment(
+                    file,
+                    typeof objectOf(c.info).mimetype === "string"
+                        ? (objectOf(c.info).mimetype as string)
+                        : undefined,
+                );
+                fullBlobUrl = URL.createObjectURL(blob);
+            } catch (err) {
+                console.warn("Pinned image failed to decrypt:", err);
+                return;
+            } finally {
+                openingFull = false;
+            }
+        }
+        viewerSrc = fullBlobUrl;
+    }
+
+    const body = $derived(
+        typeof content.body === "string" ? content.body : null,
+    );
+    // For media the body is the file name unless the sender wrote a caption
+    // (MSC2530: `filename` is then the name and `body` the caption).
+    const caption = $derived(
+        kind &&
+            typeof content.filename === "string" &&
+            content.filename !== body
+            ? body
+            : null,
+    );
+    const fallbackText = $derived(
+        body ??
+            (typeof content.msgtype === "string"
+                ? content.msgtype
+                : "(message)"),
+    );
+    const showVisual = $derived(
+        !!kind && !!source && !decryptFailed && !retry.failed,
+    );
+    const alt = $derived(body ?? "");
+    const visualClass =
+        "block max-w-full max-h-[200px] w-auto h-auto object-contain rounded-lg";
+</script>
+
+{#if showVisual}
+    {#if retry.src}
+        {#if kind === "image"}
+            <button
+                type="button"
+                class="block max-w-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zam-accent cursor-zoom-in"
+                onclick={openViewer}
+                disabled={openingFull}
+            >
+                <img
+                    src={retry.src}
+                    {alt}
+                    loading="lazy"
+                    class={visualClass}
+                    use:cancelOffscreenImage={retry.src}
+                    data-own-retry
+                    onerror={retry.onError}
+                />
+            </button>
+        {:else}
+            <img
+                src={retry.src}
+                alt={kind === "sticker" ? (body ?? "sticker") : alt}
+                loading="lazy"
+                class={visualClass}
+                use:cancelOffscreenImage={retry.src}
+                data-own-retry
+                onerror={retry.onError}
+            />
+        {/if}
+    {:else}
+        <div
+            class="w-40 h-24 max-w-full rounded-lg bg-zam-backgroundTertiary animate-pulse"
+            aria-hidden="true"
+        ></div>
+    {/if}
+    {#if caption}
+        <p class="text-xs text-zam-textMuted line-clamp-3 break-words mt-1">
+            {caption}
+        </p>
+    {/if}
+{:else}
+    <p class="text-xs text-zam-textMuted line-clamp-3 break-words">
+        {fallbackText}
+    </p>
+{/if}
+
+{#if viewerSrc}
+    <LazyLightbox
+        src={viewerSrc}
+        alt={body ?? ""}
+        filename={typeof content.filename === "string"
+            ? content.filename
+            : (body ?? undefined)}
+        onClose={() => (viewerSrc = null)}
+    />
+{/if}

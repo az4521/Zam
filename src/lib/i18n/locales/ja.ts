@@ -43,6 +43,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "common.loadMore": "さらに読み込む",
     "common.notifications": "通知",
     "common.save": "保存",
+    "common.rename": "名前を変更",
+    "common.nameTaken": "この名前はこのパックで既に使われています。",
+    "common.renameFailed": "名前を変更できませんでした。",
     "common.topic": "トピック",
     "common.videoRoom": "ビデオルーム",
     "common.reasonOptional": "理由（任意）",
@@ -380,6 +383,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.previewFailed": "サウンドを再生できませんでした。",
     "soundboard.preview": "試聴",
     "soundboard.remove": "サウンドを削除",
+    "soundboard.notFound": "このサウンドはパックにもうありません。",
     "soundboard.noSounds": "このパックにサウンドはありません",
     "soundboard.deletePack": "パックを削除",
     "soundboard.confirmDeletePack":
@@ -2873,6 +2877,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "userProfileCard.powerLevelCreator": "権限レベル: 作成者",
     "userProfileCard.mutualRooms": "共通のルーム: {total}",
     "userProfileCard.more": "他 {moreCount} 件",
+    "userProfileCard.mentionGroups": "メンショングループ",
     "userProfileCard.sessions": "セッション",
     "userProfileCard.sessionsCount": "セッション: {total}",
     "userProfileCard.refreshSessions":

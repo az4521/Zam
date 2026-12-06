@@ -8,10 +8,11 @@ import {
 } from "./sheetDrag";
 
 describe("sheetDrag", () => {
-    it("tracks downward 1:1 and damps upward", () => {
+    it("tracks downward 1:1 and never lifts the sheet above rest", () => {
         expect(dragOffset(100)).toBe(100);
-        expect(dragOffset(-100)).toBeGreaterThan(-100);
-        expect(dragOffset(-100)).toBeLessThan(0);
+        expect(dragOffset(-100)).toBe(0);
+        // Down then back up past the start in one gesture: still at rest.
+        expect(dragOffset(200 - 500)).toBe(0);
     });
 
     it("engages only on a mostly-vertical downward move past the threshold", () => {

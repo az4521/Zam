@@ -1581,7 +1581,7 @@
             : event.getContent();
         const body = content?.body;
         if (typeof body !== "string") return false;
-        return isGroupPingOfUser(body, groups, userId, event.getSender());
+        return isGroupPingOfUser(body, groups, userId);
     }
 
     // A message also highlights when its body pings a group the user is in

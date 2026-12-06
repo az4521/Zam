@@ -2,6 +2,7 @@
     import { t } from "$lib/i18n";
     import type { MatrixEvent, Room } from "matrix-js-sdk";
     import Avatar from "$lib/components/ui/Avatar.svelte";
+    import LinkPreview from "$lib/components/messages/LinkPreview.svelte";
     import {
         fetchSingleEvent,
         findEventById,
@@ -13,8 +14,14 @@
     } from "$lib/matrix/client";
     import { messagesState } from "$lib/stores/messages.svelte";
     import { roomsState } from "$lib/stores/rooms.svelte";
+    import { settingsState } from "$lib/stores/settings.svelte";
     import { eventPreviewText } from "$lib/utils/eventPreviewText";
-    import type { EventPermalink } from "$lib/utils/matrixLinks";
+    import { readBundledPreview } from "$lib/utils/bundledPreview";
+    import {
+        parseMatrixLink,
+        type EventPermalink,
+    } from "$lib/utils/matrixLinks";
+    import { urlsToPreview } from "$lib/utils/urlPreviews";
     import { fullTimestamp, messageTimestamp } from "$lib/utils/timeFormat";
 
     interface Props {
@@ -82,49 +89,88 @@
         if (target.isRedacted()) return t("messageEmbed.deleted");
         return eventPreviewText(target);
     });
+
+    // The linked message's clear content, read on the same tick as `text`.
+    const targetContent = $derived.by((): Record<string, unknown> => {
+        void messagesState.timelineTick;
+        if (!target || target.isRedacted()) return {};
+        return (target.getContent() ?? {}) as Record<string, unknown>;
+    });
+
+    // At most one URL preview, for a plain text message's first http(s) link,
+    // the same rule the timeline applies to text messages. Message permalinks
+    // are left out, and no embed is nested inside this one: the preview card
+    // is a LinkPreview, which never renders a MessageEmbed.
+    const previewUrl = $derived.by((): string | null => {
+        if (!settingsState.linkPreviewsEnabled) return null;
+        const c = targetContent;
+        if (c.msgtype !== "m.text") return null;
+        const body = typeof c.body === "string" ? c.body : "";
+        const formatted =
+            typeof c.formatted_body === "string" ? c.formatted_body : null;
+        const urls = urlsToPreview(c, body, formatted).filter((url) => {
+            const found = parseMatrixLink(url);
+            return !(found && found.kind !== "user" && found.eventId);
+        });
+        return urls[0] ?? null;
+    });
 </script>
 
 {#if target && text}
-    <button
-        type="button"
-        class="mt-2 flex w-full max-w-lg text-start rounded overflow-hidden border border-zam-divider bg-zam-backgroundSecondary hover:bg-zam-messageHover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zam-accent"
-        onclick={(e) => {
-            e.preventDefault();
-            onOpen();
-        }}
+    <div
+        class="mt-2 flex w-full max-w-lg rounded overflow-hidden border border-zam-divider bg-zam-backgroundSecondary"
     >
-        <span class="sr-only">{t("messageEmbed.jumpToMessage")}</span>
         <div class="w-1 flex-shrink-0 bg-zam-accent"></div>
-        <div class="flex flex-1 min-w-0 flex-col p-2.5 gap-1">
-            <div class="flex items-center gap-1.5 min-w-0">
-                <Avatar
-                    src={senderAvatar}
-                    name={senderName}
-                    id={sender}
-                    size={18}
-                />
-                <span
-                    class="text-xs font-semibold text-zam-textPrimary truncate"
-                    >{senderName}</span
-                >
-                {#if roomLabel}
-                    <span class="text-xs text-zam-textMuted truncate"
-                        >{t("messageEmbed.inRoom", { room: roomLabel })}</span
-                    >
-                {/if}
-                <span
-                    class="text-xs text-zam-textMuted flex-shrink-0 ms-auto"
-                    title={fullTimestamp(target.getTs())}
-                    >{messageTimestamp(target.getTs())}</span
-                >
-            </div>
-            <p
-                dir="auto"
-                class="text-sm text-zam-textSecondary leading-snug line-clamp-4 whitespace-pre-wrap break-words"
-                class:italic={target.isRedacted()}
+        <div class="flex flex-1 min-w-0 flex-col">
+            <button
+                type="button"
+                class="flex w-full min-w-0 flex-col p-2.5 gap-1 text-start hover:bg-zam-messageHover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zam-accent"
+                onclick={(e) => {
+                    e.preventDefault();
+                    onOpen();
+                }}
             >
-                {text}
-            </p>
+                <span class="sr-only">{t("messageEmbed.jumpToMessage")}</span>
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <Avatar
+                        src={senderAvatar}
+                        name={senderName}
+                        id={sender}
+                        size={18}
+                    />
+                    <span
+                        class="text-xs font-semibold text-zam-textPrimary truncate"
+                        >{senderName}</span
+                    >
+                    {#if roomLabel}
+                        <span class="text-xs text-zam-textMuted truncate"
+                            >{t("messageEmbed.inRoom", {
+                                room: roomLabel,
+                            })}</span
+                        >
+                    {/if}
+                    <span
+                        class="text-xs text-zam-textMuted flex-shrink-0 ms-auto"
+                        title={fullTimestamp(target.getTs())}
+                        >{messageTimestamp(target.getTs())}</span
+                    >
+                </div>
+                <p
+                    dir="auto"
+                    class="text-sm text-zam-textSecondary leading-snug line-clamp-4 whitespace-pre-wrap break-words"
+                    class:italic={target.isRedacted()}
+                >
+                    {text}
+                </p>
+            </button>
+            {#if previewUrl}
+                <div class="px-2.5 pb-2.5 min-w-0">
+                    <LinkPreview
+                        url={previewUrl}
+                        bundled={readBundledPreview(targetContent, previewUrl)}
+                    />
+                </div>
+            {/if}
         </div>
-    </button>
+    </div>
 {/if}

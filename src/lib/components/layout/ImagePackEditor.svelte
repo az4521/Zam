@@ -5,6 +5,7 @@
     import {
         getAvailableRoomEmotePacks,
         addRoomEmote,
+        renameRoomEmote,
         setRoomEmoteUsage,
         removeRoomEmoteImage,
         setPackGlobal,
@@ -26,6 +27,9 @@
         usageFromFlags,
         sortEmotePacks,
     } from "$lib/utils/imagePacks";
+    import { normalizeImageShortcodeName } from "$lib/utils/packRename";
+    import { showErrorToast } from "$lib/stores/toasts.svelte";
+    import RenameInline from "$lib/components/ui/RenameInline.svelte";
 
     interface Props {
         room: Room;
@@ -47,6 +51,8 @@
     let newEmoteAsEmoji = $state(true);
     let newEmoteAsSticker = $state(false);
     let editingKey = $state<string | null>(null);
+    // The image whose shortcode is being renamed, as `renameKey(pack, item)`.
+    let renamingKey = $state<string | null>(null);
     let editName = $state("");
     let editAttribution = $state("");
     let editAvatarMxc = $state<string | null | undefined>(undefined);
@@ -410,6 +416,64 @@
         }
     }
 
+    function renameKey(pack: CustomImagePack, item: CustomPackImage): string {
+        return `${pack.id}:${item.shortcode}`;
+    }
+
+    /** Rename an emoji or sticker. The new name shows at once; a failure puts
+     *  the old one back and says why. */
+    async function saveRename(
+        pack: CustomImagePack,
+        item: CustomPackImage,
+        typed: string,
+    ) {
+        const next = normalizeImageShortcodeName(typed);
+        if (emoteActionPending !== null) return;
+        if (next === item.shortcode) {
+            renamingKey = null;
+            return;
+        }
+        const problem = validateEmojiShortcode(next);
+        if (problem) {
+            showErrorToast(problem);
+            return;
+        }
+        if (pack.images.some((other) => other.shortcode === next)) {
+            showErrorToast(t("common.nameTaken"));
+            return;
+        }
+        const stateKey = packKey(pack);
+        const before = emotePacks;
+        emoteActionPending = `${stateKey}:${item.shortcode}:rename`;
+        emotePacks = sortEmotePacks(
+            emotePacks.map((p) =>
+                !p.inherited &&
+                p.roomId === room.roomId &&
+                packKey(p) === stateKey
+                    ? {
+                          ...p,
+                          images: p.images.map((image) =>
+                              image.shortcode === item.shortcode
+                                  ? { ...image, shortcode: next }
+                                  : image,
+                          ),
+                      }
+                    : p,
+            ),
+        );
+        renamingKey = null;
+        try {
+            await renameRoomEmote(room.roomId, stateKey, item.shortcode, next);
+            roomsState.roomsTick++;
+            onUpdate?.();
+        } catch (err: any) {
+            emotePacks = before;
+            showErrorToast(err?.message ?? t("common.renameFailed"));
+        } finally {
+            emoteActionPending = null;
+        }
+    }
+
     async function doDeletePack(pack: CustomImagePack) {
         if (!pack.roomId) return;
         if (
@@ -692,16 +756,29 @@
                                     class="max-w-full max-h-full object-contain"
                                 />
                             </div>
-                            <div class="flex-1 min-w-0">
-                                <p
-                                    class="text-sm font-medium text-zam-textPrimary truncate"
-                                >
-                                    :{item.shortcode}:
-                                </p>
-                                <p class="text-xs text-zam-textMuted truncate">
-                                    {item.mxcUrl}
-                                </p>
-                            </div>
+                            {#if canEditPack(pack) && renamingKey === renameKey(pack, item)}
+                                <RenameInline
+                                    value={item.shortcode}
+                                    label={t("common.rename")}
+                                    busy={emoteActionPending !== null}
+                                    onSave={(name) =>
+                                        saveRename(pack, item, name)}
+                                    onCancel={() => (renamingKey = null)}
+                                />
+                            {:else}
+                                <div class="flex-1 min-w-0">
+                                    <p
+                                        class="text-sm font-medium text-zam-textPrimary truncate"
+                                    >
+                                        :{item.shortcode}:
+                                    </p>
+                                    <p
+                                        class="text-xs text-zam-textMuted truncate"
+                                    >
+                                        {item.mxcUrl}
+                                    </p>
+                                </div>
+                            {/if}
                             <div class="flex items-center gap-3">
                                 {#if canEditPack(pack)}
                                     <label
@@ -772,6 +849,15 @@
                                 {t("imagePackEditor.addToMine")}
                             </button>
                             {#if canEditPack(pack)}
+                                <button
+                                    onclick={() => {
+                                        renamingKey = renameKey(pack, item);
+                                    }}
+                                    disabled={emoteActionPending !== null}
+                                    class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50"
+                                >
+                                    {t("common.rename")}
+                                </button>
                                 <button
                                     onclick={() =>
                                         doRemoveEmote(pack, item.shortcode)}

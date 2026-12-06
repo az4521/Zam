@@ -6,7 +6,6 @@ import type { MatrixEvent, Room } from "matrix-js-sdk";
 import {
     getCustomEmojis,
     getMentionGroups,
-    getOwnUserId,
     getRoomMembers,
     sendEdit,
 } from "$lib/matrix/client";
@@ -106,11 +105,7 @@ export async function sendMessageEdit(
     // Members of any "@handle" group in the new text (role pings), so the
     // edit notifies them as a fresh send would.
     const groupIds = trimmed
-        ? expandGroupMentions(
-              trimmed,
-              getMentionGroups(room.roomId),
-              getOwnUserId() ?? undefined,
-          )
+        ? expandGroupMentions(trimmed, getMentionGroups(room.roomId))
         : [];
     // Latest resolved mentions live on the post-replacement content (the SDK
     // folds m.new_content in), so this carries them forward through the edit

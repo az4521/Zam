@@ -44,6 +44,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "common.loadMore": "Charger plus",
     "common.notifications": "Notifications",
     "common.save": "Enregistrer",
+    "common.rename": "Renommer",
+    "common.nameTaken": "Ce nom est déjà utilisé dans ce pack.",
+    "common.renameFailed": "Impossible de renommer.",
     "common.topic": "Sujet",
     "common.videoRoom": "Salon vidéo",
     "common.reasonOptional": "Motif (facultatif)",
@@ -406,6 +409,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.previewFailed": "Impossible de lire ce son.",
     "soundboard.preview": "Écouter",
     "soundboard.remove": "Retirer le son",
+    "soundboard.notFound": "Ce son n'est plus dans le pack.",
     "soundboard.noSounds": "Aucun son dans ce pack",
     "soundboard.deletePack": "Supprimer le pack",
     "soundboard.confirmDeletePack":
@@ -3180,6 +3184,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "userProfileCard.powerLevelCreator": "Niveau de pouvoir : Créateur",
     "userProfileCard.mutualRooms": "Salons en commun : {total}",
     "userProfileCard.more": "+{moreCount} autres",
+    "userProfileCard.mentionGroups": "Groupes de mentions",
     "userProfileCard.sessions": "Sessions",
     "userProfileCard.sessionsCount": "Sessions : {total}",
     "userProfileCard.refreshSessions":
