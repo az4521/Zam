@@ -4,6 +4,28 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.50
+
+✨ **New**
+
+- **Themes can have their own font.** Pick a font file in the theme editor and it applies whenever that theme is active. Shared theme codes carry the font too, and importing one copies the font to your own server.
+- **Theme codes in chat are clickable.** Click a `zam-theme:` code to apply that theme, with Undo in case you don't like it.
+- **Joins show in the timeline.** Leave, kick and ban lines can be turned on too; both are separate settings in Messages & Media.
+- **Mention groups show on profile cards**, like roles.
+- **Rename soundboard sounds, emoji and stickers.**
+- **Pinned messages show their images**, and linked-message previews show the link preview of the message they point to.
+
+🐛 **Fixed**
+
+- **Saved themes no longer disappear.** Themes from different devices are now merged instead of one device's list replacing the other's, deleted themes stay deleted, and each account keeps its own.
+- **Importing a theme never overwrites one you already have.** It is saved as "Name 2", "Name 3" and so on, or reuses an identical copy.
+- **Uploading emoji, stickers and sounds works in any order.** Choosing a file fills in the name, and nothing uploads until you press Add.
+- **Pinging a mention group you're in highlights your own message.**
+- **Initials in placeholder icons are centred with custom fonts.**
+- **The edit history setting is easier to read.**
+- **Profile sheets on mobile can't be dragged above their full height.**
+- **The push gateway health check no longer reports the gateway as unreachable** when it is fine.
+
 ## v1.67.49
 
 ✨ **New**
