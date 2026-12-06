@@ -3727,6 +3727,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "encryptionState.historicalNotJoined":
         "このメッセージはあなたがルームにいない間に送信されました。",
     "encryptionState.encryptedMessage": "🔒 暗号化されたメッセージ",
+    "encryptionState.decryptingMessage": "メッセージを復号しています...",
     "eventShield.thisMessageSEncryptionCouldNot":
         "このメッセージの暗号化は完全には検証できませんでした。",
     "eventShield.encryptedByAnUnverifiedUser":

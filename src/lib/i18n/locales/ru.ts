@@ -4210,6 +4210,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "encryptionState.historicalNotJoined":
         "Это сообщение было отправлено, когда вас не было в комнате.",
     "encryptionState.encryptedMessage": "🔒 Зашифрованное сообщение",
+    "encryptionState.decryptingMessage": "Расшифровка сообщения...",
 
     // src/lib/utils/eventShield.ts
     "eventShield.thisMessageSEncryptionCouldNot":

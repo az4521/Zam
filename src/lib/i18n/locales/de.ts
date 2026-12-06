@@ -4225,6 +4225,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "encryptionState.historicalNotJoined":
         "Diese Nachricht wurde gesendet, als du nicht im Raum warst.",
     "encryptionState.encryptedMessage": "🔒 Verschlüsselte Nachricht",
+    "encryptionState.decryptingMessage": "Nachricht wird entschlüsselt...",
 
     // src/lib/utils/eventShield.ts
     "eventShield.thisMessageSEncryptionCouldNot":

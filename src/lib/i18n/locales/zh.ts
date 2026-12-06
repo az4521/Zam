@@ -3852,6 +3852,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "这条消息发送于这台设备登录之前，并且在你的密钥备份中没有找到。",
     "encryptionState.historicalNotJoined": "这条消息发送时你不在房间中。",
     "encryptionState.encryptedMessage": "🔒 加密消息",
+    "encryptionState.decryptingMessage": "正在解密消息...",
 
     // src/lib/utils/eventShield.ts
     "eventShield.thisMessageSEncryptionCouldNot":
