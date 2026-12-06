@@ -162,27 +162,10 @@
         />
     {:else if !tiny}
         <span
-            class="avatar-initials text-white font-semibold select-none"
+            class="initials-glyph text-white font-semibold select-none"
             style="font-size: {size * 0.4}px;{blurStyle}"
         >
             {initials}
         </span>
     {/if}
 </div>
-
-<style>
-    /* Placeholder initials (issue #74). A normal line box puts the capitals above
-       the box centre (ascent is larger than descent), so the flex centring above
-       leaves them high. Browsers with text-box-trim (Chromium 133+, Safari 18.2+)
-       trim the box to the cap height and baseline, so the flex centring centres the
-       letters themselves. Older engines keep line-height 1, which is the next best. */
-    .avatar-initials {
-        line-height: 1;
-    }
-    @supports (text-box: trim-both cap alphabetic) {
-        .avatar-initials {
-            line-height: normal;
-            text-box: trim-both cap alphabetic;
-        }
-    }
-</style>

@@ -622,6 +622,21 @@ body {
     }
 }
 
+@layer components {
+    /* Centred single-glyph text in an icon or avatar box (placeholder initials,
+       letter icons). Put it on the glyph inside a flex or grid box that centres
+       it. The line box centres font metrics, which are wrong for many custom
+       fonts, so the vertical offset is measured from the ink of the UI font
+       (utils/initialsShift.ts) and applied here as --zam-initials-shift (em).
+       Unset, the shift is 0. */
+    .initials-glyph {
+        display: inline-block;
+        line-height: 1;
+        white-space: nowrap;
+        transform: translateY(var(--zam-initials-shift, 0));
+    }
+}
+
 @layer utilities {
     /* `pb-safe` was in use by two bottom sheets (CallParticipantMenu,
        RoomList) but was never defined — tailwind.config.js has no plugins

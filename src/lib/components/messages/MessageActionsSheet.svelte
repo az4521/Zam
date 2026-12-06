@@ -265,7 +265,7 @@
                             >
                         {:else}
                             <span
-                                class="w-5 h-5 flex-shrink-0 grid place-items-center text-xs font-semibold text-zam-textMuted"
+                                class="initials-glyph w-5 h-5 flex-shrink-0 grid place-items-center text-xs font-semibold text-zam-textMuted"
                                 >{row.label.slice(0, 1)}</span
                             >
                         {/if}

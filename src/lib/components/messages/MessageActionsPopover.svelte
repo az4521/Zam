@@ -120,7 +120,7 @@
             >
         {:else}
             <span
-                class="w-4 h-4 flex-shrink-0 grid place-items-center text-xs font-semibold text-zam-textMuted"
+                class="initials-glyph w-4 h-4 flex-shrink-0 grid place-items-center text-xs font-semibold text-zam-textMuted"
                 >{label.slice(0, 1)}</span
             >
         {/if}

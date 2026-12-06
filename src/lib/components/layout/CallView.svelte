@@ -1316,7 +1316,7 @@
                             </svg>
                         {:else}
                             <span
-                                class="w-5 h-5 flex items-center justify-center text-sm font-semibold leading-none"
+                                class="initials-glyph w-5 h-5 flex items-center justify-center text-sm font-semibold"
                                 aria-hidden="true">{c.label.slice(0, 1)}</span
                             >
                         {/if}

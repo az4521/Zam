@@ -82,6 +82,7 @@
             wrap.appendChild(img);
         } else {
             const span = document.createElement("span");
+            span.className = "initials-glyph";
             span.textContent = (input.label || "?")
                 .trim()
                 .charAt(0)

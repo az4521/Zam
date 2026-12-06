@@ -377,10 +377,12 @@
                 <div
                     class="w-20 h-20 rounded-full bg-zam-accent/80 text-white flex items-center justify-center text-2xl font-semibold flex-shrink-0"
                 >
-                    {(displayName || auth.userId || "?")
-                        .replace(/^@/, "")
-                        .charAt(0)
-                        .toUpperCase()}
+                    <span class="initials-glyph"
+                        >{(displayName || auth.userId || "?")
+                            .replace(/^@/, "")
+                            .charAt(0)
+                            .toUpperCase()}</span
+                    >
                 </div>
             {/if}
             <div class="flex gap-2">
