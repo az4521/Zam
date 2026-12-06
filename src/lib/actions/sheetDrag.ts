@@ -9,6 +9,7 @@
 
 /** Movement before a drag engages, so taps on menu buttons survive jitter. */
 import { canStartLayoutSwipe } from "$lib/utils/gestureTarget";
+import { SwipeVelocity } from "$lib/utils/swipeVelocity";
 
 export const ENGAGE_PX = 8;
 /** Dismiss when dragged past this fraction of the sheet height. */
@@ -69,9 +70,7 @@ export function sheetDrag(node: HTMLElement, params: SheetDragParams) {
     let p = params;
     let startX = 0;
     let startY = 0;
-    let lastY = 0;
-    let lastT = 0;
-    let velocity = 0;
+    const velocity = new SwipeVelocity();
     let armed = false;
     let engaged = false;
     let suppressClick = false;
@@ -119,9 +118,8 @@ export function sheetDrag(node: HTMLElement, params: SheetDragParams) {
             return;
         const t = e.touches[0];
         startX = t.clientX;
-        startY = lastY = t.clientY;
-        lastT = performance.now();
-        velocity = 0;
+        startY = t.clientY;
+        velocity.reset(e.timeStamp, t.clientY);
         armed = true;
     }
 
@@ -140,10 +138,7 @@ export function sheetDrag(node: HTMLElement, params: SheetDragParams) {
             engaged = true;
         }
         if (e.cancelable) e.preventDefault();
-        const now = performance.now();
-        if (now > lastT) velocity = (t.clientY - lastY) / (now - lastT);
-        lastY = t.clientY;
-        lastT = now;
+        velocity.add(e.timeStamp, t.clientY);
         setOffset(dragOffset(dy));
     }
 
@@ -156,7 +151,11 @@ export function sheetDrag(node: HTMLElement, params: SheetDragParams) {
         const offset = dragOffset(t ? t.clientY - startY : 0);
         const dismiss =
             e.type === "touchend" &&
-            shouldDismissSheet(offset, height(), velocity);
+            shouldDismissSheet(
+                offset,
+                height(),
+                velocity.velocity(e.timeStamp),
+            );
         armed = engaged = false;
         suppressClick = true;
         setTimeout(() => (suppressClick = false), 400);

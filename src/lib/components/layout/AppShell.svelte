@@ -368,6 +368,7 @@
     import { shouldNotifyThreadEvent } from "$lib/utils/threadNotify";
     import { isOffCanvasClosed } from "$lib/utils/drawerInert";
     import { decideDrawerSnap, MAX_SNAP_MS } from "$lib/utils/drawerSnap";
+    import { SwipeVelocity } from "$lib/utils/swipeVelocity";
     import {
         notificationsToClose,
         appendPostedEventId,
@@ -499,9 +500,8 @@
     // clobber the momentum-scaled duration when it re-runs from the same change.
     let keepSnapDuration = false;
     // Velocity sampling for flick detection (px/ms; + = opening).
-    let lastMoveX = 0;
-    let lastMoveT = 0;
-    let dragVelocity = 0;
+    // Windowed, not last-sample: see swipeVelocity.ts.
+    const dragVelocity = new SwipeVelocity();
 
     // Keep translate in sync when state changes programmatically (hamburger, etc.)
     $effect(() => {
@@ -539,6 +539,8 @@
         const rawDx = touch.clientX - dragStartX;
         const dx = rawDx * DIR;
         const dy = touch.clientY - dragStartY;
+        // Sample from touchstart on, so a short swipe's early movement counts.
+        dragVelocity.add(e.timeStamp, touch.clientX);
 
         if (dragPending) {
             if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
@@ -564,9 +566,6 @@
             }
             dragPending = false;
             isDragging = true;
-            lastMoveX = touch.clientX;
-            lastMoveT = e.timeStamp;
-            dragVelocity = 0;
             (document.activeElement as HTMLElement)?.blur();
         }
 
@@ -576,18 +575,10 @@
                 0,
                 Math.max(-drawerWidth, dragBaseTranslate + dx),
             );
-            // Sample release velocity from the latest move; a pause before
-            // release drops it toward zero, which correctly cancels a flick.
-            const dt = e.timeStamp - lastMoveT;
-            if (dt > 0) {
-                dragVelocity = ((touch.clientX - lastMoveX) / dt) * DIR;
-                lastMoveX = touch.clientX;
-                lastMoveT = e.timeStamp;
-            }
         }
     }
 
-    function drawerDragEnd() {
+    function drawerDragEnd(e: TouchEvent) {
         dragPending = false;
         cleanupDocListeners();
         if (!isDragging) return;
@@ -595,7 +586,7 @@
         const { open, durationMs } = decideDrawerSnap(
             drawerTranslate,
             drawerWidth,
-            dragVelocity,
+            dragVelocity.velocity(e.timeStamp) * DIR,
         );
         snapDurationMs = durationMs;
         keepSnapDuration = true; // survive the sync effect's re-run
@@ -623,6 +614,9 @@
         dragStartX = e.touches[0].clientX;
         dragStartY = e.touches[0].clientY;
         dragTarget = e.target instanceof Element ? e.target : null;
+        // A pause before release drops the velocity to zero, which correctly
+        // cancels a flick.
+        dragVelocity.reset(e.timeStamp, dragStartX);
         dragBaseTranslate = interfaceState.leftOpen ? 0 : -drawerWidth;
         dragPending = true;
         document.addEventListener("touchmove", drawerDragMove, {
