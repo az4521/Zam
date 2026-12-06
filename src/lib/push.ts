@@ -743,6 +743,21 @@ export async function checkGatewayHealth(): Promise<GatewayHealth> {
                 : `HTTP ${res.status}${body ? `: ${body}` : ""}`,
         };
     } catch (err) {
+        // Sygnal sends no CORS headers, so from a page origin the readable
+        // fetch above always throws even though the gateway answered 200. An
+        // opaque no-cors request still resolves when the server responded and
+        // rejects only on a real network failure, so it tells the two apart
+        // (the status itself stays hidden).
+        try {
+            await fetch(healthUrl, { method: "GET", mode: "no-cors" });
+            return {
+                reachable: true,
+                status: null,
+                detail: "Reachable (status hidden: the gateway sends no CORS headers)",
+            };
+        } catch {
+            /* fall through: genuinely unreachable */
+        }
         return {
             reachable: false,
             status: null,
