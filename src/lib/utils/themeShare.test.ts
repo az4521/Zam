@@ -105,6 +105,34 @@ describe("theme share round-trip", () => {
             ),
         ).toBeNull();
     });
+    it("decodes a theme that changes no colours", () => {
+        const baseOnly = encodeThemePreset({
+            name: "Plain light",
+            base: "light",
+            colors: {},
+        });
+        expect(decodeThemePreset(baseOnly)).toEqual({
+            name: "Plain light",
+            base: "light",
+            colors: {},
+        });
+        const fontOnly =
+            "zam-theme:" +
+            btoa(
+                JSON.stringify({
+                    v: 1,
+                    colors: {},
+                    font: { mxc: "mxc://example.org/abc", name: "F" },
+                }),
+            );
+        expect(decodeThemePreset(fontOnly)?.font?.mxc).toBe(
+            "mxc://example.org/abc",
+        );
+    });
+    it("returns null for a payload that is not an object", () => {
+        expect(decodeThemePreset("zam-theme:" + btoa("[]"))).toBeNull();
+        expect(decodeThemePreset("zam-theme:" + btoa("1"))).toBeNull();
+    });
     it("trims surrounding whitespace before decoding", () => {
         const code =
             "  " +

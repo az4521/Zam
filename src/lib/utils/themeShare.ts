@@ -53,11 +53,10 @@ export function decodeThemePreset(input: string): SharedPreset | null {
         const json = fromBase64(b64);
         const parsed = JSON.parse(json);
 
-        const colors = sanitizeThemeColors(parsed?.colors);
-
-        if (Object.keys(colors).length === 0) {
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
             return null;
         }
+        const colors = sanitizeThemeColors(parsed.colors);
 
         const name = typeof parsed?.name === "string" ? parsed.name : undefined;
 
@@ -72,6 +71,16 @@ export function decodeThemePreset(input: string): SharedPreset | null {
 
         // A malformed font is dropped; the colours still come through.
         const font = sanitizeThemeFont(parsed?.font);
+
+        // A theme may change no colours (only the base, or only the font): the
+        // encoder always writes `base`, so an explicit valid base or a font is
+        // enough. A payload with none of the three is not a theme.
+        const explicitBase =
+            typeof parsed.base === "string" &&
+            ["dark", "light", "amoled"].includes(parsed.base);
+        if (Object.keys(colors).length === 0 && !font && !explicitBase) {
+            return null;
+        }
 
         const out: SharedPreset = name
             ? { name, base, colors }
