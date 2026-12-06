@@ -4,6 +4,17 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.51
+
+✨ **New**
+
+- **Hover and selected-room colours are part of themes.** The theme editor has Hover background and Selected background. Themes that recolour their backgrounds get matching shades automatically instead of the default greys.
+
+🐛 **Fixed**
+
+- **Theme codes that change no colours work.** A theme with only a base or a font now shows as a clickable code in chat and can be imported.
+- **Deleting a theme frees its cached font** when no other theme uses it.
+
 ## v1.67.50
 
 ✨ **New**
