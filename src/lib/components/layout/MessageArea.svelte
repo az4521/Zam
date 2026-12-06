@@ -5,6 +5,7 @@
     import type { CallSummary } from "$lib/utils/callSummary";
     import { auth } from "$lib/stores/auth.svelte";
     import MessageItem from "$lib/components/messages/MessageItem.svelte";
+    import MembershipLine from "$lib/components/messages/MembershipLine.svelte";
     import MessageInput from "$lib/components/messages/MessageInput.svelte";
     import MemberList from "$lib/components/layout/MemberList.svelte";
     import DebugPanel from "$lib/components/debug/DebugPanel.svelte";
@@ -126,6 +127,7 @@
     } from "$lib/utils/mentionGroups";
     import {
         shouldShowHeader,
+        countMessageRows,
         dateSeparatorLabel,
         unreadDividerIndex,
         isNearBottom,
@@ -1703,7 +1705,7 @@
         void messagesState.timelineTick;
         if (dividerIndex >= 0) {
             const since = messageTimestamp(messages[dividerIndex].getTs());
-            const loaded = messages.length - dividerIndex;
+            const loaded = countMessageRows(messages.slice(dividerIndex));
             // A window opened at the read position holds only part of the
             // unread run; the server's count covers all of it when the room
             // notifies, else what's loaded is a lower bound.
@@ -1734,7 +1736,7 @@
         void messagesState.timelineTick;
         const count = Math.max(
             room.getUnreadNotificationCount() ?? 0,
-            messages.length,
+            countMessageRows(messages),
         );
         return unreadReadTs
             ? ({
@@ -1906,7 +1908,9 @@
     // Reload the timeline when the "show all events" debug toggle flips so the
     // list switches between filtered messages and the full raw event stream.
     $effect(() => {
-        settingsState.showAllEvents; // track only the toggle
+        settingsState.showAllEvents; // track only the toggles
+        settingsState.showJoinEvents;
+        settingsState.showLeaveEvents;
         untrack(() => {
             if (isContextView) return;
             setMessages(roomId, getTimelineMessages(room));
@@ -3660,6 +3664,8 @@
                                 >{t("messageArea.showBlockedMessage")}</button
                             >
                         </div>
+                    {:else if event.getType() === "m.room.member"}
+                        <MembershipLine {event} {room} />
                     {:else}
                         <MessageItem
                             {event}

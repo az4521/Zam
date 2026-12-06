@@ -328,6 +328,12 @@ export const settingsState = $state({
     /** Draw senders' names in the colour they chose in their profile
      *  (MSC4522). Default ON. Rides customization sync. */
     showNameColours: readBool("showNameColours", true),
+    /** Show a compact line in the timeline when someone joins the room (a real
+     *  join, not a name or avatar change). Default ON. Rides customization sync. */
+    showJoinEvents: readBool("showJoinEvents", true),
+    /** Show a compact line when someone leaves, is kicked or is banned. Default
+     *  OFF. Rides customization sync. */
+    showLeaveEvents: readBool("showLeaveEvents", false),
     /** Publish "in a call" (MSC4426 m.call) on the profile while connected to
      *  a voice call. Default ON. Rides customization sync. */
     shareCallStatus: readBool("shareCallStatus", true),
@@ -864,6 +870,8 @@ export function customizationSnapshot(): ClientCustomization {
         rightAlignOwnBubbles: settingsState.rightAlignOwnBubbles,
         bubbleAllMessages: settingsState.bubbleAllMessages,
         showNameColours: settingsState.showNameColours,
+        showJoinEvents: settingsState.showJoinEvents,
+        showLeaveEvents: settingsState.showLeaveEvents,
         shareCallStatus: settingsState.shareCallStatus,
         themePresets: Object.fromEntries(
             Object.entries(settingsState.themePresets).map(([k, v]) => [
@@ -934,6 +942,14 @@ export function applyCustomization(c: ClientCustomization): void {
     if (c.showNameColours !== undefined) {
         settingsState.showNameColours = c.showNameColours;
         writeBool("showNameColours", c.showNameColours);
+    }
+    if (c.showJoinEvents !== undefined) {
+        settingsState.showJoinEvents = c.showJoinEvents;
+        writeBool("showJoinEvents", c.showJoinEvents);
+    }
+    if (c.showLeaveEvents !== undefined) {
+        settingsState.showLeaveEvents = c.showLeaveEvents;
+        writeBool("showLeaveEvents", c.showLeaveEvents);
     }
     if (c.rightAlignOwnBubbles !== undefined) {
         settingsState.rightAlignOwnBubbles = c.rightAlignOwnBubbles;
@@ -1170,6 +1186,16 @@ export function setRightAlignOwnBubbles(value: boolean): void {
     settingsState.rightAlignOwnBubbles = value;
     writeBool("rightAlignOwnBubbles", value);
     customizationChanged();
+}
+
+export function setShowJoinEvents(value: boolean): void {
+    settingsState.showJoinEvents = value;
+    writeBool("showJoinEvents", value);
+}
+
+export function setShowLeaveEvents(value: boolean): void {
+    settingsState.showLeaveEvents = value;
+    writeBool("showLeaveEvents", value);
 }
 
 export function setShowAllEvents(value: boolean): void {

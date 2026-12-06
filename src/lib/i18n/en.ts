@@ -1528,6 +1528,17 @@ export const en = {
     "messageArea.pinnedMessagesCount": "Pinned messages ({count})",
 
     // src/lib/components/messages/MessageInput.svelte
+    "messagesMediaSettings.showJoinEvents": "Show join events",
+    "messagesMediaSettings.showJoinEventsDesc":
+        "A line in the timeline when someone joins the room.",
+    "messagesMediaSettings.showLeaveEvents": "Show leave events",
+    "messagesMediaSettings.showLeaveEventsDesc":
+        "A line when someone leaves, is kicked or is banned.",
+    "membershipLine.joined": "joined the room",
+    "membershipLine.left": "left the room",
+    "membershipLine.kicked": "was kicked by {actor}",
+    "membershipLine.banned": "was banned by {actor}",
+    "membershipLine.reason": "Reason: {reason}",
     "messagesMediaSettings.pingOnReply": "Ping on reply",
     "messagesMediaSettings.pingOnReplyDescription":
         "New replies ping the author of the message you reply to, like an @mention. You can still turn it off per reply from the reply bar.",
@@ -3092,6 +3103,9 @@ export const en = {
     "themeColorEditor.cannotSavePreset": "Cannot save preset",
     "themeColorEditor.notAValidThemeCode": "Not a valid theme code",
     "themeColorEditor.imported": "Imported",
+    "themeCode.applyTheme": "Apply theme",
+    "themeCode.applied": "Applied theme {name}",
+    "themeCode.undo": "Undo",
     "themeColorEditor.cannotImportPreset": "Cannot import preset",
     "themeColorEditor.copy": "{activePresetName} (Copy)",
 
@@ -4562,6 +4576,8 @@ export const en = {
     "settingsSearch.timeFormat": "Time format",
     "settingsSearch.dateFormat": "Date format",
     "settingsSearch.showMatrixIds": "Show Matrix IDs",
+    "settingsSearch.showJoinEvents": "Show join events",
+    "settingsSearch.showLeaveEvents": "Show leave events",
     "settingsSearch.readReceiptAvatars": "Read receipt avatars",
     "settingsSearch.linkPreviews": "Link previews",
     "settingsSearch.gifPickerMedia": "GIF picker media",

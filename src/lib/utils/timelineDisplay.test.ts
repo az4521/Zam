@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
     shouldShowHeader,
+    countMessageRows,
     dateSeparatorLabel,
     unreadDividerBefore,
     unreadDividerIndex,
@@ -174,5 +175,39 @@ describe("unreadDividerIndex", () => {
 
     it("has no spot when everything loaded is older than the receipt", () => {
         expect(unreadDividerIndex(events, "$gone", 4000)).toBe(-1);
+    });
+});
+
+describe("shouldShowHeader around membership lines", () => {
+    function member(id: string, sender: string, ts: number) {
+        return { ...ev(id, sender, ts), getType: () => "m.room.member" };
+    }
+    function msg(id: string, sender: string, ts: number) {
+        return { ...ev(id, sender, ts), getType: () => "m.room.message" };
+    }
+
+    it("starts a new header after a membership line from the same sender", () => {
+        const events = [
+            msg("a", "@kim", 0),
+            member("m", "@kim", MIN),
+            msg("b", "@kim", 2 * MIN),
+        ];
+        expect(shouldShowHeader(events, 2)).toBe(true);
+    });
+
+    it("keeps grouping two messages when no membership line is between them", () => {
+        const events = [msg("a", "@kim", 0), msg("b", "@kim", MIN)];
+        expect(shouldShowHeader(events, 1)).toBe(false);
+    });
+});
+
+describe("countMessageRows", () => {
+    it("leaves membership lines out of the unread count", () => {
+        const rows = [
+            { ...ev("a", "@kim", 0), getType: () => "m.room.message" },
+            { ...ev("m", "@kim", 1), getType: () => "m.room.member" },
+            { ...ev("b", "@kim", 2), getType: () => "m.room.message" },
+        ];
+        expect(countMessageRows(rows)).toBe(2);
     });
 });

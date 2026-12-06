@@ -262,6 +262,9 @@
     } from "$lib/utils/timeFormat";
     import { renderHtml } from "$lib/utils/twemoji";
     import { sanitizeMatrixHtml } from "$lib/utils/sanitizeHtml";
+    import { themeCodeChipsHtml } from "$lib/utils/themeCodes";
+    import { decodeThemePreset } from "$lib/utils/themeShare";
+    import { applyThemeFromShareCode } from "$lib/utils/themeCodeApply";
     import { spriteFor } from "$lib/matrix/packSheets";
     import { packSheetsState } from "$lib/stores/packSheets.svelte";
     import { renderMessageTimestamps } from "$lib/utils/timestampMarkup";
@@ -2944,6 +2947,41 @@
     // covers the anchors present when the action runs, and delegated listeners
     // cover anchors rendered later, resolving their target when the event
     // fires. Clicks are delegated for the same reason.
+    // Theme share codes in a rendered body become chip buttons (see
+    // utils/themeCodes). Applied last, after sanitizing and highlighting, so
+    // the chips are never reprocessed by them.
+    function withThemeCodes(html: string): string {
+        return themeCodeChipsHtml(
+            html,
+            (p) => p.name || t("themeCode.applyTheme"),
+        );
+    }
+
+    // Delegated click for the theme chips in a message body: the code is
+    // decoded again at click time and applied, so the chip carries only the
+    // code, never trusted state.
+    function themeCodeClicks(node: HTMLElement) {
+        function onClick(e: MouseEvent) {
+            if (e.defaultPrevented || e.button !== 0) return;
+            const chip = (e.target as Element).closest?.(
+                "[data-zam-theme-code]",
+            );
+            if (!chip || !node.contains(chip)) return;
+            const preset = decodeThemePreset(
+                chip.getAttribute("data-zam-theme-code") ?? "",
+            );
+            if (!preset) return;
+            e.preventDefault();
+            applyThemeFromShareCode(preset);
+        }
+        node.addEventListener("click", onClick);
+        return {
+            destroy() {
+                node.removeEventListener("click", onClick);
+            },
+        };
+    }
+
     function matrixLinks(node: HTMLElement) {
         function onClick(e: MouseEvent) {
             if (e.defaultPrevented) return;
@@ -3483,6 +3521,7 @@
                         use:spoilers
                         use:relativeTimestamps={formattedBody()}
                         use:matrixLinks
+                        use:themeCodeClicks
                         use:codeBlocks={{ key: eventId }}
                         use:bodyImageGallery={{ onOpen: openBodyGallery }}
                         dir="auto"
@@ -3494,9 +3533,13 @@
                             : undefined}
                     >
                         {#if formattedBody()}
-                            {@html withTwemoji(sanitize(formattedBody()!))}
+                            {@html withThemeCodes(
+                                withTwemoji(sanitize(formattedBody()!)),
+                            )}
                         {:else}
-                            {@html withTwemoji(plainToHtml(body()))}
+                            {@html withThemeCodes(
+                                withTwemoji(plainToHtml(body())),
+                            )}
                         {/if}
                         {#if isEdited}
                             <button
@@ -4077,6 +4120,7 @@
                             use:spoilers
                             use:relativeTimestamps={formattedBody()}
                             use:matrixLinks
+                            use:themeCodeClicks
                             use:codeBlocks={{ key: eventId }}
                             use:bodyImageGallery={{ onOpen: openBodyGallery }}
                             dir="auto"
@@ -4100,9 +4144,13 @@
                                 <span>* {emoteActor}{" "}</span>
                             {/if}
                             {#if formattedBody()}
-                                {@html withTwemoji(sanitize(formattedBody()!))}
+                                {@html withThemeCodes(
+                                    withTwemoji(sanitize(formattedBody()!)),
+                                )}
                             {:else}
-                                {@html withTwemoji(plainToHtml(body()))}
+                                {@html withThemeCodes(
+                                    withTwemoji(plainToHtml(body())),
+                                )}
                             {/if}
                             {#if isEdited}
                                 <button

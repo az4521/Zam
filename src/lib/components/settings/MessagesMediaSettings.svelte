@@ -13,6 +13,8 @@
     import {
         setShowMatrixIds,
         setShowReadReceiptAvatars,
+        setShowJoinEvents,
+        setShowLeaveEvents,
         setHoldToOpenMessageMenu,
         setSpellCheckEnabled,
         setLinkPreviewsEnabled,
@@ -531,6 +533,36 @@
                 checked={settingsState.showReadReceiptAvatars}
                 onChange={setShowReadReceiptAvatars}
                 label={t("messagesMediaSettings.readReceiptAvatars")}
+            />
+        </div>
+        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
+            <div class="flex-1 min-w-0">
+                <p class="text-sm text-zam-textPrimary">
+                    {t("messagesMediaSettings.showJoinEvents")}
+                </p>
+                <p class="text-xs text-zam-textMuted">
+                    {t("messagesMediaSettings.showJoinEventsDesc")}
+                </p>
+            </div>
+            <ToggleSwitch
+                checked={settingsState.showJoinEvents}
+                onChange={setShowJoinEvents}
+                label={t("messagesMediaSettings.showJoinEvents")}
+            />
+        </div>
+        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
+            <div class="flex-1 min-w-0">
+                <p class="text-sm text-zam-textPrimary">
+                    {t("messagesMediaSettings.showLeaveEvents")}
+                </p>
+                <p class="text-xs text-zam-textMuted">
+                    {t("messagesMediaSettings.showLeaveEventsDesc")}
+                </p>
+            </div>
+            <ToggleSwitch
+                checked={settingsState.showLeaveEvents}
+                onChange={setShowLeaveEvents}
+                label={t("messagesMediaSettings.showLeaveEvents")}
             />
         </div>
         <div class="flex items-center gap-3 py-2 border-b border-zam-divider">

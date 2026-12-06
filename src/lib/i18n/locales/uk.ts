@@ -1569,6 +1569,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageArea.pinnedMessagesCount": "Закріплені повідомлення ({count})",
 
     // src/lib/components/messages/MessageInput.svelte
+    "messagesMediaSettings.showJoinEvents": "Показувати входи",
+    "messagesMediaSettings.showJoinEventsDesc":
+        "Рядок у стрічці, коли хтось приєднується до кімнати.",
+    "messagesMediaSettings.showLeaveEvents": "Показувати виходи",
+    "messagesMediaSettings.showLeaveEventsDesc":
+        "Рядок, коли хтось виходить, його вилучено або заблоковано.",
+    "membershipLine.joined": "приєднався до кімнати",
+    "membershipLine.left": "вийшов із кімнати",
+    "membershipLine.kicked": "вилучено користувачем {actor}",
+    "membershipLine.banned": "заблоковано користувачем {actor}",
+    "membershipLine.reason": "Причина: {reason}",
     "messagesMediaSettings.pingOnReply": "Сповіщати при відповіді",
     "messagesMediaSettings.pingOnReplyDescription":
         "Нові відповіді сповіщають автора повідомлення, на яке ви відповідаєте, як @-згадка. У панелі відповіді це можна вимкнути для кожної відповіді.",
@@ -3143,6 +3154,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.cannotSavePreset": "Не вдалося зберегти шаблон",
     "themeColorEditor.notAValidThemeCode": "Недійсний код теми",
     "themeColorEditor.imported": "Імпортовано",
+    "themeCode.applyTheme": "Застосувати тему",
+    "themeCode.applied": "Тему «{name}» застосовано",
+    "themeCode.undo": "Скасувати",
     "themeColorEditor.cannotImportPreset": "Не вдалося імпортувати шаблон",
     "themeColorEditor.copy": "{activePresetName} (копія)",
 
@@ -4630,6 +4644,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.timeFormat": "Формат часу",
     "settingsSearch.dateFormat": "Формат дати",
     "settingsSearch.showMatrixIds": "Показувати ID Matrix",
+    "settingsSearch.showJoinEvents": "Показувати входи",
+    "settingsSearch.showLeaveEvents": "Показувати виходи",
     "settingsSearch.readReceiptAvatars": "Аватари підтверджень прочитання",
     "settingsSearch.linkPreviews": "Попередній перегляд посилань",
     "settingsSearch.gifPickerMedia": "Медіа у виборі GIF",

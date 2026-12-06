@@ -1463,6 +1463,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageArea.pinnedMessagesCount": "置顶消息（{count}）",
 
     // src/lib/components/messages/MessageInput.svelte
+    "messagesMediaSettings.showJoinEvents": "显示加入事件",
+    "messagesMediaSettings.showJoinEventsDesc":
+        "有人加入房间时在时间线中显示一行。",
+    "messagesMediaSettings.showLeaveEvents": "显示离开事件",
+    "messagesMediaSettings.showLeaveEventsDesc":
+        "有人离开、被踢出或被封禁时显示一行。",
+    "membershipLine.joined": "加入了房间",
+    "membershipLine.left": "离开了房间",
+    "membershipLine.kicked": "被 {actor} 踢出",
+    "membershipLine.banned": "被 {actor} 封禁",
+    "membershipLine.reason": "原因：{reason}",
     "messagesMediaSettings.pingOnReply": "回复时提醒",
     "messagesMediaSettings.pingOnReplyDescription":
         "新的回复会像 @ 提及一样提醒你所回复消息的作者。你仍可在回复栏中为每条回复单独关闭。",
@@ -2893,6 +2904,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.cannotSavePreset": "无法保存预设",
     "themeColorEditor.notAValidThemeCode": "不是有效的主题代码",
     "themeColorEditor.imported": "已导入",
+    "themeCode.applyTheme": "应用主题",
+    "themeCode.applied": "已应用主题 {name}",
+    "themeCode.undo": "撤销",
     "themeColorEditor.cannotImportPreset": "无法导入预设",
     "themeColorEditor.copy": "{activePresetName}（副本）",
 
@@ -4234,6 +4248,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.timeFormat": "时间格式",
     "settingsSearch.dateFormat": "日期格式",
     "settingsSearch.showMatrixIds": "显示 Matrix ID",
+    "settingsSearch.showJoinEvents": "显示加入事件",
+    "settingsSearch.showLeaveEvents": "显示离开事件",
     "settingsSearch.readReceiptAvatars": "已读回执头像",
     "settingsSearch.linkPreviews": "链接预览",
     "settingsSearch.gifPickerMedia": "GIF 选择器媒体",

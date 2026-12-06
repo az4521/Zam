@@ -434,6 +434,10 @@ import {
 } from "$lib/utils/callKick";
 import { isCallDeviceKicked } from "$lib/utils/callKickRegistry";
 import {
+    isMembershipLineVisible,
+    membershipLineKind,
+} from "$lib/utils/membershipLines";
+import {
     isPollStartEventType,
     isPollResponseEventType,
     isPollEndEventType,
@@ -3592,9 +3596,34 @@ function isEditEvent(e: MatrixEvent): boolean {
     );
 }
 
+/** A membership event (m.room.member): shown only as a join/leave line. */
+function isMembershipTimelineEvent(e: MatrixEvent): boolean {
+    return e.getType() === "m.room.member";
+}
+
+/** Whether a membership event is a join, leave, kick or ban the user has
+ *  switched on (utils/membershipLines). Invites, displayname and avatar
+ *  changes are never shown. */
+function isShownMembershipEvent(e: MatrixEvent): boolean {
+    const kind = membershipLineKind({
+        stateKey: e.getStateKey(),
+        sender: e.getSender(),
+        content: e.getContent(),
+        prevContent: e.getPrevContent(),
+    });
+    return (
+        kind !== null &&
+        isMembershipLineVisible(kind, {
+            showJoins: settingsState.showJoinEvents,
+            showLeaves: settingsState.showLeaveEvents,
+        })
+    );
+}
+
 function isRenderableTimelineEvent(e: MatrixEvent): boolean {
     if (settingsState.showAllEvents) return true;
     if (e.isRedacted()) return false;
+    if (isMembershipTimelineEvent(e)) return isShownMembershipEvent(e);
     // By relation, not type: an undecryptable name is no message to placehold.
     if (e.isRelation(THREAD_NAME_REL_TYPE)) return false;
     if (
@@ -8316,7 +8345,10 @@ export function getUnreadAnchor(roomId: string): string | null {
     const events = room.getLiveTimeline().getEvents();
     for (let i = events.length - 1; i >= 0; i--) {
         const ev = events[i];
-        if (!isRenderableTimelineEvent(ev)) continue;
+        // Membership lines are not news for the unread anchor: they never
+        // counted here before they were shown, so they still don't.
+        if (!isRenderableTimelineEvent(ev) || isMembershipTimelineEvent(ev))
+            continue;
         if (ev.getSender() === userId) return null;
         if (receipt && receipt.ts > 0 && ev.getTs() <= receipt.ts) return null;
         return anchor;

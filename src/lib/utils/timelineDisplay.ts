@@ -6,6 +6,8 @@ export interface TimelineDisplayEvent {
     getId(): string | undefined;
     getSender(): string | undefined;
     getTs(): number;
+    /** Optional: lets a membership line break a message group. */
+    getType?(): string;
 }
 
 const GROUP_WINDOW_MS = 5 * 60 * 1000;
@@ -21,6 +23,9 @@ export function shouldShowHeader(
     if (index === 0) return true;
     const prev = events[index - 1];
     const curr = events[index];
+    // A membership line sits between the two, so the next message starts a
+    // fresh header even when the same person sent both.
+    if (prev.getType?.() === "m.room.member") return true;
     if (prev.getSender() !== curr.getSender()) return true;
     return curr.getTs() - prev.getTs() > GROUP_WINDOW_MS;
 }
@@ -57,6 +62,16 @@ export function unreadDividerBefore(
 ): boolean {
     if (!readUpToEventId || index === 0) return false;
     return events[index - 1].getId() === readUpToEventId;
+}
+
+/**
+ * How many rows count as messages for the unread bar: membership lines are
+ * shown but were never counted, so they stay out of the total.
+ */
+export function countMessageRows(events: TimelineDisplayEvent[]): number {
+    let n = 0;
+    for (const e of events) if (e.getType?.() !== "m.room.member") n++;
+    return n;
 }
 
 /**

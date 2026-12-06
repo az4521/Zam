@@ -24,6 +24,8 @@ export interface ClientCustomization {
     rightAlignOwnBubbles?: boolean;
     bubbleAllMessages?: boolean;
     showNameColours?: boolean;
+    showJoinEvents?: boolean;
+    showLeaveEvents?: boolean;
     shareCallStatus?: boolean;
     themePresets?: Record<string, CustomPreset>;
     activePreset?: string;
@@ -77,6 +79,8 @@ export function sanitizeCustomization(raw: unknown): ClientCustomization {
         rightAlignOwnBubbles: bool(r.rightAlignOwnBubbles),
         bubbleAllMessages: bool(r.bubbleAllMessages),
         showNameColours: bool(r.showNameColours),
+        showJoinEvents: bool(r.showJoinEvents),
+        showLeaveEvents: bool(r.showLeaveEvents),
         shareCallStatus: bool(r.shareCallStatus),
         themePresets: themePresetsMap(r.themePresets),
         activePreset: str(r.activePreset),

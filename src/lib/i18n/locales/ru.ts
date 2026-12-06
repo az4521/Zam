@@ -1551,6 +1551,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageArea.pinnedMessagesCount": "Закреплённые сообщения ({count})",
 
     // src/lib/components/messages/MessageInput.svelte
+    "messagesMediaSettings.showJoinEvents": "Показывать входы",
+    "messagesMediaSettings.showJoinEventsDesc":
+        "Строка в ленте, когда кто-то входит в комнату.",
+    "messagesMediaSettings.showLeaveEvents": "Показывать выходы",
+    "messagesMediaSettings.showLeaveEventsDesc":
+        "Строка, когда кто-то выходит, исключён или заблокирован.",
+    "membershipLine.joined": "вошёл в комнату",
+    "membershipLine.left": "вышел из комнаты",
+    "membershipLine.kicked": "исключён пользователем {actor}",
+    "membershipLine.banned": "заблокирован пользователем {actor}",
+    "membershipLine.reason": "Причина: {reason}",
     "messagesMediaSettings.pingOnReply": "Уведомлять при ответе",
     "messagesMediaSettings.pingOnReplyDescription":
         "Новые ответы уведомляют автора сообщения, на которое вы отвечаете, как @-упоминание. В панели ответа это можно отключить для каждого ответа.",
@@ -3145,6 +3156,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.cannotSavePreset": "Не удаётся сохранить пресет",
     "themeColorEditor.notAValidThemeCode": "Недействительный код темы",
     "themeColorEditor.imported": "Импортировано",
+    "themeCode.applyTheme": "Применить тему",
+    "themeCode.applied": "Тема «{name}» применена",
+    "themeCode.undo": "Отменить",
     "themeColorEditor.cannotImportPreset": "Не удаётся импортировать пресет",
     "themeColorEditor.copy": "{activePresetName} (копия)",
 
@@ -4634,6 +4648,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.timeFormat": "Формат времени",
     "settingsSearch.dateFormat": "Формат даты",
     "settingsSearch.showMatrixIds": "Показывать Matrix ID",
+    "settingsSearch.showJoinEvents": "Показывать входы",
+    "settingsSearch.showLeaveEvents": "Показывать выходы",
     "settingsSearch.readReceiptAvatars": "Аватары отметок о прочтении",
     "settingsSearch.linkPreviews": "Предпросмотр ссылок",
     "settingsSearch.gifPickerMedia": "Медиа в выборе GIF",

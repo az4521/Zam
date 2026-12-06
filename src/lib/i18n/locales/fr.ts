@@ -1395,6 +1395,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageArea.pinnedMessagesCount": "Messages épinglés ({count})",
 
     // src/lib/components/messages/MessageInput.svelte
+    "messagesMediaSettings.showJoinEvents": "Afficher les arrivées",
+    "messagesMediaSettings.showJoinEventsDesc":
+        "Une ligne dans le fil quand quelqu'un rejoint le salon.",
+    "messagesMediaSettings.showLeaveEvents": "Afficher les départs",
+    "messagesMediaSettings.showLeaveEventsDesc":
+        "Une ligne quand quelqu'un quitte le salon, est expulsé ou banni.",
+    "membershipLine.joined": "a rejoint le salon",
+    "membershipLine.left": "a quitté le salon",
+    "membershipLine.kicked": "a été expulsé par {actor}",
+    "membershipLine.banned": "a été banni par {actor}",
+    "membershipLine.reason": "Motif : {reason}",
     "messagesMediaSettings.pingOnReply": "Notifier en répondant",
     "messagesMediaSettings.pingOnReplyDescription":
         "Les nouvelles réponses notifient l'auteur du message auquel vous répondez, comme une mention @. Vous pouvez le désactiver pour chaque réponse depuis la barre de réponse.",
@@ -3071,6 +3082,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Impossible d'enregistrer le préréglage",
     "themeColorEditor.notAValidThemeCode": "Code de thème invalide",
     "themeColorEditor.imported": "Importé",
+    "themeCode.applyTheme": "Appliquer le thème",
+    "themeCode.applied": "Thème {name} appliqué",
+    "themeCode.undo": "Annuler",
     "themeColorEditor.cannotImportPreset":
         "Impossible d'importer le préréglage",
     "themeColorEditor.copy": "{activePresetName} (copie)",
@@ -4628,6 +4642,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.timeFormat": "Format de l'heure",
     "settingsSearch.dateFormat": "Format de la date",
     "settingsSearch.showMatrixIds": "Afficher les identifiants Matrix",
+    "settingsSearch.showJoinEvents": "Afficher les arrivées",
+    "settingsSearch.showLeaveEvents": "Afficher les départs",
     "settingsSearch.readReceiptAvatars": "Avatars des accusés de lecture",
     "settingsSearch.linkPreviews": "Aperçus des liens",
     "settingsSearch.gifPickerMedia": "Médias du sélecteur de GIF",

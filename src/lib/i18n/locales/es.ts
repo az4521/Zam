@@ -1433,6 +1433,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageArea.pinnedMessagesCount": "Mensajes fijados ({count})",
 
     // src/lib/components/messages/MessageInput.svelte
+    "messagesMediaSettings.showJoinEvents": "Mostrar uniones",
+    "messagesMediaSettings.showJoinEventsDesc":
+        "Una línea en la conversación cuando alguien se une a la sala.",
+    "messagesMediaSettings.showLeaveEvents": "Mostrar salidas",
+    "messagesMediaSettings.showLeaveEventsDesc":
+        "Una línea cuando alguien sale, es expulsado o baneado.",
+    "membershipLine.joined": "se unió a la sala",
+    "membershipLine.left": "salió de la sala",
+    "membershipLine.kicked": "fue expulsado por {actor}",
+    "membershipLine.banned": "fue baneado por {actor}",
+    "membershipLine.reason": "Motivo: {reason}",
     "messagesMediaSettings.pingOnReply": "Avisar al responder",
     "messagesMediaSettings.pingOnReplyDescription":
         "Las respuestas nuevas avisan al autor del mensaje al que respondes, como una mención @. Puedes desactivarlo en cada respuesta desde la barra de respuesta.",
@@ -3135,6 +3146,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.cannotSavePreset": "No se puede guardar el preajuste",
     "themeColorEditor.notAValidThemeCode": "No es un código de tema válido",
     "themeColorEditor.imported": "Importado",
+    "themeCode.applyTheme": "Aplicar tema",
+    "themeCode.applied": "Tema {name} aplicado",
+    "themeCode.undo": "Deshacer",
     "themeColorEditor.cannotImportPreset": "No se puede importar el preajuste",
     "themeColorEditor.copy": "{activePresetName} (copia)",
 
@@ -4681,6 +4695,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.timeFormat": "Formato de hora",
     "settingsSearch.dateFormat": "Formato de fecha",
     "settingsSearch.showMatrixIds": "Mostrar los ID de Matrix",
+    "settingsSearch.showJoinEvents": "Mostrar uniones",
+    "settingsSearch.showLeaveEvents": "Mostrar salidas",
     "settingsSearch.readReceiptAvatars": "Avatares de confirmación de lectura",
     "settingsSearch.linkPreviews": "Vistas previas de enlaces",
     "settingsSearch.gifPickerMedia": "Multimedia del selector de GIF",

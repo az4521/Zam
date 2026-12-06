@@ -1409,6 +1409,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageArea.pinnedMessagesCount": "Angeheftete Nachrichten ({count})",
 
     // src/lib/components/messages/MessageInput.svelte
+    "messagesMediaSettings.showJoinEvents": "Beitritte anzeigen",
+    "messagesMediaSettings.showJoinEventsDesc":
+        "Eine Zeile im Verlauf, wenn jemand dem Raum beitritt.",
+    "messagesMediaSettings.showLeaveEvents": "Austritte anzeigen",
+    "messagesMediaSettings.showLeaveEventsDesc":
+        "Eine Zeile, wenn jemand den Raum verlässt, entfernt oder gesperrt wird.",
+    "membershipLine.joined": "ist dem Raum beigetreten",
+    "membershipLine.left": "hat den Raum verlassen",
+    "membershipLine.kicked": "wurde von {actor} entfernt",
+    "membershipLine.banned": "wurde von {actor} gesperrt",
+    "membershipLine.reason": "Grund: {reason}",
     "messagesMediaSettings.pingOnReply": "Beim Antworten benachrichtigen",
     "messagesMediaSettings.pingOnReplyDescription":
         "Neue Antworten benachrichtigen den Autor der Nachricht, auf die du antwortest, wie eine @-Erwähnung. In der Antwortleiste lässt sich das pro Antwort ausschalten.",
@@ -3098,6 +3109,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Vorlage kann nicht gespeichert werden",
     "themeColorEditor.notAValidThemeCode": "Kein gültiger Designcode",
     "themeColorEditor.imported": "Importiert",
+    "themeCode.applyTheme": "Design anwenden",
+    "themeCode.applied": "Design {name} angewendet",
+    "themeCode.undo": "Rückgängig",
     "themeColorEditor.cannotImportPreset":
         "Vorlage kann nicht importiert werden",
     "themeColorEditor.copy": "{activePresetName} (Kopie)",
@@ -4662,6 +4676,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.timeFormat": "Zeitformat",
     "settingsSearch.dateFormat": "Datumsformat",
     "settingsSearch.showMatrixIds": "Matrix-IDs anzeigen",
+    "settingsSearch.showJoinEvents": "Beitritte anzeigen",
+    "settingsSearch.showLeaveEvents": "Austritte anzeigen",
     "settingsSearch.readReceiptAvatars": "Avatare für Lesebestätigungen",
     "settingsSearch.linkPreviews": "Linkvorschauen",
     "settingsSearch.gifPickerMedia": "Medien in der GIF-Auswahl",

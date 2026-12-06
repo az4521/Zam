@@ -18,6 +18,7 @@
         removeCustomFont,
     } from "$lib/stores/settings.svelte";
     import { applyThemeColors } from "$lib/utils/theme";
+    import { activateSharedPreset } from "$lib/utils/themeCodeApply";
     import {
         THEME_TOKENS,
         resolveEffectiveColors,
@@ -159,10 +160,10 @@
         if (p === null) {
             importError = t("themeColorEditor.notAValidThemeCode");
         } else {
-            const importName = p.name || t("themeColorEditor.imported");
             try {
-                saveCustomPreset(importName, p.base, p.colors);
-                setActivePreset(importName);
+                // Same never-overwrite rule as the chat chip: an identical
+                // preset is reused, otherwise the first free "Name N" is used.
+                activateSharedPreset(p);
                 draft = { ...p.colors };
                 importError = "";
                 importText = "";
