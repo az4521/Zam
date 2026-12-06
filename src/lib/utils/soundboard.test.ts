@@ -122,13 +122,32 @@ describe("sound emoji", () => {
         expect(isValidSoundEmoji("🇩🇪")).toBe(true);
     });
 
-    it("rejects empty, whitespace, and over-long values", () => {
-        expect(isValidSoundEmoji("")).toBe(false);
-        expect(isValidSoundEmoji("🔊 🔔")).toBe(false);
-        expect(isValidSoundEmoji("a\tb")).toBe(false);
-        // 32 UTF-8 bytes at most, as WizardChat: eight 4-byte emoji.
-        expect(isValidSoundEmoji("🔊".repeat(9))).toBe(false);
-        expect(isValidSoundEmoji("🔊".repeat(8))).toBe(true);
+    it("accepts one emoji of any length", () => {
+        for (const one of [
+            "❤️", // VS16
+            "👍🏽", // skin tone
+            "#️⃣", // keycap
+            "🏳️‍🌈", // VS16 inside a ZWJ sequence
+            "🧑🏽‍🤝‍🧑🏻", // 35 bytes, past WizardChat's 32
+            "👨‍👩‍👧‍👦",
+            "🏴󠁧󠁢󠁳󠁣󠁴󠁿", // tag sequence, 28 bytes
+        ])
+            expect(isValidSoundEmoji(one), one).toBe(true);
+    });
+
+    it("rejects anything but exactly one emoji", () => {
+        for (const bad of [
+            "",
+            "🔊🔔",
+            "🔊 🔔",
+            "🇩🇪🇫",
+            "a",
+            "a\tb",
+            ":boom:",
+            "🔊‍",
+            "‍🔊",
+        ])
+            expect(isValidSoundEmoji(bad), JSON.stringify(bad)).toBe(false);
         expect(isValidSoundEmoji(42)).toBe(false);
     });
 

@@ -51,14 +51,23 @@ export interface Sound {
 }
 
 /** Where a sound's emoji is kept, on a pack's sound object and in the play
- *  message. WizardChat's key and format (a string of at most
- *  MAX_SOUND_EMOJI_BYTES), so the two clients show each other's emoji. */
+ *  message: WizardChat's key, so the two clients show each other's emoji.
+ *  The value is one unicode emoji (see isValidSoundEmoji). */
 export const SOUND_EMOJI_KEY = "org.wizardchat.emoji";
 /** The key Zam wrote on sound objects before adopting WizardChat's. Still
  *  read; dropped when the sound is saved again. */
 export const LEGACY_SOUND_EMOJI_KEY = "emoji";
-/** Longest emoji accepted, in UTF-8 bytes (WizardChat's limit). */
-export const MAX_SOUND_EMOJI_BYTES = 32;
+
+/** One pictograph with an optional presentation selector or skin tone. */
+const EMOJI_ELEMENT = String.raw`\p{Extended_Pictographic}(?:️|\p{Emoji_Modifier})?`;
+/** Exactly one emoji, whatever its length: a flag (two regional
+ *  indicators), a keycap, a tag sequence (subdivision flags), or pictographs
+ *  joined by ZWJ. A regex rather than Intl.Segmenter, which some supported
+ *  WebViews lack. */
+const SINGLE_EMOJI = new RegExp(
+    String.raw`^(?:\p{Regional_Indicator}{2}|[#*0-9]️?⃣|\p{Extended_Pictographic}[\u{E0020}-\u{E007E}]+\u{E007F}|${EMOJI_ELEMENT}(?:‍${EMOJI_ELEMENT})*)$`,
+    "u",
+);
 
 export interface SoundPack {
     id: string;
@@ -120,13 +129,10 @@ export function soundNameFromText(text: string): string {
         .slice(0, 100);
 }
 
-/** Whether `value` is a usable sound emoji: non-empty, at most
- *  MAX_SOUND_EMOJI_BYTES UTF-8 bytes, no whitespace. Only the shape is
- *  checked here; the editor offers emoji from the picker. */
+/** Whether `value` is exactly one unicode emoji, of any length (ZWJ
+ *  sequences, flags and skin tones included). */
 export function isValidSoundEmoji(value: unknown): value is string {
-    if (typeof value !== "string" || value.length === 0) return false;
-    if (/\s/.test(value)) return false;
-    return new TextEncoder().encode(value).byteLength <= MAX_SOUND_EMOJI_BYTES;
+    return typeof value === "string" && SINGLE_EMOJI.test(value);
 }
 
 /** The emoji to store for `value` (trimmed), or undefined when there is none
