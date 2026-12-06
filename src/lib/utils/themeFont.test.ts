@@ -1,0 +1,312 @@
+import { describe, it, expect } from "vitest";
+import {
+    ACCEPTED_FONT_MIMETYPES,
+    THEME_FONT_MAX_BYTES,
+    THEME_FONT_NAME_MAX,
+    cleanThemeFontName,
+    sanitizeThemeFont,
+    sniffFontMimetype,
+    themeFontFamily,
+    themeFontFileCheck,
+    themeFontIdentity,
+    validMxc,
+} from "./themeFont";
+import { decodeThemePreset, encodeThemePreset } from "./themeShare";
+import { sanitizeCustomPreset } from "./themePreset";
+import { pickThemePresetName } from "./themePresetName";
+
+const MXC = "mxc://example.org/AbCdEf123_-";
+const OTHER = "mxc://other.example/ZZZ999";
+
+describe("validMxc", () => {
+    it("accepts spec-grammar mxc URIs", () => {
+        expect(validMxc(MXC)).toBe(MXC);
+        expect(validMxc("mxc://[::1]:8448/abc")).toBe("mxc://[::1]:8448/abc");
+    });
+    it("rejects traversal, extra segments, queries and non-strings", () => {
+        expect(validMxc("mxc://a.b/../x")).toBeNull();
+        expect(validMxc("mxc://a.b/x/y")).toBeNull();
+        expect(validMxc("mxc://a.b/x?y=1")).toBeNull();
+        expect(validMxc("https://a.b/x")).toBeNull();
+        expect(validMxc(42)).toBeNull();
+        expect(validMxc("mxc://a.b/" + "x".repeat(300))).toBeNull();
+    });
+});
+
+describe("cleanThemeFontName", () => {
+    it("trims and strips control characters and angle brackets", () => {
+        expect(cleanThemeFontName("  My <b>Font</b>\u0007 ")).toBe(
+            "My bFont/b",
+        );
+    });
+    it("caps the length in code points", () => {
+        const out = cleanThemeFontName("😀".repeat(200));
+        expect(Array.from(out ?? "").length).toBe(THEME_FONT_NAME_MAX);
+    });
+    it("returns null when nothing is left", () => {
+        expect(cleanThemeFontName("   ")).toBeNull();
+        expect(cleanThemeFontName(7)).toBeNull();
+    });
+});
+
+describe("sanitizeThemeFont", () => {
+    it("keeps a valid font with an accepted mimetype", () => {
+        expect(
+            sanitizeThemeFont({
+                mxc: MXC,
+                name: "Fira",
+                mimetype: "font/woff2",
+            }),
+        ).toEqual({ mxc: MXC, name: "Fira", mimetype: "font/woff2" });
+    });
+    it("drops an unknown mimetype but keeps the font", () => {
+        expect(
+            sanitizeThemeFont({
+                mxc: MXC,
+                name: "Fira",
+                mimetype: "text/html",
+            }),
+        ).toEqual({ mxc: MXC, name: "Fira" });
+    });
+    it("drops the whole font when the mxc or name is unusable", () => {
+        expect(
+            sanitizeThemeFont({ mxc: "http://x/y", name: "A" }),
+        ).toBeUndefined();
+        expect(sanitizeThemeFont({ mxc: MXC, name: "  " })).toBeUndefined();
+        expect(sanitizeThemeFont("font")).toBeUndefined();
+        expect(sanitizeThemeFont(null)).toBeUndefined();
+    });
+    it("keeps sourceMxc only when allowed (saved presets, not share codes)", () => {
+        const raw = { mxc: MXC, name: "A", sourceMxc: OTHER };
+        expect(sanitizeThemeFont(raw)).toEqual({ mxc: MXC, name: "A" });
+        expect(sanitizeThemeFont(raw, { allowSource: true })).toEqual({
+            mxc: MXC,
+            name: "A",
+            sourceMxc: OTHER,
+        });
+    });
+    it("only lists accepted mimetypes that are font types", () => {
+        for (const m of ACCEPTED_FONT_MIMETYPES) expect(m).toMatch(/font/);
+    });
+});
+
+describe("themeFontFileCheck", () => {
+    it("accepts the four formats and derives the mimetype", () => {
+        expect(
+            themeFontFileCheck({ name: "Sans.WOFF2", size: 10, type: "" }),
+        ).toEqual({ ok: true, mimetype: "font/woff2", displayName: "Sans" });
+        expect(
+            themeFontFileCheck({ name: "a.ttf", size: 10, type: "font/ttf" }),
+        ).toMatchObject({ ok: true, mimetype: "font/ttf" });
+        expect(
+            themeFontFileCheck({
+                name: "a.otf",
+                size: 10,
+                type: "application/octet-stream",
+            }),
+        ).toMatchObject({ ok: true, mimetype: "font/otf" });
+    });
+    it("refuses other extensions and conflicting types", () => {
+        expect(themeFontFileCheck({ name: "a.png", size: 1 })).toEqual({
+            ok: false,
+            problem: "type",
+        });
+        expect(
+            themeFontFileCheck({ name: "a.woff", size: 1, type: "image/png" }),
+        ).toEqual({ ok: false, problem: "type" });
+    });
+    it("refuses empty and oversized files", () => {
+        expect(themeFontFileCheck({ name: "a.ttf", size: 0 })).toEqual({
+            ok: false,
+            problem: "empty",
+        });
+        expect(
+            themeFontFileCheck({
+                name: "a.ttf",
+                size: THEME_FONT_MAX_BYTES + 1,
+            }),
+        ).toEqual({ ok: false, problem: "large" });
+        expect(
+            themeFontFileCheck({ name: "a.ttf", size: THEME_FONT_MAX_BYTES }),
+        ).toMatchObject({ ok: true });
+    });
+});
+
+describe("sniffFontMimetype", () => {
+    const bytes = (...b: number[]) => Uint8Array.from(b).buffer;
+    it("recognises the container magic numbers", () => {
+        expect(sniffFontMimetype(bytes(0x77, 0x4f, 0x46, 0x32))).toBe(
+            "font/woff2",
+        );
+        expect(sniffFontMimetype(bytes(0x77, 0x4f, 0x46, 0x46))).toBe(
+            "font/woff",
+        );
+        expect(sniffFontMimetype(bytes(0x4f, 0x54, 0x54, 0x4f))).toBe(
+            "font/otf",
+        );
+        expect(sniffFontMimetype(bytes(0, 1, 0, 0))).toBe("font/ttf");
+    });
+    it("returns null for anything else", () => {
+        expect(sniffFontMimetype(bytes(0x89, 0x50, 0x4e, 0x47))).toBeNull();
+        expect(sniffFontMimetype(bytes(1, 2))).toBeNull();
+    });
+});
+
+describe("themeFontFamily and identity", () => {
+    it("is stable per mxc, distinct across mxcs, and alphanumeric", () => {
+        expect(themeFontFamily(MXC)).toBe(themeFontFamily(MXC));
+        expect(themeFontFamily(MXC)).not.toBe(themeFontFamily(OTHER));
+        expect(themeFontFamily(MXC)).toMatch(/^[A-Za-z0-9]+$/);
+    });
+    it("matches a copy to its original through sourceMxc", () => {
+        expect(themeFontIdentity(undefined)).toBeNull();
+        expect(themeFontIdentity({ mxc: MXC, name: "A" })).toBe(MXC);
+        expect(
+            themeFontIdentity({ mxc: OTHER, name: "A", sourceMxc: MXC }),
+        ).toBe(MXC);
+    });
+});
+
+describe("share codes with a font", () => {
+    const colors = { accent: "#ff8800" };
+
+    it("round-trips the font and drops sourceMxc", () => {
+        const code = encodeThemePreset({
+            name: "Sun",
+            base: "dark",
+            colors,
+            font: {
+                mxc: MXC,
+                name: "Fira",
+                mimetype: "font/woff2",
+                sourceMxc: OTHER,
+            },
+        });
+        expect(decodeThemePreset(code)).toEqual({
+            name: "Sun",
+            base: "dark",
+            colors: { accent: "#ff8800" },
+            font: { mxc: MXC, name: "Fira", mimetype: "font/woff2" },
+        });
+    });
+
+    it("keeps old codes (no font) decoding exactly as before", () => {
+        const legacy =
+            "zam-theme:" +
+            btoa(JSON.stringify({ v: 1, base: "light", colors }));
+        expect(decodeThemePreset(legacy)).toEqual({
+            base: "light",
+            colors: { accent: "#ff8800" },
+        });
+    });
+
+    it("keeps the colours when the font is malformed", () => {
+        const bad =
+            "zam-theme:" +
+            btoa(
+                JSON.stringify({
+                    v: 1,
+                    base: "dark",
+                    colors,
+                    font: { mxc: "https://evil/x", name: "A" },
+                }),
+            );
+        expect(decodeThemePreset(bad)).toEqual({
+            base: "dark",
+            colors: { accent: "#ff8800" },
+        });
+    });
+
+    it("leaves the payload readable to a decoder that ignores fonts", () => {
+        const code = encodeThemePreset({
+            base: "dark",
+            colors,
+            font: { mxc: MXC, name: "A" },
+        });
+        const json = JSON.parse(atob(code.slice("zam-theme:".length)));
+        expect(json.v).toBe(1);
+        expect(json.colors).toEqual(colors);
+    });
+});
+
+describe("saved presets with a font", () => {
+    it("sanitizeCustomPreset keeps a valid font and drops a bad one", () => {
+        expect(
+            sanitizeCustomPreset({
+                base: "dark",
+                colors: {},
+                font: { mxc: MXC, name: "A", sourceMxc: OTHER },
+            }),
+        ).toEqual({
+            base: "dark",
+            colors: {},
+            font: { mxc: MXC, name: "A", sourceMxc: OTHER },
+        });
+        expect(
+            sanitizeCustomPreset({
+                base: "dark",
+                colors: {},
+                font: { mxc: "nope", name: "A" },
+            }),
+        ).toEqual({ base: "dark", colors: {} });
+    });
+
+    it("matches an identical preset by font identity, reusing a copy", () => {
+        const existing = {
+            Sun: {
+                base: "dark" as const,
+                colors: { accent: "#ff8800" },
+                font: { mxc: MXC, name: "Fira", sourceMxc: OTHER },
+            },
+        };
+        const choice = pickThemePresetName(
+            "Sun",
+            {
+                base: "dark",
+                colors: { accent: "#ff8800" },
+                font: { mxc: OTHER, name: "Fira" },
+            },
+            existing,
+            () => false,
+        );
+        expect(choice).toEqual({ name: "Sun", reuse: true });
+    });
+
+    it("does not reuse a preset whose font differs", () => {
+        const existing = {
+            Sun: {
+                base: "dark" as const,
+                colors: { accent: "#ff8800" },
+                font: { mxc: MXC, name: "Fira" },
+            },
+        };
+        const choice = pickThemePresetName(
+            "Sun",
+            {
+                base: "dark",
+                colors: { accent: "#ff8800" },
+                font: { mxc: OTHER, name: "X" },
+            },
+            existing,
+            () => false,
+        );
+        expect(choice).toEqual({ name: "Sun 2", reuse: false });
+    });
+
+    it("does not reuse a font-less preset for a shared font", () => {
+        const existing = {
+            Sun: { base: "dark" as const, colors: { accent: "#ff8800" } },
+        };
+        const choice = pickThemePresetName(
+            "Sun",
+            {
+                base: "dark",
+                colors: { accent: "#ff8800" },
+                font: { mxc: MXC, name: "A" },
+            },
+            existing,
+            () => false,
+        );
+        expect(choice.reuse).toBe(false);
+    });
+});

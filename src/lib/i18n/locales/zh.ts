@@ -2897,6 +2897,19 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.custom": "自定义 - {customFontName}",
     "themeColorEditor.replaceCustomFont": "替换自定义字体…",
     "themeColorEditor.uploadCustomFont": "上传自定义字体…",
+    "themeColorEditor.themeFont": "主题字体",
+    "themeColorEditor.themeFontHint":
+        "随主题代码一起分享。保存主题时会存到你自己的服务器上。",
+    "themeColorEditor.chooseFont": "选择字体",
+    "themeColorEditor.saveFont": "保存字体",
+    "themeColorEditor.removeFont": "移除字体",
+    "themeColorEditor.fontReadyToSave": "{name} 已就绪，保存时上传。",
+    "themeColorEditor.fontInUse": "当前字体：{name}",
+    "themeColorEditor.fontTooLarge": "字体文件不能超过 2 MB。",
+    "themeColorEditor.fontNotAFont": "该文件不是可用的字体。",
+    "themeColorEditor.fontUnsupportedType":
+        "请选择 .woff2、.woff、.ttf 或 .otf 字体。",
+    "themeColorEditor.fontUploadFailed": "无法上传字体，请重试。",
     "themeColorEditor.woff2TtfOrOtfUpTo":
         ".woff2、.ttf 或 .otf，最大 10 MB。仅保存在此设备上。",
     "themeColorEditor.theQuickBrownFoxJumpsOver":

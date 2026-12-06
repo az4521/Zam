@@ -3149,6 +3149,22 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.custom": "Свой - {customFontName}",
     "themeColorEditor.replaceCustomFont": "Заменить свой шрифт…",
     "themeColorEditor.uploadCustomFont": "Загрузить свой шрифт…",
+    "themeColorEditor.themeFont": "Шрифт темы",
+    "themeColorEditor.themeFontHint":
+        "Передаётся вместе с кодом темы. Сохраняется на вашем сервере при сохранении темы.",
+    "themeColorEditor.chooseFont": "Выбрать шрифт",
+    "themeColorEditor.saveFont": "Сохранить шрифт",
+    "themeColorEditor.removeFont": "Убрать шрифт",
+    "themeColorEditor.fontReadyToSave":
+        "{name} готов. Он загрузится при сохранении.",
+    "themeColorEditor.fontInUse": "Текущий шрифт: {name}",
+    "themeColorEditor.fontTooLarge":
+        "Файлы шрифтов должны быть не больше 2 МБ.",
+    "themeColorEditor.fontNotAFont": "Этот файл не является пригодным шрифтом.",
+    "themeColorEditor.fontUnsupportedType":
+        "Выберите шрифт .woff2, .woff, .ttf или .otf.",
+    "themeColorEditor.fontUploadFailed":
+        "Не удалось загрузить шрифт. Попробуйте снова.",
     "themeColorEditor.woff2TtfOrOtfUpTo":
         ".woff2, .ttf или .otf до 10 МБ. Хранится только на этом устройстве.",
     "themeColorEditor.theQuickBrownFoxJumpsOver":

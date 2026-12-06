@@ -175,6 +175,7 @@
     import { initPrivateAccountData } from "$lib/matrix/privateAccountData.svelte";
     import { initRecentEmoji } from "$lib/stores/recentEmoji.svelte";
     import { initCustomizationSync } from "$lib/stores/customizationSync.svelte";
+    import { installThemeFontLoader } from "$lib/matrix/themeFont";
     import { initIgnoredUsers } from "$lib/stores/ignoredUsers.svelte";
     import { initInviteBlocking } from "$lib/stores/inviteBlocking.svelte";
     import { initPresence } from "$lib/stores/presence.svelte";
@@ -2813,6 +2814,8 @@
         const unsubFavourites = initFavourites();
         const unsubRecentEmoji = initRecentEmoji();
         const unsubCustomization = initCustomizationSync();
+        // The active theme's custom font is fetched through the authed media path.
+        const unsubThemeFont = installThemeFontLoader();
         const unsubIgnored = initIgnoredUsers();
         // Hidden invites follow the block (stores/inviteBlocking.svelte.ts).
         const unsubInviteBlocking = initInviteBlocking(() => refreshRooms());
@@ -2955,6 +2958,7 @@
             unsubPrivateData();
             unsubRecentEmoji();
             unsubCustomization();
+            unsubThemeFont();
             unsubIgnored();
             unsubInviteBlocking();
             unsubServerNotices();

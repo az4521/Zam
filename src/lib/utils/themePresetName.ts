@@ -3,13 +3,16 @@
 // Built-in and custom presets share one name namespace (resolveActivePreset
 // checks built-ins first, and saveCustomPreset refuses built-in names), so a
 // built-in name counts as taken. A custom preset with the same base and the
-// same colors under "base" or "base N" is reused instead of duplicated.
+// same colors and font under "base" or "base N" is reused instead of duplicated.
 
 import type { ThemeBase } from "./themePreset";
+import { themeFontIdentity, type ThemeFont } from "./themeFont";
 
 export interface PresetNameEntry {
     base: ThemeBase;
     colors: Partial<Record<string, string>>;
+    /** Compared by identity: a copied font matches its original (sourceMxc). */
+    font?: ThemeFont;
 }
 
 export interface PresetNameChoice {
@@ -42,7 +45,7 @@ function suffixNumber(base: string, key: string): number | null {
 /**
  * Choose the name for a shared preset.
  *
- * 1. If a custom preset under `base` or "base N" has the same base and colors,
+ * 1. If a custom preset under `base` or "base N" has the same base, colors and font,
  *    reuse it (the smallest such N wins).
  * 2. Otherwise return the first free name: `base`, then "base 2", "base 3", ...
  *    A name is free when it is neither a custom preset nor a built-in.
@@ -61,6 +64,7 @@ export function pickThemePresetName(
         if (
             entry.base === shared.base &&
             sameColors(entry.colors, shared.colors) &&
+            themeFontIdentity(entry.font) === themeFontIdentity(shared.font) &&
             (match === null || n < match.n)
         ) {
             match = { name: key, n };

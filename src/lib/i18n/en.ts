@@ -3096,6 +3096,21 @@ export const en = {
     "themeColorEditor.custom": "Custom - {customFontName}",
     "themeColorEditor.replaceCustomFont": "Replace custom font…",
     "themeColorEditor.uploadCustomFont": "Upload custom font…",
+    "themeColorEditor.themeFont": "Theme font",
+    "themeColorEditor.themeFontHint":
+        "Travels with the theme code. Saved to your own server when you save the theme.",
+    "themeColorEditor.chooseFont": "Choose font",
+    "themeColorEditor.saveFont": "Save font",
+    "themeColorEditor.removeFont": "Remove font",
+    "themeColorEditor.fontReadyToSave":
+        "{name} is ready. It uploads when you save.",
+    "themeColorEditor.fontInUse": "Current font: {name}",
+    "themeColorEditor.fontTooLarge": "Font files must be 2 MB or smaller.",
+    "themeColorEditor.fontNotAFont": "That file is not a usable font.",
+    "themeColorEditor.fontUnsupportedType":
+        "Choose a .woff2, .woff, .ttf or .otf font.",
+    "themeColorEditor.fontUploadFailed":
+        "The font could not be uploaded. Try again.",
     "themeColorEditor.woff2TtfOrOtfUpTo":
         ".woff2, .ttf, or .otf up to 10 MB. Stored on this device only.",
     "themeColorEditor.theQuickBrownFoxJumpsOver":

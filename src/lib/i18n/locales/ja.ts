@@ -2785,6 +2785,23 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.custom": "カスタム - {customFontName}",
     "themeColorEditor.replaceCustomFont": "カスタムフォントを差し替え…",
     "themeColorEditor.uploadCustomFont": "カスタムフォントをアップロード…",
+    "themeColorEditor.themeFont": "テーマのフォント",
+    "themeColorEditor.themeFontHint":
+        "テーマコードに含まれます。テーマを保存すると、ご自身のサーバーに保存されます。",
+    "themeColorEditor.chooseFont": "フォントを選択",
+    "themeColorEditor.saveFont": "フォントを保存",
+    "themeColorEditor.removeFont": "フォントを削除",
+    "themeColorEditor.fontReadyToSave":
+        "{name} の準備ができました。保存時にアップロードされます。",
+    "themeColorEditor.fontInUse": "現在のフォント: {name}",
+    "themeColorEditor.fontTooLarge":
+        "フォントファイルは 2 MB 以下にしてください。",
+    "themeColorEditor.fontNotAFont":
+        "このファイルは使用できるフォントではありません。",
+    "themeColorEditor.fontUnsupportedType":
+        ".woff2、.woff、.ttf、.otf のフォントを選択してください。",
+    "themeColorEditor.fontUploadFailed":
+        "フォントをアップロードできませんでした。もう一度お試しください。",
     "themeColorEditor.woff2TtfOrOtfUpTo":
         ".woff2、.ttf、.otf で最大10 MB。このデバイスにのみ保存されます。",
     "themeColorEditor.theQuickBrownFoxJumpsOver":

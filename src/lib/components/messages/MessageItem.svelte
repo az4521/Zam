@@ -2972,7 +2972,7 @@
             );
             if (!preset) return;
             e.preventDefault();
-            applyThemeFromShareCode(preset);
+            void applyThemeFromShareCode(preset);
         }
         node.addEventListener("click", onClick);
         return {

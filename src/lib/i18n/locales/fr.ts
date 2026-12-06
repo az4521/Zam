@@ -3074,6 +3074,23 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.custom": "Personnalisée - {customFontName}",
     "themeColorEditor.replaceCustomFont": "Remplacer la police personnalisée…",
     "themeColorEditor.uploadCustomFont": "Importer une police personnalisée…",
+    "themeColorEditor.themeFont": "Police du thème",
+    "themeColorEditor.themeFontHint":
+        "Transmise avec le code du thème. Enregistrée sur votre propre serveur à l'enregistrement du thème.",
+    "themeColorEditor.chooseFont": "Choisir une police",
+    "themeColorEditor.saveFont": "Enregistrer la police",
+    "themeColorEditor.removeFont": "Retirer la police",
+    "themeColorEditor.fontReadyToSave":
+        "{name} est prête. Elle sera envoyée à l'enregistrement.",
+    "themeColorEditor.fontInUse": "Police actuelle : {name}",
+    "themeColorEditor.fontTooLarge":
+        "Les fichiers de police doivent faire 2 Mo maximum.",
+    "themeColorEditor.fontNotAFont":
+        "Ce fichier n'est pas une police utilisable.",
+    "themeColorEditor.fontUnsupportedType":
+        "Choisissez une police .woff2, .woff, .ttf ou .otf.",
+    "themeColorEditor.fontUploadFailed":
+        "La police n'a pas pu être envoyée. Réessayez.",
     "themeColorEditor.woff2TtfOrOtfUpTo":
         ".woff2, .ttf ou .otf jusqu'à 10 Mo. Stockée sur cet appareil uniquement.",
     "themeColorEditor.theQuickBrownFoxJumpsOver":

@@ -116,6 +116,11 @@ import {
     registerCustomFontFace,
     unregisterCustomFontFace,
 } from "$lib/utils/customFont";
+import {
+    sanitizeThemeFont,
+    syncThemeFont,
+    type ThemeFont,
+} from "$lib/utils/themeFont";
 
 import {
     DEFAULT_VIDEO_CODEC_CHOICE,
@@ -846,6 +851,8 @@ applySpellCheck(settingsState.spellCheckEnabled);
 applyInterfaceScale(settingsState.interfaceScale);
 applyMessageTextScale(settingsState.messageTextScale);
 applyMessageFont(settingsState.messageFont);
+// The active theme's font is layered over the message font (utils/themeFont).
+syncActiveThemeFont();
 
 // Boot apply: register the uploaded custom font (if any) from IndexedDB, then
 // re-apply the font var so a "custom" selection paints with real glyphs once
@@ -883,6 +890,16 @@ export async function initCustomFont(): Promise<void> {
     }
 }
 void initCustomFont();
+
+/** Apply the active preset's theme font (or remove it). The bytes are fetched
+ *  by the loader registered from the app shell; until then nothing is applied. */
+function syncActiveThemeFont(): void {
+    const resolved = resolveActivePreset(
+        settingsState.activePreset,
+        settingsState.themePresets,
+    );
+    syncThemeFont(resolved.font ?? null);
+}
 
 /** Returns the colors for the active preset, or null if none is active or it has no overrides. */
 export function activePresetColors(): ThemeColors | null {
@@ -1019,6 +1036,7 @@ function reapplyActivePreset(): void {
         Object.keys(resolved.colors).length === 0 ? null : resolved.colors;
     writeString("themeVars", themeColorsToCssText(colors));
     applyPreset(resolved.base as Theme, colors);
+    syncActiveThemeFont();
 }
 
 /**
@@ -1102,6 +1120,7 @@ export function applyCustomization(c: ClientCustomization): void {
             Object.keys(resolved.colors).length === 0 ? null : resolved.colors;
         writeString("themeVars", themeColorsToCssText(colors));
         applyPreset(resolved.base as Theme, colors);
+        syncActiveThemeFont();
     }
     if (c.timeClock !== undefined) {
         settingsState.timeClock = normalizeTimeClock(c.timeClock);
@@ -2155,23 +2174,38 @@ export function setActivePreset(name: string): void {
         Object.keys(resolved.colors).length === 0 ? null : resolved.colors;
     writeString("themeVars", themeColorsToCssText(colors));
     applyPreset(resolved.base as Theme, colors);
+    syncActiveThemeFont();
     customizationChanged();
 }
 
-/** Save a custom preset with base and color overrides. Refuses to shadow a built-in name. */
+/** Save a custom preset with base and color overrides. Refuses to shadow a built-in name.
+ *  `font`: a font to set, `null` to remove it, or omitted to keep the preset's
+ *  current font (the live colour editor saves without one). */
 export function saveCustomPreset(
     name: string,
     base: ThemeBase,
     colors: Partial<Record<string, string>>,
+    font?: ThemeFont | null,
 ): void {
     if (!name) return;
     if (isBuiltinPreset(name)) {
         throw new Error(t("settings.cannotSaveAPresetWithBuilt", { name }));
     }
     const clean = sanitizeThemeColors(colors);
-    savePresetLocally(name, { base, colors: clean });
+    const kept =
+        font === undefined
+            ? settingsState.themePresets[name]?.font
+            : font === null
+              ? undefined
+              : sanitizeThemeFont(font, { allowSource: true });
+    savePresetLocally(name, {
+        base,
+        colors: clean,
+        ...(kept ? { font: kept } : {}),
+    });
     if (settingsState.activePreset === name) {
         applyPreset(base as Theme, clean);
+        syncActiveThemeFont();
     }
     customizationChanged();
 }

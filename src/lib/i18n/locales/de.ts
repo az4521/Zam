@@ -3101,6 +3101,23 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.custom": "Eigene - {customFontName}",
     "themeColorEditor.replaceCustomFont": "Eigene Schriftart ersetzen…",
     "themeColorEditor.uploadCustomFont": "Eigene Schriftart hochladen…",
+    "themeColorEditor.themeFont": "Design-Schriftart",
+    "themeColorEditor.themeFontHint":
+        "Wird im Design-Code mitgeschickt. Wird beim Speichern des Designs auf deinem Server abgelegt.",
+    "themeColorEditor.chooseFont": "Schriftart wählen",
+    "themeColorEditor.saveFont": "Schriftart speichern",
+    "themeColorEditor.removeFont": "Schriftart entfernen",
+    "themeColorEditor.fontReadyToSave":
+        "{name} ist bereit. Sie wird beim Speichern hochgeladen.",
+    "themeColorEditor.fontInUse": "Aktuelle Schriftart: {name}",
+    "themeColorEditor.fontTooLarge":
+        "Schriftdateien dürfen höchstens 2 MB groß sein.",
+    "themeColorEditor.fontNotAFont":
+        "Diese Datei ist keine verwendbare Schriftart.",
+    "themeColorEditor.fontUnsupportedType":
+        "Wähle eine Schriftart im Format .woff2, .woff, .ttf oder .otf.",
+    "themeColorEditor.fontUploadFailed":
+        "Die Schriftart konnte nicht hochgeladen werden. Versuche es erneut.",
     "themeColorEditor.woff2TtfOrOtfUpTo":
         ".woff2, .ttf oder .otf bis 10 MB. Nur auf diesem Gerät gespeichert.",
     "themeColorEditor.theQuickBrownFoxJumpsOver":

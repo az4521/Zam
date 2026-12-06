@@ -196,11 +196,40 @@ export function applyMessageTextScale(percent: number): void {
  * Removes the property for "system" to inherit default.
  */
 export function applyMessageFont(key: MessageFontKey): void {
+    messageFontKey = resolveMessageFont(key);
     if (typeof document === "undefined") return;
-    const stack = messageFontFamily(resolveMessageFont(key));
+    const stack = composeFontStack(messageFontKey);
     if (stack === null) {
         document.documentElement.style.removeProperty("--zam-font-family");
     } else {
         document.documentElement.style.setProperty("--zam-font-family", stack);
     }
+}
+
+/** The stack the app-wide font var reads when no message font is chosen: the
+ *  same families as the body rule in app.css. */
+export const UI_FALLBACK_STACK = `"gg sans", "Helvetica Neue", Helvetica, Arial, sans-serif`;
+
+/** The message font last applied, kept so a theme font can be layered over it. */
+let messageFontKey: MessageFontKey = "system";
+/** The family of the active preset's theme font, or null when none is active. */
+let themeFontFamilyName: string | null = null;
+
+/**
+ * Stack for --zam-font-family. While a theme with a font is active, the theme
+ * font comes first and the chosen message font (or the UI stack) follows, so
+ * glyphs the theme font lacks still come from the user's own choice. Returns
+ * null (inherit the app.css stack) when neither applies.
+ */
+function composeFontStack(key: MessageFontKey): string | null {
+    const base = messageFontFamily(key);
+    if (themeFontFamilyName === null) return base;
+    return `"${themeFontFamilyName}", ${base ?? UI_FALLBACK_STACK}`;
+}
+
+/** Layer the active preset's theme font over the message font (null removes
+ *  it). Called by utils/themeFont when the active preset's font is applied. */
+export function setThemeFontFamily(family: string | null): void {
+    themeFontFamilyName = family;
+    applyMessageFont(messageFontKey);
 }

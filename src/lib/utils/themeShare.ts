@@ -1,10 +1,14 @@
 import { sanitizeThemeColors, type ThemeColors } from "./themePalette";
 import type { ThemeBase } from "./themePreset";
+import { sanitizeThemeFont, type ThemeFont } from "./themeFont";
 
 export interface SharedPreset {
     name?: string;
     base: ThemeBase;
     colors: ThemeColors;
+    /** Optional font, as the sharer's mxc. The importer copies it to its own
+     *  homeserver (see utils/themeCodeApply). */
+    font?: ThemeFont;
 }
 
 function toBase64(s: string): string {
@@ -20,12 +24,19 @@ function fromBase64(b64: string): string {
     return new TextDecoder().decode(bytes);
 }
 
+/**
+ * Encode a shared theme. The format stays `v: 1`: the font is an extra optional
+ * key. Decoders that predate fonts read only name/base/colors and ignore it, so
+ * they still apply the colours. A font's `sourceMxc` is never sent.
+ */
 export function encodeThemePreset(preset: SharedPreset): string {
+    const font = sanitizeThemeFont(preset.font);
     const payload = {
         v: 1,
         ...(preset.name ? { name: preset.name } : {}),
         base: preset.base,
         colors: preset.colors,
+        ...(font ? { font } : {}),
     };
     return "zam-theme:" + toBase64(JSON.stringify(payload));
 }
@@ -59,7 +70,14 @@ export function decodeThemePreset(input: string): SharedPreset | null {
             base = parsed.base as ThemeBase;
         }
 
-        return name ? { name, base, colors } : { base, colors };
+        // A malformed font is dropped; the colours still come through.
+        const font = sanitizeThemeFont(parsed?.font);
+
+        const out: SharedPreset = name
+            ? { name, base, colors }
+            : { base, colors };
+        if (font) out.font = font;
+        return out;
     } catch {
         return null;
     }

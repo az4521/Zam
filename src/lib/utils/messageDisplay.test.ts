@@ -3,6 +3,8 @@ import {
     resolveMessageFontSize,
     resolveMessageFont,
     messageFontFamily,
+    setThemeFontFamily,
+    UI_FALLBACK_STACK,
     MESSAGE_FONTS,
     MSG_FONT_SIZE_DEFAULT,
     resolveInterfaceScale,
@@ -218,5 +220,33 @@ describe("custom font key", () => {
     });
     it("messageFontFamily('system') is still null", () => {
         expect(messageFontFamily("system")).toBeNull();
+    });
+});
+
+describe("theme font layered over the message font", () => {
+    const fontVar = () =>
+        document.documentElement.style.getPropertyValue("--zam-font-family");
+
+    it("puts the theme font first and keeps the message font as fallback", () => {
+        applyMessageFont("inter");
+        setThemeFontFamily("ZamThemeFontTest");
+        expect(fontVar()).toBe(
+            `"ZamThemeFontTest", ${messageFontFamily("inter")}`,
+        );
+    });
+
+    it("falls back to the UI stack when the message font is system", () => {
+        applyMessageFont("system");
+        setThemeFontFamily("ZamThemeFontTest");
+        expect(fontVar()).toBe(`"ZamThemeFontTest", ${UI_FALLBACK_STACK}`);
+    });
+
+    it("restores the message font when the theme font is removed", () => {
+        applyMessageFont("atkinson");
+        setThemeFontFamily("ZamThemeFontTest");
+        setThemeFontFamily(null);
+        expect(fontVar()).toBe(messageFontFamily("atkinson"));
+        applyMessageFont("system");
+        expect(fontVar()).toBe("");
     });
 });

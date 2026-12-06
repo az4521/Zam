@@ -19,6 +19,15 @@
     } from "$lib/stores/settings.svelte";
     import { applyThemeColors } from "$lib/utils/theme";
     import { activateSharedPreset } from "$lib/utils/themeCodeApply";
+    import { uploadThemeFont } from "$lib/matrix/themeFont";
+    import {
+        THEME_FONT_PREVIEW_FAMILY,
+        removeFontFace,
+        swapFontFace,
+        themeFontFileCheck,
+        type ThemeFont,
+        type ThemeFontProblem,
+    } from "$lib/utils/themeFont";
     import {
         THEME_TOKENS,
         resolveEffectiveColors,
@@ -62,6 +71,18 @@
     let fontUploadError = $state<string | null>(null);
     let fontUploadBusy = $state(false);
     let deletePending = $state<string | null>(null);
+    // Theme font: a picked file is staged here and uploaded only when the
+    // theme is saved (the pick-then-confirm rule of PackUploadForm).
+    let stagedFont = $state<{
+        name: string;
+        mimetype: string;
+        bytes: ArrayBuffer;
+    } | null>(null);
+    let themeFontError = $state<string | null>(null);
+    let themeFontBusy = $state(false);
+    let themeFontInput = $state<HTMLInputElement | null>(null);
+    /** The FontFace behind the staged preview line; not a reactive value. */
+    let previewFace: FontFace | null = null;
 
     async function handleFontFile(e: Event) {
         const input = e.currentTarget as HTMLInputElement;
@@ -84,6 +105,9 @@
 
     const activePresetName = $derived(settingsState.activePreset);
     const activeIsBuiltin = $derived(isBuiltinPreset(activePresetName));
+    const activeFont = $derived<ThemeFont | null>(
+        settingsState.themePresets[activePresetName]?.font ?? null,
+    );
     const allPresetNames = $derived(
         orderedPresetNames(settingsState.themePresets),
     );
@@ -112,6 +136,96 @@
     function selectPreset(name: string) {
         setActivePreset(name);
         draft = { ...getPresetColors(name) };
+        clearStagedFont();
+    }
+
+    function clearStagedFont() {
+        removeFontFace(previewFace);
+        previewFace = null;
+        stagedFont = null;
+        themeFontError = null;
+    }
+
+    function themeFontProblemText(problem: ThemeFontProblem): string {
+        if (problem === "large") return t("themeColorEditor.fontTooLarge");
+        if (problem === "empty") return t("themeColorEditor.fontNotAFont");
+        return t("themeColorEditor.fontUnsupportedType");
+    }
+
+    /** Check and stage a picked font file. Nothing is uploaded here. */
+    async function handleThemeFontFile(e: Event) {
+        const input = e.currentTarget as HTMLInputElement;
+        const file = input.files?.[0];
+        input.value = ""; // allow re-selecting the same file later
+        if (!file) return;
+        themeFontError = null;
+        const check = themeFontFileCheck({
+            name: file.name,
+            size: file.size,
+            type: file.type,
+        });
+        if (!check.ok) {
+            themeFontError = themeFontProblemText(check.problem);
+            return;
+        }
+        themeFontBusy = true;
+        try {
+            const bytes = await file.arrayBuffer();
+            // Validates by loading the face; a bad file leaves the old preview.
+            previewFace = await swapFontFace(
+                previewFace,
+                THEME_FONT_PREVIEW_FAMILY,
+                bytes,
+            );
+            stagedFont = {
+                name: check.displayName,
+                mimetype: check.mimetype,
+                bytes,
+            };
+        } catch {
+            themeFontError = t("themeColorEditor.fontNotAFont");
+        } finally {
+            themeFontBusy = false;
+        }
+    }
+
+    /** Upload a staged font to the user's media repo. Throws on failure. */
+    async function uploadStagedFont(staged: {
+        name: string;
+        mimetype: string;
+        bytes: ArrayBuffer;
+    }): Promise<ThemeFont> {
+        const mxc = await uploadThemeFont(staged.bytes, staged.mimetype);
+        return { mxc, name: staged.name, mimetype: staged.mimetype };
+    }
+
+    /** Save the staged font onto the active custom preset. */
+    async function handleSaveThemeFont() {
+        const staged = stagedFont;
+        if (!staged || activeIsBuiltin) return;
+        // Capture the target first: the user may switch presets mid-upload.
+        const name = activePresetName;
+        const base = currentBase;
+        const colors = draft;
+        themeFontBusy = true;
+        themeFontError = null;
+        try {
+            const font = await uploadStagedFont(staged);
+            saveCustomPreset(name, base, colors, font);
+            clearStagedFont();
+        } catch {
+            themeFontError = t("themeColorEditor.fontUploadFailed");
+        } finally {
+            themeFontBusy = false;
+        }
+    }
+
+    /** Drop the staged font and remove the active preset's font. */
+    function handleRemoveThemeFont() {
+        clearStagedFont();
+        if (activeFont && !activeIsBuiltin) {
+            saveCustomPreset(activePresetName, currentBase, draft, null);
+        }
     }
 
     function handleDelete(name: string) {
@@ -119,13 +233,30 @@
         deleteCustomPreset(name);
     }
 
-    function handleSave() {
+    async function handleSave() {
         const name = saveNameInput.trim();
         if (!name) return;
+        // A staged font is uploaded now, as part of saving the theme. Without
+        // one, saving keeps whatever font this name already has.
+        let font: ThemeFont | undefined;
+        const staged = stagedFont;
+        if (staged) {
+            themeFontBusy = true;
+            themeFontError = null;
+            try {
+                font = await uploadStagedFont(staged);
+            } catch {
+                themeFontError = t("themeColorEditor.fontUploadFailed");
+                return;
+            } finally {
+                themeFontBusy = false;
+            }
+        }
         try {
-            saveCustomPreset(name, currentBase, draft);
+            saveCustomPreset(name, currentBase, draft, font);
             setActivePreset(name);
             saveNameInput = "";
+            clearStagedFont();
         } catch (err) {
             importError =
                 err instanceof Error
@@ -144,6 +275,7 @@
                     name: activePresetName || undefined,
                     base: currentBase,
                     colors: draft,
+                    font: activeFont ?? undefined,
                 }),
             );
             copied = true;
@@ -155,7 +287,7 @@
         }
     }
 
-    function handleImport() {
+    async function handleImport() {
         const p = decodeThemePreset(importText);
         if (p === null) {
             importError = t("themeColorEditor.notAValidThemeCode");
@@ -163,7 +295,8 @@
             try {
                 // Same never-overwrite rule as the chat chip: an identical
                 // preset is reused, otherwise the first free "Name N" is used.
-                activateSharedPreset(p);
+                // A font is copied to this server before the save.
+                await activateSharedPreset(p);
                 draft = { ...p.colors };
                 importError = "";
                 importText = "";
@@ -217,6 +350,7 @@
     }
 
     onDestroy(() => {
+        clearStagedFont();
         // Restore active preset's colors on unmount
         const activeColors = getPresetColors(settingsState.activePreset);
         applyThemeColors(
@@ -670,6 +804,75 @@
                 {/each}
             </div>
         </div>
+    </div>
+
+    <!-- Theme font: carried in the theme code, saved to the user's own server -->
+    <div class="mb-4 pb-4 border-b border-zam-divider">
+        <p class="text-sm text-zam-textPrimary">
+            {t("themeColorEditor.themeFont")}
+        </p>
+        <p class="text-xs text-zam-textMuted mb-2">
+            {t("themeColorEditor.themeFontHint")}
+        </p>
+        <input
+            bind:this={themeFontInput}
+            type="file"
+            accept=".woff2,.woff,.ttf,.otf,font/woff2,font/woff,font/ttf,font/otf"
+            class="hidden"
+            onchange={handleThemeFontFile}
+        />
+        <div class="flex flex-wrap items-center gap-2">
+            <button
+                type="button"
+                class="px-3 py-1.5 rounded bg-zam-backgroundSecondary text-sm text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50 transition-colors"
+                onclick={() => themeFontInput?.click()}
+                disabled={activeIsBuiltin || themeFontBusy}
+            >
+                {t("themeColorEditor.chooseFont")}
+            </button>
+            {#if stagedFont}
+                <button
+                    type="button"
+                    class="px-3 py-1.5 rounded bg-zam-accent text-sm text-white hover:bg-zam-accent/90 disabled:opacity-50 transition-colors"
+                    onclick={handleSaveThemeFont}
+                    disabled={activeIsBuiltin || themeFontBusy}
+                >
+                    {t("themeColorEditor.saveFont")}
+                </button>
+            {/if}
+            {#if stagedFont || activeFont}
+                <button
+                    type="button"
+                    class="px-2 py-1 rounded text-xs text-zam-danger hover:bg-zam-danger hover:text-white disabled:opacity-50 transition-colors"
+                    onclick={handleRemoveThemeFont}
+                    disabled={activeIsBuiltin || themeFontBusy}
+                >
+                    {t("themeColorEditor.removeFont")}
+                </button>
+            {/if}
+        </div>
+        {#if stagedFont}
+            <p class="mt-1 text-xs text-zam-textMuted">
+                {t("themeColorEditor.fontReadyToSave", {
+                    name: stagedFont.name,
+                })}
+            </p>
+        {:else if activeFont}
+            <p class="mt-1 text-xs text-zam-textMuted">
+                {t("themeColorEditor.fontInUse", { name: activeFont.name })}
+            </p>
+        {/if}
+        {#if themeFontError}
+            <p class="mt-1 text-xs text-zam-danger">{themeFontError}</p>
+        {/if}
+        <p
+            class="mt-3 text-zam-textPrimary"
+            style="font-size: 0.875rem;{stagedFont
+                ? ` font-family: "${THEME_FONT_PREVIEW_FAMILY}", sans-serif;`
+                : ''}"
+        >
+            {t("themeColorEditor.theQuickBrownFoxJumpsOver")}
+        </p>
     </div>
 
     <!-- Contrast warnings -->

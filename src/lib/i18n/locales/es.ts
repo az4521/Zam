@@ -3139,6 +3139,22 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.custom": "Personalizada - {customFontName}",
     "themeColorEditor.replaceCustomFont": "Sustituir la fuente personalizada…",
     "themeColorEditor.uploadCustomFont": "Subir una fuente personalizada…",
+    "themeColorEditor.themeFont": "Fuente del tema",
+    "themeColorEditor.themeFontHint":
+        "Viaja con el código del tema. Se guarda en tu propio servidor al guardar el tema.",
+    "themeColorEditor.chooseFont": "Elegir fuente",
+    "themeColorEditor.saveFont": "Guardar fuente",
+    "themeColorEditor.removeFont": "Quitar fuente",
+    "themeColorEditor.fontReadyToSave":
+        "{name} está lista. Se sube al guardar.",
+    "themeColorEditor.fontInUse": "Fuente actual: {name}",
+    "themeColorEditor.fontTooLarge":
+        "Los archivos de fuente deben pesar 2 MB como máximo.",
+    "themeColorEditor.fontNotAFont": "Ese archivo no es una fuente utilizable.",
+    "themeColorEditor.fontUnsupportedType":
+        "Elige una fuente .woff2, .woff, .ttf u .otf.",
+    "themeColorEditor.fontUploadFailed":
+        "No se pudo subir la fuente. Inténtalo de nuevo.",
     "themeColorEditor.woff2TtfOrOtfUpTo":
         ".woff2, .ttf u .otf de hasta 10 MB. Se guarda solo en este dispositivo.",
     "themeColorEditor.theQuickBrownFoxJumpsOver":
