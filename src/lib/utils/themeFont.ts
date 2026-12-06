@@ -185,6 +185,61 @@ export function themeFontIdentity(font: ThemeFont | undefined): string | null {
     return font.sourceMxc ?? font.mxc;
 }
 
+/** Pure: the mxcs of the fonts a set of presets carries. */
+export function presetFontMxcs(
+    presets: Iterable<{ font?: ThemeFont } | undefined>,
+): Set<string> {
+    const mxcs = new Set<string>();
+    for (const preset of presets) {
+        if (preset?.font?.mxc) mxcs.add(preset.font.mxc);
+    }
+    return mxcs;
+}
+
+/**
+ * Pure: fonts a preset change stopped using. An mxc counts when `before`
+ * carried it and neither `after` nor `keep` (other accounts' presets) does.
+ */
+export function droppedThemeFonts(
+    before: Set<string>,
+    after: Set<string>,
+    keep: Set<string> = new Set(),
+): string[] {
+    return [...before].filter((mxc) => !after.has(mxc) && !keep.has(mxc));
+}
+
+// ---- Device cache (Cache Storage, keyed by mxc) ----
+// The bytes are written by matrix/themeFont (fetchThemeFontBytes). The key and
+// eviction live here so the settings store can drop a font without importing
+// the media layer.
+
+export const THEME_FONT_CACHE_NAME = "zam-theme-fonts-v1";
+const CACHE_HOST = "https://themefont.invalid/";
+
+export const themeFontCacheRequest = (mxc: string) =>
+    new Request(`${CACHE_HOST}${encodeURIComponent(mxc)}`);
+
+export async function openThemeFontCache(): Promise<Cache | null> {
+    if (typeof caches === "undefined") return null;
+    try {
+        return await caches.open(THEME_FONT_CACHE_NAME);
+    } catch {
+        return null; // storage blocked: every call just skips the cache
+    }
+}
+
+/** Delete these fonts' cached bytes from the device. Never throws. */
+export async function evictThemeFonts(mxcs: readonly string[]): Promise<void> {
+    if (mxcs.length === 0) return;
+    const cache = await openThemeFontCache();
+    if (!cache) return;
+    await Promise.all(
+        mxcs.map((mxc) =>
+            cache.delete(themeFontCacheRequest(mxc)).catch(() => false),
+        ),
+    );
+}
+
 // ---- FontFace lifecycle (DOM-guarded, live-verified) ----
 
 type ByteLoader = (mxc: string) => Promise<ArrayBuffer>;

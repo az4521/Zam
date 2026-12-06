@@ -43,12 +43,13 @@ import {
     type ParticipantAudio,
 } from "$lib/utils/participantAudio";
 import { auth } from "$lib/stores/auth.svelte";
-import { getActiveAccount } from "$lib/stores/accounts.svelte";
+import { accountsState, getActiveAccount } from "$lib/stores/accounts.svelte";
 import { showToast } from "$lib/stores/toasts.svelte";
 import { onSessionTeardown } from "$lib/utils/sessionCleanup";
 import {
     readScoped,
     removeScoped,
+    scopedKey,
     writeScoped,
 } from "$lib/utils/scopedStorage";
 import {
@@ -117,6 +118,9 @@ import {
     unregisterCustomFontFace,
 } from "$lib/utils/customFont";
 import {
+    droppedThemeFonts,
+    evictThemeFonts,
+    presetFontMxcs,
     sanitizeThemeFont,
     syncThemeFont,
     type ThemeFont,
@@ -1005,9 +1009,51 @@ function adoptPresetCollection(next: PresetCollection): void {
 /** Set the in-memory collection (capped) and write it to the account cache.
  *  Does not notify the transport: callers decide whether to sync. */
 function commitPresetCollection(next: PresetCollection): void {
+    const fontsBefore = presetFontMxcs(
+        Object.values(settingsState.themePresets),
+    );
     settingsState.themePresets = capPresets(next.presets);
     settingsState.themePresetTombstones = next.tombstones;
     persistPresetCache();
+    evictUnusedThemeFonts(fontsBefore);
+}
+
+/** Drop the cached bytes of fonts the presets no longer use: a preset that
+ *  carried one was deleted (here or on another device) or its font replaced.
+ *  A font still used by another signed-in account's presets on this device
+ *  is kept, since the cache is shared by every account. */
+function evictUnusedThemeFonts(fontsBefore: Set<string>): void {
+    if (fontsBefore.size === 0) return;
+    const fontsAfter = presetFontMxcs(
+        Object.values(settingsState.themePresets),
+    );
+    const current = currentUserIdOrActive();
+    const keep = new Set<string>();
+    for (const { userId } of accountsState.registry.accounts) {
+        if (userId === current) continue;
+        for (const mxc of cachedPresetFontMxcs(userId)) keep.add(mxc);
+    }
+    void evictThemeFonts(droppedThemeFonts(fontsBefore, fontsAfter, keep));
+}
+
+/** The font mxcs in another account's cached presets. Reads the scoped key
+ *  directly: readScoped would adopt the legacy bare key for that account. */
+function cachedPresetFontMxcs(userId: string): Set<string> {
+    try {
+        const raw = localStorage.getItem(scopedKey(PRESETS_CACHE, userId));
+        const parsed: unknown = JSON.parse(raw ?? "{}");
+        if (!parsed || typeof parsed !== "object") return new Set();
+        return presetFontMxcs(
+            Object.values(parsed as Record<string, unknown>).map((p) => ({
+                font:
+                    p && typeof p === "object"
+                        ? sanitizeThemeFont((p as { font?: unknown }).font)
+                        : undefined,
+            })),
+        );
+    } catch {
+        return new Set();
+    }
 }
 
 function persistPresetCache(): void {

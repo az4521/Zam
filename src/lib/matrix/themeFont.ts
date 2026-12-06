@@ -12,25 +12,12 @@ import { fetchMediaBytes, mxcToHttp, uploadContent } from "./media";
 import {
     THEME_FONT_MAX_BYTES,
     loadFontFace,
+    openThemeFontCache as openCache,
     setThemeFontLoader,
     sniffFontMimetype,
+    themeFontCacheRequest as entryRequest,
     type ThemeFont,
 } from "$lib/utils/themeFont";
-
-export const THEME_FONT_CACHE_NAME = "zam-theme-fonts-v1";
-const HOST = "https://themefont.invalid/";
-
-const entryRequest = (mxc: string) =>
-    new Request(`${HOST}${encodeURIComponent(mxc)}`);
-
-async function openCache(): Promise<Cache | null> {
-    if (typeof caches === "undefined") return null;
-    try {
-        return await caches.open(THEME_FONT_CACHE_NAME);
-    } catch {
-        return null; // storage blocked: every call just skips the cache
-    }
-}
 
 /** Whether the bytes parse as a font. Builds a face that is never added. */
 async function isUsableFont(bytes: ArrayBuffer): Promise<boolean> {

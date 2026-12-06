@@ -4,6 +4,8 @@ import {
     THEME_FONT_MAX_BYTES,
     THEME_FONT_NAME_MAX,
     cleanThemeFontName,
+    droppedThemeFonts,
+    presetFontMxcs,
     sanitizeThemeFont,
     sniffFontMimetype,
     themeFontFamily,
@@ -308,5 +310,39 @@ describe("saved presets with a font", () => {
             () => false,
         );
         expect(choice.reuse).toBe(false);
+    });
+});
+
+describe("presetFontMxcs / droppedThemeFonts", () => {
+    const THIRD = "mxc://example.org/Third";
+    const font = (mxc: string) => ({ font: { mxc, name: "F" } });
+
+    it("collects each preset font once and skips presets without one", () => {
+        const set = presetFontMxcs([font(MXC), {}, font(MXC), undefined]);
+        expect([...set]).toEqual([MXC]);
+    });
+
+    it("drops a font only when no remaining preset uses it", () => {
+        const before = presetFontMxcs([font(MXC), font(OTHER), font(OTHER)]);
+        // One of the two OTHER presets was deleted, and the MXC one.
+        const after = presetFontMxcs([font(OTHER)]);
+        expect(droppedThemeFonts(before, after)).toEqual([MXC]);
+    });
+
+    it("treats a replaced font as dropped", () => {
+        const before = presetFontMxcs([font(MXC)]);
+        const after = presetFontMxcs([font(THIRD)]);
+        expect(droppedThemeFonts(before, after)).toEqual([MXC]);
+    });
+
+    it("keeps a font another account still uses", () => {
+        const before = presetFontMxcs([font(MXC)]);
+        expect(droppedThemeFonts(before, new Set(), new Set([MXC]))).toEqual(
+            [],
+        );
+    });
+
+    it("never drops a font that only `after` carries", () => {
+        expect(droppedThemeFonts(new Set(), new Set([MXC]))).toEqual([]);
     });
 });
