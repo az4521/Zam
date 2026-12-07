@@ -1,72 +1,91 @@
 /**
- * Should the target room's STORED draft be deleted once a send lands?
+ * What is left of the STORED draft of a room once a send lands?
  *
- * Sent text is not a draft of the room it went to, so the entry normally has
- * to go — otherwise a room the user switched away from re-offers a caption it
- * has already posted, and Enter posts it twice.
+ * Sent text is not a draft of the room it went to, so the sent part has to go
+ * — otherwise a room the user switched away from re-offers a caption it has
+ * already posted, and Enter posts it twice.
  *
- * But the stored draft is only ours to delete if it is still the text we sent.
- * The composer stays editable during an upload, and leaving the room while one
- * is in flight persists whatever the user has typed by then. Deleting that
- * because a caption finally resolved destroys a sentence that was never sent,
- * with no undo — the same loss shouldClearComposerAfterSend prevents in the
- * visible buffer, one layer down in the persisted one.
+ * But the stored draft is only ours to change while it still starts with the
+ * text we sent. The composer stays editable during an upload, and leaving the
+ * room while one is in flight persists whatever the user has typed by then.
+ * Dropping that because a caption finally resolved destroys a sentence that
+ * was never sent, with no undo.
  *
- * `storedText === null` means there is no entry, so there is nothing to
- * protect and the caller's delete is a harmless no-op. Compared verbatim for
- * the same reason as the sibling predicate: a whitespace-only difference is
- * still the user's edit, and the send used the trimmed text. Verbatim also
- * means byte-identical — not same-length, not case-insensitive: editing "hi"
- * to "yo" or to "Hi" mid-upload is an edit like any other.
+ * Returns:
+ * - `null`: leave the stored draft alone. There is no entry, or the entry is
+ *   not ours (the user rewrote or edited inside the sent text), or nothing was
+ *   sent (`textAtSend` is empty and the draft is not).
+ * - `""`: the entry is exactly the text we sent, so the caller deletes it.
+ * - otherwise: the text the user typed after the sent prefix, with leading
+ *   whitespace and newlines trimmed. The caller stores that as the draft.
  *
- * A stale entry left behind by a `false` here self-heals: the composer is
+ * Matching is verbatim, the same as the visible composer: case, interior
+ * characters and trailing whitespace are compared exactly. Only a leading
+ * prefix that is byte-identical to the sent text counts. A stored entry that
+ * merely differs (for example "yo" against a sent "hi") is the user's edit and
+ * stays untouched.
+ *
+ * A stale entry left behind by a `null` here is harmless: the composer is
  * already visibly clear, so the next room switch runs the draft effect's
- * cleanup with blank text, and setDraft treats a blank draft as "no draft"
- * and deletes the entry.
+ * cleanup with blank text, and setDraft treats a blank draft as "no draft".
  */
-export function shouldClearStoredDraft(input: {
+export function storedDraftAfterSend(input: {
     storedText: string | null;
     textAtSend: string;
-}): boolean {
-    return input.storedText === null || input.storedText === input.textAtSend;
+}): string | null {
+    const { storedText, textAtSend } = input;
+    if (storedText === null) return null;
+    if (storedText === textAtSend) return "";
+    if (textAtSend === "" || !storedText.startsWith(textAtSend)) return null;
+    return storedText.slice(textAtSend.length).replace(/^\s+/, "");
 }
 
 /**
- * Should the composer be wiped once a send lands?
+ * What should the visible composer hold once a send lands?
  *
  * A caption (MSC2530) rides on the first queued file, so its "sent" moment is
  * an upload completing — possibly seconds after Send, and the composer stays
  * editable the whole time. Clearing unconditionally at that point destroyed
- * whatever the user had done since, so both halves of this predicate exist to
- * protect work the clear does not own:
+ * whatever the user had done since, so the result protects work the clear
+ * does not own:
  *
  * - **Room:** the composer is shared across rooms (this component stays
  *   mounted), so after a room switch it is showing the NEW room's restored
- *   draft. Wiping it would delete text that was never sent anywhere.
- * - **Text:** if the text differs from what the send captured, the user typed
- *   while the upload was in flight. That new sentence is not the caption we
- *   just delivered, so it is not ours to throw away (and re-rendering would
- *   also yank the caret back to offset 0 mid-typing).
+ *   draft. Anything it holds is not the text we sent, so it is left alone.
+ * - **Text:** if the text still starts with what the send captured, the user
+ *   may have typed after the caption while the upload was in flight. Only that
+ *   sent prefix is removed, and the remainder is kept as the composer's text.
+ *   If the text is identical, the composer is simply cleared. If the caption
+ *   itself was edited (the sent text is not a prefix any more), the text is
+ *   left untouched.
  *
- * Compared verbatim, not trimmed: the send used the trimmed text, but the
- * composer holds what the user actually typed, and a whitespace-only edit is
- * still an edit — the caret has moved and the model changed.
+ * Compared verbatim, not trimmed: the send used the raw composer text, and a
+ * whitespace-only edit is still an edit. Leading whitespace of the remainder
+ * is trimmed so the typed sentence starts cleanly where the caption ended.
  *
- * Note this predicate governs only the VISIBLE clear. The room's stored draft
- * is dropped separately and conditionally, gated on shouldClearStoredDraft:
- * it is deleted only while it is still the text we just sent. Do NOT make that
- * delete unconditional — an earlier revision did, and a caption commit landing
- * after the user typed on then destroyed the longer sentence they had already
- * persisted by switching rooms.
+ * Note this governs only the VISIBLE composer. The room's stored draft is
+ * handled separately by storedDraftAfterSend. Do NOT make either change
+ * unconditional — an earlier revision cleared unconditionally, and a caption
+ * commit landing after the user typed on destroyed the longer sentence they
+ * had already typed or persisted.
+ *
+ * Returns `null` to leave the composer alone, otherwise the new composer text
+ * (`""` for a full clear).
  */
-export function shouldClearComposerAfterSend(input: {
+export function composerTextAfterSend(input: {
     currentRoomId: string;
     targetRoomId: string;
     currentText: string;
     textAtSend: string;
-}): boolean {
-    return (
-        input.currentRoomId === input.targetRoomId &&
-        input.currentText === input.textAtSend
-    );
+}): string | null {
+    if (input.currentRoomId !== input.targetRoomId) return null;
+    if (input.currentText === input.textAtSend) return "";
+    // An empty capture cannot be told apart from "nothing sent", so it must not
+    // be treated as a prefix of everything the user types.
+    if (
+        input.textAtSend === "" ||
+        !input.currentText.startsWith(input.textAtSend)
+    )
+        return null;
+    return input.currentText.slice(input.textAtSend.length).replace(/^\s+/, "");
 }

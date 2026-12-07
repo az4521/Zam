@@ -201,8 +201,8 @@
     import { preUploadFor } from "$lib/stores/preUploads.svelte";
     import type { PreUploadEntry } from "$lib/utils/preUploadCache";
     import {
-        shouldClearComposerAfterSend,
-        shouldClearStoredDraft,
+        composerTextAfterSend,
+        storedDraftAfterSend,
     } from "$lib/utils/composerClear";
     import { insertMention, appendMention } from "$lib/utils/mentionInsert";
     import {
@@ -1690,8 +1690,8 @@
      *
      *  Both halves are conditional, for the same reason: neither the stored
      *  draft nor the visible buffer is ours to wipe once the user has moved on
-     *  from the text we sent. See shouldClearStoredDraft and
-     *  shouldClearComposerAfterSend. */
+     *  from the text we sent. Only the sent prefix is removed; see
+     *  storedDraftAfterSend and composerTextAfterSend. */
     async function sendSedEdit(sed: SedCommand) {
         const forKey = effComposerKey;
         const textAtSend = text;
@@ -1720,27 +1720,49 @@
         // and the "did the user move on" identity check compares the current
         // instance key against the one the send captured. For the main composer
         // effComposerKey === roomId, so this is identical to keying on roomId.
-        if (
-            shouldClearStoredDraft({
-                storedText: getDraft(forKey)?.text ?? null,
-                textAtSend,
-            })
-        )
-            clearDraft(forKey);
-        if (
-            !shouldClearComposerAfterSend({
-                currentRoomId: effComposerKey,
-                targetRoomId: forKey,
-                currentText: text,
-                textAtSend,
-            })
-        )
+        //
+        // Both halves remove only the sent prefix: text the user typed after the
+        // caption survives (see composerTextAfterSend / storedDraftAfterSend).
+        const stored = getDraft(forKey);
+        const storedNext = storedDraftAfterSend({
+            storedText: stored?.text ?? null,
+            textAtSend,
+        });
+        if (storedNext === "") clearDraft(forKey);
+        else if (storedNext !== null && stored)
+            setDraft(
+                forKey,
+                storedNext,
+                new Map(
+                    stored.mentions.filter(([tok]) => storedNext.includes(tok)),
+                ),
+            );
+
+        const currentText = text;
+        const next = composerTextAfterSend({
+            currentRoomId: effComposerKey,
+            targetRoomId: forKey,
+            currentText,
+            textAtSend,
+        });
+        if (next === null) return;
+        if (next === "") {
+            text = "";
+            mentionQuery = null;
+            emojiQuery = null;
+            pendingMentions = new Map();
+            renderComposer(0);
             return;
-        text = "";
-        mentionQuery = null;
-        emojiQuery = null;
-        pendingMentions = new Map();
-        renderComposer(0);
+        }
+        // Keep the caret where the user is typing: it moves back by the number
+        // of characters removed in front of it (never before the start).
+        const removed = currentText.length - next.length;
+        const caret = Math.max(0, getCaretOffset() - removed);
+        pendingMentions = new Map(
+            [...pendingMentions].filter(([tok]) => next.includes(tok)),
+        );
+        text = next;
+        renderComposer(caret);
     }
 
     // The unknown `/word` the last send refused, while its toast is up: sending
