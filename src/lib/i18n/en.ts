@@ -1754,6 +1754,9 @@ export const en = {
         "Attach link previews to messages I send",
     "messagesMediaSettings.sendLinkPreviewsDescription":
         "Builds a preview of each link and sends it with the message, so other clients can show it without fetching the page. On desktop and Android the page is fetched from this device, so the linked site sees your IP address; on the web your homeserver fetches it.",
+    "messagesMediaSettings.autoplayGifVideos": "Autoplay GIF videos",
+    "messagesMediaSettings.autoplayGifVideosDescription":
+        "Videos sent as GIFs start playing on their own. When off, click one to play it.",
     "messagesMediaSettings.pauseVideosOffScreen": "Pause videos off-screen",
     "messagesMediaSettings.pauseAPlayingVideoWhenIt":
         "Pause a playing video when it scrolls out of view to save battery. You restart it yourself when you scroll back.",
@@ -4603,6 +4606,7 @@ export const en = {
     "settingsSearch.linkPreviews": "Link previews",
     "settingsSearch.gifPickerMedia": "GIF picker media",
     "settingsSearch.linkPreviewMedia": "Link preview media",
+    "settingsSearch.autoplayGifVideos": "Autoplay GIF videos",
     "settingsSearch.pauseVideosOffScreen": "Pause videos off-screen",
     "settingsSearch.sendVideosThatStreamFaster":
         "Send videos that stream faster",

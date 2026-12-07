@@ -693,6 +693,38 @@ describe("pauseVideoOnScrollOff", () => {
     });
 });
 
+describe("autoplayGifVideos", () => {
+    const AK = "settings:autoplayGifVideos";
+
+    async function bootAutoplay(stored: string | null) {
+        if (stored === null) localStorage.removeItem(AK);
+        else localStorage.setItem(AK, stored);
+        vi.resetModules();
+        return await import("./settings.svelte");
+    }
+
+    afterEach(() => {
+        localStorage.removeItem(AK);
+    });
+
+    it("defaults to true so GIF videos autoplay out of the box", async () => {
+        const fresh = await bootAutoplay(null);
+        expect(fresh.settingsState.autoplayGifVideos).toBe(true);
+    });
+
+    it("reads a stored false at boot", async () => {
+        const fresh = await bootAutoplay("false");
+        expect(fresh.settingsState.autoplayGifVideos).toBe(false);
+    });
+
+    it("persists the setter's value to localStorage", async () => {
+        const fresh = await bootAutoplay(null);
+        fresh.setAutoplayGifVideos(false);
+        expect(fresh.settingsState.autoplayGifVideos).toBe(false);
+        expect(localStorage.getItem(AK)).toBe("false");
+    });
+});
+
 describe("faststartVideos", () => {
     const FK = "settings:faststartVideos";
 

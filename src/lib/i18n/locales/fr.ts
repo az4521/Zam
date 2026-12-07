@@ -1632,6 +1632,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Joindre les aperçus de liens aux messages que j'envoie",
     "messagesMediaSettings.sendLinkPreviewsDescription":
         "Crée un aperçu de chaque lien et l'envoie avec le message, afin que les autres clients puissent l'afficher sans récupérer la page. Sur ordinateur et Android, la page est récupérée depuis cet appareil, donc le site lié voit votre adresse IP ; sur le web, c'est votre serveur d'accueil qui la récupère.",
+    "messagesMediaSettings.autoplayGifVideos":
+        "Lecture automatique des vidéos GIF",
+    "messagesMediaSettings.autoplayGifVideosDescription":
+        "Les vidéos envoyées en GIF se lancent toutes seules. Si désactivé, cliquez sur une vidéo pour la lire.",
     "messagesMediaSettings.pauseVideosOffScreen":
         "Mettre en pause les vidéos hors écran",
     "messagesMediaSettings.pauseAPlayingVideoWhenIt":
@@ -4671,6 +4675,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.linkPreviews": "Aperçus des liens",
     "settingsSearch.gifPickerMedia": "Médias du sélecteur de GIF",
     "settingsSearch.linkPreviewMedia": "Médias des aperçus de liens",
+    "settingsSearch.autoplayGifVideos": "Lecture automatique des vidéos GIF",
     "settingsSearch.pauseVideosOffScreen":
         "Mettre en pause les vidéos hors écran",
     "settingsSearch.sendVideosThatStreamFaster":

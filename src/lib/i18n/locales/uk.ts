@@ -1811,6 +1811,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Додавати попередній перегляд посилань до надсиланих повідомлень",
     "messagesMediaSettings.sendLinkPreviewsDescription":
         "Створює попередній перегляд кожного посилання і надсилає його разом із повідомленням, щоб інші клієнти могли показати його без завантаження сторінки. На комп'ютері та Android сторінка завантажується з цього пристрою, тож сайт за посиланням бачить вашу IP-адресу; у вебі її завантажує ваш домашній сервер.",
+    "messagesMediaSettings.autoplayGifVideos": "Автовідтворення GIF-відео",
+    "messagesMediaSettings.autoplayGifVideosDescription":
+        "Відео, надіслані як GIF, відтворюються самі. Коли вимкнено, натисніть на відео, щоб відтворити його.",
     "messagesMediaSettings.pauseVideosOffScreen":
         "Призупиняти відео поза екраном",
     "messagesMediaSettings.pauseAPlayingVideoWhenIt":
@@ -4671,6 +4674,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.linkPreviews": "Попередній перегляд посилань",
     "settingsSearch.gifPickerMedia": "Медіа у виборі GIF",
     "settingsSearch.linkPreviewMedia": "Медіа попереднього перегляду посилань",
+    "settingsSearch.autoplayGifVideos": "Автовідтворення GIF-відео",
     "settingsSearch.pauseVideosOffScreen": "Призупиняти відео поза екраном",
     "settingsSearch.sendVideosThatStreamFaster":
         "Надсилати відео, що завантажуються швидше",

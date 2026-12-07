@@ -1652,6 +1652,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Link-Vorschauen an gesendete Nachrichten anhängen",
     "messagesMediaSettings.sendLinkPreviewsDescription":
         "Erstellt für jeden Link eine Vorschau und sendet sie mit der Nachricht, damit andere Clients sie anzeigen können, ohne die Seite abzurufen. Auf Desktop und Android wird die Seite von diesem Gerät abgerufen, daher sieht die verlinkte Website deine IP-Adresse; im Web ruft dein Heimserver sie ab.",
+    "messagesMediaSettings.autoplayGifVideos":
+        "GIF-Videos automatisch abspielen",
+    "messagesMediaSettings.autoplayGifVideosDescription":
+        "Als GIF gesendete Videos starten von selbst. Wenn deaktiviert, auf ein Video klicken, um es abzuspielen.",
     "messagesMediaSettings.pauseVideosOffScreen":
         "Videos außerhalb des Bildschirms pausieren",
     "messagesMediaSettings.pauseAPlayingVideoWhenIt":
@@ -4705,6 +4709,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.linkPreviews": "Linkvorschauen",
     "settingsSearch.gifPickerMedia": "Medien in der GIF-Auswahl",
     "settingsSearch.linkPreviewMedia": "Medien in Linkvorschauen",
+    "settingsSearch.autoplayGifVideos": "GIF-Videos automatisch abspielen",
     "settingsSearch.pauseVideosOffScreen":
         "Videos außerhalb des Bildschirms pausieren",
     "settingsSearch.sendVideosThatStreamFaster":

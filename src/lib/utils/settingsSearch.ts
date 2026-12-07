@@ -204,6 +204,12 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "messages-media",
+        label: t("settingsSearch.autoplayGifVideos"),
+        keywords: ["autoplay", "gif", "video", "loop", "animation"],
+        anchor: "cust-messages",
+    },
+    {
+        tab: "messages-media",
         label: t("settingsSearch.sendVideosThatStreamFaster"),
         keywords: ["faststart", "moov", "mp4", "upload", "optimize", "video"],
         anchor: "cust-messages",

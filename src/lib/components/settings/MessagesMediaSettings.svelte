@@ -20,6 +20,7 @@
         setLinkPreviewsEnabled,
         setSendLinkPreviews,
         setPauseVideoOnScrollOff,
+        setAutoplayGifVideos,
         setFaststartVideos,
         setProgressiveJpegs,
         setStripMetadata,
@@ -657,6 +658,21 @@
                 checked={settingsState.pauseVideoOnScrollOff}
                 onChange={setPauseVideoOnScrollOff}
                 label={t("messagesMediaSettings.pauseVideosOffScreen")}
+            />
+        </div>
+        <div class="flex items-center gap-3 py-2">
+            <div class="flex-1 min-w-0">
+                <p class="text-sm text-zam-textPrimary">
+                    {t("messagesMediaSettings.autoplayGifVideos")}
+                </p>
+                <p class="text-xs text-zam-textMuted">
+                    {t("messagesMediaSettings.autoplayGifVideosDescription")}
+                </p>
+            </div>
+            <ToggleSwitch
+                checked={settingsState.autoplayGifVideos}
+                onChange={setAutoplayGifVideos}
+                label={t("messagesMediaSettings.autoplayGifVideos")}
             />
         </div>
         <div class="flex items-center gap-3 py-2">

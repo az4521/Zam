@@ -1532,6 +1532,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "送信するメッセージにリンクプレビューを添付",
     "messagesMediaSettings.sendLinkPreviewsDescription":
         "各リンクのプレビューを作成してメッセージと一緒に送信するため、他のクライアントはページを取得せずに表示できます。デスクトップとAndroidでは、このデバイスからページを取得するため、リンク先のサイトにあなたのIPアドレスが知られます。Webでは、ホームサーバーがページを取得します。",
+    "messagesMediaSettings.autoplayGifVideos": "GIF動画を自動再生",
+    "messagesMediaSettings.autoplayGifVideosDescription":
+        "GIFとして送信された動画は自動で再生されます。オフの場合は、クリックして再生します。",
     "messagesMediaSettings.pauseVideosOffScreen": "画面外の動画を一時停止",
     "messagesMediaSettings.pauseAPlayingVideoWhenIt":
         "再生中の動画が画面外にスクロールしたら一時停止してバッテリーを節約します。戻ったときにご自身で再開してください。",
@@ -4102,6 +4105,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.linkPreviews": "リンクプレビュー",
     "settingsSearch.gifPickerMedia": "GIFピッカーのメディア",
     "settingsSearch.linkPreviewMedia": "リンクプレビューのメディア",
+    "settingsSearch.autoplayGifVideos": "GIF動画を自動再生",
     "settingsSearch.pauseVideosOffScreen": "画面外の動画を一時停止",
     "settingsSearch.sendVideosThatStreamFaster":
         "ストリーミングが速い形式で動画を送信",

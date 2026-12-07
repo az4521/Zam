@@ -349,11 +349,14 @@
     // GIF-like clips (mautrix fi.mau.gif and friends) play muted and looping,
     // with no controls, so they never make sound (see playWhenVisible). They
     // load exactly like any other video (same source, streamed when large) and
-    // start by themselves near the viewport, except under reduced motion, where
-    // a click starts them as for every video.
+    // start by themselves near the viewport, except under reduced motion or
+    // with the "Autoplay GIF videos" setting off, where a click starts them as
+    // for every video. The setting is read when the tile comes near, so a
+    // change applies to tiles that have not started yet.
     const gifCandidate = $derived(isGifVideoInfo(content?.info));
     function startGifNearViewport() {
-        if (!reducedMotionActive()) playVideo();
+        if (settingsState.autoplayGifVideos && !reducedMotionActive())
+            playVideo();
     }
     // With `loop` the element restarts itself and `ended` never fires; this
     // only restarts a clip that ended anyway (a streamed source that did not loop).

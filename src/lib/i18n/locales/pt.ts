@@ -1778,6 +1778,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Anexar prévias de links às mensagens que eu envio",
     "messagesMediaSettings.sendLinkPreviewsDescription":
         "Cria uma prévia de cada link e a envia junto com a mensagem, para que outros clientes possam exibi-la sem buscar a página. No desktop e no Android, a página é buscada a partir deste dispositivo, então o site do link vê seu endereço IP; na web, quem busca é seu servidor doméstico.",
+    "messagesMediaSettings.autoplayGifVideos":
+        "Reproduzir vídeos GIF automaticamente",
+    "messagesMediaSettings.autoplayGifVideosDescription":
+        "Vídeos enviados como GIF começam a tocar sozinhos. Quando desativado, clique em um para reproduzi-lo.",
     "messagesMediaSettings.pauseVideosOffScreen": "Pausar vídeos fora da tela",
     "messagesMediaSettings.pauseAPlayingVideoWhenIt":
         "Pausa um vídeo em reprodução quando ele sai da área visível, para economizar bateria. Você o reinicia por conta própria ao rolar de volta.",
@@ -4701,6 +4705,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.linkPreviews": "Prévias de links",
     "settingsSearch.gifPickerMedia": "Mídia do seletor de GIF",
     "settingsSearch.linkPreviewMedia": "Mídia da prévia de links",
+    "settingsSearch.autoplayGifVideos": "Reproduzir vídeos GIF automaticamente",
     "settingsSearch.pauseVideosOffScreen": "Pausar vídeos fora da tela",
     "settingsSearch.sendVideosThatStreamFaster":
         "Enviar vídeos que carregam mais rápido",

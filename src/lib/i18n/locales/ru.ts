@@ -1784,6 +1784,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Прикреплять предпросмотр ссылок к отправляемым сообщениям",
     "messagesMediaSettings.sendLinkPreviewsDescription":
         "Создаёт предпросмотр каждой ссылки и отправляет его вместе с сообщением, чтобы другие клиенты могли показать его без загрузки страницы. На компьютере и Android страница загружается с этого устройства, поэтому сайт по ссылке видит ваш IP-адрес; в браузере её загружает ваш домашний сервер.",
+    "messagesMediaSettings.autoplayGifVideos": "Автовоспроизведение GIF-видео",
+    "messagesMediaSettings.autoplayGifVideosDescription":
+        "Видео, отправленные как GIF, воспроизводятся сами. Когда выключено, нажмите на видео, чтобы запустить его.",
     "messagesMediaSettings.pauseVideosOffScreen":
         "Приостанавливать видео вне экрана",
     "messagesMediaSettings.pauseAPlayingVideoWhenIt":
@@ -4676,6 +4679,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.linkPreviews": "Предпросмотр ссылок",
     "settingsSearch.gifPickerMedia": "Медиа в выборе GIF",
     "settingsSearch.linkPreviewMedia": "Медиа предпросмотра ссылок",
+    "settingsSearch.autoplayGifVideos": "Автовоспроизведение GIF-видео",
     "settingsSearch.pauseVideosOffScreen": "Приостанавливать видео вне экрана",
     "settingsSearch.sendVideosThatStreamFaster":
         "Отправлять видео, которые начинают воспроизводиться быстрее",

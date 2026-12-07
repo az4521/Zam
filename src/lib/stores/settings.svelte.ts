@@ -471,6 +471,10 @@ export const settingsState = $state({
      *  auto-play a video. Default ON (least surprising). Local-only, like
      *  showReadReceiptAvatars — it does not ride customization sync. */
     pauseVideoOnScrollOff: readBool("pauseVideoOnScrollOff", true),
+    /** Device-global: GIF-like videos (fi.mau.gif) start playing by themselves
+     *  when they come near the viewport. Off: they show the poster and a click
+     *  starts them, as under reduced motion. Default ON. Local-only. */
+    autoplayGifVideos: readBool("autoplayGifVideos", true),
     /** Device-global: before sending an MP4/MOV video, move its index (the
      *  moov box) to the front of the file so receivers can start playing while
      *  it downloads (see utils/mp4Faststart). Nothing is re-encoded. Default ON;
@@ -1587,6 +1591,11 @@ export function setPauseIndexOnMetered(value: boolean): void {
 export function setPauseVideoOnScrollOff(value: boolean): void {
     settingsState.pauseVideoOnScrollOff = value;
     writeBool("pauseVideoOnScrollOff", value);
+}
+
+export function setAutoplayGifVideos(value: boolean): void {
+    settingsState.autoplayGifVideos = value;
+    writeBool("autoplayGifVideos", value);
 }
 
 export function setFaststartVideos(value: boolean): void {
