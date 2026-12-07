@@ -1408,6 +1408,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.couldnTDecryptImage": "画像を復号できませんでした",
     "messageItem.imageUnavailable": "[画像は利用できません]",
     "messageItem.spoiler": "ネタバレ",
+    "messageItem.gifBadge": "GIF",
+    "messageItem.gifPlayPause": "GIFの再生・一時停止",
     "messageItem.revealSpoiler": "ネタバレを表示",
     "messageItem.decryptingVideo": "動画を復号しています...",
     "messageItem.couldnTDecryptVideo": "動画を復号できませんでした",
@@ -2049,6 +2051,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "reactorPopover.userList": "ユーザー一覧",
     "renameAttachmentDialog.editAttachment": "添付ファイルを編集",
     "renameAttachmentDialog.filename": "ファイル名",
+    "renameAttachmentDialog.playAsGif": "GIFとして再生",
+    "renameAttachmentDialog.playAsGifHint":
+        "GIFのように音声なしでループ再生します。",
     "renameAttachmentDialog.markSpoiler": "ネタバレとしてマーク",
     "renameAttachmentDialog.markSpoilerHint":
         "クリックされるまで画像をカバーで隠します。",

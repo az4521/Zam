@@ -180,6 +180,7 @@
         renameQueuedFile,
         markQueuedFilesDirect,
         setQueuedFileDirect,
+        setQueuedFileGif,
         dropQueuedFilePreview,
         previewUrlFor,
         clearFileQueue,
@@ -1808,6 +1809,7 @@
             item.file,
             item.name,
             onProgress,
+            item.gif,
         );
         await sendFile(
             roomId,
@@ -1819,6 +1821,7 @@
             ready,
             prepared ?? undefined,
             signal,
+            item.gif,
         );
     }
 
@@ -2149,8 +2152,12 @@
         // are neither direct offers nor reused media, in queue order, chunked
         // to the per-event limit. A gallery needs two or more files; one file
         // goes as before. Direct and reused files are never gallery items.
+        // A "Play as GIF" video is never a gallery item: a gallery item has no
+        // per-item info, so the GIF flags would be lost.
         const galleryCandidates = !settingsState.disableGallerySend
-            ? filesToSend.filter((item) => !item.direct && !item.reuse)
+            ? filesToSend.filter(
+                  (item) => !item.direct && !item.reuse && !item.gif,
+              )
             : [];
         const galleryChunks: QueuedFile[][] =
             galleryCandidates.length >= 2
@@ -2492,6 +2499,7 @@
                     previewUrlFor(item.file),
                     item.direct,
                     item.reuse,
+                    item.gif,
                 );
             }
         } finally {
@@ -3197,6 +3205,11 @@
                             >{t("messageInput.directFile")}</span
                         >
                     {/if}
+                    {#if item.gif}
+                        <span class="text-[10px] font-semibold text-zam-accent"
+                            >{t("messageItem.gifBadge")}</span
+                        >
+                    {/if}
                     <!-- Remove button -->
                     <button
                         onclick={() => removeFromQueue(item.id)}
@@ -3224,11 +3237,15 @@
             previewUrl={target.previewUrl}
             video={target.file.type.startsWith("video/")}
             direct={target.direct}
+            gif={!!target.gif}
             onSave={(name) => renameQueuedFile(effComposerKey, target.id, name)}
             onDirectChange={isThread
                 ? undefined
                 : (direct) =>
                       setQueuedFileDirect(effComposerKey, target.id, direct)}
+            onGifChange={target.direct || target.reuse
+                ? undefined
+                : (gif) => setQueuedFileGif(effComposerKey, target.id, gif)}
             onClose={closeModal}
         />
     {/if}

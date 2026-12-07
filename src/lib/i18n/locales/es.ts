@@ -1530,6 +1530,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.couldnTDecryptImage": "No se pudo descifrar la imagen",
     "messageItem.imageUnavailable": "[Imagen no disponible]",
     "messageItem.spoiler": "Spoiler",
+    "messageItem.gifBadge": "GIF",
+    "messageItem.gifPlayPause": "Reproducir o pausar GIF",
     "messageItem.revealSpoiler": "Mostrar spoiler",
     "messageItem.decryptingVideo": "Descifrando el vídeo...",
     "messageItem.couldnTDecryptVideo": "No se pudo descifrar el vídeo",
@@ -2236,6 +2238,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/messages/RenameAttachmentDialog.svelte
     "renameAttachmentDialog.editAttachment": "Editar el adjunto",
     "renameAttachmentDialog.filename": "Nombre del archivo",
+    "renameAttachmentDialog.playAsGif": "Reproducir como GIF",
+    "renameAttachmentDialog.playAsGifHint":
+        "Se reproduce en bucle y sin sonido, como un GIF.",
     "renameAttachmentDialog.markSpoiler": "Marcar como spoiler",
     "renameAttachmentDialog.markSpoilerHint":
         "Oculta la imagen tras una cubierta hasta que alguien haga clic.",

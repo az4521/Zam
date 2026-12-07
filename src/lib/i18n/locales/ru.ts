@@ -1649,6 +1649,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.couldnTDecryptImage": "Не удалось расшифровать изображение",
     "messageItem.imageUnavailable": "[Изображение недоступно]",
     "messageItem.spoiler": "Спойлер",
+    "messageItem.gifBadge": "GIF",
+    "messageItem.gifPlayPause": "Воспроизвести или приостановить GIF",
     "messageItem.revealSpoiler": "Показать спойлер",
     "messageItem.decryptingVideo": "Расшифровка видео...",
     "messageItem.couldnTDecryptVideo": "Не удалось расшифровать видео",
@@ -2353,6 +2355,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/messages/RenameAttachmentDialog.svelte
     "renameAttachmentDialog.editAttachment": "Изменить вложение",
     "renameAttachmentDialog.filename": "Имя файла",
+    "renameAttachmentDialog.playAsGif": "Воспроизводить как GIF",
+    "renameAttachmentDialog.playAsGifHint":
+        "Воспроизводится по кругу без звука, как GIF.",
     "renameAttachmentDialog.markSpoiler": "Пометить как спойлер",
     "renameAttachmentDialog.markSpoilerHint":
         "Скрывает изображение под обложкой, пока его не нажмут.",

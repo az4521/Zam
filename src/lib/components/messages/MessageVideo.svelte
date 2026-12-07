@@ -31,6 +31,10 @@
     import LoadingRim from "$lib/components/ui/LoadingRim.svelte";
     import { rimFraction } from "$lib/utils/mediaRim";
     import type { DownloadProgress } from "$lib/utils/downloadProgress";
+    import { isGifVideoInfo } from "$lib/utils/gifVideo";
+    import { reducedMotionActive } from "$lib/utils/motionPreference";
+    import { playWhenVisible, whenNear } from "$lib/actions/playWhenVisible";
+    import { GIF_STREAM_MIN_BYTES } from "$lib/utils/streamThresholds";
 
     interface Props {
         /** An m.video event's content. */
@@ -109,6 +113,33 @@
             ? ((content?.info as Record<string, unknown>).mimetype as string)
             : null,
     );
+    // The URL the player's <video> is given: the plain media URL, nothing while
+    // the stream route feeds it, or the decrypted blob.
+    const playerSrc = $derived(
+        videoSrc?.kind === "plain"
+            ? videoStreamUrl
+                ? undefined
+                : mxcToHttp(videoSrc.mxc)
+            : encryptedStreamUrl
+              ? undefined
+              : encryptedVideoUrl,
+    );
+    // Options for the authed source action on the player's <video>.
+    const authedVideoParams = $derived({
+        url: videoStreamUrl ?? encryptedStreamUrl,
+        mimetype: videoMimetype,
+        decrypt:
+            encryptedStreamUrl && videoSrc?.kind === "encrypted"
+                ? videoSrc.file
+                : undefined,
+        expectedSize: videoSize,
+        forceBlob: videoForceBlob,
+        onProgress: (p: DownloadProgress) => (videoProgress = p),
+        onError: () =>
+            encryptedStreamUrl
+                ? fallBackToVerifiedDownload()
+                : onPlainStreamBroke(),
+    });
     function onVideoError() {
         if (videoSrc?.kind === "plain" && !videoUseStream) {
             videoUseStream = true;
@@ -161,7 +192,10 @@
             videoSrc?.kind === "encrypted" &&
             !encryptedVideoUrl &&
             videoSize !== null &&
-            videoSize >= STREAM_ENCRYPTED_MIN_BYTES &&
+            videoSize >=
+                (gifCandidate
+                    ? GIF_STREAM_MIN_BYTES
+                    : STREAM_ENCRYPTED_MIN_BYTES) &&
             typeof MediaSource !== "undefined"
         ) {
             videoStreamEncrypted = true;
@@ -312,6 +346,46 @@
             encryptedPosterUrl = null;
         };
     });
+    // GIF-like clips (mautrix fi.mau.gif and friends) play muted and looping,
+    // with no controls, so they never make sound (see playWhenVisible). They
+    // load exactly like any other video (same source, streamed when large) and
+    // start by themselves near the viewport, except under reduced motion, where
+    // a click starts them as for every video.
+    const gifCandidate = $derived(isGifVideoInfo(content?.info));
+    function startGifNearViewport() {
+        if (!reducedMotionActive()) playVideo();
+    }
+    // With `loop` the element restarts itself and `ended` never fires; this
+    // only restarts a clip that ended anyway (a streamed source that did not loop).
+    function onGifEnded(e: Event) {
+        const el = e.currentTarget as HTMLVideoElement;
+        el.currentTime = 0;
+        void el.play()?.catch(() => {});
+    }
+    // A user's pause of a GIF sticks: playWhenVisible does not resume it when
+    // it scrolls back into view. Off-screen pauses do not set it.
+    let gifUserPaused = $state(false);
+    function gifIsUserPaused(): boolean {
+        return gifUserPaused;
+    }
+    // Click or Enter/Space on a playing GIF toggles play and pause. Stops the
+    // event here so MessageItem's own click handling does not also see it.
+    function toggleGifPlayback(e: Event) {
+        e.stopPropagation();
+        const el = e.currentTarget as HTMLVideoElement;
+        if (el.paused) {
+            gifUserPaused = false;
+            void el.play()?.catch(() => {});
+        } else {
+            gifUserPaused = true;
+            el.pause();
+        }
+    }
+    function onGifKey(e: KeyboardEvent) {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        toggleGifPlayback(e);
+    }
     const videoDuration = $derived(
         formatMediaDuration((content?.info as any)?.duration),
     );
@@ -384,45 +458,56 @@
      box vs the poster on play and (b) lets a wide clip's
      min-content width push past the column and overflow. -->
     <div class="relative group/vid max-w-lg w-full {extraClass}">
-        <video
-            src={videoSrc?.kind === "plain"
-                ? videoStreamUrl
-                    ? undefined
-                    : mxcToHttp(videoSrc.mxc)
-                : encryptedStreamUrl
-                  ? undefined
-                  : encryptedVideoUrl}
-            use:authedVideoSrc={{
-                url: videoStreamUrl ?? encryptedStreamUrl,
-                mimetype: videoMimetype,
-                decrypt:
-                    encryptedStreamUrl && videoSrc?.kind === "encrypted"
-                        ? videoSrc.file
-                        : undefined,
-                expectedSize: videoSize,
-                forceBlob: videoForceBlob,
-                onProgress: (p) => (videoProgress = p),
-                onError: () =>
-                    encryptedStreamUrl
-                        ? fallBackToVerifiedDownload()
-                        : onPlainStreamBroke(),
-            }}
-            use:rememberVolume
-            controls
-            controlsList="nodownload"
-            autoplay
-            playsinline
-            preload="auto"
-            class="w-full rounded-lg block object-contain bg-black"
-            style={`aspect-ratio: ${effectiveVideoAspect}; max-height: 24rem;`}
-            onloadedmetadata={onVideoMetadata}
-            oncanplay={() => (videoStreamReady = true)}
-            onerror={onVideoError}
-            use:pauseOffscreen={{
-                enabled: settingsState.pauseVideoOnScrollOff,
-            }}
-            use:parkOffscreen={parkVideo}
-        ></video>
+        {#if gifCandidate}
+            <!-- A GIF-like clip: muted and looping, with no controls, so nothing
+             can unmute it (see playWhenVisible). -->
+            <video
+                src={playerSrc}
+                use:authedVideoSrc={authedVideoParams}
+                muted
+                loop
+                autoplay
+                playsinline
+                disablepictureinpicture
+                role="button"
+                tabindex="0"
+                aria-label={t("messageItem.gifPlayPause")}
+                onclick={toggleGifPlayback}
+                onkeydown={onGifKey}
+                preload="auto"
+                class="w-full rounded-lg block object-contain bg-black"
+                style={`aspect-ratio: ${effectiveVideoAspect}; max-height: 24rem;`}
+                onloadedmetadata={onVideoMetadata}
+                oncanplay={() => (videoStreamReady = true)}
+                onerror={onVideoError}
+                onended={onGifEnded}
+                use:playWhenVisible={gifIsUserPaused}
+            ></video>
+            <span
+                class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none"
+                >{t("messageItem.gifBadge")}</span
+            >
+        {:else}
+            <video
+                src={playerSrc}
+                use:authedVideoSrc={authedVideoParams}
+                use:rememberVolume
+                controls
+                controlsList="nodownload"
+                autoplay
+                playsinline
+                preload="auto"
+                class="w-full rounded-lg block object-contain bg-black"
+                style={`aspect-ratio: ${effectiveVideoAspect}; max-height: 24rem;`}
+                onloadedmetadata={onVideoMetadata}
+                oncanplay={() => (videoStreamReady = true)}
+                onerror={onVideoError}
+                use:pauseOffscreen={{
+                    enabled: settingsState.pauseVideoOnScrollOff,
+                }}
+                use:parkOffscreen={parkVideo}
+            ></video>
+        {/if}
         <button
             type="button"
             onclick={downloadVideo}
@@ -577,8 +662,15 @@
             ? `aspect-ratio: ${effectiveVideoAspect}; max-height: 24rem;`
             : ""}
         onclick={playVideo}
+        use:whenNear={gifCandidate ? startGifNearViewport : null}
     >
         {@render overlay?.("poster")}
+        {#if gifCandidate}
+            <span
+                class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none"
+                >{t("messageItem.gifBadge")}</span
+            >
+        {/if}
         {#if videoThumbnailUrl && !videoThumbFailed}
             <img
                 src={videoThumbnailUrl}
@@ -600,7 +692,8 @@
                     >
                 </div>
                 <p
-                    class="mt-2 text-xs text-white font-medium drop-shadow px-2 py-1 text-center line-clamp-1 rounded-full bg-black/60"
+                    class="mt-2 text-xs text-white font-medium drop-shadow px-2 py-1 text-center truncate max-w-[90%] rounded-full bg-black/60"
+                    title={filename}
                 >
                     {filename}
                 </p>

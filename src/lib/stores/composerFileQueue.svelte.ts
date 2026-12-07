@@ -26,6 +26,9 @@ export type QueuedFile = {
     /** Media already on the server (a starred GIF): sent by reference, not
      *  re-uploaded. Kept across rename, since the bytes don't change. */
     reuse?: ReusableMedia;
+    /** Play as a looping, muted GIF (fi.mau.gif). Applied at send time, so it
+     *  never changes the upload: a pre-upload stays valid when it changes. */
+    gif?: boolean;
 };
 
 const queueState = $state<{ queues: Record<string, QueuedFile[]> }>({
@@ -59,6 +62,7 @@ export function addQueuedFile(
     previewUrl: string | null,
     direct = false,
     reuse?: ReusableMedia,
+    gif?: boolean,
 ): QueuedFile {
     const item: QueuedFile = {
         id: `q${++nextId}`,
@@ -67,6 +71,7 @@ export function addQueuedFile(
         previewUrl,
         direct,
         reuse,
+        gif,
     };
     // Replace the record (not just the nested array) so a $derived that reads
     // getFileQueue re-runs even for a room that had no entry before.
@@ -160,6 +165,21 @@ export function setQueuedFileDirect(
     queueState.queues = {
         ...queueState.queues,
         [roomId]: queue.map((q) => (q.id === id ? { ...q, direct } : q)),
+    };
+}
+
+/** Switch one queued video between a normal video and a GIF. The upload is the
+ *  same either way, so a pre-upload is kept. */
+export function setQueuedFileGif(
+    roomId: string,
+    id: string,
+    gif: boolean,
+): void {
+    const queue = queueState.queues[roomId];
+    if (!queue) return;
+    queueState.queues = {
+        ...queueState.queues,
+        [roomId]: queue.map((q) => (q.id === id ? { ...q, gif } : q)),
     };
 }
 

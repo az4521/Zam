@@ -17,6 +17,7 @@ import {
     classifyLimitResponse,
 } from "$lib/utils/usageLimits";
 import { faststartMp4 } from "$lib/utils/mp4Faststart";
+import { GIF_VIDEO_INFO_FLAGS } from "$lib/utils/gifVideo";
 import { progressiveJpegForUpload } from "$lib/utils/progressiveJpegUpload";
 import { stripLocationMetadata } from "$lib/utils/stripMetadata";
 import type { ReusableMedia } from "$lib/matrix/favouriteFile";
@@ -75,6 +76,8 @@ async function captureVideoThumbnail(file: File): Promise<{
     h: number;
     thumbW: number;
     thumbH: number;
+    /** The video's duration as the element reports it; may be non-finite. */
+    durationMs: number;
 } | null> {
     return new Promise((resolve) => {
         const objectUrl = URL.createObjectURL(file);
@@ -105,7 +108,15 @@ async function captureVideoThumbnail(file: File): Promise<{
             canvas.toBlob(
                 (blob) => {
                     cleanup();
-                    if (blob) resolve({ blob, w, h, thumbW, thumbH });
+                    if (blob)
+                        resolve({
+                            blob,
+                            w,
+                            h,
+                            thumbW,
+                            thumbH,
+                            durationMs: video.duration * 1000,
+                        });
                     else resolve(null);
                 },
                 "image/jpeg",
@@ -337,6 +348,9 @@ export async function prepareMediaUpload(
     file: File,
     onProgress?: (loaded: number, total: number) => void,
     signal?: AbortSignal,
+    // Always move a video's index to the front, whatever the faststart
+    // setting says (a GIF video must start before it is fully downloaded).
+    forceFaststart = false,
 ): Promise<PreparedMedia> {
     const owner = captureClient();
     // Precheck the size against the server's advertised upload limit so an
@@ -386,7 +400,7 @@ export async function prepareMediaUpload(
         ? await stripLocationMetadata(file)
         : file;
     const processed =
-        isVideo && settingsState.faststartVideos
+        isVideo && (settingsState.faststartVideos || forceFaststart)
             ? await faststartMp4(source)
             : file.type === "image/jpeg" && settingsState.progressiveJpegs
               ? await progressiveJpegForUpload(source)
@@ -396,7 +410,6 @@ export async function prepareMediaUpload(
     const toUpload = settingsState.randomizeFileNames
         ? withRandomFileName(processed)
         : processed;
-
     // Upload the main file, encrypting it if the room is encrypted.
     const uploadResult = await uploadAttachment(owner, roomId, toUpload, {
         name: toUpload.name,
@@ -409,7 +422,6 @@ export async function prepareMediaUpload(
         mimetype: midiSendMimetype(toUpload.type || file.type, file.name),
         size: toUpload.size,
     };
-
     if (imageThumb) {
         const thumb = await imageThumb;
         if (thumb) {
@@ -489,6 +501,8 @@ export async function prepareMediaUpload(
             );
             info.w = thumb.w;
             info.h = thumb.h;
+            if (isUsableDuration(thumb.durationMs))
+                info.duration = Math.round(thumb.durationMs);
             Object.assign(info, thumbnailFields(thumbUpload));
             info.thumbnail_info = {
                 mimetype: "image/jpeg",
@@ -506,6 +520,11 @@ export async function prepareMediaUpload(
         info,
         encrypted: "file" in uploadResult,
     };
+}
+
+/** A duration the event can carry: finite and positive, in milliseconds. */
+function isUsableDuration(ms: number): boolean {
+    return Number.isFinite(ms) && ms > 0;
 }
 
 export async function sendFile(
@@ -529,19 +548,34 @@ export async function sendFile(
     // Cancels the send: uploads still running are aborted, and the event is
     // not posted (or its local echo is taken back, see postMediaEvent).
     signal?: AbortSignal,
+    // Play a video as a muted, looping GIF (fi.mau.* flags), applied to the
+    // content here at send time. A GIF video is always faststarted: a fresh
+    // upload is made with it forced when the faststart setting is off.
+    playAsGif?: boolean,
 ): Promise<void> {
-    // Captured synchronously, before prepareFileContent's own capture, so both
+    // Captured synchronously, before prepareMediaUpload's own capture, so both
     // name the same client generation.
     const owner = captureClient();
-    const content = prepared
-        ? mediaEventContent(
-              prepared.msgtype,
-              prepared.name,
-              prepared.uploadResult,
-              prepared.info,
-              caption,
-          )
-        : await prepareFileContent(roomId, file, onProgress, caption, signal);
+    const media =
+        prepared ??
+        (await prepareMediaUpload(
+            roomId,
+            file,
+            onProgress,
+            signal,
+            !!playAsGif,
+        ));
+    const info =
+        playAsGif && media.msgtype === "m.video"
+            ? { ...media.info, ...GIF_VIDEO_INFO_FLAGS }
+            : media.info;
+    const content = mediaEventContent(
+        media.msgtype,
+        media.name,
+        media.uploadResult,
+        info,
+        caption,
+    );
     const finalContent = relationFor(roomId, content, relation);
     const outgoing = transformContent
         ? transformContent(finalContent)
@@ -883,8 +917,19 @@ export async function claimPreUpload(
     file: File,
     name: string,
     onProgress?: (loaded: number, total: number) => void,
+    // A GIF video is faststarted at send time; a pre-upload made without
+    // faststart (the setting is off) is not the upload Send needs.
+    playAsGif?: boolean,
 ): Promise<PreparedMedia | null> {
     if (!entry) return null;
+    if (
+        playAsGif &&
+        !settingsState.faststartVideos &&
+        file.type.startsWith("video/")
+    ) {
+        cancelPreUpload(entry);
+        return null;
+    }
     const fingerprint = await preUploadFingerprint(roomId, file, name);
     const prepared = await preUploads.claim(entry, fingerprint, onProgress);
     if (!prepared || prepared.encrypted !== fingerprint.encrypted) return null;

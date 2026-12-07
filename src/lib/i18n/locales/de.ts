@@ -1512,6 +1512,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.couldnTDecryptImage": "Bild konnte nicht entschlüsselt werden",
     "messageItem.imageUnavailable": "[Bild nicht verfügbar]",
     "messageItem.spoiler": "Spoiler",
+    "messageItem.gifBadge": "GIF",
+    "messageItem.gifPlayPause": "GIF abspielen oder pausieren",
     "messageItem.revealSpoiler": "Spoiler anzeigen",
     "messageItem.decryptingVideo": "Video wird entschlüsselt...",
     "messageItem.couldnTDecryptVideo":
@@ -2201,6 +2203,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/messages/RenameAttachmentDialog.svelte
     "renameAttachmentDialog.editAttachment": "Anhang bearbeiten",
     "renameAttachmentDialog.filename": "Dateiname",
+    "renameAttachmentDialog.playAsGif": "Als GIF abspielen",
+    "renameAttachmentDialog.playAsGifHint":
+        "Läuft in einer Schleife ohne Ton, wie ein GIF.",
     "renameAttachmentDialog.markSpoiler": "Als Spoiler markieren",
     "renameAttachmentDialog.markSpoilerHint":
         "Verdeckt das Bild, bis jemand darauf klickt.",

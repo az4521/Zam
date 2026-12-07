@@ -16,9 +16,13 @@
         previewUrl: string | null;
         video: boolean;
         direct: boolean;
+        /** Current "Play as GIF" state of the queued file. */
+        gif?: boolean;
         onSave: (name: string) => void;
         /** Omitted where a file can't be sent directly, hiding the toggle. */
         onDirectChange?: (direct: boolean) => void;
+        /** Omitted where the GIF flag can't apply, hiding its toggle. */
+        onGifChange?: (gif: boolean) => void;
         onClose: () => void;
     }
 
@@ -27,8 +31,10 @@
         previewUrl,
         video,
         direct,
+        gif = false,
         onSave,
         onDirectChange,
+        onGifChange,
         onClose,
     }: Props = $props();
 
@@ -36,6 +42,8 @@
     // so no other attachment can be picked while it is open.
     let value = $state(untrack(() => name));
     let sendDirectly = $state(untrack(() => direct));
+    let gifOn = $state(untrack(() => gif));
+    const gifToggle = $derived(video && !!onGifChange);
     let inputEl = $state<HTMLInputElement | null>(null);
     // No path separators or control characters in a filename.
     const cleaned = $derived(value.replace(/[\\/\p{Cc}]/gu, "_").trim());
@@ -56,6 +64,7 @@
         if (!cleaned) return;
         if (cleaned !== name) onSave(cleaned);
         if (sendDirectly !== direct) onDirectChange?.(sendDirectly);
+        if (gifToggle && gifOn !== gif) onGifChange?.(gifOn);
         onClose();
     }
 </script>
@@ -132,6 +141,23 @@
                         onChange={(v) =>
                             (value = withSpoiler(value.trimStart(), v))}
                         label={t("renameAttachmentDialog.markSpoiler")}
+                    />
+                </div>
+            {/if}
+            {#if gifToggle}
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm text-zam-textPrimary">
+                            {t("renameAttachmentDialog.playAsGif")}
+                        </p>
+                        <p class="text-xs text-zam-textMuted">
+                            {t("renameAttachmentDialog.playAsGifHint")}
+                        </p>
+                    </div>
+                    <ToggleSwitch
+                        checked={gifOn}
+                        onChange={(v) => (gifOn = v)}
+                        label={t("renameAttachmentDialog.playAsGif")}
                     />
                 </div>
             {/if}

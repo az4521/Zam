@@ -1641,6 +1641,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Não foi possível descriptografar a imagem",
     "messageItem.imageUnavailable": "[Imagem indisponível]",
     "messageItem.spoiler": "Spoiler",
+    "messageItem.gifBadge": "GIF",
+    "messageItem.gifPlayPause": "Reproduzir ou pausar GIF",
     "messageItem.revealSpoiler": "Mostrar spoiler",
     "messageItem.decryptingVideo": "Descriptografando vídeo...",
     "messageItem.couldnTDecryptVideo":
@@ -2346,6 +2348,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/messages/RenameAttachmentDialog.svelte
     "renameAttachmentDialog.editAttachment": "Editar anexo",
     "renameAttachmentDialog.filename": "Nome do arquivo",
+    "renameAttachmentDialog.playAsGif": "Reproduzir como GIF",
+    "renameAttachmentDialog.playAsGifHint":
+        "Reproduz em loop e sem som, como um GIF.",
     "renameAttachmentDialog.markSpoiler": "Marcar como spoiler",
     "renameAttachmentDialog.markSpoilerHint":
         "Esconde a imagem sob uma capa até alguém clicar nela.",

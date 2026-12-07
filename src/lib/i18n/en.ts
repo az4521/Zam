@@ -1624,6 +1624,8 @@ export const en = {
     "messageItem.couldnTDecryptImage": "Couldn't decrypt image",
     "messageItem.imageUnavailable": "[Image unavailable]",
     "messageItem.spoiler": "Spoiler",
+    "messageItem.gifBadge": "GIF",
+    "messageItem.gifPlayPause": "Play or pause GIF",
     "messageItem.revealSpoiler": "Reveal spoiler",
     "messageItem.decryptingVideo": "Decrypting video...",
     "messageItem.couldnTDecryptVideo": "Couldn't decrypt video",
@@ -2328,6 +2330,9 @@ export const en = {
     // src/lib/components/messages/RenameAttachmentDialog.svelte
     "renameAttachmentDialog.editAttachment": "Edit attachment",
     "renameAttachmentDialog.filename": "Filename",
+    "renameAttachmentDialog.playAsGif": "Play as GIF",
+    "renameAttachmentDialog.playAsGifHint":
+        "Plays on a loop with no sound, like a GIF.",
     "renameAttachmentDialog.markSpoiler": "Mark as spoiler",
     "renameAttachmentDialog.markSpoilerHint":
         "Hides the image behind a cover until someone clicks it.",

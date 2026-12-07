@@ -1554,6 +1554,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.couldnTDecryptImage": "无法解密图片",
     "messageItem.imageUnavailable": "[图片不可用]",
     "messageItem.spoiler": "剧透",
+    "messageItem.gifBadge": "GIF",
+    "messageItem.gifPlayPause": "播放或暂停 GIF",
     "messageItem.revealSpoiler": "显示剧透",
     "messageItem.decryptingVideo": "正在解密视频...",
     "messageItem.couldnTDecryptVideo": "无法解密视频",
@@ -2188,6 +2190,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/messages/RenameAttachmentDialog.svelte
     "renameAttachmentDialog.editAttachment": "编辑附件",
     "renameAttachmentDialog.filename": "文件名",
+    "renameAttachmentDialog.playAsGif": "以 GIF 形式播放",
+    "renameAttachmentDialog.playAsGifHint": "像 GIF 一样循环播放，没有声音。",
     "renameAttachmentDialog.markSpoiler": "标记为剧透",
     "renameAttachmentDialog.markSpoilerHint": "在有人点击之前用遮罩隐藏图片。",
     "renameThreadDialog.nameThread": "命名消息列",
