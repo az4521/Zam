@@ -4,6 +4,16 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.53
+
+✨ **New**
+
+- **Custom emoji on soundboard sounds.** A sound's emoji can now be one of your custom emoji, or any short text, under the same rules as reactions. It shows on the soundboard buttons, in "Played in this call" and in the call confetti.
+
+🔧 **Changed**
+
+- **Sound emoji no longer use WizardChat's format.** Emoji you set on sounds in 1.67.52 need setting again, and older Zam versions only show single unicode emoji.
+
 ## v1.67.52
 
 ✨ **New**
