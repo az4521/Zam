@@ -407,7 +407,6 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Звуков пока нет. Добавьте их в разделе «Настройки», «Эмодзи» или в настройках комнаты.",
     "soundboard.sendFailed": "Не удалось отправить этот звук в звонок.",
     "soundboard.add": "Добавить звук",
-    "soundboard.badEmoji": "Это не одно эмодзи.",
     "soundboard.emoji": "Эмодзи",
     "soundboard.noEmoji": "Без эмодзи",
     "soundboard.clearEmoji": "Убрать эмодзи",

@@ -460,7 +460,6 @@ export const en = {
     "soundboard.tooBig": "That file is too big.",
     "soundboard.tooLong": "Sounds can be at most {seconds} seconds long.",
     "soundboard.unreadable": "Couldn't read that audio file.",
-    "soundboard.badEmoji": "That isn't a single emoji.",
     "soundboard.emoji": "Emoji",
     "soundboard.noEmoji": "No emoji",
     "soundboard.clearEmoji": "Clear emoji",

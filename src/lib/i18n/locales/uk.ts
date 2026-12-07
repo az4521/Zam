@@ -433,7 +433,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.copyFailed": "Не вдалося додати звук.",
     "soundboard.joinSoundFailed": "Не вдалося зберегти звук входу.",
     "soundboard.alreadyYours": "Уже у вашому наборі.",
-    "soundboard.badEmoji": "Це не один емодзі.",
     "soundboard.emoji": "Емодзі",
     "soundboard.noEmoji": "Без емодзі",
     "soundboard.clearEmoji": "Очистити емодзі",

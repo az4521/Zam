@@ -3,6 +3,8 @@
 // the call data-channel message. Kept free of the Matrix client and LiveKit so
 // it is unit-testable.
 
+import type { RecentEmoji } from "./recentEmoji";
+
 /** Per-user pack, in account data. Not in MSC4577 (which, like MSC2545, has
  *  only room packs); kept as a Zam extra, as im.ponies.user_emotes is for
  *  emotes. Only the sender reads it, so other clients are unaffected. */
@@ -45,29 +47,21 @@ export interface Sound {
     /** A description, for display and accessibility. */
     body?: string;
     info?: SoundInfo;
-    /** A single unicode emoji shown on the sound's button (see
-     *  isValidSoundEmoji). */
+    /** The emoji shown with the sound, under the same rules as a reaction
+     *  key: an mxc URL for a custom emoji, otherwise any short text (see
+     *  normalizeSoundEmoji). */
     emoji?: string;
 }
 
 /** Where a sound's emoji is kept, on a pack's sound object and in the play
- *  message: WizardChat's key, so the two clients show each other's emoji.
- *  The value is one unicode emoji (see isValidSoundEmoji). */
-export const SOUND_EMOJI_KEY = "org.wizardchat.emoji";
-/** The key Zam wrote on sound objects before adopting WizardChat's. Still
- *  read; dropped when the sound is saved again. */
-export const LEGACY_SOUND_EMOJI_KEY = "emoji";
+ *  message. */
+export const SOUND_EMOJI_KEY = "emoji";
+/** WizardChat's key, which Zam 1.67.52 wrote. No longer read; dropped from a
+ *  sound when it is saved. */
+const WIZARDCHAT_EMOJI_KEY = "org.wizardchat.emoji";
 
-/** One pictograph with an optional presentation selector or skin tone. */
-const EMOJI_ELEMENT = String.raw`\p{Extended_Pictographic}(?:️|\p{Emoji_Modifier})?`;
-/** Exactly one emoji, whatever its length: a flag (two regional
- *  indicators), a keycap, a tag sequence (subdivision flags), or pictographs
- *  joined by ZWJ. A regex rather than Intl.Segmenter, which some supported
- *  WebViews lack. */
-const SINGLE_EMOJI = new RegExp(
-    String.raw`^(?:\p{Regional_Indicator}{2}|[#*0-9]️?⃣|\p{Extended_Pictographic}[\u{E0020}-\u{E007E}]+\u{E007F}|${EMOJI_ELEMENT}(?:‍${EMOJI_ELEMENT})*)$`,
-    "u",
-);
+/** Longest emoji kept, in UTF-16 units: the cap reactions use. */
+export const MAX_SOUND_EMOJI_LENGTH = 256;
 
 export interface SoundPack {
     id: string;
@@ -129,18 +123,21 @@ export function soundNameFromText(text: string): string {
         .slice(0, 100);
 }
 
-/** Whether `value` is exactly one unicode emoji, of any length (ZWJ
- *  sequences, flags and skin tones included). */
-export function isValidSoundEmoji(value: unknown): value is string {
-    return typeof value === "string" && SINGLE_EMOJI.test(value);
+/** Whether a sound's emoji is a custom emoji (an mxc URL), drawn as an
+ *  image. */
+export function isCustomSoundEmoji(value: unknown): value is string {
+    return isMxcUrl(value);
 }
 
-/** The emoji to store for `value` (trimmed), or undefined when there is none
- *  or it is not valid. */
+/** The emoji to store or show for `value` (trimmed), or undefined when there
+ *  is none. The rules are a reaction key's: any non-empty text up to
+ *  MAX_SOUND_EMOJI_LENGTH, with an mxc URL drawn as a custom emoji. */
 export function normalizeSoundEmoji(value: unknown): string | undefined {
     if (typeof value !== "string") return undefined;
     const trimmed = value.trim();
-    return isValidSoundEmoji(trimmed) ? trimmed : undefined;
+    return trimmed && trimmed.length <= MAX_SOUND_EMOJI_LENGTH
+        ? trimmed
+        : undefined;
 }
 
 /** `wanted`, or `wanted_2`, `wanted_3`... whichever is free in `taken`. */
@@ -210,9 +207,7 @@ export function soundsFromContent(
             typeof value.body === "string" && value.body.trim()
                 ? value.body
                 : undefined;
-        const emoji =
-            normalizeSoundEmoji(value[SOUND_EMOJI_KEY]) ??
-            normalizeSoundEmoji(value[LEGACY_SOUND_EMOJI_KEY]);
+        const emoji = normalizeSoundEmoji(value[SOUND_EMOJI_KEY]);
         out.push({
             name,
             mxcUrl: value.url,
@@ -244,7 +239,7 @@ export function withSound(
         "body",
         "info",
         SOUND_EMOJI_KEY,
-        LEGACY_SOUND_EMOJI_KEY,
+        WIZARDCHAT_EMOJI_KEY,
     ])
         delete kept[key];
     const emoji = normalizeSoundEmoji(sound.emoji);
@@ -301,8 +296,7 @@ export interface SoundboardMessage {
     mxcUrl: string;
     shortcode: string;
     /** The sound's emoji, so listeners without the sender's pack can show it.
-     *  Sent as SOUND_EMOJI_KEY, as WizardChat does; receivers that do not know
-     *  it ignore it. */
+     *  Receivers that do not know it ignore it. */
     emoji?: string;
 }
 
@@ -427,4 +421,18 @@ export function soundIndicatorMs(durationMs: number | undefined): number {
         Math.max(ms, SOUND_INDICATOR_MIN_MS),
         MAX_SOUND_SECONDS * 1000,
     );
+}
+
+/** A sound's emoji in the shape QuickReactionGlyph draws: a custom emoji as
+ *  its image, a unicode one as twemoji. */
+export function soundEmojiGlyph(emoji: string): RecentEmoji {
+    return isCustomSoundEmoji(emoji)
+        ? { kind: "custom", url: emoji, shortcode: "" }
+        : { kind: "unicode", emoji };
+}
+
+/** A sound's emoji as text, for places that can only hold text (a select
+ *  option, a tooltip): empty for a custom emoji. */
+export function soundEmojiText(emoji: string | undefined | null): string {
+    return emoji && !isCustomSoundEmoji(emoji) ? emoji : "";
 }

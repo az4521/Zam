@@ -364,7 +364,6 @@ const messages: Partial<Record<MessageKey, string>> = {
         "サウンドはまだありません。設定の「絵文字」か、ルームの設定で追加できます。",
     "soundboard.sendFailed": "サウンドを通話に送信できませんでした。",
     "soundboard.add": "サウンドを追加",
-    "soundboard.badEmoji": "1 つの絵文字ではありません。",
     "soundboard.emoji": "絵文字",
     "soundboard.noEmoji": "絵文字なし",
     "soundboard.clearEmoji": "絵文字をクリア",

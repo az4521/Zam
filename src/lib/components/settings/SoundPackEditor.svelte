@@ -4,6 +4,7 @@
     import { untrack } from "svelte";
     import { Play, X } from "lucide-svelte";
     import EmojiPicker from "$lib/components/ui/EmojiPicker.svelte";
+    import SoundEmojiGlyph from "$lib/components/ui/SoundEmojiGlyph.svelte";
     import {
         USER_SOUND_PACK_NAME,
         addRoomSound,
@@ -416,8 +417,11 @@
                             class="min-w-[2.5rem] px-2 py-1 rounded bg-zam-backgroundSecondary hover:bg-zam-messageHover disabled:opacity-50"
                         >
                             {#if stagedEmoji}
-                                <span class="text-xl leading-none"
-                                    >{stagedEmoji}</span
+                                <span class="inline-flex align-middle"
+                                    ><SoundEmojiGlyph
+                                        emoji={stagedEmoji}
+                                        size={20}
+                                    /></span
                                 >
                             {:else}
                                 <span class="text-xs text-zam-textMuted"
@@ -438,8 +442,9 @@
                     </div>
                     {#if stagedPicker}
                         <EmojiPicker
-                            unicodeOnly
                             onSelect={(picked) => (stagedEmoji = picked)}
+                            onSelectCustom={(picked) =>
+                                (stagedEmoji = picked.mxcUrl)}
                             onClose={() => (stagedPicker = false)}
                         />
                     {/if}
@@ -533,9 +538,11 @@
                                         title={sound.body}
                                     >
                                         {#if sound.emoji}<span
-                                                class="me-1"
+                                                class="me-1 inline-flex align-text-bottom"
                                                 aria-hidden="true"
-                                                >{sound.emoji}</span
+                                                ><SoundEmojiGlyph
+                                                    emoji={sound.emoji}
+                                                /></span
                                             >{/if}{sound.name}
                                     </p>
                                     {#if sound.info?.duration !== undefined}
@@ -604,9 +611,14 @@
                                     </button>
                                 {/if}
                                 <EmojiPicker
-                                    unicodeOnly
                                     onSelect={(picked) =>
                                         setSoundEmoji(pack, sound, picked)}
+                                    onSelectCustom={(picked) =>
+                                        setSoundEmoji(
+                                            pack,
+                                            sound,
+                                            picked.mxcUrl,
+                                        )}
                                     onClose={() => (emojiEditKey = null)}
                                 />
                             </div>

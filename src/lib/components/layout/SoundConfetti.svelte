@@ -7,6 +7,9 @@
     import { voiceCallState } from "$lib/stores/voiceCall.svelte";
     import { renderEmoji, isEmojiOnly } from "$lib/utils/twemoji";
     import { motionOK } from "$lib/utils/motionPreference";
+    import { mxcToHttp } from "$lib/matrix/client";
+    import { isCustomSoundEmoji } from "$lib/utils/soundboard";
+    import { EMOJI_THUMB_SIZE } from "$lib/utils/pickerThumbCache";
 
     interface Props {
         userId: string;
@@ -24,8 +27,15 @@
 
     const mark = $derived(voiceCallState.soundPlays[userId] ?? null);
     const emoji = $derived(mark?.emoji ?? FALLBACK_EMOJI);
+    /** A custom emoji's image, fetched once per play and shared by every
+     *  piece. */
+    const imgSrc = $derived(
+        isCustomSoundEmoji(emoji)
+            ? mxcToHttp(emoji, EMOJI_THUMB_SIZE, EMOJI_THUMB_SIZE, "scale")
+            : null,
+    );
     const html = $derived(
-        isEmojiOnly(emoji)
+        !isCustomSoundEmoji(emoji) && isEmojiOnly(emoji)
             ? renderEmoji(emoji, "sound-confetti-twemoji")
             : null,
     );
@@ -46,7 +56,19 @@
 </script>
 
 {#snippet glyph()}
-    {#if html}
+    {#if imgSrc}
+        <img
+            src={imgSrc}
+            alt=""
+            class="object-contain"
+            style:width="{size}px"
+            style:height="{size}px"
+        />
+    {:else if isCustomSoundEmoji(emoji)}
+        <span style:font-size="{size}px" style:line-height="{size}px"
+            >{FALLBACK_EMOJI}</span
+        >
+    {:else if html}
         <!-- twemoji output for a validated, emoji-only string -->
         <span
             class="sound-confetti-glyph"
@@ -54,8 +76,11 @@
             style:height="{size}px">{@html html}</span
         >
     {:else}
-        <span style:font-size="{size}px" style:line-height="{size}px"
-            >{emoji}</span
+        <span
+            class="sound-confetti-text"
+            style:font-size="{size}px"
+            style:line-height="{size}px"
+            style:max-width="{size * 6}px">{emoji}</span
         >
     {/if}
 {/snippet}
@@ -104,6 +129,11 @@
         right: -4px;
         bottom: -4px;
         display: flex;
+    }
+    .sound-confetti-text {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
     .sound-confetti-glyph {
         display: flex;

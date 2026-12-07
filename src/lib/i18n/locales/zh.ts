@@ -410,7 +410,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.copyFailed": "无法添加该音效。",
     "soundboard.joinSoundFailed": "无法保存你的加入音效。",
     "soundboard.alreadyYours": "已在你的音效包中。",
-    "soundboard.badEmoji": "这不是单个表情符号。",
     "soundboard.emoji": "表情符号",
     "soundboard.noEmoji": "无表情符号",
     "soundboard.clearEmoji": "清除表情符号",

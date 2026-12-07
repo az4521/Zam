@@ -110,6 +110,7 @@
     } from "$lib/matrix/soundboard";
     import { roomsState } from "$lib/stores/rooms.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
+    import { soundEmojiText } from "$lib/utils/soundboard";
     import {
         hasNativeCallService,
         canUseFullScreenCalls,
@@ -1157,7 +1158,9 @@
                 <option value="">{t("common.default")}</option>
                 {#each ownSounds as sound (sound.name)}
                     <option value={sound.name}>
-                        {sound.emoji ? `${sound.emoji} ` : ""}{sound.name}
+                        {soundEmojiText(sound.emoji)
+                            ? `${soundEmojiText(sound.emoji)} `
+                            : ""}{sound.name}
                     </option>
                 {/each}
             </select>

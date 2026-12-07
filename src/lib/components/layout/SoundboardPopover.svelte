@@ -26,6 +26,7 @@
     } from "$lib/stores/voiceCall.svelte";
     import { settingsState } from "$lib/stores/settings.svelte";
     import { MAX_SOUND_VOLUME, type Sound } from "$lib/utils/soundboard";
+    import SoundEmojiGlyph from "$lib/components/ui/SoundEmojiGlyph.svelte";
 
     interface Props {
         room: Room;
@@ -198,9 +199,13 @@
                                 title={sound.name}
                                 class="max-w-[10rem] truncate pl-3 pr-2 py-1.5 rounded-l hover:bg-zam-accent hover:text-white transition-colors"
                             >
-                                {sound.emoji
-                                    ? `${sound.emoji} ${sound.name}`
-                                    : sound.name}
+                                {#if sound.emoji}<span
+                                        class="me-1 inline-flex align-text-bottom"
+                                        aria-hidden="true"
+                                        ><SoundEmojiGlyph
+                                            emoji={sound.emoji}
+                                        /></span
+                                    >{/if}{sound.name}
                             </button>
                             <button
                                 type="button"
@@ -238,8 +243,13 @@
                                     class="flex w-16 max-w-full flex-col items-center gap-0.5 px-1 py-1.5 rounded bg-zam-backgroundSecondary hover:bg-zam-accent hover:text-white text-zam-textPrimary transition-colors"
                                 >
                                     <span
-                                        class="text-3xl leading-none"
-                                        aria-hidden="true">{sound.emoji}</span
+                                        class="flex leading-none"
+                                        aria-hidden="true"
+                                        ><SoundEmojiGlyph
+                                            emoji={sound.emoji}
+                                            size={30}
+                                            maxTextWidth={56}
+                                        /></span
                                     >
                                     <span
                                         class="max-w-full truncate text-[11px] leading-tight"

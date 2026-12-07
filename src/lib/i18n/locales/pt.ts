@@ -402,7 +402,6 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Nenhum som ainda. Adicione alguns em Configurações, Emotes, ou nas configurações de uma sala.",
     "soundboard.sendFailed": "Não foi possível enviar esse som para a chamada.",
     "soundboard.add": "Adicionar um som",
-    "soundboard.badEmoji": "Isso não é um único emoji.",
     "soundboard.emoji": "Emoji",
     "soundboard.noEmoji": "Sem emoji",
     "soundboard.clearEmoji": "Limpar emoji",

@@ -438,7 +438,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.tooLong":
         "Les sons peuvent durer au maximum {seconds} secondes.",
     "soundboard.unreadable": "Impossible de lire ce fichier audio.",
-    "soundboard.badEmoji": "Ce n'est pas un seul emoji.",
     "soundboard.emoji": "Emoji",
     "soundboard.noEmoji": "Aucun emoji",
     "soundboard.clearEmoji": "Effacer l'emoji",

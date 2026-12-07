@@ -68,12 +68,10 @@ function validatedName(name: string): string {
     return normalized;
 }
 
-/** The emoji to store: none when absent, the trimmed value when valid. */
+/** The emoji to store: none when absent or not allowed (see
+ *  normalizeSoundEmoji), else the trimmed value. */
 function validatedEmoji(emoji: string | undefined): string | undefined {
-    if (emoji === undefined || emoji.trim() === "") return undefined;
-    const normalized = normalizeSoundEmoji(emoji);
-    if (!normalized) throw new Error(t("soundboard.badEmoji"));
-    return normalized;
+    return normalizeSoundEmoji(emoji);
 }
 
 export async function addUserSound(
