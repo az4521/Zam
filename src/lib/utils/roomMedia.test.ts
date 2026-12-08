@@ -52,6 +52,45 @@ const item = (
 });
 
 describe("mediaItemFromEvent", () => {
+    it("keeps the sent size and a video's GIF flag", () => {
+        const img = mediaItemFromEvent(
+            ev({
+                content: {
+                    msgtype: "m.image",
+                    body: "cat.png",
+                    url: "mxc://example.org/abc",
+                    info: { w: 640, h: 480, "fi.mau.gif": true },
+                },
+            }),
+        );
+        expect(img?.w).toBe(640);
+        expect(img?.h).toBe(480);
+        expect(img?.gif).toBeUndefined();
+        const gif = mediaItemFromEvent(
+            ev({
+                content: {
+                    msgtype: "m.video",
+                    body: "cat.mp4",
+                    url: "mxc://example.org/vid",
+                    info: { w: "640", "fi.mau.gif": true },
+                },
+            }),
+        );
+        expect(gif?.gif).toBe(true);
+        expect(gif?.w).toBeUndefined();
+        const plain = mediaItemFromEvent(
+            ev({
+                content: {
+                    msgtype: "m.video",
+                    body: "clip.mp4",
+                    url: "mxc://example.org/vid",
+                    info: {},
+                },
+            }),
+        );
+        expect(plain?.gif).toBeUndefined();
+    });
+
     it("maps an m.image message to an image item", () => {
         const result = mediaItemFromEvent(
             ev({

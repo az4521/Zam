@@ -11,6 +11,7 @@ import { formatCallDuration } from "./callDuration";
 import type { EncryptedFileInfo } from "./decryptAttachment";
 import { thumbnailPrefixLength } from "./thumbnailPrefix";
 import { galleryItems, isGalleryContent } from "./gallery";
+import { isGifVideoInfo } from "./gifVideo";
 
 export type MediaKind = "image" | "video" | "file" | "audio";
 
@@ -68,6 +69,13 @@ export interface RoomMediaItem {
     thumbnailPrefix?: number | null;
     /** Index inside an MSC4274 gallery; absent for a single-media event. */
     itemIndex?: number;
+    /** `info.w` / `info.h` as sent (untrusted: read through safeDimension).
+     *  Absent on items indexed before they were recorded. */
+    w?: number;
+    h?: number;
+    /** A video sent as a GIF (fi.mau.gif / fi.mau.autoplay): opens muted and
+     *  looping, like the timeline plays it. */
+    gif?: boolean;
 }
 
 /** The minimum an event has to expose to be considered. Deliberately loose so
@@ -343,6 +351,9 @@ function mediaItemFromContent(
         encryptedThumbnailFile: encThumbFile ?? undefined,
         thumbnailMimetype: encThumbFile ? str(thumbInfo.mimetype) : undefined,
         thumbnailPrefix: thumbnailPrefixLength(info) ?? undefined,
+        ...(typeof info.w === "number" ? { w: info.w } : {}),
+        ...(typeof info.h === "number" ? { h: info.h } : {}),
+        ...(kind === "video" && isGifVideoInfo(info) ? { gif: true } : {}),
     };
 }
 

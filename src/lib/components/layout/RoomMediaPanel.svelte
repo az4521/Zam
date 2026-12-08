@@ -547,8 +547,32 @@
         return mxcToHttp(mxc, 160, 160);
     }
 
+    /** The viewer's stand-in for an item. The grid tile is a 160px crop, which
+     *  stretched over the viewer's box looks wrong, so a server thumbnail is
+     *  asked for at viewer size and scaled, as the timeline gallery does. */
+    function viewerThumb(item: RoomMediaItem): string | null {
+        const id = mediaItemKey(item);
+        if (thumbFailed[id] || healedThumbs[id] || item.encrypted)
+            return tileThumb(item);
+        if (
+            item.kind === "image" &&
+            (thumbUseFull[id] ||
+                shouldSkipServerThumbnail(item.mimetype, item.name))
+        )
+            return tileThumb(item);
+        return mxcToHttp(mediaThumbnailMxc(item), 800, 600, "scale");
+    }
+
+    /** The item's sent size, so the viewer lays out its box (and a swipe's
+     *  neighbour) before the full image has loaded. */
+    function dimsOf(item: RoomMediaItem) {
+        return item.w !== undefined && item.h !== undefined
+            ? { w: item.w, h: item.h }
+            : null;
+    }
+
     /** A swipe neighbour: its full src ("" while not ready, or for a video,
-     *  which the viewer does not preload), plus its tile thumbnail. */
+     *  which the viewer does not preload), its stand-in and size. */
     function neighbourOf(item: RoomMediaItem | undefined) {
         if (!item) return null;
         const id = mediaItemKey(item);
@@ -558,8 +582,26 @@
                 : item.encrypted
                   ? (decryptedFull[id] ?? "")
                   : (mxcToHttp(item.url) ?? "");
-        return { src, placeholders: [tileThumb(item)] };
+        return { src, placeholders: [viewerThumb(item)], dims: dimsOf(item) };
     }
+
+    // Warm the neighbours' stand-ins too: a swipe shows the neighbour's
+    // stand-in under its full image, and an unwarmed one is a blank box.
+    $effect(() => {
+        const n = viewerNeighbours;
+        const urls = [
+            n?.prev?.placeholders[0],
+            n?.next?.placeholders[0],
+        ].filter((u): u is string => !!u && !u.startsWith("blob:"));
+        const warm = urls.map((u) => {
+            const img = new Image();
+            img.src = u;
+            return img;
+        });
+        return () => {
+            for (const img of warm) img.src = "";
+        };
+    });
 
     const viewerNeighbours = $derived(
         viewerIndex === null
@@ -856,7 +898,10 @@
                 viewerIndex,
                 hasMore,
             )}
-            placeholders={[tileThumb(item)]}
+            placeholders={[viewerThumb(item)]}
+            dims={dimsOf(item)}
+            loop={item.gif}
+            silent={item.gif}
             neighbours={viewerNeighbours}
         />
     {:else}
