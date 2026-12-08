@@ -4,6 +4,22 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.56
+
+✨ **New**
+
+- **GIFs are sent as GIF videos.** The "Send GIFs as animated WebP" setting is now "Send GIFs as GIF videos": animated GIFs become a much smaller looping video that keeps its transparency and plays like a GIF, with no controls. Click, Enter or Space pauses and resumes. Safari and iOS can play these WebM GIF videos too, transparency included.
+- **Retry button on images that fail to load.** An image or sticker that still fails after the automatic retries shows "Couldn't load image" with a Retry button, and so does an encrypted image that fails to download.
+
+🐛 **Fixed**
+
+- **Links with parentheses or brackets stay whole.** Wikipedia-style links keep their closing paren, and `[url]` and IPv6 addresses are handled correctly.
+- **Formatting around links works.** Bold, italics, strikethrough and spoilers around a link now apply instead of ending up in the link. A quote at the end of a link, CJK punctuation and zero-width spaces now end it, and `HTTPS://` links are recognised.
+- **Animated SVGs keep their animations**, and downloading an SVG saves the original file.
+- **Failed images no longer show a broken-image icon** over their blurred placeholder.
+- **The loading rim on link previews** rings the preview image instead of drawing over the card's accent bar.
+- **Selecting text in the mobile message sheet** no longer jumps onto the quick-reaction row.
+
 ## v1.67.55
 
 ✨ **New**
