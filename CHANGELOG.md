@@ -4,6 +4,21 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.55
+
+✨ **New**
+
+- **AVIF and HEIF/HEIC image support.** AVIF and HEIC/HEIF photos display inline with thumbnail fallbacks when the browser cannot decode them natively.
+- **Favourite GIF videos from the Lightbox.** Opening a video sent as a GIF in the Lightbox shows the same favourite star as the message.
+- **Unified media loading indicator.** Loading media now shows a growing spinning arc around the preview.
+
+🐛 **Fixed**
+
+- **Switching accounts no longer breaks themes.** Active theme selection and its pre-paint cache are now stored per account, so switching profiles keeps each account's theme intact without flashing another account's colours.
+- **GIF videos open in the Lightbox without letterboxing.** Clicking a video sent as a GIF opens it full size in the viewer instead of pausing it inline, and inline previews fit their natural aspect ratio without black bars.
+- **YouTube link previews recover from oEmbed failures.** When YouTube's oEmbed endpoint fails, previews fall back instead of caching transient errors.
+- **Soundboard confetti bursts stack** instead of cutting off the previous burst.
+
 ## v1.67.54
 
 ✨ **New**
