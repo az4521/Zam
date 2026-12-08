@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { rimFraction, rimSweepDegrees } from "./mediaRim";
+import {
+    RIM_MIN_ARC_DEGREES,
+    rimArcDegrees,
+    rimFraction,
+    rimSweepDegrees,
+} from "./mediaRim";
 
 describe("rimFraction", () => {
     it("is null before the first report", () => {
@@ -52,5 +57,27 @@ describe("rimSweepDegrees", () => {
         expect(rimSweepDegrees(-1)).toBe(0);
         expect(rimSweepDegrees(1 / 3)).toBe(120);
         expect(rimSweepDegrees(0.1234)).toBe(44.42);
+    });
+});
+
+describe("rimArcDegrees", () => {
+    it("starts at RIM_MIN_ARC_DEGREES for null or non-finite input", () => {
+        expect(rimArcDegrees(null)).toBe(RIM_MIN_ARC_DEGREES);
+        expect(rimArcDegrees(Number.NaN)).toBe(RIM_MIN_ARC_DEGREES);
+        expect(rimArcDegrees(Number.POSITIVE_INFINITY)).toBe(
+            RIM_MIN_ARC_DEGREES,
+        );
+    });
+
+    it("grows linearly from RIM_MIN_ARC_DEGREES to 360 across 0..1", () => {
+        expect(rimArcDegrees(0)).toBe(RIM_MIN_ARC_DEGREES);
+        expect(rimArcDegrees(0.5)).toBe(220);
+        expect(rimArcDegrees(1)).toBe(360);
+    });
+
+    it("clamps out-of-range fractions and rounds to hundredths", () => {
+        expect(rimArcDegrees(-1)).toBe(RIM_MIN_ARC_DEGREES);
+        expect(rimArcDegrees(2)).toBe(360);
+        expect(rimArcDegrees(1 / 3)).toBe(173.33);
     });
 });
