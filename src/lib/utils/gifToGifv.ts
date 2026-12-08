@@ -145,6 +145,12 @@ function startEncoder(
     return encoder;
 }
 
+/** Logs why a GIF is sent as itself, and returns null for encodeGif. */
+function skip(reason: string): null {
+    console.info(`GIF sent as GIF: ${reason}`);
+    return null;
+}
+
 /** The WebM bytes of the GIF, or null when it should be sent as a GIF. */
 async function encodeGif(file: File): Promise<Uint8Array | null> {
     const decoder = new ImageDecoder({
@@ -156,19 +162,20 @@ async function encodeGif(file: File): Promise<Uint8Array | null> {
         await decoder.completed;
         const count = decoder.tracks.selectedTrack?.frameCount ?? 0;
         // A single frame stays a GIF (the still-image path).
-        if (count < 2 || count > MAX_FRAMES) return null;
+        if (count < 2 || count > MAX_FRAMES) return skip(`${count} frames`);
 
         const first = await decoder.decode({ frameIndex: 0 });
         const srcW = first.image.displayWidth;
         const srcH = first.image.displayHeight;
         first.image.close();
-        if (!srcW || !srcH || srcW * srcH * count > MAX_PIXELS) return null;
+        if (!srcW || !srcH || srcW * srcH * count > MAX_PIXELS)
+            return skip(`${srcW}x${srcH}, ${count} frames`);
 
         const w = evenSize(srcW);
         const h = evenSize(srcH);
         const canvas = new OffscreenCanvas(w, h);
         const ctx = canvas.getContext("2d", { willReadFrequently: true });
-        if (!ctx) return null;
+        if (!ctx) return skip("no 2D context");
         /** Draws GIF frame `frameIndex` onto the canvas at w x h. */
         const draw = async (frameIndex: number) => {
             const { image } = await decoder.decode({ frameIndex });
@@ -200,82 +207,100 @@ async function encodeGif(file: File): Promise<Uint8Array | null> {
         const fps = (count * 1000) / totalMs;
 
         const config = await pickConfig(w, h, fps);
-        if (!config) return null;
+        if (!config) return skip("no VP9/VP8 encoder");
         const optionsFor = (key: boolean): VideoEncoderEncodeOptions => ({
             keyFrame: key,
         });
 
-        // Pass 2: colour and alpha encoders fed the same frames and keyframe
-        // flags, so their outputs pair up by index.
-        const colourOut: EncodedFrame[] = [];
-        const alphaOut: EncodedFrame[] = [];
-        const colour = startEncoder(config, colourOut);
-        // A GIF's alpha is flat 0/255 regions, far cheaper than its colour, so
-        // the alpha stream gets a quarter of the rate; at the full rate it
-        // doubled the file and transparent GIFs fell back to GIF.
-        const alphaEnc = alpha
-            ? startEncoder(
-                  {
-                      ...config,
-                      bitrate: Math.max(
-                          MIN_BITRATE / 2,
-                          Math.round((config.bitrate ?? MIN_BITRATE) / 4),
-                      ),
-                  },
-                  alphaOut,
-              )
-            : null;
-        const frames: WebmFrame[] = [];
+        // Timestamps, durations and requested keyframes, shared by both passes.
+        const times: { timestamp: number; duration: number; key: boolean }[] =
+            [];
         let t = 0;
         let lastKey = -Infinity;
         for (let i = 0; i < count; i++) {
-            await draw(i);
             const key = i === 0 || t - lastKey >= KEY_INTERVAL_MS;
             if (key) lastKey = t;
-            const timestamp = t * 1000;
-            const duration = delays[i] * 1000;
-
-            const colourFrame = new VideoFrame(canvas, { timestamp, duration });
-            colour.encode(colourFrame, optionsFor(key));
-            colourFrame.close();
-
-            if (alphaEnc) {
-                const pixels = ctx.getImageData(0, 0, w, h).data;
-                const alphaFrame = new VideoFrame(
-                    alphaPlaneI420(pixels, w, h),
-                    {
-                        format: "I420",
-                        codedWidth: w,
-                        codedHeight: h,
-                        timestamp,
-                        duration,
-                    },
-                );
-                alphaEnc.encode(alphaFrame, optionsFor(key));
-                alphaFrame.close();
-            }
+            times.push({
+                timestamp: t * 1000,
+                duration: delays[i] * 1000,
+                key,
+            });
             t += delays[i];
-            while (colour.encodeQueueSize > 8) {
-                await new Promise((r) => setTimeout(r, 1));
-            }
-            while (alphaEnc && alphaEnc.encodeQueueSize > 8) {
-                await new Promise((r) => setTimeout(r, 1));
-            }
         }
 
+        /** Waits for an encoder's queue to drain to a few frames. */
+        const drain = async (enc: VideoEncoder) => {
+            while (enc.encodeQueueSize > 8) {
+                await new Promise((r) => setTimeout(r, 1));
+            }
+        };
+
+        // Pass 2: colour. The encoder adds keyframes of its own (a scene cut,
+        // such as a flash), so where they landed is only known afterwards.
+        const colourOut: EncodedFrame[] = [];
+        const colour = startEncoder(config, colourOut);
+        for (let i = 0; i < count; i++) {
+            await draw(i);
+            const { timestamp, duration, key } = times[i];
+            const frame = new VideoFrame(canvas, { timestamp, duration });
+            colour.encode(frame, optionsFor(key));
+            frame.close();
+            await drain(colour);
+        }
         await colour.flush();
         colour.close();
-        if (alphaEnc) {
+        if (colourOut.length !== count)
+            return skip(`colour encoder gave ${colourOut.length}/${count}`);
+
+        // Pass 3: alpha, keyed wherever the colour stream is. A block's alpha
+        // is decoded from the block's keyframes on, so an alpha delta under a
+        // colour keyframe breaks seeking and looping. Encoding both at once
+        // with the same requests did not pair them: the colour encoder's own
+        // keyframes sent transparent GIFs back as GIFs.
+        // A GIF's alpha is flat 0/255 regions, far cheaper than its colour, so
+        // the alpha stream gets a quarter of the rate; at the full rate it
+        // doubled the file and transparent GIFs fell back to GIF.
+        const alphaOut: EncodedFrame[] = [];
+        if (alpha) {
+            const alphaEnc = startEncoder(
+                {
+                    ...config,
+                    bitrate: Math.max(
+                        MIN_BITRATE / 2,
+                        Math.round((config.bitrate ?? MIN_BITRATE) / 4),
+                    ),
+                },
+                alphaOut,
+            );
+            for (let i = 0; i < count; i++) {
+                await draw(i);
+                const { timestamp, duration } = times[i];
+                const pixels = ctx.getImageData(0, 0, w, h).data;
+                const frame = new VideoFrame(alphaPlaneI420(pixels, w, h), {
+                    format: "I420",
+                    codedWidth: w,
+                    codedHeight: h,
+                    timestamp,
+                    duration,
+                });
+                alphaEnc.encode(frame, optionsFor(colourOut[i].key));
+                frame.close();
+                await drain(alphaEnc);
+            }
             await alphaEnc.flush();
             alphaEnc.close();
+            if (alphaOut.length !== count)
+                return skip(`alpha encoder gave ${alphaOut.length}/${count}`);
         }
-        if (colourOut.length !== count) return null;
-        if (alphaEnc && alphaOut.length !== count) return null;
 
+        const frames: WebmFrame[] = [];
         for (let i = 0; i < count; i++) {
             const c = colourOut[i];
-            const a = alphaEnc ? alphaOut[i] : undefined;
-            if (a && (a.ts !== c.ts || a.key !== c.key)) return null;
+            const a = alpha ? alphaOut[i] : undefined;
+            // An extra alpha keyframe under a colour delta is harmless (a
+            // keyframe decodes anywhere); a missing one is not.
+            if (a && (a.ts !== c.ts || (c.key && !a.key)))
+                return skip(`alpha frame ${i} does not pair with colour`);
             frames.push({
                 timeMs: Math.round(c.ts / 1000),
                 key: c.key,
@@ -314,7 +339,11 @@ export async function gifToGifv(file: File): Promise<File> {
             return file;
         }
         const out = await encodeGif(file);
-        if (!out || out.length >= file.size) return file;
+        if (!out) return file;
+        if (out.length >= file.size) {
+            skip(`video ${out.length} B is not smaller than ${file.size} B`);
+            return file;
+        }
         return new File(
             [out as BlobPart],
             file.name.replace(/\.gif$/i, "") + ".webm",
