@@ -2,6 +2,8 @@
 // visible but styled, custom emote tokens get their image, mentions and links
 // get highlighted. The text content always equals the model (see composerDom).
 
+import { trimUrlTail } from "./urlTail";
+
 export function escapeHtml(plain: string): string {
     return plain
         .replace(/&/g, "&amp;")
@@ -21,7 +23,7 @@ export interface DecorateOptions {
 // lookbehind, which Safari < 16.4 can't parse (here, at module level, it
 // stopped the whole app loading); `inlineTokens` checks it instead.
 const TOKEN_RE =
-    /(https?:\/\/[^\s<>)"']+|@[^\s<]+|`[^`\n]+`|\*\*\*[^*\n][\s\S]*?\*\*\*|\*\*[^*\n][\s\S]*?\*\*|__[^_\n][\s\S]*?__(?![\w])|\*[^*\n]+\*|_[^_\n]+_(?![\w])|~~[^~\n]+~~|\|\|[^|\n]+\|\||:[a-zA-Z0-9_+-]+:)/g;
+    /(https?:\/\/[^\s<>"']+|@[^\s<]+|`[^`\n]+`|\*\*\*[^*\n][\s\S]*?\*\*\*|\*\*[^*\n][\s\S]*?\*\*|__[^_\n][\s\S]*?__(?![\w])|\*[^*\n]+\*|_[^_\n]+_(?![\w])|~~[^~\n]+~~|\|\|[^|\n]+\|\||:[a-zA-Z0-9_+-]+:)/g;
 
 /** TOKEN_RE's matches, minus `_`/`__` tokens glued to a word. A rejected one
  *  rescans from the next character, as the lookbehind's failed match did. */
@@ -35,6 +37,15 @@ function* inlineTokens(plain: string): Generator<RegExpExecArray> {
         ) {
             re.lastIndex = match.index + 1;
             continue;
+        }
+        if (/^https?:\/\//.test(match[0])) {
+            // Same end rule as the sender (urlTail.ts): the trimmed-off
+            // `)` or `.` is rescanned as ordinary text.
+            const url = trimUrlTail(match[0]);
+            if (url !== match[0]) {
+                match[0] = url;
+                re.lastIndex = match.index + url.length;
+            }
         }
         yield match;
     }

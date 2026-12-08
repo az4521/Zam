@@ -15,6 +15,7 @@
  */
 
 import { inlineTimestampHtml, timestampTokenPattern } from "./inlineTimestamp";
+import { replaceUrls } from "./urlTail";
 
 export function escapeHtml(s: string): string {
     return s
@@ -47,7 +48,8 @@ function processInline(raw: string): { html: string; changed: boolean } {
         return `\x02${spans.length - 1}\x03`;
     });
     // \x02 is excluded so a URL stops before a stashed span placeholder.
-    s = s.replace(/https?:\/\/[^\s<>)"'\x02]*/g, (url) => {
+    // Parens are matched and then balanced by replaceUrls (Wikipedia links).
+    s = replaceUrls(s, /https?:\/\/[^\s<>"'\x02]*/g, (url) => {
         spans.push(`<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`);
         return `\x02${spans.length - 1}\x03`;
     });

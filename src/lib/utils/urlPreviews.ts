@@ -19,10 +19,17 @@
  * Pure: no SDK, no DOM.
  */
 
+import { trimUrlTail } from "./urlTail";
+
 export const URL_PREVIEWS_KEY = "m.url_previews";
 export const URL_PREVIEWS_UNSTABLE_KEY = "com.beeper.linkpreviews";
 
-const URL_RE = /https?:\/\/[^\s<>"')\]`]+/g;
+// Parens are matched and balanced by trimUrlTail (Wikipedia links).
+const URL_RE = /https?:\/\/[^\s<>"'\]`]+/g;
+
+function bareUrls(text: string): string[] {
+    return (text.match(URL_RE) ?? []).map(trimUrlTail);
+}
 const AUTOLINK_RE = /<https?:\/\/[^\s<>]+>/g;
 const HAS_AUTOLINK_RE = /<https?:\/\/[^\s<>]+>/;
 
@@ -43,7 +50,7 @@ function urlsInHtmlCode(html: string): Set<string> {
             .replace(/&amp;/g, "&")
             .replace(/&quot;/g, '"')
             .replace(/&#39;/g, "'");
-        for (const url of text.match(URL_RE) ?? []) out.add(url);
+        for (const url of bareUrls(text)) out.add(url);
     }
     return out;
 }
@@ -58,9 +65,9 @@ export function previewableBodyUrls(
 ): string[] {
     // An autolinked occurrence is dropped; the same URL written bare
     // elsewhere in the message is still previewed.
-    const candidates = stripCode(body).replace(AUTOLINK_RE, " ").match(URL_RE);
+    const candidates = bareUrls(stripCode(body).replace(AUTOLINK_RE, " "));
     const inCode = formattedBody ? urlsInHtmlCode(formattedBody) : null;
-    return [...new Set(candidates ?? [])].filter((url) => !inCode?.has(url));
+    return [...new Set(candidates)].filter((url) => !inCode?.has(url));
 }
 
 /** The MSC4095 list on received content, or null when the sender sent none. */

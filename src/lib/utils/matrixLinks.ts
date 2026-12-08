@@ -12,6 +12,8 @@
  * behavior.
  */
 
+import { replaceUrls } from "./urlTail";
+
 export type MatrixLinkTarget =
     | { kind: "user"; userId: string }
     | { kind: "room"; roomId: string; eventId?: string; via: string[] }
@@ -213,10 +215,11 @@ export function linkifyMatrixIdentifiers(html: string): string {
 }
 
 // Bare http(s) URLs in escaped plain text. `<` and `>` can't appear raw (they
-// are entities by this point) and a closing paren ends the match so
-// "(see https://x)" doesn't swallow the bracket. Mirrors the composer's
-// markdown linkifier so sent and received text behave the same.
-const URL_RE = /https?:\/\/[^\s<>)"']*/g;
+// are entities by this point). Parens are matched, then replaceUrls drops an
+// unbalanced closing one so "(see https://x)" doesn't swallow the bracket but
+// ".../Matrix_(protocol)" keeps its own. Mirrors the composer's markdown
+// linkifier so sent and received text behave the same.
+const URL_RE = /https?:\/\/[^\s<>"']*/g;
 
 /**
  * Linkify an HTML-ESCAPED plain-text body: http(s) URLs first, then bare
@@ -236,7 +239,7 @@ const URL_RE = /https?:\/\/[^\s<>)"']*/g;
  */
 export function linkifyPlainText(escapedHtml: string): string {
     const anchors: string[] = [];
-    const stashed = escapedHtml.replace(URL_RE, (url) => {
+    const stashed = replaceUrls(escapedHtml, URL_RE, (url) => {
         anchors.push(`<a href="${url}">${url}</a>`);
         return `\x02${anchors.length - 1}\x03`;
     });
