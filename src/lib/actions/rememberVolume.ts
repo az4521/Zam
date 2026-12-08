@@ -1,3 +1,5 @@
+import { silenceMedia } from "./playWhenVisible";
+
 // Keeps the volume (and mute) of every video and audio player in step: what
 // is set on one is what the next one starts with, across messages, the
 // lightbox and restarts. Device-local, like the other playback preferences.
@@ -46,4 +48,15 @@ export function rememberVolume(el: HTMLMediaElement): { destroy: () => void } {
     const onChange = () => save(el);
     el.addEventListener("volumechange", onChange);
     return { destroy: () => el.removeEventListener("volumechange", onChange) };
+}
+
+/** `use:mediaVolume={silent}`: rememberVolume, or, for a GIF-like video that
+ *  must never make sound, forced silence that is never saved as the
+ *  remembered volume. */
+export function mediaVolume(
+    el: HTMLMediaElement,
+    silent: boolean = false,
+): { destroy: () => void } {
+    if (!silent) return rememberVolume(el);
+    return { destroy: silenceMedia(el) };
 }

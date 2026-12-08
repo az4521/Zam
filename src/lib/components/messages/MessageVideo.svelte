@@ -35,6 +35,7 @@
     import { reducedMotionActive } from "$lib/utils/motionPreference";
     import { playWhenVisible, whenNear } from "$lib/actions/playWhenVisible";
     import { GIF_STREAM_MIN_BYTES } from "$lib/utils/streamThresholds";
+    import LazyLightbox from "$lib/components/ui/LazyLightbox.svelte";
 
     interface Props {
         /** An m.video event's content. */
@@ -365,30 +366,40 @@
         el.currentTime = 0;
         void el.play()?.catch(() => {});
     }
-    // A user's pause of a GIF sticks: playWhenVisible does not resume it when
-    // it scrolls back into view. Off-screen pauses do not set it.
-    let gifUserPaused = $state(false);
-    function gifIsUserPaused(): boolean {
-        return gifUserPaused;
+    // Click or Enter/Space on a playing GIF opens it full size in the
+    // Lightbox, like a linked GIF. The inline copy pauses while the viewer is
+    // up (playWhenVisible leaves it paused) and resumes when it closes. Stops
+    // the event here so MessageItem's own click handling does not also see it.
+    let gifLightboxOpen = $state(false);
+    let gifEl = $state<HTMLVideoElement | null>(null);
+    function gifHeldByLightbox(): boolean {
+        return gifLightboxOpen;
     }
-    // Click or Enter/Space on a playing GIF toggles play and pause. Stops the
-    // event here so MessageItem's own click handling does not also see it.
-    function toggleGifPlayback(e: Event) {
+    function openGifLightbox(e: Event) {
         e.stopPropagation();
-        const el = e.currentTarget as HTMLVideoElement;
-        if (el.paused) {
-            gifUserPaused = false;
-            void el.play()?.catch(() => {});
-        } else {
-            gifUserPaused = true;
-            el.pause();
-        }
+        gifEl?.pause();
+        gifLightboxOpen = true;
+    }
+    function closeGifLightbox() {
+        gifLightboxOpen = false;
+        void gifEl?.play()?.catch(() => {});
     }
     function onGifKey(e: KeyboardEvent) {
         if (e.key !== "Enter" && e.key !== " ") return;
         e.preventDefault();
-        toggleGifPlayback(e);
+        openGifLightbox(e);
     }
+    // What the viewer plays: the decrypted blob when there is one, else the
+    // media itself (an encrypted one decrypted by the viewer).
+    const gifLightboxSrc = $derived(
+        encryptedVideoUrl
+            ? encryptedVideoUrl
+            : videoSrc?.kind === "encrypted"
+              ? mxcToHttp(videoSrc.file.url)
+              : videoSrc?.kind === "plain"
+                ? mxcToHttp(videoSrc.mxc)
+                : null,
+    );
     const videoDuration = $derived(
         formatMediaDuration((content?.info as any)?.duration),
     );
@@ -426,10 +437,19 @@
     // The aspect ratio the played/poster box is actually drawn at: the sender's
     // when they gave one, else the self-measured value once we have it, else the
     // 16/9 fallback.
+    // A GIF prefers the measured shape even over the sender's: its box is
+    // drawn at exactly that shape (gifBoxStyle), so wrong dims would letterbox.
     const effectiveVideoAspect = $derived(
-        videoHasDims
+        videoHasDims && !(gifCandidate && measuredVideoAspect)
             ? videoAspectRatio
             : (measuredVideoAspect ?? videoAspectRatio),
+    );
+    // A GIF's box is as wide as its shape allows under the 24rem height cap,
+    // like an image, instead of the full column with black bars at the sides.
+    // effectiveVideoAspect is always `<int> / <int>`, so the calc is valid and
+    // safe in style text.
+    const gifBoxStyle = $derived(
+        `aspect-ratio: ${effectiveVideoAspect}; width: min(100%, 32rem, calc(24rem * ${effectiveVideoAspect})); max-height: 24rem;`,
     );
     // Recover the true aspect of a dimension-less video from its metadata, so a
     // bridged clip settles to its real shape once (gently, inside the bounded
@@ -441,7 +461,7 @@
             el.currentTime = resumeAt;
             resumeAt = 0;
         }
-        if (videoHasDims) return;
+        if (videoHasDims && !gifCandidate) return;
         if (el.videoWidth > 0 && el.videoHeight > 0) {
             learnMediaSize(videoSizeKey, el.videoWidth, el.videoHeight);
             measuredVideoAspect = safeAspectRatio(
@@ -460,11 +480,17 @@
      sizes to its intrinsic dimensions, which (a) jumps the
      box vs the poster on play and (b) lets a wide clip's
      min-content width push past the column and overflow. -->
-    <div class="relative group/vid max-w-lg w-full {extraClass}">
+    <div
+        class="relative group/vid max-w-lg {gifCandidate
+            ? ''
+            : 'w-full'} {extraClass}"
+        style={gifCandidate ? gifBoxStyle : undefined}
+    >
         {#if gifCandidate}
             <!-- A GIF-like clip: muted and looping, with no controls, so nothing
              can unmute it (see playWhenVisible). -->
             <video
+                bind:this={gifEl}
                 src={playerSrc}
                 use:authedVideoSrc={authedVideoParams}
                 muted
@@ -474,17 +500,17 @@
                 disablepictureinpicture
                 role="button"
                 tabindex="0"
-                aria-label={t("messageItem.gifPlayPause")}
-                onclick={toggleGifPlayback}
+                aria-label={t("messageItem.gifOpen")}
+                onclick={openGifLightbox}
                 onkeydown={onGifKey}
                 preload="auto"
-                class="w-full rounded-lg block object-contain bg-black"
-                style={`aspect-ratio: ${effectiveVideoAspect}; max-height: 24rem;`}
+                class="w-full h-full rounded-lg block object-cover bg-black cursor-zoom-in"
+                style={`aspect-ratio: ${effectiveVideoAspect};`}
                 onloadedmetadata={onVideoMetadata}
                 oncanplay={() => (videoStreamReady = true)}
                 onerror={onVideoError}
                 onended={onGifEnded}
-                use:playWhenVisible={gifIsUserPaused}
+                use:playWhenVisible={gifHeldByLightbox}
             ></video>
             <span
                 class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none"
@@ -530,11 +556,14 @@
     <!-- The poster (or a neutral frame) keeps its place and stays visible; the
      download and decrypt progress is a rim round the box's border. -->
     <div
-        class="relative max-w-lg mt-1 rounded-lg overflow-hidden bg-black {videoThumbnailUrl &&
-        !videoThumbFailed
-            ? 'w-full'
-            : 'w-64 max-w-full bg-zam-backgroundSecondary'}"
-        style={`aspect-ratio: ${effectiveVideoAspect}; max-height: 24rem;`}
+        class="relative max-w-lg mt-1 rounded-lg overflow-hidden bg-black {gifCandidate
+            ? ''
+            : videoThumbnailUrl && !videoThumbFailed
+              ? 'w-full'
+              : 'w-64 max-w-full bg-zam-backgroundSecondary'}"
+        style={gifCandidate
+            ? gifBoxStyle
+            : `aspect-ratio: ${effectiveVideoAspect}; max-height: 24rem;`}
         aria-busy="true"
     >
         {#if videoThumbnailUrl && !videoThumbFailed}
@@ -604,8 +633,12 @@
     <!-- Drawn at the player's own size so the rows around it don't move. -->
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div
-        class="relative max-w-lg w-full mt-1 rounded-lg overflow-hidden cursor-pointer group group/vid bg-black"
-        style={`aspect-ratio: ${effectiveVideoAspect}; max-height: 24rem;`}
+        class="relative max-w-lg mt-1 rounded-lg overflow-hidden cursor-pointer group group/vid bg-black {gifCandidate
+            ? ''
+            : 'w-full'}"
+        style={gifCandidate
+            ? gifBoxStyle
+            : `aspect-ratio: ${effectiveVideoAspect}; max-height: 24rem;`}
         onclick={playVideo}
         title={filename || undefined}
     >
@@ -640,7 +673,10 @@
     {#key videoAttempt}
         {#if encryptedStreamUrl}
             <div
-                class="relative max-w-lg w-full mt-1 rounded-lg"
+                class="relative max-w-lg mt-1 rounded-lg {gifCandidate
+                    ? ''
+                    : 'w-full'}"
+                style={gifCandidate ? gifBoxStyle : undefined}
                 aria-busy={!videoStreamReady}
             >
                 {@render player("")}
@@ -660,9 +696,15 @@
 {:else}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div
-        class="relative max-w-lg w-full mt-1 rounded-lg overflow-hidden cursor-pointer group group/vid bg-black"
+        class="relative max-w-lg mt-1 rounded-lg overflow-hidden cursor-pointer group group/vid bg-black {gifCandidate &&
+        videoThumbnailUrl &&
+        !videoThumbFailed
+            ? ''
+            : 'w-full'}"
         style={videoThumbnailUrl && !videoThumbFailed
-            ? `aspect-ratio: ${effectiveVideoAspect}; max-height: 24rem;`
+            ? gifCandidate
+                ? gifBoxStyle
+                : `aspect-ratio: ${effectiveVideoAspect}; max-height: 24rem;`
             : ""}
         onclick={playVideo}
         use:whenNear={gifCandidate ? startGifNearViewport : null}
@@ -749,4 +791,24 @@
             </div>
         {/if}
     </div>
+{/if}
+
+{#if gifLightboxOpen && gifLightboxSrc}
+    <LazyLightbox
+        src={gifLightboxSrc}
+        kind="video"
+        loop
+        silent
+        poster={videoThumbnailUrl && !videoThumbFailed
+            ? videoThumbnailUrl
+            : null}
+        alt={filename}
+        filename={filename || undefined}
+        encryptedFile={!encryptedVideoUrl && videoSrc?.kind === "encrypted"
+            ? videoSrc.file
+            : undefined}
+        mimetype={videoMimetype}
+        sizeHint={videoSize}
+        onClose={closeGifLightbox}
+    />
 {/if}

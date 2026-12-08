@@ -1555,7 +1555,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.imageUnavailable": "[图片不可用]",
     "messageItem.spoiler": "剧透",
     "messageItem.gifBadge": "GIF",
-    "messageItem.gifPlayPause": "播放或暂停 GIF",
+    "messageItem.gifOpen": "打开 GIF",
     "messageItem.revealSpoiler": "显示剧透",
     "messageItem.decryptingVideo": "正在解密视频...",
     "messageItem.couldnTDecryptVideo": "无法解密视频",

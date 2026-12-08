@@ -1674,7 +1674,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.imageUnavailable": "[Зображення недоступне]",
     "messageItem.spoiler": "Спойлер",
     "messageItem.gifBadge": "GIF",
-    "messageItem.gifPlayPause": "Відтворити або призупинити GIF",
+    "messageItem.gifOpen": "Відкрити GIF",
     "messageItem.revealSpoiler": "Показати спойлер",
     "messageItem.decryptingVideo": "Розшифрування відео...",
     "messageItem.couldnTDecryptVideo": "Не вдалося розшифрувати відео",

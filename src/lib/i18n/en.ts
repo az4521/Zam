@@ -1625,7 +1625,7 @@ export const en = {
     "messageItem.imageUnavailable": "[Image unavailable]",
     "messageItem.spoiler": "Spoiler",
     "messageItem.gifBadge": "GIF",
-    "messageItem.gifPlayPause": "Play or pause GIF",
+    "messageItem.gifOpen": "Open GIF",
     "messageItem.revealSpoiler": "Reveal spoiler",
     "messageItem.decryptingVideo": "Decrypting video...",
     "messageItem.couldnTDecryptVideo": "Couldn't decrypt video",

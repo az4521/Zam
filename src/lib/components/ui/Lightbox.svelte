@@ -12,6 +12,9 @@
         /** Loop the video: for GIF-style media (a tweet's GIF mp4), never for
          *  a real video. */
         loop?: boolean;
+        /** Never play sound: muted at zero volume, kept so (a video sent as
+         *  a GIF). The remembered volume is left alone. */
+        silent?: boolean;
         /** Name to save as. Falls back to the last path segment of `src`, which
          *  is a bare media id (no extension) on Matrix download URLs. */
         filename?: string;
@@ -95,7 +98,7 @@
     } from "$lib/matrix/client";
     import { isSameOrigin } from "$lib/utils/mxcUri";
     import { authedVideoSrc } from "$lib/actions/authedVideoSrc";
-    import { rememberVolume } from "$lib/actions/rememberVolume";
+    import { mediaVolume } from "$lib/actions/rememberVolume";
     import { releaseDecoder } from "$lib/actions/releaseDecoder";
     import {
         holdVideoDecoders,
@@ -129,6 +132,7 @@
         kind = "image",
         poster = null,
         loop = false,
+        silent = false,
         filename,
         onClose,
         favourite,
@@ -1368,10 +1372,11 @@
                                     onError: onVideoBroke,
                                 }}
                                 poster={poster ?? undefined}
-                                use:rememberVolume
+                                use:mediaVolume={silent}
                                 use:releaseDecoder
                                 controls
                                 {loop}
+                                muted={silent}
                                 autoplay
                                 preload="metadata"
                                 playsinline

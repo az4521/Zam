@@ -1642,7 +1642,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.imageUnavailable": "[Imagem indisponível]",
     "messageItem.spoiler": "Spoiler",
     "messageItem.gifBadge": "GIF",
-    "messageItem.gifPlayPause": "Reproduzir ou pausar GIF",
+    "messageItem.gifOpen": "Abrir GIF",
     "messageItem.revealSpoiler": "Mostrar spoiler",
     "messageItem.decryptingVideo": "Descriptografando vídeo...",
     "messageItem.couldnTDecryptVideo":

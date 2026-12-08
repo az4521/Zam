@@ -4,6 +4,18 @@ import { onceNear } from "./cancelOffscreenImage";
 /** How far outside the scroller a GIF tile counts as visible. */
 const GIF_MARGIN = "200px 0px";
 
+/** Forces a media element muted at zero volume, and back again on any
+ *  `volumechange` (controls, media keys, OS controls). */
+export function silenceMedia(node: HTMLMediaElement): () => void {
+    const silence = () => {
+        if (!node.muted) node.muted = true;
+        if (node.volume !== 0) node.volume = 0;
+    };
+    silence();
+    node.addEventListener("volumechange", silence);
+    return () => node.removeEventListener("volumechange", silence);
+}
+
 /**
  * Svelte action for a GIF-like `<video>`, which never makes sound. It is
  * forced muted at zero volume, and forced back whenever a `volumechange`
@@ -16,15 +28,10 @@ export function playWhenVisible(
     node: HTMLVideoElement,
     isUserPaused: () => boolean = () => false,
 ) {
-    const silence = () => {
-        if (!node.muted) node.muted = true;
-        if (node.volume !== 0) node.volume = 0;
-    };
-    silence();
-    node.addEventListener("volumechange", silence);
+    const unsilence = silenceMedia(node);
     const play = () => {
         if (isUserPaused()) return;
-        silence();
+        if (!node.muted) node.muted = true;
         const p = node.play() as Promise<void> | undefined;
         p?.catch(() => {});
     };
@@ -43,7 +50,7 @@ export function playWhenVisible(
     }
     return {
         destroy() {
-            node.removeEventListener("volumechange", silence);
+            unsilence();
             observer?.disconnect();
             node.pause();
         },

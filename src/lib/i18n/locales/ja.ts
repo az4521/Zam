@@ -1409,7 +1409,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.imageUnavailable": "[画像は利用できません]",
     "messageItem.spoiler": "ネタバレ",
     "messageItem.gifBadge": "GIF",
-    "messageItem.gifPlayPause": "GIFの再生・一時停止",
+    "messageItem.gifOpen": "GIFを開く",
     "messageItem.revealSpoiler": "ネタバレを表示",
     "messageItem.decryptingVideo": "動画を復号しています...",
     "messageItem.couldnTDecryptVideo": "動画を復号できませんでした",
