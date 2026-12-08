@@ -38,6 +38,7 @@ export function cancelOffscreenImage(
     let state: ImageCancelState = { cancelled: false };
     let near = true;
     let mutations: MutationObserver | null = null;
+    const broken = brokenImageFlag(node);
 
     // Without IntersectionObserver nothing is ever cancelled, and the element
     // behaves as it did before the action existed.
@@ -46,7 +47,9 @@ export function cancelOffscreenImage(
             update(next: string | null | undefined) {
                 wanted = next;
             },
-            destroy() {},
+            destroy() {
+                broken.destroy();
+            },
         };
     }
 
@@ -76,9 +79,11 @@ export function cancelOffscreenImage(
         });
         state = result.state;
         if (result.step.type === "cancel") {
+            broken.set();
             node.removeAttribute("src");
         } else if (result.step.type === "restore") {
             if (node.getAttribute("src") !== wanted && wanted) {
+                broken.clear();
                 node.setAttribute("src", wanted);
             }
         }
@@ -107,6 +112,41 @@ export function cancelOffscreenImage(
             stopNear();
             stopView();
             watch(false);
+            broken.destroy();
+        },
+    };
+}
+
+/** Set on a timeline `<img>` that has nothing good to paint; see app.css. */
+export const BROKEN_IMAGE_ATTR = "data-img-broken";
+
+/**
+ * Keep the browser's broken-image look off a tile. An `<img>` with alt text
+ * draws a broken glyph plus the alt (often the file name) when its load fails
+ * or it has no `src`, on top of the blurred stand-in the tile paints as its
+ * background. Both happen on the way to a good image: the media retry heals a
+ * failed load after a backoff, and cancelling above removes `src` until the
+ * row is near again.
+ *
+ * Neither `alt=""` nor removing `src` clears the glyph in Chromium once the
+ * load has failed, so the element is flagged instead and app.css replaces
+ * what it paints (CSS `content`) with nothing, leaving the background. src
+ * and alt are untouched, so the healers and screen readers see them as
+ * before. The flag goes on a failure or a cancel and comes off on the next
+ * load, or when a cancelled src is restored (a loading image paints nothing
+ * anyway, and a progressive one should show as it arrives).
+ */
+function brokenImageFlag(node: HTMLImageElement) {
+    const set = () => node.setAttribute(BROKEN_IMAGE_ATTR, "");
+    const clear = () => node.removeAttribute(BROKEN_IMAGE_ATTR);
+    node.addEventListener("error", set);
+    node.addEventListener("load", clear);
+    return {
+        set,
+        clear,
+        destroy() {
+            node.removeEventListener("error", set);
+            node.removeEventListener("load", clear);
         },
     };
 }

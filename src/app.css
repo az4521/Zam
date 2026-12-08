@@ -27,6 +27,14 @@
     src: url("/fonts/atkinson-700.woff2") format("woff2");
 }
 
+/* A timeline image that failed or was cancelled (cancelOffscreenImage.ts):
+   paint nothing instead of the broken glyph and file name, so the blurred
+   stand-in background shows until it heals. A gradient, not a data: URL,
+   so no img-src rule is involved. */
+img[data-img-broken] {
+    content: linear-gradient(transparent, transparent);
+}
+
 /* Root-level only: stops browser overscroll and pull-to-refresh on both axes
    (Chrome Android pull-to-refresh in the installed PWA). Inner scrollers keep
    their own overscroll behaviour. */
