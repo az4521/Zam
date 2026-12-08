@@ -24,11 +24,13 @@ const MAX_PIXELS = 64_000_000;
 const KEY_INTERVAL_MS = 2000;
 
 /**
- * Target bits per pixel per second of video. Measured in Chromium: flat GIF
- * colours stay at the same error from 200 kbps to 1 Mbps, so this is a floor
- * and a cap on a size that scales with the picture, not a quality dial.
+ * Target bits per pixel per second of video, best first. Each is tried in
+ * turn until the video is smaller than the GIF. Measured in Chromium against
+ * the GIF's frames (PSNR): 0.25 gave 23 dB, 1 gave 26, 3 gave 28.5; the
+ * ceiling is about 32, set by 4:2:0 colour on sharp edges (VP9 4:4:4 can't
+ * be encoded). 0.25 alone looked blocky next to the GIF.
  */
-const BITS_PER_PIXEL_SECOND = 0.25;
+export const BITS_PER_PIXEL_LADDER: readonly number[] = [4, 1.5, 0.25];
 const MIN_BITRATE = 250_000;
 const MAX_BITRATE = 20_000_000;
 
@@ -82,17 +84,19 @@ interface EncodedFrame {
 
 /**
  * VP9, then VP8, each in variable-bitrate mode at a rate scaled to the
- * picture and its frame rate. (Chromium ignores the per-frame quantizer of
- * "quantizer" mode, so it is not used.)
+ * picture and its frame rate. ("quantizer" mode is not used: in Chromium
+ * every quantizer from 20 to 63 gave about the same file, so it can't be
+ * stepped down to fit under the GIF's size.)
  */
 function candidateConfigs(
     w: number,
     h: number,
     fps: number,
+    bitsPerPixel: number,
 ): VideoEncoderConfig[] {
     const bitrate = Math.min(
         MAX_BITRATE,
-        Math.max(MIN_BITRATE, Math.round(w * h * fps * BITS_PER_PIXEL_SECOND)),
+        Math.max(MIN_BITRATE, Math.round(w * h * fps * bitsPerPixel)),
     );
     const base = {
         width: w,
@@ -111,8 +115,9 @@ async function pickConfig(
     w: number,
     h: number,
     fps: number,
+    bitsPerPixel: number,
 ): Promise<VideoEncoderConfig | null> {
-    for (const config of candidateConfigs(w, h, fps)) {
+    for (const config of candidateConfigs(w, h, fps, bitsPerPixel)) {
         try {
             const support = await VideoEncoder.isConfigSupported(config);
             if (support.supported && support.config) return support.config;
@@ -200,7 +205,10 @@ function skip(reason: string): null {
 }
 
 /** The WebM bytes of the GIF, or null when it should be sent as a GIF. */
-async function encodeGif(file: File): Promise<Uint8Array | null> {
+async function encodeGif(
+    file: File,
+    bitsPerPixel: number,
+): Promise<Uint8Array | null> {
     const decoder = new ImageDecoder({
         type: "image/gif",
         data: file.stream(),
@@ -254,7 +262,7 @@ async function encodeGif(file: File): Promise<Uint8Array | null> {
         const totalMs = delays.reduce((a, b) => a + b, 0);
         const fps = (count * 1000) / totalMs;
 
-        const config = await pickConfig(w, h, fps);
+        const config = await pickConfig(w, h, fps, bitsPerPixel);
         if (!config) return skip("no VP9/VP8 encoder");
         const optionsFor = (key: boolean): VideoEncoderEncodeOptions => ({
             keyFrame: key,
@@ -383,8 +391,9 @@ async function encodeGif(file: File): Promise<Uint8Array | null> {
 }
 
 /**
- * A WebM copy of `file` if it is an animated GIF and the copy is smaller;
- * otherwise `file` itself. Never throws.
+ * A WebM copy of `file` if it is an animated GIF and the copy is smaller,
+ * at the best quality on the ladder that is; otherwise `file` itself.
+ * Never throws.
  */
 export async function gifToGifv(file: File): Promise<File> {
     try {
@@ -398,10 +407,21 @@ export async function gifToGifv(file: File): Promise<File> {
         ) {
             return file;
         }
-        const out = await encodeGif(file);
-        if (!out) return file;
-        if (out.length >= file.size) {
-            skip(`video ${out.length} B is not smaller than ${file.size} B`);
+        let out: Uint8Array | null = null;
+        for (const bitsPerPixel of BITS_PER_PIXEL_LADDER) {
+            const video = await encodeGif(file, bitsPerPixel);
+            // A GIF that can't be encoded at all won't be at a lower rate.
+            if (!video) return file;
+            if (video.length < file.size) {
+                out = video;
+                break;
+            }
+            console.info(
+                `GIF video at ${bitsPerPixel} bits/pixel is ${video.length} B, not smaller than the GIF's ${file.size} B`,
+            );
+        }
+        if (!out) {
+            skip("no rate makes the video smaller than the GIF");
             return file;
         }
         return new File(
