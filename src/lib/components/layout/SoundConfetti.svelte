@@ -10,6 +10,7 @@
     import { mxcToHttp } from "$lib/matrix/client";
     import { isCustomSoundEmoji } from "$lib/utils/soundboard";
     import { EMOJI_THUMB_SIZE } from "$lib/utils/pickerThumbCache";
+    import { confettiPieces } from "$lib/utils/soundConfetti";
 
     interface Props {
         userId: string;
@@ -26,86 +27,85 @@
     const FALLBACK_EMOJI = "🎵";
 
     const mark = $derived(voiceCallState.soundPlays[userId] ?? null);
-    const emoji = $derived(mark?.emoji ?? FALLBACK_EMOJI);
-    /** A custom emoji's image, fetched once per play and shared by every
-     *  piece. */
-    const imgSrc = $derived(
-        isCustomSoundEmoji(emoji)
-            ? mxcToHttp(emoji, EMOJI_THUMB_SIZE, EMOJI_THUMB_SIZE, "scale")
-            : null,
-    );
-    const html = $derived(
-        !isCustomSoundEmoji(emoji) && isEmojiOnly(emoji)
-            ? renderEmoji(emoji, "sound-confetti-twemoji")
-            : null,
-    );
+    const bursts = $derived(voiceCallState.soundConfetti[userId] ?? []);
 
-    /** Spread, drift and delay for each piece; new for every play. */
-    function pieces(n: number, r: number) {
-        return Array.from({ length: n }, (_, i) => ({
-            x:
-                ((i + 0.5) / n - 0.5) * r * 1.2 +
-                (Math.random() - 0.5) * r * 0.2,
-            drift: (Math.random() - 0.5) * r * 0.5,
-            rise: r * (0.9 + Math.random() * 0.5),
-            spin: (Math.random() - 0.5) * 80,
-            delay: Math.random() * 250,
-            scale: 0.8 + Math.random() * 0.5,
-        }));
+    interface BurstVisual {
+        emoji: string;
+        isCustom: boolean;
+        imgSrc: string | null;
+        html: string | null;
+    }
+
+    function burstVisual(rawEmoji: string | null): BurstVisual {
+        const emoji = rawEmoji ?? FALLBACK_EMOJI;
+        const isCustom = isCustomSoundEmoji(emoji);
+        return {
+            emoji,
+            isCustom,
+            imgSrc: isCustom
+                ? mxcToHttp(emoji, EMOJI_THUMB_SIZE, EMOJI_THUMB_SIZE, "scale")
+                : null,
+            html:
+                !isCustom && isEmojiOnly(emoji)
+                    ? renderEmoji(emoji, "sound-confetti-twemoji")
+                    : null,
+        };
     }
 </script>
 
-{#snippet glyph()}
-    {#if imgSrc}
+{#snippet glyph(visual: BurstVisual)}
+    {#if visual.imgSrc}
         <img
-            src={imgSrc}
+            src={visual.imgSrc}
             alt=""
             class="object-contain"
             style:width="{size}px"
             style:height="{size}px"
         />
-    {:else if isCustomSoundEmoji(emoji)}
+    {:else if visual.isCustom}
         <span style:font-size="{size}px" style:line-height="{size}px"
             >{FALLBACK_EMOJI}</span
         >
-    {:else if html}
+    {:else if visual.html}
         <!-- twemoji output for a validated, emoji-only string -->
         <span
             class="sound-confetti-glyph"
             style:width="{size}px"
-            style:height="{size}px">{@html html}</span
+            style:height="{size}px">{@html visual.html}</span
         >
     {:else}
         <span
             class="sound-confetti-text"
             style:font-size="{size}px"
             style:line-height="{size}px"
-            style:max-width="{size * 6}px">{emoji}</span
+            style:max-width="{size * 6}px">{visual.emoji}</span
         >
     {/if}
 {/snippet}
 
-{#if mark}
-    {#key mark.seq}
+{#if motionOK()}
+    {#each bursts as burst (burst.seq)}
+        {@const visual = burstVisual(burst.emoji)}
         <span class="sound-confetti" aria-hidden="true">
-            {#if motionOK()}
-                {#each pieces(count, range) as p, i (i)}
-                    <span
-                        class="sound-confetti-piece"
-                        style:--x="{p.x}px"
-                        style:--drift="{p.drift}px"
-                        style:--rise="{p.rise}px"
-                        style:--spin="{p.spin}deg"
-                        style:--scale={p.scale}
-                        style:animation-delay="{p.delay}ms"
-                        >{@render glyph()}</span
-                    >
-                {/each}
-            {:else}
-                <span class="sound-confetti-still">{@render glyph()}</span>
-            {/if}
+            {#each confettiPieces(burst.seq, count, range) as p, i (i)}
+                <span
+                    class="sound-confetti-piece"
+                    style:--x="{p.x}px"
+                    style:--drift="{p.drift}px"
+                    style:--rise="{p.rise}px"
+                    style:--spin="{p.spin}deg"
+                    style:--scale={p.scale}
+                    style:animation-delay="{p.delay}ms"
+                    >{@render glyph(visual)}</span
+                >
+            {/each}
         </span>
-    {/key}
+    {/each}
+{:else if mark}
+    {@const visual = burstVisual(mark.emoji)}
+    <span class="sound-confetti" aria-hidden="true">
+        <span class="sound-confetti-still">{@render glyph(visual)}</span>
+    </span>
 {/if}
 
 <style>
@@ -122,6 +122,7 @@
         display: flex;
         opacity: 0;
         transform: translate(-50%, -50%);
+        /* Duration matches CONFETTI_ANIMATION_MS in utils/soundConfetti.ts. */
         animation: sound-confetti-rise 1.4s ease-out forwards;
     }
     .sound-confetti-still {
