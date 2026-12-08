@@ -1133,3 +1133,322 @@ describe("screen-share bitrate: old 8 Mbps default to automatic", () => {
         ).toBeNull();
     });
 });
+
+describe("per-account theme scoping", () => {
+    const ALICE = "@alice:example.org";
+    const BOB = "@bob:example.org";
+
+    function setRegistry(activeUserId: string | null, userIds: string[]) {
+        localStorage.setItem(
+            "matrix_accounts",
+            JSON.stringify({
+                version: 1,
+                activeUserId,
+                accounts: userIds.map((userId) => ({
+                    userId,
+                    accessToken: "tok-" + userId,
+                    deviceId: "DEV",
+                    homeserverUrl: "https://example.org",
+                })),
+            }),
+        );
+    }
+
+    async function bootAs(activeUserId: string | null, userIds: string[] = []) {
+        if (userIds.length > 0) {
+            setRegistry(activeUserId, userIds);
+        } else {
+            localStorage.removeItem("matrix_accounts");
+        }
+        vi.resetModules();
+        const a = await import("$lib/stores/auth.svelte");
+        a.auth.userId = null;
+        const fresh = await import("./settings.svelte");
+        const accounts = await import("$lib/stores/accounts.svelte");
+        const storage = await import("$lib/utils/themeStorage");
+        const { scopedKey } = await import("$lib/utils/scopedStorage");
+        const cleanup = await import("$lib/utils/sessionCleanup");
+        return { fresh, auth: a.auth, accounts, storage, scopedKey, cleanup };
+    }
+
+    afterEach(async () => {
+        localStorage.clear();
+        delete document.documentElement.dataset.theme;
+        document.documentElement.style.cssText = "";
+        const a = await import("$lib/stores/auth.svelte");
+        a.auth.userId = null;
+    });
+
+    it("isolates activePreset, themePresets, themeBase, themeVars, and DOM styles per account at boot", async () => {
+        const { scopedKey } = await import("$lib/utils/scopedStorage");
+        const {
+            ACTIVE_PRESET_KEY,
+            THEME_BASE_KEY,
+            THEME_PRESETS_KEY,
+            THEME_VARS_KEY,
+        } = await import("$lib/utils/themeStorage");
+
+        localStorage.setItem(scopedKey(ACTIVE_PRESET_KEY, ALICE), "AliceNeon");
+        localStorage.setItem(
+            scopedKey(THEME_PRESETS_KEY, ALICE),
+            JSON.stringify({
+                AliceNeon: {
+                    base: "amoled",
+                    colors: { accent: "#ff00aa" },
+                    updatedAt: 100,
+                },
+            }),
+        );
+        localStorage.setItem(
+            scopedKey(ACTIVE_PRESET_KEY, BOB),
+            "Default Light",
+        );
+
+        const aliceBoot = await bootAs(ALICE, [ALICE, BOB]);
+        expect(aliceBoot.fresh.settingsState.activePreset).toBe("AliceNeon");
+        expect(aliceBoot.fresh.settingsState.theme).toBe("amoled");
+        expect(document.documentElement.dataset.theme).toBe("amoled");
+        expect(
+            document.documentElement.style.getPropertyValue("--zam-accent"),
+        ).toBe("#ff00aa");
+        expect(localStorage.getItem(scopedKey(THEME_BASE_KEY, ALICE))).toBe(
+            "amoled",
+        );
+        expect(
+            localStorage.getItem(scopedKey(THEME_VARS_KEY, ALICE)),
+        ).toContain("--zam-accent:#ff00aa");
+
+        const bobBoot = await bootAs(BOB, [ALICE, BOB]);
+        expect(bobBoot.fresh.settingsState.activePreset).toBe("Default Light");
+        expect(bobBoot.fresh.settingsState.theme).toBe("light");
+        expect(
+            bobBoot.fresh.settingsState.themePresets.AliceNeon,
+        ).toBeUndefined();
+        expect(document.documentElement.dataset.theme).toBe("light");
+        expect(
+            document.documentElement.style.getPropertyValue("--zam-accent"),
+        ).toBe("");
+        expect(localStorage.getItem(scopedKey(THEME_BASE_KEY, BOB))).toBe(
+            "light",
+        );
+        expect(localStorage.getItem(scopedKey(THEME_VARS_KEY, BOB))).toBe("");
+    });
+
+    it("switching to an account with no stored activePreset resets to Default Dark and clears inline vars", async () => {
+        const { scopedKey } = await import("$lib/utils/scopedStorage");
+        const { ACTIVE_PRESET_KEY, THEME_PRESETS_KEY } =
+            await import("$lib/utils/themeStorage");
+
+        localStorage.setItem(
+            scopedKey(ACTIVE_PRESET_KEY, ALICE),
+            "AliceCustom",
+        );
+        localStorage.setItem(
+            scopedKey(THEME_PRESETS_KEY, ALICE),
+            JSON.stringify({
+                AliceCustom: {
+                    base: "light",
+                    colors: { accent: "#112233" },
+                    updatedAt: 100,
+                },
+            }),
+        );
+
+        await bootAs(ALICE, [ALICE, BOB]);
+        expect(
+            document.documentElement.style.getPropertyValue("--zam-accent"),
+        ).toBe("#112233");
+
+        const bobBoot = await bootAs(BOB, [ALICE, BOB]);
+        expect(bobBoot.fresh.settingsState.activePreset).toBe("");
+        expect(bobBoot.fresh.settingsState.theme).toBe("dark");
+        expect(document.documentElement.dataset.theme).toBe("dark");
+        expect(
+            document.documentElement.style.getPropertyValue("--zam-accent"),
+        ).toBe("");
+    });
+
+    it("reloadAccountSettings reloads activePreset and themePresets when switching auth.userId", async () => {
+        const { scopedKey } = await import("$lib/utils/scopedStorage");
+        const { ACTIVE_PRESET_KEY, THEME_PRESETS_KEY } =
+            await import("$lib/utils/themeStorage");
+
+        localStorage.setItem(scopedKey(ACTIVE_PRESET_KEY, ALICE), "AliceTheme");
+        localStorage.setItem(
+            scopedKey(THEME_PRESETS_KEY, ALICE),
+            JSON.stringify({
+                AliceTheme: {
+                    base: "amoled",
+                    colors: { accent: "#00ff88" },
+                    updatedAt: 100,
+                },
+            }),
+        );
+        localStorage.setItem(
+            scopedKey(ACTIVE_PRESET_KEY, BOB),
+            "Default Light",
+        );
+
+        const ctx = await bootAs(ALICE, [ALICE, BOB]);
+        ctx.auth.userId = ALICE;
+        ctx.fresh.reloadAccountSettings();
+        expect(ctx.fresh.settingsState.activePreset).toBe("AliceTheme");
+        expect(document.documentElement.dataset.theme).toBe("amoled");
+        expect(
+            document.documentElement.style.getPropertyValue("--zam-accent"),
+        ).toBe("#00ff88");
+
+        ctx.auth.userId = BOB;
+        ctx.fresh.reloadAccountSettings();
+        expect(ctx.fresh.settingsState.activePreset).toBe("Default Light");
+        expect(ctx.fresh.settingsState.theme).toBe("light");
+        expect(document.documentElement.dataset.theme).toBe("light");
+        expect(
+            document.documentElement.style.getPropertyValue("--zam-accent"),
+        ).toBe("");
+    });
+
+    it("adopts legacy bare activePreset and theme once for the first account only", async () => {
+        const { scopedKey } = await import("$lib/utils/scopedStorage");
+        const { ACTIVE_PRESET_KEY, LEGACY_THEME_KEY } =
+            await import("$lib/utils/themeStorage");
+
+        localStorage.setItem(ACTIVE_PRESET_KEY, "LegacyPreset");
+        localStorage.setItem(LEGACY_THEME_KEY, "light");
+
+        const aliceBoot = await bootAs(ALICE, [ALICE, BOB]);
+        expect(aliceBoot.fresh.settingsState.activePreset).toBe("LegacyPreset");
+        expect(localStorage.getItem(ACTIVE_PRESET_KEY)).toBeNull();
+        expect(localStorage.getItem(LEGACY_THEME_KEY)).toBeNull();
+        expect(localStorage.getItem(scopedKey(ACTIVE_PRESET_KEY, ALICE))).toBe(
+            "LegacyPreset",
+        );
+
+        const bobBoot = await bootAs(BOB, [ALICE, BOB]);
+        expect(bobBoot.fresh.settingsState.activePreset).toBe("");
+        expect(
+            localStorage.getItem(scopedKey(ACTIVE_PRESET_KEY, BOB)),
+        ).toBeNull();
+    });
+
+    it("migrates legacy bare theme when bare activePreset is absent", async () => {
+        const { scopedKey } = await import("$lib/utils/scopedStorage");
+        const { ACTIVE_PRESET_KEY, LEGACY_THEME_KEY } =
+            await import("$lib/utils/themeStorage");
+
+        localStorage.setItem(LEGACY_THEME_KEY, "amoled");
+
+        const aliceBoot = await bootAs(ALICE, [ALICE, BOB]);
+        expect(aliceBoot.fresh.settingsState.activePreset).toBe(
+            "Default AMOLED",
+        );
+        expect(localStorage.getItem(LEGACY_THEME_KEY)).toBeNull();
+        expect(localStorage.getItem(scopedKey(ACTIVE_PRESET_KEY, ALICE))).toBe(
+            "Default AMOLED",
+        );
+
+        const bobBoot = await bootAs(BOB, [ALICE, BOB]);
+        expect(bobBoot.fresh.settingsState.activePreset).toBe("");
+    });
+
+    it("saveCustomPreset updates scoped themeBase/themeVars and renameCustomPreset updates scoped activePreset", async () => {
+        const ctx = await bootAs(ALICE, [ALICE, BOB]);
+        ctx.auth.userId = ALICE;
+        ctx.fresh.reloadAccountSettings();
+
+        ctx.fresh.saveCustomPreset("CustomOne", "light", { accent: "#abcdef" });
+        ctx.fresh.setActivePreset("CustomOne");
+        ctx.fresh.saveCustomPreset("CustomOne", "amoled", {
+            accent: "#654321",
+        });
+
+        expect(
+            localStorage.getItem(
+                ctx.scopedKey(ctx.storage.THEME_BASE_KEY, ALICE),
+            ),
+        ).toBe("amoled");
+        expect(
+            localStorage.getItem(
+                ctx.scopedKey(ctx.storage.THEME_VARS_KEY, ALICE),
+            ),
+        ).toContain("--zam-accent:#654321");
+        expect(document.documentElement.dataset.theme).toBe("amoled");
+
+        expect(ctx.fresh.renameCustomPreset("CustomOne", "CustomTwo")).toBe(
+            true,
+        );
+        expect(
+            localStorage.getItem(
+                ctx.scopedKey(ctx.storage.ACTIVE_PRESET_KEY, ALICE),
+            ),
+        ).toBe("CustomTwo");
+        expect(localStorage.getItem(ctx.storage.ACTIVE_PRESET_KEY)).toBeNull();
+    });
+
+    it("runSessionTeardown preserves the account's themePresets and activePreset", async () => {
+        const ctx = await bootAs(ALICE, [ALICE, BOB]);
+        ctx.auth.userId = ALICE;
+        ctx.fresh.reloadAccountSettings();
+        ctx.fresh.saveCustomPreset("Kept", "light", { accent: "#223344" });
+        ctx.fresh.setActivePreset("Kept");
+
+        ctx.cleanup.runSessionTeardown();
+
+        expect(
+            localStorage.getItem(
+                ctx.scopedKey(ctx.storage.THEME_PRESETS_KEY, ALICE),
+            ),
+        ).toContain("Kept");
+        expect(
+            localStorage.getItem(
+                ctx.scopedKey(ctx.storage.ACTIVE_PRESET_KEY, ALICE),
+            ),
+        ).toBe("Kept");
+    });
+
+    it("removeAccountById clears that account's theme keys without affecting another account", async () => {
+        const ctx = await bootAs(ALICE, [ALICE, BOB]);
+        ctx.auth.userId = ALICE;
+        ctx.fresh.saveCustomPreset("AliceOnly", "dark", { accent: "#121212" });
+        ctx.fresh.setActivePreset("AliceOnly");
+
+        ctx.auth.userId = BOB;
+        ctx.fresh.reloadAccountSettings();
+        ctx.fresh.saveCustomPreset("BobOnly", "light", { accent: "#343434" });
+        ctx.fresh.setActivePreset("BobOnly");
+
+        ctx.accounts.removeAccountById(ALICE);
+
+        expect(
+            localStorage.getItem(
+                ctx.scopedKey(ctx.storage.THEME_PRESETS_KEY, ALICE),
+            ),
+        ).toBeNull();
+        expect(
+            localStorage.getItem(
+                ctx.scopedKey(ctx.storage.ACTIVE_PRESET_KEY, ALICE),
+            ),
+        ).toBeNull();
+        expect(
+            localStorage.getItem(
+                ctx.scopedKey(ctx.storage.THEME_BASE_KEY, ALICE),
+            ),
+        ).toBeNull();
+        expect(
+            localStorage.getItem(
+                ctx.scopedKey(ctx.storage.THEME_VARS_KEY, ALICE),
+            ),
+        ).toBeNull();
+
+        expect(
+            localStorage.getItem(
+                ctx.scopedKey(ctx.storage.THEME_PRESETS_KEY, BOB),
+            ),
+        ).toContain("BobOnly");
+        expect(
+            localStorage.getItem(
+                ctx.scopedKey(ctx.storage.ACTIVE_PRESET_KEY, BOB),
+            ),
+        ).toBe("BobOnly");
+    });
+});

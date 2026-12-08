@@ -45,9 +45,23 @@
         />
         <script>
             try {
-                var base =
-                    localStorage.getItem("settings:themeBase") ||
-                    localStorage.getItem("settings:theme");
+                var uid = null;
+                try {
+                    var reg = JSON.parse(
+                        localStorage.getItem("matrix_accounts") || "null",
+                    );
+                    if (
+                        reg &&
+                        typeof reg.activeUserId === "string" &&
+                        reg.activeUserId
+                    ) {
+                        uid = reg.activeUserId;
+                    }
+                } catch {}
+                var base = uid
+                    ? localStorage.getItem("settings:themeBase:" + uid)
+                    : localStorage.getItem("settings:themeBase") ||
+                      localStorage.getItem("settings:theme");
                 if (base === "light" || base === "amoled") {
                     document.documentElement.dataset.theme = base;
                     var color = base === "light" ? "#f2f3f5" : "#000000";
@@ -64,7 +78,9 @@
                 if (loc) document.documentElement.lang = loc;
                 if (dir === "rtl" || dir === "ltr")
                     document.documentElement.dir = dir;
-                var vars = localStorage.getItem("settings:themeVars");
+                var vars = uid
+                    ? localStorage.getItem("settings:themeVars:" + uid)
+                    : localStorage.getItem("settings:themeVars");
                 if (vars) {
                     document.documentElement.style.cssText += vars;
                 }

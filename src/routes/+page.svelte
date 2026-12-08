@@ -62,6 +62,7 @@
     import { fade } from "svelte/transition";
     import Splash from "$lib/components/layout/Splash.svelte";
     import { markFreshSignIn } from "$lib/stores/onboarding.svelte";
+    import { reloadPresetCache } from "$lib/stores/settings.svelte";
     import HealthBanners from "$lib/components/layout/HealthBanners.svelte";
     // Modal-only components are fetched on first open. The promise is cached
     // so reopening does not re-enter the loader; a failed load is retried.
@@ -379,6 +380,7 @@
             if (bootAs) {
                 console.info("[notifications] booting the tapped account");
                 switchActive(bootAs);
+                reloadPresetCache();
             }
             const stored = loadStoredSession();
             if (!stored) {

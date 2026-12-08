@@ -18,6 +18,7 @@ import {
 
 import { syncNativeAccounts } from "$lib/nativeSession";
 import { clearPrivateAccountDataLocal } from "$lib/utils/privateAccountDataStorage";
+import { clearThemeCacheLocal } from "$lib/utils/themeStorage";
 import { syncServiceWorkerAccounts } from "$lib/swAccounts";
 import { isValidPushTag, newPushTag } from "$lib/utils/pushTag";
 import {
@@ -184,6 +185,7 @@ export function updateTokens(
 export function removeAccountById(userId: string): void {
     accountsState.registry = removeAccount(accountsState.registry, userId);
     clearPrivateAccountDataLocal(userId);
+    clearThemeCacheLocal(userId);
     persist();
 }
 

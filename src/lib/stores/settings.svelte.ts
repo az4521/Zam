@@ -16,11 +16,9 @@ import {
 import { isPresenceState, type PresenceState } from "$lib/utils/presence";
 import { isDmSortOrder, type DmSortOrder } from "$lib/utils/roomOrdering";
 import {
-    applyTheme,
     applyPreset,
     applyReduceMotion,
     applyStreamerMode,
-    normalizeTheme,
     themeColorsToCssText,
     type Theme,
 } from "$lib/utils/theme";
@@ -45,7 +43,14 @@ import {
 import { auth } from "$lib/stores/auth.svelte";
 import { accountsState, getActiveAccount } from "$lib/stores/accounts.svelte";
 import { showToast } from "$lib/stores/toasts.svelte";
-import { onSessionTeardown } from "$lib/utils/sessionCleanup";
+import {
+    ACTIVE_PRESET_KEY,
+    LEGACY_THEME_KEY,
+    THEME_BASE_KEY,
+    THEME_PRESETS_KEY,
+    THEME_TOMBSTONES_KEY,
+    THEME_VARS_KEY,
+} from "$lib/utils/themeStorage";
 import {
     readScoped,
     removeScoped,
@@ -87,7 +92,6 @@ import {
     canonicalJson,
     type ClientCustomization,
 } from "$lib/utils/customization";
-import { applyThemeColors } from "$lib/utils/theme";
 import { sanitizeThemeColors, type ThemeColors } from "$lib/utils/themePalette";
 import {
     sanitizeCustomPreset,
@@ -271,20 +275,35 @@ function applySpellCheck(enabled: boolean): void {
     else document.documentElement.setAttribute("spellcheck", "false");
 }
 
-// The preset cache is per account (scopedStorage). The account is the one the
-// registry marks active, because the boot read runs before auth is restored.
-// readScoped adopts the pre-multi-account bare key once, for whichever account
-// reads first; sync then merges it with the server copy.
-const PRESETS_CACHE = "settings:themePresets";
-const TOMBSTONES_CACHE = "settings:themePresetTombstones";
+// The preset cache and active theme are per account (scopedStorage). The
+// account is the one the registry marks active, because the boot read runs
+// before auth is restored. readScoped adopts any pre-multi-account bare key
+// once, for whichever account reads first; sync then merges with the server.
 
 function currentUserIdOrActive(): string | null {
     return auth.userId ?? getActiveAccount()?.userId ?? null;
 }
 
+function readActivePreset(userId: string | null): string {
+    const stored = readScoped(ACTIVE_PRESET_KEY, userId);
+    const legacy = readScoped(LEGACY_THEME_KEY, userId);
+    if (userId && legacy !== null) {
+        removeScoped(LEGACY_THEME_KEY, userId);
+    }
+    if (stored) return stored;
+    if (legacy) {
+        const migrated = migrateThemeToPresetName(legacy);
+        if (userId) writeScoped(ACTIVE_PRESET_KEY, userId, migrated);
+        return migrated;
+    }
+    return "";
+}
+
 function readPresetTombstones(userId: string | null): Record<string, number> {
     try {
-        const parsed = JSON.parse(readScoped(TOMBSTONES_CACHE, userId) ?? "{}");
+        const parsed = JSON.parse(
+            readScoped(THEME_TOMBSTONES_KEY, userId) ?? "{}",
+        );
         if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
             return {};
         const result: Record<string, number> = {};
@@ -308,7 +327,9 @@ function readPresetCollection(userId: string | null): PresetCollection {
 
 function readThemePresets(userId: string | null): Record<string, CustomPreset> {
     try {
-        const parsed = JSON.parse(readScoped(PRESETS_CACHE, userId) ?? "{}");
+        const parsed = JSON.parse(
+            readScoped(THEME_PRESETS_KEY, userId) ?? "{}",
+        );
         if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
             return {};
         const result: Record<string, CustomPreset> = {};
@@ -338,13 +359,10 @@ function readThemePresets(userId: string | null): Record<string, CustomPreset> {
     }
 }
 
-// Read and migrate legacy theme setting to activePreset
-const legacyTheme = readString("theme");
-const storedActivePreset = readString("activePreset") || "";
-const initialActivePreset =
-    storedActivePreset ||
-    (legacyTheme ? migrateThemeToPresetName(legacyTheme) : "");
-const bootPresets = readPresetCollection(currentUserIdOrActive());
+// Read active preset (migrating legacy theme setting) and presets for the boot account
+const bootUserId = currentUserIdOrActive();
+const initialActivePreset = readActivePreset(bootUserId);
+const bootPresets = readPresetCollection(bootUserId);
 
 // The sticky-membership toggle used to be device-global. Drop that bare key
 // before anything reads it: readScoped() would otherwise hand it to whichever
@@ -828,18 +846,6 @@ export function getPresetColors(name: string): ThemeColors {
     return preset?.colors ?? {};
 }
 
-// Boot apply: apply the active preset (base + colors)
-const bootBase = activeBase();
-const bootResolved = resolveActivePreset(
-    settingsState.activePreset,
-    settingsState.themePresets,
-);
-const bootColors =
-    Object.keys(bootResolved.colors).length === 0 ? null : bootResolved.colors;
-applyPreset(bootBase, bootColors);
-writeString("themeBase", bootBase);
-writeString("themeVars", themeColorsToCssText(bootColors));
-
 // Boot apply: reflect the stored reduce-motion preference onto the root
 // element so CSS suppression is live before first paint, not only after a
 // toggle. The OS media query works independently of this attribute.
@@ -859,8 +865,9 @@ applySpellCheck(settingsState.spellCheckEnabled);
 applyInterfaceScale(settingsState.interfaceScale);
 applyMessageTextScale(settingsState.messageTextScale);
 applyMessageFont(settingsState.messageFont);
-// The active theme's font is layered over the message font (utils/themeFont).
-syncActiveThemeFont();
+// Apply the active preset (base + colors) and layer its theme font over the
+// message font set above.
+reapplyActivePreset();
 
 // Boot apply: register the uploaded custom font (if any) from IndexedDB, then
 // re-apply the font var so a "custom" selection paints with real glyphs once
@@ -1044,7 +1051,7 @@ function evictUnusedThemeFonts(fontsBefore: Set<string>): void {
  *  directly: readScoped would adopt the legacy bare key for that account. */
 function cachedPresetFontMxcs(userId: string): Set<string> {
     try {
-        const raw = localStorage.getItem(scopedKey(PRESETS_CACHE, userId));
+        const raw = localStorage.getItem(scopedKey(THEME_PRESETS_KEY, userId));
         const parsed: unknown = JSON.parse(raw ?? "{}");
         if (!parsed || typeof parsed !== "object") return new Set();
         return presetFontMxcs(
@@ -1064,12 +1071,12 @@ function persistPresetCache(): void {
     const userId = auth.userId;
     if (!userId) return;
     writeScoped(
-        PRESETS_CACHE,
+        THEME_PRESETS_KEY,
         userId,
         JSON.stringify(settingsState.themePresets),
     );
     writeScoped(
-        TOMBSTONES_CACHE,
+        THEME_TOMBSTONES_KEY,
         userId,
         JSON.stringify(settingsState.themePresetTombstones),
     );
@@ -1081,10 +1088,19 @@ function reapplyActivePreset(): void {
         settingsState.activePreset,
         settingsState.themePresets,
     );
-    writeString("themeBase", resolved.base);
+    const userId = currentUserIdOrActive();
     const colors =
         Object.keys(resolved.colors).length === 0 ? null : resolved.colors;
-    writeString("themeVars", themeColorsToCssText(colors));
+    writeScoped(THEME_BASE_KEY, userId, resolved.base);
+    writeScoped(THEME_VARS_KEY, userId, themeColorsToCssText(colors));
+    if (userId) {
+        try {
+            localStorage.removeItem(THEME_BASE_KEY);
+            localStorage.removeItem(THEME_VARS_KEY);
+        } catch {
+            // ignore (private mode)
+        }
+    }
     applyPreset(resolved.base as Theme, colors);
     syncActiveThemeFont();
 }
@@ -1127,22 +1143,15 @@ function savePresetLocally(name: string, preset: CustomPreset): void {
     });
 }
 
-/** Load the cached preset collection for `userId`, as the boot read does. */
+/** Load the cached preset collection and active preset for the current account, as the boot read does. */
 export function reloadPresetCache(): void {
-    const next = readPresetCollection(auth.userId);
+    const userId = currentUserIdOrActive();
+    const next = readPresetCollection(userId);
     settingsState.themePresets = next.presets;
     settingsState.themePresetTombstones = next.tombstones;
+    settingsState.activePreset = readActivePreset(userId);
     reapplyActivePreset();
 }
-
-// Presets are per account: a sign-out drops this account's cache. The server
-// copy restores it on the next sign-in.
-onSessionTeardown(() => {
-    const userId = auth.userId;
-    if (!userId) return;
-    removeScoped(PRESETS_CACHE, userId);
-    removeScoped(TOMBSTONES_CACHE, userId);
-});
 
 /**
  * Adopt customization settings from account data, normalizing each field the
@@ -1160,17 +1169,8 @@ export function applyCustomization(c: ClientCustomization): void {
     ) {
         const migrated = migrateThemeToPresetName(c.theme);
         settingsState.activePreset = migrated;
-        writeString("activePreset", migrated);
-        const resolved = resolveActivePreset(
-            migrated,
-            settingsState.themePresets,
-        );
-        writeString("themeBase", resolved.base);
-        const colors =
-            Object.keys(resolved.colors).length === 0 ? null : resolved.colors;
-        writeString("themeVars", themeColorsToCssText(colors));
-        applyPreset(resolved.base as Theme, colors);
-        syncActiveThemeFont();
+        writeScoped(ACTIVE_PRESET_KEY, currentUserIdOrActive(), migrated);
+        reapplyActivePreset();
     }
     if (c.timeClock !== undefined) {
         settingsState.timeClock = normalizeTimeClock(c.timeClock);
@@ -1233,7 +1233,7 @@ export function applyCustomization(c: ClientCustomization): void {
     // device's copy, so a pull never discards a preset only this device has.
     if (c.activePreset !== undefined) {
         settingsState.activePreset = c.activePreset;
-        writeString("activePreset", c.activePreset);
+        writeScoped(ACTIVE_PRESET_KEY, currentUserIdOrActive(), c.activePreset);
         reapplyActivePreset();
     }
 }
@@ -2207,7 +2207,7 @@ export function saveThemePreset(name: string, colors: ThemeColors): void {
     if (!name) return;
     const clean = sanitizeThemeColors(colors);
     savePresetLocally(name, { base: "dark", colors: clean });
-    if (settingsState.activePreset === name) applyThemeColors(clean);
+    if (settingsState.activePreset === name) reapplyActivePreset();
     customizationChanged();
 }
 
@@ -2222,14 +2222,8 @@ export function deleteThemePreset(name: string): void {
 
 export function setActivePreset(name: string): void {
     settingsState.activePreset = name;
-    writeString("activePreset", name);
-    const resolved = resolveActivePreset(name, settingsState.themePresets);
-    writeString("themeBase", resolved.base);
-    const colors =
-        Object.keys(resolved.colors).length === 0 ? null : resolved.colors;
-    writeString("themeVars", themeColorsToCssText(colors));
-    applyPreset(resolved.base as Theme, colors);
-    syncActiveThemeFont();
+    writeScoped(ACTIVE_PRESET_KEY, currentUserIdOrActive(), name);
+    reapplyActivePreset();
     customizationChanged();
 }
 
@@ -2259,8 +2253,7 @@ export function saveCustomPreset(
         ...(kept ? { font: kept } : {}),
     });
     if (settingsState.activePreset === name) {
-        applyPreset(base as Theme, clean);
-        syncActiveThemeFont();
+        reapplyActivePreset();
     }
     customizationChanged();
 }
@@ -2330,7 +2323,7 @@ export function renameCustomPreset(oldName: string, newName: string): boolean {
     // Update activePreset if renaming the active one
     if (settingsState.activePreset === oldName) {
         settingsState.activePreset = trimmedNew;
-        writeString("activePreset", trimmedNew);
+        writeScoped(ACTIVE_PRESET_KEY, currentUserIdOrActive(), trimmedNew);
         // No need to re-apply: base and colors haven't changed
     }
 

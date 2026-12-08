@@ -67,8 +67,8 @@ function sync(pulled: boolean): void {
 
     const raw = loadCustomizationRaw();
     if (raw) {
-        if (pulled) applyCustomization(sanitizeCustomization(raw));
         mergeRemotePresets(presetsOf(raw));
+        if (pulled) applyCustomization(sanitizeCustomization(raw));
     }
 
     const snapshot = customizationSnapshot();

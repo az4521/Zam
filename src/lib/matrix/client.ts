@@ -1,5 +1,6 @@
 import { t } from "$lib/i18n";
 import { clearPrivateAccountDataLocal } from "$lib/utils/privateAccountDataStorage";
+import { clearThemeCacheLocal } from "$lib/utils/themeStorage";
 import {
     groupReactionDetails,
     type ReactionDetailGroup,
@@ -2540,7 +2541,10 @@ export async function logout(): Promise<void> {
         const deviceId = client.getDeviceId();
         // The private account data key and its decrypted cache stay on this
         // device only while the account is signed in here.
-        if (userId) clearPrivateAccountDataLocal(userId);
+        if (userId) {
+            clearPrivateAccountDataLocal(userId);
+            clearThemeCacheLocal(userId);
+        }
         // Remember the wipe BEFORE attempting it. `clearStores()` hangs forever
         // when another tab holds the crypto IndexedDB open (its `onblocked`
         // handler only logs), and AppShell's 4s window then reloads the page

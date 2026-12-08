@@ -1,6 +1,6 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
-    import { onDestroy } from "svelte";
+    import { onDestroy, untrack } from "svelte";
     import { Pencil, TriangleAlert, X } from "lucide-svelte";
     import {
         settingsState,
@@ -55,6 +55,7 @@
     import {
         orderedPresetNames,
         isBuiltinPreset,
+        defaultActivePresetName,
     } from "$lib/utils/themePreset";
 
     // Current edit state
@@ -103,7 +104,16 @@
         fontUploadBusy = false;
     }
 
-    const activePresetName = $derived(settingsState.activePreset);
+    const activePresetName = $derived(
+        isBuiltinPreset(settingsState.activePreset) ||
+            settingsState.themePresets[settingsState.activePreset]
+            ? settingsState.activePreset
+            : defaultActivePresetName(),
+    );
+    $effect(() => {
+        const name = activePresetName;
+        draft = untrack(() => ({ ...getPresetColors(name) }));
+    });
     const activeIsBuiltin = $derived(isBuiltinPreset(activePresetName));
     const activeFont = $derived<ThemeFont | null>(
         settingsState.themePresets[activePresetName]?.font ?? null,
