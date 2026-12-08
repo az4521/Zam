@@ -9,6 +9,7 @@
         Music,
         Play,
     } from "lucide-svelte";
+    import { currentImageLimits } from "$lib/stores/settings.svelte";
     import {
         mxcToHttp,
         fetchDecryptedAttachmentBlob,
@@ -180,13 +181,16 @@
             const source =
                 e.media.kind === "image" &&
                 e.media.encryptedThumbnailFile &&
-                !(imageTooLargeForTile(e.media) && e.media.thumbnailPrefix)
+                !(
+                    imageTooLargeForTile(e.media, currentImageLimits()) &&
+                    e.media.thumbnailPrefix
+                )
                     ? {
                           kind: "encrypted" as const,
                           file: e.media.encryptedThumbnailFile,
                           mimetype: e.media.thumbnailMimetype ?? null,
                       }
-                    : mediaTileSource(e.media);
+                    : mediaTileSource(e.media, currentImageLimits());
             return source?.kind === "encrypted" ? [{ key: e.key, source }] : [];
         });
         untrack(() => {
@@ -354,7 +358,7 @@
                 shouldSkipServerThumbnail(media.mimetype, media.name))
         ) {
             // Too big to decode for a tile: the sender's thumbnail, if any.
-            if (imageTooLargeForTile(media))
+            if (imageTooLargeForTile(media, currentImageLimits()))
                 return media.thumbnailUrl
                     ? mxcToHttp(media.thumbnailUrl)
                     : null;

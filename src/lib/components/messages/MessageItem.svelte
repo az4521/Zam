@@ -46,10 +46,14 @@
     import {
         fetchDecryptedAttachment,
         fetchDecryptedAttachmentFromPrefix,
+        getContentLength,
         fetchThumbnailPrefix,
     } from "$lib/matrix/media";
     import { thumbnailPrefixLength } from "$lib/utils/thumbnailPrefix";
-    import type { DownloadProgress } from "$lib/utils/downloadProgress";
+    import {
+        DownloadSizeError,
+        type DownloadProgress,
+    } from "$lib/utils/downloadProgress";
     import LocationBody from "$lib/components/messages/LocationBody.svelte";
     import VerificationRequestMessage from "$lib/components/messages/VerificationRequestMessage.svelte";
     import CallEventCard from "$lib/components/messages/CallEventCard.svelte";
@@ -213,9 +217,9 @@
         learnedMediaSize,
     } from "$lib/utils/learnedMediaSize";
     import { rememberImagePreview } from "$lib/utils/mediaPreview";
-    import { isTooLargeForTile } from "$lib/utils/oversizedImage";
+    import { isOversizedImage } from "$lib/utils/oversizedImage";
     import { mediaPreviewUrl } from "$lib/utils/mediaPreviewFormat";
-    import { videoPoster } from "$lib/utils/roomMedia";
+    import { formatMediaSize, videoPoster } from "$lib/utils/roomMedia";
     import { placeholderStyle } from "$lib/utils/imagePlaceholder";
     import { createMediaRetry } from "$lib/stores/mediaAuth.svelte";
     import {
@@ -318,7 +322,10 @@
         publishMessageMenu,
         type DesktopMenuItem,
     } from "$lib/desktopMessageMenu";
-    import { settingsState } from "$lib/stores/settings.svelte";
+    import {
+        currentImageLimits,
+        settingsState,
+    } from "$lib/stores/settings.svelte";
     import { recentEmojiState } from "$lib/stores/recentEmoji.svelte";
     import {
         CONTEXT_MENU_RECENT_LIMIT,
@@ -1882,23 +1889,26 @@
             : undefined,
     );
 
-    // Whether the tile would have to decode the original (encrypted, or a
-    // format the server can't thumbnail, or an animation) and it is too big
-    // to do that just for a preview (utils/oversizedImage). A prefix thumbnail
-    // (utils/thumbnailPrefix) is no way out: it is the original's first scans,
-    // at full resolution.
+    // Over the image size or pixel limit (utils/oversizedImage, debug
+    // settings): the tile is a download card and the original is fetched only
+    // if "Open anyway" is clicked. Declared by the event, or found out when a
+    // tile download (or a HEAD request) runs past the size limit. An SVG's
+    // pixel size is only a hint, so only its file size counts.
+    let oversizeFound = $state(false);
+    // The card's thumbnail failed (a server may not thumbnail an image this
+    // big): the card shows without it.
+    let oversizedThumbFailed = $state(false);
+    $effect(() => {
+        void mediaSizeKey;
+        oversizeFound = false;
+    });
     const oversizedTile = $derived.by(() => {
-        if (msgtype !== "m.image" || isSvgImage) return false;
-        const info = content?.info;
-        if (!isTooLargeForTile(info)) return false;
-        if (content?.file) return true;
-        return (
-            isGif ||
-            isAnimatedImageInfo(info) ||
-            shouldSkipServerThumbnail(
-                (info as { mimetype?: string } | undefined)?.mimetype,
-                mediaFilename || (content?.body as string | undefined),
-            )
+        if (msgtype !== "m.image") return false;
+        if (oversizeFound) return true;
+        const info = content?.info as { size?: unknown } | undefined;
+        return isOversizedImage(
+            isSvgImage ? { size: info?.size } : info,
+            currentImageLimits(),
         );
     });
 
@@ -1932,6 +1942,42 @@
             mxcToHttp(content?.url as string, 800, 600, "scale") ??
             mxcToHttp(content?.url as string)
         );
+    });
+
+    // An unencrypted tile that loads the original (a format the server can't
+    // thumbnail, an animation) of an event that states no size: ask the
+    // server for it, and swap in the download card if it is over the limit.
+    // The <img> starts loading meanwhile; dropping it cancels that.
+    $effect(() => {
+        if (content?.file || oversizedTile) return;
+        const full = imageFullUrl();
+        if (!full || imageThumbUrl() !== full) return;
+        const size = (content?.info as { size?: unknown } | undefined)?.size;
+        if (typeof size === "number" && size > 0) return;
+        const limits = untrack(() => currentImageLimits());
+        if (limits.maxBytes <= 0) return;
+        let live = true;
+        void getContentLength(full).then((length) => {
+            if (live && length !== null && length > limits.maxBytes)
+                oversizeFound = true;
+        });
+        return () => {
+            live = false;
+        };
+    });
+
+    // The download card's picture when there is no sender thumbnail: the
+    // server's thumbnail, where it can make one for this format.
+    const oversizedServerThumb = $derived.by(() => {
+        if (!oversizedTile || content?.file) return null;
+        if (
+            shouldSkipServerThumbnail(
+                (content?.info as { mimetype?: string } | undefined)?.mimetype,
+                mediaFilename || (content?.body as string | undefined),
+            )
+        )
+            return null;
+        return mxcToHttp(content?.url as string, 800, 600, "scale");
     });
 
     // Reserved display box (px) for uploaded images/stickers, from the sender's
@@ -2081,9 +2127,14 @@
             if (!cancelled) imageProgress = p;
         };
 
-        // Too big to decode for the tile (utils/oversizedImage): the tile is
-        // a stand-in and the original is decrypted only for the viewer.
-        const oversized = untrack(() => oversizedTile);
+        // Over the image limits (utils/oversizedImage): the tile is a download
+        // card and the original is decrypted only for the viewer. Tracked, so
+        // a download found to be too big re-runs this in that mode.
+        const oversized = oversizedTile;
+        // A download nobody asked for (the tile's own) stops at the size
+        // limit, whatever the event claims; one for the viewer does not.
+        let viewerAsked = false;
+        const tileByteCap = untrack(() => currentImageLimits().maxBytes);
 
         // Already decrypted in full (this file was shown before): use that.
         const heldFull = decryptedBlobs.get(file.url);
@@ -2125,6 +2176,9 @@
                 expectedSize: info?.size,
                 signal: abort.signal,
                 onProgress,
+                ...(!viewerAsked && tileByteCap > 0
+                    ? { maxBytes: tileByteCap }
+                    : {}),
             });
         // A prefix thumbnail (utils/thumbnailPrefix.ts): the tile is the
         // decrypted prefix, and the full image is fetched from where the prefix
@@ -2139,7 +2193,13 @@
         // Set now, not once the prefix has arrived, so an early open is kept.
         const viewer =
             cachedTile || prefixLen !== null || oversized
-                ? new Promise<void>((resolve) => (requestFullImage = resolve))
+                ? new Promise<void>(
+                      (resolve) =>
+                          (requestFullImage = () => {
+                              viewerAsked = true;
+                              resolve();
+                          }),
+                  )
                 : null;
         const prefixReady: Promise<boolean> =
             prefixLen === null
@@ -2259,9 +2319,15 @@
                 encryptedImageThumbUrl = tileUrl ?? held.url;
                 imageDecrypting = false;
             })
-            .catch(() => {
+            .catch((err) => {
                 if (cancelled) return;
                 imagePreviewing = false;
+                // Bigger than the limit after all: show the download card
+                // (this effect re-runs in viewer-only mode).
+                if (err instanceof DownloadSizeError && !viewerAsked) {
+                    oversizeFound = true;
+                    return;
+                }
                 // A kept tile (or stand-in) is still worth showing over an error.
                 if (cachedTile || prefixBytes || oversized) return;
                 imageDecrypting = false;
@@ -2346,7 +2412,7 @@
                     : null,
                 senderThumbUrl,
             ];
-        const server = imageThumbUrl();
+        const server = imageThumbUrl() ?? oversizedServerThumb;
         return [server !== imageFullUrl() ? server : null, senderThumbUrl];
     });
 
@@ -4892,57 +4958,79 @@
     </button>
 {/snippet}
 
-<!-- An image or sticker that stayed unavailable through every automatic
-     retry: say so, and let the user try again. -->
 {#snippet oversizedImageTile()}
-    <!-- A print-resolution image: the sender's thumbnail when there is one,
-         else a card. The original loads only in the viewer. -->
-    {@const w = (content?.info as any)?.w}
-    {@const h = (content?.info as any)?.h}
-    <button
-        type="button"
-        class="block mt-1 max-w-full cursor-pointer text-start"
-        title={mediaFilename || undefined}
-        onclick={openImageUpload}
+    <!-- Over the image limits (utils/oversizedImage): a download card, with
+         the sender's (or server's) thumbnail when there is one. The original
+         loads only for "Open anyway". -->
+    {@const info = content?.info as
+        { w?: unknown; h?: unknown; size?: unknown } | undefined}
+    {@const cardThumb = senderThumbUrl ?? oversizedServerThumb}
+    {@const details = [
+        typeof info?.size === "number" ? formatMediaSize(info.size) : "",
+        typeof info?.w === "number" && typeof info?.h === "number"
+            ? t("messageItem.largeImageSize", {
+                  width: info.w,
+                  height: info.h,
+              })
+            : "",
+    ]
+        .filter(Boolean)
+        .join(" · ")}
+    <div
+        class="mt-1 max-w-sm w-full rounded-lg bg-zam-backgroundSecondary overflow-hidden"
     >
-        {#if senderThumbUrl}
-            <img
-                src={senderThumbUrl}
-                alt={mediaFilename}
-                use:fullImage={imageOriginal}
-                width={imageBox?.width}
-                height={imageBox?.height}
-                class="block rounded-lg {imageBox
-                    ? 'max-w-full h-auto'
-                    : 'max-w-lg max-h-96 w-auto h-auto'}"
-            />
-        {:else}
-            <span
-                class="flex items-center gap-3 p-3 bg-zam-backgroundSecondary hover:bg-zam-backgroundTertiary rounded-lg max-w-sm"
+        {#if cardThumb && !oversizedThumbFailed}
+            <button
+                type="button"
+                class="block w-full cursor-pointer"
+                title={t("messageItem.openLargeImage")}
+                onclick={openImageUpload}
             >
-                <ImageIcon size={28} class="flex-shrink-0 text-zam-textMuted" />
-                <span class="flex flex-col min-w-0">
-                    <span class="text-sm text-zam-textPrimary truncate"
-                        >{mediaFilename || t("messageItem.largeImage")}</span
-                    >
-                    {#if typeof w === "number" && typeof h === "number"}
-                        <span class="text-xs text-zam-textMuted"
-                            >{t("messageItem.largeImageSize", {
-                                width: w,
-                                height: h,
-                            })}</span
-                        >
-                    {:else if mediaFilename}
-                        <span class="text-xs text-zam-textMuted"
-                            >{t("messageItem.largeImage")}</span
-                        >
-                    {/if}
-                </span>
-            </span>
+                <img
+                    src={cardThumb}
+                    alt={mediaFilename}
+                    use:fullImage={imageOriginal}
+                    class="block w-full max-h-64 object-cover"
+                    onerror={() => (oversizedThumbFailed = true)}
+                />
+            </button>
         {/if}
-    </button>
+        <div class="flex items-center gap-2 p-3">
+            <ImageIcon size={28} class="flex-shrink-0 text-zam-accent" />
+            <div class="min-w-0 flex-1">
+                <p class="text-zam-textPrimary text-sm font-medium truncate">
+                    {mediaFilename || t("messageItem.largeImage")}
+                </p>
+                {#if details}
+                    <p class="text-zam-textMuted text-xs">{details}</p>
+                {/if}
+                <p class="text-zam-textMuted text-xs">
+                    {t("messageItem.largeImage")}
+                    <button
+                        type="button"
+                        class="text-zam-accent hover:underline"
+                        onclick={openImageUpload}
+                        >{t("messageItem.openLargeImage")}</button
+                    >
+                </p>
+            </div>
+            <button
+                type="button"
+                onclick={downloadAttachment}
+                class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors flex-shrink-0"
+                title={t("messageItem.download")}
+                aria-label={t("messageItem.download")}
+            >
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+                </svg>
+            </button>
+        </div>
+    </div>
 {/snippet}
 
+<!-- An image or sticker that stayed unavailable through every automatic
+     retry: say so, and let the user try again. -->
 {#snippet mediaLoadFailed()}
     <div
         class="flex items-center gap-2 p-3 bg-zam-backgroundSecondary rounded-lg mt-1 max-w-sm"

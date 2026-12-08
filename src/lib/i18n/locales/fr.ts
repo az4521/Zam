@@ -673,6 +673,13 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Téléverser les pièces jointes avant l'envoi",
     "debugSettings.preUploadAttachmentsHint":
         "Commence à téléverser les fichiers dès qu'ils sont ajoutés, pour que l'envoi soit plus rapide. Les fichiers retirés avant l'envoi comptent quand même dans la limite de téléversement de ton serveur. Désactive pour économiser des données.",
+    "debugSettings.imageMaxMegabytes": "Taille maximale d'image (Mo)",
+    "debugSettings.imageMaxMegabytesHint":
+        "Les images plus grandes affichent une carte de téléchargement au lieu de se charger. 0 = aucune limite.",
+    "debugSettings.imageMaxMegapixels":
+        "Résolution maximale d'image (mégapixels)",
+    "debugSettings.imageMaxMegapixelsHint":
+        "Les images ayant plus de pixels affichent une carte de téléchargement au lieu de se charger. 0 = aucune limite.",
     "debugSettings.stickyCallMembershipUnsupported":
         "Votre serveur domestique ne prend pas en charge les événements sticky.",
     "debugSettings.stickyCallMembership": "Appartenance aux appels en sticky",
@@ -1496,9 +1503,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.couldnTDecryptImage": "Impossible de déchiffrer l'image",
     "messageItem.imageUnavailable": "[Image indisponible]",
     "messageItem.imageLoadFailed": "Impossible de charger l'image",
-    "messageItem.largeImage": "Grande image, cliquez pour l'afficher",
-    "messageItem.largeImageSize":
-        "{width} × {height} px, cliquez pour l'afficher",
+    "messageItem.largeImage": "Trop grande pour un aperçu.",
+    "messageItem.largeImageSize": "{width} × {height} px",
+    "messageItem.openLargeImage": "Ouvrir quand même",
     "messageItem.spoiler": "Spoiler",
     "messageItem.gifBadge": "GIF",
     "messageItem.gifOpen": "Ouvrir le GIF",
@@ -4540,6 +4547,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomMedia.audio": "Audio",
     "roomMedia.kb": "{toFixed} Ko",
     "roomMedia.mb": "{toFixed} Mo",
+    "roomMedia.gb": "{toFixed} Go",
 
     // src/lib/utils/roomSettingsNav.ts
     "roomSettingsNav.general": "Général",

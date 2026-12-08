@@ -145,11 +145,29 @@ import {
 } from "$lib/utils/screenShareBitrate";
 
 import {
+    DEFAULT_IMAGE_MAX_MEGABYTES,
+    DEFAULT_IMAGE_MAX_MEGAPIXELS,
+    imageLimits,
+    type ImageLimits,
+} from "$lib/utils/oversizedImage";
+import {
     normalizeQuickReactionCount,
     normalizeRecentEmojiCount,
 } from "$lib/utils/recentEmoji";
 
 const STORAGE_PREFIX = "settings:";
+
+/** A non-negative number setting (local-only), or `fallback`. */
+function readNonNegative(key: string, fallback: number): number {
+    try {
+        const v = localStorage.getItem(STORAGE_PREFIX + key);
+        if (v === null) return fallback;
+        const n = Number(v);
+        return Number.isFinite(n) && n >= 0 ? n : fallback;
+    } catch {
+        return fallback;
+    }
+}
 
 function readBool(key: string, fallback: boolean): boolean {
     try {
@@ -513,6 +531,19 @@ export const settingsState = $state({
      *  only posts the event (see media.ts startPreUpload). Files removed before
      *  sending still count toward the server's upload limit. Default ON. Local-only. */
     preUploadAttachments: readBool("preUploadAttachments", true),
+    /** Debug: images whose file is bigger than this many MB show a download
+     *  card instead of loading (utils/oversizedImage). 0 = no limit.
+     *  Local-only. */
+    imageMaxMegabytes: readNonNegative(
+        "imageMaxMegabytes",
+        DEFAULT_IMAGE_MAX_MEGABYTES,
+    ),
+    /** Debug: likewise for images of more than this many megapixels.
+     *  0 = no limit. Local-only. */
+    imageMaxMegapixels: readNonNegative(
+        "imageMaxMegapixels",
+        DEFAULT_IMAGE_MAX_MEGAPIXELS,
+    ),
     /** Device-global: strip location and other identifying metadata (Exif GPS,
      *  XMP, IPTC, video location atoms; see utils/stripMetadata) from files
      *  before upload, keeping only the Exif orientation. Default ON; turning
@@ -1611,6 +1642,28 @@ export function setProgressiveJpegs(value: boolean): void {
 export function setDisableGallerySend(value: boolean): void {
     settingsState.disableGallerySend = value;
     writeBool("disableGallerySend", value);
+}
+
+/** Set the inline image size limit in MB (0 = none); see oversizedImage. */
+export function setImageMaxMegabytes(value: number): void {
+    const v = Number.isFinite(value) && value >= 0 ? value : 0;
+    settingsState.imageMaxMegabytes = v;
+    writeString("imageMaxMegabytes", String(v));
+}
+
+/** Set the inline image pixel limit in megapixels (0 = none). */
+export function setImageMaxMegapixels(value: number): void {
+    const v = Number.isFinite(value) && value >= 0 ? value : 0;
+    settingsState.imageMaxMegapixels = v;
+    writeString("imageMaxMegapixels", String(v));
+}
+
+/** The image limits currently set. Reactive: read inside a $derived. */
+export function currentImageLimits(): ImageLimits {
+    return imageLimits(
+        settingsState.imageMaxMegabytes,
+        settingsState.imageMaxMegapixels,
+    );
 }
 
 export function setPreUploadAttachments(value: boolean): void {

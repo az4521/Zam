@@ -671,6 +671,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.preUploadAttachments": "Subir adjuntos antes de enviar",
     "debugSettings.preUploadAttachmentsHint":
         "Empieza a subir los archivos en cuanto se añaden, para que enviar sea más rápido. Los archivos que quites antes de enviar cuentan igualmente para el límite de subida de tu servidor. Desactívalo para ahorrar datos.",
+    "debugSettings.imageMaxMegabytes": "Tamaño máximo de imagen (MB)",
+    "debugSettings.imageMaxMegabytesHint":
+        "Las imágenes más grandes muestran una tarjeta de descarga en lugar de cargarse. 0 = sin límite.",
+    "debugSettings.imageMaxMegapixels":
+        "Resolución máxima de imagen (megapíxeles)",
+    "debugSettings.imageMaxMegapixelsHint":
+        "Las imágenes con más píxeles muestran una tarjeta de descarga en lugar de cargarse. 0 = sin límite.",
     "debugSettings.stickyCallMembershipUnsupported":
         "Tu servidor no admite eventos sticky.",
     "debugSettings.stickyCallMembership": "Membresía de llamada sticky",
@@ -1530,8 +1537,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.couldnTDecryptImage": "No se pudo descifrar la imagen",
     "messageItem.imageUnavailable": "[Imagen no disponible]",
     "messageItem.imageLoadFailed": "No se pudo cargar la imagen",
-    "messageItem.largeImage": "Imagen grande, haz clic para verla",
-    "messageItem.largeImageSize": "{width} × {height} px, haz clic para verla",
+    "messageItem.largeImage": "Demasiado grande para la vista previa.",
+    "messageItem.largeImageSize": "{width} × {height} px",
+    "messageItem.openLargeImage": "Abrir de todos modos",
     "messageItem.spoiler": "Spoiler",
     "messageItem.gifBadge": "GIF",
     "messageItem.gifOpen": "Abrir GIF",
@@ -4593,6 +4601,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomMedia.audio": "Audio",
     "roomMedia.kb": "{toFixed} KB",
     "roomMedia.mb": "{toFixed} MB",
+    "roomMedia.gb": "{toFixed} GB",
 
     // src/lib/utils/roomSettingsNav.ts
     "roomSettingsNav.general": "General",

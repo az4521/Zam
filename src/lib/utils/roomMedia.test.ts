@@ -399,6 +399,11 @@ describe("formatMediaSize", () => {
         expect(formatMediaSize(5 * 1048576)).toBe("5.0 MB");
     });
 
+    it("formats sizes of a gigabyte and up in GB", () => {
+        expect(formatMediaSize(1023 * 1048576)).toBe("1023.0 MB");
+        expect(formatMediaSize(12 * 1073741824)).toBe("12.0 GB");
+    });
+
     it("switches to MB exactly at one megabyte", () => {
         expect(formatMediaSize(1048575)).toBe("1024.0 KB");
         expect(formatMediaSize(1048576)).toBe("1.0 MB");

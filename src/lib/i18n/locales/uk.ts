@@ -721,6 +721,13 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Завантажувати вкладення до надсилання",
     "debugSettings.preUploadAttachmentsHint":
         "Починає завантажувати файли одразу після додавання, щоб надсилання було швидшим. Файли, які ви видалите до надсилання, все одно враховуються в ліміті завантаження вашого сервера. Вимкніть, щоб економити трафік.",
+    "debugSettings.imageMaxMegabytes": "Максимальний розмір зображення (МБ)",
+    "debugSettings.imageMaxMegabytesHint":
+        "Більші зображення не завантажуються, натомість показується картка для завантаження. 0 = без обмеження.",
+    "debugSettings.imageMaxMegapixels":
+        "Максимальна роздільність зображення (мегапікселі)",
+    "debugSettings.imageMaxMegapixelsHint":
+        "Зображення з більшою кількістю пікселів не завантажуються, натомість показується картка для завантаження. 0 = без обмеження.",
     "debugSettings.stickyCallMembershipUnsupported":
         "Ваш домашній сервер не підтримує sticky-події.",
     "debugSettings.stickyCallMembership": "Sticky-участь у дзвінках",
@@ -1673,9 +1680,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.couldnTDecryptImage": "Не вдалося розшифрувати зображення",
     "messageItem.imageUnavailable": "[Зображення недоступне]",
     "messageItem.imageLoadFailed": "Не вдалося завантажити зображення",
-    "messageItem.largeImage": "Велике зображення, натисніть, щоб відкрити",
-    "messageItem.largeImageSize":
-        "{width} × {height} px, натисніть, щоб відкрити",
+    "messageItem.largeImage": "Завелике для попереднього перегляду.",
+    "messageItem.largeImageSize": "{width} × {height} px",
+    "messageItem.openLargeImage": "Усе одно відкрити",
     "messageItem.spoiler": "Спойлер",
     "messageItem.gifBadge": "GIF",
     "messageItem.gifOpen": "Відкрити GIF",
@@ -4542,6 +4549,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomMedia.audio": "Аудіо",
     "roomMedia.kb": "{toFixed} КБ",
     "roomMedia.mb": "{toFixed} МБ",
+    "roomMedia.gb": "{toFixed} ГБ",
 
     // src/lib/utils/roomSettingsNav.ts
     "roomSettingsNav.general": "Загальні",

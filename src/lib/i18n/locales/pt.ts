@@ -691,6 +691,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.preUploadAttachments": "Carregar anexos antes de enviar",
     "debugSettings.preUploadAttachmentsHint":
         "Começa a enviar os arquivos assim que são adicionados, para que o envio seja mais rápido. Arquivos removidos antes do envio ainda contam para o limite de upload do seu servidor. Desative para economizar dados.",
+    "debugSettings.imageMaxMegabytes": "Tamanho máximo de imagem (MB)",
+    "debugSettings.imageMaxMegabytesHint":
+        "Imagens maiores mostram um cartão de download em vez de carregar. 0 = sem limite.",
+    "debugSettings.imageMaxMegapixels":
+        "Resolução máxima de imagem (megapixels)",
+    "debugSettings.imageMaxMegapixelsHint":
+        "Imagens com mais pixels mostram um cartão de download em vez de carregar. 0 = sem limite.",
     "debugSettings.stickyCallMembershipUnsupported":
         "Seu servidor doméstico não oferece suporte a eventos sticky.",
     "debugSettings.stickyCallMembership": "Participação em chamadas sticky",
@@ -1641,8 +1648,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Não foi possível descriptografar a imagem",
     "messageItem.imageUnavailable": "[Imagem indisponível]",
     "messageItem.imageLoadFailed": "Não foi possível carregar a imagem",
-    "messageItem.largeImage": "Imagem grande, clique para ver",
-    "messageItem.largeImageSize": "{width} × {height} px, clique para ver",
+    "messageItem.largeImage": "Grande demais para pré-visualizar.",
+    "messageItem.largeImageSize": "{width} × {height} px",
+    "messageItem.openLargeImage": "Abrir mesmo assim",
     "messageItem.spoiler": "Spoiler",
     "messageItem.gifBadge": "GIF",
     "messageItem.gifOpen": "Abrir GIF",
@@ -4572,6 +4580,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomMedia.audio": "Áudio",
     "roomMedia.kb": "{toFixed} KB",
     "roomMedia.mb": "{toFixed} MB",
+    "roomMedia.gb": "{toFixed} GB",
 
     // src/lib/utils/roomSettingsNav.ts
     "roomSettingsNav.general": "Geral",

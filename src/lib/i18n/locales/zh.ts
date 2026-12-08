@@ -687,6 +687,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.preUploadAttachments": "发送前上传附件",
     "debugSettings.preUploadAttachmentsHint":
         "添加文件后立即开始上传，让发送更快。发送前移除的文件仍会计入服务器的上传限额。关闭可节省流量。",
+    "debugSettings.imageMaxMegabytes": "图片大小上限（MB）",
+    "debugSettings.imageMaxMegabytesHint":
+        "更大的图片不会加载，而是显示下载卡片。0 = 不限制。",
+    "debugSettings.imageMaxMegapixels": "图片分辨率上限（百万像素）",
+    "debugSettings.imageMaxMegapixelsHint":
+        "像素更多的图片不会加载，而是显示下载卡片。0 = 不限制。",
     "debugSettings.stickyCallMembershipUnsupported":
         "你的主服务器不支持粘性事件。",
     "debugSettings.stickyCallMembership": "粘性通话成员身份",
@@ -1554,8 +1560,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.couldnTDecryptImage": "无法解密图片",
     "messageItem.imageUnavailable": "[图片不可用]",
     "messageItem.imageLoadFailed": "无法加载图片",
-    "messageItem.largeImage": "大图，点击查看",
-    "messageItem.largeImageSize": "{width} × {height} 像素，点击查看",
+    "messageItem.largeImage": "太大，无法预览。",
+    "messageItem.largeImageSize": "{width} × {height} 像素",
+    "messageItem.openLargeImage": "仍然打开",
     "messageItem.spoiler": "剧透",
     "messageItem.gifBadge": "GIF",
     "messageItem.gifOpen": "打开 GIF",
@@ -4152,6 +4159,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomMedia.audio": "音频",
     "roomMedia.kb": "{toFixed} KB",
     "roomMedia.mb": "{toFixed} MB",
+    "roomMedia.gb": "{toFixed} GB",
 
     // src/lib/utils/roomSettingsNav.ts
     "roomSettingsNav.general": "常规",

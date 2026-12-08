@@ -1,6 +1,7 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
     import { Image as ImageIcon } from "lucide-svelte";
+    import { currentImageLimits } from "$lib/stores/settings.svelte";
     import { untrack } from "svelte";
     import type { Room } from "matrix-js-sdk";
     import {
@@ -396,7 +397,7 @@
         }
         if (
             media.kind === "image" &&
-            !imageTooLargeForTile(media) &&
+            !imageTooLargeForTile(media, currentImageLimits()) &&
             (!media.encryptedThumbnailFile || media.thumbnailPrefix)
         ) {
             const held = await heldFullOf(media);
@@ -407,7 +408,7 @@
                 held.release();
             }
         }
-        const source = mediaTileSource(media);
+        const source = mediaTileSource(media, currentImageLimits());
         if (source?.kind !== "encrypted") throw new Error("no encrypted tile");
         return fetchDecryptedAttachmentBlob(
             source.file,
@@ -423,7 +424,7 @@
             (m) =>
                 !!nearIds[mediaItemKey(m)] &&
                 !!m.encrypted &&
-                mediaTileSource(m)?.kind === "encrypted",
+                mediaTileSource(m, currentImageLimits())?.kind === "encrypted",
         );
         untrack(() => {
             const gen = blobGen;
@@ -546,7 +547,7 @@
                 shouldSkipServerThumbnail(item.mimetype, item.name))
         ) {
             // Too big to decode for a tile: the sender's thumbnail, if any.
-            if (imageTooLargeForTile(item))
+            if (imageTooLargeForTile(item, currentImageLimits()))
                 return item.thumbnailUrl ? mxcToHttp(item.thumbnailUrl) : null;
             return mxcToHttp(mxc);
         }
@@ -788,7 +789,7 @@
                             <div
                                 class="w-full h-full bg-zam-backgroundTertiary"
                             ></div>
-                        {:else if media.kind === "image" && imageTooLargeForTile(media)}
+                        {:else if media.kind === "image" && imageTooLargeForTile(media, currentImageLimits())}
                             <!-- Too big to preview (utils/oversizedImage); the
                                  viewer loads it. -->
                             <span

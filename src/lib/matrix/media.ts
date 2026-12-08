@@ -1352,6 +1352,27 @@ export async function fetchDecryptedAttachmentFromPrefix(
     }
 }
 
+/**
+ * HEAD-request a homeserver media URL (with auth) and return its declared
+ * Content-Length, or null when it has none or the request fails. Refuses
+ * other origins, like fetchAttachmentBlob.
+ */
+export async function getContentLength(url: string): Promise<number | null> {
+    if (!matrixClient) return null;
+    if (!isSameOrigin(url, matrixClient.getHomeserverUrl())) return null;
+    const token = matrixClient.getAccessToken();
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    try {
+        const res = await fetch(url, { method: "HEAD", headers });
+        if (!res.ok || res.headers.get("content-encoding")) return null;
+        const n = Number(res.headers.get("content-length"));
+        return Number.isFinite(n) && n > 0 ? n : null;
+    } catch {
+        return null;
+    }
+}
+
 /** HEAD-request a URL (with auth for homeserver URLs) and return its Content-Type. */
 export async function getContentType(url: string): Promise<string | null> {
     if (!matrixClient) return null;

@@ -10,7 +10,7 @@ import { t } from "$lib/i18n";
 import { formatCallDuration } from "./callDuration";
 import type { EncryptedFileInfo } from "./decryptAttachment";
 import { thumbnailPrefixLength } from "./thumbnailPrefix";
-import { isTooLargeForTile } from "./oversizedImage";
+import { isOversizedImage, type ImageLimits } from "./oversizedImage";
 import { galleryItems, isGalleryContent } from "./gallery";
 import { isGifVideoInfo } from "./gifVideo";
 
@@ -377,13 +377,17 @@ export function mediaThumbnailMxc(item: RoomMediaItem): string | null {
 }
 
 /**
- * Whether an image item is too big for a grid tile to decode its original
- * (see utils/oversizedImage). Its tile shows the sender's thumbnail or an icon.
+ * Whether an image item is over the image limits (see utils/oversizedImage),
+ * so a grid tile must not decode its original. Its tile shows the sender's
+ * thumbnail or an icon.
  */
-export function imageTooLargeForTile(item: RoomMediaItem): boolean {
+export function imageTooLargeForTile(
+    item: RoomMediaItem,
+    limits: ImageLimits,
+): boolean {
     return (
         item.kind === "image" &&
-        isTooLargeForTile({ w: item.w, h: item.h, size: item.size })
+        isOversizedImage({ w: item.w, h: item.h, size: item.size }, limits)
     );
 }
 
@@ -393,11 +397,14 @@ export function imageTooLargeForTile(item: RoomMediaItem): boolean {
  * thumbnailUrl (NEVER the video itself); other kinds → null. Encrypted items use
  * their encrypted file/thumbnail; plain items use plain mxc.
  */
-export function mediaTileSource(item: RoomMediaItem): MediaSource | null {
+export function mediaTileSource(
+    item: RoomMediaItem,
+    limits: ImageLimits = { maxBytes: 0, maxPixels: 0 },
+): MediaSource | null {
     if (item.kind === "image") {
         // An oversized original is never decrypted for a tile, and neither is
         // a prefix thumbnail of one: that is the original at full resolution.
-        const tooLarge = imageTooLargeForTile(item);
+        const tooLarge = imageTooLargeForTile(item, limits);
         if (
             item.encrypted &&
             item.encryptedThumbnailFile &&
@@ -545,7 +552,9 @@ export function formatMediaSize(bytes: number | null | undefined): string {
     if (!bytes || bytes <= 0) return "";
     return bytes / 1024 < 1024
         ? t("roomMedia.kb", { toFixed: (bytes / 1024).toFixed(1) })
-        : t("roomMedia.mb", { toFixed: (bytes / 1048576).toFixed(1) });
+        : bytes / 1048576 < 1024
+          ? t("roomMedia.mb", { toFixed: (bytes / 1048576).toFixed(1) })
+          : t("roomMedia.gb", { toFixed: (bytes / 1073741824).toFixed(1) });
 }
 
 /** Duration badge for a video tile, sharing the call timer's mm:ss / h:mm:ss

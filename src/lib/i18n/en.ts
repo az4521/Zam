@@ -705,6 +705,12 @@ export const en = {
     "debugSettings.preUploadAttachments": "Upload attachments before sending",
     "debugSettings.preUploadAttachmentsHint":
         "Starts uploading files as soon as they are added, so sending is faster. Files you remove before sending still count toward your server's upload limit. Turn off to save data.",
+    "debugSettings.imageMaxMegabytes": "Max image size (MB)",
+    "debugSettings.imageMaxMegabytesHint":
+        "Larger images show a download card instead of loading. 0 = no limit.",
+    "debugSettings.imageMaxMegapixels": "Max image resolution (megapixels)",
+    "debugSettings.imageMaxMegapixelsHint":
+        "Images with more pixels show a download card instead of loading. 0 = no limit.",
     "debugSettings.stickyCallMembershipUnsupported":
         "Your homeserver doesn't support sticky events.",
     "debugSettings.stickyCallMembership": "Sticky call membership",
@@ -1624,8 +1630,9 @@ export const en = {
     "messageItem.couldnTDecryptImage": "Couldn't decrypt image",
     "messageItem.imageUnavailable": "[Image unavailable]",
     "messageItem.imageLoadFailed": "Couldn't load image",
-    "messageItem.largeImage": "Large image, click to view",
-    "messageItem.largeImageSize": "{width} × {height} px, click to view",
+    "messageItem.largeImage": "Too large to preview.",
+    "messageItem.largeImageSize": "{width} × {height} px",
+    "messageItem.openLargeImage": "Open anyway",
     "messageItem.spoiler": "Spoiler",
     "messageItem.gifBadge": "GIF",
     "messageItem.gifOpen": "Open GIF",
@@ -4508,6 +4515,7 @@ export const en = {
     "roomMedia.audio": "Audio",
     "roomMedia.kb": "{toFixed} KB",
     "roomMedia.mb": "{toFixed} MB",
+    "roomMedia.gb": "{toFixed} GB",
 
     // src/lib/utils/roomSettingsNav.ts
     "roomSettingsNav.general": "General",

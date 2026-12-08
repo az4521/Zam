@@ -12,7 +12,8 @@
         shouldSkipServerThumbnail,
     } from "$lib/utils/attachmentMime";
     import { isAnimatedImageInfo } from "$lib/utils/imageThumbnail";
-    import { isTooLargeForTile } from "$lib/utils/oversizedImage";
+    import { isOversizedImage } from "$lib/utils/oversizedImage";
+    import { currentImageLimits } from "$lib/stores/settings.svelte";
     import { thumbnailPrefixLength } from "$lib/utils/thumbnailPrefix";
     import {
         encryptedFileRef,
@@ -56,7 +57,7 @@
     ): MediaRef | null {
         if (k === "video") return videoPoster(c);
         const info = objectOf(c.info);
-        if (k === "image" && isTooLargeForTile(info)) {
+        if (k === "image" && isOversizedImage(info, currentImageLimits())) {
             // Too big to decode for a preview (utils/oversizedImage): only a
             // sender thumbnail will do, and not a prefix thumbnail, which is
             // the original at full resolution. Unencrypted, the server's

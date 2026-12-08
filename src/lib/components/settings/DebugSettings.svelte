@@ -46,6 +46,8 @@
         setOrderHints,
         setDisableGallerySend,
         setPreUploadAttachments,
+        setImageMaxMegabytes,
+        setImageMaxMegapixels,
         setStickyCallMembership,
         setUpdateNagDisabled,
         settingsState,
@@ -680,6 +682,34 @@
                 label={t("debugSettings.preUploadAttachments")}
             />
         </div>
+        {#each [{ id: "image-max-mb", label: t("debugSettings.imageMaxMegabytes"), hint: t("debugSettings.imageMaxMegabytesHint"), value: settingsState.imageMaxMegabytes, set: setImageMaxMegabytes }, { id: "image-max-mp", label: t("debugSettings.imageMaxMegapixels"), hint: t("debugSettings.imageMaxMegapixelsHint"), value: settingsState.imageMaxMegapixels, set: setImageMaxMegapixels }] as limit (limit.id)}
+            <div
+                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            >
+                <div class="flex-1 min-w-0">
+                    <label for={limit.id} class="text-sm text-zam-textPrimary">
+                        {limit.label}
+                    </label>
+                    <p class="text-xs text-zam-textMuted">{limit.hint}</p>
+                </div>
+                <input
+                    id={limit.id}
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputmode="numeric"
+                    class="w-24 flex-shrink-0 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+                    value={limit.value}
+                    onchange={(e) => {
+                        const n = Number(e.currentTarget.value);
+                        limit.set(Number.isFinite(n) && n >= 0 ? n : 0);
+                        e.currentTarget.value = String(
+                            Number.isFinite(n) && n >= 0 ? n : 0,
+                        );
+                    }}
+                />
+            </div>
+        {/each}
         <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
             <div class="flex-1 min-w-0">
                 <p class="text-sm text-zam-textPrimary">

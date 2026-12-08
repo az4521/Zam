@@ -623,6 +623,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.preUploadAttachments": "送信前に添付ファイルをアップロード",
     "debugSettings.preUploadAttachmentsHint":
         "ファイルを追加した時点でアップロードを開始するため、送信が速くなります。送信前に削除したファイルも、サーバーのアップロード上限にはカウントされます。データを節約するにはオフにしてください。",
+    "debugSettings.imageMaxMegabytes": "画像の最大サイズ（MB）",
+    "debugSettings.imageMaxMegabytesHint":
+        "これより大きい画像は読み込まず、ダウンロードカードを表示します。0 = 制限なし。",
+    "debugSettings.imageMaxMegapixels": "画像の最大解像度（メガピクセル）",
+    "debugSettings.imageMaxMegapixelsHint":
+        "これより画素数の多い画像は読み込まず、ダウンロードカードを表示します。0 = 制限なし。",
     "debugSettings.stickyCallMembershipUnsupported":
         "お使いのホームサーバーはスティッキーイベントに対応していません。",
     "debugSettings.stickyCallMembership": "スティッキー通話メンバーシップ",
@@ -1408,8 +1414,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.couldnTDecryptImage": "画像を復号できませんでした",
     "messageItem.imageUnavailable": "[画像は利用できません]",
     "messageItem.imageLoadFailed": "画像を読み込めませんでした",
-    "messageItem.largeImage": "大きな画像（クリックで表示）",
-    "messageItem.largeImageSize": "{width} × {height} px（クリックで表示）",
+    "messageItem.largeImage": "大きすぎてプレビューできません。",
+    "messageItem.largeImageSize": "{width} × {height} px",
+    "messageItem.openLargeImage": "それでも開く",
     "messageItem.spoiler": "ネタバレ",
     "messageItem.gifBadge": "GIF",
     "messageItem.gifOpen": "GIFを開く",
@@ -3995,6 +4002,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomMedia.audio": "音声",
     "roomMedia.kb": "{toFixed} KB",
     "roomMedia.mb": "{toFixed} MB",
+    "roomMedia.gb": "{toFixed} GB",
     "roomSettingsNav.general": "一般",
     "roomSettingsNav.access": "アクセス",
     "roomSettingsNav.security": "セキュリティ",
