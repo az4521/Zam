@@ -1,4 +1,9 @@
 <script lang="ts" module>
+    import { createYoutubeMetaResolver } from "$lib/utils/youtubeMeta";
+    import { canFetchLinkPages, fetchLinkPage } from "$lib/linkPageFetch";
+    import { getUrlPreview } from "$lib/matrix/client";
+    import { homeserverPreviewUrl } from "$lib/utils/linkPreviewFetch";
+
     // What each link resolved to this session. The timeline unmounts rows
     // away from the viewport (utils/timelineWindow); a row mounted again
     // shows its preview at once from here instead of growing from nothing
@@ -18,17 +23,19 @@
         resolvedPreviews.set(key, r);
     }
 
-    // YouTube oEmbed titles per video id, null for a failed lookup so a broken
-    // link is not asked for again on every mount.
-    const YOUTUBE_OEMBED_MAX = 1000;
-    const youtubeOembeds = new Map<string, YoutubeOembedMeta | null>();
-    function rememberYoutubeOembed(id: string, meta: YoutubeOembedMeta | null) {
-        youtubeOembeds.delete(id);
-        if (youtubeOembeds.size >= YOUTUBE_OEMBED_MAX) {
-            youtubeOembeds.delete(youtubeOembeds.keys().next().value!);
-        }
-        youtubeOembeds.set(id, meta);
-    }
+    // YouTube titles and channel names per video id (oEmbed with page/bundled/
+    // homeserver fallbacks; transient failures are not cached).
+    const youtubeMetaResolver = createYoutubeMetaResolver({
+        fetchOembed: (oembedUrl, signal) =>
+            fetch(oembedUrl, { referrerPolicy: "no-referrer", signal }),
+        fetchPage: async (watchUrl) => {
+            if (!canFetchLinkPages()) return null;
+            const r = await fetchLinkPage(watchUrl, "page");
+            return r?.kind === "html" ? r.html : null;
+        },
+        fetchHomeserver: (watchUrl, signal) =>
+            getUrlPreview(homeserverPreviewUrl(watchUrl), signal),
+    });
 </script>
 
 <script lang="ts">
@@ -66,7 +73,6 @@
     import { isDirectPbsImageUrl } from "$lib/utils/pbsTwimgUrl";
     import {
         fetchLinkPreview,
-        homeserverPreviewUrl,
         isGifSiteUrl,
     } from "$lib/utils/linkPreviewFetch";
     import { reservedMediaBox } from "$lib/utils/mediaDimensions";
@@ -102,8 +108,7 @@
     import {
         parseYoutubeUrl,
         youtubeWatchUrl,
-        youtubeOembedUrl,
-        parseOembedTitle,
+        youtubeMetaFromTitle,
         type YoutubeOembedMeta,
     } from "$lib/utils/youtube";
 
@@ -353,30 +358,51 @@
             };
             pending = false;
 
-            // Title via oEmbed, behind the same consent as the embed above.
-            // Cached per id, failures included.
-            if (youtubeOembeds.has(yt.id)) {
-                youtubeTitle = youtubeOembeds.get(yt.id) ?? null;
-            } else {
-                const id = yt.id;
-                whenRowNear(() => {
-                    fetch(youtubeOembedUrl(watchUrl), {
-                        referrerPolicy: "no-referrer",
-                        signal: ac.signal,
-                    })
-                        .then(async (r) =>
-                            r.ok ? parseOembedTitle(await r.json()) : null,
-                        )
-                        .catch(() => null)
-                        .then((meta) => {
-                            // An aborted lookup is not a failure to remember.
-                            if (cancelled) return;
-                            rememberYoutubeOembed(id, meta);
-                            youtubeTitle = meta;
-                        });
-                });
+            // Title via oEmbed (with device page, bundled and homeserver
+            // fallbacks), behind the same consent as the embed above.
+            const bundledMeta = youtubeMetaFromTitle(currentBundled?.title);
+            const hit = youtubeMetaResolver.peek(yt.id);
+            if (hit.hit) {
+                youtubeTitle = hit.meta ?? bundledMeta;
+                return teardown;
             }
-            return teardown;
+            if (bundledMeta) {
+                youtubeTitle = bundledMeta;
+            }
+            const id = yt.id;
+            const bundledTitle = currentBundled?.title;
+            let removeOnlineListener: (() => void) | null = null;
+            const runLookup = () => {
+                youtubeMetaResolver
+                    .resolve(id, { bundledTitle, signal: ac.signal })
+                    .then((result) => {
+                        if (cancelled) return;
+                        if (result.meta) {
+                            youtubeTitle = result.meta;
+                        }
+                        if (
+                            result.transientFailure &&
+                            (!result.meta || !result.meta.author) &&
+                            typeof window !== "undefined"
+                        ) {
+                            const onOnline = () => {
+                                removeOnlineListener = null;
+                                if (!cancelled) runLookup();
+                            };
+                            removeOnlineListener?.();
+                            window.addEventListener("online", onOnline, {
+                                once: true,
+                            });
+                            removeOnlineListener = () =>
+                                window.removeEventListener("online", onOnline);
+                        }
+                    });
+            };
+            whenRowNear(runLookup);
+            return () => {
+                removeOnlineListener?.();
+                teardown();
+            };
         }
 
         // A direct image on X's CDN (pbs.twimg.com), shown inline the way a
@@ -714,7 +740,11 @@
     );
 </script>
 
-<span bind:this={rowAnchor} class="absolute" aria-hidden="true"></span>
+<span
+    bind:this={rowAnchor}
+    class="absolute w-px h-px pointer-events-none"
+    aria-hidden="true"
+></span>
 {#if directEmbed?.type === "youtube"}
     <YouTubeEmbedCard
         {url}

@@ -45,6 +45,7 @@ describe("LinkPreview embeds", () => {
         if (instance) unmount(instance);
         host?.remove();
         instance = host = null;
+        delete (window as { desktop?: unknown }).desktop;
         vi.unstubAllGlobals();
     });
 
@@ -170,5 +171,114 @@ describe("LinkPreview embeds", () => {
         expect(host.querySelector("video")?.getAttribute("src")).toBe(
             "https://video.example/v.mp4",
         );
+    });
+
+    it("shows bundled title immediately and keeps it when oEmbed returns 401", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => ({
+                ok: false,
+                status: 401,
+                json: async () => ({}),
+            })),
+        );
+        host = document.createElement("div");
+        document.body.appendChild(host);
+        instance = mount(LinkPreview, {
+            target: host,
+            props: {
+                url: "https://www.youtube.com/watch?v=ytBundled01",
+                bundled: { title: "Bundled Video Title - YouTube" },
+            },
+        });
+        flushSync();
+        expect(host.textContent).toContain("Bundled Video Title");
+
+        await vi.waitFor(() => {
+            expect(fetch).toHaveBeenCalledTimes(1);
+        });
+        flushSync();
+        expect(host.textContent).toContain("Bundled Video Title");
+    });
+
+    it("recovers title and author on online event after transient oEmbed failure", async () => {
+        let attempt = 0;
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => {
+                attempt++;
+                if (attempt === 1) {
+                    throw new Error("offline");
+                }
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        title: "Online Again",
+                        author_name: "Channel A",
+                    }),
+                };
+            }),
+        );
+        host = document.createElement("div");
+        document.body.appendChild(host);
+        instance = mount(LinkPreview, {
+            target: host,
+            props: { url: "https://www.youtube.com/watch?v=ytOnline002" },
+        });
+        await vi.waitFor(() => {
+            expect(fetch).toHaveBeenCalledTimes(1);
+        });
+        flushSync();
+        expect(host.textContent).not.toContain("Online Again");
+
+        window.dispatchEvent(new Event("online"));
+        await vi.waitFor(() => {
+            flushSync();
+            expect(host!.textContent).toContain("Online Again");
+        });
+        expect(host.textContent).toContain("Channel A");
+    });
+
+    it("uses desktop linkPage fallback when oEmbed returns 401", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => ({
+                ok: false,
+                status: 401,
+                json: async () => ({}),
+            })),
+        );
+        (
+            window as unknown as {
+                desktop?: {
+                    linkPage?: {
+                        fetch: (
+                            url: string,
+                            mode: "page" | "image",
+                        ) => Promise<unknown>;
+                    };
+                };
+            }
+        ).desktop = {
+            linkPage: {
+                fetch: vi.fn(async () => ({
+                    kind: "html",
+                    finalUrl: "https://www.youtube.com/watch?v=ytDesktop03",
+                    html: `<html><head><meta property="og:title" content="Desktop Fallback Title"><span itemprop="author"><link itemprop="name" content="Desktop Channel"></span></head></html>`,
+                })),
+            },
+        };
+        host = document.createElement("div");
+        document.body.appendChild(host);
+        instance = mount(LinkPreview, {
+            target: host,
+            props: { url: "https://www.youtube.com/watch?v=ytDesktop03" },
+        });
+        await vi.waitFor(() => {
+            flushSync();
+            expect(host!.textContent).toContain("Desktop Fallback Title");
+        });
+        expect(host.textContent).toContain("Desktop Channel");
     });
 });

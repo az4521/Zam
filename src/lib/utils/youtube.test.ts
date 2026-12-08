@@ -3,6 +3,9 @@ import {
     parseYoutubeUrl,
     parseStartTime,
     parseOembedTitle,
+    cleanYoutubeTitle,
+    youtubeMetaFromTitle,
+    parseYoutubeHtmlMeta,
     youtubeWatchUrl,
     youtubeOembedUrl,
 } from "./youtube";
@@ -230,5 +233,92 @@ describe("parseOembedTitle", () => {
         expect(parseOembedTitle(null)).toBeNull();
         expect(parseOembedTitle("title")).toBeNull();
         expect(parseOembedTitle(undefined)).toBeNull();
+    });
+});
+
+describe("cleanYoutubeTitle and youtubeMetaFromTitle", () => {
+    it("cleans whitespace and trailing - YouTube suffix", () => {
+        expect(cleanYoutubeTitle("  Cool   Clip \n - YouTube  ")).toBe(
+            "Cool Clip",
+        );
+        expect(cleanYoutubeTitle("Cool Clip")).toBe("Cool Clip");
+    });
+
+    it("rejects empty or generic YouTube titles", () => {
+        expect(cleanYoutubeTitle(null)).toBeNull();
+        expect(cleanYoutubeTitle(undefined)).toBeNull();
+        expect(cleanYoutubeTitle("   ")).toBeNull();
+        expect(cleanYoutubeTitle(" - YouTube")).toBeNull();
+        expect(cleanYoutubeTitle("YouTube")).toBeNull();
+        expect(cleanYoutubeTitle("Before you continue to YouTube")).toBeNull();
+    });
+
+    it("builds meta from title and optional author", () => {
+        expect(youtubeMetaFromTitle("Video - YouTube", "  Alice  ")).toEqual({
+            title: "Video",
+            author: "Alice",
+        });
+        expect(youtubeMetaFromTitle("Video", "  ")).toEqual({
+            title: "Video",
+            author: null,
+        });
+        expect(youtubeMetaFromTitle("YouTube", "Alice")).toBeNull();
+    });
+});
+
+describe("parseYoutubeHtmlMeta", () => {
+    it("reads title and author from a watch page", () => {
+        const html = `<html><head>
+            <title>Me at the zoo - YouTube</title>
+            <meta property="og:title" content="Me at the zoo">
+            <span itemprop="author" itemscope itemtype="http://schema.org/Person">
+                <link itemprop="url" href="http://www.youtube.com/@alice">
+                <link itemprop="name" content="Alice Channel">
+            </span>
+        </head><body></body></html>`;
+        expect(parseYoutubeHtmlMeta(html)).toEqual({
+            title: "Me at the zoo",
+            author: "Alice Channel",
+        });
+    });
+
+    it("decodes HTML entities in Shorts title and channel name", () => {
+        const html = `<html><head>
+            <meta property="og:title" content="Alice&#39;s Short &amp; More">
+            <span itemprop="author">
+                <link content="Bob &amp; Co" itemprop="name">
+            </span>
+        </head><body></body></html>`;
+        expect(parseYoutubeHtmlMeta(html)).toEqual({
+            title: "Alice's Short & More",
+            author: "Bob & Co",
+        });
+    });
+
+    it("handles missing author span and falls back to <title>", () => {
+        const html = `<html><head><title>Clip Title - YouTube</title></head><body></body></html>`;
+        expect(parseYoutubeHtmlMeta(html)).toEqual({
+            title: "Clip Title",
+            author: null,
+        });
+    });
+
+    it("returns null for deleted video, consent page, or bare YouTube title", () => {
+        expect(
+            parseYoutubeHtmlMeta(
+                `<html><head><title> - YouTube</title></head></html>`,
+            ),
+        ).toBeNull();
+        expect(
+            parseYoutubeHtmlMeta(
+                `<html><head><title>Before you continue to YouTube</title></head></html>`,
+            ),
+        ).toBeNull();
+        expect(
+            parseYoutubeHtmlMeta(
+                `<html><head><meta property="og:title" content="YouTube"></head></html>`,
+            ),
+        ).toBeNull();
+        expect(parseYoutubeHtmlMeta("")).toBeNull();
     });
 });

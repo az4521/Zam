@@ -238,7 +238,7 @@ const ENTITIES: Record<string, string> = {
     nbsp: " ",
 };
 
-function decodeEntities(s: string): string {
+export function decodeEntities(s: string): string {
     return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, code: string) => {
         if (code[0] === "#") {
             const n =
