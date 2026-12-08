@@ -1673,6 +1673,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.couldnTDecryptImage": "Не вдалося розшифрувати зображення",
     "messageItem.imageUnavailable": "[Зображення недоступне]",
     "messageItem.imageLoadFailed": "Не вдалося завантажити зображення",
+    "messageItem.largeImage": "Велике зображення, натисніть, щоб відкрити",
+    "messageItem.largeImageSize":
+        "{width} × {height} px, натисніть, щоб відкрити",
     "messageItem.spoiler": "Спойлер",
     "messageItem.gifBadge": "GIF",
     "messageItem.gifOpen": "Відкрити GIF",

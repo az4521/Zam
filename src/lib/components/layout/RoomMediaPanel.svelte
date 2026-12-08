@@ -1,5 +1,6 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
+    import { Image as ImageIcon } from "lucide-svelte";
     import { untrack } from "svelte";
     import type { Room } from "matrix-js-sdk";
     import {
@@ -31,6 +32,7 @@
         formatMediaDuration,
         mediaThumbnailMxc,
         mediaTileSource,
+        imageTooLargeForTile,
         mediaViewerItem,
         mediaItemKey,
         type RoomMediaItem,
@@ -394,6 +396,7 @@
         }
         if (
             media.kind === "image" &&
+            !imageTooLargeForTile(media) &&
             (!media.encryptedThumbnailFile || media.thumbnailPrefix)
         ) {
             const held = await heldFullOf(media);
@@ -542,6 +545,9 @@
             (thumbUseFull[id] ||
                 shouldSkipServerThumbnail(item.mimetype, item.name))
         ) {
+            // Too big to decode for a tile: the sender's thumbnail, if any.
+            if (imageTooLargeForTile(item))
+                return item.thumbnailUrl ? mxcToHttp(item.thumbnailUrl) : null;
             return mxcToHttp(mxc);
         }
         return mxcToHttp(mxc, 160, 160);
@@ -782,6 +788,14 @@
                             <div
                                 class="w-full h-full bg-zam-backgroundTertiary"
                             ></div>
+                        {:else if media.kind === "image" && imageTooLargeForTile(media)}
+                            <!-- Too big to preview (utils/oversizedImage); the
+                                 viewer loads it. -->
+                            <span
+                                class="w-full h-full flex items-center justify-center bg-zam-backgroundTertiary text-zam-textMuted"
+                            >
+                                <ImageIcon class="w-6 h-6" />
+                            </span>
                         {/if}
                         {#if media.kind === "video"}
                             <!-- Play affordance: a still tile that reads as

@@ -12,6 +12,8 @@
         shouldSkipServerThumbnail,
     } from "$lib/utils/attachmentMime";
     import { isAnimatedImageInfo } from "$lib/utils/imageThumbnail";
+    import { isTooLargeForTile } from "$lib/utils/oversizedImage";
+    import { thumbnailPrefixLength } from "$lib/utils/thumbnailPrefix";
     import {
         encryptedFileRef,
         videoPoster,
@@ -54,6 +56,29 @@
     ): MediaRef | null {
         if (k === "video") return videoPoster(c);
         const info = objectOf(c.info);
+        if (k === "image" && isTooLargeForTile(info)) {
+            // Too big to decode for a preview (utils/oversizedImage): only a
+            // sender thumbnail will do, and not a prefix thumbnail, which is
+            // the original at full resolution. Unencrypted, the server's
+            // thumbnail is fine where it can make one.
+            const mime = typeof info.mimetype === "string" ? info.mimetype : "";
+            const name =
+                typeof c.filename === "string"
+                    ? c.filename
+                    : typeof c.body === "string"
+                      ? c.body
+                      : undefined;
+            const serverThumb =
+                !encryptedFileRef(c.file) &&
+                mime.trim().toLowerCase() !== "image/gif" &&
+                !isAnimatedImageInfo(info) &&
+                !shouldSkipServerThumbnail(mime, name);
+            if (!serverThumb) {
+                return thumbnailPrefixLength(info) === null
+                    ? videoPoster(c)
+                    : null;
+            }
+        }
         if (k === "image") {
             const thumb = encryptedFileRef(info.thumbnail_file);
             if (thumb) {

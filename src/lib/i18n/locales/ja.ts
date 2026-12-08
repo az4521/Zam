@@ -1408,6 +1408,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.couldnTDecryptImage": "画像を復号できませんでした",
     "messageItem.imageUnavailable": "[画像は利用できません]",
     "messageItem.imageLoadFailed": "画像を読み込めませんでした",
+    "messageItem.largeImage": "大きな画像（クリックで表示）",
+    "messageItem.largeImageSize": "{width} × {height} px（クリックで表示）",
     "messageItem.spoiler": "ネタバレ",
     "messageItem.gifBadge": "GIF",
     "messageItem.gifOpen": "GIFを開く",

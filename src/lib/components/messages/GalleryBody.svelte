@@ -22,6 +22,7 @@
         mediaItemsFromEvent,
         mediaThumbnailMxc,
         mediaTileSource,
+        imageTooLargeForTile,
         formatMediaDuration,
         formatMediaSize,
         type RoomMediaItem,
@@ -177,7 +178,9 @@
             // gallery of 40 photos must not download 40 full-size files just
             // to draw the grid.
             const source =
-                e.media.kind === "image" && e.media.encryptedThumbnailFile
+                e.media.kind === "image" &&
+                e.media.encryptedThumbnailFile &&
+                !(imageTooLargeForTile(e.media) && e.media.thumbnailPrefix)
                     ? {
                           kind: "encrypted" as const,
                           file: e.media.encryptedThumbnailFile,
@@ -350,6 +353,11 @@
             (thumbUseFull[entry.key] ||
                 shouldSkipServerThumbnail(media.mimetype, media.name))
         ) {
+            // Too big to decode for a tile: the sender's thumbnail, if any.
+            if (imageTooLargeForTile(media))
+                return media.thumbnailUrl
+                    ? mxcToHttp(media.thumbnailUrl)
+                    : null;
             return mxcToHttp(mxc);
         }
         return mxcToHttp(mxc, box, box, "scale");

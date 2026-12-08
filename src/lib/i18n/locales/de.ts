@@ -1512,6 +1512,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.couldnTDecryptImage": "Bild konnte nicht entschlüsselt werden",
     "messageItem.imageUnavailable": "[Bild nicht verfügbar]",
     "messageItem.imageLoadFailed": "Bild konnte nicht geladen werden",
+    "messageItem.largeImage": "Großes Bild, zum Ansehen klicken",
+    "messageItem.largeImageSize": "{width} × {height} px, zum Ansehen klicken",
     "messageItem.spoiler": "Spoiler",
     "messageItem.gifBadge": "GIF",
     "messageItem.gifOpen": "GIF öffnen",

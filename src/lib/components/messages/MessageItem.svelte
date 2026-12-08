@@ -84,6 +84,7 @@
         MessagesSquare,
         LayoutGrid,
         ImageOff,
+        Image as ImageIcon,
         RotateCw,
     } from "lucide-svelte";
     import {
@@ -212,6 +213,7 @@
         learnedMediaSize,
     } from "$lib/utils/learnedMediaSize";
     import { rememberImagePreview } from "$lib/utils/mediaPreview";
+    import { isTooLargeForTile } from "$lib/utils/oversizedImage";
     import { mediaPreviewUrl } from "$lib/utils/mediaPreviewFormat";
     import { videoPoster } from "$lib/utils/roomMedia";
     import { placeholderStyle } from "$lib/utils/imagePlaceholder";
@@ -1880,6 +1882,26 @@
             : undefined,
     );
 
+    // Whether the tile would have to decode the original (encrypted, or a
+    // format the server can't thumbnail, or an animation) and it is too big
+    // to do that just for a preview (utils/oversizedImage). A prefix thumbnail
+    // (utils/thumbnailPrefix) is no way out: it is the original's first scans,
+    // at full resolution.
+    const oversizedTile = $derived.by(() => {
+        if (msgtype !== "m.image" || isSvgImage) return false;
+        const info = content?.info;
+        if (!isTooLargeForTile(info)) return false;
+        if (content?.file) return true;
+        return (
+            isGif ||
+            isAnimatedImageInfo(info) ||
+            shouldSkipServerThumbnail(
+                (info as { mimetype?: string } | undefined)?.mimetype,
+                mediaFilename || (content?.body as string | undefined),
+            )
+        );
+    });
+
     // Image conversion.
     // In chat we show a server-scaled 800x600 thumbnail to save bandwidth; the
     // full-resolution image is only requested when opened in the lightbox.
@@ -1889,6 +1911,9 @@
     });
     const imageThumbUrl = $derived(() => {
         if (msgtype !== "m.image") return null;
+        // An original too big to decode for a tile is not loaded until the
+        // viewer is opened (utils/oversizedImage); the tile shows a stand-in.
+        if (oversizedTile) return null;
         // GIFs, and anything flagged animated (MSC4230 / APNG), are served
         // full-res in chat so they keep animating; the server thumbnail would
         // (depending on homeserver) drop the animation.
@@ -2056,12 +2081,17 @@
             if (!cancelled) imageProgress = p;
         };
 
+        // Too big to decode for the tile (utils/oversizedImage): the tile is
+        // a stand-in and the original is decrypted only for the viewer.
+        const oversized = untrack(() => oversizedTile);
+
         // Already decrypted in full (this file was shown before): use that.
         const heldFull = decryptedBlobs.get(file.url);
         if (heldFull) {
             full = heldFull;
             imageDecrypting = false;
             encryptedImageFullUrl = heldFull.url;
+            if (oversized) return cleanup;
             encryptedImageThumbUrl = heldFull.url;
             const cachedTile = cachedDecryptedImage(file.url);
             if (cachedTile) {
@@ -2087,7 +2117,7 @@
             encryptedImageThumbUrl = tileUrl;
             imageDecrypting = false;
         } else {
-            imageDecrypting = true;
+            imageDecrypting = !oversized;
         }
 
         const plainDownload = () =>
@@ -2100,14 +2130,15 @@
         // decrypted prefix, and the full image is fetched from where the prefix
         // ends only once the viewer asks for it. Skipped when a kept tile
         // exists, and null when the event has no usable prefix (ordinary path).
-        const prefixLen = cachedTile
-            ? null
-            : thumbnailPrefixLength(snapshot?.info);
+        const prefixLen =
+            cachedTile || oversized
+                ? null
+                : thumbnailPrefixLength(snapshot?.info);
         let prefixBytes: Uint8Array | null = null;
         // Tile-only modes wait here until the viewer asks for the full image.
         // Set now, not once the prefix has arrived, so an early open is kept.
         const viewer =
-            cachedTile || prefixLen !== null
+            cachedTile || prefixLen !== null || oversized
                 ? new Promise<void>((resolve) => (requestFullImage = resolve))
                 : null;
         const prefixReady: Promise<boolean> =
@@ -2141,7 +2172,9 @@
                       .catch(() => false);
         // One download serves the inline image, its tile and the viewer.
         const start: Promise<unknown> = viewer
-            ? prefixReady.then((ok) => (cachedTile || ok ? viewer : null))
+            ? prefixReady.then((ok) =>
+                  cachedTile || ok || oversized ? viewer : null,
+              )
             : Promise.resolve();
         // Big images preview as they arrive when the browser can decode the
         // format incrementally; anything else, or any failure of that route,
@@ -2217,9 +2250,9 @@
                 full = held;
                 imagePreviewing = false;
                 encryptedImageFullUrl = held.url;
-                // The kept tile (or the prefix tile) stays as the tile; only
-                // the viewer needed this.
-                if (cachedTile || prefixBytes) return;
+                // The kept tile (or the prefix tile, or an oversized image's
+                // stand-in) stays as the tile; only the viewer needed this.
+                if (cachedTile || prefixBytes || oversized) return;
                 const tile = await tileCopyOf(blob, file.url);
                 if (cancelled) return;
                 tileUrl = tile ? URL.createObjectURL(tile) : null;
@@ -2229,8 +2262,8 @@
             .catch(() => {
                 if (cancelled) return;
                 imagePreviewing = false;
-                // A kept tile is still worth showing over an error.
-                if (cachedTile || prefixBytes) return;
+                // A kept tile (or stand-in) is still worth showing over an error.
+                if (cachedTile || prefixBytes || oversized) return;
                 imageDecrypting = false;
                 imageDecryptFailed = true;
             });
@@ -3766,7 +3799,9 @@
                             </button>
                         {/if}
                         <div inert={spoilerHidden} class="contents">
-                            {#if file && imageDecrypting}
+                            {#if oversizedTile && !(file && encryptedImageThumbUrl)}
+                                {@render oversizedImageTile()}
+                            {:else if file && imageDecrypting}
                                 <!-- The canvas is always mounted (the effect paints into
                      it) but only shown once a first partial frame is drawn.
                      With a sender thumbnail, that sits underneath at the
@@ -4859,6 +4894,55 @@
 
 <!-- An image or sticker that stayed unavailable through every automatic
      retry: say so, and let the user try again. -->
+{#snippet oversizedImageTile()}
+    <!-- A print-resolution image: the sender's thumbnail when there is one,
+         else a card. The original loads only in the viewer. -->
+    {@const w = (content?.info as any)?.w}
+    {@const h = (content?.info as any)?.h}
+    <button
+        type="button"
+        class="block mt-1 max-w-full cursor-pointer text-start"
+        title={mediaFilename || undefined}
+        onclick={openImageUpload}
+    >
+        {#if senderThumbUrl}
+            <img
+                src={senderThumbUrl}
+                alt={mediaFilename}
+                use:fullImage={imageOriginal}
+                width={imageBox?.width}
+                height={imageBox?.height}
+                class="block rounded-lg {imageBox
+                    ? 'max-w-full h-auto'
+                    : 'max-w-lg max-h-96 w-auto h-auto'}"
+            />
+        {:else}
+            <span
+                class="flex items-center gap-3 p-3 bg-zam-backgroundSecondary hover:bg-zam-backgroundTertiary rounded-lg max-w-sm"
+            >
+                <ImageIcon size={28} class="flex-shrink-0 text-zam-textMuted" />
+                <span class="flex flex-col min-w-0">
+                    <span class="text-sm text-zam-textPrimary truncate"
+                        >{mediaFilename || t("messageItem.largeImage")}</span
+                    >
+                    {#if typeof w === "number" && typeof h === "number"}
+                        <span class="text-xs text-zam-textMuted"
+                            >{t("messageItem.largeImageSize", {
+                                width: w,
+                                height: h,
+                            })}</span
+                        >
+                    {:else if mediaFilename}
+                        <span class="text-xs text-zam-textMuted"
+                            >{t("messageItem.largeImage")}</span
+                        >
+                    {/if}
+                </span>
+            </span>
+        {/if}
+    </button>
+{/snippet}
+
 {#snippet mediaLoadFailed()}
     <div
         class="flex items-center gap-2 p-3 bg-zam-backgroundSecondary rounded-lg mt-1 max-w-sm"

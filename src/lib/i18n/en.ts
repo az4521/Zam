@@ -1624,6 +1624,8 @@ export const en = {
     "messageItem.couldnTDecryptImage": "Couldn't decrypt image",
     "messageItem.imageUnavailable": "[Image unavailable]",
     "messageItem.imageLoadFailed": "Couldn't load image",
+    "messageItem.largeImage": "Large image, click to view",
+    "messageItem.largeImageSize": "{width} × {height} px, click to view",
     "messageItem.spoiler": "Spoiler",
     "messageItem.gifBadge": "GIF",
     "messageItem.gifOpen": "Open GIF",

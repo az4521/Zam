@@ -1554,6 +1554,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.couldnTDecryptImage": "无法解密图片",
     "messageItem.imageUnavailable": "[图片不可用]",
     "messageItem.imageLoadFailed": "无法加载图片",
+    "messageItem.largeImage": "大图，点击查看",
+    "messageItem.largeImageSize": "{width} × {height} 像素，点击查看",
     "messageItem.spoiler": "剧透",
     "messageItem.gifBadge": "GIF",
     "messageItem.gifOpen": "打开 GIF",

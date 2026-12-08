@@ -10,6 +10,7 @@ import { t } from "$lib/i18n";
 import { formatCallDuration } from "./callDuration";
 import type { EncryptedFileInfo } from "./decryptAttachment";
 import { thumbnailPrefixLength } from "./thumbnailPrefix";
+import { isTooLargeForTile } from "./oversizedImage";
 import { galleryItems, isGalleryContent } from "./gallery";
 import { isGifVideoInfo } from "./gifVideo";
 
@@ -376,6 +377,17 @@ export function mediaThumbnailMxc(item: RoomMediaItem): string | null {
 }
 
 /**
+ * Whether an image item is too big for a grid tile to decode its original
+ * (see utils/oversizedImage). Its tile shows the sender's thumbnail or an icon.
+ */
+export function imageTooLargeForTile(item: RoomMediaItem): boolean {
+    return (
+        item.kind === "image" &&
+        isTooLargeForTile({ w: item.w, h: item.h, size: item.size })
+    );
+}
+
+/**
  * The media source for a media panel tile: image → its thumbnail_file when the
  * sender sent one, else its own url/file; video → thumbnail_file or
  * thumbnailUrl (NEVER the video itself); other kinds → null. Encrypted items use
@@ -383,7 +395,14 @@ export function mediaThumbnailMxc(item: RoomMediaItem): string | null {
  */
 export function mediaTileSource(item: RoomMediaItem): MediaSource | null {
     if (item.kind === "image") {
-        if (item.encrypted && item.encryptedThumbnailFile) {
+        // An oversized original is never decrypted for a tile, and neither is
+        // a prefix thumbnail of one: that is the original at full resolution.
+        const tooLarge = imageTooLargeForTile(item);
+        if (
+            item.encrypted &&
+            item.encryptedThumbnailFile &&
+            !(tooLarge && item.thumbnailPrefix)
+        ) {
             return {
                 kind: "encrypted",
                 file: item.encryptedThumbnailFile,
@@ -391,6 +410,7 @@ export function mediaTileSource(item: RoomMediaItem): MediaSource | null {
             };
         }
         if (item.encrypted && item.encryptedFile) {
+            if (tooLarge) return null;
             return {
                 kind: "encrypted",
                 file: item.encryptedFile,
