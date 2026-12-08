@@ -19,19 +19,18 @@
  * Pure: no SDK, no DOM.
  */
 
-import { trimUrlTail } from "./urlTail";
+import { findUrls } from "./urlTail";
 
 export const URL_PREVIEWS_KEY = "m.url_previews";
 export const URL_PREVIEWS_UNSTABLE_KEY = "com.beeper.linkpreviews";
 
-// Parens are matched and balanced by trimUrlTail (Wikipedia links).
-const URL_RE = /https?:\/\/[^\s<>"'\]`]+/g;
-
+/** Bare URLs by urlTail.ts's rule, as typed (MSC4095 entries match the body
+ *  text). Backticks stop a URL here as code is blanked out first anyway. */
 function bareUrls(text: string): string[] {
-    return (text.match(URL_RE) ?? []).map(trimUrlTail);
+    return findUrls(text, "`");
 }
-const AUTOLINK_RE = /<https?:\/\/[^\s<>]+>/g;
-const HAS_AUTOLINK_RE = /<https?:\/\/[^\s<>]+>/;
+const AUTOLINK_RE = /<https?:\/\/[^\s<>]+>/gi;
+const HAS_AUTOLINK_RE = /<https?:\/\/[^\s<>]+>/i;
 
 /** Body with fenced code blocks and inline code spans blanked out. An unclosed
  *  fence runs to the end, as in the composer's markdown. */

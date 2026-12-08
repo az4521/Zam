@@ -2,7 +2,7 @@
 // visible but styled, custom emote tokens get their image, mentions and links
 // get highlighted. The text content always equals the model (see composerDom).
 
-import { trimUrlTail } from "./urlTail";
+import { bareUrlRegex, trimUrlTail } from "./urlTail";
 
 export function escapeHtml(plain: string): string {
     return plain
@@ -22,13 +22,18 @@ export interface DecorateOptions {
 // `__u__` and `_em_` must not follow a word character. That used to be a
 // lookbehind, which Safari < 16.4 can't parse (here, at module level, it
 // stopped the whole app loading); `inlineTokens` checks it instead.
-const TOKEN_RE =
-    /(https?:\/\/[^\s<>"']+|@[^\s<]+|`[^`\n]+`|\*\*\*[^*\n][\s\S]*?\*\*\*|\*\*[^*\n][\s\S]*?\*\*|__[^_\n][\s\S]*?__(?![\w])|\*[^*\n]+\*|_[^_\n]+_(?![\w])|~~[^~\n]+~~|\|\|[^|\n]+\|\||:[a-zA-Z0-9_+-]+:)/g;
+// The URL alternative is urlTail.ts's pattern (case-insensitive, hence "i";
+// nothing else here depends on case), trimmed in inlineTokens.
+const TOKEN_RE = new RegExp(
+    String.raw`(${bareUrlRegex().source}|@[^\s<]+|` +
+        String.raw`\`[^\`\n]+\`|\*\*\*[^*\n][\s\S]*?\*\*\*|\*\*[^*\n][\s\S]*?\*\*|__[^_\n][\s\S]*?__(?![\w])|\*[^*\n]+\*|_[^_\n]+_(?![\w])|~~[^~\n]+~~|\|\|[^|\n]+\|\||:[a-zA-Z0-9_+-]+:)`,
+    "gi",
+);
 
 /** TOKEN_RE's matches, minus `_`/`__` tokens glued to a word. A rejected one
  *  rescans from the next character, as the lookbehind's failed match did. */
 function* inlineTokens(plain: string): Generator<RegExpExecArray> {
-    const re = new RegExp(TOKEN_RE.source, "g");
+    const re = new RegExp(TOKEN_RE.source, "gi");
     let match: RegExpExecArray | null;
     while ((match = re.exec(plain))) {
         if (
@@ -38,10 +43,10 @@ function* inlineTokens(plain: string): Generator<RegExpExecArray> {
             re.lastIndex = match.index + 1;
             continue;
         }
-        if (/^https?:\/\//.test(match[0])) {
+        if (/^https?:\/\//i.test(match[0])) {
             // Same end rule as the sender (urlTail.ts): the trimmed-off
             // `)` or `.` is rescanned as ordinary text.
-            const url = trimUrlTail(match[0]);
+            const url = trimUrlTail(match[0], plain.slice(0, match.index));
             if (url !== match[0]) {
                 match[0] = url;
                 re.lastIndex = match.index + url.length;
@@ -79,10 +84,7 @@ export function decorateComposerText(
             html += customEmoji;
         } else if (token.startsWith("@") && isMention(token)) {
             html += `<span class="composer-mention">${escapeHtml(token)}</span>`;
-        } else if (
-            token.startsWith("http://") ||
-            token.startsWith("https://")
-        ) {
+        } else if (/^https?:\/\//i.test(token)) {
             html += `<span class="composer-link">${escapeHtml(token)}</span>`;
         } else if (token.startsWith("`")) {
             html += `<code>${escapeHtml(token)}</code>`;

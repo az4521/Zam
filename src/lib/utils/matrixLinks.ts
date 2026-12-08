@@ -12,7 +12,7 @@
  * behavior.
  */
 
-import { replaceUrls } from "./urlTail";
+import { findUrls, hrefOf, replaceUrls } from "./urlTail";
 
 export type MatrixLinkTarget =
     | { kind: "user"; userId: string }
@@ -214,12 +214,9 @@ export function linkifyMatrixIdentifiers(html: string): string {
     );
 }
 
-// Bare http(s) URLs in escaped plain text. `<` and `>` can't appear raw (they
-// are entities by this point). Parens are matched, then replaceUrls drops an
-// unbalanced closing one so "(see https://x)" doesn't swallow the bracket but
-// ".../Matrix_(protocol)" keeps its own. Mirrors the composer's markdown
-// linkifier so sent and received text behave the same.
-const URL_RE = /https?:\/\/[^\s<>"']*/g;
+// Bare http(s) URLs are found by urlTail.ts, the rule the composer's markdown
+// sender uses too, so sent and received text behave the same. In escaped text
+// `<` and `>` are entities, so it runs in escaped mode (stops at `&lt;`/`&gt;`).
 
 /**
  * Linkify an HTML-ESCAPED plain-text body: http(s) URLs first, then bare
@@ -239,10 +236,14 @@ const URL_RE = /https?:\/\/[^\s<>"']*/g;
  */
 export function linkifyPlainText(escapedHtml: string): string {
     const anchors: string[] = [];
-    const stashed = replaceUrls(escapedHtml, URL_RE, (url) => {
-        anchors.push(`<a href="${url}">${url}</a>`);
-        return `\x02${anchors.length - 1}\x03`;
-    });
+    const stashed = replaceUrls(
+        escapedHtml,
+        (url) => {
+            anchors.push(`<a href="${hrefOf(url)}">${url}</a>`);
+            return `\x02${anchors.length - 1}\x03`;
+        },
+        { escaped: true },
+    );
     return linkifyMatrixIdentifiers(stashed).replace(
         /\x02(\d+)\x03/g,
         (_m, index: string) => anchors[Number(index)],
@@ -254,7 +255,7 @@ export type EventPermalink = Extract<
     { kind: "room" | "alias" }
 > & { eventId: string; href: string };
 
-// `matrix:` URIs in plain text. The body's http(s) URLs come from URL_RE.
+// `matrix:` URIs in plain text. The body's http(s) URLs come from findUrls.
 const MATRIX_URI_RE = /matrix:[^\s<>)"']+/gi;
 const HREF_RE = /\shref\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
 
@@ -280,10 +281,7 @@ export function extractEventPermalinks(
     formattedHtml?: string,
     max = 3,
 ): EventPermalink[] {
-    const hrefs = [
-        ...(body.match(URL_RE) ?? []),
-        ...(body.match(MATRIX_URI_RE) ?? []),
-    ];
+    const hrefs = [...findUrls(body), ...(body.match(MATRIX_URI_RE) ?? [])];
     if (formattedHtml) {
         for (const m of formattedHtml.matchAll(HREF_RE))
             hrefs.push(decodeHtmlEntities(m[1] ?? m[2] ?? ""));

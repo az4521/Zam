@@ -15,7 +15,7 @@
  */
 
 import { inlineTimestampHtml, timestampTokenPattern } from "./inlineTimestamp";
-import { replaceUrls } from "./urlTail";
+import { hrefOf, replaceUrls } from "./urlTail";
 
 export function escapeHtml(s: string): string {
     return s
@@ -43,16 +43,24 @@ function processInline(raw: string): { html: string; changed: boolean } {
     });
     // `<https://...>` is a markdown autolink: a link without the brackets.
     // The brackets also mean "no preview" (see utils/urlPreviews.ts).
-    s = s.replace(/<(https?:\/\/[^\s<>\x02]+)>/g, (_, url: string) => {
-        spans.push(`<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`);
+    s = s.replace(/<(https?:\/\/[^\s<>\x02]+)>/gi, (_, url: string) => {
+        spans.push(
+            `<a href="${escapeHtml(hrefOf(url))}">${escapeHtml(url)}</a>`,
+        );
         return `\x02${spans.length - 1}\x03`;
     });
     // \x02 is excluded so a URL stops before a stashed span placeholder.
-    // Parens are matched and then balanced by replaceUrls (Wikipedia links).
-    s = replaceUrls(s, /https?:\/\/[^\s<>"'\x02]*/g, (url) => {
-        spans.push(`<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`);
-        return `\x02${spans.length - 1}\x03`;
-    });
+    // Where a URL ends (parens, markers around it...) is urlTail.ts's rule.
+    s = replaceUrls(
+        s,
+        (url) => {
+            spans.push(
+                `<a href="${escapeHtml(hrefOf(url))}">${escapeHtml(url)}</a>`,
+            );
+            return `\x02${spans.length - 1}\x03`;
+        },
+        { extraStop: "\\x02" },
+    );
     // Stash :emoji_shortcodes: so underscores/asterisks in names aren't formatted
     s = s.replace(/:[a-zA-Z0-9_+-]+:/g, (token) => {
         spans.push(escapeHtml(token));
