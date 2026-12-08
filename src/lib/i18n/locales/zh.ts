@@ -1708,9 +1708,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.randomizeFileNames": "随机化文件名",
     "messagesMediaSettings.randomizeFileNamesDescription":
         "以由字母和数字组成的随机名称上传文件，而不是使用真实文件名。文件扩展名会保留，包括 .tar.gz 这类扩展名。",
-    "messagesMediaSettings.sendGifsAsAnimatedWebp": "将 GIF 作为动画 WebP 发送",
-    "messagesMediaSettings.reencodeGifsYouSend":
-        "将你发送的 GIF 重新编码为无损动画 WebP，通常体积更小，并且可以边下载边播放。画面不变。如果某个 GIF 转换后不会变小，则按原样发送。",
+    "messagesMediaSettings.sendGifsAsGifv": "将 GIF 作为 GIF 视频发送",
+    "messagesMediaSettings.sendGifsAsGifvDescription":
+        "动图在发送前会转换为循环播放、无声的 WebM 视频。体积小得多，并保留透明度。其他应用可能将其显示为普通视频。",
     "messagesMediaSettings.discordImportTitle": "从 Discord 导入收藏",
     "messagesMediaSettings.discordImportDescription":
         "复制此电脑上 Discord 桌面应用中收藏的 GIF。上传到 Discord 的 GIF 只有在下方设置了刷新服务时才会复制。",
@@ -4282,7 +4282,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.sendPhotosThatAppearSooner": "发送可更快显示的照片",
     "settingsSearch.removeLocationAndMetadata":
         "移除上传内容中的位置和其他元数据",
-    "settingsSearch.sendGifsAsAnimatedWebp": "将 GIF 作为动画 WebP 发送",
+    "settingsSearch.sendGifsAsGifv": "将 GIF 作为 GIF 视频发送",
     "settingsSearch.hideRecentEmoji": "隐藏最近使用的表情区域",
     "settingsSearch.recentEmojiCount": "最近使用表情数量",
     "settingsSearch.quickReactions": "快速回应",

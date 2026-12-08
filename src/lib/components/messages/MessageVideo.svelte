@@ -5,6 +5,8 @@
         mxcToHttp,
         fetchAttachmentBlob,
         fetchDecryptedAttachmentBlob,
+        fetchRawAttachment,
+        fetchRawDecryptedAttachment,
     } from "$lib/matrix/client";
     import { saveObjectUrl, revokeLater } from "$lib/utils/saveFile";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
@@ -35,6 +37,8 @@
     import { reducedMotionActive } from "$lib/utils/motionPreference";
     import { playWhenVisible, whenNear } from "$lib/actions/playWhenVisible";
     import { GIF_STREAM_MIN_BYTES } from "$lib/utils/streamThresholds";
+    import { needsCanvasWebmPlayer } from "$lib/utils/webmPlayback";
+    import { webmCanvasGif } from "$lib/actions/webmCanvasGif";
     import LazyLightbox from "$lib/components/ui/LazyLightbox.svelte";
 
     interface Props {
@@ -189,6 +193,13 @@
     function playVideo() {
         parked = false;
         videoFailed = false;
+        // A WebM GIF drawn by the canvas player fetches its whole file itself
+        // (no MediaSource stream, no separate decrypt): just remount the player.
+        if (useGifCanvas) {
+            gifCanvasReady = false;
+            videoAttempt += 1;
+            return;
+        }
         if (videoNeedsAuthedStream()) videoUseStream = true;
         videoAttempt += 1;
         if (
@@ -391,6 +402,39 @@
         e.preventDefault();
         openGifLightbox(e);
     }
+    // A WebM GIF on a browser whose <video> cannot play it, or drops its alpha
+    // (webmPlayback.ts), is drawn by the canvas player instead. It fetches the
+    // whole file, so it never goes through the MediaSource stream. If the canvas
+    // cannot play it, the <video> element takes over.
+    const gifWebm = $derived(
+        gifCandidate && needsCanvasWebmPlayer(videoMimetype),
+    );
+    let gifCanvasFailed = $state(false);
+    let gifCanvasReady = $state(false);
+    const useGifCanvas = $derived(gifWebm && !gifCanvasFailed);
+    async function fetchGifWebmBytes(): Promise<Uint8Array> {
+        const src = videoSrc;
+        if (!src) throw new Error("No video source");
+        const { blob } =
+            src.kind === "encrypted"
+                ? await fetchRawDecryptedAttachment(
+                      src.file,
+                      src.mimetype ?? undefined,
+                  )
+                : await fetchRawAttachment(mxcToHttp(src.mxc)!);
+        return new Uint8Array(await blob.arrayBuffer());
+    }
+    function onGifCanvasReady() {
+        gifCanvasReady = true;
+    }
+    function onGifCanvasFail(err: unknown) {
+        console.error("WebM GIF canvas failed, using the video element", err);
+        gifCanvasFailed = true;
+        gifCanvasReady = false;
+        // Plays the <video> path from the start (it decrypts or streams as usual).
+        playVideo();
+    }
+
     // What the viewer plays: the decrypted blob when there is one, else the
     // media itself (an encrypted one decrypted by the viewer).
     const gifLightboxSrc = $derived(
@@ -488,7 +532,40 @@
             : 'w-full'} {extraClass}"
         style={gifCandidate ? gifBoxStyle : undefined}
     >
-        {#if gifCandidate}
+        {#if useGifCanvas}
+            <!-- The same GIF drawn by the canvas player (see webmCanvasPlayer.ts).
+             The poster holds the box until the first frame is on the canvas. -->
+            {#if videoThumbnailUrl && !videoThumbFailed && !gifCanvasReady}
+                <img
+                    src={videoThumbnailUrl}
+                    use:cancelOffscreenImage={videoThumbnailUrl}
+                    alt=""
+                    class="absolute inset-0 w-full h-full object-cover rounded-lg"
+                    onerror={() => (videoThumbFailed = true)}
+                />
+            {/if}
+            <canvas
+                use:webmCanvasGif={{
+                    fetchBytes: fetchGifWebmBytes,
+                    paused: gifLightboxOpen,
+                    onReady: onGifCanvasReady,
+                    onFail: onGifCanvasFail,
+                }}
+                role="button"
+                tabindex="0"
+                aria-label={t("messageItem.gifOpen")}
+                onclick={openGifLightbox}
+                onkeydown={onGifKey}
+                class="w-full h-full rounded-lg block object-cover cursor-zoom-in {gifCanvasReady
+                    ? ''
+                    : 'hidden'}"
+                style={`aspect-ratio: ${effectiveVideoAspect};`}
+            ></canvas>
+            <span
+                class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none"
+                >{t("messageItem.gifBadge")}</span
+            >
+        {:else if gifCandidate}
             <!-- A GIF-like clip: muted and looping, with no controls, so nothing
              can unmute it (see playWhenVisible). -->
             <video
@@ -506,7 +583,7 @@
                 onclick={openGifLightbox}
                 onkeydown={onGifKey}
                 preload="auto"
-                class="w-full h-full rounded-lg block object-cover bg-black cursor-zoom-in"
+                class="w-full h-full rounded-lg block object-cover cursor-zoom-in"
                 style={`aspect-ratio: ${effectiveVideoAspect};`}
                 onloadedmetadata={onVideoMetadata}
                 oncanplay={() => (videoStreamReady = true)}

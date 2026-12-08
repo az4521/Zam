@@ -933,8 +933,8 @@ describe("callVideoCodec", () => {
     });
 });
 
-describe("gifsAsWebp", () => {
-    const GK = "settings:gifsAsWebp";
+describe("gifsAsGifv", () => {
+    const GK = "settings:gifsAsGifv";
 
     async function boot(stored: string | null) {
         if (stored === null) localStorage.removeItem(GK);
@@ -949,13 +949,13 @@ describe("gifsAsWebp", () => {
 
     it("defaults to false so GIFs are sent as picked", async () => {
         const fresh = await boot(null);
-        expect(fresh.settingsState.gifsAsWebp).toBe(false);
+        expect(fresh.settingsState.gifsAsGifv).toBe(false);
     });
 
     it("persists the setter's value to localStorage", async () => {
         const fresh = await boot(null);
-        fresh.setGifsAsWebp(true);
-        expect(fresh.settingsState.gifsAsWebp).toBe(true);
+        fresh.setGifsAsGifv(true);
+        expect(fresh.settingsState.gifsAsGifv).toBe(true);
         expect(localStorage.getItem(GK)).toBe("true");
     });
 });

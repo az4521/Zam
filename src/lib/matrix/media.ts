@@ -22,7 +22,7 @@ import { progressiveJpegForUpload } from "$lib/utils/progressiveJpegUpload";
 import { stripLocationMetadata } from "$lib/utils/stripMetadata";
 import type { ReusableMedia } from "$lib/matrix/favouriteFile";
 import { withRandomFileName } from "$lib/utils/randomFileName";
-import { gifToAnimatedWebp } from "$lib/utils/gifToWebp";
+import { gifToGifv } from "$lib/utils/gifToGifv";
 import { isMidiAttachment, midiSendMimetype } from "$lib/utils/midi";
 import { createImageThumbnail } from "$lib/utils/imageThumbnail";
 import { buildGalleryContent, toGalleryItem } from "$lib/utils/gallery";
@@ -332,13 +332,11 @@ export async function prepareFileContent(
     signal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
     const p = await prepareMediaUpload(roomId, file, onProgress, signal);
-    return mediaEventContent(
-        p.msgtype,
-        p.name,
-        p.uploadResult,
-        p.info,
-        caption,
-    );
+    const info =
+        p.gifv && p.msgtype === "m.video"
+            ? { ...p.info, ...GIF_VIDEO_INFO_FLAGS }
+            : p.info;
+    return mediaEventContent(p.msgtype, p.name, p.uploadResult, info, caption);
 }
 
 /**
@@ -357,6 +355,13 @@ export async function prepareMediaUpload(
     forceFaststart = false,
 ): Promise<PreparedMedia> {
     const owner = captureClient();
+    // An animated GIF sent as a GIF video (setting) becomes a WebM first, so
+    // everything below treats it as the video it now is (msgtype m.video).
+    const original = file;
+    if (file.type === "image/gif" && settingsState.gifsAsGifv) {
+        file = await gifToGifv(file);
+    }
+    const gifv = file !== original;
     // Precheck the size against the server's advertised upload limit so an
     // over-limit file fails fast instead of a 413 mid-upload. This REJECTS
     // rather than resolving: resolving read to the composer as "sent" and made
@@ -410,9 +415,7 @@ export async function prepareMediaUpload(
             ? await faststartMp4(source)
             : file.type === "image/jpeg" && settingsState.progressiveJpegs
               ? await progressiveJpegForUpload(source)
-              : file.type === "image/gif" && settingsState.gifsAsWebp
-                ? await gifToAnimatedWebp(source)
-                : source;
+              : source;
     const toUpload = settingsState.randomizeFileNames
         ? withRandomFileName(processed)
         : processed;
@@ -533,6 +536,7 @@ export async function prepareMediaUpload(
         uploadResult,
         info,
         encrypted: "file" in uploadResult,
+        gifv,
     };
 }
 
@@ -580,7 +584,7 @@ export async function sendFile(
             !!playAsGif,
         ));
     const info =
-        playAsGif && media.msgtype === "m.video"
+        (playAsGif || media.gifv) && media.msgtype === "m.video"
             ? { ...media.info, ...GIF_VIDEO_INFO_FLAGS }
             : media.info;
     const content = mediaEventContent(
@@ -854,6 +858,8 @@ export interface PreparedMedia {
     uploadResult: UploadedAttachment;
     info: Record<string, unknown>;
     encrypted: boolean;
+    /** The file was an animated GIF sent as a GIF video (gifsAsGifv). */
+    gifv: boolean;
 }
 
 /** The settings that change what gets uploaded. A pre-upload made under other
@@ -863,7 +869,7 @@ function uploadSettingsKey(): string {
         settingsState.stripMetadata,
         settingsState.faststartVideos,
         settingsState.progressiveJpegs,
-        settingsState.gifsAsWebp,
+        settingsState.gifsAsGifv,
         settingsState.randomizeFileNames,
     ]
         .map((on) => (on ? "1" : "0"))

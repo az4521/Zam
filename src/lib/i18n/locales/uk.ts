@@ -1848,10 +1848,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.randomizeFileNames": "Випадкові імена файлів",
     "messagesMediaSettings.randomizeFileNamesDescription":
         "Вивантажувати файли під випадковою назвою з літер і цифр замість справжньої. Розширення файлу зберігається, зокрема такі, як .tar.gz.",
-    "messagesMediaSettings.sendGifsAsAnimatedWebp":
-        "Надсилати GIF як анімований WebP",
-    "messagesMediaSettings.reencodeGifsYouSend":
-        "Перекодовувати GIF, які ви надсилаєте, в анімований WebP без втрат, що зазвичай менший і може відтворюватися під час завантаження. Зображення не змінюється. GIF, який не зменшиться, надсилається як є.",
+    "messagesMediaSettings.sendGifsAsGifv": "Надсилати GIF як GIF-відео",
+    "messagesMediaSettings.sendGifsAsGifvDescription":
+        "Анімовані GIF перед надсиланням перетворюються на зациклене відео WebM без звуку. Значно менше, і прозорість зберігається. Інші застосунки можуть показувати його як звичайне відео.",
     "messagesMediaSettings.discordImportTitle": "Імпорт обраного з Discord",
     "messagesMediaSettings.discordImportDescription":
         "Копіює GIF, додані до обраного в настільному застосунку Discord на цьому комп'ютері. GIF, завантажені в Discord, копіюються лише тоді, коли нижче налаштовано службу оновлення.",
@@ -4683,7 +4682,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Надсилати фото, що з’являються швидше",
     "settingsSearch.removeLocationAndMetadata":
         "Вилучати місцезнаходження та інші метадані із вивантажень",
-    "settingsSearch.sendGifsAsAnimatedWebp": "Надсилати GIF як анімований WebP",
+    "settingsSearch.sendGifsAsGifv": "Надсилати GIF як GIF-відео",
     "settingsSearch.hideRecentEmoji":
         "Приховати розділ нещодавно використаних емодзі",
     "settingsSearch.recentEmojiCount": "Кількість нещодавніх емодзі",

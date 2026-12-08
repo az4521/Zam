@@ -522,11 +522,11 @@ export const settingsState = $state({
      *  the extension (including compound ones like .tar.gz), so the original
      *  file name is not revealed. Default OFF. Local-only. */
     randomizeFileNames: readBool("randomizeFileNames", false),
-    /** Device-global: before sending an animated GIF, re-encode it as an
-     *  animated WebP (lossless, see utils/gifToWebp) so it is smaller and
-     *  receivers can watch it as it downloads. Only used when the result is
+    /** Device-global: before sending an animated GIF, re-encode it as a
+     *  looping, silent WebM video (see utils/gifToGifv) that plays as a GIF.
+     *  Much smaller, and keeps transparency. Only used when the result is
      *  smaller. Default OFF, since the file type changes. Local-only. */
-    gifsAsWebp: readBool("gifsAsWebp", false),
+    gifsAsGifv: readBool("gifsAsGifv", false),
     /** Device-global: hide the "Recently Used" section and tab at the top of
      *  the emoji picker. Recording keeps going, so turning it back off shows an
      *  up-to-date list. Default OFF (section shown). Local-only. */
@@ -1628,9 +1628,9 @@ export function setRandomizeFileNames(value: boolean): void {
     writeBool("randomizeFileNames", value);
 }
 
-export function setGifsAsWebp(value: boolean): void {
-    settingsState.gifsAsWebp = value;
-    writeBool("gifsAsWebp", value);
+export function setGifsAsGifv(value: boolean): void {
+    settingsState.gifsAsGifv = value;
+    writeBool("gifsAsGifv", value);
 }
 
 export function setRecentEmojiCount(value: number): void {

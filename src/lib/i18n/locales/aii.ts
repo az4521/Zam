@@ -1248,10 +1248,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.randomizeFileNames": "Randomize file names",
     "messagesMediaSettings.randomizeFileNamesDescription":
         "Upload files under a random name made of letters and numbers instead of their real name. The file extension is kept, including ones like .tar.gz.",
-    "messagesMediaSettings.sendGifsAsAnimatedWebp":
-        "Send GIFs as animated WebP",
-    "messagesMediaSettings.reencodeGifsYouSend":
-        "Re-encode GIFs you send as lossless animated WebP, which is usually smaller and can play while it downloads. The picture is unchanged. A GIF that would not get smaller is sent as it is.",
     "messagesMediaSettings.defaultTab": "ܠܘܚܐ ܥܕܝܠܐ",
     "messagesMediaSettings.whichTabTheGifPickerOpens":
         "ܐܝܢܐ ܠܘܚܐ ܦܬܚ ܓܒܝܬܐ ܕ GIF.",
@@ -3568,7 +3564,6 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Send photos that appear sooner",
     "settingsSearch.removeLocationAndMetadata":
         "Remove location and other metadata from uploads",
-    "settingsSearch.sendGifsAsAnimatedWebp": "Send GIFs as animated WebP",
     "settingsSearch.midiSoundBank": "ܒܝܬ ܓܢܙܐ ܕܩ̈ܠܐ ܕ MIDI",
     "settingsSearch.holdToOpenMessageMenu": "ܐܚܘܕ ܩܐ ܦܬܚܐ ܪܫܝܡܬܐ ܕܐܓܪܬܐ",
     "settingsSearch.checkSpelling": "Check spelling",

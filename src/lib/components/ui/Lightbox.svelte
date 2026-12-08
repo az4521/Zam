@@ -107,6 +107,8 @@
     import { authedVideoSrc } from "$lib/actions/authedVideoSrc";
     import { mediaVolume } from "$lib/actions/rememberVolume";
     import { releaseDecoder } from "$lib/actions/releaseDecoder";
+    import { webmCanvasGif } from "$lib/actions/webmCanvasGif";
+    import { needsCanvasWebmPlayer } from "$lib/utils/webmPlayback";
     import {
         holdVideoDecoders,
         lightboxHoldsDecoders,
@@ -307,6 +309,58 @@
     // A stream that broke retries once as a full, verified download.
     let videoStreamBroke = $state(false);
 
+    // gif mode: `silent && loop` is how a GIF-like clip opens (MessageVideo).
+    // It is shown like the inline GIF, so it has no controls: a click or
+    // Enter/Space toggles it. A WebM one on a browser whose <video> cannot keep
+    // its alpha is drawn by the canvas player instead (webmPlayback.ts).
+    const gifMode = $derived(isVideo && silent && loop);
+    let gifUserPaused = $state(false);
+    let webmCanvasFailed = $state(false);
+    let webmCanvasReady = $state(false);
+    const webmCanvas = $derived(
+        gifMode && !webmCanvasFailed && needsCanvasWebmPlayer(mimetype),
+    );
+
+    /** The whole file's bytes for the canvas player (decrypted when encrypted). */
+    async function loadWebmBytes(): Promise<Uint8Array> {
+        if (encryptedFile) {
+            const { blob } = await fetchRawDecryptedAttachment(
+                encryptedFile,
+                mimetype ?? undefined,
+            );
+            return new Uint8Array(await blob.arrayBuffer());
+        }
+        if (src.startsWith("blob:") || isDirectVideo(src)) {
+            const res = await fetch(src);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return new Uint8Array(await res.arrayBuffer());
+        }
+        const { blob } = await fetchRawAttachment(src);
+        return new Uint8Array(await blob.arrayBuffer());
+    }
+    function onWebmReady() {
+        webmCanvasReady = true;
+    }
+    function onWebmFail(err: unknown) {
+        console.error("WebM GIF canvas failed, using the video element", err);
+        webmCanvasReady = false;
+        webmCanvasFailed = true;
+    }
+    function toggleGifPlayback() {
+        if (webmCanvas) {
+            gifUserPaused = !gifUserPaused;
+            return;
+        }
+        if (!videoEl) return;
+        if (videoEl.paused) void videoEl.play()?.catch(() => {});
+        else videoEl.pause();
+    }
+    function onGifKey(e: KeyboardEvent) {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        toggleGifPlayback();
+    }
+
     // Third-party video (e.g. a tweet's GIF mp4 on video.twimg.com) needs no
     // token, and the authed streamer refuses to fetch it (and CORS would block
     // it anyway), so the element loads it directly, like the inline player.
@@ -372,6 +426,9 @@
             videoReady = false;
             videoProgress = null;
             videoStreamBroke = false;
+            gifUserPaused = false;
+            webmCanvasFailed = false;
+            webmCanvasReady = false;
         });
         // A `blob:` src is already local bytes. The caller owns it, so play it
         // as is and never revoke it here. A third-party URL is played as is too.
@@ -1396,7 +1453,48 @@
                     ? 'none'
                     : 'transform 0.2s ease'};"
             >
-                {#if (videoBlobUrl || videoStreamUrl) && !videoFailed}
+                {#if webmCanvas}
+                    <!-- A WebM GIF drawn by the canvas player. The poster holds
+                         the box, and a progress bar shows until the first frame. -->
+                    <div class="relative">
+                        {#if poster && !webmCanvasReady}
+                            <img
+                                src={poster}
+                                alt=""
+                                class="max-w-full max-h-[70dvh] rounded-lg opacity-60"
+                            />
+                        {/if}
+                        <canvas
+                            use:webmCanvasGif={{
+                                fetchBytes: loadWebmBytes,
+                                paused: gifUserPaused,
+                                onReady: onWebmReady,
+                                onFail: onWebmFail,
+                            }}
+                            role="button"
+                            tabindex="0"
+                            aria-label={alt}
+                            onclick={toggleGifPlayback}
+                            onkeydown={onGifKey}
+                            class="max-w-full max-h-full rounded-lg {webmCanvasReady
+                                ? ''
+                                : 'hidden'}"
+                            style="max-height: calc(100{vu}vh - {interfaceState.isMobile
+                                ? '6em'
+                                : '2em'});"
+                        ></canvas>
+                        {#if !webmCanvasReady}
+                            <div
+                                class="absolute inset-x-0 bottom-3 flex justify-center px-4 pointer-events-none"
+                            >
+                                <MediaProgress
+                                    label={t("common.loading")}
+                                    progress={null}
+                                />
+                            </div>
+                        {/if}
+                    </div>
+                {:else if (videoBlobUrl || videoStreamUrl) && !videoFailed}
                     <div class="relative">
                         {#key `${src}|${videoForceBlob}`}
                             <!-- svelte-ignore a11y_media_has_caption -->
@@ -1415,15 +1513,24 @@
                                 poster={poster ?? undefined}
                                 use:mediaVolume={silent}
                                 use:releaseDecoder
-                                controls
+                                controls={!gifMode}
                                 {loop}
+                                tabindex={gifMode ? 0 : undefined}
+                                role={gifMode ? "button" : undefined}
+                                aria-label={gifMode ? alt : undefined}
+                                onclick={gifMode
+                                    ? toggleGifPlayback
+                                    : undefined}
+                                onkeydown={gifMode ? onGifKey : undefined}
                                 muted={silent}
                                 autoplay
                                 preload="metadata"
                                 playsinline
                                 oncanplay={() => (videoReady = true)}
                                 onerror={onVideoBroke}
-                                class="max-w-full max-h-full rounded-lg bg-black"
+                                class="max-w-full max-h-full rounded-lg {gifMode
+                                    ? ''
+                                    : 'bg-black'}"
                                 style="max-height: calc(100{vu}vh - {interfaceState.isMobile
                                     ? '6em'
                                     : '2em'});"

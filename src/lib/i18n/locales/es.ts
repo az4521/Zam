@@ -1702,10 +1702,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.randomizeFileNames": "Nombres de archivo aleatorios",
     "messagesMediaSettings.randomizeFileNamesDescription":
         "Sube los archivos con un nombre aleatorio de letras y números en lugar de su nombre real. Se mantiene la extensión, incluidas algunas como .tar.gz.",
-    "messagesMediaSettings.sendGifsAsAnimatedWebp":
-        "Enviar GIF como WebP animado",
-    "messagesMediaSettings.reencodeGifsYouSend":
-        "Recodifica los GIF que envías como WebP animado sin pérdida, que suele ser más pequeño y puede reproducirse mientras se descarga. La imagen no cambia. Un GIF que no se reduciría se envía tal cual.",
+    "messagesMediaSettings.sendGifsAsGifv": "Enviar GIF como vídeos GIF",
+    "messagesMediaSettings.sendGifsAsGifvDescription":
+        "Los GIF animados se convierten en un vídeo WebM en bucle y sin sonido antes de enviarse. Mucho más pequeño y mantiene la transparencia. Otras apps pueden mostrarlo como un vídeo normal.",
     "messagesMediaSettings.discordImportTitle": "Importar favoritos de Discord",
     "messagesMediaSettings.discordImportDescription":
         "Copia los GIF marcados como favoritos en la aplicación de escritorio de Discord de este equipo. Los GIF subidos a Discord solo se copian si hay un servicio de actualización configurado abajo.",
@@ -4739,7 +4738,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Enviar fotos que aparecen antes",
     "settingsSearch.removeLocationAndMetadata":
         "Quitar la ubicación y otros metadatos de los archivos subidos",
-    "settingsSearch.sendGifsAsAnimatedWebp": "Enviar GIF como WebP animado",
+    "settingsSearch.sendGifsAsGifv": "Enviar GIF como vídeos GIF",
     "settingsSearch.hideRecentEmoji":
         "Ocultar la sección de emojis usados recientemente",
     "settingsSearch.recentEmojiCount": "Cantidad de emojis recientes",

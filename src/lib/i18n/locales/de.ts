@@ -1690,10 +1690,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.randomizeFileNames": "Zufällige Dateinamen",
     "messagesMediaSettings.randomizeFileNamesDescription":
         "Lädt Dateien unter einem zufälligen Namen aus Buchstaben und Ziffern statt ihres echten Namens hoch. Die Dateiendung bleibt erhalten, auch Endungen wie .tar.gz.",
-    "messagesMediaSettings.sendGifsAsAnimatedWebp":
-        "GIFs als animiertes WebP senden",
-    "messagesMediaSettings.reencodeGifsYouSend":
-        "Kodiert GIFs, die Sie senden, verlustfrei als animiertes WebP um. Das ist meist kleiner und kann schon beim Herunterladen abgespielt werden. Das Bild bleibt unverändert. Ein GIF, das dadurch nicht kleiner würde, wird unverändert gesendet.",
+    "messagesMediaSettings.sendGifsAsGifv": "GIFs als GIF-Videos senden",
+    "messagesMediaSettings.sendGifsAsGifvDescription":
+        "Animierte GIFs werden vor dem Senden in ein sich wiederholendes, stummes WebM-Video umgewandelt. Deutlich kleiner, und die Transparenz bleibt erhalten. Andere Apps zeigen es womöglich als normales Video an.",
     "messagesMediaSettings.discordImportTitle":
         "Favoriten aus Discord importieren",
     "messagesMediaSettings.discordImportDescription":
@@ -4719,7 +4718,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Fotos senden, die schneller erscheinen",
     "settingsSearch.removeLocationAndMetadata":
         "Standort und andere Metadaten aus Uploads entfernen",
-    "settingsSearch.sendGifsAsAnimatedWebp": "GIFs als animiertes WebP senden",
+    "settingsSearch.sendGifsAsGifv": "GIFs als GIF-Videos senden",
     "settingsSearch.hideRecentEmoji": "Zuletzt verwendete Emoji ausblenden",
     "settingsSearch.recentEmojiCount": "Anzahl zuletzt verwendeter Emoji",
     "settingsSearch.quickReactions": "Schnellreaktionen",

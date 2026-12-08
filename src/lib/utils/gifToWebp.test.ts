@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { gifToAnimatedWebp, shrinkAnimatedImage } from "./gifToWebp";
+import { shrinkAnimatedImage } from "./gifToWebp";
 
 // No ImageDecoder here: both must hand the original back rather than throw.
 describe("without WebCodecs", () => {
-    it("keeps the GIF when sending", async () => {
-        const gif = new File(["GIF89a"], "a.gif", { type: "image/gif" });
-        expect(await gifToAnimatedWebp(gif)).toBe(gif);
-    });
     it("leaves a received animation alone", async () => {
         const blob = new Blob(["GIF89a"], { type: "image/gif" });
         expect(

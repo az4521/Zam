@@ -228,8 +228,17 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "messages-media",
-        label: t("settingsSearch.sendGifsAsAnimatedWebp"),
-        keywords: ["gif", "webp", "animated", "convert", "upload", "optimize"],
+        label: t("settingsSearch.sendGifsAsGifv"),
+        keywords: [
+            "gif",
+            "gifv",
+            "webm",
+            "video",
+            "animated",
+            "convert",
+            "upload",
+            "optimize",
+        ],
         anchor: "cust-messages",
     },
     {

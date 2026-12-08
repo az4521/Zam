@@ -25,7 +25,7 @@
         setProgressiveJpegs,
         setStripMetadata,
         setRandomizeFileNames,
-        setGifsAsWebp,
+        setGifsAsGifv,
         setHideRecentEmoji,
         setRecentEmojiCount,
         setQuickReactionCount,
@@ -756,16 +756,16 @@
         <div class="flex items-center gap-3 py-2">
             <div class="flex-1 min-w-0">
                 <p class="text-sm text-zam-textPrimary">
-                    {t("messagesMediaSettings.sendGifsAsAnimatedWebp")}
+                    {t("messagesMediaSettings.sendGifsAsGifv")}
                 </p>
                 <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.reencodeGifsYouSend")}
+                    {t("messagesMediaSettings.sendGifsAsGifvDescription")}
                 </p>
             </div>
             <ToggleSwitch
-                checked={settingsState.gifsAsWebp}
-                onChange={setGifsAsWebp}
-                label={t("messagesMediaSettings.sendGifsAsAnimatedWebp")}
+                checked={settingsState.gifsAsGifv}
+                onChange={setGifsAsGifv}
+                label={t("messagesMediaSettings.sendGifsAsGifv")}
             />
         </div>
         <div class="flex items-center gap-3 py-2">

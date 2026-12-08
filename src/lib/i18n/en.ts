@@ -1788,10 +1788,9 @@ export const en = {
     "messagesMediaSettings.randomizeFileNames": "Randomize file names",
     "messagesMediaSettings.randomizeFileNamesDescription":
         "Upload files under a random name made of letters and numbers instead of their real name. The file extension is kept, including ones like .tar.gz.",
-    "messagesMediaSettings.sendGifsAsAnimatedWebp":
-        "Send GIFs as animated WebP",
-    "messagesMediaSettings.reencodeGifsYouSend":
-        "Re-encode GIFs you send as lossless animated WebP, which is usually smaller and can play while it downloads. The picture is unchanged. A GIF that would not get smaller is sent as it is.",
+    "messagesMediaSettings.sendGifsAsGifv": "Send GIFs as GIF videos",
+    "messagesMediaSettings.sendGifsAsGifvDescription":
+        "Animated GIFs are converted to a looping, silent WebM video before sending. Much smaller, and keeps transparency. Other apps may show it as a normal video.",
     "messagesMediaSettings.discordImportTitle":
         "Import favourites from Discord",
     "messagesMediaSettings.discordImportDescription":
@@ -4615,7 +4614,7 @@ export const en = {
         "Send photos that appear sooner",
     "settingsSearch.removeLocationAndMetadata":
         "Remove location and other metadata from uploads",
-    "settingsSearch.sendGifsAsAnimatedWebp": "Send GIFs as animated WebP",
+    "settingsSearch.sendGifsAsGifv": "Send GIFs as GIF videos",
     "settingsSearch.hideRecentEmoji": "Hide recently used emoji section",
     "settingsSearch.recentEmojiCount": "Recently used emoji count",
     "settingsSearch.quickReactions": "Quick reactions",

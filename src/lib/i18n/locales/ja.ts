@@ -1567,10 +1567,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.randomizeFileNames": "ファイル名をランダム化",
     "messagesMediaSettings.randomizeFileNamesDescription":
         "実際の名前ではなく、英数字のランダムな名前でアップロードします。拡張子は .tar.gz のようなものも含めて保持されます。",
-    "messagesMediaSettings.sendGifsAsAnimatedWebp":
-        "GIFをアニメーションWebPで送信",
-    "messagesMediaSettings.reencodeGifsYouSend":
-        "送信するGIFを可逆圧縮のアニメーションWebPに再エンコードします。通常はより小さく、ダウンロード中に再生できます。画質は変わりません。小さくならないGIFはそのまま送信されます。",
+    "messagesMediaSettings.sendGifsAsGifv": "GIFをGIF動画として送信",
+    "messagesMediaSettings.sendGifsAsGifvDescription":
+        "アニメーションGIFは、送信前にループ再生される無音のWebM動画に変換されます。サイズがはるかに小さく、透明度も保たれます。他のアプリでは通常の動画として表示される場合があります。",
     "messagesMediaSettings.discordImportTitle":
         "Discordからお気に入りをインポート",
     "messagesMediaSettings.discordImportDescription":
@@ -4113,7 +4112,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.sendPhotosThatAppearSooner": "表示が速い形式で写真を送信",
     "settingsSearch.removeLocationAndMetadata":
         "アップロードから位置情報などのメタデータを削除",
-    "settingsSearch.sendGifsAsAnimatedWebp": "GIFをアニメーションWebPで送信",
+    "settingsSearch.sendGifsAsGifv": "GIFをGIF動画として送信",
     "settingsSearch.hideRecentEmoji": "最近使った絵文字のセクションを非表示",
     "settingsSearch.recentEmojiCount": "最近使った絵文字の数",
     "settingsSearch.quickReactions": "クイックリアクション",

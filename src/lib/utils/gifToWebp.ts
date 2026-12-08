@@ -1,6 +1,6 @@
 /**
- * Re-encode an animated GIF as an animated WebP before sending, and shrink
- * received animations to the size they are drawn at.
+ * Shrink received animations to the size they are drawn at, as an animated
+ * WebP. (Sent GIFs are re-encoded as WebM videos instead, see gifToGifv.)
  *
  * Browsers have no animated-WebP encoder, so this does it in two steps: the
  * WebCodecs `ImageDecoder` yields each GIF frame already composited onto the
@@ -174,26 +174,6 @@ async function transcodeAnimated(
         return buildAnimatedWebp(w, h, frames);
     } finally {
         decoder.close();
-    }
-}
-
-/**
- * An animated WebP copy of `file` if it is an animated GIF and the copy is
- * smaller; otherwise `file` itself. Never throws.
- */
-export async function gifToAnimatedWebp(file: File): Promise<File> {
-    try {
-        if (file.type !== "image/gif") return file;
-        const out = await transcodeAnimated(file, "image/gif", () => null, 1);
-        if (!out || out === STILL || out.length >= file.size) return file;
-        return new File(
-            [out as BlobPart],
-            file.name.replace(/\.gif$/i, "") + ".webp",
-            { type: "image/webp", lastModified: file.lastModified },
-        );
-    } catch (err) {
-        console.warn("GIF to WebP conversion failed", err);
-        return file;
     }
 }
 
