@@ -34,6 +34,14 @@
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import LazyLightbox from "$lib/components/ui/LazyLightbox.svelte";
     import { fullImage, type FullImageSource } from "$lib/actions/fullImage";
+    import {
+        imageMimeHint,
+        shouldSkipServerThumbnail,
+    } from "$lib/utils/attachmentMime";
+    import {
+        authedMediaBlobUrl,
+        fallbackDecodedUrl,
+    } from "$lib/stores/mediaAuth.svelte";
 
     interface Props {
         /** The gallery's valid items, from galleryItems(content). */
@@ -123,7 +131,9 @@
 
     // Decrypted encrypted thumbnails, keyed by entry key.
     let decryptedThumbs = $state<Record<string, string>>({});
+    let healedThumbs = $state<Record<string, string>>({});
     let thumbFailed = $state<Record<string, boolean>>({});
+    let thumbUseFull = $state<Record<string, boolean>>({});
     // Decrypted full media for the lightbox, keyed by entry key.
     let decryptedFull = $state<Record<string, string>>({});
     // Encrypted images either side of the viewed one, decrypted ahead so a
@@ -137,17 +147,21 @@
     // flight revokes its own URL instead of writing into dead state.
     let blobGen = 0;
     const thumbPending = new Set<string>();
+    const healTried = new Set<string>();
     function releaseDecryptedBlobs(): void {
         blobGen++;
         thumbPending.clear();
         prefetchPending.clear();
+        healTried.clear();
         for (const url of Object.values(decryptedThumbs))
             URL.revokeObjectURL(url);
+        for (const url of Object.values(healedThumbs)) URL.revokeObjectURL(url);
         for (const url of Object.values(decryptedFull))
             URL.revokeObjectURL(url);
         for (const url of Object.values(prefetchedFull))
             URL.revokeObjectURL(url);
         decryptedThumbs = {};
+        healedThumbs = {};
         decryptedFull = {};
         prefetchedFull = {};
     }
@@ -325,10 +339,18 @@
      *  encrypted one). Null until it is ready or if it failed. */
     function thumbSrc(entry: Entry, box: number): string | null {
         if (thumbFailed[entry.key]) return null;
+        if (healedThumbs[entry.key]) return healedThumbs[entry.key];
         const media = entry.media;
-        return media.encrypted
-            ? (decryptedThumbs[entry.key] ?? null)
-            : mxcToHttp(mediaThumbnailMxc(media), box, box, "scale");
+        if (media.encrypted) return decryptedThumbs[entry.key] ?? null;
+        const mxc = mediaThumbnailMxc(media);
+        if (
+            media.kind === "image" &&
+            (thumbUseFull[entry.key] ||
+                shouldSkipServerThumbnail(media.mimetype, media.name))
+        ) {
+            return mxcToHttp(mxc);
+        }
+        return mxcToHttp(mxc, box, box, "scale");
     }
 
     /** Stand-ins and size for the lightbox, sized for the viewer rather than a tile. */
@@ -456,6 +478,7 @@
                                     src={thumb}
                                     alt=""
                                     loading="lazy"
+                                    data-own-retry
                                     use:fullImage={() => tileOriginal(entry)}
                                     class="w-full h-full object-contain bg-zam-backgroundTertiary"
                                     onload={(e) =>
@@ -463,8 +486,54 @@
                                             entry.key,
                                             e.currentTarget as HTMLImageElement,
                                         )}
-                                    onerror={() =>
-                                        (thumbFailed[entry.key] = true)}
+                                    onerror={() => {
+                                        if (
+                                            !media.encrypted &&
+                                            media.kind === "image" &&
+                                            !thumbUseFull[entry.key] &&
+                                            !shouldSkipServerThumbnail(
+                                                media.mimetype,
+                                                media.name,
+                                            )
+                                        ) {
+                                            thumbUseFull[entry.key] = true;
+                                            return;
+                                        }
+                                        if (
+                                            !healTried.has(entry.key) &&
+                                            thumb
+                                        ) {
+                                            healTried.add(entry.key);
+                                            const gen = blobGen;
+                                            const local =
+                                                thumb.startsWith("blob:") ||
+                                                thumb.startsWith("data:");
+                                            const heal = local
+                                                ? fallbackDecodedUrl(thumb)
+                                                : authedMediaBlobUrl(
+                                                      thumb,
+                                                      imageMimeHint(
+                                                          media.mimetype,
+                                                          media.name,
+                                                      ),
+                                                  );
+                                            void heal.then((url) => {
+                                                if (!url) {
+                                                    if (gen === blobGen)
+                                                        thumbFailed[entry.key] =
+                                                            true;
+                                                    return;
+                                                }
+                                                if (gen !== blobGen) {
+                                                    URL.revokeObjectURL(url);
+                                                    return;
+                                                }
+                                                healedThumbs[entry.key] = url;
+                                            });
+                                            return;
+                                        }
+                                        thumbFailed[entry.key] = true;
+                                    }}
                                 />
                             {:else}
                                 <span

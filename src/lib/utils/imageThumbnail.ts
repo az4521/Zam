@@ -19,6 +19,7 @@
  * only to being smaller than the original; a still is the fallback.
  */
 import { shrinkAnimatedImage } from "./gifToWebp";
+import { maybeDecodeHeif } from "./heif";
 import { animatedMime, fitSize, isAnimatedImage } from "./tileImage";
 
 /** Size budget for a thumbnail. */
@@ -148,7 +149,15 @@ export async function createImageThumbnail(
             imageOrientation: "from-image",
         });
     } catch {
-        return null;
+        const decoded = await maybeDecodeHeif(file, { skipNativeCheck: true });
+        if (!decoded) return null;
+        try {
+            bitmap = await createImageBitmap(decoded, {
+                imageOrientation: "from-image",
+            });
+        } catch {
+            return null;
+        }
     }
     try {
         const w = bitmap.width;

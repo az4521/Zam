@@ -38,7 +38,7 @@ import {
     thumbnailFields,
     type UploadedAttachment,
 } from "$lib/utils/encryptAttachment";
-import { safeMediaBlob } from "$lib/utils/attachmentMime";
+import { imageMimeHint, safeMediaBlob } from "$lib/utils/attachmentMime";
 import { exceedsUploadLimit, FileTooLargeError } from "$lib/utils/uploadLimits";
 import { parseMxc, isSameOrigin } from "$lib/utils/mxcUri";
 import { markPickerThumb, swControlsPage } from "$lib/utils/pickerThumbCache";
@@ -369,7 +369,9 @@ export async function prepareMediaUpload(
             maxUploadSize as number,
         );
     }
-    const isImage = file.type.startsWith("image/");
+    const inferredImageMime = imageMimeHint(file.type, file.name);
+    const isImage =
+        file.type.startsWith("image/") || inferredImageMime !== undefined;
     const isVideo = file.type.startsWith("video/");
     // A .mid the browser typed as nothing (or octet-stream) still goes as audio.
     const isAudio =
@@ -410,16 +412,24 @@ export async function prepareMediaUpload(
     const toUpload = settingsState.randomizeFileNames
         ? withRandomFileName(processed)
         : processed;
+    const uploadType =
+        toUpload.type && toUpload.type !== "application/octet-stream"
+            ? toUpload.type
+            : inferredImageMime;
     // Upload the main file, encrypting it if the room is encrypted.
     const uploadResult = await uploadAttachment(owner, roomId, toUpload, {
         name: toUpload.name,
+        type: uploadType,
         msgtype,
         onProgress,
         signal,
     });
 
     const info: Record<string, unknown> = {
-        mimetype: midiSendMimetype(toUpload.type || file.type, file.name),
+        mimetype: midiSendMimetype(
+            uploadType || toUpload.type || file.type,
+            file.name,
+        ),
         size: toUpload.size,
     };
     if (imageThumb) {

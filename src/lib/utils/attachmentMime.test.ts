@@ -2,11 +2,16 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
 import DOMPurify from "dompurify";
 import {
+    imageMimeHint,
+    isAvif,
+    isHeif,
+    isJxl,
     isSvg,
     isSvgMimeType,
     safeAttachmentMimeType,
     safeMediaBlob,
     sanitizedSvgBlob,
+    shouldSkipServerThumbnail,
 } from "./attachmentMime";
 
 const FALLBACK = "application/octet-stream";
@@ -339,5 +344,75 @@ describe("sanitizedSvgBlob fallbacks", () => {
 
     it("returns null when the HTML fallback finds no <svg>", () => {
         expect(sanitizedSvgBlob(enc("Tom & Jerry &nbsp; notes"))).toBeNull();
+    });
+});
+
+describe("isAvif / isJxl / shouldSkipServerThumbnail / imageMimeHint", () => {
+    it("recognises AVIF by mimetype (case-insensitive, with parameters) or .avif filename", () => {
+        expect(isAvif("image/avif")).toBe(true);
+        expect(isAvif("Image/AVIF; codecs=av01")).toBe(true);
+        expect(isAvif(undefined, "photo.avif")).toBe(true);
+        expect(isAvif("application/octet-stream", " PHOTO.AVIF ")).toBe(true);
+        expect(isAvif(undefined, "avif.png")).toBe(false);
+        expect(isAvif("image/png", "photo.avif.png")).toBe(false);
+        expect(isAvif("image/png", "photo.png")).toBe(false);
+    });
+
+    it("recognises JPEG XL by mimetype (case-insensitive, with parameters) or .jxl filename", () => {
+        expect(isJxl("image/jxl")).toBe(true);
+        expect(isJxl("Image/JXL; charset=utf-8")).toBe(true);
+        expect(isJxl(undefined, "photo.jxl")).toBe(true);
+        expect(isJxl("application/octet-stream", " art.JXL ")).toBe(true);
+        expect(isJxl(undefined, "jxl.png")).toBe(false);
+        expect(isJxl("image/webp", "photo.jxl.webp")).toBe(false);
+    });
+
+    it("skips server thumbnails for AVIF, JXL, and SVG only", () => {
+        expect(shouldSkipServerThumbnail("image/avif", null)).toBe(true);
+        expect(shouldSkipServerThumbnail(undefined, "pic.avif")).toBe(true);
+        expect(shouldSkipServerThumbnail("image/jxl", null)).toBe(true);
+        expect(shouldSkipServerThumbnail(undefined, "pic.jxl")).toBe(true);
+        expect(shouldSkipServerThumbnail("image/heic", null)).toBe(true);
+        expect(shouldSkipServerThumbnail(undefined, "pic.heic")).toBe(true);
+        expect(shouldSkipServerThumbnail("image/heif", null)).toBe(true);
+        expect(shouldSkipServerThumbnail(undefined, "pic.heif")).toBe(true);
+        expect(shouldSkipServerThumbnail("image/svg+xml", null)).toBe(true);
+        expect(shouldSkipServerThumbnail(undefined, "logo.svgz")).toBe(true);
+        expect(shouldSkipServerThumbnail("image/png", "photo.png")).toBe(false);
+        expect(shouldSkipServerThumbnail("image/webp", "photo.webp")).toBe(
+            false,
+        );
+    });
+
+    it("recognises HEIF/HEIC by mimetype or .heic/.heif/.hif filename", () => {
+        expect(isHeif("image/heic")).toBe(true);
+        expect(isHeif("Image/HEIF; charset=utf-8")).toBe(true);
+        expect(isHeif("image/heic-sequence")).toBe(true);
+        expect(isHeif("image/heif-sequence")).toBe(true);
+        expect(isHeif(undefined, "photo.heic")).toBe(true);
+        expect(isHeif(undefined, "photo.HEIF")).toBe(true);
+        expect(isHeif("application/octet-stream", " shot.hif ")).toBe(true);
+        expect(isHeif(undefined, "heic.png")).toBe(false);
+        expect(isHeif("image/png", "photo.heic.png")).toBe(false);
+    });
+
+    it("computes imageMimeHint with SVG precedence and extension fallbacks", () => {
+        expect(imageMimeHint("image/png", "logo.svg")).toBe("image/svg+xml");
+        expect(imageMimeHint("  Image/PNG  ", "pic.png")).toBe("Image/PNG");
+        expect(imageMimeHint("image/avif", "pic")).toBe("image/avif");
+        expect(imageMimeHint(undefined, "pic.avif")).toBe("image/avif");
+        expect(imageMimeHint("application/octet-stream", "pic.AVIF")).toBe(
+            "image/avif",
+        );
+        expect(imageMimeHint("", "pic.jxl")).toBe("image/jxl");
+        expect(imageMimeHint("", "pic.heic")).toBe("image/heic");
+        expect(imageMimeHint("", "pic.heif")).toBe("image/heif");
+        expect(imageMimeHint("application/octet-stream", "pic.hif")).toBe(
+            "image/heif",
+        );
+        expect(
+            imageMimeHint("application/octet-stream", "doc.pdf"),
+        ).toBeUndefined();
+        expect(imageMimeHint(undefined, "avif.png")).toBeUndefined();
     });
 });

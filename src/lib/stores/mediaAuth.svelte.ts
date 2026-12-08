@@ -1,6 +1,7 @@
 import { untrack } from "svelte";
 import { getActiveAccount } from "$lib/stores/accounts.svelte";
 import { jxlFallbackUrl, maybeDecodeJxl } from "$lib/utils/jxl";
+import { heifFallbackUrl, maybeDecodeHeif } from "$lib/utils/heif";
 import { logSync } from "$lib/matrix/syncLog";
 import { safeMediaBlob } from "$lib/utils/attachmentMime";
 import { downscaleImage } from "$lib/utils/tileImage";
@@ -130,6 +131,19 @@ export function isAuthedMediaUrl(src: string): boolean {
 }
 
 const DOWNLOAD_PATH = "/_matrix/client/v1/media/download/";
+const THUMBNAIL_PATH = "/_matrix/client/v1/media/thumbnail/";
+
+/**
+ * The original download URL for an authenticated media thumbnail URL, or null
+ * when `src` is not a thumbnail URL.
+ */
+export function downloadUrlForThumbnail(src: string): string | null {
+    const at = src.indexOf(THUMBNAIL_PATH);
+    if (at < 0) return null;
+    const id = src.slice(at + THUMBNAIL_PATH.length).split(/[?#]/)[0];
+    if (!id) return null;
+    return `${src.slice(0, at)}${DOWNLOAD_PATH}${id}`;
+}
 
 /**
  * The server-thumbnail form of an authed media download URL, asking for an
@@ -163,10 +177,83 @@ export function isTransientMediaStatus(status: number): boolean {
 export type MediaBlobResult =
     { url: string } | { url: null; transient: boolean };
 
+type FetchedMediaBlob =
+    { ok: true; raw: Blob } | { ok: false; transient: boolean };
+
+async function fetchAuthedOrDownloadFallback(
+    src: string,
+    token: string,
+): Promise<FetchedMediaBlob> {
+    const headers = { Authorization: `Bearer ${token}` };
+    let res: Response;
+    let raw: Blob | null;
+    try {
+        ({ res, raw } = await fetchLaneBlob(src, headers));
+    } catch {
+        // Offline, or the connection dropped while the body was arriving.
+        return { ok: false, transient: true };
+    }
+    if (res.ok && raw) return { ok: true, raw };
+    if (
+        res.status !== 401 &&
+        res.status !== 403 &&
+        res.status !== 408 &&
+        res.status !== 429
+    ) {
+        const fallback = downloadUrlForThumbnail(src);
+        if (fallback) {
+            let second: { res: Response; raw: Blob | null };
+            try {
+                second = await fetchLaneBlob(fallback, headers);
+            } catch {
+                return { ok: false, transient: true };
+            }
+            if (second.res.ok && second.raw) {
+                const ct = (
+                    second.raw.type ||
+                    second.res.headers?.get?.("content-type") ||
+                    ""
+                )
+                    .split(";")[0]
+                    .trim()
+                    .toLowerCase();
+                if (ct.startsWith("video/") || ct.startsWith("audio/")) {
+                    return { ok: false, transient: false };
+                }
+                return { ok: true, raw: second.raw };
+            }
+            return {
+                ok: false,
+                transient: isTransientMediaStatus(second.res.status),
+            };
+        }
+    }
+    return { ok: false, transient: isTransientMediaStatus(res.status) };
+}
+
+async function maybeDecodeFallbackImage(blob: Blob): Promise<Blob> {
+    return (
+        (await maybeDecodeJxl(blob)) ?? (await maybeDecodeHeif(blob)) ?? blob
+    );
+}
+
+/**
+ * Re-fetch a local or plain image URL that `<img>` failed to decode and
+ * transcode it if it is JXL or HEIF/HEIC. The caller owns the returned URL.
+ */
+export async function fallbackDecodedUrl(
+    src: string,
+    init?: RequestInit,
+): Promise<string | null> {
+    return (
+        (await jxlFallbackUrl(src, init)) ?? (await heifFallbackUrl(src, init))
+    );
+}
+
 /**
  * Fetch authed media with the token → object URL, or why it isn't available.
- * JXL bytes are transcoded to PNG where the engine can't decode them, since
- * that is also why such an `<img>` errors in the first place.
+ * JXL and HEIF/HEIC bytes are transcoded where the engine can't decode them,
+ * since that is also why such an `<img>` errors in the first place.
  */
 export async function authedMediaBlobResult(
     src: string,
@@ -174,19 +261,9 @@ export async function authedMediaBlobResult(
 ): Promise<MediaBlobResult> {
     const c = mediaCreds();
     if (!c || !isAuthedMediaUrl(src)) return { url: null, transient: false };
-    let res: Response;
-    let raw: Blob | null;
-    try {
-        ({ res, raw } = await fetchLaneBlob(src, {
-            Authorization: `Bearer ${c.token}`,
-        }));
-    } catch {
-        // Offline, or the connection dropped while the body was arriving.
-        return { url: null, transient: true };
-    }
-    if (!res.ok || !raw) {
-        return { url: null, transient: isTransientMediaStatus(res.status) };
-    }
+    const fetched = await fetchAuthedOrDownloadFallback(src, c.token);
+    if (!fetched.ok) return { url: null, transient: fetched.transient };
+    const { raw } = fetched;
     try {
         // Retyped like any attachment: these URLs sit in an <img>, where
         // "Open image in new tab" would run an unsanitized SVG in our origin.
@@ -198,7 +275,7 @@ export async function authedMediaBlobResult(
             untyped && mimeHint ? mimeHint : raw.type,
         );
         return {
-            url: URL.createObjectURL((await maybeDecodeJxl(blob)) ?? blob),
+            url: URL.createObjectURL(await maybeDecodeFallbackImage(blob)),
         };
     } catch {
         return { url: null, transient: false };
@@ -232,12 +309,13 @@ export async function accountMediaBlobUrl(
             !url.pathname.includes("/_matrix/client/v1/media/")
         )
             return null;
-        const { res, raw } = await fetchLaneBlob(src, {
-            Authorization: `Bearer ${account.accessToken}`,
-        });
-        if (!res.ok || !raw) return null;
-        const blob = await safeMediaBlob(raw);
-        return URL.createObjectURL((await maybeDecodeJxl(blob)) ?? blob);
+        const fetched = await fetchAuthedOrDownloadFallback(
+            src,
+            account.accessToken,
+        );
+        if (!fetched.ok) return null;
+        const blob = await safeMediaBlob(fetched.raw);
+        return URL.createObjectURL(await maybeDecodeFallbackImage(blob));
     } catch {
         return null;
     }
@@ -699,7 +777,7 @@ export function createMediaRetry(
             }
             const g = gen;
             pending = true;
-            const url = await jxlFallbackUrl(s);
+            const url = await fallbackDecodedUrl(s);
             if (g !== gen) {
                 if (url) URL.revokeObjectURL(url);
                 return;
@@ -758,7 +836,7 @@ function healedBlobUrl(src: string): Promise<string | null> {
     return healCache
         .get(src, async () => {
             const url = await (isLocalUrl(src)
-                ? jxlFallbackUrl(src)
+                ? fallbackDecodedUrl(src)
                 : authedMediaBlobUrl(src));
             // Not remembered, so a later error can try again.
             if (!url) throw new Error("not healable");

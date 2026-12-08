@@ -51,6 +51,8 @@
     } from "$lib/stores/favourites.svelte";
     import { settingsState } from "$lib/stores/settings.svelte";
     import {
+        authedMediaBlobUrl,
+        fallbackDecodedUrl,
         isAuthedMediaUrl,
         thumbnailUrl,
         videoFrameUrl,
@@ -312,6 +314,8 @@
         pending = true;
         gifHostHeld = false;
         imageError = false;
+        healedImage = null;
+        healTriedSrc = "";
         directEmbed = null;
         tweetEmbed = null;
         videoPlaying = false;
@@ -582,9 +586,43 @@
     const displayedImageSrc = $derived.by(() => {
         if (!previewImageSrc) return null;
         if (!imageFetched || imageBlobFailedSrc === previewImageSrc)
-            return previewImageSrc;
+            return preview?.imageUrl ?? previewImageSrc;
         return imageBlob?.src === previewImageSrc ? imageBlob.url : null;
     });
+    let healedImage = $state<{ src: string; url: string } | null>(null);
+    let healTriedSrc = "";
+    $effect(() => {
+        const u = healedImage?.url;
+        return () => {
+            if (u) URL.revokeObjectURL(u);
+        };
+    });
+    const imgSrc = $derived(
+        healedImage && healedImage.src === displayedImageSrc
+            ? healedImage.url
+            : displayedImageSrc,
+    );
+    async function onPreviewImgError() {
+        const current = displayedImageSrc;
+        if (!current || healTriedSrc === current) {
+            imageError = true;
+            return;
+        }
+        healTriedSrc = current;
+        const local =
+            current.startsWith("blob:") || current.startsWith("data:");
+        const url = local
+            ? await fallbackDecodedUrl(current)
+            : isAuthedMediaUrl(current)
+              ? await authedMediaBlobUrl(current)
+              : null;
+        if (url && displayedImageSrc === current) {
+            healedImage = { src: current, url };
+        } else {
+            if (url) URL.revokeObjectURL(url);
+            imageError = true;
+        }
+    }
     const imageFetching = $derived(
         imageFetched &&
             !!previewImageSrc &&
@@ -601,16 +639,25 @@
         const src = previewImageSrc;
         if (!src || !imageFetched || !rowNear) return;
         if (untrack(() => imageBlobFailedSrc === src)) return;
+        const fullSrc = untrack(() => preview?.imageUrl ?? null);
         const ac = new AbortController();
         let live = true;
         let made: string | null = null;
         imageFetchProgress = null;
-        fetchAttachmentBlob(src, {
+        const fetchOpts = {
             signal: ac.signal,
-            onProgress: (p) => {
+            onProgress: (p: DownloadProgress) => {
                 if (live) imageFetchProgress = p;
             },
-        })
+        };
+        fetchAttachmentBlob(src, fetchOpts)
+            .catch((err) => {
+                if (!live || ac.signal.aborted) throw err;
+                if (fullSrc && fullSrc !== src) {
+                    return fetchAttachmentBlob(fullSrc, fetchOpts);
+                }
+                throw err;
+            })
             .then((url) => {
                 if (!live) {
                     URL.revokeObjectURL(url);
@@ -705,7 +752,7 @@
     const likelyMedia = $derived.by(() => {
         if (isGifSite) return true;
         try {
-            return /\.(png|jpe?g|gif|webp|avif|mp4|webm|mov)$/i.test(
+            return /\.(png|jpe?g|gif|webp|avif|heic|heif|jxl|mp4|webm|mov)$/i.test(
                 new URL(url).pathname,
             );
         } catch {
@@ -1298,8 +1345,8 @@
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
         <img
-            src={displayedImageSrc}
-            use:cancelOffscreenImage={displayedImageSrc}
+            src={imgSrc}
+            use:cancelOffscreenImage={imgSrc}
             {alt}
             {width}
             {height}
@@ -1307,8 +1354,9 @@
             class:embed-pending={!imageLoaded}
             loading="lazy"
             referrerpolicy="no-referrer"
+            data-own-retry
             {onclick}
-            onerror={() => (imageError = true)}
+            onerror={onPreviewImgError}
             onload={(e) => {
                 const src = previewImageSrc;
                 loadedSrc = src;

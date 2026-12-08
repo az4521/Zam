@@ -197,7 +197,11 @@
         reservedMediaBox,
         vectorMediaBox,
     } from "$lib/utils/mediaDimensions";
-    import { isSvg } from "$lib/utils/attachmentMime";
+    import {
+        imageMimeHint,
+        isSvg,
+        shouldSkipServerThumbnail,
+    } from "$lib/utils/attachmentMime";
     import {
         learnImageSize,
         learnedMediaPreview,
@@ -858,7 +862,8 @@
             c.info?.mimetype === "image/gif" || isAnimatedImageInfo(c.info);
         // An SVG is a vector: the server's raster thumbnail would be small and
         // soft, so the viewer's stand-ins come from the full file instead.
-        const isVectorUpload = isSvg(
+        // AVIF and JPEG XL are generally unsupported by server thumbnailers.
+        const skipThumb = shouldSkipServerThumbnail(
             c.info?.mimetype,
             (c.filename ?? c.body) as string | undefined,
         );
@@ -866,7 +871,7 @@
             src: mxcToHttp(c.url as string) ?? "",
             alt: (c.filename ?? c.body ?? "") as string,
             placeholders: [
-                isGifUpload || isVectorUpload
+                isGifUpload || skipThumb
                     ? null
                     : mxcToHttp(c.url as string, 800, 600, "scale"),
                 sender?.kind === "plain" ? mxcToHttp(sender.mxc) : null,
@@ -1861,6 +1866,15 @@
                 mediaFilename || (content?.body as string | undefined),
             ),
     );
+    const imageMime = $derived(
+        msgtype === "m.image"
+            ? imageMimeHint(
+                  (content?.info as { mimetype?: string } | undefined)
+                      ?.mimetype,
+                  mediaFilename || (content?.body as string | undefined),
+              )
+            : undefined,
+    );
 
     // Image conversion.
     // In chat we show a server-scaled 800x600 thumbnail to save bandwidth; the
@@ -1876,17 +1890,15 @@
         // (depending on homeserver) drop the animation.
         if (isGif || isAnimatedImageInfo(content?.info))
             return mxcToHttp(content?.url as string);
-        // Homeservers generally can't thumbnail JPEG XL, so ask for the
-        // original; utils/jxl transcodes it where the engine can't decode it.
+        // Homeservers generally can't thumbnail AVIF or JPEG XL, and SVGs
+        // would be rasterized small, so ask for the original.
         if (
-            (content?.info as { mimetype?: string } | undefined)?.mimetype ===
-                "image/jxl" ||
-            mediaFilename.toLowerCase().endsWith(".jxl")
+            shouldSkipServerThumbnail(
+                (content?.info as { mimetype?: string } | undefined)?.mimetype,
+                mediaFilename || (content?.body as string | undefined),
+            )
         )
             return mxcToHttp(content?.url as string);
-        // An SVG is a vector: the server's raster thumbnail would be small and
-        // blurry, so it is shown from the full file, which the browser scales.
-        if (isSvgImage) return mxcToHttp(content?.url as string);
         return (
             mxcToHttp(content?.url as string, 800, 600, "scale") ??
             mxcToHttp(content?.url as string)
@@ -1967,7 +1979,7 @@
     );
     const mediaImgRetry = createMediaRetry(
         () => mediaImgSrc,
-        () => (isSvgImage ? "image/svg+xml" : undefined),
+        () => imageMime,
     );
 
     /** A tile-sized copy of a decrypted image, or null when it is already
@@ -2024,7 +2036,13 @@
         };
         const info = snapshot?.info as
             { mimetype?: string; size?: number } | undefined;
-        const mime = info?.mimetype?.split(";")[0].trim().toLowerCase();
+        const effectiveMime =
+            imageMimeHint(
+                info?.mimetype,
+                (snapshot?.filename as string | undefined) ??
+                    (snapshot?.body as string | undefined),
+            ) ?? info?.mimetype;
+        const mime = effectiveMime?.split(";")[0].trim().toLowerCase();
         const httpUrl = mxcToHttp(file.url);
         const onProgress = (p: DownloadProgress) => {
             if (!cancelled) imageProgress = p;
@@ -2065,7 +2083,7 @@
         }
 
         const plainDownload = () =>
-            fetchDecryptedAttachment(file, info?.mimetype, {
+            fetchDecryptedAttachment(file, effectiveMime, {
                 expectedSize: info?.size,
                 signal: abort.signal,
                 onProgress,
@@ -2145,7 +2163,7 @@
                 return fetchDecryptedAttachmentFromPrefix(
                     file,
                     held,
-                    info?.mimetype,
+                    effectiveMime,
                     {
                         expectedSize: info?.size,
                         signal: abort.signal,

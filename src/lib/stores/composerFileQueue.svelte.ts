@@ -12,6 +12,7 @@
 // through here, so a preview URL can't be leaked by a caller that forgets.
 
 import type { ReusableMedia } from "$lib/matrix/favouriteFile";
+import { imageMimeHint } from "$lib/utils/attachmentMime";
 import { preUploads } from "./preUploads.svelte";
 
 export type QueuedFile = {
@@ -46,7 +47,8 @@ let nextId = 0;
 
 /** A preview URL for `addQueuedFile`, which then owns revoking it. */
 export function previewUrlFor(file: File): string | null {
-    return /^(image|video)\//.test(file.type)
+    return /^(image|video)\//.test(file.type) ||
+        imageMimeHint(file.type, file.name) !== undefined
         ? URL.createObjectURL(file)
         : null;
 }

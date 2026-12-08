@@ -37,6 +37,14 @@
     import { interfaceState } from "$lib/stores/interface.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import LazyLightbox from "$lib/components/ui/LazyLightbox.svelte";
+    import {
+        imageMimeHint,
+        shouldSkipServerThumbnail,
+    } from "$lib/utils/attachmentMime";
+    import {
+        authedMediaBlobUrl,
+        fallbackDecodedUrl,
+    } from "$lib/stores/mediaAuth.svelte";
 
     interface Props {
         room: Room;
@@ -62,8 +70,10 @@
     // video, so this is the ORDINARY path for them, not an error case: the tile
     // swaps to a placeholder instead of showing a broken-image glyph.
     let thumbFailed = $state<Record<string, boolean>>({});
+    let thumbUseFull = $state<Record<string, boolean>>({});
     // Decrypted encrypted thumbnails, keyed by mediaItemKey.
     let decryptedThumbs = $state<Record<string, string>>({});
+    let healedThumbs = $state<Record<string, string>>({});
     // Decrypted full image for the viewer and its neighbours, keyed by
     // mediaItemKey. Each URL is held in `heldFull` from the shared cache.
     let decryptedFull = $state<Record<string, string>>({});
@@ -123,6 +133,7 @@
             // re-mount on whatever lands at that index next.
             viewerIndex = null;
             thumbFailed = {};
+            thumbUseFull = {};
             releaseDecryptedBlobs();
             loading = true;
         } else {
@@ -263,17 +274,21 @@
     // the shared decryptedBlobs cache, which keeps them warm for the next view.
     let blobGen = 0;
     const thumbPending = new Set<string>();
+    const healTried = new Set<string>();
     function releaseDecryptedBlobs(): void {
         blobGen++;
         thumbPending.clear();
         prefetchPending.clear();
+        healTried.clear();
         for (const url of Object.values(decryptedThumbs))
             URL.revokeObjectURL(url);
+        for (const url of Object.values(healedThumbs)) URL.revokeObjectURL(url);
         for (const held of heldFull.values()) held.release();
         heldFull.clear();
         liveIds = new Set();
         nearIds = {};
         decryptedThumbs = {};
+        healedThumbs = {};
         decryptedFull = {};
     }
     $effect(() => () => releaseDecryptedBlobs());
@@ -498,9 +513,17 @@
     function tileThumb(item: RoomMediaItem): string | null {
         const id = mediaItemKey(item);
         if (thumbFailed[id]) return null;
-        return item.encrypted
-            ? (decryptedThumbs[id] ?? null)
-            : mxcToHttp(mediaThumbnailMxc(item), 160, 160);
+        if (healedThumbs[id]) return healedThumbs[id];
+        if (item.encrypted) return decryptedThumbs[id] ?? null;
+        const mxc = mediaThumbnailMxc(item);
+        if (
+            item.kind === "image" &&
+            (thumbUseFull[id] ||
+                shouldSkipServerThumbnail(item.mimetype, item.name))
+        ) {
+            return mxcToHttp(mxc);
+        }
+        return mxcToHttp(mxc, 160, 160);
     }
 
     /** A swipe neighbour: its full src ("" while not ready, or for a video,
@@ -625,12 +648,7 @@
         {:else if tab === "media"}
             <div class="grid grid-cols-3 gap-1 p-2">
                 {#each split.visual as media (mediaItemKey(media))}
-                    {@const thumbMxc = mediaThumbnailMxc(media)}
-                    {@const thumb = thumbFailed[mediaItemKey(media)]
-                        ? null
-                        : media.encrypted
-                          ? (decryptedThumbs[mediaItemKey(media)] ?? null)
-                          : mxcToHttp(thumbMxc, 160, 160)}
+                    {@const thumb = tileThumb(media)}
                     {@const duration = formatMediaDuration(media.durationMs)}
                     <button
                         onclick={() => openViewer(media)}
@@ -646,9 +664,53 @@
                                 src={thumb}
                                 alt={media.name}
                                 loading="lazy"
+                                data-own-retry
                                 class="w-full h-full object-cover"
-                                onerror={() =>
-                                    (thumbFailed[mediaItemKey(media)] = true)}
+                                onerror={() => {
+                                    const id = mediaItemKey(media);
+                                    if (
+                                        !media.encrypted &&
+                                        media.kind === "image" &&
+                                        !thumbUseFull[id] &&
+                                        !shouldSkipServerThumbnail(
+                                            media.mimetype,
+                                            media.name,
+                                        )
+                                    ) {
+                                        thumbUseFull[id] = true;
+                                        return;
+                                    }
+                                    if (!healTried.has(id) && thumb) {
+                                        healTried.add(id);
+                                        const gen = blobGen;
+                                        const local =
+                                            thumb.startsWith("blob:") ||
+                                            thumb.startsWith("data:");
+                                        const heal = local
+                                            ? fallbackDecodedUrl(thumb)
+                                            : authedMediaBlobUrl(
+                                                  thumb,
+                                                  imageMimeHint(
+                                                      media.mimetype,
+                                                      media.name,
+                                                  ),
+                                              );
+                                        void heal.then((url) => {
+                                            if (!url) {
+                                                if (gen === blobGen)
+                                                    thumbFailed[id] = true;
+                                                return;
+                                            }
+                                            if (gen !== blobGen) {
+                                                URL.revokeObjectURL(url);
+                                                return;
+                                            }
+                                            healedThumbs[id] = url;
+                                        });
+                                        return;
+                                    }
+                                    thumbFailed[id] = true;
+                                }}
                             />
                         {:else if media.kind === "video"}
                             <!-- Nothing to show: a flat tile that lets the play

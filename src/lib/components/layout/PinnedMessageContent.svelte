@@ -7,6 +7,11 @@
     import LazyLightbox from "$lib/components/ui/LazyLightbox.svelte";
     import { cancelOffscreenImage } from "$lib/actions/cancelOffscreenImage";
     import {
+        imageMimeHint,
+        shouldSkipServerThumbnail,
+    } from "$lib/utils/attachmentMime";
+    import { isAnimatedImageInfo } from "$lib/utils/imageThumbnail";
+    import {
         encryptedFileRef,
         videoPoster,
         type EncryptedFileRef,
@@ -112,13 +117,32 @@
         };
     });
 
+    const contentInfo = $derived(objectOf(content.info));
+    const mediaMime = $derived(
+        typeof contentInfo.mimetype === "string"
+            ? contentInfo.mimetype
+            : undefined,
+    );
+    const mediaName = $derived(
+        typeof content.filename === "string"
+            ? content.filename
+            : typeof content.body === "string"
+              ? content.body
+              : undefined,
+    );
+
     const plainSrc = $derived.by((): string | null => {
         const s = source;
         if (s?.kind !== "plain") return null;
         // A GIF is shown at full size so it keeps animating; a server thumbnail
         // would drop the animation. Stickers are small, so they are never scaled.
-        const isGif = objectOf(content.info).mimetype === "image/gif";
-        if (kind === "image" && !isGif) {
+        const isGif = mediaMime?.trim().toLowerCase() === "image/gif";
+        if (
+            kind === "image" &&
+            !isGif &&
+            !isAnimatedImageInfo(contentInfo) &&
+            !shouldSkipServerThumbnail(mediaMime, mediaName)
+        ) {
             return (
                 mxcToHttp(s.mxc, 800, 600, "scale") ?? mxcToHttp(s.mxc) ?? null
             );
@@ -131,7 +155,7 @@
     // page) heals through the same retry the timeline uses.
     const retry = createMediaRetry(
         () => mediaSrc,
-        () => undefined,
+        () => imageMimeHint(mediaMime, mediaName),
     );
 
     // Full-size viewer. Images only: a sticker or video poster is not opened.

@@ -110,7 +110,10 @@
         holdVideoDecoders,
         lightboxHoldsDecoders,
     } from "$lib/stores/videoDecoderHold";
-    import { authedMediaBlobUrl } from "$lib/stores/mediaAuth.svelte";
+    import {
+        authedMediaBlobUrl,
+        fallbackDecodedUrl,
+    } from "$lib/stores/mediaAuth.svelte";
     import { isSvg, safeMediaBlob } from "$lib/utils/attachmentMime";
     import { STREAM_ENCRYPTED_MIN_BYTES } from "$lib/utils/streamThresholds";
     import type { EncryptedFileInfo } from "$lib/utils/decryptAttachment";
@@ -430,10 +433,12 @@
     });
     async function onImgError() {
         if (encryptedFile || authedFallbackTried || !src) return;
-        if (src.startsWith("blob:")) return;
         authedFallbackTried = true;
         const want = src;
-        const url = await authedMediaBlobUrl(want, mimetype ?? undefined);
+        const local = want.startsWith("blob:") || want.startsWith("data:");
+        const url = local
+            ? await fallbackDecodedUrl(want)
+            : await authedMediaBlobUrl(want, mimetype ?? undefined);
         if (!url) return;
         // The gallery may have stepped on while the fetch was in flight.
         if (src !== want) {
@@ -1458,6 +1463,7 @@
                     src={shownSrc || undefined}
                     {alt}
                     class="pointer-events-auto"
+                    data-own-retry
                     onload={() => {
                         if (!src) return;
                         imgLoaded = true;

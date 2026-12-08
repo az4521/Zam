@@ -16,6 +16,7 @@
  * frame by frame as a smaller animated WebP (utils/gifToWebp).
  */
 import { shrinkAnimatedImage } from "./gifToWebp";
+import { isHeifBytes, maybeDecodeHeif } from "./heif";
 
 /** Tile bounds (CSS max-w-lg / max-h-96) at 2× for high-DPI screens. */
 export const TILE_MAX_W = 1024;
@@ -155,11 +156,26 @@ export async function downscaleImage(
             );
             if (small !== "still") return small;
         }
-        bitmap = await createImageBitmap(blob, {
-            imageOrientation: "from-image",
-        });
+        let sourceBlob = blob;
+        let wasHeifDecoded = false;
+        try {
+            bitmap = await createImageBitmap(blob, {
+                imageOrientation: "from-image",
+            });
+        } catch (err) {
+            if (!isHeifBytes(head)) throw err;
+            const decoded = await maybeDecodeHeif(blob, {
+                skipNativeCheck: true,
+            });
+            if (!decoded) throw err;
+            sourceBlob = decoded;
+            wasHeifDecoded = true;
+            bitmap = await createImageBitmap(decoded, {
+                imageOrientation: "from-image",
+            });
+        }
         const size = fitSize(bitmap.width, bitmap.height, maxW, maxH, fit);
-        if (!size) return null;
+        if (!size) return wasHeifDecoded ? sourceBlob : null;
         const canvas = document.createElement("canvas");
         canvas.width = size.w;
         canvas.height = size.h;

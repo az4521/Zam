@@ -19,8 +19,10 @@ import { flushSync } from "svelte";
 import { runSessionTeardown } from "$lib/utils/sessionCleanup";
 import {
     accountMediaBlobUrl,
+    authedMediaBlobResult,
     avatarBlobs,
     createMediaRetry,
+    downloadUrlForThumbnail,
     installMediaHealer,
     isTransientMediaStatus,
     markSwMediaReady,
@@ -488,5 +490,168 @@ describe("accountMediaBlobUrl", () => {
             ),
         ).toBeNull();
         expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("falls back to download URL when thumbnail returns 404", async () => {
+        fetchMock
+            .mockImplementationOnce(async () => ({
+                ok: false,
+                status: 404,
+                blob: async () => new Blob(),
+            }))
+            .mockImplementationOnce(async () => ({
+                ok: true,
+                status: 200,
+                blob: async () => new Blob(["avif"], { type: "image/avif" }),
+            }));
+        const url = await accountMediaBlobUrl(
+            OTHER_MEDIA + "?width=64&height=64&method=crop",
+            other,
+        );
+        expect(url).toMatch(/^blob:acct-/);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(fetchMock).toHaveBeenNthCalledWith(
+            2,
+            "https://other.example/_matrix/client/v1/media/download/other.example/a",
+            expect.any(Object),
+        );
+    });
+});
+
+describe("thumbnail to download fallback", () => {
+    const THUMB =
+        "https://hs.example/_matrix/client/v1/media/thumbnail/hs.example/abc?width=800&height=600&method=scale&animated=true";
+    const DOWNLOAD =
+        "https://hs.example/_matrix/client/v1/media/download/hs.example/abc";
+
+    beforeAll(() => {
+        vi.stubGlobal("fetch", fetchMock);
+        URL.createObjectURL = () => `blob:fallback-${++blobN}`;
+        URL.revokeObjectURL = () => {};
+    });
+
+    beforeEach(() => {
+        fetchMock.mockClear();
+    });
+
+    it("downloadUrlForThumbnail converts thumbnail URLs and ignores non-thumbnail URLs", () => {
+        expect(downloadUrlForThumbnail(THUMB)).toBe(DOWNLOAD);
+        expect(
+            downloadUrlForThumbnail(
+                "https://hs.example/_matrix/client/v1/media/thumbnail/hs.example/abc#frag",
+            ),
+        ).toBe(DOWNLOAD);
+        expect(downloadUrlForThumbnail(DOWNLOAD)).toBeNull();
+        expect(
+            downloadUrlForThumbnail(
+                "https://hs.example/_matrix/client/v1/media/thumbnail/",
+            ),
+        ).toBeNull();
+    });
+
+    it.each([404, 500])(
+        "falls back from thumbnail %i to download 200 image/avif",
+        async (status) => {
+            fetchMock
+                .mockImplementationOnce(async () => ({
+                    ok: false,
+                    status,
+                    blob: async () => new Blob(),
+                }))
+                .mockImplementationOnce(async () => ({
+                    ok: true,
+                    status: 200,
+                    blob: async () =>
+                        new Blob(["avif-bytes"], { type: "image/avif" }),
+                }));
+            const r = await authedMediaBlobResult(THUMB);
+            expect(r.url).toMatch(/^blob:fallback-/);
+            expect(fetchMock).toHaveBeenCalledTimes(2);
+            expect(fetchMock).toHaveBeenNthCalledWith(
+                1,
+                THUMB,
+                expect.any(Object),
+            );
+            expect(fetchMock).toHaveBeenNthCalledWith(
+                2,
+                DOWNLOAD,
+                expect.any(Object),
+            );
+        },
+    );
+
+    it("createMediaRetry loads AVIF via download fallback on thumbnail error", async () => {
+        fetchMock
+            .mockImplementationOnce(async () => ({
+                ok: false,
+                status: 404,
+                blob: async () => new Blob(),
+            }))
+            .mockImplementationOnce(async () => ({
+                ok: true,
+                status: 200,
+                blob: async () =>
+                    new Blob(["avif-bytes"], { type: "image/avif" }),
+            }));
+        let retry!: MediaRetry;
+        const stop = $effect.root(() => {
+            retry = createMediaRetry(() => THUMB);
+        });
+        flushSync();
+        void retry.onError();
+        await flush();
+        flushSync();
+        expect(retry.failed).toBe(false);
+        expect(retry.pending).toBe(false);
+        expect(retry.src).toMatch(/^blob:fallback-/);
+        stop();
+    });
+
+    it("returns permanent failure without retrying when both thumbnail and download return 404", async () => {
+        fetchMock
+            .mockImplementationOnce(async () => ({
+                ok: false,
+                status: 404,
+                blob: async () => new Blob(),
+            }))
+            .mockImplementationOnce(async () => ({
+                ok: false,
+                status: 404,
+                blob: async () => new Blob(),
+            }));
+        const r = await authedMediaBlobResult(THUMB);
+        expect(r).toEqual({ url: null, transient: false });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([401, 403, 408, 429])(
+        "does not fall back on HTTP %i",
+        async (status) => {
+            fetchMock.mockImplementationOnce(async () => ({
+                ok: false,
+                status,
+                blob: async () => new Blob(),
+            }));
+            const r = await authedMediaBlobResult(THUMB);
+            expect(r.url).toBeNull();
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+        },
+    );
+
+    it("refuses video/mp4 fallback responses", async () => {
+        fetchMock
+            .mockImplementationOnce(async () => ({
+                ok: false,
+                status: 404,
+                blob: async () => new Blob(),
+            }))
+            .mockImplementationOnce(async () => ({
+                ok: true,
+                status: 200,
+                blob: async () => new Blob(["mp4"], { type: "video/mp4" }),
+            }));
+        const r = await authedMediaBlobResult(THUMB);
+        expect(r).toEqual({ url: null, transient: false });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 });

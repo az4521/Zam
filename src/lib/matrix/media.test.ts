@@ -427,4 +427,46 @@ describe("posting a media event", () => {
             status: "encrypting",
         });
     });
+
+    it("classifies .avif files with empty or octet-stream type as m.image", async () => {
+        const clientMock = client();
+        const file = new File(["avif-bytes"], "photo.avif", {
+            type: "application/octet-stream",
+        });
+        await sendFile("!r", file);
+        expect(clientMock.uploadContent).toHaveBeenCalledWith(
+            expect.any(File),
+            expect.objectContaining({
+                name: "photo.avif",
+                type: "image/avif",
+            }),
+        );
+        expect(sentContent(clientMock)).toMatchObject({
+            msgtype: "m.image",
+            body: "photo.avif",
+            info: expect.objectContaining({
+                mimetype: "image/avif",
+            }),
+        });
+    });
+
+    it("classifies .heic files with empty type as m.image", async () => {
+        const clientMock = client();
+        const file = new File(["heic-bytes"], "photo.heic", { type: "" });
+        await sendFile("!r", file);
+        expect(clientMock.uploadContent).toHaveBeenCalledWith(
+            expect.any(File),
+            expect.objectContaining({
+                name: "photo.heic",
+                type: "image/heic",
+            }),
+        );
+        expect(sentContent(clientMock)).toMatchObject({
+            msgtype: "m.image",
+            body: "photo.heic",
+            info: expect.objectContaining({
+                mimetype: "image/heic",
+            }),
+        });
+    });
 });

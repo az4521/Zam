@@ -46,9 +46,22 @@ export function safeAttachmentMimeType(
     return OCTET_STREAM;
 }
 
+function bareMime(mimetype: string | null | undefined): string {
+    return (mimetype ?? "").toLowerCase().split(";")[0].trim();
+}
+
+function matchesImageFormat(
+    mimetype: string | null | undefined,
+    filename: string | null | undefined,
+    mime: string,
+    extRe: RegExp,
+): boolean {
+    return bareMime(mimetype) === mime || extRe.test((filename ?? "").trim());
+}
+
 /** True when `mimetype` is SVG, ignoring case and parameters. */
 export function isSvgMimeType(mimetype: string | null | undefined): boolean {
-    return (mimetype ?? "").toLowerCase().split(";")[0].trim() === SVG;
+    return bareMime(mimetype) === SVG;
 }
 
 /**
@@ -59,9 +72,82 @@ export function isSvgMimeType(mimetype: string | null | undefined): boolean {
  */
 export function isSvg(
     mimetype: string | null | undefined,
-    filename: string | null | undefined,
+    filename?: string | null,
 ): boolean {
-    return isSvgMimeType(mimetype) || /\.svgz?$/i.test((filename ?? "").trim());
+    return matchesImageFormat(mimetype, filename, SVG, /\.svgz?$/i);
+}
+
+/** True when an attachment is AVIF by its mimetype or `.avif` filename. */
+export function isAvif(
+    mimetype: string | null | undefined,
+    filename?: string | null,
+): boolean {
+    return matchesImageFormat(mimetype, filename, "image/avif", /\.avif$/i);
+}
+
+/** True when an attachment is JPEG XL by its mimetype or `.jxl` filename. */
+export function isJxl(
+    mimetype: string | null | undefined,
+    filename?: string | null,
+): boolean {
+    return matchesImageFormat(mimetype, filename, "image/jxl", /\.jxl$/i);
+}
+
+const HEIF_MIMES = new Set([
+    "image/heic",
+    "image/heif",
+    "image/heic-sequence",
+    "image/heif-sequence",
+]);
+
+/** True when an attachment is HEIF/HEIC by its mimetype or `.heic`/`.heif`/`.hif` filename. */
+export function isHeif(
+    mimetype: string | null | undefined,
+    filename?: string | null,
+): boolean {
+    return (
+        HEIF_MIMES.has(bareMime(mimetype)) ||
+        /\.(heic|heif|hif)$/i.test((filename ?? "").trim())
+    );
+}
+
+/**
+ * True when the image format should skip the homeserver's `/media/thumbnail`
+ * endpoint (AVIF, JPEG XL, and HEIF/HEIC are generally unsupported by server
+ * thumbnailers; SVG would be rasterized small).
+ */
+export function shouldSkipServerThumbnail(
+    mimetype: string | null | undefined,
+    filename?: string | null,
+): boolean {
+    return (
+        isAvif(mimetype, filename) ||
+        isJxl(mimetype, filename) ||
+        isHeif(mimetype, filename) ||
+        isSvg(mimetype, filename)
+    );
+}
+
+/**
+ * Best-effort `image/*` MIME hint for an attachment or upload, used to label
+ * untyped blobs (e.g. `application/octet-stream` responses or OSes without a
+ * `.avif`/`.jxl`/`.heic` MIME mapping) and to recognize image uploads by extension.
+ */
+export function imageMimeHint(
+    mimetype: string | null | undefined,
+    filename?: string | null,
+): string | undefined {
+    if (isSvg(mimetype, filename)) return SVG;
+    const trimmed = (mimetype ?? "").trim();
+    if (trimmed && bareMime(trimmed).startsWith("image/")) return trimmed;
+    if (isAvif(mimetype, filename)) return "image/avif";
+    if (isJxl(mimetype, filename)) return "image/jxl";
+    if (isHeif(mimetype, filename)) {
+        return /\.heic$/i.test((filename ?? "").trim())
+            ? "image/heic"
+            : "image/heif";
+    }
+    return undefined;
 }
 
 /** SMIL animation values. DOMPurify drops them all because an animation of
