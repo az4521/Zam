@@ -32,14 +32,15 @@ const BITS_PER_PIXEL_SECOND = 0.25;
 const MIN_BITRATE = 250_000;
 const MAX_BITRATE = 20_000_000;
 
-/** GIF frame delays below this show as 100 ms, as browsers show them. */
-const MIN_DELAY_MS = 20;
+/** GIF frame delays up to this show as 100 ms, as Chromium, Firefox and
+ *  WebKit show them; 20 ms (2 cs) and up play at their own rate there. */
+const MAX_FLASH_DELAY_MS = 10;
 const DEFAULT_DELAY_MS = 100;
 
 /** A GIF frame delay in whole milliseconds, from ImageDecoder's microseconds. */
 export function gifDelayMs(microseconds: number | null | undefined): number {
     const ms = (microseconds ?? 0) / 1000;
-    return ms < MIN_DELAY_MS ? DEFAULT_DELAY_MS : Math.round(ms);
+    return ms <= MAX_FLASH_DELAY_MS ? DEFAULT_DELAY_MS : Math.round(ms);
 }
 
 /** A video dimension rounded down to even (4:2:0 needs it), at least 2. */
@@ -145,6 +146,53 @@ function startEncoder(
     return encoder;
 }
 
+/** Most video frames a GIF's holds may be split into (see videoFrameTimes). */
+const MAX_VIDEO_FRAMES = 3000;
+
+/** One video frame: which GIF frame it shows, from when, for how long (ms). */
+export interface VideoFrameTime {
+    src: number;
+    startMs: number;
+    durationMs: number;
+}
+
+/**
+ * The video frames for a GIF's frame delays. A GIF often holds one frame for
+ * seconds between runs of short ones; as a single long video frame, Chromium's
+ * <video> stalled for a fraction of a second each time the short frames
+ * resumed. So a hold longer than two of the GIF's usual frames is split into
+ * repeats of the usual length (the last takes any remainder), which keeps the
+ * video at a steady rate; a repeat of an unchanged picture costs almost
+ * nothing. Left unsplit when that would make more than MAX_VIDEO_FRAMES.
+ */
+export function videoFrameTimes(delays: readonly number[]): VideoFrameTime[] {
+    const counts = new Map<number, number>();
+    for (const d of delays) counts.set(d, (counts.get(d) ?? 0) + 1);
+    let usual = delays[0] ?? DEFAULT_DELAY_MS;
+    for (const [d, n] of counts) {
+        if (
+            n > (counts.get(usual) ?? 0) ||
+            (n === counts.get(usual) && d < usual)
+        )
+            usual = d;
+    }
+    const piecesOf = (d: number) => (d > 2 * usual ? Math.floor(d / usual) : 1);
+    const total = delays.reduce((a, d) => a + piecesOf(d), 0);
+    const split = total <= MAX_VIDEO_FRAMES;
+    const out: VideoFrameTime[] = [];
+    let t = 0;
+    delays.forEach((d, src) => {
+        const pieces = split ? piecesOf(d) : 1;
+        for (let p = 0; p < pieces; p++) {
+            const durationMs =
+                p < pieces - 1 ? usual : d - usual * (pieces - 1);
+            out.push({ src, startMs: t, durationMs });
+            t += durationMs;
+        }
+    });
+    return out;
+}
+
 /** Logs why a GIF is sent as itself, and returns null for encodeGif. */
 function skip(reason: string): null {
     console.info(`GIF sent as GIF: ${reason}`);
@@ -212,21 +260,32 @@ async function encodeGif(file: File): Promise<Uint8Array | null> {
             keyFrame: key,
         });
 
-        // Timestamps, durations and requested keyframes, shared by both passes.
-        const times: { timestamp: number; duration: number; key: boolean }[] =
-            [];
-        let t = 0;
+        // The video's frames (GIF holds split, see videoFrameTimes), with
+        // their timestamps and requested keyframes, shared by both passes.
+        const times = videoFrameTimes(delays);
+        const n = times.length;
+        const requests: {
+            timestamp: number;
+            duration: number;
+            key: boolean;
+        }[] = [];
         let lastKey = -Infinity;
-        for (let i = 0; i < count; i++) {
-            const key = i === 0 || t - lastKey >= KEY_INTERVAL_MS;
-            if (key) lastKey = t;
-            times.push({
-                timestamp: t * 1000,
-                duration: delays[i] * 1000,
+        for (const { startMs, durationMs } of times) {
+            const key = startMs === 0 || startMs - lastKey >= KEY_INTERVAL_MS;
+            if (key) lastKey = startMs;
+            requests.push({
+                timestamp: startMs * 1000,
+                duration: durationMs * 1000,
                 key,
             });
-            t += delays[i];
         }
+        // A repeat shows the GIF frame already on the canvas: no redraw.
+        let drawn = -1;
+        const drawFor = async (i: number) => {
+            if (times[i].src === drawn) return;
+            drawn = times[i].src;
+            await draw(drawn);
+        };
 
         /** Waits for an encoder's queue to drain to a few frames. */
         const drain = async (enc: VideoEncoder) => {
@@ -239,9 +298,9 @@ async function encodeGif(file: File): Promise<Uint8Array | null> {
         // such as a flash), so where they landed is only known afterwards.
         const colourOut: EncodedFrame[] = [];
         const colour = startEncoder(config, colourOut);
-        for (let i = 0; i < count; i++) {
-            await draw(i);
-            const { timestamp, duration, key } = times[i];
+        for (let i = 0; i < n; i++) {
+            await drawFor(i);
+            const { timestamp, duration, key } = requests[i];
             const frame = new VideoFrame(canvas, { timestamp, duration });
             colour.encode(frame, optionsFor(key));
             frame.close();
@@ -249,8 +308,8 @@ async function encodeGif(file: File): Promise<Uint8Array | null> {
         }
         await colour.flush();
         colour.close();
-        if (colourOut.length !== count)
-            return skip(`colour encoder gave ${colourOut.length}/${count}`);
+        if (colourOut.length !== n)
+            return skip(`colour encoder gave ${colourOut.length}/${n}`);
 
         // Pass 3: alpha, keyed wherever the colour stream is. A block's alpha
         // is decoded from the block's keyframes on, so an alpha delta under a
@@ -272,9 +331,10 @@ async function encodeGif(file: File): Promise<Uint8Array | null> {
                 },
                 alphaOut,
             );
-            for (let i = 0; i < count; i++) {
-                await draw(i);
-                const { timestamp, duration } = times[i];
+            drawn = -1;
+            for (let i = 0; i < n; i++) {
+                await drawFor(i);
+                const { timestamp, duration } = requests[i];
                 const pixels = ctx.getImageData(0, 0, w, h).data;
                 const frame = new VideoFrame(alphaPlaneI420(pixels, w, h), {
                     format: "I420",
@@ -289,12 +349,12 @@ async function encodeGif(file: File): Promise<Uint8Array | null> {
             }
             await alphaEnc.flush();
             alphaEnc.close();
-            if (alphaOut.length !== count)
-                return skip(`alpha encoder gave ${alphaOut.length}/${count}`);
+            if (alphaOut.length !== n)
+                return skip(`alpha encoder gave ${alphaOut.length}/${n}`);
         }
 
         const frames: WebmFrame[] = [];
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < n; i++) {
             const c = colourOut[i];
             const a = alpha ? alphaOut[i] : undefined;
             // An extra alpha keyframe under a colour delta is harmless (a

@@ -5,15 +5,20 @@ import {
     gifDelayMs,
     gifToGifv,
     hasTransparency,
+    videoFrameTimes,
 } from "./gifToGifv";
 
 describe("gifDelayMs", () => {
-    it("shows delays under 20 ms as 100 ms, like browsers", () => {
+    it("shows delays of 10 ms and under as 100 ms, like browsers", () => {
         expect(gifDelayMs(0)).toBe(100);
         expect(gifDelayMs(null)).toBe(100);
         expect(gifDelayMs(undefined)).toBe(100);
         expect(gifDelayMs(10_000)).toBe(100);
-        expect(gifDelayMs(19_000)).toBe(100);
+    });
+
+    it("keeps 11 to 19 ms delays, which browsers play at their own rate", () => {
+        expect(gifDelayMs(11_000)).toBe(11);
+        expect(gifDelayMs(19_000)).toBe(19);
     });
 
     it("keeps longer delays in whole milliseconds", () => {
@@ -92,5 +97,43 @@ describe("gifToGifv fallbacks", () => {
             type: "image/gif",
         });
         expect(await gifToGifv(gif)).toBe(gif);
+    });
+});
+
+describe("videoFrameTimes", () => {
+    it("splits a long hold into repeats of the usual frame length", () => {
+        const t = videoFrameTimes([130, 40, 40, 40]);
+        // 130 ms = 40 + 40 + 50 (the last takes the remainder).
+        expect(t.slice(0, 3)).toEqual([
+            { src: 0, startMs: 0, durationMs: 40 },
+            { src: 0, startMs: 40, durationMs: 40 },
+            { src: 0, startMs: 80, durationMs: 50 },
+        ]);
+        expect(t.slice(3).map((f) => [f.src, f.startMs])).toEqual([
+            [1, 130],
+            [2, 170],
+            [3, 210],
+        ]);
+    });
+
+    it("keeps the total duration", () => {
+        const delays = [2500, ...Array(199).fill(40), 2000, 4000];
+        const t = videoFrameTimes(delays);
+        const last = t[t.length - 1];
+        expect(last.startMs + last.durationMs).toBe(16460);
+        expect(t.every((f) => f.durationMs >= 40 && f.durationMs < 80)).toBe(
+            true,
+        );
+    });
+
+    it("leaves holds up to twice the usual length alone", () => {
+        expect(videoFrameTimes([70, 40, 80]).map((f) => f.durationMs)).toEqual([
+            70, 40, 80,
+        ]);
+    });
+
+    it("does not split when that would make too many frames", () => {
+        const t = videoFrameTimes([20, 20, 600_000]);
+        expect(t.map((f) => f.durationMs)).toEqual([20, 20, 600_000]);
     });
 });
