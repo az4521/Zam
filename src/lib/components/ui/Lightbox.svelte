@@ -1589,49 +1589,56 @@
             <!-- The wrapper is sized by the <img> so a preview canvas can lie
                  exactly over it. -->
             <div class="relative flex pointer-events-none">
-                <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-                <img
-                    bind:this={imgEl}
-                    src={shownSrc || undefined}
-                    {alt}
-                    use:fullImage={lightboxOriginal}
-                    class="pointer-events-auto"
-                    data-own-retry
-                    onload={() => {
-                        if (!src) return;
-                        imgLoaded = true;
-                        if (overlay?.phase === "handoff") overlay = null;
-                        if (imgEl) layoutW = imgEl.offsetWidth;
-                        if (imgEl?.naturalWidth && imgEl.naturalHeight)
-                            loadedRatio = {
-                                w: imgEl.naturalWidth,
-                                h: imgEl.naturalHeight,
-                            };
-                    }}
-                    onerror={onImgError}
-                    onpointerdown={onPointerDown}
-                    onpointermove={onPointerMove}
-                    onpointerup={onPointerUp}
-                    onpointercancel={onPointerUp}
-                    ondblclick={onImgDblClick}
-                    ondragstart={(e) => e.preventDefault()}
-                    ontransitionend={onSwipeEnd}
-                    style="max-width: calc(100{vu}vw - {interfaceState.isMobile
-                        ? '6em'
-                        : '2em'}); max-height: calc(100{vu}vh - {interfaceState.isMobile
-                        ? '6em'
-                        : '2em'}); object-fit: contain; border-radius: 0.5em; touch-action: none; transform: translate({tx +
-                        swipeDx}px, {ty}px) scale({scale /
-                        renderScale}); transition: {pointers.size === 0 &&
-                    !rebasing
-                        ? swipeAnimMs
-                            ? `transform ${swipeAnimMs}ms ${SWIPE_EASE}`
-                            : 'transform 0.2s ease'
-                        : 'none'}; cursor: {scale > 1
-                        ? 'grab'
-                        : 'zoom-in'}; {imgBoxStyle} {renderSizeStyle} {imgPlaceholderStyle}"
-                    class:hidden={previewShown && !imgBoxStyle}
-                />
+                <!-- Keyed on the source: an <img> whose src changes keeps
+                     painting the old picture until the new one has loaded, so
+                     on a slow connection a step (or the next swipe, dragging
+                     this one aside) showed the previous image instead of the
+                     stand-ins. A fresh element starts empty. -->
+                {#key shownSrc}
+                    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+                    <img
+                        bind:this={imgEl}
+                        src={shownSrc || undefined}
+                        {alt}
+                        use:fullImage={lightboxOriginal}
+                        class="pointer-events-auto"
+                        data-own-retry
+                        onload={() => {
+                            if (!src) return;
+                            imgLoaded = true;
+                            if (overlay?.phase === "handoff") overlay = null;
+                            if (imgEl) layoutW = imgEl.offsetWidth;
+                            if (imgEl?.naturalWidth && imgEl.naturalHeight)
+                                loadedRatio = {
+                                    w: imgEl.naturalWidth,
+                                    h: imgEl.naturalHeight,
+                                };
+                        }}
+                        onerror={onImgError}
+                        onpointerdown={onPointerDown}
+                        onpointermove={onPointerMove}
+                        onpointerup={onPointerUp}
+                        onpointercancel={onPointerUp}
+                        ondblclick={onImgDblClick}
+                        ondragstart={(e) => e.preventDefault()}
+                        ontransitionend={onSwipeEnd}
+                        style="max-width: calc(100{vu}vw - {interfaceState.isMobile
+                            ? '6em'
+                            : '2em'}); max-height: calc(100{vu}vh - {interfaceState.isMobile
+                            ? '6em'
+                            : '2em'}); object-fit: contain; border-radius: 0.5em; touch-action: none; transform: translate({tx +
+                            swipeDx}px, {ty}px) scale({scale /
+                            renderScale}); transition: {pointers.size === 0 &&
+                        !rebasing
+                            ? swipeAnimMs
+                                ? `transform ${swipeAnimMs}ms ${SWIPE_EASE}`
+                                : 'transform 0.2s ease'
+                            : 'none'}; cursor: {scale > 1
+                            ? 'grab'
+                            : 'zoom-in'}; {imgBoxStyle} {renderSizeStyle} {imgPlaceholderStyle}"
+                        class:hidden={previewShown && !imgBoxStyle}
+                    />
+                {/key}
                 {#if preview && !imgLoaded}
                     <!-- Same box and transform as the <img>, so it pans and
                          zooms with it; the <img> underneath takes the
@@ -1667,12 +1674,19 @@
                         style="{overlayBox} {overlayPlaceholder} border-radius: 0.5em; transform: translateX({overlayX}px); transition: {overlayTransition};"
                         ontransitionend={onSwipeEnd}
                     >
-                        <img
-                            src={overlay.item.src || undefined}
-                            alt=""
-                            class="block w-full h-full"
-                            style="object-fit: contain; border-radius: 0.5em;"
-                        />
+                        <!-- Keyed for the same reason as the viewer's <img>: a
+                             swipe started while the last one's overlay is still
+                             parked here reuses this block, and a reused <img>
+                             would slide in the previous neighbour until the new
+                             one loads. -->
+                        {#key overlay.item.src}
+                            <img
+                                src={overlay.item.src || undefined}
+                                alt=""
+                                class="block w-full h-full"
+                                style="object-fit: contain; border-radius: 0.5em;"
+                            />
+                        {/key}
                     </div>
                 </div>
             {/if}
