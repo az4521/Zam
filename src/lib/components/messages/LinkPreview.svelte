@@ -1050,9 +1050,6 @@
                 class="relative flex max-w-lg rounded overflow-hidden border border-zam-divider bg-zam-backgroundSecondary hover:bg-zam-messageHover transition-colors no-underline"
                 aria-busy={imageFetching}
             >
-                {#if imageFetching}
-                    <LoadingRim progress={imageRimFraction} />
-                {/if}
                 <!-- Left accent bar -->
                 <div class="w-1 flex-shrink-0 bg-zam-accent"></div>
 
@@ -1101,6 +1098,8 @@
                                     preview.title ?? "",
                                     cardImageBox?.width,
                                     cardImageBox?.height,
+                                    undefined,
+                                    true,
                                 )}
                                 <div
                                     class="absolute inset-0 flex items-center justify-center pointer-events-none"
@@ -1130,6 +1129,7 @@
                                     e.preventDefault();
                                     lightboxOpen = true;
                                 },
+                                true,
                             )}
                         {/if}
                     {/if}
@@ -1326,6 +1326,7 @@
     width?: number,
     height?: number,
     onclick?: (e: MouseEvent) => void,
+    rim: boolean = false,
 )}
     <!-- A preview image in a frame sized to the image. Under it, when the
          media is authed mxc, a blurred 32 px thumbnail; the full image fades
@@ -1341,6 +1342,11 @@
                 referrerpolicy="no-referrer"
                 onerror={() => (lqipFailedSrc = lqipSrc)}
             />
+        {/if}
+        {#if rim && imageFetching}
+            <!-- In a card the rim rings the image, not the whole card, so it
+                 does not draw over the card's left accent bar. -->
+            <LoadingRim progress={imageRimFraction} />
         {/if}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
