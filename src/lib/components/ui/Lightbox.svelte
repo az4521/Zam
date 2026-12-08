@@ -33,6 +33,12 @@
              *  it under that name. Not stored for an encrypted one: its name is
              *  read from its message. */
             name?: string;
+            /** A video (a GIF sent as video): saved as one, so the picker
+             *  plays it and resends it as m.video. */
+            video?: boolean;
+            /** The size it was sent with, when the viewer has none of its own
+             *  (a video, which has no `dims`). */
+            size?: { width?: number; height?: number };
         };
         /** Gallery navigation. When supplied, a chevron and the matching arrow
          *  key step to the neighbouring item; omit at the ends of the list. */
@@ -198,7 +204,12 @@
                 ...(!favourite.source && favourite.name
                     ? { name: favourite.name }
                     : {}),
-                ...(natural.width ? natural : favouriteSize(dims?.w, dims?.h)),
+                ...(favourite.video ? { video: true } : {}),
+                ...(natural.width
+                    ? natural
+                    : dims
+                      ? favouriteSize(dims.w, dims.h)
+                      : (favourite.size ?? {})),
             });
         }
     }

@@ -1,6 +1,6 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
-    import { untrack, type Snippet } from "svelte";
+    import { untrack, type ComponentProps, type Snippet } from "svelte";
     import {
         mxcToHttp,
         fetchAttachmentBlob,
@@ -46,8 +46,10 @@
          *  whether it sits on the unplayed poster or the playing video. The
          *  box it sits in is `relative group/vid`. */
         overlay?: Snippet<["poster" | "player"]>;
+        /** The star in the Lightbox a GIF opens in, as MessageItem saves it. */
+        favourite?: ComponentProps<typeof LazyLightbox>["favourite"];
     }
-    let { content, filename, overlay }: Props = $props();
+    let { content, filename, overlay, favourite }: Props = $props();
 
     // Video: nothing is requested until the user clicks play, and then the
     // <video> element streams the media URL itself rather than us buffering the
@@ -809,6 +811,7 @@
             : undefined}
         mimetype={videoMimetype}
         sizeHint={videoSize}
+        {favourite}
         onClose={closeGifLightbox}
     />
 {/if}

@@ -2543,6 +2543,35 @@
         return poster?.kind === "plain" ? mxcToHttp(poster.mxc) : null;
     });
 
+    // The same favourite as the star on the video, for the Lightbox a GIF
+    // video opens in (see toggleMediaFavourite).
+    const videoLightboxFavourite = $derived.by(() => {
+        if (msgtype !== "m.video") return undefined;
+        const size = favouriteSize(imgInfoW, imgInfoH);
+        if (!videoFullUrl) {
+            const key = eventFavouriteKey(encryptedFavouriteSource);
+            return {
+                url: key,
+                previewUrl: key,
+                source: encryptedFavouriteSource,
+                mxc: encryptedMxc,
+                video: true,
+                size,
+            };
+        }
+        return {
+            url: videoFullUrl,
+            previewUrl: videoPosterUrl ?? "",
+            mxc: imageMediaMxc,
+            name:
+                typeof mediaFilename === "string" && mediaFilename
+                    ? mediaFilename
+                    : undefined,
+            video: true,
+            size,
+        };
+    });
+
     function toggleMediaFavourite(e: MouseEvent) {
         e.stopPropagation();
         const isVideo = msgtype === "m.video";
@@ -3965,7 +3994,11 @@
                     {/if}
                 {:else if msgtype === "m.video"}
                     {@render mediaCaption()}
-                    <MessageVideo {content} filename={mediaFilename}>
+                    <MessageVideo
+                        {content}
+                        filename={mediaFilename}
+                        favourite={videoLightboxFavourite}
+                    >
                         {#snippet overlay(where: "poster" | "player")}
                             {@render favouriteStar(
                                 mediaIsFavourited,
