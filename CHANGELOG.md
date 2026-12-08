@@ -4,6 +4,18 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.54
+
+✨ **New**
+
+- **Send videos as GIFs.** Turn on "Play as GIF" when editing a video attachment and it plays muted on a loop with no controls, like a GIF. Click it to pause or resume. GIF videos never play sound, and long ones stream instead of waiting for the whole file. Telegram GIFs from bridges play this way too.
+- **"Autoplay GIF videos" setting** in Messages & media. Turn it off to have GIF videos wait for a click.
+
+🐛 **Fixed**
+
+- **Typing while a captioned attachment is still sending no longer leaves the caption in the composer** to be sent a second time.
+- **Very long filenames on video previews** are cut off with "..." instead of running off the edges.
+
 ## v1.67.53
 
 ✨ **New**
