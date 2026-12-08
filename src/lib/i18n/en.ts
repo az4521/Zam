@@ -1623,6 +1623,7 @@ export const en = {
     "messageItem.decryptingImage": "Decrypting image...",
     "messageItem.couldnTDecryptImage": "Couldn't decrypt image",
     "messageItem.imageUnavailable": "[Image unavailable]",
+    "messageItem.imageLoadFailed": "Couldn't load image",
     "messageItem.spoiler": "Spoiler",
     "messageItem.gifBadge": "GIF",
     "messageItem.gifOpen": "Open GIF",

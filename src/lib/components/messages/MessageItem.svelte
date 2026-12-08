@@ -83,6 +83,8 @@
         ChevronRight,
         MessagesSquare,
         LayoutGrid,
+        ImageOff,
+        RotateCw,
     } from "lucide-svelte";
     import {
         bridgedThreadForEvent,
@@ -1960,6 +1962,9 @@
     let encryptedImageFullUrl = $state<string | null>(null);
     let imageDecrypting = $state(false);
     let imageDecryptFailed = $state(false);
+    // Bumped by the Retry button on a failed encrypted image; the decrypt
+    // effect reads it, so it runs again from the download.
+    let imageDecryptAttempt = $state(0);
     let imageProgress = $state<DownloadProgress | null>(null);
     const imageFraction = $derived(rimFraction(imageProgress));
     // A large encrypted image paints onto the tile's canvas (and the
@@ -2011,6 +2016,7 @@
 
     $effect(() => {
         if (encryptedImageKey === null) return;
+        void imageDecryptAttempt;
         const snapshot = untrack(() => content);
         const file = snapshot?.file as EncryptedFile | undefined;
         if (!file) return;
@@ -3722,6 +3728,8 @@
                                 onload={learnImageSize(mediaSizeKey)}
                             />
                         {/if}
+                    {:else if mediaImgRetry.failed}
+                        {@render mediaLoadFailed()}
                     {/if}
                 {:else if isGallery}
                     {@render mediaCaption()}
@@ -3829,6 +3837,7 @@
                             {:else if file && imageDecryptFailed}
                                 <div
                                     class="flex items-center gap-2 p-3 bg-zam-backgroundSecondary rounded-lg mt-1 max-w-sm"
+                                    role="alert"
                                 >
                                     <svg
                                         class="w-4 h-4 text-zam-danger"
@@ -3844,6 +3853,9 @@
                                             "messageItem.couldnTDecryptImage",
                                         )}</span
                                     >
+                                    {@render mediaRetryButton(
+                                        () => imageDecryptAttempt++,
+                                    )}
                                 </div>
                             {:else if thumb && !mediaImgRetry.failed}
                                 <div
@@ -3963,6 +3975,8 @@
                                         />
                                     {/if}
                                 {/if}
+                            {:else if thumb && mediaImgRetry.failed}
+                                {@render mediaLoadFailed()}
                             {:else}
                                 <span class="text-xs text-zam-textMuted italic"
                                     >{t("messageItem.imageUnavailable")}</span
@@ -4831,6 +4845,32 @@
         bind:open={showRedactDialog}
     />
 {/if}
+
+{#snippet mediaRetryButton(onRetry: () => void)}
+    <button
+        type="button"
+        class="ms-auto flex flex-shrink-0 items-center gap-1 rounded px-2 py-1 text-xs font-medium text-zam-accent hover:bg-zam-backgroundTertiary"
+        onclick={onRetry}
+    >
+        <RotateCw size={12} />
+        {t("common.retry")}
+    </button>
+{/snippet}
+
+<!-- An image or sticker that stayed unavailable through every automatic
+     retry: say so, and let the user try again. -->
+{#snippet mediaLoadFailed()}
+    <div
+        class="flex items-center gap-2 p-3 bg-zam-backgroundSecondary rounded-lg mt-1 max-w-sm"
+        role="alert"
+    >
+        <ImageOff size={16} class="flex-shrink-0 text-zam-textMuted" />
+        <span class="text-xs text-zam-textMuted"
+            >{t("messageItem.imageLoadFailed")}</span
+        >
+        {@render mediaRetryButton(() => mediaImgRetry.retry())}
+    </div>
+{/snippet}
 
 {#snippet favouriteStar(
     active: boolean,

@@ -1640,6 +1640,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.couldnTDecryptImage":
         "Não foi possível descriptografar a imagem",
     "messageItem.imageUnavailable": "[Imagem indisponível]",
+    "messageItem.imageLoadFailed": "Não foi possível carregar a imagem",
     "messageItem.spoiler": "Spoiler",
     "messageItem.gifBadge": "GIF",
     "messageItem.gifOpen": "Abrir GIF",

@@ -180,6 +180,32 @@ describe("media auth without a ready service worker", () => {
         stop();
     });
 
+    it("retry() starts a failed image over with a fresh authed fetch", async () => {
+        fetchMock.mockImplementationOnce(async () => ({
+            ok: false,
+            blob: async () => new Blob(),
+        }));
+        const { retry, stop } = retryFor(MEDIA + "gave-up");
+        retry.onError(); // the <img> failed: authed fetch, which fails too
+        await flush();
+        flushSync();
+        expect(retry.failed).toBe(true);
+
+        retry.retry();
+        flushSync();
+        expect(retry.failed).toBe(false);
+        expect(retry.src).toBe(MEDIA + "gave-up");
+        // A second <img> failure gets the authed fetch again, not a give-up.
+        fetchMock.mockClear();
+        retry.onError();
+        await flush();
+        flushSync();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(retry.src).toMatch(/^blob:healed-/);
+        expect(retry.failed).toBe(false);
+        stop();
+    });
+
     it("re-requests broken authed <img>s when the worker becomes ready", () => {
         const broken = document.createElement("img");
         broken.src = MEDIA + "broken";

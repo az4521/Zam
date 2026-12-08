@@ -581,6 +581,8 @@ export interface MediaRetry {
     readonly pending: boolean;
     /** Wire to the `<img>`'s `onerror`. */
     onError: () => void;
+    /** Try a `failed` image again from the start (a Retry button). */
+    retry: () => void;
 }
 
 /**
@@ -760,6 +762,19 @@ export function createMediaRetry(
         },
         get pending() {
             return pending;
+        },
+        retry() {
+            // The user asked: start over as if the src had just been set, with
+            // the full retry budget. `failed` going false remounts the <img>,
+            // so even an unchanged src is requested again.
+            gen++;
+            cancelRetry();
+            waitingSrc = null;
+            attempts = 0;
+            tried = false;
+            pending = false;
+            failed = false;
+            effective = getSrc();
         },
         async onError() {
             const s = getSrc();
