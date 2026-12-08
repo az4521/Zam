@@ -98,10 +98,11 @@
         favouriteUrlForMxc,
     } from "$lib/stores/favourites.svelte";
     import {
-        fetchAttachmentBlob,
-        fetchDecryptedAttachmentBlob,
+        fetchRawAttachment,
+        fetchRawDecryptedAttachment,
         getHomeserverBaseUrl,
     } from "$lib/matrix/client";
+    import { fullImage, type FullImageSource } from "$lib/actions/fullImage";
     import { isSameOrigin } from "$lib/utils/mxcUri";
     import { authedVideoSrc } from "$lib/actions/authedVideoSrc";
     import { mediaVolume } from "$lib/actions/rememberVolume";
@@ -114,10 +115,10 @@
         authedMediaBlobUrl,
         fallbackDecodedUrl,
     } from "$lib/stores/mediaAuth.svelte";
-    import { isSvg, safeMediaBlob } from "$lib/utils/attachmentMime";
+    import { isSvg } from "$lib/utils/attachmentMime";
     import { STREAM_ENCRYPTED_MIN_BYTES } from "$lib/utils/streamThresholds";
     import type { EncryptedFileInfo } from "$lib/utils/decryptAttachment";
-    import { saveObjectUrl, revokeLater } from "$lib/utils/saveFile";
+    import { saveBlob, saveObjectUrl } from "$lib/utils/saveFile";
     import { placeholderStyle } from "$lib/utils/imagePlaceholder";
     import { frameSink, type FrameRelay } from "$lib/utils/frameRelay";
     import { safeDimension } from "$lib/utils/mediaDimensions";
@@ -243,7 +244,7 @@
     async function download(e: MouseEvent) {
         e.stopPropagation();
         // An encrypted original still decrypting: nothing to save yet.
-        if (!src) return;
+        if (!src && !encryptedFile) return;
         const name = filenameFromSrc();
         const quiet = e.shiftKey;
         try {
@@ -254,33 +255,40 @@
                 await saveObjectUrl(videoBlobUrl, name, { quiet });
                 return;
             }
-            let objectUrl: string;
-            try {
-                // Homeserver media uses authenticated media endpoints — the
-                // token must be attached, and fetchAttachmentBlob refuses to
-                // send it anywhere but the homeserver (throws on foreign URLs).
-                objectUrl = encryptedFile
-                    ? await fetchDecryptedAttachmentBlob(
-                          encryptedFile,
-                          mimetype ?? undefined,
-                      )
-                    : await fetchAttachmentBlob(src);
-            } catch {
-                // Non-homeserver media (e.g. an embedded tweet photo): fetch it
-                // directly, with no auth attached.
-                objectUrl = URL.createObjectURL(
-                    await safeMediaBlob(await (await fetch(src)).blob()),
-                );
+            if (encryptedFile && (vector || !src.startsWith("blob:"))) {
+                const { blob, mimetype: mime } =
+                    await fetchRawDecryptedAttachment(
+                        encryptedFile,
+                        mimetype ?? undefined,
+                    );
+                await saveBlob(blob, name, {
+                    quiet,
+                    mime: mime || mimetype || undefined,
+                });
+                return;
             }
             try {
-                await saveObjectUrl(objectUrl, name, { quiet });
-            } finally {
-                revokeLater(objectUrl);
+                // Homeserver media uses authenticated media endpoints — the
+                // token must be attached, and fetchRawAttachment refuses to
+                // send it anywhere but the homeserver (throws on foreign URLs).
+                const { blob, mimetype: mime } = await fetchRawAttachment(src);
+                await saveBlob(blob, name, {
+                    quiet,
+                    mime: mime || mimetype || undefined,
+                });
+            } catch {
+                // Non-homeserver media (e.g. an embedded tweet photo or an
+                // already-decrypted non-SVG blob URL): fetch it directly.
+                const raw = await (await fetch(src)).blob();
+                await saveBlob(raw, name, {
+                    quiet,
+                    mime: raw.type || mimetype || undefined,
+                });
             }
         } catch (err) {
             console.error("Failed to download media", err);
             // Last resort (e.g. a CORS-blocked foreign image): open it.
-            window.open(src, "_blank", "noopener,noreferrer");
+            if (src) window.open(src, "_blank", "noopener,noreferrer");
         }
     }
 
@@ -431,11 +439,28 @@
             if (url) URL.revokeObjectURL(url);
         };
     });
+    function lightboxOriginal(): FullImageSource | null {
+        const name = filenameFromSrc();
+        if (encryptedFile) {
+            if (src.startsWith("blob:") && !vector) {
+                return { kind: "url", url: src, name };
+            }
+            return {
+                kind: "encrypted",
+                file: encryptedFile,
+                mimetype: mimetype ?? undefined,
+                name,
+            };
+        }
+        return src ? { kind: "url", url: src, name } : null;
+    }
+
     async function onImgError() {
-        if (encryptedFile || authedFallbackTried || !src) return;
-        authedFallbackTried = true;
+        if (authedFallbackTried || !src) return;
         const want = src;
         const local = want.startsWith("blob:") || want.startsWith("data:");
+        if (encryptedFile && !local) return;
+        authedFallbackTried = true;
         const url = local
             ? await fallbackDecodedUrl(want)
             : await authedMediaBlobUrl(want, mimetype ?? undefined);
@@ -1462,6 +1487,7 @@
                     bind:this={imgEl}
                     src={shownSrc || undefined}
                     {alt}
+                    use:fullImage={lightboxOriginal}
                     class="pointer-events-auto"
                     data-own-retry
                     onload={() => {

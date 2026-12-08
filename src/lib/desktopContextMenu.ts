@@ -9,6 +9,8 @@ import { t } from "$lib/i18n";
 import {
     fetchAttachmentBlob,
     fetchDecryptedAttachmentBlob,
+    fetchRawAttachment,
+    fetchRawDecryptedAttachment,
     getHomeserverBaseUrl,
 } from "$lib/matrix/client";
 import {
@@ -17,7 +19,7 @@ import {
 } from "$lib/actions/fullImage";
 import { isSameOrigin } from "$lib/utils/mxcUri";
 import { safeMediaBlob } from "$lib/utils/attachmentMime";
-import { saveObjectUrl, revokeLater } from "$lib/utils/saveFile";
+import { saveBlob, saveObjectUrl } from "$lib/utils/saveFile";
 import { showErrorToast } from "$lib/stores/toasts.svelte";
 
 /** Timeline images may show a server-side thumbnail; save the original. */
@@ -70,7 +72,7 @@ function markedOriginal(srcUrl: string): FullImageSource | null {
     return fullImageSourceOf(img);
 }
 
-/** Fetch or decrypt a marked original. `owned`: the caller revokes it. */
+/** Fetch or decrypt a marked original (sanitized, for Copy image). `owned`: the caller revokes it. */
 async function fetchOriginal(
     src: FullImageSource,
 ): Promise<{ url: string; owned: boolean }> {
@@ -80,44 +82,60 @@ async function fetchOriginal(
             owned: true,
         };
     if (src.url.startsWith("blob:")) return { url: src.url, owned: false };
-    return { url: await fetchAttachmentBlob(src.url), owned: true };
+    const base = getHomeserverBaseUrl();
+    if (base && isSameOrigin(src.url, base)) {
+        return { url: await fetchAttachmentBlob(src.url), owned: true };
+    }
+    const resp = await fetch(src.url);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    return {
+        url: URL.createObjectURL(await safeMediaBlob(await resp.blob())),
+        owned: true,
+    };
+}
+
+async function saveRawUrl(url: string, name: string): Promise<void> {
+    if (url.startsWith("blob:")) {
+        // Decrypted / already-fetched non-SVG media: the page owns this URL.
+        await saveObjectUrl(url, name);
+        return;
+    }
+    const base = getHomeserverBaseUrl();
+    if (base && isSameOrigin(url, base)) {
+        const { blob, mimetype } = await fetchRawAttachment(url);
+        await saveBlob(blob, name, { mime: mimetype });
+        return;
+    }
+    // Foreign / same-app media: no token, plain fetch.
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const raw = await resp.blob();
+    await saveBlob(raw, name, { mime: raw.type });
 }
 
 async function saveImage(srcUrl: string): Promise<void> {
     const marked = markedOriginal(srcUrl);
     if (marked) {
-        const { url, owned } = await fetchOriginal(marked);
-        try {
-            await saveObjectUrl(url, marked.name || filenameFor(srcUrl));
-        } finally {
-            if (owned) revokeLater(url);
+        const name = marked.name || filenameFor(srcUrl);
+        if (marked.kind === "encrypted") {
+            const { blob, mimetype } = await fetchRawDecryptedAttachment(
+                marked.file,
+                marked.mimetype,
+            );
+            await saveBlob(blob, name, { mime: mimetype });
+            return;
         }
+        await saveRawUrl(marked.url, name);
         return;
     }
-    let objectUrl: string;
-    let owned = true;
     if (srcUrl.startsWith("blob:")) {
-        // Decrypted / already-fetched media: the page owns this URL.
-        objectUrl = srcUrl;
-        owned = false;
-    } else {
-        const base = getHomeserverBaseUrl();
-        if (base && isSameOrigin(srcUrl, base)) {
-            objectUrl = await fetchAttachmentBlob(fullSizeUrl(srcUrl));
-        } else {
-            // Foreign / same-app media: no token, plain fetch.
-            const resp = await fetch(srcUrl);
-            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-            objectUrl = URL.createObjectURL(
-                await safeMediaBlob(await resp.blob()),
-            );
-        }
+        await saveObjectUrl(srcUrl, filenameFor(srcUrl));
+        return;
     }
-    try {
-        await saveObjectUrl(objectUrl, filenameFor(srcUrl));
-    } finally {
-        if (owned) revokeLater(objectUrl);
-    }
+    const base = getHomeserverBaseUrl();
+    const target =
+        base && isSameOrigin(srcUrl, base) ? fullSizeUrl(srcUrl) : srcUrl;
+    await saveRawUrl(target, filenameFor(srcUrl));
 }
 
 // Canvas size browsers reliably allow; a bigger original is scaled down.

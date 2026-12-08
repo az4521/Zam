@@ -608,6 +608,8 @@ export {
     mxcToHttp,
     fetchAttachmentBlob,
     fetchDecryptedAttachmentBlob,
+    fetchRawAttachment,
+    fetchRawDecryptedAttachment,
     fetchMediaBytes,
     getContentType,
     fetchRoomMediaPage,

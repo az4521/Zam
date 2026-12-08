@@ -7,6 +7,7 @@ vi.mock("./runtime", () => ({
     get matrixClient() {
         return slot.client;
     },
+    getClient: () => slot.client,
     captureClient: () => {
         if (!slot.client) throw new Error("Not logged in");
         return { client: slot.client, generation: 1 };
@@ -33,11 +34,15 @@ const faststart = vi.hoisted(() => ({
 vi.mock("$lib/utils/mp4Faststart", () => ({ faststartMp4: faststart.fn }));
 
 import {
+    fetchAttachmentBlob,
+    fetchRawAttachment,
+    fetchRawDecryptedAttachment,
     leftFailedEcho,
     sendExistingMedia,
     sendFile,
     sendGallery,
 } from "./media";
+import { encryptAttachment } from "$lib/utils/encryptAttachment";
 import type { ReusableMedia } from "./favouriteFile";
 import { setFaststartVideos } from "$lib/stores/settings.svelte";
 
@@ -55,6 +60,8 @@ function makeClient() {
             return { getPendingEvent: (id: string) => pending.get(id) };
         }),
         cancelPendingEvent: vi.fn(),
+        getHomeserverUrl: () => "https://hs.example",
+        getAccessToken: () => "secret-token",
     };
 }
 
@@ -468,5 +475,85 @@ describe("posting a media event", () => {
                 mimetype: "image/heic",
             }),
         });
+    });
+});
+
+describe("raw attachment downloads vs sanitized rendering", () => {
+    const rawSvg =
+        '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><stop></stop><rect width="1" height="1"/></svg>';
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    it("fetchRawAttachment returns exact unmodified SVG bytes pinned to application/octet-stream", async () => {
+        const fetchMock = vi.fn().mockResolvedValue(
+            new Response(rawSvg, {
+                status: 200,
+                headers: { "content-type": "image/svg+xml; charset=utf-8" },
+            }),
+        );
+        vi.stubGlobal("fetch", fetchMock);
+
+        const res = await fetchRawAttachment(
+            "https://hs.example/_matrix/client/v1/media/download/hs.example/abc",
+        );
+
+        expect(res.mimetype).toBe("image/svg+xml; charset=utf-8");
+        expect(res.blob.type).toBe("application/octet-stream");
+        expect(await res.blob.text()).toBe(rawSvg);
+        await expect(
+            fetchRawAttachment("https://evil.example/_matrix/media/abc"),
+        ).rejects.toThrow("Refusing to fetch a non-homeserver URL with auth");
+    });
+
+    it("fetchRawDecryptedAttachment decrypts exact unmodified SVG bytes pinned to application/octet-stream", async () => {
+        const plaintext = new TextEncoder().encode(rawSvg);
+        const { data, info } = await encryptAttachment(plaintext.buffer);
+        const fetchMock = vi.fn().mockResolvedValue(
+            new Response(data, {
+                status: 200,
+                headers: { "content-type": "application/octet-stream" },
+            }),
+        );
+        vi.stubGlobal("fetch", fetchMock);
+
+        const res = await fetchRawDecryptedAttachment(
+            { ...info, url: "mxc://hs.example/enc123" },
+            "image/svg+xml",
+        );
+
+        expect(res.mimetype).toBe("image/svg+xml");
+        expect(res.blob.type).toBe("application/octet-stream");
+        expect(await res.blob.text()).toBe(rawSvg);
+    });
+
+    it("fetchAttachmentBlob still sanitizes SVGs and keeps image/svg+xml for rendering", async () => {
+        let renderedBlob: Blob | null = null;
+        vi.spyOn(URL, "createObjectURL").mockImplementation(
+            (obj: Blob | MediaSource) => {
+                renderedBlob = obj as Blob;
+                return "blob:rendered-svg";
+            },
+        );
+        const fetchMock = vi.fn().mockResolvedValue(
+            new Response(rawSvg, {
+                status: 200,
+                headers: { "content-type": "image/svg+xml" },
+            }),
+        );
+        vi.stubGlobal("fetch", fetchMock);
+
+        const url = await fetchAttachmentBlob(
+            "https://hs.example/_matrix/client/v1/media/download/hs.example/abc",
+        );
+
+        expect(url).toBe("blob:rendered-svg");
+        expect(renderedBlob).not.toBeNull();
+        expect(renderedBlob!.type).toBe("image/svg+xml");
+        const text = await renderedBlob!.text();
+        expect(text).not.toContain("<script");
+        expect(text).toContain("<rect");
     });
 });

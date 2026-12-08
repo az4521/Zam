@@ -8,6 +8,7 @@ import { t } from "$lib/i18n";
 
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { isMobileNative } from "./mobileNative";
+import { safeAttachmentMimeType } from "./attachmentMime";
 import { showToast } from "$lib/stores/toasts.svelte";
 
 interface MediaSaverPlugin {
@@ -120,6 +121,45 @@ export async function saveObjectUrl(
         return;
     }
     downloadObjectUrl(objectUrl, name);
+}
+
+/**
+ * Save `blob` to disk as `name` without altering its bytes. When `opts.mime`
+ * is passed (e.g. for an `image/svg+xml` download whose blob type is pinned to
+ * `application/octet-stream`), it supplies the missing-extension hint and the
+ * Android MediaSaver MIME without creating a scriptable `blob:` URL.
+ */
+export async function saveBlob(
+    blob: Blob,
+    name: string,
+    opts: { quiet?: boolean; mime?: string } = {},
+): Promise<void> {
+    const effectiveMime = opts.mime || blob.type;
+    name = withExtension(name, effectiveMime);
+    const quietSave = opts.quiet ? window.desktop?.saveToDownloads : undefined;
+    if (quietSave) {
+        await quietSave(name, await blob.arrayBuffer());
+        showToast(t("saveFile.savedToDownloads"), { tone: "accent" });
+        return;
+    }
+    if (isAndroid()) {
+        await MediaSaver.save({
+            data: await blobToBase64(blob),
+            filename: name,
+            mimeType: effectiveMime || "application/octet-stream",
+        });
+        showToast(t("saveFile.savedToDownloads"), { tone: "accent" });
+        return;
+    }
+    const safeType = safeAttachmentMimeType(blob.type);
+    const safe =
+        safeType === blob.type ? blob : blob.slice(0, blob.size, safeType);
+    const objectUrl = URL.createObjectURL(safe);
+    try {
+        downloadObjectUrl(objectUrl, name);
+    } finally {
+        revokeLater(objectUrl);
+    }
 }
 
 /** Revoke an object URL once a download it started has had time to begin. */

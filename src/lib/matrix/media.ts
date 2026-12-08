@@ -38,7 +38,11 @@ import {
     thumbnailFields,
     type UploadedAttachment,
 } from "$lib/utils/encryptAttachment";
-import { imageMimeHint, safeMediaBlob } from "$lib/utils/attachmentMime";
+import {
+    imageMimeHint,
+    safeAttachmentMimeType,
+    safeMediaBlob,
+} from "$lib/utils/attachmentMime";
 import { exceedsUploadLimit, FileTooLargeError } from "$lib/utils/uploadLimits";
 import { parseMxc, isSameOrigin } from "$lib/utils/mxcUri";
 import { markPickerThumb, swControlsPage } from "$lib/utils/pickerThumbCache";
@@ -1020,11 +1024,10 @@ async function watchedUpload(
 
 const UPLOAD_PATH = "/_matrix/media/v3/upload";
 
-/** Fetch an attachment from the homeserver with auth and return an object URL for use in <video/audio src> and file downloads. */
-export async function fetchAttachmentBlob(
+async function fetchAuthedAttachmentBytes(
     httpUrl: string,
     opts: ReadProgressOptions = {},
-): Promise<string> {
+): Promise<{ bytes: Uint8Array<ArrayBuffer>; contentType: string | null }> {
     if (!matrixClient) throw new Error(t("media.notLoggedIn"));
     const baseUrl = matrixClient.getHomeserverUrl();
     // The access token must NEVER leave the homeserver. Refuse to attach it (or
@@ -1039,7 +1042,7 @@ export async function fetchAttachmentBlob(
     const token = matrixClient.getAccessToken();
     const headers: Record<string, string> = {};
     if (token) headers["Authorization"] = `Bearer ${token}`;
-    const { bytes, contentType } = await runMediaRequest(async () => {
+    return runMediaRequest(async () => {
         const init: PriorityRequestInit = {
             headers,
             signal: opts.signal,
@@ -1057,10 +1060,41 @@ export async function fetchAttachmentBlob(
             contentType: resp.headers.get("content-type"),
         };
     }, opts.signal);
+}
+
+/** Fetch an attachment from the homeserver with auth and return an object URL for use in <video/audio src> and file downloads. */
+export async function fetchAttachmentBlob(
+    httpUrl: string,
+    opts: ReadProgressOptions = {},
+): Promise<string> {
+    const { bytes, contentType } = await fetchAuthedAttachmentBytes(
+        httpUrl,
+        opts,
+    );
     // Same allowlist as a decrypted attachment: the server's sandbox CSP
     // doesn't follow the bytes into a blob URL of our origin.
     const blob = await safeMediaBlob(new Blob([bytes]), contentType);
     return URL.createObjectURL(blob);
+}
+
+/**
+ * Fetch an attachment from the homeserver with auth and return its exact,
+ * unmodified bytes in a Blob whose MIME type is pinned to the inert allowlist
+ * (so e.g. `image/svg+xml` becomes `application/octet-stream`), along with the
+ * declared `mimetype` metadata for saving to disk.
+ */
+export async function fetchRawAttachment(
+    httpUrl: string,
+    opts: ReadProgressOptions = {},
+): Promise<{ blob: Blob; mimetype: string }> {
+    const { bytes, contentType } = await fetchAuthedAttachmentBytes(
+        httpUrl,
+        opts,
+    );
+    return {
+        blob: new Blob([bytes], { type: safeAttachmentMimeType(contentType) }),
+        mimetype: contentType ?? "",
+    };
 }
 
 /** Fetch a homeserver media URL (with auth) as bytes, refusing anything over
@@ -1109,18 +1143,10 @@ export async function fetchMediaBytes(
     return bytes.buffer;
 }
 
-/**
- * Fetch an ENCRYPTED attachment (`content.file`) from the homeserver with auth,
- * decrypt it (AES-CTR, integrity-checked in decryptAttachment) and return the
- * plaintext as a Blob. The caller decides what to do with it: put it in the
- * shared decryptedBlobCache, or make an object URL of its own. Throws (never
- * returns a Blob) if the integrity hash fails.
- */
-export async function fetchDecryptedAttachment(
+async function fetchDecryptedAttachmentBytes(
     file: EncryptedFileInfo & { url: string },
-    mimetype?: string,
     opts: ReadProgressOptions = {},
-): Promise<Blob> {
+): Promise<ArrayBuffer> {
     if (!matrixClient) throw new Error(t("media.notLoggedIn"));
     const httpUrl = mxcToHttp(file.url);
     if (!httpUrl)
@@ -1150,12 +1176,44 @@ export async function fetchDecryptedAttachment(
         }
         return readBodyBytes(resp, opts);
     }, opts.signal);
-    const plaintext = await decryptAttachment(ciphertext.buffer, file);
+    return decryptAttachment(ciphertext.buffer, file);
+}
+
+/**
+ * Fetch an ENCRYPTED attachment (`content.file`) from the homeserver with auth,
+ * decrypt it (AES-CTR, integrity-checked in decryptAttachment) and return the
+ * plaintext as a Blob. The caller decides what to do with it: put it in the
+ * shared decryptedBlobCache, or make an object URL of its own. Throws (never
+ * returns a Blob) if the integrity hash fails.
+ */
+export async function fetchDecryptedAttachment(
+    file: EncryptedFileInfo & { url: string },
+    mimetype?: string,
+    opts: ReadProgressOptions = {},
+): Promise<Blob> {
+    const plaintext = await fetchDecryptedAttachmentBytes(file, opts);
     // The sender controls `mimetype`; pin it to an inert-media allowlist so a
     // future open-in-tab/iframe sink can't execute e.g. an image/svg+xml or
     // text/html blob in our origin (audit SEC-L9). SVG is the exception: it is
     // sanitized instead, so it keeps the type an <img> needs to render it.
     return safeMediaBlob(new Blob([plaintext]), mimetype);
+}
+
+/**
+ * Fetch and decrypt an ENCRYPTED attachment (`content.file`), returning its
+ * exact, unmodified plaintext bytes in a Blob whose MIME type is pinned to the
+ * inert allowlist, along with the declared `mimetype` metadata for saving.
+ */
+export async function fetchRawDecryptedAttachment(
+    file: EncryptedFileInfo & { url: string },
+    mimetype?: string,
+    opts: ReadProgressOptions = {},
+): Promise<{ blob: Blob; mimetype: string }> {
+    const plaintext = await fetchDecryptedAttachmentBytes(file, opts);
+    return {
+        blob: new Blob([plaintext], { type: safeAttachmentMimeType(mimetype) }),
+        mimetype: mimetype ?? "",
+    };
 }
 
 /**

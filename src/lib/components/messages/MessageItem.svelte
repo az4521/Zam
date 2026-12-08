@@ -109,6 +109,8 @@
         mxcToHttp,
         fetchAttachmentBlob,
         fetchDecryptedAttachmentBlob,
+        fetchRawAttachment,
+        fetchRawDecryptedAttachment,
         findEventById,
         fetchSingleEvent,
         sendReaction,
@@ -143,7 +145,7 @@
     import { policyErrorText } from "$lib/utils/policyRejection";
     import { isSendBlocked } from "$lib/utils/sendBlocked";
     import { forwardEventPermalink, readForward } from "$lib/utils/forwarded";
-    import { saveObjectUrl, revokeLater } from "$lib/utils/saveFile";
+    import { saveBlob } from "$lib/utils/saveFile";
     import { editableBody } from "$lib/matrix/editMessage";
     import { displayContent } from "$lib/utils/displayContent";
     import {
@@ -2314,7 +2316,7 @@
     function imageOriginal(): FullImageSource | null {
         const file = content?.file as EncryptedFile | undefined;
         if (file) {
-            if (encryptedImageFullUrl)
+            if (encryptedImageFullUrl && !isSvgImage)
                 return { kind: "url", url: encryptedImageFullUrl };
             const mime = (content?.info as { mimetype?: string } | undefined)
                 ?.mimetype;
@@ -2407,19 +2409,16 @@
         const file = content?.file as EncryptedFile | undefined;
         const fileUrl = file ? null : mxcToHttp(content?.url as string);
         if (!file && !fileUrl) return;
+        const infoMime = (content?.info as { mimetype?: string } | undefined)
+            ?.mimetype;
         try {
-            const blobUrl = file
-                ? await fetchDecryptedAttachmentBlob(
-                      file,
-                      (content?.info as { mimetype?: string } | undefined)
-                          ?.mimetype,
-                  )
-                : await fetchAttachmentBlob(fileUrl!);
-            try {
-                await saveObjectUrl(blobUrl, mediaFilename, { quiet });
-            } finally {
-                revokeLater(blobUrl);
-            }
+            const { blob, mimetype } = file
+                ? await fetchRawDecryptedAttachment(file, infoMime)
+                : await fetchRawAttachment(fileUrl!);
+            await saveBlob(blob, mediaFilename, {
+                quiet,
+                mime: mimetype || infoMime,
+            });
         } catch (err) {
             console.error("Failed to download attachment", err);
             showErrorToast("Failed to download attachment");
@@ -3979,6 +3978,7 @@
                             src={full ?? ""}
                             alt={mediaFilename}
                             filename={mediaFilename || undefined}
+                            encryptedFile={file}
                             placeholders={lightboxPlaceholders}
                             preview={file ? imagePreview : null}
                             dims={{ w: imgInfoW, h: imgInfoH }}

@@ -11,10 +11,11 @@
     } from "lucide-svelte";
     import {
         mxcToHttp,
-        fetchAttachmentBlob,
         fetchDecryptedAttachmentBlob,
+        fetchRawAttachment,
+        fetchRawDecryptedAttachment,
     } from "$lib/matrix/client";
-    import { saveObjectUrl, revokeLater } from "$lib/utils/saveFile";
+    import { saveBlob } from "$lib/utils/saveFile";
     import { GALLERY_MSGTYPE_UNSTABLE } from "$lib/utils/gallery";
     import {
         mediaItemKey,
@@ -36,6 +37,7 @@
     import { fullImage, type FullImageSource } from "$lib/actions/fullImage";
     import {
         imageMimeHint,
+        isSvg,
         shouldSkipServerThumbnail,
     } from "$lib/utils/attachmentMime";
     import {
@@ -402,7 +404,8 @@
         const name = media.name;
         if (media.encrypted && media.encryptedFile) {
             const done = decryptedFull[entry.key];
-            if (done) return { kind: "url", url: done, name };
+            if (done && !isSvg(media.mimetype, name))
+                return { kind: "url", url: done, name };
             return {
                 kind: "encrypted",
                 file: media.encryptedFile,
@@ -416,18 +419,16 @@
 
     async function download(media: RoomMediaItem): Promise<void> {
         try {
-            const blobUrl =
+            const { blob, mimetype } =
                 media.encrypted && media.encryptedFile
-                    ? await fetchDecryptedAttachmentBlob(
+                    ? await fetchRawDecryptedAttachment(
                           media.encryptedFile,
                           media.mimetype ?? undefined,
                       )
-                    : await fetchAttachmentBlob(mxcToHttp(media.url)!);
-            try {
-                await saveObjectUrl(blobUrl, media.name);
-            } finally {
-                revokeLater(blobUrl);
-            }
+                    : await fetchRawAttachment(mxcToHttp(media.url)!);
+            await saveBlob(blob, media.name, {
+                mime: mimetype || media.mimetype || undefined,
+            });
         } catch (e) {
             console.error("Failed to download attachment", e);
             showErrorToast(t("roomMediaPanel.failedToDownloadAttachment"));
@@ -620,8 +621,7 @@
             kind={viewerEntry.media.kind === "video" ? "video" : "image"}
             poster={viewerPoster}
             filename={viewerEntry.media.name}
-            encryptedFile={viewerEntry.media.encrypted &&
-            viewerEntry.media.kind === "video"
+            encryptedFile={viewerEntry.media.encrypted
                 ? viewerEntry.media.encryptedFile
                 : undefined}
             mimetype={viewerEntry.media.mimetype}

@@ -150,10 +150,46 @@ export function imageMimeHint(
     return undefined;
 }
 
-/** SMIL animation values. DOMPurify drops them all because an animation of
- *  `href` could set it to `javascript:`; svgPurifier allows them on anything
- *  else, so animated SVGs keep moving. */
+/** SMIL animation tags and values. DOMPurify's `svg` profile blocks `<animate>`,
+ *  `<set>`, and `from`/`to`/`by`/`values`/`calcMode` because animating `href`,
+ *  `xlink:href`, `style`, `src`, `xml:*`, or `on*` could inject scripts or
+ *  external fetches; svgPurifier keeps them for harmless attributes so animated
+ *  SVGs keep moving. */
+const ANIMATION_TAGS = ["animate", "set"] as const;
+const ANIMATION_ELEMENT_NAMES = new Set([
+    "animate",
+    "set",
+    "animatecolor",
+    "animatemotion",
+    "animatetransform",
+]);
 const ANIMATION_VALUES = new Set(["from", "to", "by", "values"]);
+const ANIMATION_ATTRS = [...ANIMATION_VALUES, "calcMode"];
+
+function isUnsafeAnimationTarget(target: string): boolean {
+    const name = target.trim().toLowerCase();
+    if (!name) return false;
+    return (
+        name.includes(":") ||
+        name === "href" ||
+        name === "style" ||
+        name === "src" ||
+        name.startsWith("on")
+    );
+}
+
+function hasUnsafeAnimationTarget(el: Element): boolean {
+    for (let i = 0; i < el.attributes.length; i++) {
+        const attr = el.attributes[i];
+        if (
+            attr.name.toLowerCase() === "attributename" &&
+            isUnsafeAnimationTarget(attr.value)
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
 
 /** A CSS `url(...)` that points anywhere but the same document (`url(#id)`). */
 const EXTERNAL_URL_SRC = String.raw`url\(\s*['"]?\s*(?!#)[^)]`;
@@ -171,6 +207,15 @@ let purifier: ReturnType<typeof DOMPurify> | null = null;
 function svgPurifier(): ReturnType<typeof DOMPurify> {
     if (purifier) return purifier;
     purifier = DOMPurify(window);
+    purifier.addHook("beforeSanitizeAttributes", (node) => {
+        if (
+            node.nodeType === 1 &&
+            ANIMATION_ELEMENT_NAMES.has(node.nodeName.toLowerCase()) &&
+            hasUnsafeAnimationTarget(node as Element)
+        ) {
+            node.parentNode?.removeChild(node);
+        }
+    });
     purifier.addHook("uponSanitizeAttribute", (node, data) => {
         // An SVG opened as a document (blob URL in a tab) fetches whatever it
         // references, which tells the sender who opened it. Keep only
@@ -188,9 +233,19 @@ function svgPurifier(): ReturnType<typeof DOMPurify> {
             data.keepAttr = false;
             return;
         }
-        if (!ANIMATION_VALUES.has(data.attrName)) return;
-        const target = (node as Element).getAttribute("attributeName") ?? "";
-        if (/href/i.test(target)) data.keepAttr = false;
+        if (
+            data.attrName === "attributename" &&
+            isUnsafeAnimationTarget(data.attrValue)
+        ) {
+            data.keepAttr = false;
+            return;
+        }
+        if (
+            ANIMATION_VALUES.has(data.attrName) &&
+            hasUnsafeAnimationTarget(node as Element)
+        ) {
+            data.keepAttr = false;
+        }
     });
     // <style> text isn't an attribute: strip imports and non-fragment url()s.
     purifier.addHook("afterSanitizeElements", (node) => {
@@ -245,7 +300,8 @@ export function sanitizedSvgBlob(bytes: ArrayBuffer | Uint8Array): Blob | null {
     svgPurifier().sanitize(root, {
         IN_PLACE: true,
         USE_PROFILES: { svg: true, svgFilters: true },
-        ADD_ATTR: [...ANIMATION_VALUES],
+        ADD_TAGS: [...ANIMATION_TAGS],
+        ADD_ATTR: [...ANIMATION_ATTRS],
     });
     // A root read from HTML may use `xlink:` attributes it never declared.
     if (

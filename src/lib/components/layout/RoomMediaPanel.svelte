@@ -6,8 +6,9 @@
         fetchRoomMediaPage,
         getIndexedMedia,
         isEventIndexActive,
-        fetchAttachmentBlob,
         fetchDecryptedAttachmentBlob,
+        fetchRawAttachment,
+        fetchRawDecryptedAttachment,
         mxcToHttp,
         type RoomMediaPage,
     } from "$lib/matrix/client";
@@ -21,7 +22,8 @@
         type HeldBlob,
     } from "$lib/utils/decryptedBlobCache";
     import { createTileImage } from "$lib/utils/tileImage";
-    import { saveObjectUrl, revokeLater } from "$lib/utils/saveFile";
+    import { saveBlob } from "$lib/utils/saveFile";
+    import { fullImage, type FullImageSource } from "$lib/actions/fullImage";
     import {
         mergeMediaPages,
         splitMediaItems,
@@ -39,6 +41,7 @@
     import LazyLightbox from "$lib/components/ui/LazyLightbox.svelte";
     import {
         imageMimeHint,
+        isSvg,
         shouldSkipServerThumbnail,
     } from "$lib/utils/attachmentMime";
     import {
@@ -247,20 +250,38 @@
         viewerIndex = next;
     }
 
+    function tileOriginal(media: RoomMediaItem): FullImageSource | null {
+        if (media.kind !== "image") return null;
+        const name = media.name;
+        if (media.encrypted && media.encryptedFile) {
+            const done = decryptedFull[mediaItemKey(media)];
+            if (done && !isSvg(media.mimetype, name)) {
+                return { kind: "url", url: done, name };
+            }
+            return {
+                kind: "encrypted",
+                file: media.encryptedFile,
+                mimetype: media.mimetype ?? undefined,
+                name,
+            };
+        }
+        const url = mxcToHttp(media.url);
+        return url ? { kind: "url", url, name } : null;
+    }
+
     async function download(item: RoomMediaItem, quiet = false): Promise<void> {
         try {
-            const blobUrl =
+            const { blob, mimetype } =
                 item.encrypted && item.encryptedFile
-                    ? await fetchDecryptedAttachmentBlob(
+                    ? await fetchRawDecryptedAttachment(
                           item.encryptedFile,
                           item.mimetype ?? undefined,
                       )
-                    : await fetchAttachmentBlob(mxcToHttp(item.url)!);
-            try {
-                await saveObjectUrl(blobUrl, item.name, { quiet });
-            } finally {
-                revokeLater(blobUrl);
-            }
+                    : await fetchRawAttachment(mxcToHttp(item.url)!);
+            await saveBlob(blob, item.name, {
+                quiet,
+                mime: mimetype || item.mimetype || undefined,
+            });
         } catch (e) {
             console.error("Failed to download attachment", e);
             showErrorToast(t("roomMediaPanel.failedToDownloadAttachment"));
@@ -664,6 +685,7 @@
                                 src={thumb}
                                 alt={media.name}
                                 loading="lazy"
+                                use:fullImage={() => tileOriginal(media)}
                                 data-own-retry
                                 class="w-full h-full object-cover"
                                 onerror={() => {
@@ -821,9 +843,7 @@
                     : null
                 : view.poster}
             filename={view.filename}
-            encryptedFile={item.encrypted && item.kind === "video"
-                ? item.encryptedFile
-                : undefined}
+            encryptedFile={item.encrypted ? item.encryptedFile : undefined}
             mimetype={item.mimetype}
             sizeHint={item.size}
             onClose={() => (viewerIndex = null)}

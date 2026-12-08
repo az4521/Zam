@@ -244,12 +244,50 @@ describe("safeMediaBlob with hostile uploads in an image field", () => {
 describe("sanitizedSvgBlob animation and shared hooks", () => {
     const enc = (s: string) => new TextEncoder().encode(s);
 
-    it("keeps animation values unless the animation targets href", async () => {
+    it("keeps animate elements with opacity, keyTimes, calcMode, dur, and repeatCount", async () => {
+        const blob = sanitizedSvgBlob(
+            enc(
+                '<svg xmlns="http://www.w3.org/2000/svg">' +
+                    '<g opacity="0"><animate attributeName="opacity" values="1;0;0;0" keyTimes="0;0.25;0.5;0.75" calcMode="discrete" dur="6s" repeatCount="indefinite"/><rect width="1" height="1"/></g>' +
+                    "</svg>",
+            ),
+        );
+        const out = await blob!.text();
+        expect(out).toContain("<animate");
+        expect(out).toContain('attributeName="opacity"');
+        expect(out).toContain('values="1;0;0;0"');
+        expect(out).toContain('keyTimes="0;0.25;0.5;0.75"');
+        expect(out).toContain('calcMode="discrete"');
+        expect(out).toContain('dur="6s"');
+        expect(out).toContain('repeatCount="indefinite"');
+    });
+
+    it("keeps set elements with harmless targets", async () => {
+        const blob = sanitizedSvgBlob(
+            enc(
+                '<svg xmlns="http://www.w3.org/2000/svg">' +
+                    '<rect width="1" height="1" visibility="hidden"><set attributeName="visibility" to="visible" begin="1s"/></rect>' +
+                    "</svg>",
+            ),
+        );
+        const out = await blob!.text();
+        expect(out).toContain("<set");
+        expect(out).toContain('attributeName="visibility"');
+        expect(out).toContain('to="visible"');
+        expect(out).toContain('begin="1s"');
+    });
+
+    it("keeps animation values unless the animation targets an unsafe attribute regardless of attribute order", async () => {
         const blob = sanitizedSvgBlob(
             enc(
                 '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">' +
                     '<path d="M0 0h1"><animateTransform attributeName="transform" type="rotate" from="0 5 5" to="360 5 5" dur="5s"/></path>' +
                     '<a xlink:href="#x"><animate attributeName="xlink:href" to="javascript:alert(1)"/><text>x</text></a>' +
+                    '<a href="#y"><animate to="https://evil.example/t.png" attributeName="href"/></a>' +
+                    '<rect width="1" height="1"><set attributeName="onload" to="alert(1)"/></rect>' +
+                    '<rect width="1" height="1"><animate to="alert(1)" attributeName="onload"/></rect>' +
+                    '<rect width="1" height="1"><animate attributeName="style" values="fill:url(https://evil.example/x)"/></rect>' +
+                    '<rect width="1" height="1"><set to="https://evil.example/" attributeName="xml:base"/></rect>' +
                     "</svg>",
             ),
         );
@@ -257,6 +295,74 @@ describe("sanitizedSvgBlob animation and shared hooks", () => {
         expect(out).toContain('from="0 5 5"');
         expect(out).toContain('to="360 5 5"');
         expect(out).not.toContain("javascript");
+        expect(out).not.toContain("evil.example");
+        expect(out).not.toContain("alert");
+        expect(out).not.toContain("onload");
+        expect(out).not.toContain("<animate ");
+        expect(out).not.toContain("<set");
+    });
+
+    it("strips SMIL event handler attributes while keeping harmless animate elements", async () => {
+        const blob = sanitizedSvgBlob(
+            enc(
+                '<svg xmlns="http://www.w3.org/2000/svg">' +
+                    '<rect width="1" height="1"><animate attributeName="opacity" from="0" to="1" dur="2s" onbegin="alert(1)" onend="alert(2)"/></rect>' +
+                    "</svg>",
+            ),
+        );
+        const out = await blob!.text();
+        expect(out).toContain("<animate");
+        expect(out).toContain('attributeName="opacity"');
+        expect(out).toContain('from="0"');
+        expect(out).toContain('to="1"');
+        expect(out).not.toContain("onbegin");
+        expect(out).not.toContain("onend");
+        expect(out).not.toContain("alert");
+    });
+
+    it("strips external url() from animation values while keeping same-document fragment references", async () => {
+        const blob = sanitizedSvgBlob(
+            enc(
+                '<svg xmlns="http://www.w3.org/2000/svg">' +
+                    '<defs><radialGradient id="skin"><stop offset="0" stop-color="red"/></radialGradient></defs>' +
+                    '<rect width="1" height="1"><animate attributeName="fill" values="red;url(https://evil.example/x)"/></rect>' +
+                    '<circle cx="5" cy="5" r="4"><animate attributeName="fill" values="url(#skin);red" dur="2s"/></circle>' +
+                    "</svg>",
+            ),
+        );
+        const out = await blob!.text();
+        expect(out).not.toContain("evil.example");
+        expect(out).toContain('values="url(#skin);red"');
+    });
+
+    it("keeps values attribute on feColorMatrix", async () => {
+        const matrix = "1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0";
+        const blob = sanitizedSvgBlob(
+            enc(
+                '<svg xmlns="http://www.w3.org/2000/svg">' +
+                    `<filter id="f"><feColorMatrix type="matrix" values="${matrix}"/></filter>` +
+                    "</svg>",
+            ),
+        );
+        const out = await blob!.text();
+        expect(out).toContain("<feColorMatrix");
+        expect(out).toContain(`values="${matrix}"`);
+    });
+
+    it("keeps animate and calcMode on the HTML fallback path", async () => {
+        const blob = sanitizedSvgBlob(
+            enc(
+                '<svg xmlns="http://www.w3.org/2000/svg">' +
+                    "<text>a&nbsp;b</text>" +
+                    '<rect width="1" height="1"><animate attributeName="opacity" values="1;0" keyTimes="0;0.5" calcMode="discrete" dur="2s" repeatCount="indefinite"/></rect>' +
+                    "</svg>",
+            ),
+        );
+        const out = await blob!.text();
+        expect(out).toContain("<animate");
+        expect(out).toContain('calcMode="discrete"');
+        expect(out).toContain('keyTimes="0;0.5"');
+        expect(out).toContain('repeatCount="indefinite"');
     });
 
     it("ignores hooks other code put on the shared DOMPurify", async () => {

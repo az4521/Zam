@@ -6,6 +6,7 @@
     import { messagesState } from "$lib/stores/messages.svelte";
     import LazyLightbox from "$lib/components/ui/LazyLightbox.svelte";
     import { cancelOffscreenImage } from "$lib/actions/cancelOffscreenImage";
+    import { fullImage, type FullImageSource } from "$lib/actions/fullImage";
     import {
         imageMimeHint,
         shouldSkipServerThumbnail,
@@ -196,6 +197,18 @@
         viewerSrc = fullBlobUrl;
     }
 
+    function pinnedOriginal(): FullImageSource | null {
+        if (kind !== "image") return null;
+        const name = mediaName;
+        const file = encryptedFileRef(content.file);
+        if (file) {
+            return { kind: "encrypted", file, mimetype: mediaMime, name };
+        }
+        const full =
+            typeof content.url === "string" ? mxcToHttp(content.url) : null;
+        return full ? { kind: "url", url: full, name } : null;
+    }
+
     const body = $derived(
         typeof content.body === "string" ? content.body : null,
     );
@@ -236,6 +249,7 @@
                     {alt}
                     loading="lazy"
                     class={visualClass}
+                    use:fullImage={pinnedOriginal}
                     use:cancelOffscreenImage={retry.src}
                     data-own-retry
                     onerror={retry.onError}
@@ -276,6 +290,8 @@
         filename={typeof content.filename === "string"
             ? content.filename
             : (body ?? undefined)}
+        encryptedFile={encryptedFileRef(content.file) ?? undefined}
+        mimetype={mediaMime ?? null}
         onClose={() => (viewerSrc = null)}
     />
 {/if}
