@@ -20,6 +20,8 @@
     } from "$lib/stores/widgets.svelte";
     import { roomsState } from "$lib/stores/rooms.svelte";
     import { showErrorToast, showToast } from "$lib/stores/toasts.svelte";
+    import Avatar from "$lib/components/ui/Avatar.svelte";
+    import { mxcToHttp } from "$lib/matrix/client";
     import {
         listRoomWidgets,
         onRoomWidgetsChange,
@@ -350,6 +352,14 @@
             >
                 <ArrowLeft size={16} />
             </button>
+            <Avatar
+                src={mxcToHttp(activeWidget.avatarUrl)}
+                name={activeWidget.name}
+                id={activeWidget.id}
+                size={20}
+                rounded="md"
+                person={false}
+            />
             <h3
                 class="text-xs font-semibold text-zam-textPrimary truncate flex-1 min-w-0"
             >
@@ -503,18 +513,28 @@
                         <button
                             type="button"
                             onclick={() => setActiveWidget(room.roomId, w.id)}
-                            class="flex-1 min-w-0 text-start p-2 rounded-lg hover:bg-zam-messageHover transition-colors"
+                            class="flex-1 min-w-0 flex items-center gap-2.5 text-start p-2 rounded-lg hover:bg-zam-messageHover transition-colors"
                         >
-                            <span
-                                class="block text-sm font-semibold text-zam-textPrimary truncate"
-                                >{w.name}</span
-                            >
-                            <span
-                                class="block text-xs text-zam-textMuted truncate"
-                                >{w.bundle
-                                    ? t("widgets.bundle.storedInRoom")
-                                    : (widgetOrigin(w.url) ?? w.url)}</span
-                            >
+                            <Avatar
+                                src={mxcToHttp(w.avatarUrl)}
+                                name={w.name}
+                                id={w.id}
+                                size={32}
+                                rounded="lg"
+                                person={false}
+                            />
+                            <span class="min-w-0 flex-1">
+                                <span
+                                    class="block text-sm font-semibold text-zam-textPrimary truncate"
+                                    >{w.name}</span
+                                >
+                                <span
+                                    class="block text-xs text-zam-textMuted truncate"
+                                    >{w.bundle
+                                        ? t("widgets.bundle.storedInRoom")
+                                        : (widgetOrigin(w.url) ?? w.url)}</span
+                                >
+                            </span>
                         </button>
                         {#if offeredUpdate(w)}
                             <button
