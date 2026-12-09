@@ -319,6 +319,12 @@
     // its alpha is drawn by the canvas player instead (webmPlayback.ts).
     const gifMode = $derived(isVideo && silent && loop);
     let gifUserPaused = $state(false);
+    // A GIF has no controls to share its gestures with, so it zooms and pans
+    // like an image; a video with controls does not.
+    const zoomable = $derived(!isVideo || gifMode);
+    // The WebM GIF's canvas, and a GIF's pixel width (for the zoom label).
+    let gifCanvasEl = $state<HTMLCanvasElement | null>(null);
+    let gifNaturalW = $state(0);
     let webmCanvasFailed = $state(false);
     let webmCanvasReady = $state(false);
     const webmCanvas = $derived(
@@ -344,6 +350,7 @@
     }
     function onWebmReady() {
         webmCanvasReady = true;
+        if (gifCanvasEl) gifNaturalW = gifCanvasEl.width;
     }
     function onWebmFail(err: unknown) {
         console.error("WebM GIF canvas failed, using the video element", err);
@@ -351,6 +358,8 @@
         webmCanvasFailed = true;
     }
     function toggleGifPlayback() {
+        // The click that ends a pan or pinch on the GIF is not a toggle.
+        if (performance.now() - gestureEndedAt < 400) return;
         if (webmCanvas) {
             gifUserPaused = !gifUserPaused;
             return;
@@ -431,6 +440,7 @@
             videoProgress = null;
             videoStreamBroke = false;
             gifUserPaused = false;
+            gifNaturalW = 0;
             webmCanvasFailed = false;
             webmCanvasReady = false;
         });
@@ -461,6 +471,10 @@
     // The whole viewer, which takes the wheel (the backdrop is under the image).
     let viewerEl = $state<HTMLDivElement | null>(null);
     let scale = $state(1);
+    // What the zoom transform moves: the image, or a GIF's video or canvas.
+    const zoomEl = $derived<HTMLElement | null>(
+        !isVideo ? imgEl : !gifMode ? null : webmCanvas ? gifCanvasEl : videoEl,
+    );
     let tx = $state(0);
     let ty = $state(0);
 
@@ -556,14 +570,18 @@
     // below 100%, a small one enlarged by fit mode above it.
     let layoutW = $state(0);
     $effect(() => {
-        const el = imgEl;
+        const el = zoomEl;
         if (!el || typeof ResizeObserver === "undefined") return;
         const ro = new ResizeObserver(() => (layoutW = el.offsetWidth));
         ro.observe(el);
         return () => ro.disconnect();
     });
     const zoomPercent = $derived.by(() => {
-        const natural = imgLoaded ? (loadedRatio?.w ?? 0) : 0;
+        const natural = isVideo
+            ? gifNaturalW
+            : imgLoaded
+              ? (loadedRatio?.w ?? 0)
+              : 0;
         // A vector has no pixel size: its zoom is relative to its fit.
         if (vector || !natural || !layoutW) return Math.round(scale * 100);
         return Math.round(((scale * layoutW) / renderScale / natural) * 100);
@@ -701,8 +719,8 @@
     /** How far the image may pan sideways either way from centre (see
      *  `panLimit`). 0 at fit; always 0 for a video. */
     function maxPanX(): number {
-        if (isVideo || !imgEl) return 0;
-        const w = (imgEl.offsetWidth * scale) / renderScale;
+        if (!zoomable || !zoomEl) return 0;
+        const w = (zoomEl.offsetWidth * scale) / renderScale;
         return panLimit(w, window.innerWidth, scale, true);
     }
 
@@ -864,6 +882,14 @@
     // True for the frames in which renderScale changes, so the transform
     // swaps without the transition animating it from the old ratio.
     let rebasing = $state(false);
+    // The image's transform, for a GIF (its box already follows a swipe).
+    const gifZoomStyle = $derived(
+        gifMode
+            ? `transform: translate(${tx}px, ${ty}px) scale(${scale}); ` +
+                  `transition: ${pointers.size === 0 && !rebasing ? "transform 0.2s ease" : "none"}; ` +
+                  `cursor: ${scale > 1 ? "grab" : "pointer"}; touch-action: none;`
+            : "",
+    );
     function setRenderScale(next: number) {
         holdStill();
         renderScale = next;
@@ -935,9 +961,9 @@
      *  edge plus a slack margin while zoomed, so edge text can be brought
      *  clear of the toolbar and caption overlays. */
     function clampPan() {
-        if (!imgEl) return;
-        const w = (imgEl.offsetWidth * scale) / renderScale;
-        const h = (imgEl.offsetHeight * scale) / renderScale;
+        if (!zoomEl) return;
+        const w = (zoomEl.offsetWidth * scale) / renderScale;
+        const h = (zoomEl.offsetHeight * scale) / renderScale;
         const maxX = panLimit(w, window.innerWidth, scale, true);
         const maxY = panLimit(h, window.innerHeight, scale);
         tx = Math.min(maxX, Math.max(-maxX, tx));
@@ -970,7 +996,7 @@
     /** Mouse wheel and trackpad zoom about the cursor. Non-passive, attached
      *  by the $effect below, so the page behind the viewer doesn't scroll. */
     function onWheel(e: WheelEvent) {
-        if (!imgEl) return;
+        if (!zoomEl) return;
         e.preventDefault();
         // Line and page wheels report small deltas; scale them to pixels.
         const dy =
@@ -992,7 +1018,7 @@
 
     $effect(() => {
         const el = viewerEl;
-        if (!el || isVideo) return;
+        if (!el || !zoomable) return;
         el.addEventListener("wheel", onWheel, { passive: false });
         return () => el.removeEventListener("wheel", onWheel);
     });
@@ -1019,7 +1045,7 @@
     function onPointerDown(e: PointerEvent) {
         // A video's own controls take its gestures; only a swipe on the
         // backdrop around it is handled.
-        if (isVideo && e.pointerType === "mouse") return;
+        if (!zoomable && e.pointerType === "mouse") return;
         // A new touch lands mid-animation: finish the release it interrupts.
         finishSettle();
         (e.target as Element).setPointerCapture?.(e.pointerId);
@@ -1063,7 +1089,7 @@
         if (pointers.size >= 2) {
             const [a, b] = [...pointers.values()];
             const d = dist(a, b);
-            if (lastDist > 0 && !isVideo) {
+            if (lastDist > 0 && zoomable) {
                 const m = midpoint(a, b);
                 zoomAt(d / lastDist, m.x, m.y);
             }
@@ -1099,7 +1125,7 @@
             }
             return;
         }
-        if (scale > 1 && !isVideo) {
+        if (scale > 1 && zoomable) {
             tx = panBaseTx + (e.clientX - panStartX);
             ty = panBaseTy + (e.clientY - panStartY);
             clampPan();
@@ -1135,7 +1161,7 @@
             );
             return;
         }
-        if (isVideo) return;
+        if (!zoomable) return;
         if (
             e.type === "pointerup" &&
             e.target === imgEl &&
@@ -1225,7 +1251,7 @@
             // preventDefault-ing) it would swallow the popstate the app's back
             // guard depends on. Leave every modified arrow to the browser.
             if (e.altKey || e.ctrlKey || e.metaKey) return;
-            if (!isVideo) {
+            if (zoomable) {
                 if (e.key === "+" || e.key === "=") {
                     e.preventDefault();
                     zoomCentre(ZOOM_STEP);
@@ -1491,6 +1517,7 @@
                             />
                         {/if}
                         <canvas
+                            bind:this={gifCanvasEl}
                             use:webmCanvasGif={{
                                 fetchBytes: loadWebmBytes,
                                 paused: gifUserPaused,
@@ -1502,12 +1529,17 @@
                             aria-label={alt}
                             onclick={toggleGifPlayback}
                             onkeydown={onGifKey}
+                            onpointerdown={onPointerDown}
+                            onpointermove={onPointerMove}
+                            onpointerup={onPointerUp}
+                            onpointercancel={onPointerUp}
+                            ondblclick={onImgDblClick}
                             class="max-w-full max-h-full rounded-lg {webmCanvasReady
                                 ? ''
                                 : 'hidden'}"
                             style="max-height: calc(100{vu}vh - {interfaceState.isMobile
                                 ? '6em'
-                                : '2em'});"
+                                : '2em'}); {gifZoomStyle}"
                         ></canvas>
                         {#if !webmCanvasReady}
                             <div
@@ -1548,6 +1580,21 @@
                                     ? toggleGifPlayback
                                     : undefined}
                                 onkeydown={gifMode ? onGifKey : undefined}
+                                onpointerdown={gifMode
+                                    ? onPointerDown
+                                    : undefined}
+                                onpointermove={gifMode
+                                    ? onPointerMove
+                                    : undefined}
+                                onpointerup={gifMode ? onPointerUp : undefined}
+                                onpointercancel={gifMode
+                                    ? onPointerUp
+                                    : undefined}
+                                ondblclick={gifMode ? onImgDblClick : undefined}
+                                onloadedmetadata={() => {
+                                    if (videoEl)
+                                        gifNaturalW = videoEl.videoWidth;
+                                }}
                                 muted={silent}
                                 autoplay
                                 preload="metadata"
@@ -1559,7 +1606,7 @@
                                     : 'bg-black'}"
                                 style="max-height: calc(100{vu}vh - {interfaceState.isMobile
                                     ? '6em'
-                                    : '2em'});"
+                                    : '2em'}); {gifZoomStyle}"
                             ></video>
                         {/key}
                         {#if videoStreamUrl && !videoReady}
@@ -1717,7 +1764,7 @@
                 </div>
             {/if}
         {/if}
-        {#if !isVideo}
+        {#if zoomable}
             <!-- Zoom controls, shown while the viewer is hovered or has focus.
                  Only the buttons take pointer events, so the rest of this
                  strip still reaches the backdrop and closes the viewer. -->
@@ -1769,42 +1816,44 @@
                         <path stroke-linecap="round" d="M12 5v14M5 12h14" />
                     </svg>
                 </button>
-                <button
-                    type="button"
-                    onclick={toggleFit}
-                    aria-pressed={fitToScreen}
-                    title={fitToScreen
-                        ? t("lightbox.actualSize")
-                        : t("lightbox.fitToScreen")}
-                    aria-label={t("lightbox.fitToScreen")}
-                    class="p-2 rounded-full hover:bg-black/70 transition-colors {fitToScreen
-                        ? 'bg-white/20'
-                        : ''}"
-                >
-                    <svg
-                        class="w-5 h-5"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        viewBox="0 0 24 24"
+                {#if !isVideo}
+                    <button
+                        type="button"
+                        onclick={toggleFit}
+                        aria-pressed={fitToScreen}
+                        title={fitToScreen
+                            ? t("lightbox.actualSize")
+                            : t("lightbox.fitToScreen")}
+                        aria-label={t("lightbox.fitToScreen")}
+                        class="p-2 rounded-full hover:bg-black/70 transition-colors {fitToScreen
+                            ? 'bg-white/20'
+                            : ''}"
                     >
-                        {#if fitToScreen}
-                            <!-- Arrows pointing in: back to actual size. -->
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"
-                            />
-                        {:else}
-                            <!-- Arrows pointing out: fill the screen. -->
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"
-                            />
-                        {/if}
-                    </svg>
-                </button>
+                        <svg
+                            class="w-5 h-5"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            viewBox="0 0 24 24"
+                        >
+                            {#if fitToScreen}
+                                <!-- Arrows pointing in: back to actual size. -->
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"
+                                />
+                            {:else}
+                                <!-- Arrows pointing out: fill the screen. -->
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"
+                                />
+                            {/if}
+                        </svg>
+                    </button>
+                {/if}
             </div>
         {/if}
     </div>
