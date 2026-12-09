@@ -35,6 +35,7 @@ jobs:
             - run: npm ci
             - run: npm run build
               env:
+                  NODE_OPTIONS: --max-old-space-size=4096
                   VITE_PUSH_GATEWAY_URL: ${{ vars.PUSH_GATEWAY_URL }}
                   VITE_VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
                   VITE_TG_PROXY_URL: ${{ secrets.TG_PROXY_URL }}
