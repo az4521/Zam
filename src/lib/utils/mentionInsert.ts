@@ -31,18 +31,20 @@ export function insertMention(params: {
     mentionStart: number;
     queryLength: number;
     label: string;
+    /** The trigger character at `mentionStart`; "#" for a room link. */
+    sigil?: "@" | "#";
 }): MentionInsertResult {
-    const { text, mentionStart, queryLength, label } = params;
+    const { text, mentionStart, queryLength, label, sigil = "@" } = params;
     const before = text.slice(0, mentionStart);
     const afterQuery = text.slice(mentionStart + 1 + queryLength);
     const query = text.slice(mentionStart + 1, mentionStart + 1 + queryLength);
-    const token = "@" + label;
+    const token = sigil + label;
     // The non-whitespace run straight after the caret. It is only the tail of
     // the name being completed when query + run is still a prefix of the label
     // ("@bo|bby" -> "bobby"). Unrelated text glued to the caret ("hello|world")
     // is kept.
     const run = afterQuery.match(/^\S*/)?.[0] ?? "";
-    const bareLabel = label.replace(/^@/, "").toLowerCase();
+    const bareLabel = label.replace(/^[@#]/, "").toLowerCase();
     const isNameTail =
         run.length > 0 && bareLabel.startsWith((query + run).toLowerCase());
     const rest = isNameTail ? afterQuery.slice(run.length) : afterQuery;

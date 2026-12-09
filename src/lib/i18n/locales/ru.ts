@@ -702,6 +702,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.preUploadAttachments": "Загружать вложения до отправки",
     "debugSettings.preUploadAttachmentsHint":
         "Начинает загружать файлы сразу после добавления, чтобы отправка была быстрее. Файлы, которые вы удалите до отправки, всё равно учитываются в лимите загрузки вашего сервера. Выключите, чтобы экономить трафик.",
+    "debugSettings.matrixUriRoomLinks": "Ссылки на комнаты как URI matrix:",
+    "debugSettings.matrixUriRoomLinksHint":
+        "Комнаты, выбранные через #, отправляются ссылками matrix: вместо ссылок matrix.to. Некоторые другие клиенты не умеют открывать ссылки matrix:.",
     "debugSettings.imageMaxMegabytes": "Максимальный размер изображения (МБ)",
     "debugSettings.imageMaxMegabytesHint":
         "Более крупные изображения не загружаются, вместо них показывается карточка для скачивания. 0 = без ограничения.",

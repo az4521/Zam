@@ -4,6 +4,11 @@
     import { onMount, tick, untrack } from "svelte";
     import type { MatrixEvent, Room } from "matrix-js-sdk";
     import {
+        getRooms,
+        getSpaces,
+        getSpaceChildIds,
+        getDirectRoomIds,
+        getRoomMentionLink,
         sendComposerContent,
         sendTextMessage,
         sendFormattedMessage,
@@ -250,7 +255,14 @@
         Smile,
         SendHorizontal,
         Users,
+        Hash,
     } from "lucide-svelte";
+    import { parentSpaceMap, spacePathIds } from "$lib/utils/spaceTree";
+    import {
+        rankRoomSuggestions,
+        roomTokenLabel,
+        type RoomSuggestion,
+    } from "$lib/utils/roomAutocomplete";
 
     interface Props {
         roomId: string;
@@ -565,6 +577,8 @@
     let mentionQuery = $state<string | null>(null); // null = picker closed
     let mentionStart = $state(0); // index of the @ in `text`
     let mentionSelectedIdx = $state(0);
+    // "@" picks people, "#" picks rooms; both share the query/selection state.
+    let mentionSigil = $state<"@" | "#">("@");
     // Map of displayName → userId for mentions inserted in the current message
     let pendingMentions = $state(new Map<string, string>());
     // Bumped once the room's full member list is loaded so the autocomplete can
@@ -574,7 +588,7 @@
     // to load the rest. Idempotent: loadMembersIfNeeded no-ops once loaded.
     let memberTick = $state(0);
     $effect(() => {
-        if (mentionQuery === null || !room) return;
+        if (mentionQuery === null || mentionSigil !== "@" || !room) return;
         const r = room;
         // Large rooms never load the full roster; the directory search below
         // fetches just the matches instead.
@@ -595,7 +609,14 @@
             clearTimeout(mentionSearchTimer);
             mentionSearchTimer = null;
         }
-        if (q === null || !r || q.length < 2 || !isLargeRoom(r)) return;
+        if (
+            q === null ||
+            mentionSigil !== "@" ||
+            !r ||
+            q.length < 2 ||
+            !isLargeRoom(r)
+        )
+            return;
         const timer = setTimeout(() => {
             if (mentionSearchTimer === timer) mentionSearchTimer = null;
             untrack(() => {
@@ -627,15 +648,54 @@
     // stays capped at MENTION_LIST_LIMIT.
     type MentionCandidate =
         | { kind: "user"; member: ReturnType<typeof getRoomMembers>[number] }
-        | { kind: "group"; group: MentionGroup };
+        | { kind: "group"; group: MentionGroup }
+        | { kind: "room"; room: RoomSuggestion };
     const MENTION_LIST_LIMIT = 8;
     const MENTION_GROUP_LIMIT = 3;
+
+    // Joined rooms (not spaces, not DMs) the "#" picker offers, each with the
+    // names of the joined spaces above it. Built only while "#" is open.
+    const roomSuggestionSource = $derived.by((): RoomSuggestion[] => {
+        if (mentionQuery === null || mentionSigil !== "#") return [];
+        void roomsState.roomsTick;
+        const spaces = getSpaces().filter(
+            (s) => s.getMyMembership() === "join",
+        );
+        const spaceNames = new Map(spaces.map((s) => [s.roomId, s.name]));
+        const parents = parentSpaceMap(
+            spaces.map((s) => s.roomId),
+            getSpaceChildIds,
+        );
+        const direct = getDirectRoomIds();
+        const active = roomsState.activeSpaceId;
+        return getRooms()
+            .filter(
+                (r) =>
+                    r.getMyMembership() === "join" &&
+                    !r.isSpaceRoom() &&
+                    !direct.has(r.roomId),
+            )
+            .map((r) => {
+                const pathIds = spacePathIds(r.roomId, (id) => parents.get(id));
+                return {
+                    roomId: r.roomId,
+                    name: r.name,
+                    alias: r.getCanonicalAlias(),
+                    path: pathIds.map((id) => spaceNames.get(id) ?? id),
+                    inActiveSpace: !!active && pathIds.includes(active),
+                };
+            });
+    });
 
     const mentionCandidates = $derived.by((): MentionCandidate[] => {
         void memberTick;
         // Group state is room/space state: re-derive when it changes.
         void roomsState.roomsTick;
         if (mentionQuery === null || !room) return [];
+        if (mentionSigil === "#")
+            return rankRoomSuggestions(mentionQuery, roomSuggestionSource).map(
+                (r) => ({ kind: "room", room: r }),
+            );
         const q = mentionQuery.toLowerCase();
         const ownId = getOwnUserId();
         const groups: MentionCandidate[] = mentionGroupsFor(roomId)
@@ -724,9 +784,17 @@
         const pos = getCaretOffset();
         const before = text.slice(0, pos);
         const match = before.match(/@(\S*)$/);
+        // "#" only at a word start, so "C#" or a URL fragment stays quiet;
+        // "##" (a heading) never opens it.
+        const hash = before.match(/(?:^|\s)#([^\s#]*)$/);
         if (match) {
+            mentionSigil = "@";
             mentionQuery = match[1];
             mentionStart = pos - match[0].length;
+        } else if (hash) {
+            mentionSigil = "#";
+            mentionQuery = hash[1];
+            mentionStart = pos - hash[1].length - 1;
         } else {
             mentionQuery = null;
         }
@@ -758,7 +826,38 @@
 
     function commitCandidate(candidate: MentionCandidate) {
         if (candidate.kind === "group") commitGroupMention(candidate.group);
+        else if (candidate.kind === "room") commitRoomLink(candidate.room);
         else commitMention(candidate.member);
+    }
+
+    // A picked room becomes "#Name" text, recorded like a mention pill but
+    // mapped to the room's link (matrix.to, or matrix: with the debug toggle);
+    // buildFormattedBody turns it into an anchor, never a ping.
+    function commitRoomLink(target: RoomSuggestion) {
+        const label = roomTokenLabel(target, roomSuggestionSource);
+        const inserted = insertMention({
+            text,
+            mentionStart,
+            queryLength: mentionQuery?.length ?? 0,
+            label,
+            sigil: "#",
+        });
+        text = inserted.text;
+        pendingMentions = new Map([
+            ...pendingMentions,
+            [
+                "#" + label,
+                getRoomMentionLink(
+                    target.roomId,
+                    settingsState.matrixUriRoomLinks,
+                ),
+            ],
+        ]);
+        mentionQuery = null;
+        tick().then(() => {
+            renderComposer(inserted.caret);
+            textareaEl?.focus();
+        });
     }
 
     // A group ping is plain "@handle" text: no pill, no pendingMentions entry.
@@ -1200,6 +1299,12 @@
     }
 
     function isMentionToken(token: string): boolean {
+        // A picked room link. Multi-word names arrive here one word at a
+        // time, so the first word of "#Two Words" highlights too.
+        if (token.startsWith("#"))
+            return [...pendingMentions.keys()].some(
+                (k) => k === token || k.startsWith(token + " "),
+            );
         if (!token.startsWith("@") || token.length < 2) return false;
         // Keys include the leading "@" (e.g. "@alice" or "@alice:hs").
         if (pendingMentions.has(token)) return true;
@@ -3285,7 +3390,24 @@
                     class:bg-zam-messageHover={i === mentionSelectedIdx}
                     onpointerenter={() => (mentionSelectedIdx = i)}
                 >
-                    {#if candidate.kind === "group"}
+                    {#if candidate.kind === "room"}
+                        <span
+                            class="w-6 h-6 shrink-0 flex items-center justify-center text-zam-textMuted"
+                            aria-hidden="true"
+                        >
+                            <Hash size={16} />
+                        </span>
+                        <span
+                            class="text-sm text-zam-textPrimary font-medium truncate shrink-0 max-w-[60%]"
+                        >
+                            {candidate.room.name}
+                        </span>
+                        {#if candidate.room.path.length}
+                            <span class="text-xs text-zam-textMuted truncate">
+                                {candidate.room.path.join(" › ")}
+                            </span>
+                        {/if}
+                    {:else if candidate.kind === "group"}
                         <span
                             class="w-6 h-6 shrink-0 rounded-full flex items-center justify-center bg-zam-messageHover text-zam-textMuted"
                             aria-hidden="true"

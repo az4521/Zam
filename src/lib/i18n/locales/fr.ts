@@ -675,6 +675,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Téléverser les pièces jointes avant l'envoi",
     "debugSettings.preUploadAttachmentsHint":
         "Commence à téléverser les fichiers dès qu'ils sont ajoutés, pour que l'envoi soit plus rapide. Les fichiers retirés avant l'envoi comptent quand même dans la limite de téléversement de ton serveur. Désactive pour économiser des données.",
+    "debugSettings.matrixUriRoomLinks": "Liens de salon en URI matrix:",
+    "debugSettings.matrixUriRoomLinksHint":
+        "Les salons choisis avec # sont envoyés en liens matrix: au lieu de liens matrix.to. Certains autres clients ne savent pas ouvrir les liens matrix:.",
     "debugSettings.imageMaxMegabytes": "Taille maximale d'image (Mo)",
     "debugSettings.imageMaxMegabytesHint":
         "Les images plus grandes affichent une carte de téléchargement au lieu de se charger. 0 = aucune limite.",

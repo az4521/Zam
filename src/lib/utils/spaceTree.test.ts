@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { nestedSpaceIds, topLevelSpaceOf } from "./spaceTree";
+import {
+    nestedSpaceIds,
+    parentSpaceMap,
+    spacePathIds,
+    topLevelSpaceOf,
+} from "./spaceTree";
 
 function graph(children: Record<string, string[]>) {
     const childIdsOf = (id: string) => children[id] ?? [];
@@ -41,5 +46,42 @@ describe("topLevelSpaceOf", () => {
         const nested = nestedSpaceIds(["a", "b", "c"], g.childIdsOf);
         expect(topLevelSpaceOf("c", g.parentsOf, nested)).toBe("a");
         expect(topLevelSpaceOf("a", g.parentsOf, nested)).toBe("a");
+    });
+});
+
+describe("parentSpaceMap / spacePathIds", () => {
+    const children: Record<string, string[]> = {
+        "!top": ["!sub", "!a"],
+        "!sub": ["!b", "!sub"],
+        "!other": ["!b"],
+    };
+    const map = parentSpaceMap(
+        ["!top", "!sub", "!other"],
+        (id) => children[id] ?? [],
+    );
+
+    it("maps each child to every joined parent, ignoring self-children", () => {
+        expect(map.get("!b")).toEqual(["!sub", "!other"]);
+        expect(map.get("!sub")).toEqual(["!top"]);
+        expect(map.has("!top")).toBe(false);
+    });
+
+    it("walks the first parent up to the top, outermost first", () => {
+        expect(spacePathIds("!b", (id) => map.get(id))).toEqual([
+            "!top",
+            "!sub",
+        ]);
+        expect(spacePathIds("!a", (id) => map.get(id))).toEqual(["!top"]);
+        expect(spacePathIds("!lone", (id) => map.get(id))).toEqual([]);
+    });
+
+    it("stops at a cycle and at maxDepth", () => {
+        const cyc = new Map([
+            ["!r", ["!x"]],
+            ["!x", ["!y"]],
+            ["!y", ["!x"]],
+        ]);
+        expect(spacePathIds("!r", (id) => cyc.get(id))).toEqual(["!y", "!x"]);
+        expect(spacePathIds("!r", (id) => cyc.get(id), 1)).toEqual(["!x"]);
     });
 });

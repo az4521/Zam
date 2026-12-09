@@ -23,6 +23,7 @@ const lookups = (over: Partial<PillLookups> = {}): PillLookups => ({
                 : null,
     dmUserId: (id) => (id === "!dm:hs" ? "@alice:hs" : null),
     memberAvatar: () => "https://hs/alice-av",
+    spacePath: (id) => (id === "!chat:hs" ? ["Outer", "Inner"] : []),
     ...over,
 });
 
@@ -31,6 +32,7 @@ describe("resolvePillLabel", () => {
         expect(resolvePillLabel("!chat:hs", lookups())).toEqual({
             kind: "room",
             name: "General Chat",
+            path: ["Outer", "Inner"],
         });
     });
 
@@ -38,6 +40,7 @@ describe("resolvePillLabel", () => {
         expect(resolvePillLabel("#chat:hs", lookups())).toEqual({
             kind: "room",
             name: "General Chat",
+            path: ["Outer", "Inner"],
         });
     });
 
@@ -45,6 +48,7 @@ describe("resolvePillLabel", () => {
         expect(resolvePillLabel("#other:hs", lookups())).toEqual({
             kind: "room",
             name: "other:hs",
+            path: [],
         });
     });
 
@@ -75,6 +79,7 @@ describe("resolvePillLabel", () => {
         expect(resolvePillLabel("!x:hs", l)).toEqual({
             kind: "room",
             name: "lobby",
+            path: [],
         });
     });
 });
@@ -91,6 +96,15 @@ describe("directRoomMap", () => {
 });
 
 describe("pillLabelKey", () => {
+    it("changes when the space path changes", () => {
+        expect(pillLabelKey({ kind: "room", name: "a", path: ["S"] })).not.toBe(
+            pillLabelKey({ kind: "room", name: "a", path: [] }),
+        );
+        expect(
+            pillLabelKey({ kind: "room", name: "a", path: ["S", "T"] }),
+        ).not.toBe(pillLabelKey({ kind: "room", name: "a", path: ["S T"] }));
+    });
+
     it("changes when the avatar changes", () => {
         expect(
             pillLabelKey({ kind: "dm", name: "A", avatarUrl: "x" }),
@@ -132,6 +146,19 @@ describe("links", () => {
     it("pills only raw URLs, not custom labels", () => {
         expect(shouldPillAnchor(href, href)).toBe(true);
         expect(shouldPillAnchor(href, "see here")).toBe(false);
+        // A "#room" label on a room link is a room mention: pilled.
+        expect(
+            shouldPillAnchor(
+                "https://matrix.to/#/%21r%3Ahs?via=hs",
+                "#general",
+            ),
+        ).toBe(true);
+        expect(shouldPillAnchor("matrix:r/general:hs", "#general")).toBe(true);
+        // ...but not on a message link, and not a bare "#".
+        expect(shouldPillAnchor(href, "#general")).toBe(false);
+        expect(
+            shouldPillAnchor("https://matrix.to/#/%21r%3Ahs", "# general"),
+        ).toBe(false);
         expect(
             shouldPillAnchor(
                 "https://matrix.to/#/@u:hs",

@@ -78,6 +78,11 @@ function renderLabel(
     };
     const nodes: Node[] = [];
     if (label.kind === "room") {
+        // "Space > Sub-space > #room" for a room inside joined spaces.
+        for (const space of label.path) {
+            nodes.push(span("zam-linkpill-space", space));
+            nodes.push(icon(doc, CHEVRON_PATH, false));
+        }
         nodes.push(span("zam-linkpill-hash", "#"));
         nodes.push(span("zam-linkpill-text", label.name));
     } else if (label.kind === "dm") {
@@ -112,13 +117,19 @@ function renderLabel(
         nodes.push(icon(doc, BUBBLE_PATH, true));
     }
     anchor.replaceChildren(...nodes);
+    const place =
+        label.kind === "room"
+            ? [...label.path, label.name].join(" › ")
+            : label.kind === "dm"
+              ? label.name
+              : "";
     anchor.setAttribute(
         "aria-label",
         label.kind === "unknown"
             ? text.aria
             : isMessage
-              ? text.ariaIn(label.name)
-              : label.name,
+              ? text.ariaIn(place)
+              : place,
     );
 }
 

@@ -421,7 +421,7 @@ import { mapUserSearchResults } from "$lib/utils/userSearch";
 import { mapPublicRooms, type DirectoryRoom } from "$lib/utils/roomDirectory";
 import { buildKnockOpts, knockReasonFromContent } from "$lib/utils/knock";
 import { viaFallbackCandidates } from "$lib/utils/joinFallback";
-import { matrixToUrl } from "../utils/matrixLinks";
+import { matrixRoomUri, matrixToUrl } from "../utils/matrixLinks";
 import { editIdsToRedact } from "../utils/editRedaction";
 import { extractSubspaceChildren } from "$lib/utils/spaceHierarchy";
 import {
@@ -8804,6 +8804,17 @@ export function getRoomShareLink(roomId: string): string {
     const alias = room?.getCanonicalAlias();
     if (alias) return matrixToUrl(alias);
     return matrixToUrl(roomId, roomViaServers(room));
+}
+
+/** A room link for the composer's # autocomplete: the same target as
+ *  getRoomShareLink (alias, else id + via), as a matrix.to link or, with
+ *  `matrixUri`, a matrix: URI. */
+export function getRoomMentionLink(roomId: string, matrixUri: boolean): string {
+    if (!matrixUri) return getRoomShareLink(roomId);
+    const room = matrixClient?.getRoom(roomId);
+    const alias = room?.getCanonicalAlias();
+    if (alias) return matrixRoomUri(alias);
+    return matrixRoomUri(roomId, roomViaServers(room));
 }
 
 /** A shareable matrix.to permalink to a specific event in a room. */

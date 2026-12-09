@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
     buildFormattedBody,
     emoticonsFromHtml,
+    isRoomLinkEntry,
     mentionsFromHtml,
 } from "./messageBody";
 
@@ -240,11 +241,10 @@ describe("mentionsFromHtml", () => {
         ).toEqual(new Map([["@Tom & Jerry <3 \"x\" 'y'", "@e:hs"]]));
     });
 
-    it("ignores room, event and non-user links", () => {
+    it("ignores event, non-user and non-# room links", () => {
         expect(
             mentionsFromHtml(
-                '<a href="https://matrix.to/#/#general:hs">#general</a>' +
-                    '<a href="https://matrix.to/#/!room:hs">room</a>' +
+                '<a href="https://matrix.to/#/!room:hs">room</a>' +
                     '<a href="https://matrix.to/#/!room:hs/$evt">evt</a>' +
                     '<a href="https://example.com/#/@x:hs">@X</a>',
             ),
@@ -257,5 +257,50 @@ describe("mentionsFromHtml", () => {
         ).toEqual(new Map());
         expect(mentionsFromHtml(undefined)).toEqual(new Map());
         expect(mentionsFromHtml(null)).toEqual(new Map());
+    });
+});
+
+describe("room links from the # autocomplete", () => {
+    const link = "https://matrix.to/#/%23general%3Ahs.tld";
+    const uri = "matrix:roomid/abc:hs.tld?via=hs.tld";
+
+    it("links a #Room token without pinging anyone", () => {
+        const r = buildFormattedBody("see #general now", {
+            mentions: new Map([["#general", link]]),
+            customEmojis: [],
+        });
+        expect(r.html).toBe(`see <a href="${link}">#general</a> now`);
+        expect(r.mentionedUserIds).toEqual([]);
+    });
+
+    it("escapes free-text room names and supports matrix: URIs", () => {
+        const r = buildFormattedBody("go to #Q&A room", {
+            mentions: new Map([["#Q&A room", uri]]),
+            customEmojis: [],
+        });
+        expect(r.html).toBe(`go to <a href="${uri}">#Q&amp;A room</a>`);
+    });
+
+    it("does not link a longer name that starts with the token", () => {
+        const r = buildFormattedBody("#general-chat", {
+            mentions: new Map([["#general", link]]),
+            customEmojis: [],
+        });
+        expect(r.html).toBeNull();
+    });
+
+    it("ignores entries whose value is not a room link", () => {
+        expect(isRoomLinkEntry("#general", "@alice:hs")).toBe(false);
+        expect(isRoomLinkEntry("#general", `${link}/%24ev`)).toBe(false);
+        expect(isRoomLinkEntry("general", link)).toBe(false);
+        expect(isRoomLinkEntry("#general", uri)).toBe(true);
+    });
+
+    it("round-trips room links through mentionsFromHtml for edits", () => {
+        const html = `<a href="${link}">#general</a> and <a href="${uri.replace("&", "&amp;")}">#Q&amp;A</a> and <a href="https://matrix.to/#/@a:hs">@a</a>`;
+        const map = mentionsFromHtml(html);
+        expect(map.get("#general")).toBe(link);
+        expect(map.get("#Q&A")).toBe(uri);
+        expect(map.get("@a")).toBe("@a:hs");
     });
 });

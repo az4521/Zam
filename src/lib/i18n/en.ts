@@ -707,6 +707,9 @@ export const en = {
     "debugSettings.preUploadAttachments": "Upload attachments before sending",
     "debugSettings.preUploadAttachmentsHint":
         "Starts uploading files as soon as they are added, so sending is faster. Files you remove before sending still count toward your server's upload limit. Turn off to save data.",
+    "debugSettings.matrixUriRoomLinks": "Room links as matrix: URIs",
+    "debugSettings.matrixUriRoomLinksHint":
+        "Rooms picked with # are sent as matrix: links instead of matrix.to links. Some other clients can't open matrix: links.",
     "debugSettings.imageMaxMegabytes": "Max image size (MB)",
     "debugSettings.imageMaxMegabytesHint":
         "Larger images show a download card instead of loading. 0 = no limit.",

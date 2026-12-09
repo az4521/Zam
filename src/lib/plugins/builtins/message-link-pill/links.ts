@@ -130,9 +130,17 @@ function looksLikeRawUrl(text: string, href: string): boolean {
     );
 }
 
-/** Pill a link only when it points at a room or message and shows its raw URL. */
+/**
+ * Pill a link when it points at a room or message and shows its raw URL, or
+ * when it is a room link labelled "#something" (a room mention, as Zam's #
+ * autocomplete and other clients' room pills send). Other custom labels are
+ * the sender's words and stay as they are.
+ */
 export function shouldPillAnchor(href: string, text: string): boolean {
-    return parseRoomOrMessageLink(href) !== null && looksLikeRawUrl(text, href);
+    const link = parseRoomOrMessageLink(href);
+    if (!link) return false;
+    if (looksLikeRawUrl(text, href)) return true;
+    return link.eventId === undefined && /^#\S/.test(text.trim());
 }
 
 /** Zam renders at most this many quoted-message cards per message. */

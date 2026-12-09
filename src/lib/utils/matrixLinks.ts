@@ -195,6 +195,25 @@ export function matrixToUrl(
     return base;
 }
 
+/**
+ * Build a `matrix:` URI (MSC2312) for a room alias or room id: `matrix:r/…`
+ * for an alias, `matrix:roomid/…?via=…` for a room id (not joinable without
+ * a server to ask). The sigil is dropped, as the scheme requires.
+ */
+export function matrixRoomUri(idOrAlias: string, via: string[] = []): string {
+    // The spec's examples keep the ":" before the server name literal.
+    const encode = (s: string) => encodeURIComponent(s).replace(/%3A/gi, ":");
+    if (idOrAlias.startsWith("#"))
+        return `matrix:r/${encode(idOrAlias.slice(1))}`;
+    const base = `matrix:roomid/${encode(idOrAlias.replace(/^!/, ""))}`;
+    if (!via.length) return base;
+    const qs = via
+        .slice(0, MAX_LINK_VIA)
+        .map((s) => `via=${encodeURIComponent(s)}`)
+        .join("&");
+    return `${base}?${qs}`;
+}
+
 // Bare mentions in message text: a sigil after a word boundary, a localpart,
 // and a dotted server name (optional port). Requiring the dot keeps things
 // like "#1:30pm" from linkifying; explicit links stay loose (see above).

@@ -56,3 +56,48 @@ export function topLevelSpaceOf(
     }
     return null;
 }
+
+/**
+ * Child id → the joined spaces that list it, in `spaceIds` order. Built once
+ * so a whole list of rooms can be walked without rescanning every space.
+ */
+export function parentSpaceMap(
+    spaceIds: readonly string[],
+    childIdsOf: (id: string) => readonly string[],
+): Map<string, string[]> {
+    const map = new Map<string, string[]>();
+    for (const space of spaceIds) {
+        for (const child of childIdsOf(space)) {
+            if (child === space) continue;
+            const list = map.get(child);
+            if (list) {
+                if (!list.includes(space)) list.push(space);
+            } else map.set(child, [space]);
+        }
+    }
+    return map;
+}
+
+/**
+ * The chain of joined spaces above `roomId`, outermost first ("Space >
+ * Sub-space" for a room in a sub-space). Follows the first parent at each
+ * step; stops at a cycle or after `maxDepth` spaces. Empty when the room is
+ * in no joined space.
+ */
+export function spacePathIds(
+    roomId: string,
+    parentsOf: (id: string) => readonly string[] | undefined,
+    maxDepth = 5,
+): string[] {
+    const path: string[] = [];
+    const seen = new Set([roomId]);
+    let current = roomId;
+    while (path.length < maxDepth) {
+        const next = (parentsOf(current) ?? []).find((p) => !seen.has(p));
+        if (!next) break;
+        seen.add(next);
+        path.unshift(next);
+        current = next;
+    }
+    return path;
+}

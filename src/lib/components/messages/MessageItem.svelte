@@ -2980,12 +2980,12 @@
 
     /** The URLs this message shows link previews for: the sender's MSC4095
      *  list when it sent one, else the body minus code and `<url>` links.
-     *  Message permalinks are left to the embed above. */
+     *  Matrix permalinks never get one: message links are left to the embed
+     *  above, and room/user links would only preview matrix.to's own page. */
     function previewableUrls(text: string): string[] {
-        return urlsToPreview(content, text, formattedBody()).filter((url) => {
-            const target = parseMatrixLink(url);
-            return !(target && target.kind !== "user" && target.eventId);
-        });
+        return urlsToPreview(content, text, formattedBody()).filter(
+            (url) => !parseMatrixLink(url),
+        );
     }
 
     // Extract http/https URLs from the plain body for link previews

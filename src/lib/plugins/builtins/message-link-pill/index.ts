@@ -11,11 +11,12 @@ import type { PluginModule, Disposable, ZamPluginApi } from "../../types";
 import { installMessageLinkPills } from "./pills";
 import { directRoomMap, resolvePillLabel, type PillLookups } from "./label";
 import { MESSAGE_LINK_PILL_CSS } from "./styles";
+import { parentSpaceMap, spacePathIds } from "$lib/utils/spaceTree";
 
 export const manifest: Manifest = {
     id: "org.zam.community.message-link-pill",
     name: t("messageLinkPill.name"),
-    version: "1.2.0",
+    version: "1.3.0",
     description: t("messageLinkPill.description"),
     author: "Zam community",
     entry: "builtin",
@@ -26,6 +27,34 @@ export const manifest: Manifest = {
 function createLookups(zam: ZamPluginApi): PillLookups & { reset(): void } {
     let direct: Map<string, string> | null = null;
     let aliases: Map<string, string> | null = null;
+    let spaces: {
+        parents: Map<string, string[]>;
+        names: Map<string, string>;
+    } | null = null;
+
+    // Joined spaces and their m.space.child lists (a child needs a non-empty
+    // `via`, as in the room list).
+    const spaceGraph = () => {
+        if (spaces) return spaces;
+        const joined = zam.matrix.getRooms().filter((r) => r.isSpace);
+        const children = (id: string) =>
+            zam.matrix
+                .listState(id, "m.space.child")
+                .filter(
+                    (e) =>
+                        Array.isArray(e.content.via) &&
+                        e.content.via.length > 0,
+                )
+                .map((e) => e.stateKey);
+        spaces = {
+            parents: parentSpaceMap(
+                joined.map((r) => r.roomId),
+                children,
+            ),
+            names: new Map(joined.map((r) => [r.roomId, r.name])),
+        };
+        return spaces;
+    };
 
     const aliasMap = () => {
         if (aliases) return aliases;
@@ -49,6 +78,7 @@ function createLookups(zam: ZamPluginApi): PillLookups & { reset(): void } {
         reset() {
             direct = null;
             aliases = null;
+            spaces = null;
         },
         roomIdForAlias: (alias) => aliasMap().get(alias) ?? null,
         room(roomId) {
@@ -59,6 +89,12 @@ function createLookups(zam: ZamPluginApi): PillLookups & { reset(): void } {
         dmUserId(roomId) {
             direct ??= directRoomMap(zam.matrix.getAccountData("m.direct"));
             return direct.get(roomId) ?? null;
+        },
+        spacePath(roomId) {
+            const { parents, names } = spaceGraph();
+            return spacePathIds(roomId, (id) => parents.get(id)).map(
+                (id) => names.get(id) ?? id,
+            );
         },
         memberAvatar(roomId, userId) {
             const m = zam.matrix

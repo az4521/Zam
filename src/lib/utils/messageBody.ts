@@ -1,4 +1,19 @@
-import { parseMarkdown } from "./markdown";
+import { escapeHtml, parseMarkdown } from "./markdown";
+import { parseMatrixLink } from "./matrixLinks";
+
+/**
+ * A composer map entry for a room link: a "#Room" token whose value is a
+ * room permalink (matrix.to or matrix:) rather than a user id.
+ */
+export function isRoomLinkEntry(token: string, value: string): boolean {
+    if (!token.startsWith("#")) return false;
+    const target = parseMatrixLink(value);
+    return (
+        /^(https:\/\/matrix\.to\/|matrix:)/i.test(value) &&
+        (target?.kind === "room" || target?.kind === "alias") &&
+        !target.eventId
+    );
+}
 
 /** Minimal shape the body-builder needs from a custom emoji (subset of client.ts CustomEmoji). */
 export interface EmojiSubstitution {
@@ -87,6 +102,20 @@ export function mentionsFromHtml(
         "&#39;": "'",
         "&#x27;": "'",
     };
+    const textOf = (s: string) =>
+        s
+            .replace(/<[^>]*>/g, "")
+            .replace(/&(?:amp|lt|gt|quot|#39|#x27);/g, (e) => entities[e] ?? e)
+            .trim();
+    // Room links the room autocomplete inserted ("#Room" → its permalink),
+    // so an edit keeps them as links.
+    for (const [, rawHref, inner] of html.matchAll(
+        /<a\b[^>]*?\bhref\s*=\s*"((?:https:\/\/matrix\.to\/|matrix:)[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi,
+    )) {
+        const text = textOf(inner);
+        const href = textOf(rawHref);
+        if (isRoomLinkEntry(text, href)) out.set(text, href);
+    }
     for (const [, href, inner] of html.matchAll(
         /<a\b[^>]*?\bhref\s*=\s*"https:\/\/matrix\.to\/#\/([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi,
     )) {
@@ -100,10 +129,7 @@ export function mentionsFromHtml(
             continue;
         }
         if (!id.startsWith("@") || !id.includes(":")) continue;
-        const text = inner
-            .replace(/<[^>]*>/g, "")
-            .replace(/&(?:amp|lt|gt|quot|#39|#x27);/g, (e) => entities[e] ?? e)
-            .trim();
+        const text = textOf(inner);
         if (!text) continue;
         out.set(text, id);
     }
@@ -173,6 +199,24 @@ export function buildFormattedBody(
     for (const [token, userId] of mentions) {
         const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         const pattern = `${escaped}(?![\\w:.-])`;
+        // A "#Room" picked from the room autocomplete maps to the room's
+        // link (matrix.to or matrix:): a link, not a ping. Room names are
+        // free text, so the token is matched in its HTML-escaped form.
+        if (isRoomLinkEntry(token, userId)) {
+            if (!new RegExp(pattern).test(plain)) continue;
+            const htmlToken = escapeHtml(token);
+            const htmlPattern = new RegExp(
+                `${htmlToken.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w:.-])`,
+                "g",
+            );
+            const link = `<a href="${escapeHtml(userId)}">${htmlToken}</a>`;
+            const next = html.replace(htmlPattern, () => link);
+            if (next !== html) {
+                html = next;
+                changed = true;
+            }
+            continue;
+        }
         if (new RegExp(pattern).test(plain)) {
             const link = `<a href="https://matrix.to/#/${userId}">${token}</a>`;
             html = html.replace(new RegExp(pattern, "g"), link);

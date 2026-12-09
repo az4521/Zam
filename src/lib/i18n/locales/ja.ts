@@ -625,6 +625,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.preUploadAttachments": "送信前に添付ファイルをアップロード",
     "debugSettings.preUploadAttachmentsHint":
         "ファイルを追加した時点でアップロードを開始するため、送信が速くなります。送信前に削除したファイルも、サーバーのアップロード上限にはカウントされます。データを節約するにはオフにしてください。",
+    "debugSettings.matrixUriRoomLinks": "ルームリンクを matrix: URI にする",
+    "debugSettings.matrixUriRoomLinksHint":
+        "# で選んだルームを matrix.to リンクではなく matrix: リンクで送信します。他のクライアントによっては matrix: リンクを開けません。",
     "debugSettings.imageMaxMegabytes": "画像の最大サイズ（MB）",
     "debugSettings.imageMaxMegabytesHint":
         "これより大きい画像は読み込まず、ダウンロードカードを表示します。0 = 制限なし。",

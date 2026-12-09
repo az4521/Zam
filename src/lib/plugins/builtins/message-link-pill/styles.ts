@@ -3,7 +3,7 @@ export const MESSAGE_LINK_PILL_CSS = `
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    max-width: min(100%, 280px);
+    max-width: min(100%, 360px);
     padding: 1px 8px;
     border: 1px solid var(--zam-divider, #3f4147);
     border-radius: 9999px;
@@ -29,6 +29,14 @@ export const MESSAGE_LINK_PILL_CSS = `
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+/* Parent space names before "#room": shrink first, so the room name wins. */
+.zam-linkpill-space {
+    min-width: 0;
+    flex-shrink: 2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0.75;
 }
 .zam-linkpill-hash {
     flex-shrink: 0;

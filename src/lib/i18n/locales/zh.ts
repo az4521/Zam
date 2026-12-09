@@ -689,6 +689,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.preUploadAttachments": "发送前上传附件",
     "debugSettings.preUploadAttachmentsHint":
         "添加文件后立即开始上传，让发送更快。发送前移除的文件仍会计入服务器的上传限额。关闭可节省流量。",
+    "debugSettings.matrixUriRoomLinks": "房间链接使用 matrix: URI",
+    "debugSettings.matrixUriRoomLinksHint":
+        "用 # 选择的房间以 matrix: 链接而不是 matrix.to 链接发送。部分其他客户端无法打开 matrix: 链接。",
     "debugSettings.imageMaxMegabytes": "图片大小上限（MB）",
     "debugSettings.imageMaxMegabytesHint":
         "更大的图片不会加载，而是显示下载卡片。0 = 不限制。",

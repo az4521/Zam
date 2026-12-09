@@ -11,6 +11,7 @@ import {
     asciiServerName,
     extractEventPermalinks,
     renderUserMentionNames,
+    matrixRoomUri,
 } from "./matrixLinks";
 
 describe("parseMatrixLink — matrix.to URLs", () => {
@@ -832,5 +833,37 @@ describe("renderUserMentionNames", () => {
                 resolve,
             ),
         ).toContain(">@Alice &lt;3 &amp; co</a>");
+    });
+});
+
+describe("matrixRoomUri", () => {
+    it("builds an alias URI without the sigil", () => {
+        expect(matrixRoomUri("#general:hs.tld")).toBe(
+            "matrix:r/general:hs.tld",
+        );
+    });
+
+    it("builds a room-id URI with capped via servers", () => {
+        const uri = matrixRoomUri("!abc:hs.tld", [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+        ]);
+        expect(uri).toBe(
+            "matrix:roomid/abc:hs.tld?via=a&via=b&via=c&via=d&via=e",
+        );
+    });
+
+    it("round-trips through parseMatrixLink", () => {
+        expect(parseMatrixLink(matrixRoomUri("#general:hs.tld"))).toEqual({
+            kind: "alias",
+            alias: "#general:hs.tld",
+            via: [],
+        });
+        const room = parseMatrixLink(matrixRoomUri("!abc:hs.tld", ["hs.tld"]));
+        expect(room).toMatchObject({ roomId: "!abc:hs.tld", via: ["hs.tld"] });
     });
 });

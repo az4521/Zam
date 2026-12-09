@@ -531,6 +531,9 @@ export const settingsState = $state({
      *  only posts the event (see media.ts startPreUpload). Files removed before
      *  sending still count toward the server's upload limit. Default ON. Local-only. */
     preUploadAttachments: readBool("preUploadAttachments", true),
+    /** Debug: room links from the # autocomplete use matrix: URIs instead of
+     *  matrix.to links. */
+    matrixUriRoomLinks: readBool("matrixUriRoomLinks", false),
     /** Debug: images whose file is bigger than this many MB show a download
      *  card instead of loading (utils/oversizedImage). 0 = no limit.
      *  Local-only. */
@@ -1664,6 +1667,11 @@ export function currentImageLimits(): ImageLimits {
         settingsState.imageMaxMegabytes,
         settingsState.imageMaxMegapixels,
     );
+}
+
+export function setMatrixUriRoomLinks(value: boolean): void {
+    settingsState.matrixUriRoomLinks = value;
+    writeBool("matrixUriRoomLinks", value);
 }
 
 export function setPreUploadAttachments(value: boolean): void {

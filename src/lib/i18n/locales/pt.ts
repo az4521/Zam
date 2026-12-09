@@ -693,6 +693,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.preUploadAttachments": "Carregar anexos antes de enviar",
     "debugSettings.preUploadAttachmentsHint":
         "Começa a enviar os arquivos assim que são adicionados, para que o envio seja mais rápido. Arquivos removidos antes do envio ainda contam para o limite de upload do seu servidor. Desative para economizar dados.",
+    "debugSettings.matrixUriRoomLinks": "Links de sala como URIs matrix:",
+    "debugSettings.matrixUriRoomLinksHint":
+        "Salas escolhidas com # são enviadas como links matrix: em vez de links matrix.to. Alguns outros clientes não conseguem abrir links matrix:.",
     "debugSettings.imageMaxMegabytes": "Tamanho máximo de imagem (MB)",
     "debugSettings.imageMaxMegabytesHint":
         "Imagens maiores mostram um cartão de download em vez de carregar. 0 = sem limite.",

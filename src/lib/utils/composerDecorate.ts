@@ -15,7 +15,8 @@ export function escapeHtml(plain: string): string {
 export interface DecorateOptions {
     /** Image URL for a custom emote's shortcode (without colons), if any. */
     emojiSrc: (shortcode: string) => string | null;
-    /** Whether an `@token` names someone, to highlight it. */
+    /** Whether an `@token` names someone (or a `#token` is a picked room
+     *  link), to highlight it. */
     isMention?: (token: string) => boolean;
 }
 
@@ -25,7 +26,7 @@ export interface DecorateOptions {
 // The URL alternative is urlTail.ts's pattern (case-insensitive, hence "i";
 // nothing else here depends on case), trimmed in inlineTokens.
 const TOKEN_RE = new RegExp(
-    String.raw`(${bareUrlRegex().source}|@[^\s<]+|` +
+    String.raw`(${bareUrlRegex().source}|@[^\s<]+|#[^\s<#]+|` +
         String.raw`\`[^\`\n]+\`|\*\*\*[^*\n][\s\S]*?\*\*\*|\*\*[^*\n][\s\S]*?\*\*|__[^_\n][\s\S]*?__(?![\w])|\*[^*\n]+\*|_[^_\n]+_(?![\w])|~~[^~\n]+~~|\|\|[^|\n]+\|\||:[a-zA-Z0-9_+-]+:)`,
     "gi",
 );
@@ -82,7 +83,10 @@ export function decorateComposerText(
         const customEmoji = customEmojiHtml(token, emojiSrc);
         if (customEmoji) {
             html += customEmoji;
-        } else if (token.startsWith("@") && isMention(token)) {
+        } else if (
+            (token.startsWith("@") || token.startsWith("#")) &&
+            isMention(token)
+        ) {
             html += `<span class="composer-mention">${escapeHtml(token)}</span>`;
         } else if (/^https?:\/\//i.test(token)) {
             html += `<span class="composer-link">${escapeHtml(token)}</span>`;
