@@ -11,6 +11,7 @@ import {
     dedupeEntries,
     entriesInRange,
     parseSyncBlock,
+    parseSyncDone,
     parseSyncInfo,
     parseSyncProbe,
     parseSyncRedactions,
@@ -993,28 +994,28 @@ describe("peer election and redaction tombstone sync", () => {
             ),
         ).toEqual({ primary: ["D2"], followUp: ["D1"], retryBusy: false });
 
-        // All silent/legacy peers (no probe replies).
+        // All silent/legacy peers (no probe replies) -> nothing queried.
         expect(selectSyncPeers(["OLD1", "OLD2"], [])).toEqual({
-            primary: ["OLD1", "OLD2"],
+            primary: [],
             followUp: [],
             retryBusy: false,
         });
 
-        // Mixed fleet: non-empty new peer + silent old peer.
+        // Mixed fleet: non-empty new peer + silent old peer -> only ask NEW.
         expect(
             selectSyncPeers(["NEW", "OLD"], [peer("NEW", { entries: 150 })]),
-        ).toEqual({ primary: ["NEW"], followUp: ["OLD"], retryBusy: false });
+        ).toEqual({ primary: ["NEW"], followUp: [], retryBusy: false });
 
-        // Mixed fleet: empty or busy new peer + silent old peer -> ask OLD now.
+        // Mixed fleet: empty or busy new peer + silent old peer -> do not ask silent OLD.
         expect(
             selectSyncPeers(
                 ["NEW", "OLD"],
                 [peer("NEW", { entries: 0, coveredMs: 0 })],
             ),
-        ).toEqual({ primary: ["OLD"], followUp: [], retryBusy: false });
+        ).toEqual({ primary: [], followUp: [], retryBusy: false });
         expect(
             selectSyncPeers(["NEW", "OLD"], [peer("NEW", { busy: true })]),
-        ).toEqual({ primary: ["OLD"], followUp: [], retryBusy: false });
+        ).toEqual({ primary: [], followUp: [], retryBusy: true });
 
         // All replied, all busy.
         expect(
@@ -1034,5 +1035,20 @@ describe("peer election and redaction tombstone sync", () => {
                 ],
             ),
         ).toEqual({ primary: [], followUp: [], retryBusy: false });
+    });
+
+    it("parses and validates INDEX_SYNC_DONE messages", () => {
+        expect(parseSyncDone({ id: "req1", more: false })).toEqual({
+            id: "req1",
+            more: false,
+        });
+        expect(parseSyncDone({ id: "req2", more: true })).toEqual({
+            id: "req2",
+            more: true,
+        });
+        expect(parseSyncDone(null)).toBeNull();
+        expect(parseSyncDone({ id: "", more: false })).toBeNull();
+        expect(parseSyncDone({ id: "req1", more: "yes" })).toBeNull();
+        expect(parseSyncDone({ id: "req1" })).toBeNull();
     });
 });

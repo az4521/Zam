@@ -22,6 +22,7 @@ import type { CryptoApi } from "matrix-js-sdk/lib/crypto-api";
 import {
     DAY_MS,
     INDEX_SYNC_BLOCK,
+    INDEX_SYNC_DONE,
     INDEX_SYNC_FORMAT,
     INDEX_SYNC_FORMATS,
     INDEX_SYNC_INFO,
@@ -36,6 +37,7 @@ import {
     packEntries,
     packRedactions,
     parseSyncBlock,
+    parseSyncDone,
     parseSyncInfo,
     parseSyncProbe,
     parseSyncRedactions,
@@ -86,8 +88,14 @@ const PROBE_WINDOW_MS = 4_000;
 const BUSY_RETRY_MS = 30_000;
 /** Server crawling waits this long for peers to answer. */
 const HOLD_MS = 2 * 60_000;
-/** Asking again after an answer arrived, to collect what was cut off. */
+/** Fallback ceiling when an older peer does not send INDEX_SYNC_DONE. */
 const FOLLOW_UP_MS = 90_000;
+/** Move on quickly if a probed peer sends no chunks or DONE at all. */
+const NO_ANSWER_TIMEOUT_MS = 15_000;
+/** Fallback idle window after the last chunk from a pre-DONE peer. */
+const IDLE_AFTER_CHUNK_MS = 5_000;
+/** Brief pause before asking for the next batch or next online peer after DONE. */
+const NEXT_BATCH_DELAY_MS = 500;
 /** How long an unanswered request is remembered. */
 const REQUEST_TTL_MS = 30 * 60_000;
 /** Coming back to the page asks again when the last ask is this old. */
@@ -208,11 +216,119 @@ export function attachIndexSync(client: MatrixClient): () => void {
     const canAnswer = createRateLimit(10);
     const timers = new Set<ReturnType<typeof setTimeout>>();
     let stopped = false;
-    let importedSinceAsk = false;
     let loggedOldPeer = false;
     let answering = false;
     let activeProbeCancel: ((yielded?: boolean) => void) | null = null;
-    let followUpPeers: { userId: string; deviceId: string }[] = [];
+
+    interface ActiveAsk {
+        id: string;
+        manual: boolean;
+        chosenTargets: { userId: string; deviceId: string }[];
+        followUpPeers: { userId: string; deviceId: string }[];
+        imported: boolean;
+        receivedAny: boolean;
+        inFlightMerges: number;
+        doneSignal: { more: boolean } | null;
+        idleTimer: ReturnType<typeof setTimeout> | null;
+        maxTimer: ReturnType<typeof setTimeout> | null;
+        settled: boolean;
+    }
+    let activeAsk: ActiveAsk | null = null;
+
+    function clearActiveAsk(): void {
+        if (!activeAsk) return;
+        if (activeAsk.idleTimer) {
+            clearTimeout(activeAsk.idleTimer);
+            timers.delete(activeAsk.idleTimer);
+            activeAsk.idleTimer = null;
+        }
+        if (activeAsk.maxTimer) {
+            clearTimeout(activeAsk.maxTimer);
+            timers.delete(activeAsk.maxTimer);
+            activeAsk.maxTimer = null;
+        }
+        activeAsk = null;
+    }
+
+    function scheduleAskIdleTimer(askState: ActiveAsk, ms: number): void {
+        if (askState.settled || stopped || activeAsk !== askState) return;
+        if (askState.idleTimer) {
+            clearTimeout(askState.idleTimer);
+            timers.delete(askState.idleTimer);
+        }
+        const timer = setTimeout(() => {
+            timers.delete(timer);
+            askState.idleTimer = null;
+            if (askState.inFlightMerges > 0 && !askState.settled && !stopped) {
+                scheduleAskIdleTimer(askState, NEXT_BATCH_DELAY_MS);
+                return;
+            }
+            advanceActiveAsk(askState, "idle");
+        }, ms);
+        askState.idleTimer = timer;
+        timers.add(timer);
+    }
+
+    function advanceActiveAsk(
+        askState: ActiveAsk,
+        reason: "done-more" | "done-complete" | "idle" | "busy",
+    ): void {
+        if (askState.settled || stopped || activeAsk !== askState) return;
+        askState.settled = true;
+        clearActiveAsk();
+        if (reason === "done-more") {
+            later(
+                () =>
+                    void ask(askState.manual, [
+                        ...askState.chosenTargets,
+                        ...askState.followUpPeers,
+                    ]).catch(warn),
+                NEXT_BATCH_DELAY_MS,
+            );
+            return;
+        }
+        if (reason === "done-complete") {
+            if (askState.followUpPeers.length > 0) {
+                later(
+                    () =>
+                        void ask(askState.manual, askState.followUpPeers).catch(
+                            warn,
+                        ),
+                    NEXT_BATCH_DELAY_MS,
+                );
+            } else {
+                holdBackfill(0);
+            }
+            return;
+        }
+        if (reason === "busy") {
+            if (askState.followUpPeers.length > 0) {
+                later(
+                    () =>
+                        void ask(askState.manual, askState.followUpPeers).catch(
+                            warn,
+                        ),
+                    NEXT_BATCH_DELAY_MS,
+                );
+            } else {
+                later(
+                    () => void ask(askState.manual).catch(warn),
+                    BUSY_RETRY_MS,
+                );
+            }
+            return;
+        }
+        if (askState.imported) {
+            void ask(askState.manual, [
+                ...askState.chosenTargets,
+                ...askState.followUpPeers,
+            ]).catch(warn);
+        } else if (askState.followUpPeers.length > 0) {
+            void ask(askState.manual, askState.followUpPeers).catch(warn);
+        } else {
+            holdBackfill(0);
+        }
+    }
 
     async function check(
         payload: ReceivedToDevice,
@@ -307,6 +423,7 @@ export function attachIndexSync(client: MatrixClient): () => void {
         const targets = await peers();
         status.lastAskAt = Date.now();
         if (targets.length === 0) {
+            holdBackfill(0);
             log(
                 `not asking: ${status.otherSessions} other sessions, ${status.verifiedSessions} verified, none eligible`,
             );
@@ -348,19 +465,22 @@ export function attachIndexSync(client: MatrixClient): () => void {
             return;
         }
 
-        // Elect a single best peer when multiple eligible devices exist.
-        let chosenTargets = targets;
-        followUpPeers = [];
+        // Elect the best online peer (always probe first so offline/non-Zam
+        // sessions are never queried or walked one by one).
+        let chosenTargets: { userId: string; deviceId: string }[] = [];
+        let followUpPeers: { userId: string; deviceId: string }[] = [];
         if (preferredPeers && preferredPeers.length > 0) {
             const eligible = new Set(targets.map((t) => t.deviceId));
             const next = preferredPeers.find((p) => eligible.has(p.deviceId));
-            if (next) {
-                chosenTargets = [next];
-                followUpPeers = preferredPeers.filter(
-                    (p) => p.deviceId !== next.deviceId,
-                );
+            if (!next) {
+                holdBackfill(0);
+                return;
             }
-        } else if (targets.length > 1) {
+            chosenTargets = [next];
+            followUpPeers = preferredPeers.filter(
+                (p) => p.deviceId !== next.deviceId,
+            );
+        } else {
             const probeId = `${now.toString(36)}p${Math.random().toString(36).slice(2)}`;
             let probeTimer: ReturnType<typeof setTimeout> | null = null;
             let probeDone = false;
@@ -409,13 +529,10 @@ export function attachIndexSync(client: MatrixClient): () => void {
                     log("all replying peers are busy; retrying later");
                     later(() => void ask(manual).catch(warn), BUSY_RETRY_MS);
                 } else {
-                    log("no peer holds newer index entries");
+                    holdBackfill(0);
+                    log("no online Zam peer holds index entries");
                 }
                 return;
-            }
-            if (replies.length === 0) {
-                // Backward compatibility: older peers don't answer probes.
-                log("no probe replies; falling back to broadcast request");
             }
             chosenTargets = selection.primary.map((deviceId) => ({
                 userId: ownUserId!,
@@ -440,7 +557,30 @@ export function attachIndexSync(client: MatrixClient): () => void {
         });
         // The server crawl is the costly way: give the answers time to land.
         holdBackfill(now + HOLD_MS);
-        importedSinceAsk = false;
+        clearActiveAsk();
+        const askState: ActiveAsk = {
+            id,
+            manual,
+            chosenTargets,
+            followUpPeers,
+            imported: false,
+            receivedAny: false,
+            inFlightMerges: 0,
+            doneSignal: null,
+            idleTimer: null,
+            maxTimer: null,
+            settled: false,
+        };
+        activeAsk = askState;
+        const maxTimer = setTimeout(() => {
+            timers.delete(maxTimer);
+            askState.maxTimer = null;
+            advanceActiveAsk(askState, "idle");
+        }, FOLLOW_UP_MS);
+        askState.maxTimer = maxTimer;
+        timers.add(maxTimer);
+        scheduleAskIdleTimer(askState, NO_ANSWER_TIMEOUT_MS);
+
         const days = audit.reduce((n, a) => n + a.days.length, 0);
         log(
             `asking ${chosenTargets.length === 1 ? chosenTargets[0].deviceId : `${chosenTargets.length} sessions`}: holes in ${missing.length} rooms, day counts for ${audit.length} rooms (${days} days)`,
@@ -452,16 +592,6 @@ export function attachIndexSync(client: MatrixClient): () => void {
             fmt: [...INDEX_SYNC_FORMATS],
             redacted: redactedDigests,
         });
-        // A capped answer leaves some missing, or we have fallback peers.
-        later(() => {
-            if (importedSinceAsk) {
-                void ask(manual, [...chosenTargets, ...followUpPeers]).catch(
-                    warn,
-                );
-            } else if (followUpPeers.length > 0) {
-                void ask(manual, followUpPeers).catch(warn);
-            }
-        }, FOLLOW_UP_MS);
     }
 
     function warn(err: unknown): void {
@@ -498,7 +628,24 @@ export function attachIndexSync(client: MatrixClient): () => void {
         const info = parseSyncInfo(payload.message.content);
         if (!info) return;
         const active = probes.get(info.id);
-        if (!active) return;
+        if (!active) {
+            if (info.busy && activeAsk?.id === info.id) {
+                const askId = info.id;
+                void check(payload).then((peer) => {
+                    if (!peer || !activeAsk || activeAsk.id !== askId) return;
+                    if (
+                        !activeAsk.chosenTargets.some(
+                            (t) => t.deviceId === peer.deviceId,
+                        )
+                    ) {
+                        return;
+                    }
+                    log(`${peer.deviceId} is busy; advancing`);
+                    advanceActiveAsk(activeAsk, "busy");
+                });
+            }
+            return;
+        }
         void check(payload).then((peer) => {
             if (!peer) return;
             const current = probes.get(info.id);
@@ -515,6 +662,26 @@ export function attachIndexSync(client: MatrixClient): () => void {
                 current.resolve();
             }
         });
+    }
+
+    async function handleDone(payload: ReceivedToDevice): Promise<void> {
+        const doneMsg = parseSyncDone(payload.message.content);
+        if (!doneMsg) return;
+        if (activeAsk?.id !== doneMsg.id) return;
+        const peer = await check(payload);
+        if (!peer) return;
+        const askState = activeAsk;
+        if (!askState || askState.id !== doneMsg.id || askState.settled) return;
+        if (!askState.chosenTargets.some((t) => t.deviceId === peer.deviceId)) {
+            return;
+        }
+        askState.doneSignal = { more: doneMsg.more };
+        if (askState.inFlightMerges === 0) {
+            advanceActiveAsk(
+                askState,
+                doneMsg.more ? "done-more" : "done-complete",
+            );
+        }
     }
 
     async function answer(payload: ReceivedToDevice): Promise<void> {
@@ -564,6 +731,7 @@ export function attachIndexSync(client: MatrixClient): () => void {
             log(`${peer.deviceId} asks about ${request.rooms.length} rooms`);
             const target = [{ userId: ownUserId!, deviceId: peer.deviceId }];
             let chunks = 0;
+            let hitCap = false;
             /** Send what we hold in `give` (covered by us), newest window
              *  first. False once the answer is full. */
             const sendRanges = async (
@@ -591,8 +759,10 @@ export function attachIndexSync(client: MatrixClient): () => void {
                         40_000,
                         wireFmt,
                     );
-                    if (chunks + blocks.length > MAX_CHUNKS_PER_ANSWER)
+                    if (chunks + blocks.length > MAX_CHUNKS_PER_ANSWER) {
+                        hitCap = true;
                         return false;
+                    }
                     for (const block of blocks) {
                         await send(INDEX_SYNC_BLOCK, target, { ...block });
                         chunks++;
@@ -626,6 +796,7 @@ export function attachIndexSync(client: MatrixClient): () => void {
                         items,
                     );
                     if (chunks + packets.length > MAX_CHUNKS_PER_ANSWER) {
+                        hitCap = true;
                         return;
                     }
                     for (const pkt of packets) {
@@ -667,6 +838,12 @@ export function attachIndexSync(client: MatrixClient): () => void {
                 }
             };
             await done();
+            if (!stopped) {
+                await send(INDEX_SYNC_DONE, target, {
+                    id: request.id,
+                    more: hitCap,
+                });
+            }
             log(
                 `answered ${peer.deviceId} with ${chunks} chunks (${auditDays} audit days, ${redactionChunks} redaction chunks)`,
             );
@@ -682,11 +859,37 @@ export function attachIndexSync(client: MatrixClient): () => void {
             return log(`dropped redactions nobody asked for (${msg.roomId})`);
         }
         if (!(await check(payload))) return;
-        status.chunksReceived++;
-        const applied = await importPeerRedactions(msg.roomId, msg.items);
-        if (applied > 0) {
-            status.redactionsImported += applied;
-            log(`applied ${applied} peer redactions for ${msg.roomId}`);
+        const trackedAsk =
+            activeAsk && activeAsk.id === msg.id ? activeAsk : null;
+        if (trackedAsk) {
+            trackedAsk.receivedAny = true;
+            trackedAsk.inFlightMerges++;
+            holdBackfill(Date.now() + HOLD_MS);
+            scheduleAskIdleTimer(trackedAsk, IDLE_AFTER_CHUNK_MS);
+        }
+        try {
+            status.chunksReceived++;
+            const applied = await importPeerRedactions(msg.roomId, msg.items);
+            if (applied > 0) {
+                if (trackedAsk) trackedAsk.imported = true;
+                status.redactionsImported += applied;
+                log(`applied ${applied} peer redactions for ${msg.roomId}`);
+            }
+        } finally {
+            if (trackedAsk) {
+                trackedAsk.inFlightMerges--;
+                if (
+                    trackedAsk.doneSignal !== null &&
+                    trackedAsk.inFlightMerges === 0
+                ) {
+                    advanceActiveAsk(
+                        trackedAsk,
+                        trackedAsk.doneSignal.more
+                            ? "done-more"
+                            : "done-complete",
+                    );
+                }
+            }
         }
     }
 
@@ -705,6 +908,11 @@ export function attachIndexSync(client: MatrixClient): () => void {
         if (!ok)
             return log(`dropped a chunk nobody asked for (${block.roomId})`);
         if (!(await check(payload))) return;
+        if (activeAsk && activeAsk.id === block.id) {
+            activeAsk.receivedAny = true;
+            holdBackfill(Date.now() + HOLD_MS);
+            scheduleAskIdleTimer(activeAsk, IDLE_AFTER_CHUNK_MS);
+        }
         const key = `${block.id}|${block.roomId}|${block.range[0]}-${block.range[1]}`;
         let asm = assemblies.get(key);
         if (!asm) {
@@ -723,38 +931,65 @@ export function attachIndexSync(client: MatrixClient): () => void {
         status.chunksReceived++;
         if (asm.parts.size < asm.total) return;
         assemblies.delete(key);
-        const unpacked: UnpackedEntry[] = [];
+
+        const trackedAsk =
+            activeAsk && activeAsk.id === block.id ? activeAsk : null;
+        if (trackedAsk) trackedAsk.inFlightMerges++;
         try {
-            for (const part of asm.parts.values())
-                unpacked.push(...(await unpackBlockDetailed(part)));
-        } catch (e) {
-            return log(`dropped an undecodable answer for ${asm.roomId}: ${e}`);
+            const unpacked: UnpackedEntry[] = [];
+            try {
+                for (const part of asm.parts.values())
+                    unpacked.push(...(await unpackBlockDetailed(part)));
+            } catch (e) {
+                return log(
+                    `dropped an undecodable answer for ${asm.roomId}: ${e}`,
+                );
+            }
+            // A legacy edit names its original by full id only: its time is looked
+            // up here. A format 2 edit already carries it.
+            const failedOrigins = await resolveOriginTimes(
+                asm.roomId,
+                unpacked.flatMap((u) =>
+                    u.original === undefined
+                        ? []
+                        : [{ entry: u.entry, original: u.original }],
+                ),
+                () => isEventIndexActive(),
+            );
+            const entries = unpacked.map((u) => u.entry);
+            const inRange = entriesInRange(entries, [asm.range]).slice(
+                0,
+                MAX_ENTRIES_PER_WINDOW,
+            );
+            const added = await importPeerEntries(
+                asm.roomId,
+                asm.range,
+                inRange,
+            );
+            // Edits whose original's time failed now: kept for a retry.
+            await recordPendingOrigins(asm.roomId, failedOrigins);
+            // Only new entries make another ask worth it; empty windows would
+            // otherwise keep the asking going.
+            if (added > 0 && trackedAsk) trackedAsk.imported = true;
+            status.entriesMerged += added;
+            status.lastMergeAt = Date.now();
+            log(`merged ${added} new entries for ${asm.roomId}`);
+        } finally {
+            if (trackedAsk) {
+                trackedAsk.inFlightMerges--;
+                if (
+                    trackedAsk.doneSignal !== null &&
+                    trackedAsk.inFlightMerges === 0
+                ) {
+                    advanceActiveAsk(
+                        trackedAsk,
+                        trackedAsk.doneSignal.more
+                            ? "done-more"
+                            : "done-complete",
+                    );
+                }
+            }
         }
-        // A legacy edit names its original by full id only: its time is looked
-        // up here. A format 2 edit already carries it.
-        const failedOrigins = await resolveOriginTimes(
-            asm.roomId,
-            unpacked.flatMap((u) =>
-                u.original === undefined
-                    ? []
-                    : [{ entry: u.entry, original: u.original }],
-            ),
-            () => isEventIndexActive(),
-        );
-        const entries = unpacked.map((u) => u.entry);
-        const inRange = entriesInRange(entries, [asm.range]).slice(
-            0,
-            MAX_ENTRIES_PER_WINDOW,
-        );
-        const added = await importPeerEntries(asm.roomId, asm.range, inRange);
-        // Edits whose original's time failed now: kept for a retry.
-        await recordPendingOrigins(asm.roomId, failedOrigins);
-        // Only new entries make another ask worth it; empty windows would
-        // otherwise keep the asking going every FOLLOW_UP_MS.
-        if (added > 0) importedSinceAsk = true;
-        status.entriesMerged += added;
-        status.lastMergeAt = Date.now();
-        log(`merged ${added} new entries for ${asm.roomId}`);
     }
 
     const onToDevice = (payload: ReceivedToDevice): void => {
@@ -772,7 +1007,9 @@ export function attachIndexSync(client: MatrixClient): () => void {
                     ? receive
                     : type === INDEX_SYNC_REDACTIONS
                       ? receiveRedactions
-                      : null;
+                      : type === INDEX_SYNC_DONE
+                        ? handleDone
+                        : null;
         run?.(payload).catch(warn);
     };
 
@@ -799,6 +1036,7 @@ export function attachIndexSync(client: MatrixClient): () => void {
     return () => {
         stopped = true;
         askNow = null;
+        clearActiveAsk();
         activeProbeCancel?.();
         probes.clear();
         document.removeEventListener("visibilitychange", onVisible);

@@ -31,6 +31,7 @@ export const INDEX_SYNC_BLOCK = "moe.crafty.zam.index_sync.block";
 export const INDEX_SYNC_PROBE = "moe.crafty.zam.index_sync.probe";
 export const INDEX_SYNC_INFO = "moe.crafty.zam.index_sync.info";
 export const INDEX_SYNC_REDACTIONS = "moe.crafty.zam.index_sync.redactions";
+export const INDEX_SYNC_DONE = "moe.crafty.zam.index_sync.done";
 
 /** The block format this build writes by default for legacy-compatible answers. */
 export const INDEX_SYNC_FORMAT = 2;
@@ -85,6 +86,11 @@ export interface IndexSyncRedactions {
     seq: number;
     total: number;
     items: [string, number][];
+}
+
+export interface IndexSyncDone {
+    id: string;
+    more: boolean;
 }
 
 export interface PeerCandidate {
@@ -584,6 +590,14 @@ export function parseSyncRedactions(
     return { id: c.id, roomId: c.roomId, seq: c.seq, total: c.total, items };
 }
 
+export function parseSyncDone(content: unknown): IndexSyncDone | null {
+    if (!content || typeof content !== "object") return null;
+    const c = content as Record<string, unknown>;
+    if (!nonEmptyString(c.id)) return null;
+    if (typeof c.more !== "boolean") return null;
+    return { id: c.id, more: c.more };
+}
+
 /** Order-independent 32-bit FNV-1a digest over `[eventId, ts]` tombstones. */
 export function redactionDigest(items: readonly [string, number][]): {
     count: number;
@@ -781,29 +795,19 @@ export interface SyncPeerSelection {
 }
 
 /**
- * Choose which peers to ask from the full targeted set and the probe replies
- * received before the timeout. Silent peers (e.g. older Format 2 devices that
- * ignore probes) are kept as fallbacks behind ranked replying peers, or asked
- * immediately when no replying peer can serve.
+ * Choose which peers to ask from the probe replies received before the timeout.
+ * Silent devices (offline sessions and non-Zam clients) are never added to
+ * primary or followUp, so syncing never stalls waiting on unreachable sessions.
  */
 export function selectSyncPeers(
-    targetDeviceIds: readonly string[],
+    _targetDeviceIds: readonly string[],
     replies: readonly PeerCandidate[],
 ): SyncPeerSelection {
-    const repliedIds = new Set(replies.map((r) => r.deviceId));
-    const silent = targetDeviceIds.filter((id) => !repliedIds.has(id));
     const ranked = rankPeerCandidates(replies).map((c) => c.deviceId);
     if (ranked.length > 0) {
         return {
             primary: [ranked[0]],
-            followUp: [...ranked.slice(1), ...silent],
-            retryBusy: false,
-        };
-    }
-    if (silent.length > 0) {
-        return {
-            primary: silent,
-            followUp: [],
+            followUp: ranked.slice(1),
             retryBusy: false,
         };
     }
