@@ -4,6 +4,18 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.60
+
+✨ **New**
+
+- **Move placed stickers.** Click or tap any sticker you placed and choose Move to reposition, rotate, or resize it onto the same or another message without removing and re-picking it.
+- **Sticker scaling up to 1600%.** Raised the drag-and-drop sticker scale limit from 180% to 1600% with proportional Shift+scroll and +/- resizing.
+- **Retry button on plugin and widget repo errors.** Added a Retry button wherever repo commit-resolution failures appear (widget add/launch/update toasts, plugin install/update errors, and plugin sync pulls).
+
+🐛 **Fixed**
+
+- **Stickers anchor over media and send cleanly in unencrypted rooms.** Placed stickers now anchor over images, galleries, videos, and link previews (and layer above them), and placement coordinates encode as Canonical-JSON-safe integers so unencrypted rooms no longer reject them with `M_BAD_JSON`.
+
 ## v1.67.59
 
 ✨ **New**
