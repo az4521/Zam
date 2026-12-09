@@ -1,6 +1,7 @@
 <script lang="ts">
     import { localeInfo, t } from "$lib/i18n";
     import { tick, untrack, onMount } from "svelte";
+    import { innerWidth } from "svelte/reactivity/window";
     import type { Room, MatrixEvent, TimelineWindow } from "matrix-js-sdk";
     import type { CallSummary } from "$lib/utils/callSummary";
     import { auth } from "$lib/stores/auth.svelte";
@@ -1018,8 +1019,13 @@
     }
 
     // Animated right drawer (mobile pinned panel)
-    const PINNED_WIDTH = 280;
-    let pinnedTranslate = $state(PINNED_WIDTH);
+    // The media panel is a gallery: at drawer width it was a cramped strip
+    // beside a sliver of chat, so on a phone it takes the whole width. The
+    // width is set when a panel opens and kept while it slides shut, so a
+    // closing drawer does not jump narrower mid-animation.
+    const PINNED_WIDTH_DEFAULT = 280;
+    let PINNED_WIDTH = $state(PINNED_WIDTH_DEFAULT);
+    let pinnedTranslate = $state(PINNED_WIDTH_DEFAULT);
     let isPinnedDragging = $state(false);
     let pinnedDragPending = false;
     let pinnedDragStartX = 0;
@@ -1027,8 +1033,13 @@
     let pinnedDragBase = 0;
 
     $effect(() => {
+        if (showRightPanel) {
+            PINNED_WIDTH = showMediaPanel
+                ? (innerWidth.current ?? PINNED_WIDTH_DEFAULT)
+                : PINNED_WIDTH_DEFAULT;
+        }
         if (!isPinnedDragging) {
-            pinnedTranslate = showRightPanel ? 0 : PINNED_WIDTH;
+            pinnedTranslate = showRightPanel ? 0 : untrack(() => PINNED_WIDTH);
         }
     });
 

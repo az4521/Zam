@@ -42,6 +42,7 @@
     import { interfaceState } from "$lib/stores/interface.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import LazyLightbox from "$lib/components/ui/LazyLightbox.svelte";
+    import Portal from "$lib/components/ui/Portal.svelte";
     import {
         imageMimeHint,
         isSvg,
@@ -869,80 +870,85 @@
 </div>
 
 {#if viewerIndex !== null && gallery[viewerIndex]}
-    {@const item = gallery[viewerIndex]}
-    {@const view = mediaViewerItem(item, {
-        // An encrypted item resolves only once decrypted: its mxc holds
-        // ciphertext, which the viewer would download and fail to show. Until
-        // then "" (not null, which would drop the viewer): the tile stands in.
-        full: (mxc) =>
-            item.encrypted && item.kind !== "video"
-                ? (decryptedFull[mediaItemKey(item)] ?? "")
-                : mxcToHttp(mxc),
-        // "scale" rather than the default crop: a poster must match the video's
-        // own aspect ratio or the player letterboxes a distorted still.
-        poster: (mxc) =>
-            item.encrypted && decryptedThumbs[mediaItemKey(item)]
-                ? decryptedThumbs[mediaItemKey(item)]
-                : mxcToHttp(mxc, 800, 600, "scale"),
-    })}
-    {#if view}
-        <!-- Shown at once: an encrypted image's src is "" until its full copy
+    <!-- Portalled to <body>: on mobile this panel lives in a transformed
+         drawer, which would make the viewer's fixed inset-0 cover only the
+         drawer instead of the whole screen. -->
+    <Portal>
+        {@const item = gallery[viewerIndex]}
+        {@const view = mediaViewerItem(item, {
+            // An encrypted item resolves only once decrypted: its mxc holds
+            // ciphertext, which the viewer would download and fail to show. Until
+            // then "" (not null, which would drop the viewer): the tile stands in.
+            full: (mxc) =>
+                item.encrypted && item.kind !== "video"
+                    ? (decryptedFull[mediaItemKey(item)] ?? "")
+                    : mxcToHttp(mxc),
+            // "scale" rather than the default crop: a poster must match the video's
+            // own aspect ratio or the player letterboxes a distorted still.
+            poster: (mxc) =>
+                item.encrypted && decryptedThumbs[mediaItemKey(item)]
+                    ? decryptedThumbs[mediaItemKey(item)]
+                    : mxcToHttp(mxc, 800, 600, "scale"),
+        })}
+        {#if view}
+            <!-- Shown at once: an encrypted image's src is "" until its full copy
              has decrypted, and the tile stands in behind it (placeholders). -->
-        <LazyLightbox
-            src={view.src}
-            alt={view.filename}
-            kind={view.kind}
-            poster={item.encrypted
-                ? // An encrypted video has no thumbnail_url, so mediaViewerItem
-                  // never asks for one: use the decrypted thumbnail_file tile.
-                  view.kind === "video"
-                    ? (decryptedThumbs[mediaItemKey(item)] ?? null)
-                    : null
-                : view.poster}
-            filename={view.filename}
-            encryptedFile={item.encrypted ? item.encryptedFile : undefined}
-            mimetype={item.mimetype}
-            sizeHint={item.size}
-            onClose={() => (viewerIndex = null)}
-            onPrev={viewerIndex > 0 ? () => step(-1) : undefined}
-            onNext={viewerIndex < gallery.length - 1
-                ? () => step(1)
-                : undefined}
-            position={galleryPositionLabel(
-                gallery.length,
-                viewerIndex,
-                hasMore,
-            )}
-            placeholders={[viewerThumb(item)]}
-            dims={dimsOf(item)}
-            loop={item.gif}
-            silent={item.gif}
-            neighbours={viewerNeighbours}
-        />
-    {:else}
-        <!-- mediaViewerItem resolved to nothing (bad mxc / signed-out media
+            <LazyLightbox
+                src={view.src}
+                alt={view.filename}
+                kind={view.kind}
+                poster={item.encrypted
+                    ? // An encrypted video has no thumbnail_url, so mediaViewerItem
+                      // never asks for one: use the decrypted thumbnail_file tile.
+                      view.kind === "video"
+                        ? (decryptedThumbs[mediaItemKey(item)] ?? null)
+                        : null
+                    : view.poster}
+                filename={view.filename}
+                encryptedFile={item.encrypted ? item.encryptedFile : undefined}
+                mimetype={item.mimetype}
+                sizeHint={item.size}
+                onClose={() => (viewerIndex = null)}
+                onPrev={viewerIndex > 0 ? () => step(-1) : undefined}
+                onNext={viewerIndex < gallery.length - 1
+                    ? () => step(1)
+                    : undefined}
+                position={galleryPositionLabel(
+                    gallery.length,
+                    viewerIndex,
+                    hasMore,
+                )}
+                placeholders={[viewerThumb(item)]}
+                dims={dimsOf(item)}
+                loop={item.gif}
+                silent={item.gif}
+                neighbours={viewerNeighbours}
+            />
+        {:else}
+            <!-- mediaViewerItem resolved to nothing (bad mxc / signed-out media
              endpoint): without this branch the tile click set viewerIndex but
              nothing rendered, so the click looked dead. Show a dismissable
              notice instead of silently no-op'ing. -->
-        <div
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("roomMediaPanel.mediaCouldNotBeLoaded")}
-        >
             <div
-                class="bg-zam-backgroundSecondary rounded-lg p-6 max-w-sm text-center shadow-lg"
+                class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+                role="dialog"
+                aria-modal="true"
+                aria-label={t("roomMediaPanel.mediaCouldNotBeLoaded")}
             >
-                <p class="text-sm text-zam-textPrimary mb-4">
-                    {t("roomMediaPanel.couldNotLoadThisMedia")}
-                </p>
-                <button
-                    onclick={() => (viewerIndex = null)}
-                    class="px-4 py-1.5 text-sm rounded bg-zam-accent text-white hover:opacity-90 transition-opacity"
+                <div
+                    class="bg-zam-backgroundSecondary rounded-lg p-6 max-w-sm text-center shadow-lg"
                 >
-                    {t("common.close")}
-                </button>
+                    <p class="text-sm text-zam-textPrimary mb-4">
+                        {t("roomMediaPanel.couldNotLoadThisMedia")}
+                    </p>
+                    <button
+                        onclick={() => (viewerIndex = null)}
+                        class="px-4 py-1.5 text-sm rounded bg-zam-accent text-white hover:opacity-90 transition-opacity"
+                    >
+                        {t("common.close")}
+                    </button>
+                </div>
             </div>
-        </div>
-    {/if}
+        {/if}
+    </Portal>
 {/if}
