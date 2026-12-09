@@ -36,6 +36,9 @@
             /** A video (a GIF sent as video): saved as one, so the picker
              *  plays it and resends it as m.video. */
             video?: boolean;
+            /** A GIF video (m.video with fi.mau.* flags): resent with GIF
+             *  playback flags enabled by default. */
+            gif?: boolean;
             /** The size it was sent with, when the viewer has none of its own
              *  (a video, which has no `dims`). */
             size?: { width?: number; height?: number };
@@ -215,6 +218,7 @@
                     ? { name: favourite.name }
                     : {}),
                 ...(favourite.video ? { video: true } : {}),
+                ...(favourite.gif ? { gif: true } : {}),
                 ...(natural.width
                     ? natural
                     : dims

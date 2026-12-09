@@ -5540,6 +5540,22 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgetLaunch.add": "Добавить и открыть",
     "widgetLaunch.adding": "Добавление...",
     "widgetLaunch.addFailed": "Не удалось добавить виджет.",
+    "stickerAttachment.dropHintDesktop":
+        "Отпустите на сообщении, чтобы наклеить · Колёсико: поворот · Shift+Колёсико: размер · Esc: отмена",
+    "stickerAttachment.dropHintTouch": "Отпустите на сообщении, чтобы наклеить",
+    "stickerAttachment.pickerDragTip":
+        "Нажмите для отправки или перетащите на сообщение",
+    "stickerAttachment.pickerDragTipTouch":
+        "Нажмите для отправки или удерживайте и перетащите на сообщение",
+    "stickerAttachment.stuckBy": "Наклеено: {name}",
+    "stickerAttachment.remove": "Удалить стикер",
+    "stickerAttachment.hideOnMessage": "Скрыть стикеры",
+    "stickerAttachment.showCount":
+        "{count, plural, one {Показать # стикер} few {Показать # стикера} many {Показать # стикеров} other {Показать # стикера}}",
+    "stickerAttachment.couldNotStick": "Не удалось прикрепить стикер",
+    "stickerAttachment.couldNotRemove": "Не удалось удалить стикер",
+    "stickerAttachment.stickerAlt": "Стикер: {name}",
+    "stickerAttachment.attachedStickers": "Наклеенные стикеры",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ru };

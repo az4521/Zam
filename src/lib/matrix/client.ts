@@ -307,6 +307,24 @@ import {
     dedupeById,
     isLocalEchoId,
 } from "$lib/utils/pendingEchoes";
+import { isPendingSendStatus } from "$lib/utils/pendingSend";
+import {
+    STICKER_ATTACHMENT_EVENT_TYPE,
+    STICKER_ATTACHMENT_REL_TYPE,
+    buildStickerAttachmentContent,
+    buildStickerAttachmentPushRule,
+    orderAndCapStickers,
+    parseStickerAttachment,
+    stickerAttachmentTarget,
+    type StickerAttachment,
+    type StickerPlacement,
+} from "$lib/utils/stickerAttachment";
+export {
+    STICKER_ATTACHMENT_EVENT_TYPE,
+    STICKER_ATTACHMENT_REL_TYPE,
+    type StickerAttachment,
+    type StickerPlacement,
+};
 import { firstReusableDmRoom } from "$lib/utils/dmReuse";
 import { pickDmRoomVersion } from "$lib/utils/dmRoomVersion";
 import {
@@ -2312,6 +2330,9 @@ export interface FavouriteGif {
      *  download URL, or empty when it has none. Untrusted on read: only ever
      *  tested for truthiness. */
     video?: boolean;
+    /** Set for a starred GIF video (m.video with fi.mau.* flags): resent
+     *  with GIF playback flags enabled by default. */
+    gif?: boolean;
     /** Natural size of the GIF, when known at the time it was starred. Lets
      *  the picker reserve the tile before the preview loads. Untrusted on
      *  read (account data): only ever used through safeAspectRatio. */
@@ -3647,8 +3668,13 @@ function isRenderableTimelineEvent(e: MatrixEvent): boolean {
     if (settingsState.showAllEvents) return true;
     if (e.isRedacted()) return false;
     if (isMembershipTimelineEvent(e)) return isShownMembershipEvent(e);
-    // By relation, not type: an undecryptable name is no message to placehold.
+    // By relation, not type: an undecryptable name or sticker attachment is no message to placehold.
     if (e.isRelation(THREAD_NAME_REL_TYPE)) return false;
+    if (
+        e.isRelation(STICKER_ATTACHMENT_REL_TYPE) ||
+        e.getType() === STICKER_ATTACHMENT_EVENT_TYPE
+    )
+        return false;
     if (
         e.getType() !== "m.room.message" &&
         e.getType() !== "m.sticker" &&
@@ -6765,6 +6791,11 @@ function isNotificationEvent(event: MatrixEvent): boolean {
     if (event.isRedacted()) return false;
     if (isEditEvent(event)) return false;
     if (event.isRelation(THREAD_NAME_REL_TYPE)) return false;
+    if (
+        event.isRelation(STICKER_ATTACHMENT_REL_TYPE) ||
+        event.getType() === STICKER_ATTACHMENT_EVENT_TYPE
+    )
+        return false;
     return true;
 }
 
@@ -13193,6 +13224,193 @@ export async function sendSticker(
         replyToEventId,
     );
     await matrixClient.sendEvent(roomId, "m.sticker" as any, finalContent);
+}
+
+/**
+ * All sticker attachments aggregated on `eventId` in `room`, merged with any
+ * active local pending echoes targeting that event.
+ */
+export function getStickerAttachments(
+    room: Room,
+    eventId: string,
+): StickerAttachment[] {
+    if (!matrixClient || !eventId) return [];
+    try {
+        const collected: MatrixEvent[] = [];
+        const seenIds = new Set<string>();
+        const rel = room.relations.getChildEventsForEvent(
+            eventId,
+            STICKER_ATTACHMENT_REL_TYPE,
+            STICKER_ATTACHMENT_EVENT_TYPE,
+        );
+        if (rel) {
+            for (const e of rel.getRelations()) {
+                const id = e.getId();
+                if (id) seenIds.add(id);
+                collected.push(e);
+            }
+        }
+        for (const e of room.getPendingEvents()) {
+            const id = e.getId();
+            if (id && seenIds.has(id)) continue;
+            const target =
+                stickerAttachmentTarget(e.getContent()) ??
+                stickerAttachmentTarget(e.getWireContent());
+            if (target !== eventId) continue;
+            if (
+                e.getType() !== STICKER_ATTACHMENT_EVENT_TYPE &&
+                e.getType() !== "m.room.encrypted"
+            )
+                continue;
+            if (id) seenIds.add(id);
+            collected.push(e);
+        }
+
+        const parsed: StickerAttachment[] = [];
+        for (const e of collected) {
+            if (e.isRedacted()) continue;
+            if (
+                e.status === EventStatus.CANCELLED ||
+                e.status === EventStatus.NOT_SENT
+            )
+                continue;
+            const id = e.getId();
+            if (!id) continue;
+            const item = parseStickerAttachment({
+                eventId: id,
+                sender: e.getSender() ?? "",
+                ts: e.getTs(),
+                content: e.getContent(),
+                wireContent: e.getWireContent(),
+                isPending: isPendingSendStatus(e.status) || isLocalEchoId(id),
+            });
+            if (item) parsed.push(item);
+        }
+        return orderAndCapStickers(parsed);
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * Attach a sticker to `targetEventId` at `placement`. Encrypted automatically
+ * in encrypted rooms; cancels any failed local echo so the room send gate
+ * never blocks behind a rejected sticker.
+ */
+export async function sendStickerAttachment(
+    roomId: string,
+    targetEventId: string,
+    sticker: CustomSticker,
+    placement: StickerPlacement,
+): Promise<string> {
+    if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    const client = matrixClient;
+    const content = buildStickerAttachmentContent(
+        targetEventId,
+        sticker,
+        placement,
+    );
+    const txnId = client.makeTxnId();
+    try {
+        const res = await client.sendEvent(
+            roomId,
+            STICKER_ATTACHMENT_EVENT_TYPE as never,
+            content as never,
+            txnId,
+        );
+        return res.event_id;
+    } catch (err) {
+        const room = client.getRoom(roomId);
+        const echo = room
+            ?.getPendingEvents()
+            .find((e) => e.getTxnId() === txnId);
+        if (echo) {
+            try {
+                client.cancelPendingEvent(echo);
+            } catch {
+                // Keep the send error as the one callers see.
+            }
+        }
+        throw err;
+    }
+}
+
+/** Remove an attached sticker (cancels local echo or redacts server event). */
+export async function removeStickerAttachment(
+    roomId: string,
+    stickerEventId: string,
+): Promise<void> {
+    if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    if (cancelUnsentEcho(roomId, stickerEventId)) return;
+    await matrixClient.redactEvent(roomId, stickerEventId);
+}
+
+/**
+ * Register (best-effort) the push rule that keeps encrypted sticker
+ * attachments from notifying (see buildStickerAttachmentPushRule).
+ */
+export async function ensureStickerAttachmentPushRule(): Promise<void> {
+    if (!matrixClient) return;
+    const rule = buildStickerAttachmentPushRule();
+    const overrides = matrixClient.pushRules?.global?.override ?? [];
+    if (overrides.some((r) => r.rule_id === rule.ruleId)) return;
+    try {
+        await matrixClient.addPushRule(
+            "global",
+            rule.kind as never,
+            rule.ruleId,
+            rule.body as never,
+        );
+    } catch {
+        // Best-effort; harmless if the homeserver rejects custom rules.
+    }
+}
+
+function isStickerAttachmentEvent(event: MatrixEvent): boolean {
+    return (
+        event.getType() === STICKER_ATTACHMENT_EVENT_TYPE ||
+        event.isRelation(STICKER_ATTACHMENT_REL_TYPE) ||
+        stickerAttachmentTarget(event.getWireContent()) !== null
+    );
+}
+
+/**
+ * Fires when a sticker attachment arrives on the timeline, finishes decrypting
+ * (scheduled on a microtask so `room.relations` aggregates first), or updates
+ * its local echo state.
+ */
+export function onStickerAttachmentEvent(
+    callback: (event: MatrixEvent, room: Room) => void,
+): () => void {
+    if (!matrixClient) return () => {};
+    const onTimeline = (event: MatrixEvent, room: Room | undefined) => {
+        if (room && isStickerAttachmentEvent(event)) {
+            callback(event, room);
+        }
+    };
+    const onDecrypted = (event: MatrixEvent) => {
+        if (!isStickerAttachmentEvent(event)) return;
+        const roomId = event.getRoomId();
+        const room = roomId ? matrixClient?.getRoom(roomId) : undefined;
+        if (!room) return;
+        queueMicrotask(() => callback(event, room));
+    };
+    const onLocalEcho = (event: MatrixEvent, room: Room | undefined) => {
+        if (room && isStickerAttachmentEvent(event)) {
+            callback(event, room);
+        }
+    };
+    matrixClient.on(RoomEvent.Timeline, onTimeline as never);
+    matrixClient.on(MatrixEventEvent.Decrypted as never, onDecrypted as never);
+    matrixClient.on(RoomEvent.LocalEchoUpdated, onLocalEcho as never);
+    return () => {
+        matrixClient?.off(RoomEvent.Timeline, onTimeline as never);
+        matrixClient?.off(
+            MatrixEventEvent.Decrypted as never,
+            onDecrypted as never,
+        );
+        matrixClient?.off(RoomEvent.LocalEchoUpdated, onLocalEcho as never);
+    };
 }
 
 export function onReactionEvent(

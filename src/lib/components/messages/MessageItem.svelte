@@ -96,6 +96,7 @@
         openBridgedThread,
     } from "$lib/stores/bridgedThreads.svelte";
     import Reactions from "$lib/components/messages/Reactions.svelte";
+    import MessageStickerLayer from "$lib/components/messages/MessageStickerLayer.svelte";
     import ReactorPopover from "./ReactorPopover.svelte";
     import ReactionsViewer from "./ReactionsViewer.svelte";
     import LinkPreview from "$lib/components/messages/LinkPreview.svelte";
@@ -141,6 +142,7 @@
         getReactions,
         getRoomUnreadInfo,
         getThreadName,
+        getStickerAttachments,
         getHomeserverBaseUrl,
         getRoomDisplayName,
         getRoomPolicyServer,
@@ -221,6 +223,7 @@
     import { rememberImagePreview } from "$lib/utils/mediaPreview";
     import { isOversizedImage } from "$lib/utils/oversizedImage";
     import { mediaPreviewUrl } from "$lib/utils/mediaPreviewFormat";
+    import { isGifVideoInfo } from "$lib/utils/gifVideo";
     import { formatMediaSize, videoPoster } from "$lib/utils/roomMedia";
     import { placeholderStyle } from "$lib/utils/imagePlaceholder";
     import { createMediaRetry } from "$lib/stores/mediaAuth.svelte";
@@ -263,6 +266,7 @@
     import { pluginMount } from "$lib/plugins/pluginMount";
 
     import { messagesState } from "$lib/stores/messages.svelte";
+    import { stickerDragState } from "$lib/stores/stickerDrag.svelte";
     import {
         roomsState,
         navigateToRoom,
@@ -1192,6 +1196,29 @@
     const isUtd = $derived(
         eventType === "m.room.encrypted" ||
             (void messagesState.timelineTick, event.isDecryptionFailure()),
+    );
+
+    let stickerSurfaceEl: HTMLElement | undefined = $state();
+    let stickersHidden = $state(false);
+    const canReceiveStickers = $derived(
+        !isFailed &&
+            !isPending &&
+            !isUtd &&
+            !decryptionPending &&
+            !!eventId &&
+            !eventId.startsWith("~"),
+    );
+    const attachedStickers = $derived.by(() => {
+        void reactionTick;
+        void messagesState.timelineTick;
+        if (!canReceiveStickers) return [];
+        return getStickerAttachments(room, eventId);
+    });
+    $effect(() => {
+        if (attachedStickers.length === 0) stickersHidden = false;
+    });
+    const isStickerDropTarget = $derived(
+        stickerDragState.active?.hoveredEventId === eventId,
     );
 
     // Gate for Edit action: your own m.text messages, plus the caption of your
@@ -2686,6 +2713,10 @@
         return poster?.kind === "plain" ? mxcToHttp(poster.mxc) : null;
     });
 
+    const isGifVideo = $derived(
+        msgtype === "m.video" && isGifVideoInfo(content?.info),
+    );
+
     // The same favourite as the star on the video, for the Lightbox a GIF
     // video opens in (see toggleMediaFavourite).
     const videoLightboxFavourite = $derived.by(() => {
@@ -2699,6 +2730,7 @@
                 source: encryptedFavouriteSource,
                 mxc: encryptedMxc,
                 video: true,
+                ...(isGifVideo ? { gif: true } : {}),
                 size,
             };
         }
@@ -2711,6 +2743,7 @@
                     ? mediaFilename
                     : undefined,
             video: true,
+            ...(isGifVideo ? { gif: true } : {}),
             size,
         };
     });
@@ -2718,6 +2751,7 @@
     function toggleMediaFavourite(e: MouseEvent) {
         e.stopPropagation();
         const isVideo = msgtype === "m.video";
+        const gifVideo = isVideo && isGifVideoInfo(content?.info);
         // Remove the favourite of this media first, whichever message starred it.
         const byMedia = imageMediaMxc
             ? favouriteUrlForMxc(imageMediaMxc)
@@ -2737,6 +2771,7 @@
                     source: encryptedFavouriteSource,
                     ...(encryptedMxc ? { mxc: encryptedMxc } : {}),
                     ...(isVideo ? { video: true } : {}),
+                    ...(gifVideo ? { gif: true } : {}),
                     ...favouriteSize(imgInfoW, imgInfoH),
                 });
             return;
@@ -2750,6 +2785,7 @@
                     ? (videoPosterUrl ?? "")
                     : (imageThumbUrl() ?? full),
                 ...(isVideo ? { video: true } : {}),
+                ...(gifVideo ? { gif: true } : {}),
                 // Kept so a GIF sent from the picker goes out under its name.
                 ...(typeof mediaFilename === "string" && mediaFilename
                     ? { name: mediaFilename }
@@ -3258,7 +3294,9 @@
         ? 'bg-zam-warning/10 border-s-2 border-zam-warning'
         : isBeingEdited
           ? 'bg-zam-accent/10 border-s-2 border-zam-accent'
-          : ''}"
+          : ''} {isStickerDropTarget
+        ? 'ring-1 ring-inset ring-zam-accent/70 bg-zam-accent/5'
+        : ''}"
     class:pt-3={showHeader}
     class:bg-zam-messageHover={mobileSelected}
     tabindex="0"
@@ -3735,676 +3773,722 @@
                 {/if}
             {/snippet}
 
-            <!-- MSC4553 forward: a label, the original in a quoted block, and
-             where it came from. `contents` leaves a plain message's layout
-             untouched. -->
-            {#if forward}
-                <div
-                    class="forward-label flex min-w-0 items-center gap-1 text-xs italic text-zam-textMuted"
-                >
-                    <CornerUpRight size={12} class="flex-shrink-0" />
-                    <span class="truncate"
-                        >{forwardSenderName
-                            ? t("messageItem.forwardedFrom", {
-                                  name: forwardSenderName,
-                              })
-                            : t("messageItem.forwarded")}</span
-                    >
-                </div>
-            {/if}
             <div
-                class={forward
-                    ? "forward-block mt-0.5 border-s-[3px] border-zam-divider ps-3 min-w-0"
-                    : "contents"}
+                bind:this={stickerSurfaceEl}
+                data-sticker-surface={eventId}
+                data-sticker-room-id={room.roomId}
+                data-sticker-align={bubble.alignOwn ? "end" : "start"}
+                data-sticker-eligible={canReceiveStickers ? "true" : undefined}
+                class="relative min-w-0 w-full {bubble.alignOwn
+                    ? 'flex flex-col items-end'
+                    : ''}"
             >
-                <!-- Message body -->
-                {#if isCallEvent}
-                    {#if callSummary}
-                        <CallEventCard summary={callSummary} {room} />
-                    {/if}
-                {:else if isPoll}
-                    <PollBody {event} {room} />
-                {:else if isFileOffer}
-                    <FileOfferCard {event} />
-                {:else if gameInvite}
-                    <GameInviteCard invite={gameInvite} />
-                {:else if pluginRenderer && !decryptionPending && !isUtd}
-                    {@const r = pluginRenderer}
-                    {@const ctx = {
-                        roomId: room.roomId,
-                        eventId,
-                        sender: senderId,
-                        type: eventType,
-                        content: { ...(content ?? {}) },
-                        timestamp,
-                        isOwn: isOwnMessage,
-                    }}
-                    {#key pluginRenderKey}
-                        <div
-                            class="message-body"
-                            data-zam-plugin-render
-                            use:pluginMount={(el) => r.render(el, ctx)}
-                        ></div>
-                    {/key}
-                {:else if decryptionPending}
-                    <!-- Encrypted, not attempted/failed yet. Neutral copy: the
+                <!-- MSC4553 forward: a label, the original in a quoted block, and
+                 where it came from. `contents` leaves a plain message's layout
+                 untouched. -->
+                {#if forward}
+                    <div
+                        class="forward-label flex min-w-0 items-center gap-1 text-xs italic text-zam-textMuted"
+                    >
+                        <CornerUpRight size={12} class="flex-shrink-0" />
+                        <span class="truncate"
+                            >{forwardSenderName
+                                ? t("messageItem.forwardedFrom", {
+                                      name: forwardSenderName,
+                                  })
+                                : t("messageItem.forwarded")}</span
+                        >
+                    </div>
+                {/if}
+                <div
+                    class={forward
+                        ? "forward-block mt-0.5 border-s-[3px] border-zam-divider ps-3 min-w-0"
+                        : "contents"}
+                >
+                    <!-- Message body -->
+                    {#if isCallEvent}
+                        {#if callSummary}
+                            <CallEventCard summary={callSummary} {room} />
+                        {/if}
+                    {:else if isPoll}
+                        <PollBody {event} {room} />
+                    {:else if isFileOffer}
+                        <FileOfferCard {event} />
+                    {:else if gameInvite}
+                        <GameInviteCard invite={gameInvite} />
+                    {:else if pluginRenderer && !decryptionPending && !isUtd}
+                        {@const r = pluginRenderer}
+                        {@const ctx = {
+                            roomId: room.roomId,
+                            eventId,
+                            sender: senderId,
+                            type: eventType,
+                            content: { ...(content ?? {}) },
+                            timestamp,
+                            isOwn: isOwnMessage,
+                        }}
+                        {#key pluginRenderKey}
+                            <div
+                                class="message-body"
+                                data-zam-plugin-render
+                                use:pluginMount={(el) => r.render(el, ctx)}
+                            ></div>
+                        {/key}
+                    {:else if decryptionPending}
+                        <!-- Encrypted, not attempted/failed yet. Neutral copy: the
                  missing-keys line would be a claim we cannot make until the
                  decryption attempt actually fails. When it finishes the
                  decryption tick re-runs this derived timeline and the row
                  swaps to real content (or to the UTD branch below). -->
-                    <div
-                        class="message-body flex items-center gap-1.5 text-sm italic text-zam-textMuted leading-relaxed animate-pulse"
-                    >
-                        <Lock size={14} class="flex-shrink-0" />
-                        <span>{DECRYPTING_MESSAGE_TEXT}</span>
-                    </div>
-                {:else if isUtd}
-                    <!-- E2EE UTD (unable-to-decrypt) placeholder. The row chrome
+                        <div
+                            class="message-body flex items-center gap-1.5 text-sm italic text-zam-textMuted leading-relaxed animate-pulse"
+                        >
+                            <Lock size={14} class="flex-shrink-0" />
+                            <span>{DECRYPTING_MESSAGE_TEXT}</span>
+                        </div>
+                    {:else if isUtd}
+                        <!-- E2EE UTD (unable-to-decrypt) placeholder. The row chrome
                  (avatar / sender / timestamp) is cleartext; only the body is
                  unavailable. When keys arrive mid-session the decryption tick
                  re-runs this derived timeline and the row swaps to real
                  content automatically. -->
-                    <div
-                        class="message-body flex items-center gap-1.5 text-sm italic text-zam-textMuted leading-relaxed"
-                    >
-                        <Lock size={14} class="flex-shrink-0" />
-                        <span>{utdText}</span>
-                        {#if utdRequestable}
-                            <button
-                                type="button"
-                                class="not-italic text-xs font-medium text-zam-accent hover:underline disabled:opacity-60 disabled:no-underline"
-                                title={t("messageItem.requestKeysHelp")}
-                                disabled={keyRequest !== "idle"}
-                                onclick={onRequestKeys}
-                                >{keyRequest === "idle"
-                                    ? t("messageItem.requestKeys")
-                                    : t("messageItem.keysRequested")}</button
-                            >
+                        <div
+                            class="message-body flex items-center gap-1.5 text-sm italic text-zam-textMuted leading-relaxed"
+                        >
+                            <Lock size={14} class="flex-shrink-0" />
+                            <span>{utdText}</span>
+                            {#if utdRequestable}
+                                <button
+                                    type="button"
+                                    class="not-italic text-xs font-medium text-zam-accent hover:underline disabled:opacity-60 disabled:no-underline"
+                                    title={t("messageItem.requestKeysHelp")}
+                                    disabled={keyRequest !== "idle"}
+                                    onclick={onRequestKeys}
+                                    >{keyRequest === "idle"
+                                        ? t("messageItem.requestKeys")
+                                        : t(
+                                              "messageItem.keysRequested",
+                                          )}</button
+                                >
+                            {/if}
+                        </div>
+                    {:else if eventType === "m.sticker"}
+                        {#if mediaImgRetry.src && !mediaImgRetry.failed}
+                            {#if stickerBox}
+                                <img
+                                    src={mediaImgRetry.src}
+                                    use:cancelOffscreenImage={mediaImgRetry.src}
+                                    alt={content?.body ?? "sticker"}
+                                    width={stickerBox.width}
+                                    height={stickerBox.height}
+                                    class="max-w-full h-auto object-contain mt-1"
+                                    loading="lazy"
+                                    data-own-retry
+                                    onerror={mediaImgRetry.onError}
+                                />
+                            {:else}
+                                <img
+                                    src={mediaImgRetry.src}
+                                    use:cancelOffscreenImage={mediaImgRetry.src}
+                                    alt={content?.body ?? "sticker"}
+                                    class="max-w-48 max-h-48 object-contain mt-1"
+                                    loading="lazy"
+                                    data-own-retry
+                                    onerror={mediaImgRetry.onError}
+                                    onload={learnImageSize(mediaSizeKey)}
+                                />
+                            {/if}
+                        {:else if mediaImgRetry.failed}
+                            {@render mediaLoadFailed()}
                         {/if}
-                    </div>
-                {:else if eventType === "m.sticker"}
-                    {#if mediaImgRetry.src && !mediaImgRetry.failed}
-                        {#if stickerBox}
-                            <img
-                                src={mediaImgRetry.src}
-                                use:cancelOffscreenImage={mediaImgRetry.src}
-                                alt={content?.body ?? "sticker"}
-                                width={stickerBox.width}
-                                height={stickerBox.height}
-                                class="max-w-full h-auto object-contain mt-1"
-                                loading="lazy"
-                                data-own-retry
-                                onerror={mediaImgRetry.onError}
-                            />
-                        {:else}
-                            <img
-                                src={mediaImgRetry.src}
-                                use:cancelOffscreenImage={mediaImgRetry.src}
-                                alt={content?.body ?? "sticker"}
-                                class="max-w-48 max-h-48 object-contain mt-1"
-                                loading="lazy"
-                                data-own-retry
-                                onerror={mediaImgRetry.onError}
-                                onload={learnImageSize(mediaSizeKey)}
-                            />
-                        {/if}
-                    {:else if mediaImgRetry.failed}
-                        {@render mediaLoadFailed()}
-                    {/if}
-                {:else if isGallery}
-                    {@render mediaCaption()}
-                    <GalleryBody
-                        items={galleryItems(content)}
-                        {eventId}
-                        sender={senderId}
-                        ts={timestamp}
-                    />
-                {:else if msgtype === "m.image"}
-                    {@render mediaCaption()}
-                    {@const file = content?.file as EncryptedFile | undefined}
-                    {@const thumb = file
-                        ? encryptedImageThumbUrl
-                        : imageThumbUrl()}
-                    {@const full = file
-                        ? encryptedImageFullUrl
-                        : imageFullUrl()}
-                    {@const spoilerHidden =
-                        !spoilerRevealed && isSpoilerMedia(content)}
-                    <div
-                        class="relative w-fit max-w-full {spoilerHidden
-                            ? 'min-w-48 min-h-24'
-                            : ''}"
-                    >
-                        {#if spoilerHidden}
-                            <button
-                                type="button"
-                                class="absolute inset-x-0 bottom-0 top-1 z-10 flex items-center justify-center rounded-lg bg-zam-backgroundDark text-sm font-bold uppercase tracking-wide text-zam-textPrimary hover:bg-zam-backgroundTertiary"
-                                aria-label={t("messageItem.revealSpoiler")}
-                                onclick={() => (spoilerRevealed = true)}
-                            >
-                                {t("messageItem.spoiler")}
-                            </button>
-                        {/if}
-                        <div inert={spoilerHidden} class="contents">
-                            {#if oversizedTile && !(file && encryptedImageThumbUrl)}
-                                {@render oversizedImageTile()}
-                            {:else if file && imageDecrypting}
-                                <!-- The canvas is always mounted (the effect paints into
+                    {:else if isGallery}
+                        {@render mediaCaption()}
+                        <GalleryBody
+                            items={galleryItems(content)}
+                            {eventId}
+                            sender={senderId}
+                            ts={timestamp}
+                        />
+                    {:else if msgtype === "m.image"}
+                        {@render mediaCaption()}
+                        {@const file = content?.file as
+                            EncryptedFile | undefined}
+                        {@const thumb = file
+                            ? encryptedImageThumbUrl
+                            : imageThumbUrl()}
+                        {@const full = file
+                            ? encryptedImageFullUrl
+                            : imageFullUrl()}
+                        {@const spoilerHidden =
+                            !spoilerRevealed && isSpoilerMedia(content)}
+                        <div
+                            class="relative w-fit max-w-full {spoilerHidden
+                                ? 'min-w-48 min-h-24'
+                                : ''}"
+                        >
+                            {#if spoilerHidden}
+                                <button
+                                    type="button"
+                                    class="absolute inset-x-0 bottom-0 top-1 z-10 flex items-center justify-center rounded-lg bg-zam-backgroundDark text-sm font-bold uppercase tracking-wide text-zam-textPrimary hover:bg-zam-backgroundTertiary"
+                                    aria-label={t("messageItem.revealSpoiler")}
+                                    onclick={() => (spoilerRevealed = true)}
+                                >
+                                    {t("messageItem.spoiler")}
+                                </button>
+                            {/if}
+                            <div inert={spoilerHidden} class="contents">
+                                {#if oversizedTile && !(file && encryptedImageThumbUrl)}
+                                    {@render oversizedImageTile()}
+                                {:else if file && imageDecrypting}
+                                    <!-- The canvas is always mounted (the effect paints into
                      it) but only shown once a first partial frame is drawn.
                      With a sender thumbnail, that sits underneath at the
                      reserved size and the canvas paints over it. -->
-                                <!-- With a known box (imageBox) the placeholder takes the
+                                    <!-- With a known box (imageBox) the placeholder takes the
                      final image's exact outer size, so the swap does not
                      move the timeline. Without one it is a small neutral
                      box. The thumbnail is never covered: download and
                      decrypt progress is a rim round the box's border. -->
-                                <div
-                                    class="relative inline-block mt-1 max-w-full rounded-lg overflow-hidden bg-zam-backgroundSecondary {imageBox
-                                        ? ''
-                                        : senderThumbUrl
-                                          ? ''
-                                          : 'min-w-48 min-h-24'}"
-                                    style={imageBox
-                                        ? `width: ${imageBox.width}px; aspect-ratio: ${imageBox.width} / ${imageBox.height};`
-                                        : undefined}
-                                    aria-busy="true"
-                                >
-                                    {#if imageBox && cachedPreview}
-                                        <img
-                                            src={cachedPreview}
-                                            alt=""
-                                            aria-hidden="true"
-                                            class="absolute inset-0 w-full h-full object-cover scale-110 blur-lg pointer-events-none"
-                                        />
-                                    {/if}
-                                    {#if senderThumbUrl}
-                                        <button
-                                            type="button"
-                                            class="block cursor-pointer"
-                                            title={mediaFilename || undefined}
-                                            onclick={openImageUpload}
-                                        >
-                                            <img
-                                                src={senderThumbUrl}
-                                                alt={mediaFilename}
-                                                use:fullImage={imageOriginal}
-                                                width={imageBox?.width}
-                                                height={imageBox?.height}
-                                                class="block rounded-lg {imageBox
-                                                    ? 'max-w-full h-auto'
-                                                    : 'max-w-lg max-h-96 w-auto h-auto'}"
-                                            />
-                                        </button>
-                                    {/if}
-                                    <canvas
-                                        use:frameSink={{
-                                            relay: imagePreview,
-                                            onFrame: () =>
-                                                (imagePreviewing = true),
-                                        }}
-                                        class={imageBox
-                                            ? "absolute inset-0 w-full h-full object-contain rounded-lg pointer-events-none"
+                                    <div
+                                        class="relative inline-block mt-1 max-w-full rounded-lg overflow-hidden bg-zam-backgroundSecondary {imageBox
+                                            ? ''
                                             : senderThumbUrl
-                                              ? "absolute inset-0 w-full h-full rounded-lg pointer-events-none"
-                                              : "block max-w-lg max-h-96 w-auto h-auto rounded-lg"}
-                                        class:hidden={!imagePreviewing}
-                                    ></canvas>
-                                    <span class="sr-only"
+                                              ? ''
+                                              : 'min-w-48 min-h-24'}"
+                                        style={imageBox
+                                            ? `width: ${imageBox.width}px; aspect-ratio: ${imageBox.width} / ${imageBox.height};`
+                                            : undefined}
+                                        aria-busy="true"
+                                    >
+                                        {#if imageBox && cachedPreview}
+                                            <img
+                                                src={cachedPreview}
+                                                alt=""
+                                                aria-hidden="true"
+                                                class="absolute inset-0 w-full h-full object-cover scale-110 blur-lg pointer-events-none"
+                                            />
+                                        {/if}
+                                        {#if senderThumbUrl}
+                                            <button
+                                                type="button"
+                                                class="block cursor-pointer"
+                                                title={mediaFilename ||
+                                                    undefined}
+                                                onclick={openImageUpload}
+                                            >
+                                                <img
+                                                    src={senderThumbUrl}
+                                                    alt={mediaFilename}
+                                                    use:fullImage={imageOriginal}
+                                                    width={imageBox?.width}
+                                                    height={imageBox?.height}
+                                                    class="block rounded-lg {imageBox
+                                                        ? 'max-w-full h-auto'
+                                                        : 'max-w-lg max-h-96 w-auto h-auto'}"
+                                                />
+                                            </button>
+                                        {/if}
+                                        <canvas
+                                            use:frameSink={{
+                                                relay: imagePreview,
+                                                onFrame: () =>
+                                                    (imagePreviewing = true),
+                                            }}
+                                            class={imageBox
+                                                ? "absolute inset-0 w-full h-full object-contain rounded-lg pointer-events-none"
+                                                : senderThumbUrl
+                                                  ? "absolute inset-0 w-full h-full rounded-lg pointer-events-none"
+                                                  : "block max-w-lg max-h-96 w-auto h-auto rounded-lg"}
+                                            class:hidden={!imagePreviewing}
+                                        ></canvas>
+                                        <span class="sr-only"
+                                            >{t(
+                                                "messageItem.decryptingImage",
+                                            )}</span
+                                        >
+                                        <LoadingRim progress={imageFraction} />
+                                    </div>
+                                {:else if file && imageDecryptFailed}
+                                    <div
+                                        class="flex items-center gap-2 p-3 bg-zam-backgroundSecondary rounded-lg mt-1 max-w-sm"
+                                        role="alert"
+                                    >
+                                        <svg
+                                            class="w-4 h-4 text-zam-danger"
+                                            fill="currentColor"
+                                            viewBox="0 0 24 24"
+                                        >
+                                            <path
+                                                d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"
+                                            />
+                                        </svg>
+                                        <span class="text-xs text-zam-danger"
+                                            >{t(
+                                                "messageItem.couldnTDecryptImage",
+                                            )}</span
+                                        >
+                                        {@render mediaRetryButton(
+                                            () => imageDecryptAttempt++,
+                                        )}
+                                    </div>
+                                {:else if thumb && !mediaImgRetry.failed}
+                                    <div
+                                        class="relative inline-block group/img mt-1"
+                                    >
+                                        <a
+                                            href={full}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            onclick={(e) => {
+                                                e.preventDefault();
+                                                openImageUpload();
+                                            }}
+                                        >
+                                            {#if imageBox}
+                                                <img
+                                                    src={mediaImgRetry.src}
+                                                    use:cancelOffscreenImage={mediaImgRetry.src}
+                                                    alt={mediaFilename}
+                                                    title={mediaFilename ||
+                                                        undefined}
+                                                    width={imageBox.width}
+                                                    height={imageBox.height}
+                                                    class="max-w-full h-auto rounded-lg object-contain cursor-pointer block"
+                                                    loading="lazy"
+                                                    use:fullImage={imageOriginal}
+                                                    data-own-retry
+                                                    onerror={mediaImgRetry.onError}
+                                                    style={imageTilePlaceholder}
+                                                    onload={(e) => {
+                                                        imageTileLoaded = true;
+                                                        keepImagePreview(e);
+                                                    }}
+                                                />
+                                            {:else}
+                                                <img
+                                                    src={mediaImgRetry.src}
+                                                    use:cancelOffscreenImage={mediaImgRetry.src}
+                                                    alt={mediaFilename}
+                                                    title={mediaFilename ||
+                                                        undefined}
+                                                    class={isSvgImage
+                                                        ? "w-96 max-w-full max-h-96 h-auto rounded-lg object-contain cursor-pointer block"
+                                                        : "max-w-lg w-full max-h-96 rounded-lg object-contain cursor-pointer block"}
+                                                    loading="lazy"
+                                                    use:fullImage={imageOriginal}
+                                                    data-own-retry
+                                                    onerror={mediaImgRetry.onError}
+                                                    style={imageTilePlaceholder}
+                                                    onload={(e) => {
+                                                        imageTileLoaded = true;
+                                                        keepImagePreview(e);
+                                                        // A vector's size is its declared hint, not
+                                                        // its rendered size, so it is never learned.
+                                                        if (!isSvgImage)
+                                                            learnImageSize(
+                                                                mediaSizeKey,
+                                                            )(e);
+                                                    }}
+                                                />
+                                            {/if}
+                                        </a>
+                                        {#if canFavouriteImage}
+                                            {@render favouriteStar(
+                                                mediaIsFavourited,
+                                                toggleMediaFavourite,
+                                                "top-1.5 end-1.5 opacity-0 group-hover/img:opacity-100",
+                                            )}
+                                        {/if}
+                                    </div>
+                                    {#if uploadGallery}
+                                        {@const ug = uploadGallery}
+                                        {@const unav = galleryNav(
+                                            ug.images.length,
+                                            ug.index,
+                                        )}
+                                        {@const ucur = ug.images[ug.index]}
+                                        {@const uprev = unav.prevIndex}
+                                        {@const unext = unav.nextIndex}
+                                        {#if ucur}
+                                            <LazyLightbox
+                                                src={ucur.src}
+                                                alt={ucur.alt}
+                                                placeholders={ucur.placeholders}
+                                                dims={ucur.dims}
+                                                mimetype={ucur.mimetype}
+                                                neighbours={{
+                                                    prev:
+                                                        uprev !== null
+                                                            ? ug.images[uprev]
+                                                            : null,
+                                                    next:
+                                                        unext !== null
+                                                            ? ug.images[unext]
+                                                            : null,
+                                                }}
+                                                onClose={() =>
+                                                    (uploadGallery = null)}
+                                                onPrev={uprev !== null
+                                                    ? () =>
+                                                          (uploadGallery = {
+                                                              images: ug.images,
+                                                              index: uprev,
+                                                          })
+                                                    : undefined}
+                                                onNext={unext !== null
+                                                    ? () =>
+                                                          (uploadGallery = {
+                                                              images: ug.images,
+                                                              index: unext,
+                                                          })
+                                                    : undefined}
+                                                position={galleryPositionLabel(
+                                                    ug.images.length,
+                                                    ug.index,
+                                                )}
+                                            />
+                                        {/if}
+                                    {/if}
+                                {:else if thumb && mediaImgRetry.failed}
+                                    {@render mediaLoadFailed()}
+                                {:else}
+                                    <span
+                                        class="text-xs text-zam-textMuted italic"
                                         >{t(
-                                            "messageItem.decryptingImage",
+                                            "messageItem.imageUnavailable",
                                         )}</span
                                     >
-                                    <LoadingRim progress={imageFraction} />
-                                </div>
-                            {:else if file && imageDecryptFailed}
-                                <div
-                                    class="flex items-center gap-2 p-3 bg-zam-backgroundSecondary rounded-lg mt-1 max-w-sm"
-                                    role="alert"
+                                {/if}
+                            </div>
+                        </div>
+                        <!-- Outside the branches above so an encrypted image's viewer,
+                 opened on its thumbnail mid-decrypt, stays open when the
+                 full image lands. -->
+                        {#if imageLightboxOpen && (full || thumb || senderThumbUrl)}
+                            <LazyLightbox
+                                src={full ?? ""}
+                                alt={mediaFilename}
+                                filename={mediaFilename || undefined}
+                                encryptedFile={file}
+                                placeholders={lightboxPlaceholders}
+                                preview={file ? imagePreview : null}
+                                dims={{ w: imgInfoW, h: imgInfoH }}
+                                mimetype={(
+                                    content?.info as
+                                        { mimetype?: string } | undefined
+                                )?.mimetype}
+                                favourite={!canFavouriteImage
+                                    ? undefined
+                                    : file
+                                      ? {
+                                            url: eventFavouriteKey(
+                                                encryptedFavouriteSource,
+                                            ),
+                                            previewUrl: eventFavouriteKey(
+                                                encryptedFavouriteSource,
+                                            ),
+                                            source: encryptedFavouriteSource,
+                                            mxc: encryptedMxc,
+                                        }
+                                      : full
+                                        ? {
+                                              url: full,
+                                              previewUrl: thumb ?? full,
+                                              mxc: imageMediaMxc,
+                                              name: mediaFilename || undefined,
+                                          }
+                                        : undefined}
+                                onClose={() => (imageLightboxOpen = false)}
+                            />
+                        {/if}
+                    {:else if msgtype === "m.video"}
+                        {@render mediaCaption()}
+                        <MessageVideo
+                            {content}
+                            filename={mediaFilename}
+                            favourite={videoLightboxFavourite}
+                        >
+                            {#snippet overlay(where: "poster" | "player")}
+                                {@render favouriteStar(
+                                    mediaIsFavourited,
+                                    toggleMediaFavourite,
+                                    where === "player"
+                                        ? "top-2 end-11 opacity-0 group-hover/vid:opacity-100 focus-visible:opacity-100"
+                                        : "top-1.5 end-1.5 opacity-0 group-hover/vid:opacity-100 focus-visible:opacity-100",
+                                )}
+                            {/snippet}
+                        </MessageVideo>
+                    {:else if msgtype === "m.audio"}
+                        {@render mediaCaption()}
+                        {#if voiceMsg}
+                            {@const file = content?.file as
+                                EncryptedFile | undefined}
+                            <VoiceMessagePlayer
+                                mxcUrl={file
+                                    ? undefined
+                                    : (content?.url as string)}
+                                encryptedFile={file}
+                                mimetype={(
+                                    content?.info as
+                                        { mimetype?: string } | undefined
+                                )?.mimetype}
+                                waveform={voiceMsg.waveform}
+                                durationMs={voiceMsg.durationMs}
+                            />
+                            {#if pluginAnnotation}
+                                <p
+                                    class="mt-1 max-w-sm text-sm whitespace-pre-wrap text-gray-300 select-text"
+                                    class:animate-pulse={pluginAnnotation.busy}
+                                >
+                                    {pluginAnnotation.text ?? "…"}
+                                </p>
+                            {/if}
+                        {:else}
+                            {@render audioCard()}
+                        {/if}
+                    {:else if isVerificationRequest}
+                        <VerificationRequestMessage
+                            {eventId}
+                            senderName={displayName}
+                            isOwn={isOwnMessage}
+                        />
+                    {:else if msgtype === "m.location"}
+                        <LocationBody
+                            {content}
+                            senderName={displayName}
+                            senderAvatarUrl={avatarSrc}
+                            isSelf={isOwnMessage}
+                        />
+                    {:else if msgtype === "m.file"}
+                        {@const file = content?.file as
+                            EncryptedFile | undefined}
+                        {@const fileUrl = file
+                            ? null
+                            : mxcToHttp(content?.url as string)}
+                        {@const fileSize = (content?.info as any)?.size}
+                        {@const fileName = mediaFilename}
+                        {@const isSwf = fileName.toLowerCase().endsWith(".swf")}
+                        {@render mediaCaption()}
+                        {#if isSwf && (file || fileUrl)}
+                            <SwfEmbed
+                                getSrc={() =>
+                                    file
+                                        ? fetchDecryptedAttachmentBlob(
+                                              file,
+                                              (
+                                                  content?.info as
+                                                      | { mimetype?: string }
+                                                      | undefined
+                                              )?.mimetype,
+                                          )
+                                        : fetchAttachmentBlob(fileUrl!)}
+                            />
+                        {/if}
+                        {#if audioIsTracker || audioIsMidi}
+                            {@render audioCard()}
+                        {/if}
+                        <!-- svelte-ignore a11y_no_static_element_interactions -->
+                        <div
+                            class="flex items-center gap-2 p-3 bg-zam-backgroundSecondary rounded-lg mt-1 max-w-sm w-full"
+                        >
+                            <svg
+                                class="w-8 h-8 text-zam-accent flex-shrink-0"
+                                fill="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path
+                                    d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm4 18H6V4h7v5h5v11z"
+                                />
+                            </svg>
+                            <div class="min-w-0 flex-1">
+                                <p
+                                    class="text-zam-textPrimary text-sm font-medium truncate"
+                                >
+                                    {fileName}
+                                </p>
+                                <p class="text-zam-textMuted text-xs">
+                                    {#if fileSize}{fileSize / 1024 < 1024
+                                            ? t("messageItem.kb", {
+                                                  toFixed: (
+                                                      fileSize / 1024
+                                                  ).toFixed(1),
+                                              })
+                                            : t("messageItem.mb", {
+                                                  toFixed: (
+                                                      fileSize / 1048576
+                                                  ).toFixed(1),
+                                              })}{:else}{t(
+                                            "messageItem.fileAttachment",
+                                        )}{/if}
+                                </p>
+                            </div>
+                            {#if fileUrl || file}
+                                <button
+                                    onclick={downloadAttachment}
+                                    class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors flex-shrink-0"
+                                    title={t("messageItem.download")}
                                 >
                                     <svg
-                                        class="w-4 h-4 text-zam-danger"
+                                        class="w-5 h-5"
                                         fill="currentColor"
                                         viewBox="0 0 24 24"
                                     >
                                         <path
-                                            d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"
+                                            d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"
                                         />
                                     </svg>
-                                    <span class="text-xs text-zam-danger"
-                                        >{t(
-                                            "messageItem.couldnTDecryptImage",
-                                        )}</span
-                                    >
-                                    {@render mediaRetryButton(
-                                        () => imageDecryptAttempt++,
-                                    )}
-                                </div>
-                            {:else if thumb && !mediaImgRetry.failed}
-                                <div
-                                    class="relative inline-block group/img mt-1"
-                                >
-                                    <a
-                                        href={full}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        onclick={(e) => {
-                                            e.preventDefault();
-                                            openImageUpload();
-                                        }}
-                                    >
-                                        {#if imageBox}
-                                            <img
-                                                src={mediaImgRetry.src}
-                                                use:cancelOffscreenImage={mediaImgRetry.src}
-                                                alt={mediaFilename}
-                                                title={mediaFilename ||
-                                                    undefined}
-                                                width={imageBox.width}
-                                                height={imageBox.height}
-                                                class="max-w-full h-auto rounded-lg object-contain cursor-pointer block"
-                                                loading="lazy"
-                                                use:fullImage={imageOriginal}
-                                                data-own-retry
-                                                onerror={mediaImgRetry.onError}
-                                                style={imageTilePlaceholder}
-                                                onload={(e) => {
-                                                    imageTileLoaded = true;
-                                                    keepImagePreview(e);
-                                                }}
-                                            />
-                                        {:else}
-                                            <img
-                                                src={mediaImgRetry.src}
-                                                use:cancelOffscreenImage={mediaImgRetry.src}
-                                                alt={mediaFilename}
-                                                title={mediaFilename ||
-                                                    undefined}
-                                                class={isSvgImage
-                                                    ? "w-96 max-w-full max-h-96 h-auto rounded-lg object-contain cursor-pointer block"
-                                                    : "max-w-lg w-full max-h-96 rounded-lg object-contain cursor-pointer block"}
-                                                loading="lazy"
-                                                use:fullImage={imageOriginal}
-                                                data-own-retry
-                                                onerror={mediaImgRetry.onError}
-                                                style={imageTilePlaceholder}
-                                                onload={(e) => {
-                                                    imageTileLoaded = true;
-                                                    keepImagePreview(e);
-                                                    // A vector's size is its declared hint, not
-                                                    // its rendered size, so it is never learned.
-                                                    if (!isSvgImage)
-                                                        learnImageSize(
-                                                            mediaSizeKey,
-                                                        )(e);
-                                                }}
-                                            />
-                                        {/if}
-                                    </a>
-                                    {#if canFavouriteImage}
-                                        {@render favouriteStar(
-                                            mediaIsFavourited,
-                                            toggleMediaFavourite,
-                                            "top-1.5 end-1.5 opacity-0 group-hover/img:opacity-100",
-                                        )}
-                                    {/if}
-                                </div>
-                                {#if uploadGallery}
-                                    {@const ug = uploadGallery}
-                                    {@const unav = galleryNav(
-                                        ug.images.length,
-                                        ug.index,
-                                    )}
-                                    {@const ucur = ug.images[ug.index]}
-                                    {@const uprev = unav.prevIndex}
-                                    {@const unext = unav.nextIndex}
-                                    {#if ucur}
-                                        <LazyLightbox
-                                            src={ucur.src}
-                                            alt={ucur.alt}
-                                            placeholders={ucur.placeholders}
-                                            dims={ucur.dims}
-                                            mimetype={ucur.mimetype}
-                                            neighbours={{
-                                                prev:
-                                                    uprev !== null
-                                                        ? ug.images[uprev]
-                                                        : null,
-                                                next:
-                                                    unext !== null
-                                                        ? ug.images[unext]
-                                                        : null,
-                                            }}
-                                            onClose={() =>
-                                                (uploadGallery = null)}
-                                            onPrev={uprev !== null
-                                                ? () =>
-                                                      (uploadGallery = {
-                                                          images: ug.images,
-                                                          index: uprev,
-                                                      })
-                                                : undefined}
-                                            onNext={unext !== null
-                                                ? () =>
-                                                      (uploadGallery = {
-                                                          images: ug.images,
-                                                          index: unext,
-                                                      })
-                                                : undefined}
-                                            position={galleryPositionLabel(
-                                                ug.images.length,
-                                                ug.index,
-                                            )}
-                                        />
-                                    {/if}
-                                {/if}
-                            {:else if thumb && mediaImgRetry.failed}
-                                {@render mediaLoadFailed()}
-                            {:else}
-                                <span class="text-xs text-zam-textMuted italic"
-                                    >{t("messageItem.imageUnavailable")}</span
-                                >
+                                </button>
                             {/if}
                         </div>
-                    </div>
-                    <!-- Outside the branches above so an encrypted image's viewer,
-                 opened on its thumbnail mid-decrypt, stays open when the
-                 full image lands. -->
-                    {#if imageLightboxOpen && (full || thumb || senderThumbUrl)}
-                        <LazyLightbox
-                            src={full ?? ""}
-                            alt={mediaFilename}
-                            filename={mediaFilename || undefined}
-                            encryptedFile={file}
-                            placeholders={lightboxPlaceholders}
-                            preview={file ? imagePreview : null}
-                            dims={{ w: imgInfoW, h: imgInfoH }}
-                            mimetype={(
-                                content?.info as
-                                    { mimetype?: string } | undefined
-                            )?.mimetype}
-                            favourite={!canFavouriteImage
-                                ? undefined
-                                : file
-                                  ? {
-                                        url: eventFavouriteKey(
-                                            encryptedFavouriteSource,
-                                        ),
-                                        previewUrl: eventFavouriteKey(
-                                            encryptedFavouriteSource,
-                                        ),
-                                        source: encryptedFavouriteSource,
-                                        mxc: encryptedMxc,
-                                    }
-                                  : full
-                                    ? {
-                                          url: full,
-                                          previewUrl: thumb ?? full,
-                                          mxc: imageMediaMxc,
-                                          name: mediaFilename || undefined,
-                                      }
-                                    : undefined}
-                            onClose={() => (imageLightboxOpen = false)}
-                        />
-                    {/if}
-                {:else if msgtype === "m.video"}
-                    {@render mediaCaption()}
-                    <MessageVideo
-                        {content}
-                        filename={mediaFilename}
-                        favourite={videoLightboxFavourite}
-                    >
-                        {#snippet overlay(where: "poster" | "player")}
-                            {@render favouriteStar(
-                                mediaIsFavourited,
-                                toggleMediaFavourite,
-                                where === "player"
-                                    ? "top-2 end-11 opacity-0 group-hover/vid:opacity-100 focus-visible:opacity-100"
-                                    : "top-1.5 end-1.5 opacity-0 group-hover/vid:opacity-100 focus-visible:opacity-100",
-                            )}
-                        {/snippet}
-                    </MessageVideo>
-                {:else if msgtype === "m.audio"}
-                    {@render mediaCaption()}
-                    {#if voiceMsg}
-                        {@const file = content?.file as
-                            EncryptedFile | undefined}
-                        <VoiceMessagePlayer
-                            mxcUrl={file ? undefined : (content?.url as string)}
-                            encryptedFile={file}
-                            mimetype={(
-                                content?.info as
-                                    { mimetype?: string } | undefined
-                            )?.mimetype}
-                            waveform={voiceMsg.waveform}
-                            durationMs={voiceMsg.durationMs}
-                        />
-                        {#if pluginAnnotation}
-                            <p
-                                class="mt-1 max-w-sm text-sm whitespace-pre-wrap text-gray-300 select-text"
-                                class:animate-pulse={pluginAnnotation.busy}
-                            >
-                                {pluginAnnotation.text ?? "…"}
-                            </p>
-                        {/if}
-                    {:else}
-                        {@render audioCard()}
-                    {/if}
-                {:else if isVerificationRequest}
-                    <VerificationRequestMessage
-                        {eventId}
-                        senderName={displayName}
-                        isOwn={isOwnMessage}
-                    />
-                {:else if msgtype === "m.location"}
-                    <LocationBody
-                        {content}
-                        senderName={displayName}
-                        senderAvatarUrl={avatarSrc}
-                        isSelf={isOwnMessage}
-                    />
-                {:else if msgtype === "m.file"}
-                    {@const file = content?.file as EncryptedFile | undefined}
-                    {@const fileUrl = file
-                        ? null
-                        : mxcToHttp(content?.url as string)}
-                    {@const fileSize = (content?.info as any)?.size}
-                    {@const fileName = mediaFilename}
-                    {@const isSwf = fileName.toLowerCase().endsWith(".swf")}
-                    {@render mediaCaption()}
-                    {#if isSwf && (file || fileUrl)}
-                        <SwfEmbed
-                            getSrc={() =>
-                                file
-                                    ? fetchDecryptedAttachmentBlob(
-                                          file,
-                                          (
-                                              content?.info as
-                                                  | { mimetype?: string }
-                                                  | undefined
-                                          )?.mimetype,
-                                      )
-                                    : fetchAttachmentBlob(fileUrl!)}
-                        />
-                    {/if}
-                    {#if audioIsTracker || audioIsMidi}
-                        {@render audioCard()}
-                    {/if}
-                    <!-- svelte-ignore a11y_no_static_element_interactions -->
-                    <div
-                        class="flex items-center gap-2 p-3 bg-zam-backgroundSecondary rounded-lg mt-1 max-w-sm w-full"
-                    >
-                        <svg
-                            class="w-8 h-8 text-zam-accent flex-shrink-0"
-                            fill="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm4 18H6V4h7v5h5v11z"
-                            />
-                        </svg>
-                        <div class="min-w-0 flex-1">
-                            <p
-                                class="text-zam-textPrimary text-sm font-medium truncate"
-                            >
-                                {fileName}
-                            </p>
-                            <p class="text-zam-textMuted text-xs">
-                                {#if fileSize}{fileSize / 1024 < 1024
-                                        ? t("messageItem.kb", {
-                                              toFixed: (
-                                                  fileSize / 1024
-                                              ).toFixed(1),
-                                          })
-                                        : t("messageItem.mb", {
-                                              toFixed: (
-                                                  fileSize / 1048576
-                                              ).toFixed(1),
-                                          })}{:else}{t(
-                                        "messageItem.fileAttachment",
-                                    )}{/if}
-                            </p>
-                        </div>
-                        {#if fileUrl || file}
+                        {#if isWidgetHtmlFile(fileName, (content?.info as { mimetype?: string } | undefined)?.mimetype) && canManageWidgets(room.roomId)}
                             <button
-                                onclick={downloadAttachment}
-                                class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors flex-shrink-0"
-                                title={t("messageItem.download")}
+                                type="button"
+                                onclick={addFileAsWidget}
+                                disabled={addingWidget}
+                                class="mt-1 flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium text-zam-accent bg-zam-backgroundTertiary hover:bg-zam-messageHover transition-colors disabled:opacity-50"
                             >
-                                <svg
-                                    class="w-5 h-5"
-                                    fill="currentColor"
-                                    viewBox="0 0 24 24"
-                                >
-                                    <path
-                                        d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"
-                                    />
-                                </svg>
+                                <LayoutGrid size={14} aria-hidden="true" />
+                                {t("widgets.bundle.addAsWidget")}
                             </button>
                         {/if}
-                    </div>
-                    {#if isWidgetHtmlFile(fileName, (content?.info as { mimetype?: string } | undefined)?.mimetype) && canManageWidgets(room.roomId)}
-                        <button
-                            type="button"
-                            onclick={addFileAsWidget}
-                            disabled={addingWidget}
-                            class="mt-1 flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium text-zam-accent bg-zam-backgroundTertiary hover:bg-zam-messageHover transition-colors disabled:opacity-50"
-                        >
-                            <LayoutGrid size={14} aria-hidden="true" />
-                            {t("widgets.bundle.addAsWidget")}
-                        </button>
-                    {/if}
-                {:else}
-                    <div
-                        class={bubble.bubble
-                            ? bubble.alignOwn
-                                ? "own-bubble"
-                                : "own-bubble own-bubble-start"
-                            : bubble.otherBubble
-                              ? "other-bubble"
-                              : "contents"}
-                    >
+                    {:else}
                         <div
-                            use:spoilers
-                            use:relativeTimestamps={formattedBody()}
-                            use:matrixLinks
-                            use:themeCodeClicks
-                            use:codeBlocks={{ key: eventId }}
-                            use:bodyImageGallery={{ onOpen: openBodyGallery }}
-                            dir="auto"
-                            class="message-body text-sm text-zam-textPrimary leading-relaxed break-words"
-                            class:opacity-50={isPending}
-                            class:text-zam-textMuted={awaitingHiddenEdit}
-                            aria-label={awaitingHiddenEdit
-                                ? t("messageItem.messageLoading")
-                                : undefined}
-                            class:emoji-only={emojiOnly}
-                            class:italic={msgtype === "m.emote"}
-                            class:opacity-70={msgtype === "m.notice"}
+                            class={bubble.bubble
+                                ? bubble.alignOwn
+                                    ? "own-bubble"
+                                    : "own-bubble own-bubble-start"
+                                : bubble.otherBubble
+                                  ? "other-bubble"
+                                  : "contents"}
                         >
-                            {#if msgtype === "m.emote"}
-                                <!-- m.emote: prefix the action with the sender's name so it
+                            <div
+                                use:spoilers
+                                use:relativeTimestamps={formattedBody()}
+                                use:matrixLinks
+                                use:themeCodeClicks
+                                use:codeBlocks={{ key: eventId }}
+                                use:bodyImageGallery={{
+                                    onOpen: openBodyGallery,
+                                }}
+                                dir="auto"
+                                class="message-body text-sm text-zam-textPrimary leading-relaxed break-words"
+                                class:opacity-50={isPending}
+                                class:text-zam-textMuted={awaitingHiddenEdit}
+                                aria-label={awaitingHiddenEdit
+                                    ? t("messageItem.messageLoading")
+                                    : undefined}
+                                class:emoji-only={emojiOnly}
+                                class:italic={msgtype === "m.emote"}
+                                class:opacity-70={msgtype === "m.notice"}
+                            >
+                                {#if msgtype === "m.emote"}
+                                    <!-- m.emote: prefix the action with the sender's name so it
                              reads "* Name does something" even in grouped messages
                              where the header is hidden. Uses the same member-name
                              helper as the header (displayName). Rendered as its own
                              span, NEVER concatenated into the {@html} body (that
                              would corrupt the sanitized/escaped output). -->
-                                <span>* {emoteActor}{" "}</span>
-                            {/if}
-                            {#if formattedBody()}
-                                {@html withThemeCodes(
-                                    withTwemoji(sanitize(formattedBody()!)),
-                                )}
-                            {:else}
-                                {@html withThemeCodes(
-                                    withTwemoji(plainToHtml(body())),
-                                )}
-                            {/if}
-                            {#if isEdited}
-                                <button
-                                    type="button"
-                                    class="ms-1 cursor-pointer bg-transparent p-0 text-xs text-zam-textMuted hover:underline"
-                                    title={t("editHistory.open")}
-                                    aria-label={t("editHistory.open")}
-                                    onclick={onEditedLabelClick}
-                                    >{t("messageItem.edited")}</button
-                                >
-                            {/if}
-                            {#if receiptSpacerWidth > 0}
-                                <!-- Zero-height stand-in for the out-of-flow receipt
+                                    <span>* {emoteActor}{" "}</span>
+                                {/if}
+                                {#if formattedBody()}
+                                    {@html withThemeCodes(
+                                        withTwemoji(sanitize(formattedBody()!)),
+                                    )}
+                                {:else}
+                                    {@html withThemeCodes(
+                                        withTwemoji(plainToHtml(body())),
+                                    )}
+                                {/if}
+                                {#if isEdited}
+                                    <button
+                                        type="button"
+                                        class="ms-1 cursor-pointer bg-transparent p-0 text-xs text-zam-textMuted hover:underline"
+                                        title={t("editHistory.open")}
+                                        aria-label={t("editHistory.open")}
+                                        onclick={onEditedLabelClick}
+                                        >{t("messageItem.edited")}</button
+                                    >
+                                {/if}
+                                {#if receiptSpacerWidth > 0}
+                                    <!-- Zero-height stand-in for the out-of-flow receipt
                              cluster: free when the last line has room, and wraps
                              to its own line when the text would otherwise run
                              under the avatars at the row's bottom corner. -->
-                                <span
-                                    aria-hidden="true"
-                                    class="inline-block h-0 align-baseline"
-                                    style="width: {receiptSpacerWidth}px"
-                                ></span>
-                            {/if}
+                                    <span
+                                        aria-hidden="true"
+                                        data-receipt-spacer
+                                        class="inline-block h-0 align-baseline"
+                                        style="width: {receiptSpacerWidth}px"
+                                    ></span>
+                                {/if}
+                            </div>
                         </div>
-                    </div>
-                    {#each eventLinks as link (link.href)}
-                        <MessageEmbed
-                            {link}
-                            currentRoomId={room.roomId}
-                            onOpen={() => openMatrixTarget(link)}
-                        />
-                    {/each}
-                    {#if settingsState.linkPreviewsEnabled}
-                        {#each linkedUrls as url (url)}
-                            <LinkPreview
-                                {url}
-                                bundled={readBundledPreview(content, url)}
+                        {#each eventLinks as link (link.href)}
+                            <MessageEmbed
+                                {link}
+                                currentRoomId={room.roomId}
+                                onOpen={() => openMatrixTarget(link)}
                             />
                         {/each}
+                        {#if settingsState.linkPreviewsEnabled}
+                            {#each linkedUrls as url (url)}
+                                <LinkPreview
+                                    {url}
+                                    bundled={readBundledPreview(content, url)}
+                                />
+                            {/each}
+                        {/if}
                     {/if}
-                {/if}
-                {#if forward && (forwardRoomName || forward.ts)}
-                    {@const fwdTs = forward.ts}
-                    {@const footer = [
-                        forwardRoomName,
-                        fwdTs ? messageTimestamp(fwdTs) : null,
-                    ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    {#if forwardLink}
-                        {@const link = forwardLink}
-                        <button
-                            type="button"
-                            class="forward-source mt-1 block max-w-full truncate text-start text-xs text-zam-textMuted hover:text-zam-textPrimary hover:underline"
-                            title={fwdTs ? fullTimestamp(fwdTs) : undefined}
-                            onclick={() => openMatrixTarget(link)}
-                            >{footer}</button
-                        >
-                    {:else}
-                        <p
-                            class="forward-source mt-1 truncate text-xs text-zam-textMuted"
-                            title={fwdTs ? fullTimestamp(fwdTs) : undefined}
-                        >
-                            {footer}
-                        </p>
+                    {#if forward && (forwardRoomName || forward.ts)}
+                        {@const fwdTs = forward.ts}
+                        {@const footer = [
+                            forwardRoomName,
+                            fwdTs ? messageTimestamp(fwdTs) : null,
+                        ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        {#if forwardLink}
+                            {@const link = forwardLink}
+                            <button
+                                type="button"
+                                class="forward-source mt-1 block max-w-full truncate text-start text-xs text-zam-textMuted hover:text-zam-textPrimary hover:underline"
+                                title={fwdTs ? fullTimestamp(fwdTs) : undefined}
+                                onclick={() => openMatrixTarget(link)}
+                                >{footer}</button
+                            >
+                        {:else}
+                            <p
+                                class="forward-source mt-1 truncate text-xs text-zam-textMuted"
+                                title={fwdTs ? fullTimestamp(fwdTs) : undefined}
+                            >
+                                {footer}
+                            </p>
+                        {/if}
                     {/if}
+                </div>
+                {#if attachedStickers.length > 0}
+                    <MessageStickerLayer
+                        {room}
+                        {eventId}
+                        stickers={attachedStickers}
+                        surfaceEl={stickerSurfaceEl}
+                        alignOwn={bubble.alignOwn}
+                        hidden={stickersHidden}
+                        onHide={() => (stickersHidden = true)}
+                    />
                 {/if}
             </div>
+            {#if attachedStickers.length > 0 && stickersHidden}
+                <button
+                    type="button"
+                    onclick={() => (stickersHidden = false)}
+                    class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-zam-backgroundTertiary border border-zam-divider text-zam-textMuted hover:text-zam-textPrimary hover:border-zam-accent transition-colors"
+                >
+                    {t("stickerAttachment.showCount", {
+                        count: attachedStickers.length,
+                    })}
+                </button>
+            {/if}
             {#if widgetLaunch && !decryptionPending && !isUtd}
                 <button
                     type="button"

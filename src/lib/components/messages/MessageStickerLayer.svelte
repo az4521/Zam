@@ -1,0 +1,407 @@
+<script lang="ts">
+    import { t } from "$lib/i18n";
+    import { untrack } from "svelte";
+    import type { Room } from "matrix-js-sdk";
+    import { scale } from "svelte/transition";
+    import Avatar from "$lib/components/ui/Avatar.svelte";
+    import BottomSheet from "$lib/components/ui/BottomSheet.svelte";
+    import Portal from "$lib/components/ui/Portal.svelte";
+    import { focusTrap } from "$lib/actions/focusTrap";
+    import {
+        getMemberAvatar,
+        getMemberName,
+        getMyPowerLevel,
+        getRoomPowerLevels,
+        mxcToHttp,
+        removeStickerAttachment,
+        type StickerAttachment,
+    } from "$lib/matrix/client";
+    import { auth } from "$lib/stores/auth.svelte";
+    import {
+        clearModalIfOwner,
+        closeModal,
+        interfaceState,
+        openModal,
+    } from "$lib/stores/interface.svelte";
+    import { roomsState } from "$lib/stores/rooms.svelte";
+    import { isRecentlyLandedSticker } from "$lib/stores/stickerDrag.svelte";
+    import { showErrorToast } from "$lib/stores/toasts.svelte";
+    import { matrixErrorMessage } from "$lib/utils/knock";
+    import { motionOK } from "$lib/utils/motionPreference";
+    import { mayRedactEvent } from "$lib/utils/redaction";
+    import { getMessageAnchorRect } from "$lib/utils/stickerAnchor";
+    import {
+        MAX_OVERHANG_Y,
+        resolveStickerLayout,
+        type StickerBox,
+        type StickerContainerBounds,
+    } from "$lib/utils/stickerAttachment";
+    import { fullTimestamp } from "$lib/utils/timeFormat";
+
+    interface Props {
+        room: Room;
+        eventId: string;
+        stickers: StickerAttachment[];
+        surfaceEl: HTMLElement | undefined;
+        alignOwn: boolean;
+        hidden: boolean;
+        onHide: () => void;
+    }
+
+    let {
+        room,
+        eventId,
+        stickers,
+        surfaceEl,
+        alignOwn,
+        hidden,
+        onHide,
+    }: Props = $props();
+
+    let anchorBox = $state<StickerBox>({
+        left: 0,
+        top: 0,
+        width: 0,
+        height: 0,
+    });
+    let containerBounds = $state<StickerContainerBounds>({
+        minX: 0,
+        maxX: 0,
+        minY: 0,
+        maxY: 0,
+        width: 0,
+    });
+    let isRtl = $state(false);
+    let measured = $state(false);
+
+    function measure() {
+        if (!surfaceEl) return;
+        const surfaceRect = surfaceEl.getBoundingClientRect();
+        if (surfaceRect.width === 0 && surfaceRect.height === 0) return;
+        const rowEl =
+            surfaceEl.closest<HTMLElement>("[data-event-id]") ?? surfaceEl;
+        const rowRect = rowEl.getBoundingClientRect();
+        const anchorViewport = getMessageAnchorRect(surfaceEl);
+
+        anchorBox = {
+            left: anchorViewport.left - surfaceRect.left,
+            top: anchorViewport.top - surfaceRect.top,
+            width: anchorViewport.width,
+            height: anchorViewport.height,
+        };
+        containerBounds = {
+            minX: rowRect.left - surfaceRect.left + 4,
+            maxX: rowRect.right - surfaceRect.left - 4,
+            minY: -MAX_OVERHANG_Y,
+            maxY: surfaceRect.height + MAX_OVERHANG_Y,
+            width: rowRect.width,
+        };
+        isRtl = getComputedStyle(surfaceEl).direction === "rtl";
+        measured = true;
+    }
+
+    $effect(() => {
+        const el = surfaceEl;
+        void stickers.length;
+        void alignOwn;
+        void hidden;
+        if (!el || hidden) return;
+
+        measure();
+        const raf = requestAnimationFrame(measure);
+        const ro = new ResizeObserver(measure);
+        ro.observe(el);
+        const rowEl = el.closest<HTMLElement>("[data-event-id]");
+        if (rowEl && rowEl !== el) ro.observe(rowEl);
+
+        return () => {
+            cancelAnimationFrame(raf);
+            ro.disconnect();
+        };
+    });
+
+    // Optimistic removals while awaiting redaction
+    let pendingRemovals = $state(new Set<string>());
+
+    $effect(() => {
+        if (pendingRemovals.size === 0) return;
+        const present = new Set(stickers.map((s) => s.eventId));
+        let changed = false;
+        const next = new Set<string>();
+        for (const id of pendingRemovals) {
+            if (present.has(id)) next.add(id);
+            else changed = true;
+        }
+        if (changed) pendingRemovals = next;
+    });
+
+    const visibleStickers = $derived(
+        stickers.filter((s) => !pendingRemovals.has(s.eventId)),
+    );
+
+    const viewerAlign = $derived(alignOwn ? "end" : "start");
+
+    const renderedStickers = $derived.by(() => {
+        if (hidden || !measured || visibleStickers.length === 0) return [];
+        return visibleStickers.map((sticker) => ({
+            sticker,
+            layout: resolveStickerLayout(sticker.placement, {
+                anchor: anchorBox,
+                container: containerBounds,
+                viewerAlign,
+                isRtl,
+            }),
+            src: mxcToHttp(sticker.url) ?? "",
+        }));
+    });
+
+    // Inspect / remove popover
+    let selectedStickerId = $state<string | null>(null);
+    let popoverX = $state(0);
+    let popoverY = $state(0);
+    let slotToken = 0;
+
+    $effect(() => () => clearModalIfOwner(slotToken));
+
+    const activeSticker = $derived(
+        selectedStickerId
+            ? (visibleStickers.find((s) => s.eventId === selectedStickerId) ??
+                  null)
+            : null,
+    );
+
+    $effect(() => {
+        if (selectedStickerId && !activeSticker) {
+            untrack(() => closeModal());
+        }
+    });
+
+    const activeSenderName = $derived.by(() => {
+        void roomsState.roomsTick;
+        return activeSticker ? getMemberName(room, activeSticker.sender) : "";
+    });
+    const activeSenderAvatar = $derived.by(() => {
+        void roomsState.roomsTick;
+        return activeSticker
+            ? getMemberAvatar(room, activeSticker.sender)
+            : null;
+    });
+    const canRemoveActive = $derived.by(() => {
+        void roomsState.roomsTick;
+        if (!activeSticker) return false;
+        return mayRedactEvent({
+            isOwnEvent: activeSticker.sender === auth.userId,
+            myPowerLevel: getMyPowerLevel(room),
+            redactLevel: getRoomPowerLevels(room).redact,
+        });
+    });
+
+    function openStickerInfo(e: MouseEvent, sticker: StickerAttachment) {
+        e.stopPropagation();
+        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        popoverX = rect.left + rect.width / 2;
+        popoverY = rect.top;
+        slotToken = openModal("sticker-info", () => {
+            selectedStickerId = null;
+        });
+        selectedStickerId = sticker.eventId;
+    }
+
+    async function handleRemove(sticker: StickerAttachment) {
+        if (sticker.isPending) return;
+        closeModal();
+        pendingRemovals = new Set([...pendingRemovals, sticker.eventId]);
+        try {
+            await removeStickerAttachment(room.roomId, sticker.eventId);
+        } catch (err) {
+            pendingRemovals = new Set(
+                [...pendingRemovals].filter((id) => id !== sticker.eventId),
+            );
+            console.error("[MessageStickerLayer] remove failed", err);
+            showErrorToast(
+                matrixErrorMessage(err, t("stickerAttachment.couldNotRemove")),
+            );
+        }
+    }
+
+    function handleHide() {
+        closeModal();
+        onHide();
+    }
+
+    function positionCard(node: HTMLElement, pos: { x: number; y: number }) {
+        const place = () => {
+            node.style.visibility = "hidden";
+            node.style.left = "0px";
+            node.style.top = "0px";
+            requestAnimationFrame(() => {
+                const vw = window.innerWidth;
+                const vh = window.innerHeight;
+                const w = node.offsetWidth;
+                const h = node.offsetHeight;
+                let left = pos.x - w / 2;
+                if (left + w > vw - 8) left = vw - w - 8;
+                if (left < 8) left = 8;
+                let top = pos.y - h - 8;
+                if (top < 8) top = pos.y + 40;
+                if (top + h > vh - 8) top = Math.max(8, vh - h - 8);
+                node.style.left = `${left}px`;
+                node.style.top = `${top}px`;
+                node.style.visibility = "";
+            });
+        };
+        place();
+        return {
+            update(next: { x: number; y: number }) {
+                pos = next;
+                place();
+            },
+        };
+    }
+</script>
+
+{#if renderedStickers.length > 0}
+    <div
+        data-sticker-layer={eventId}
+        aria-label={t("stickerAttachment.attachedStickers")}
+        class="pointer-events-none absolute inset-0 z-[12]"
+    >
+        {#each renderedStickers as item (item.sticker.eventId)}
+            {@const { sticker, layout, src } = item}
+            {@const landed =
+                isRecentlyLandedSticker(sticker.eventId) && motionOK()}
+            {#if src}
+                <button
+                    type="button"
+                    draggable={false}
+                    onpointerdown={(e) => e.stopPropagation()}
+                    onclick={(e) => openStickerInfo(e, sticker)}
+                    aria-label={t("stickerAttachment.stickerAlt", {
+                        name: sticker.body,
+                    })}
+                    title={sticker.body}
+                    class="pointer-events-auto absolute p-0 border-0 bg-transparent cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zam-accent rounded transition-transform duration-150 hover:z-[14] hover:scale-105"
+                    class:opacity-60={sticker.isPending}
+                    style="left: {layout.left}px; top: {layout.top}px; width: {layout.size}px; height: {layout.size}px; transform: translate(-50%, -50%) rotate({layout.rotation}deg); filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));"
+                >
+                    <img
+                        {src}
+                        alt={sticker.body}
+                        draggable={false}
+                        loading="lazy"
+                        class="w-full h-full object-contain pointer-events-none"
+                        class:sticker-land={landed}
+                    />
+                </button>
+            {/if}
+        {/each}
+    </div>
+{/if}
+
+{#snippet infoBody(sticker: StickerAttachment)}
+    {@const imgSrc = mxcToHttp(sticker.url) ?? ""}
+    <div class="p-3 flex flex-col gap-2.5">
+        <div class="flex items-center gap-3 min-w-0">
+            {#if imgSrc}
+                <img
+                    src={imgSrc}
+                    alt={sticker.body}
+                    class="w-12 h-12 object-contain flex-shrink-0 rounded bg-zam-backgroundTertiary p-1"
+                />
+            {/if}
+            <div class="min-w-0 flex-1">
+                <p
+                    class="text-sm font-semibold text-zam-textPrimary truncate"
+                    title={sticker.body}
+                >
+                    {sticker.body}
+                </p>
+                <div class="flex items-center gap-1.5 mt-1 min-w-0">
+                    <Avatar
+                        src={activeSenderAvatar}
+                        name={activeSenderName}
+                        id={sticker.sender}
+                        size={16}
+                    />
+                    <span class="text-xs text-zam-textSecondary truncate">
+                        {t("stickerAttachment.stuckBy", {
+                            name: activeSenderName,
+                        })}
+                    </span>
+                </div>
+                {#if sticker.ts > 0}
+                    <p class="text-[11px] text-zam-textMuted mt-0.5">
+                        {fullTimestamp(sticker.ts)}
+                    </p>
+                {/if}
+            </div>
+        </div>
+        <div class="flex items-center gap-2 pt-1 border-t border-zam-divider">
+            {#if canRemoveActive}
+                <button
+                    type="button"
+                    disabled={sticker.isPending}
+                    onclick={() => void handleRemove(sticker)}
+                    class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zam-danger/15 text-zam-danger hover:bg-zam-danger/25 transition-colors disabled:opacity-50"
+                >
+                    {t("stickerAttachment.remove")}
+                </button>
+            {/if}
+            <button
+                type="button"
+                onclick={handleHide}
+                class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zam-backgroundTertiary text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+            >
+                {t("stickerAttachment.hideOnMessage")}
+            </button>
+        </div>
+    </div>
+{/snippet}
+
+{#if activeSticker && interfaceState.modal === "sticker-info"}
+    {#if interfaceState.isTouchscreen}
+        <Portal>
+            <BottomSheet onClose={closeModal}>
+                {@render infoBody(activeSticker)}
+            </BottomSheet>
+        </Portal>
+    {:else}
+        <Portal>
+            <button
+                type="button"
+                aria-label={t("common.close")}
+                class="fixed inset-0 z-40"
+                onclick={closeModal}
+            ></button>
+            <div
+                use:positionCard={{ x: popoverX, y: popoverY }}
+                use:focusTrap={{ onEscape: closeModal }}
+                in:scale|global={{
+                    start: 0.94,
+                    duration: motionOK() ? 120 : 0,
+                }}
+                role="dialog"
+                aria-label={activeSticker.body}
+                class="fixed z-50 w-64 rounded-xl bg-zam-backgroundSecondary border border-zam-divider shadow-2xl overflow-hidden"
+            >
+                {@render infoBody(activeSticker)}
+            </div>
+        </Portal>
+    {/if}
+{/if}
+
+<style>
+    .sticker-land {
+        animation: sticker-land 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes sticker-land {
+        0% {
+            transform: scale(1.35);
+            opacity: 0.6;
+        }
+        100% {
+            transform: scale(1);
+            opacity: 1;
+        }
+    }
+</style>

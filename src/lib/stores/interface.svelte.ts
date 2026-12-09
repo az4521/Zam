@@ -51,6 +51,8 @@ export type ModalId =
     | "view-source"
     // Who reacted to a message, by reaction (ReactionsViewer, MessageItem).
     | "reactions-viewer"
+    // Info popover for a sticker attached onto a message (MessageStickerLayer).
+    | "sticker-info"
     | "share-target"
     | "composer-picker"
     | "composer-actions"

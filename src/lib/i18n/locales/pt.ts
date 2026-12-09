@@ -5581,6 +5581,22 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgetLaunch.add": "Adicionar e abrir",
     "widgetLaunch.adding": "Adicionando...",
     "widgetLaunch.addFailed": "Não foi possível adicionar o widget.",
+    "stickerAttachment.dropHintDesktop":
+        "Solte sobre uma mensagem para colar · Rolar para girar · Shift+Rolar para redimensionar · Esc para cancelar",
+    "stickerAttachment.dropHintTouch": "Solte sobre uma mensagem para colar",
+    "stickerAttachment.pickerDragTip":
+        "Clique para enviar ou arraste para uma mensagem",
+    "stickerAttachment.pickerDragTipTouch":
+        "Toque para enviar ou segure e arraste para uma mensagem",
+    "stickerAttachment.stuckBy": "Colado por {name}",
+    "stickerAttachment.remove": "Remover figurinha",
+    "stickerAttachment.hideOnMessage": "Ocultar figurinhas",
+    "stickerAttachment.showCount":
+        "{count, plural, one {Mostrar # figurinha} other {Mostrar # figurinhas}}",
+    "stickerAttachment.couldNotStick": "Não foi possível colar a figurinha",
+    "stickerAttachment.couldNotRemove": "Não foi possível remover a figurinha",
+    "stickerAttachment.stickerAlt": "Figurinha: {name}",
+    "stickerAttachment.attachedStickers": "Figurinhas coladas",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ptBR };

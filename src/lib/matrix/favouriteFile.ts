@@ -14,6 +14,7 @@ import {
 import type { EncryptedFileInfo } from "$lib/utils/decryptAttachment";
 import { parseMxc } from "$lib/utils/mxcUri";
 import { safeDimension } from "$lib/utils/mediaDimensions";
+import { GIF_VIDEO_INFO_FLAGS, isGifVideoInfo } from "$lib/utils/gifVideo";
 import { extensionForMime, withExtension } from "$lib/utils/saveFile";
 import { onSessionTeardown } from "$lib/utils/sessionCleanup";
 
@@ -61,10 +62,23 @@ export interface ReusableMedia {
  *  WeakMap so a dropped File takes its entry with it. */
 const reusableMedia = new WeakMap<File, ReusableMedia>();
 
+/** Files that came from a starred GIF video (m.video with fi.mau.* flags),
+ *  even when reuse metadata is absent (e.g. an encrypted-room favourite pasted
+ *  or sent into a plaintext room where bytes are uploaded afresh). */
+const favouriteGifVideo = new WeakSet<File>();
+
 /** The media a favourite File still points at, or undefined when it is only
  *  bytes (a file from anywhere else, or a favourite whose media is unknown). */
 export function reusableMediaOfFile(file: File): ReusableMedia | undefined {
     return reusableMedia.get(file);
+}
+
+/** Whether a favourite File should default to "Play as GIF" when queued. */
+export function filePlayAsGif(file: File): boolean {
+    return (
+        favouriteGifVideo.has(file) ||
+        isGifVideoInfo(reusableMedia.get(file)?.info)
+    );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -158,6 +172,9 @@ function sanitiseEncryptedMediaInfo(
     if (duration !== undefined && mimetype.startsWith("video/")) {
         info.duration = Math.round(duration);
     }
+    if (mimetype.startsWith("video/") && isGifVideoInfo(raw)) {
+        Object.assign(info, GIF_VIDEO_INFO_FLAGS);
+    }
 
     const thumbFile = sanitiseEncryptedFile(raw.thumbnail_file);
     if (thumbFile) {
@@ -200,6 +217,8 @@ interface EventFavourite {
     reuse: ReusableMedia | undefined;
     /** The file name the event was sent with. Untrusted: see favouriteFileName. */
     name: string | undefined;
+    /** Whether the source event was a GIF video (fi.mau.* flags). */
+    gif: boolean;
 }
 
 /** The file name an event was sent with, as MessageItem reads it: `filename`
@@ -319,6 +338,7 @@ function loadEventFavourite(
             url,
             reuse: encryptedReusableMedia(content),
             name: eventFileName(content),
+            gif: isGifVideoInfo(content.info),
         };
     })().catch(() => {
         if (eventFavourites.get(key) === entry) eventFavourites.delete(key);
@@ -340,6 +360,7 @@ export function resolveEventFavouriteUrl(
  *  source event's media for reuse when it has some, and its file name. */
 export async function eventFavouriteFile(
     source: EventFavouriteSource,
+    playAsGifHint = false,
 ): Promise<File | null> {
     const found = await loadEventFavourite(source);
     if (!found) return null;
@@ -348,6 +369,9 @@ export async function eventFavouriteFile(
         found.name,
     );
     if (found.reuse) reusableMedia.set(file, found.reuse);
+    if ((found.gif || playAsGifHint) && file.type.startsWith("video/")) {
+        favouriteGifVideo.add(file);
+    }
     return file;
 }
 
@@ -514,6 +538,7 @@ export async function mediaUrlFavouriteFile(
     height?: unknown,
     name?: unknown,
     thumbnail?: unknown,
+    playAsGif = false,
 ): Promise<File | null> {
     const httpUrl = homeserverMediaUrl(url);
     if (!httpUrl) return null;
@@ -522,6 +547,8 @@ export async function mediaUrlFavouriteFile(
     try {
         const blob = await (await fetch(objectUrl)).blob();
         const file = favouriteAsFile(blob, name);
+        const isVideoGif = playAsGif && blob.type.startsWith("video/");
+        if (isVideoGif) favouriteGifVideo.add(file);
         // Judged on the bytes' own type: favouriteAsFile labels an untyped blob
         // as a GIF, which is not something the server vouches for.
         if (mxc && isReusableMediaType(blob.type)) {
@@ -538,6 +565,7 @@ export async function mediaUrlFavouriteFile(
                     size: blob.size,
                     ...(w !== null && h !== null ? { w, h } : {}),
                     ...(thumbMxc ? { thumbnail_url: thumbMxc } : {}),
+                    ...(isVideoGif ? GIF_VIDEO_INFO_FLAGS : {}),
                 },
             });
         }

@@ -5665,6 +5665,25 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgetLaunch.add": "Hinzufügen und öffnen",
     "widgetLaunch.adding": "Wird hinzugefügt...",
     "widgetLaunch.addFailed": "Das Widget konnte nicht hinzugefügt werden.",
+    "stickerAttachment.dropHintDesktop":
+        "Auf eine Nachricht ziehen zum Aufkleben · Scrollen zum Drehen · Umschalt+Scrollen für Größe · Esc zum Abbrechen",
+    "stickerAttachment.dropHintTouch":
+        "Auf eine Nachricht ziehen zum Aufkleben",
+    "stickerAttachment.pickerDragTip":
+        "Klicken zum Senden oder auf eine Nachricht ziehen",
+    "stickerAttachment.pickerDragTipTouch":
+        "Tippen zum Senden oder halten und auf eine Nachricht ziehen",
+    "stickerAttachment.stuckBy": "Aufgeklebt von {name}",
+    "stickerAttachment.remove": "Sticker entfernen",
+    "stickerAttachment.hideOnMessage": "Sticker ausblenden",
+    "stickerAttachment.showCount":
+        "{count, plural, one {# Sticker anzeigen} other {# Sticker anzeigen}}",
+    "stickerAttachment.couldNotStick":
+        "Der Sticker konnte nicht angeheftet werden",
+    "stickerAttachment.couldNotRemove":
+        "Der Sticker konnte nicht entfernt werden",
+    "stickerAttachment.stickerAlt": "Sticker: {name}",
+    "stickerAttachment.attachedStickers": "Angeheftete Sticker",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: de };

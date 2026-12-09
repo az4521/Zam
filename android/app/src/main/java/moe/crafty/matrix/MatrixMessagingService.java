@@ -462,9 +462,11 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                             }
                         }
                     }
-                    // A moderator's "disconnect from voice" (com.zam.call.kick)
-                    // is a command, not a message: never notify for it.
-                    if ("com.zam.call.kick".equals(event.optString("type", ""))) return;
+                    // Silent Zam events (call kick, sticker attachments) never notify.
+                    String eventType = event.optString("type", "");
+                    for (String silentType : CUSTOM_NOTIFY_SILENT_TYPES) {
+                        if (silentType.equals(eventType)) return;
+                    }
                     JSONObject content = event.optJSONObject("content");
                     // A custom event type (a widget's moves, say) is hidden in
                     // the timeline and notifies only when it mentions this user.
@@ -1639,7 +1641,10 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         "m.room.message", "m.sticker", "org.matrix.msc3381.poll.start", "m.poll.start",
         "moe.crafty.matrix.file_offer",
     };
-    private static final String[] CUSTOM_NOTIFY_SILENT_TYPES = { "com.zam.call.kick" };
+    private static final String[] CUSTOM_NOTIFY_SILENT_TYPES = {
+        "com.zam.call.kick",
+        "moe.crafty.matrix.sticker_attachment",
+    };
     private static final String[] CUSTOM_NOTIFY_RESERVED_PREFIXES = {
         "m.", "org.matrix.", "io.element.", "im.vector.",
     };

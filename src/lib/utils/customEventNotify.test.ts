@@ -25,6 +25,7 @@ const CASES: [string, boolean][] = [
     ["moe.crafty.eightball", true],
     ["com.example.game.move", true],
     ["com.zam.call.kick", false],
+    ["moe.crafty.matrix.sticker_attachment", false],
     ["m.room.message", false],
     ["m.sticker", false],
     ["m.poll.start", false],

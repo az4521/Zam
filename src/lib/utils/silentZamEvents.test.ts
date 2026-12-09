@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { CALL_KICK_EVENT_TYPE } from "./callKick";
+import { STICKER_ATTACHMENT_EVENT_TYPE } from "./stickerAttachment";
 import { SILENT_ZAM_EVENT_TYPES, isSilentZamEvent } from "./silentZamEvents";
 
 const SW = readFileSync(resolve(process.cwd(), "static/sw.js"), "utf8");
@@ -14,8 +15,9 @@ const JAVA = readFileSync(
 );
 
 describe("isSilentZamEvent", () => {
-    it("marks the call kick command as silent", () => {
+    it("marks the call kick command and sticker attachments as silent", () => {
         expect(isSilentZamEvent(CALL_KICK_EVENT_TYPE)).toBe(true);
+        expect(isSilentZamEvent(STICKER_ATTACHMENT_EVENT_TYPE)).toBe(true);
     });
 
     it("leaves messages and call signalling alone", () => {

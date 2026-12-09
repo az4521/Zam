@@ -5536,6 +5536,23 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgetLaunch.add": "Додати й відкрити",
     "widgetLaunch.adding": "Додавання...",
     "widgetLaunch.addFailed": "Не вдалося додати віджет.",
+    "stickerAttachment.dropHintDesktop":
+        "Відпустіть на повідомленні, щоб наклеїти · Колесо: поворот · Shift+Колесо: розмір · Esc: скасувати",
+    "stickerAttachment.dropHintTouch":
+        "Відпустіть на повідомленні, щоб наклеїти",
+    "stickerAttachment.pickerDragTip":
+        "Натисніть для надсилання або перетягніть на повідомлення",
+    "stickerAttachment.pickerDragTipTouch":
+        "Торкніться для надсилання або утримуйте й перетягніть на повідомлення",
+    "stickerAttachment.stuckBy": "Наклеїла/наклеїв {name}",
+    "stickerAttachment.remove": "Видалити стікер",
+    "stickerAttachment.hideOnMessage": "Сховати стікери",
+    "stickerAttachment.showCount":
+        "{count, plural, one {Показати # стікер} few {Показати # стікери} many {Показати # стікерів} other {Показати # стікера}}",
+    "stickerAttachment.couldNotStick": "Не вдалося прикріпити стікер",
+    "stickerAttachment.couldNotRemove": "Не вдалося видалити стікер",
+    "stickerAttachment.stickerAlt": "Стікер: {name}",
+    "stickerAttachment.attachedStickers": "Наклеєні стікери",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: uk };

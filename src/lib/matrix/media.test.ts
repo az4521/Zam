@@ -43,6 +43,7 @@ import {
     sendGallery,
 } from "./media";
 import { encryptAttachment } from "$lib/utils/encryptAttachment";
+import { GIF_VIDEO_INFO_FLAGS } from "$lib/utils/gifVideo";
 import type { ReusableMedia } from "./favouriteFile";
 import { setFaststartVideos } from "$lib/stores/settings.svelte";
 
@@ -111,6 +112,75 @@ describe("sendExistingMedia", () => {
         };
         expect(await sendExistingMedia("!r", video, "clip.mp4")).toBe(true);
         expect(sentContent(client()).msgtype).toBe("m.video");
+    });
+
+    it("adds GIF_VIDEO_INFO_FLAGS when playAsGif is true on a reused video", async () => {
+        const video: ReusableMedia = {
+            url: "mxc://s/clip",
+            info: { mimetype: "video/webm", size: 9 },
+        };
+        await sendExistingMedia(
+            "!r",
+            video,
+            "clip.webm",
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            true,
+        );
+        expect(sentContent(client()).info).toEqual({
+            mimetype: "video/webm",
+            size: 9,
+            ...GIF_VIDEO_INFO_FLAGS,
+        });
+    });
+
+    it("strips GIF_VIDEO_INFO_FLAGS when playAsGif is false on a reused GIFV", async () => {
+        const gifv: ReusableMedia = {
+            url: "mxc://s/gifv",
+            info: {
+                mimetype: "video/webm",
+                size: 9,
+                ...GIF_VIDEO_INFO_FLAGS,
+            },
+        };
+        await sendExistingMedia(
+            "!r",
+            gifv,
+            "gifv.webm",
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            false,
+        );
+        expect(sentContent(client()).info).toEqual({
+            mimetype: "video/webm",
+            size: 9,
+        });
+    });
+
+    it("does not add GIF_VIDEO_INFO_FLAGS to reused images even if playAsGif is true", async () => {
+        await sendExistingMedia(
+            "!r",
+            plain,
+            "cat.gif",
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            true,
+        );
+        expect(sentContent(client()).info).toEqual({
+            mimetype: "image/gif",
+            size: 9,
+            w: 4,
+            h: 3,
+        });
     });
 
     it("sends encrypted media in an encrypted room, without uploading", async () => {

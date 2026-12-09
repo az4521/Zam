@@ -9,8 +9,12 @@
  * still do.
  */
 import { CALL_KICK_EVENT_TYPE } from "./callKick";
+import { STICKER_ATTACHMENT_EVENT_TYPE } from "./stickerAttachment";
 
-export const SILENT_ZAM_EVENT_TYPES: readonly string[] = [CALL_KICK_EVENT_TYPE];
+export const SILENT_ZAM_EVENT_TYPES: readonly string[] = [
+    CALL_KICK_EVENT_TYPE,
+    STICKER_ATTACHMENT_EVENT_TYPE,
+];
 
 export function isSilentZamEvent(type: string): boolean {
     return SILENT_ZAM_EVENT_TYPES.includes(type);

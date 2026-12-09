@@ -3,11 +3,14 @@
     import { untrack } from "svelte";
     import { SvelteSet } from "svelte/reactivity";
     import {
+        STICKER_ATTACHMENT_EVENT_TYPE,
+        canSendEventType,
         getCustomStickerPacks,
         getOwnAvatarUrl,
         getRoom,
         type CustomSticker,
     } from "$lib/matrix/client";
+    import { startStickerDrag } from "$lib/stores/stickerDrag.svelte";
     import { roomsState } from "$lib/stores/rooms.svelte";
 
     import {
@@ -56,6 +59,11 @@
     // The picker reads the room's own sticker packs; resolve the live Room
     // from the id so plugin callers (which only hold a roomId string) work.
     const room = $derived(roomId ? getRoom(roomId) : null);
+    const canDragStickers = $derived(
+        !!roomId &&
+            !!room &&
+            canSendEventType(room, STICKER_ATTACHMENT_EVENT_TYPE),
+    );
 
     let search = $state("");
     let activeTab = $state("");
@@ -324,6 +332,90 @@
         onClose();
     }
 
+    let suppressNextClick = false;
+    let cancelPendingDrag: (() => void) | null = null;
+
+    $effect(() => () => {
+        cancelPendingDrag?.();
+        cancelPendingDrag = null;
+    });
+
+    function handleStickerClick(sticker: CustomSticker) {
+        if (suppressNextClick) {
+            suppressNextClick = false;
+            return;
+        }
+        pick(sticker);
+    }
+
+    function onStickerPointerDown(e: PointerEvent, sticker: CustomSticker) {
+        if (!canDragStickers || !roomId || e.button !== 0) return;
+        cancelPendingDrag?.();
+        suppressNextClick = false;
+
+        const pointerId = e.pointerId;
+        const pointerType = e.pointerType;
+        const startX = e.clientX;
+        const startY = e.clientY;
+        let lastX = startX;
+        let lastY = startY;
+        let holdTimer: ReturnType<typeof setTimeout> | null = null;
+
+        const cleanup = () => {
+            if (holdTimer !== null) {
+                clearTimeout(holdTimer);
+                holdTimer = null;
+            }
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onEnd);
+            window.removeEventListener("pointercancel", onEnd);
+            if (cancelPendingDrag === cleanup) cancelPendingDrag = null;
+        };
+
+        const engageDrag = () => {
+            cleanup();
+            suppressNextClick = true;
+            if (pointerType === "touch" && typeof navigator !== "undefined") {
+                navigator.vibrate?.(15);
+            }
+            startStickerDrag({
+                roomId,
+                sticker,
+                pointerId,
+                pointerType,
+                clientX: lastX,
+                clientY: lastY,
+            });
+            onClose();
+        };
+
+        const onMove = (mv: PointerEvent) => {
+            if (mv.pointerId !== pointerId) return;
+            lastX = mv.clientX;
+            lastY = mv.clientY;
+            const dist = Math.hypot(lastX - startX, lastY - startY);
+            if (pointerType === "touch") {
+                if (dist > 10) cleanup();
+            } else if (dist >= 8) {
+                engageDrag();
+            }
+        };
+
+        const onEnd = (ev: PointerEvent) => {
+            if (ev.pointerId !== pointerId) return;
+            cleanup();
+        };
+
+        cancelPendingDrag = cleanup;
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onEnd);
+        window.addEventListener("pointercancel", onEnd);
+
+        if (pointerType === "touch") {
+            holdTimer = setTimeout(engageDrag, 260);
+        }
+    }
+
     // Close first: the picker's close clears its own slot, and opening the
     // settings modal before that would let the close tear the modal down.
     function openEmoteSettings() {
@@ -471,6 +563,13 @@
             aria-activedescendant={activeOptionId}
             class="search-input w-full bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded-lg px-3 py-1.5 outline-none border border-transparent"
         />
+        {#if canDragStickers && stickerPacks.length > 0}
+            <p class="mt-1 px-0.5 text-[11px] text-zam-textMuted truncate">
+                {interfaceState.isTouchscreen
+                    ? t("stickerAttachment.pickerDragTipTouch")
+                    : t("stickerAttachment.pickerDragTip")}
+            </p>
+        {/if}
     </div>
 
     {#if stickerPacks.length === 0}
@@ -593,7 +692,10 @@
                                 {@const sprite = stickerSprite(s.mxcUrl)}
                                 <button
                                     data-item-index={idx}
-                                    onclick={() => pick(s)}
+                                    draggable={false}
+                                    onclick={() => handleStickerClick(s)}
+                                    onpointerdown={(e) =>
+                                        onStickerPointerDown(e, s)}
                                     title={s.shortcode}
                                     id={optionId(listId, idx)}
                                     role="option"
@@ -602,7 +704,7 @@
                                     aria-setsize={flatItems.length}
                                     aria-posinset={idx + 1}
                                     tabindex="-1"
-                                    class="p-1 rounded hover:bg-zam-messageHover transition-colors flex items-center justify-center"
+                                    class="p-1 rounded hover:bg-zam-messageHover transition-colors flex items-center justify-center select-none [-webkit-touch-callout:none]"
                                     style="height: {cellSize}px"
                                     class:ring-2={activeIndex === idx}
                                     class:ring-zam-accent={activeIndex === idx}
@@ -622,6 +724,7 @@
                                                 <img
                                                     src={lqip}
                                                     alt=""
+                                                    draggable={false}
                                                     aria-hidden="true"
                                                     class="absolute inset-0 w-full h-full object-cover blur-md scale-110"
                                                     decoding="async"
@@ -631,6 +734,7 @@
                                             <img
                                                 src={thumb}
                                                 alt={s.shortcode}
+                                                draggable={false}
                                                 onload={() =>
                                                     settleThumb(thumb)}
                                                 onerror={() =>

@@ -1883,7 +1883,10 @@ const CUSTOM_NOTIFY_MESSAGE_TYPES = [
 	"m.poll.start",
 	"moe.crafty.matrix.file_offer",
 ];
-const CUSTOM_NOTIFY_SILENT_TYPES = ["com.zam.call.kick"];
+const CUSTOM_NOTIFY_SILENT_TYPES = [
+	"com.zam.call.kick",
+	"moe.crafty.matrix.sticker_attachment",
+];
 const CUSTOM_NOTIFY_RESERVED_PREFIXES = [
 	"m.",
 	"org.matrix.",
@@ -2436,9 +2439,9 @@ async function buildNotification(data, session) {
 					return { own: true };
 			}
 		}
-		// A moderator's "disconnect from voice" (com.zam.call.kick) is a command,
-		// not a message: show nothing (same as SILENT_ZAM_EVENT_TYPES).
-		if (event && event.type === "com.zam.call.kick") return { own: true };
+		// Silent Zam events (call kick, sticker attachments) never notify.
+		if (event && CUSTOM_NOTIFY_SILENT_TYPES.includes(event.type))
+			return { own: true };
 		// A custom event type notifies only when it mentions us (see the
 		// mirrored:customNotify region). Still-encrypted ones stay generic.
 		const customEvent =

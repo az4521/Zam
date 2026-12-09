@@ -94,6 +94,11 @@
     } from "$lib/stores/onboarding.svelte";
     import VerificationRequestCard from "$lib/components/layout/VerificationRequestCard.svelte";
     import ErrorToasts from "$lib/components/ui/ErrorToasts.svelte";
+    import StickerDragOverlay from "$lib/components/messages/StickerDragOverlay.svelte";
+    import {
+        cancelStickerDrag,
+        stickerDragState,
+    } from "$lib/stores/stickerDrag.svelte";
     import { requestPersistentStorage } from "$lib/utils/persistentStorage";
     import ScreenSharePicker from "$lib/components/layout/ScreenSharePicker.svelte";
     import JoinConsentDialog from "$lib/components/layout/JoinConsentDialog.svelte";
@@ -130,6 +135,7 @@
         resolvePendingSurface,
         resolveLandingSurface,
     } from "$lib/stores/rooms.svelte";
+    import { bumpReactionTick } from "$lib/stores/messages.svelte";
     import {
         interfaceState,
         openModal,
@@ -311,6 +317,8 @@
         clearServiceWorkerNotifications,
         ensureCallNotifyPushRule,
         ensureThreadNamePushRule,
+        ensureStickerAttachmentPushRule,
+        onStickerAttachmentEvent,
         ensureEncryptedMentionRules,
         sendNotificationQuickReply,
         resolveQuickReplyThreadRoot,
@@ -660,6 +668,11 @@
     }
 
     function onWindowKeydown(e: KeyboardEvent) {
+        if (e.key === "Escape" && stickerDragState.active) {
+            e.preventDefault();
+            cancelStickerDrag();
+            return;
+        }
         // Escape → dismiss the topmost popup/sidebar. Only when there was
         // nothing to dismiss does it reach the shortcuts (decline a ringing
         // call, mark the channel read).
@@ -1941,6 +1954,8 @@
         if (client) ensureCallNotifyPushRule().catch(() => {});
         // Keep encrypted thread renames from notifying. Best-effort too.
         if (client) ensureThreadNamePushRule().catch(() => {});
+        // Keep encrypted sticker attachments from notifying. Best-effort too.
+        if (client) ensureStickerAttachmentPushRule().catch(() => {});
         // Let mentions in encrypted "mentions only" rooms reach this device's
         // mention check (the server cannot see them). Best-effort too.
         if (client) ensureEncryptedMentionRules().catch(() => {});
@@ -2671,6 +2686,14 @@
             }
             return !recognized;
         };
+        const unsubStickerAttachments = onStickerAttachmentEvent(
+            (_event, eventRoom) => {
+                if (eventRoom.roomId === roomsState.activeRoomId) {
+                    bumpReactionTick();
+                }
+            },
+        );
+
         // A room marked (or no longer marked) unread, from any device.
         const unsubMarkedUnread = onMarkedUnreadChange(() => bumpUnreadTick());
         const unsubReceipts = onAnyReceiptEvent(
@@ -3021,6 +3044,7 @@
             unsubTimeline();
             unsubDecryptedNotify();
             unsubThreadNotify();
+            unsubStickerAttachments();
             unsubMissedNotify();
             unsubCustomNotify();
             unsubReceipts();
@@ -3551,6 +3575,7 @@
 {/if}
 
 <ErrorToasts />
+<StickerDragOverlay />
 <ScreenSharePicker />
 
 <UpdateToastWatch />

@@ -5630,6 +5630,22 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgetLaunch.add": "Ajouter et ouvrir",
     "widgetLaunch.adding": "Ajout...",
     "widgetLaunch.addFailed": "Impossible d'ajouter le widget.",
+    "stickerAttachment.dropHintDesktop":
+        "Déposer sur un message pour coller · Molette pour pivoter · Maj+Molette pour redimensionner · Échap pour annuler",
+    "stickerAttachment.dropHintTouch": "Déposer sur un message pour coller",
+    "stickerAttachment.pickerDragTip":
+        "Cliquer pour envoyer ou glisser sur un message",
+    "stickerAttachment.pickerDragTipTouch":
+        "Appuyer pour envoyer ou maintenir et glisser sur un message",
+    "stickerAttachment.stuckBy": "Collé par {name}",
+    "stickerAttachment.remove": "Retirer l'autocollant",
+    "stickerAttachment.hideOnMessage": "Masquer les autocollants",
+    "stickerAttachment.showCount":
+        "{count, plural, one {Afficher # autocollant} other {Afficher # autocollants}}",
+    "stickerAttachment.couldNotStick": "Impossible de coller l'autocollant",
+    "stickerAttachment.couldNotRemove": "Impossible de retirer l'autocollant",
+    "stickerAttachment.stickerAlt": "Autocollant : {name}",
+    "stickerAttachment.attachedStickers": "Autocollants collés",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: fr };

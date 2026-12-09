@@ -288,7 +288,9 @@
     async function pickFavourite(gif: FavouriteGif) {
         const source = parseEventFavouriteSource(gif.source);
         if (source) {
-            const file = await eventFavouriteFile(source).catch(() => null);
+            const file = await eventFavouriteFile(source, !!gif.gif).catch(
+                () => null,
+            );
             if (!file) return;
             // Favourites starred before the mxc was stored learn it now, so a
             // message sent from this pick can be matched back to the star.
@@ -310,6 +312,7 @@
                 gif.height,
                 gif.name,
                 gif.video ? gif.previewUrl : undefined,
+                !!gif.gif,
             ).catch(() => null);
             if (file) {
                 onSelectFile(file);

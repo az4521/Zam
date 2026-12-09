@@ -1,0 +1,503 @@
+import { describe, expect, it } from "vitest";
+import {
+    MAX_OVERHANG_X,
+    MAX_OVERHANG_Y,
+    MAX_STICKERS_PER_MESSAGE,
+    MAX_STICKER_ROTATION,
+    MAX_STICKER_SCALE,
+    MIN_STICKER_SCALE,
+    STICKER_ATTACHMENT_EVENT_TYPE,
+    STICKER_ATTACHMENT_PUSH_RULE_ID,
+    STICKER_ATTACHMENT_REL_TYPE,
+    buildStickerAttachmentContent,
+    buildStickerAttachmentPushRule,
+    computeStickerPlacement,
+    orderAndCapStickers,
+    parseStickerAttachment,
+    resolveStickerLayout,
+    stickerAttachmentTarget,
+    stickerDisplaySize,
+    type StickerAttachment,
+    type StickerPlacement,
+} from "./stickerAttachment";
+
+describe("stickerAttachmentTarget", () => {
+    it("reads target event id from wire content", () => {
+        expect(
+            stickerAttachmentTarget({
+                "m.relates_to": {
+                    rel_type: STICKER_ATTACHMENT_REL_TYPE,
+                    event_id: "$msg1",
+                },
+            }),
+        ).toBe("$msg1");
+    });
+
+    it("returns null for unrelated or malformed relations", () => {
+        expect(stickerAttachmentTarget(null)).toBeNull();
+        expect(stickerAttachmentTarget({})).toBeNull();
+        expect(
+            stickerAttachmentTarget({
+                "m.relates_to": { rel_type: "m.annotation", event_id: "$a" },
+            }),
+        ).toBeNull();
+        expect(
+            stickerAttachmentTarget({
+                "m.relates_to": {
+                    rel_type: STICKER_ATTACHMENT_REL_TYPE,
+                    event_id: "",
+                },
+            }),
+        ).toBeNull();
+    });
+});
+
+describe("buildStickerAttachmentContent & parseStickerAttachment", () => {
+    it("builds normalized content with mentions suppression and parses it back", () => {
+        const content = buildStickerAttachmentContent(
+            "$target",
+            {
+                mxcUrl: "mxc://example.org/abc123",
+                body: "   happy cat   ",
+                info: { w: 128, h: 128 },
+            },
+            {
+                x: 0.123456,
+                y: 0.987654,
+                ox: 24.44,
+                oy: -10.56,
+                scale: 1.256,
+                rotation: 12.7,
+                align: "end",
+            },
+        );
+
+        expect(content["m.mentions"]).toEqual({});
+        expect(content["m.relates_to"]).toEqual({
+            rel_type: STICKER_ATTACHMENT_REL_TYPE,
+            event_id: "$target",
+        });
+
+        const parsed = parseStickerAttachment({
+            eventId: "$stk1",
+            sender: "@alice:example.org",
+            ts: 1700000000000,
+            content,
+            isPending: false,
+        });
+
+        expect(parsed).toEqual({
+            eventId: "$stk1",
+            sender: "@alice:example.org",
+            ts: 1700000000000,
+            url: "mxc://example.org/abc123",
+            body: "happy cat",
+            info: { w: 128, h: 128 },
+            placement: {
+                x: 0.1235,
+                y: 0.9877,
+                ox: 24.4,
+                oy: -10.6,
+                scale: 1.26,
+                rotation: 13,
+                align: "end",
+            },
+            isPending: false,
+        });
+    });
+
+    it("reads relation from wireContent when decrypted content omits it", () => {
+        const parsed = parseStickerAttachment({
+            eventId: "$stk2",
+            sender: "@bob:example.org",
+            ts: 100,
+            content: {
+                url: "mxc://example.org/s1",
+                body: "wave",
+                placement: {
+                    x: 0.5,
+                    y: 0.5,
+                    ox: 0,
+                    oy: 0,
+                    scale: 1,
+                    rotation: 0,
+                    align: "start",
+                },
+            },
+            wireContent: {
+                "m.relates_to": {
+                    rel_type: STICKER_ATTACHMENT_REL_TYPE,
+                    event_id: "$root",
+                },
+            },
+        });
+        expect(parsed?.eventId).toBe("$stk2");
+    });
+
+    it("rejects invalid mxc urls and non-finite coordinates", () => {
+        const validRel = {
+            "m.relates_to": {
+                rel_type: STICKER_ATTACHMENT_REL_TYPE,
+                event_id: "$e1",
+            },
+        };
+        expect(
+            parseStickerAttachment({
+                eventId: "$bad1",
+                sender: "@a:b",
+                ts: 1,
+                content: {
+                    ...validRel,
+                    url: "https://evil.example/a.png",
+                    placement: { x: 0.5, y: 0.5 },
+                },
+            }),
+        ).toBeNull();
+
+        expect(
+            parseStickerAttachment({
+                eventId: "$bad2",
+                sender: "@a:b",
+                ts: 1,
+                content: {
+                    ...validRel,
+                    url: "mxc://example.org/a/b",
+                    placement: { x: 0.5, y: 0.5 },
+                },
+            }),
+        ).toBeNull();
+
+        expect(
+            parseStickerAttachment({
+                eventId: "$bad3",
+                sender: "@a:b",
+                ts: 1,
+                content: {
+                    ...validRel,
+                    url: "mxc://example.org/ok",
+                    placement: { x: Number.NaN, y: 0.5 },
+                },
+            }),
+        ).toBeNull();
+    });
+
+    it("clamps out-of-range placement fields and truncates long body", () => {
+        const longBody = "a".repeat(150);
+        const parsed = parseStickerAttachment({
+            eventId: "$clamp",
+            sender: "@a:b",
+            ts: 1,
+            content: {
+                "m.relates_to": {
+                    rel_type: STICKER_ATTACHMENT_REL_TYPE,
+                    event_id: "$e1",
+                },
+                url: "mxc://example.org/ok",
+                body: longBody,
+                placement: {
+                    x: -2,
+                    y: 3,
+                    ox: 999,
+                    oy: -999,
+                    scale: 99,
+                    rotation: -180,
+                    align: "weird",
+                },
+            },
+        });
+        expect(parsed?.body.length).toBe(100);
+        expect(parsed?.placement).toEqual({
+            x: 0,
+            y: 1,
+            ox: MAX_OVERHANG_X,
+            oy: -MAX_OVERHANG_Y,
+            scale: MAX_STICKER_SCALE,
+            rotation: -MAX_STICKER_ROTATION,
+            align: "start",
+        });
+
+        const lowScale = parseStickerAttachment({
+            eventId: "$clamp2",
+            sender: "@a:b",
+            ts: 1,
+            content: {
+                "m.relates_to": {
+                    rel_type: STICKER_ATTACHMENT_REL_TYPE,
+                    event_id: "$e1",
+                },
+                url: "mxc://example.org/ok",
+                placement: { x: 0.5, y: 0.5, scale: 0.01 },
+            },
+        });
+        expect(lowScale?.placement.scale).toBe(MIN_STICKER_SCALE);
+    });
+});
+
+describe("computeStickerPlacement", () => {
+    const anchor = { left: 100, top: 200, width: 200, height: 40 };
+
+    it("computes normalized coords inside the box with zero overhang", () => {
+        const p = computeStickerPlacement({
+            pointerX: 150,
+            pointerY: 210,
+            anchorRect: anchor,
+            align: "start",
+            rotation: -10,
+            scale: 1.1,
+        });
+        expect(p).toEqual({
+            x: 0.25,
+            y: 0.25,
+            ox: 0,
+            oy: 0,
+            scale: 1.1,
+            rotation: -10,
+            align: "start",
+        });
+    });
+
+    it("clamps overhang on all four sides", () => {
+        const farRight = computeStickerPlacement({
+            pointerX: 600,
+            pointerY: 100,
+            anchorRect: anchor,
+            align: "start",
+        });
+        expect(farRight.x).toBe(1);
+        expect(farRight.ox).toBe(MAX_OVERHANG_X);
+        expect(farRight.y).toBe(0);
+        expect(farRight.oy).toBe(-MAX_OVERHANG_Y);
+
+        const farLeft = computeStickerPlacement({
+            pointerX: -200,
+            pointerY: 300,
+            anchorRect: anchor,
+            align: "end",
+        });
+        expect(farLeft.x).toBe(0);
+        expect(farLeft.ox).toBe(-MAX_OVERHANG_X);
+        expect(farLeft.y).toBe(1);
+        expect(farLeft.oy).toBe(MAX_OVERHANG_Y);
+    });
+
+    it("handles RTL logical start and end edges", () => {
+        // RTL: start is right edge (300), end is left edge (100)
+        const pastStart = computeStickerPlacement({
+            pointerX: 330,
+            pointerY: 220,
+            anchorRect: anchor,
+            align: "start",
+            isRtl: true,
+        });
+        expect(pastStart.x).toBe(0);
+        expect(pastStart.ox).toBe(-30);
+
+        const pastEnd = computeStickerPlacement({
+            pointerX: 60,
+            pointerY: 220,
+            anchorRect: anchor,
+            align: "start",
+            isRtl: true,
+        });
+        expect(pastEnd.x).toBe(1);
+        expect(pastEnd.ox).toBe(40);
+    });
+});
+
+describe("resolveStickerLayout", () => {
+    it("places a sticker on a short message identically on desktop and mobile", () => {
+        const desktopPlacement = computeStickerPlacement({
+            pointerX: 52,
+            pointerY: 20,
+            anchorRect: { left: 40, top: 10, width: 44, height: 24 },
+            align: "start",
+        });
+
+        const desktopLayout = resolveStickerLayout(desktopPlacement, {
+            anchor: { left: 40, top: 10, width: 44, height: 24 },
+            container: { minX: 0, maxX: 1000, minY: 0, maxY: 60, width: 1000 },
+            viewerAlign: "start",
+        });
+        const mobileLayout = resolveStickerLayout(desktopPlacement, {
+            anchor: { left: 40, top: 10, width: 44, height: 24 },
+            container: { minX: 0, maxX: 360, minY: 0, maxY: 60, width: 360 },
+            viewerAlign: "start",
+        });
+
+        expect(desktopLayout.left).toBeCloseTo(52, 1);
+        expect(mobileLayout.left).toBeCloseTo(52, 1);
+        expect(desktopLayout.size).toBe(64);
+        expect(mobileLayout.size).toBe(56);
+    });
+
+    it("keeps a corner sticker on a wrapped paragraph when width halves", () => {
+        const placement: StickerPlacement = {
+            x: 1,
+            y: 1,
+            ox: 0,
+            oy: 0,
+            scale: 1,
+            rotation: 10,
+            align: "start",
+        };
+        const wide = resolveStickerLayout(placement, {
+            anchor: { left: 0, top: 0, width: 500, height: 44 },
+            container: { minX: 0, maxX: 900, minY: 0, maxY: 80, width: 900 },
+            viewerAlign: "start",
+        });
+        const narrow = resolveStickerLayout(placement, {
+            anchor: { left: 0, top: 0, width: 250, height: 88 },
+            container: { minX: 0, maxX: 360, minY: 0, maxY: 110, width: 360 },
+            viewerAlign: "start",
+        });
+        expect(wide.left).toBe(500);
+        expect(wide.top).toBe(44);
+        expect(narrow.left).toBe(250);
+        expect(narrow.top).toBe(88);
+    });
+
+    it("mirrors free-side overhang between left and right alignment modes", () => {
+        // Placer right-aligned own message ("end"), stuck 40px past its left (free) edge
+        const endOverhang: StickerPlacement = {
+            x: 0,
+            y: 0.5,
+            ox: -40,
+            oy: 0,
+            scale: 1,
+            rotation: -15,
+            align: "end",
+        };
+
+        // Viewer in left-aligned Discord mode ("start"): mirrors to right free side (+40 past right edge)
+        const mirroredToStart = resolveStickerLayout(endOverhang, {
+            anchor: { left: 0, top: 0, width: 100, height: 40 },
+            container: { minX: 0, maxX: 800, minY: 0, maxY: 80, width: 800 },
+            viewerAlign: "start",
+        });
+        expect(mirroredToStart.mirrored).toBe(true);
+        expect(mirroredToStart.left).toBe(140);
+        expect(mirroredToStart.rotation).toBe(15);
+
+        // Placer left-aligned ("start"), stuck 50px past right (free) edge -> viewer right-aligned ("end")
+        const startOverhang: StickerPlacement = {
+            x: 1,
+            y: 0.5,
+            ox: 50,
+            oy: 0,
+            scale: 1,
+            rotation: 12,
+            align: "start",
+        };
+        const mirroredToEnd = resolveStickerLayout(startOverhang, {
+            anchor: { left: 600, top: 0, width: 100, height: 40 },
+            container: { minX: 0, maxX: 800, minY: 0, maxY: 80, width: 800 },
+            viewerAlign: "end",
+        });
+        expect(mirroredToEnd.mirrored).toBe(true);
+        expect(mirroredToEnd.left).toBe(550);
+        expect(mirroredToEnd.rotation).toBe(-12);
+    });
+
+    it("does NOT mirror stickers placed directly on message content (ox === 0)", () => {
+        const onContent: StickerPlacement = {
+            x: 0.25,
+            y: 0.4,
+            ox: 0,
+            oy: 0,
+            scale: 1,
+            rotation: 10,
+            align: "end",
+        };
+        const viewedAsStart = resolveStickerLayout(onContent, {
+            anchor: { left: 0, top: 0, width: 200, height: 100 },
+            container: { minX: 0, maxX: 800, minY: 0, maxY: 120, width: 800 },
+            viewerAlign: "start",
+        });
+        expect(viewedAsStart.mirrored).toBe(false);
+        expect(viewedAsStart.left).toBe(50);
+        expect(viewedAsStart.rotation).toBe(10);
+    });
+
+    it("clamps large desktop overhang inside narrow mobile container bounds", () => {
+        const farOverhang: StickerPlacement = {
+            x: 1,
+            y: 0.5,
+            ox: 150,
+            oy: 0,
+            scale: 1,
+            rotation: 0,
+            align: "start",
+        };
+        const mobile = resolveStickerLayout(farOverhang, {
+            anchor: { left: 0, top: 0, width: 240, height: 40 },
+            container: {
+                minX: -52,
+                maxX: 300,
+                minY: -10,
+                maxY: 60,
+                width: 352,
+            },
+            viewerAlign: "start",
+        });
+        // rawLeft would be 390, size is 56 -> half = 28 -> maxX - half = 272
+        expect(mobile.size).toBe(56);
+        expect(mobile.left).toBe(272);
+    });
+
+    it("computes stickerDisplaySize for wide vs compact containers", () => {
+        expect(stickerDisplaySize(1, 800)).toBe(64);
+        expect(stickerDisplaySize(1, 360)).toBe(56);
+        expect(stickerDisplaySize(1.5, 800)).toBe(96);
+    });
+});
+
+describe("orderAndCapStickers & push rule", () => {
+    const make = (id: string, ts: number): StickerAttachment => ({
+        eventId: id,
+        sender: "@a:b",
+        ts,
+        url: "mxc://example.org/s",
+        body: "s",
+        placement: {
+            x: 0.5,
+            y: 0.5,
+            ox: 0,
+            oy: 0,
+            scale: 1,
+            rotation: 0,
+            align: "start",
+        },
+        isPending: false,
+    });
+
+    it("dedupes, sorts chronologically, and caps to newest 20", () => {
+        const list: StickerAttachment[] = [];
+        for (let i = 25; i >= 1; i--) {
+            list.push(make(`$s${String(i).padStart(2, "0")}`, i * 100));
+        }
+        list.push(make("$s05", 500)); // duplicate
+
+        const out = orderAndCapStickers(list);
+        expect(out.length).toBe(MAX_STICKERS_PER_MESSAGE);
+        expect(out[0].eventId).toBe("$s06");
+        expect(out[out.length - 1].eventId).toBe("$s25");
+    });
+
+    it("builds the silent override push rule", () => {
+        expect(buildStickerAttachmentPushRule()).toEqual({
+            ruleId: STICKER_ATTACHMENT_PUSH_RULE_ID,
+            kind: "override",
+            body: {
+                conditions: [
+                    {
+                        kind: "event_property_is",
+                        key: "content.m\\.relates_to.rel_type",
+                        value: STICKER_ATTACHMENT_REL_TYPE,
+                    },
+                ],
+                actions: [],
+            },
+        });
+        expect(STICKER_ATTACHMENT_EVENT_TYPE).toBe(STICKER_ATTACHMENT_REL_TYPE);
+    });
+});

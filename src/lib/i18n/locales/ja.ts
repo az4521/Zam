@@ -5058,6 +5058,22 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgetLaunch.add": "追加して開く",
     "widgetLaunch.adding": "追加中...",
     "widgetLaunch.addFailed": "ウィジェットを追加できませんでした。",
+    "stickerAttachment.dropHintDesktop":
+        "メッセージにドロップして貼り付け · スクロールで回転 · Shift+スクロールでサイズ変更 · Escでキャンセル",
+    "stickerAttachment.dropHintTouch": "メッセージにドロップして貼り付け",
+    "stickerAttachment.pickerDragTip":
+        "クリックで送信、またはメッセージにドラッグ",
+    "stickerAttachment.pickerDragTipTouch":
+        "タップで送信、または長押ししてメッセージにドラッグ",
+    "stickerAttachment.stuckBy": "{name} が貼り付け",
+    "stickerAttachment.remove": "スタンプを削除",
+    "stickerAttachment.hideOnMessage": "スタンプを非表示",
+    "stickerAttachment.showCount":
+        "{count, plural, other {#件のスタンプを表示}}",
+    "stickerAttachment.couldNotStick": "スタンプを貼り付けられませんでした",
+    "stickerAttachment.couldNotRemove": "スタンプを削除できませんでした",
+    "stickerAttachment.stickerAlt": "スタンプ: {name}",
+    "stickerAttachment.attachedStickers": "貼り付けられたスタンプ",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ja };

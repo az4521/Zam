@@ -681,6 +681,7 @@ export async function sendExistingMedia(
     ) => Record<string, unknown>,
     beforeSend?: () => Promise<void>,
     signal?: AbortSignal,
+    playAsGif?: boolean,
 ): Promise<boolean> {
     const owner = captureClient();
     const attached: UploadedAttachment | null = media.file
@@ -695,15 +696,21 @@ export async function sendExistingMedia(
     ownedClientOrThrow(owner);
 
     const mimetype = media.info.mimetype;
-    const content = mediaEventContent(
+    const msgtype =
         typeof mimetype === "string" && mimetype.startsWith("video/")
             ? "m.video"
-            : "m.image",
-        name,
-        attached,
-        { ...media.info },
-        caption,
-    );
+            : "m.image";
+    const info: Record<string, unknown> = { ...media.info };
+    if (msgtype === "m.video") {
+        if (playAsGif === true) {
+            Object.assign(info, GIF_VIDEO_INFO_FLAGS);
+        } else if (playAsGif === false) {
+            for (const key of Object.keys(GIF_VIDEO_INFO_FLAGS)) {
+                delete info[key];
+            }
+        }
+    }
+    const content = mediaEventContent(msgtype, name, attached, info, caption);
     const finalContent = relationFor(roomId, content, relation);
     const outgoing = transformContent
         ? transformContent(finalContent)

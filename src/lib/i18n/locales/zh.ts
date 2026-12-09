@@ -5025,6 +5025,19 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgetLaunch.add": "添加并打开",
     "widgetLaunch.adding": "正在添加...",
     "widgetLaunch.addFailed": "无法添加小组件。",
+    "stickerAttachment.dropHintDesktop":
+        "松开即可贴到消息上 · 滚轮旋转 · Shift+滚轮缩放 · Esc 取消",
+    "stickerAttachment.dropHintTouch": "松开即可贴到消息上",
+    "stickerAttachment.pickerDragTip": "点击发送，或拖到消息上贴附",
+    "stickerAttachment.pickerDragTipTouch": "轻点发送，或长按拖到消息上贴附",
+    "stickerAttachment.stuckBy": "由 {name} 贴附",
+    "stickerAttachment.remove": "移除贴纸",
+    "stickerAttachment.hideOnMessage": "隐藏贴纸",
+    "stickerAttachment.showCount": "{count, plural, other {显示 # 个贴纸}}",
+    "stickerAttachment.couldNotStick": "无法贴附贴纸",
+    "stickerAttachment.couldNotRemove": "无法移除贴纸",
+    "stickerAttachment.stickerAlt": "贴纸：{name}",
+    "stickerAttachment.attachedStickers": "已贴附的贴纸",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: zhCN };

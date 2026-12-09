@@ -43,7 +43,10 @@
         type MediaCaption,
         type MediaRelation,
     } from "$lib/matrix/client";
-    import { reusableMediaOfFile } from "$lib/matrix/favouriteFile";
+    import {
+        filePlayAsGif,
+        reusableMediaOfFile,
+    } from "$lib/matrix/favouriteFile";
     import { addRoomWidget, canManageWidgets } from "$lib/matrix/widgetHost";
     import { parseAddWidgetArg } from "$lib/utils/widgetAdd";
     import { composerThreadKey } from "$lib/utils/threadContent";
@@ -1787,20 +1790,26 @@
         pre: PreUploadEntry<PreparedMedia> | undefined,
         signal: AbortSignal,
     ): Promise<void> {
-        if (
-            item.reuse &&
-            (await sendExistingMedia(
-                roomId,
-                item.reuse,
-                item.name,
-                caption,
-                relation,
-                transform,
-                ready,
-                signal,
-            ))
-        )
-            return;
+        if (item.reuse) {
+            const isVideo =
+                item.file.type.startsWith("video/") ||
+                (typeof item.reuse.info.mimetype === "string" &&
+                    item.reuse.info.mimetype.startsWith("video/"));
+            if (
+                await sendExistingMedia(
+                    roomId,
+                    item.reuse,
+                    item.name,
+                    caption,
+                    relation,
+                    transform,
+                    ready,
+                    signal,
+                    isVideo ? !!item.gif : undefined,
+                )
+            )
+                return;
+        }
         // A pre-upload that is still the upload Send would make is used as is
         // (its progress still shows); otherwise the file is uploaded now.
         const prepared = await claimPreUpload(
@@ -2724,13 +2733,16 @@
         // Attachments are not offered while editing a message.
         if (activeEdit) return;
         const name = file.name || defaultName || "file";
+        const reuse = reusableMediaOfFile(file);
+        const gif = !direct && filePlayAsGif(file) ? true : undefined;
         const queued = addQueuedFile(
             effComposerKey,
             file,
             name,
             previewUrlFor(file),
             direct,
-            reusableMediaOfFile(file),
+            reuse,
+            gif,
         );
         // Upload now, so Send only posts the event (see startPreUpload). A direct
         // offer and reused media never upload, so they start nothing.
@@ -3243,7 +3255,7 @@
                 ? undefined
                 : (direct) =>
                       setQueuedFileDirect(effComposerKey, target.id, direct)}
-            onGifChange={target.direct || target.reuse
+            onGifChange={target.direct
                 ? undefined
                 : (gif) => setQueuedFileGif(effComposerKey, target.id, gif)}
             onClose={closeModal}

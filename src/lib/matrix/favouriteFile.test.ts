@@ -30,6 +30,7 @@ import {
     eventFavouriteFile,
     favouriteFileName,
     favouriteTileUrl,
+    filePlayAsGif,
     isMatrixMediaUrl,
     matrixMediaMxc,
     mediaUrlFavouriteFile,
@@ -319,6 +320,33 @@ describe("mediaUrlFavouriteFile reuse", () => {
             mimetype: "video/mp4",
             size: 3,
         });
+        expect(filePlayAsGif(file!)).toBe(false);
+    });
+
+    it("preserves GIFV flags and filePlayAsGif when playAsGif is true on video", async () => {
+        serveBlob(new Blob(["webm"], { type: "video/webm" }));
+
+        const file = await mediaUrlFavouriteFile(
+            HS_MEDIA,
+            320,
+            240,
+            "loop.webm",
+            undefined,
+            true,
+        );
+
+        expect(filePlayAsGif(file!)).toBe(true);
+        expect(reusableMediaOfFile(file!)?.info).toEqual({
+            mimetype: "video/webm",
+            size: 4,
+            w: 320,
+            h: 240,
+            "fi.mau.gif": true,
+            "fi.mau.loop": true,
+            "fi.mau.autoplay": true,
+            "fi.mau.hide_controls": true,
+            "fi.mau.no_audio": true,
+        });
     });
 
     it("reuses nothing for bytes that are not an image", async () => {
@@ -552,6 +580,45 @@ describe("eventFavouriteFile reuse", () => {
         expect(reusableMediaOfFile(file!)).toEqual({
             file: cleanFile,
             info: { mimetype: "video/mp4", size: 99, duration: 1234 },
+        });
+        expect(filePlayAsGif(file!)).toBe(false);
+    });
+
+    it("preserves fi.mau.* GIFV flags and filePlayAsGif on encrypted GIF videos", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => ({
+                blob: async () => new Blob(["webm"], { type: "video/webm" }),
+            })),
+        );
+        givenEvent("$gifv", {
+            msgtype: "m.video",
+            file: cleanFile,
+            info: {
+                mimetype: "video/webm",
+                size: 99,
+                "fi.mau.gif": true,
+                "fi.mau.loop": true,
+                "fi.mau.autoplay": true,
+                "fi.mau.hide_controls": true,
+                "fi.mau.no_audio": true,
+            },
+        });
+
+        const file = await eventFavouriteFile(source("$gifv"));
+
+        expect(filePlayAsGif(file!)).toBe(true);
+        expect(reusableMediaOfFile(file!)).toEqual({
+            file: cleanFile,
+            info: {
+                mimetype: "video/webm",
+                size: 99,
+                "fi.mau.gif": true,
+                "fi.mau.loop": true,
+                "fi.mau.autoplay": true,
+                "fi.mau.hide_controls": true,
+                "fi.mau.no_audio": true,
+            },
         });
     });
 

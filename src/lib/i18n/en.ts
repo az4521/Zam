@@ -5358,6 +5358,22 @@ export const en = {
         "Read this room's {eventType} account data",
     "widgets.unsupportedCapabilities":
         "{widget} needs features Zam does not support yet, so it may not work: {features}",
+    // Drag-and-drop sticker attachments
+    "stickerAttachment.dropHintDesktop":
+        "Drop on a message to stick · Scroll to rotate · Shift+Scroll to resize · Esc to cancel",
+    "stickerAttachment.dropHintTouch": "Drop on a message to stick",
+    "stickerAttachment.pickerDragTip": "Click to send, or drag onto a message",
+    "stickerAttachment.pickerDragTipTouch":
+        "Tap to send, or hold and drag onto a message",
+    "stickerAttachment.stuckBy": "Stuck by {name}",
+    "stickerAttachment.remove": "Remove sticker",
+    "stickerAttachment.hideOnMessage": "Hide stickers",
+    "stickerAttachment.showCount":
+        "{count, plural, one {Show # sticker} other {Show # stickers}}",
+    "stickerAttachment.couldNotStick": "Couldn't attach the sticker",
+    "stickerAttachment.couldNotRemove": "Couldn't remove the sticker",
+    "stickerAttachment.stickerAlt": "Sticker: {name}",
+    "stickerAttachment.attachedStickers": "Attached stickers",
 };
 
 export type MessageKey = keyof typeof en;
