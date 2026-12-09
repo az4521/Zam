@@ -1594,6 +1594,18 @@
             : [],
     );
 
+    /** Picker selections close the picker at once; the reaction shows greyed
+     *  out in the chips while it sends, and a failure rolls back with a toast. */
+    function pickReaction(send: () => Promise<void>) {
+        closeModal();
+        send().catch((err) => {
+            console.error("[MessageItem] reaction failed", err);
+            showErrorToast(
+                policyErrorText(err) ?? t("messageItem.couldnTAddReaction"),
+            );
+        });
+    }
+
     function quickReact(item: RecentEmoji) {
         const send =
             item.kind === "unicode"
@@ -3288,19 +3300,19 @@
         >
             <EmojiPicker
                 {room}
-                onSelect={async (emoji) => {
-                    await sendReaction(room.roomId, eventId, emoji);
-                    closeModal();
-                }}
-                onSelectCustom={async (emoji) => {
-                    await sendReaction(
-                        room.roomId,
-                        eventId,
-                        emoji.mxcUrl,
-                        emoji.shortcode,
-                    );
-                    closeModal();
-                }}
+                onSelect={(emoji) =>
+                    pickReaction(() =>
+                        sendReaction(room.roomId, eventId, emoji),
+                    )}
+                onSelectCustom={(emoji) =>
+                    pickReaction(() =>
+                        sendReaction(
+                            room.roomId,
+                            eventId,
+                            emoji.mxcUrl,
+                            emoji.shortcode,
+                        ),
+                    )}
                 onClose={closeModal}
             />
         </div>
@@ -4923,23 +4935,23 @@
                         >
                             <EmojiPicker
                                 {room}
-                                onSelect={async (emoji) => {
-                                    await sendReaction(
-                                        room.roomId,
-                                        eventId,
-                                        emoji,
-                                    );
-                                    closeModal();
-                                }}
-                                onSelectCustom={async (emoji) => {
-                                    await sendReaction(
-                                        room.roomId,
-                                        eventId,
-                                        emoji.mxcUrl,
-                                        emoji.shortcode,
-                                    );
-                                    closeModal();
-                                }}
+                                onSelect={(emoji) =>
+                                    pickReaction(() =>
+                                        sendReaction(
+                                            room.roomId,
+                                            eventId,
+                                            emoji,
+                                        ),
+                                    )}
+                                onSelectCustom={(emoji) =>
+                                    pickReaction(() =>
+                                        sendReaction(
+                                            room.roomId,
+                                            eventId,
+                                            emoji.mxcUrl,
+                                            emoji.shortcode,
+                                        ),
+                                    )}
                                 onClose={closeModal}
                             />
                         </div>

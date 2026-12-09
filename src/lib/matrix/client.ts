@@ -10319,6 +10319,10 @@ export interface ReactionGroup {
     reactorIds: string[]; // deduped non-null senders for this key
     /** MSC4027 shortcode carried by a custom reaction, if any (no colons). */
     shortcode: string | null;
+    /** The user's reaction is only a local echo so far (shown greyed out). */
+    pending: boolean;
+    /** Local echo id of a pending own reaction that can still be cancelled. */
+    pendingEventId: string | null;
 }
 
 export function getReactions(room: Room, eventId: string): ReactionGroup[] {
@@ -10407,18 +10411,63 @@ export async function sendReaction(
     const name = isMxcReactionKey(key)
         ? normalizeReactionShortcode(shortcode)
         : null;
-    await matrixClient.sendEvent(
-        roomId,
-        "m.reaction" as never,
-        {
-            "m.relates_to": {
-                rel_type: "m.annotation",
-                event_id: eventId,
-                key,
-            },
-            ...(name ? { [REACTION_SHORTCODE_KEY]: name } : {}),
-        } as never,
-    );
+    try {
+        await matrixClient.sendEvent(
+            roomId,
+            "m.reaction" as never,
+            {
+                "m.relates_to": {
+                    rel_type: "m.annotation",
+                    event_id: eventId,
+                    key,
+                },
+                ...(name ? { [REACTION_SHORTCODE_KEY]: name } : {}),
+            } as never,
+        );
+    } catch (err) {
+        // The failed echo would keep the chip looking like ours. Drop it so
+        // the count and highlight roll back, then let the caller toast.
+        cancelFailedReactionEcho(roomId, eventId, key);
+        throw err;
+    }
+}
+
+/** Cancel the last NOT_SENT own reaction echo for this target and key. */
+function cancelFailedReactionEcho(
+    roomId: string,
+    eventId: string,
+    key: string,
+): void {
+    if (!matrixClient) return;
+    const me = matrixClient.getUserId();
+    const room = matrixClient.getRoom(roomId);
+    if (!room) return;
+    let echo: MatrixEvent | undefined;
+    try {
+        for (const e of room.getPendingEvents()) {
+            const rel = e.getContent()?.["m.relates_to"];
+            if (
+                e.getType() === "m.reaction" &&
+                e.getSender() === me &&
+                e.status === EventStatus.NOT_SENT &&
+                rel?.event_id === eventId &&
+                rel?.key === key
+            ) {
+                echo = e;
+            }
+        }
+    } catch {
+        return;
+    }
+    if (!echo) return;
+    try {
+        matrixClient.cancelPendingEvent(echo);
+    } catch (cancelErr) {
+        console.warn(
+            "[sendReaction] cancel of failed reaction echo failed",
+            cancelErr,
+        );
+    }
 }
 
 /**
@@ -10455,7 +10504,31 @@ export async function removeReaction(
 ): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
     if (cancelUnsentEcho(roomId, reactionEventId)) return;
-    await matrixClient.redactEvent(roomId, reactionEventId);
+    try {
+        await matrixClient.redactEvent(roomId, reactionEventId);
+    } catch (err) {
+        // A failed redaction leaves a NOT_SENT redaction echo that hides the
+        // reaction locally. Cancel it so the reaction reappears, then rethrow.
+        const room = matrixClient.getRoom(roomId);
+        const echo = room
+            ? findFailedRedactionEcho(
+                  room.getPendingEvents(),
+                  reactionEventId,
+                  EventStatus.NOT_SENT,
+              )
+            : undefined;
+        if (echo) {
+            try {
+                matrixClient.cancelPendingEvent(echo);
+            } catch (cancelErr) {
+                console.warn(
+                    "[removeReaction] cancel of failed redaction echo failed",
+                    cancelErr,
+                );
+            }
+        }
+        throw err;
+    }
 }
 
 export async function deleteMessage(

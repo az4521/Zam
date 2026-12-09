@@ -107,9 +107,22 @@
         isMine: boolean,
         myEventId: string | null,
         shortcode: string | null,
+        pendingEventId: string | null,
     ) {
         if (isMine) {
-            if (!myEventId) return; // local echo still pending — ignore click
+            if (!myEventId) {
+                // Own reaction not confirmed yet. If it is still queued, cancel
+                // the local echo so the undo is instant; a sending one is left
+                // alone (it may already be on the server).
+                if (!pendingEventId) return;
+                try {
+                    await removeReaction(room.roomId, pendingEventId);
+                } catch (err) {
+                    console.error("Failed to cancel reaction:", err);
+                    showErrorToast(t("reactionsViewer.couldNotRemove"));
+                }
+                return;
+            }
             pendingRemovals = new Set([...pendingRemovals, myEventId]);
             try {
                 await removeReaction(room.roomId, myEventId);
@@ -119,6 +132,7 @@
                     [...pendingRemovals].filter((id) => id !== myEventId),
                 );
                 console.error("Failed to remove reaction:", err);
+                showErrorToast(t("reactionsViewer.couldNotRemove"));
             }
         } else {
             if (!canAdd) return; // power level too low to add a reaction
@@ -205,6 +219,7 @@
                         group.isMine,
                         group.myEventId,
                         group.shortcode,
+                        group.pendingEventId,
                     )}
                 onpointerenter={(e) => openHover(e, group.key)}
                 onpointerleave={() => closeHover(group.key)}
@@ -218,6 +233,7 @@
                 class:text-zam-textSecondary={!group.isMine}
                 class:hover:border-zam-accent={!group.isMine && canAdd}
                 class:cursor-default={!canAdd && !group.isMine}
+                class:opacity-50={group.pending}
                 title={name}
             >
                 {#if imgSrc}

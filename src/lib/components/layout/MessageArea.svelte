@@ -2235,6 +2235,11 @@
         const currentRoomId = roomId;
         const currentRoom = room;
         const unsub = onLocalEchoUpdated((eventRoom: Room) => {
+            if (eventRoom.roomId === currentRoomId) {
+                // Local reactions (pending, failed, cancelled) live in the
+                // relations, not the timeline: repaint their chips too.
+                bumpReactionTick();
+            }
             if (eventRoom.roomId === currentRoomId && !isContextView) {
                 setMessages(currentRoomId, getTimelineMessages(currentRoom));
                 if (isAtBottom) {

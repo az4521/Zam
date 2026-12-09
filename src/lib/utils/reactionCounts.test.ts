@@ -27,6 +27,8 @@ describe("countReactions — spec dedupe + own-reaction bookkeeping", () => {
                 isMine: false,
                 myEventId: null,
                 reactorIds: ["@a:hs", "@b:hs", "@c:hs"],
+                pending: false,
+                pendingEventId: null,
             },
         ]);
     });
@@ -47,6 +49,8 @@ describe("countReactions — spec dedupe + own-reaction bookkeeping", () => {
                 isMine: false,
                 myEventId: null,
                 reactorIds: ["@a:hs", "@b:hs"],
+                pending: false,
+                pendingEventId: null,
             },
         ]);
     });
@@ -66,6 +70,8 @@ describe("countReactions — spec dedupe + own-reaction bookkeeping", () => {
                 isMine: false,
                 myEventId: null,
                 reactorIds: ["@a:hs"],
+                pending: false,
+                pendingEventId: null,
             },
             {
                 key: "🎉",
@@ -73,6 +79,8 @@ describe("countReactions — spec dedupe + own-reaction bookkeeping", () => {
                 isMine: false,
                 myEventId: null,
                 reactorIds: ["@a:hs"],
+                pending: false,
+                pendingEventId: null,
             },
         ]);
     });
@@ -92,6 +100,8 @@ describe("countReactions — spec dedupe + own-reaction bookkeeping", () => {
                 isMine: true,
                 myEventId: "$mine",
                 reactorIds: ["@b:hs", "@me:hs"],
+                pending: false,
+                pendingEventId: null,
             },
         ]);
     });
@@ -108,6 +118,8 @@ describe("countReactions — spec dedupe + own-reaction bookkeeping", () => {
                 isMine: true,
                 myEventId: null,
                 reactorIds: ["@me:hs"],
+                pending: true,
+                pendingEventId: null,
             },
         ]);
     });
@@ -129,6 +141,8 @@ describe("countReactions — spec dedupe + own-reaction bookkeeping", () => {
                 isMine: true,
                 myEventId: "$dupe",
                 reactorIds: ["@me:hs"],
+                pending: false,
+                pendingEventId: null,
             },
         ]);
     });
@@ -149,6 +163,8 @@ describe("countReactions — spec dedupe + own-reaction bookkeeping", () => {
                 isMine: false,
                 myEventId: null,
                 reactorIds: ["@c:hs"],
+                pending: false,
+                pendingEventId: null,
             },
         ]);
     });
@@ -206,6 +222,8 @@ describe("countReactions — hostile or oversized keys", () => {
                 isMine: false,
                 myEventId: null,
                 reactorIds: ["@d:hs"],
+                pending: false,
+                pendingEventId: null,
             },
         ]);
     });
@@ -237,5 +255,105 @@ describe("countReactions — hostile or oversized keys", () => {
         expect(out[0].count).toBe(5000);
         expect(out[0].reactorIds).toHaveLength(5000);
         expect(out[0].reactorIds[4999]).toBe("@u4999:hs");
+    });
+});
+
+describe("countReactions — local echoes (pending / not_sent)", () => {
+    it("marks a group pending while the own reaction is only a local echo", () => {
+        const out = countReactions(
+            [ann({ sender: "@me:hs", id: "~echo", status: "queued" })],
+            "@me:hs",
+        );
+        expect(out).toEqual([
+            {
+                key: "👍",
+                count: 1,
+                isMine: true,
+                myEventId: null,
+                reactorIds: ["@me:hs"],
+                pending: true,
+                pendingEventId: "~echo",
+            },
+        ]);
+    });
+
+    it("keeps a queued or encrypting echo cancellable", () => {
+        for (const status of ["encrypting", "queued"]) {
+            const out = countReactions(
+                [ann({ sender: "@me:hs", id: "~e", status })],
+                "@me:hs",
+            );
+            expect(out[0].pendingEventId).toBe("~e");
+        }
+    });
+
+    it("does not expose a sending echo as cancellable", () => {
+        const out = countReactions(
+            [ann({ sender: "@me:hs", id: "~e", status: "sending" })],
+            "@me:hs",
+        );
+        expect(out[0].pending).toBe(true);
+        expect(out[0].pendingEventId).toBeNull();
+    });
+
+    it("is not pending once the server confirms an own reaction", () => {
+        const out = countReactions(
+            [
+                ann({ sender: "@me:hs", id: "~echo", status: "sending" }),
+                ann({ sender: "@me:hs", id: "$confirmed", status: null }),
+            ],
+            "@me:hs",
+        );
+        expect(out[0]).toMatchObject({
+            isMine: true,
+            pending: false,
+            pendingEventId: null,
+            myEventId: "$confirmed",
+            count: 1,
+        });
+    });
+
+    it("excludes a not_sent own echo entirely", () => {
+        const out = countReactions(
+            [ann({ sender: "@me:hs", id: "~failed", status: "not_sent" })],
+            "@me:hs",
+        );
+        expect(out).toEqual([]);
+    });
+
+    it("a not_sent own echo does not hide a confirmed reaction of another user", () => {
+        const out = countReactions(
+            [
+                ann({ sender: "@me:hs", id: "~failed", status: "not_sent" }),
+                ann({ sender: "@b:hs", id: "$2" }),
+            ],
+            "@me:hs",
+        );
+        expect(out).toEqual([
+            {
+                key: "👍",
+                count: 1,
+                isMine: false,
+                myEventId: null,
+                reactorIds: ["@b:hs"],
+                pending: false,
+                pendingEventId: null,
+            },
+        ]);
+    });
+
+    it("a not_sent echo beside a pending one leaves the group pending", () => {
+        const out = countReactions(
+            [
+                ann({ sender: "@me:hs", id: "~failed", status: "not_sent" }),
+                ann({ sender: "@me:hs", id: "~retry", status: "queued" }),
+            ],
+            "@me:hs",
+        );
+        expect(out[0]).toMatchObject({
+            pending: true,
+            pendingEventId: "~retry",
+            count: 1,
+        });
     });
 });
