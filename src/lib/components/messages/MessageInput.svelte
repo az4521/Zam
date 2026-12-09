@@ -1319,12 +1319,7 @@
     }
 
     function isMentionToken(token: string): boolean {
-        // A picked room link. Multi-word names arrive here one word at a
-        // time, so the first word of "#Two Words" highlights too.
-        if (token.startsWith("#"))
-            return [...pendingMentions.keys()].some(
-                (k) => k === token || k.startsWith(token + " "),
-            );
+        if (token.startsWith("#")) return pendingMentions.has(token);
         if (!token.startsWith("@") || token.length < 2) return false;
         // Keys include the leading "@" (e.g. "@alice" or "@alice:hs").
         if (pendingMentions.has(token)) return true;
@@ -1353,6 +1348,7 @@
                 return emoji ? mxcToHttp(emoji.mxcUrl) : null;
             },
             isMention: isMentionToken,
+            mentionTokens: pendingMentions.keys(),
         });
     }
 

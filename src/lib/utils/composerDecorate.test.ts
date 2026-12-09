@@ -55,4 +55,70 @@ describe("decorateComposerText", () => {
             'a_<span class="composer-custom-emoji"><img src="https://x/blob.png" alt="" draggable="false" contenteditable="false" />:blob:</span>_',
         );
     });
+
+    it("highlights entire multi-word room links while leaving trailing punctuation outside", () => {
+        const mentionTokens = ["#My Cool Channel"];
+        const isMention = (t: string) => mentionTokens.includes(t);
+        expect(
+            decorateComposerText("join #My Cool Channel! today", {
+                emojiSrc,
+                isMention,
+                mentionTokens,
+            }),
+        ).toBe(
+            'join <span class="composer-mention">#My Cool Channel</span>! today',
+        );
+    });
+
+    it("highlights entire multi-word @Display Name mentions", () => {
+        const mentionTokens = ["@John Doe"];
+        const isMention = (t: string) => mentionTokens.includes(t);
+        expect(
+            decorateComposerText("hi @John Doe, welcome", {
+                emojiSrc,
+                isMention,
+                mentionTokens,
+            }),
+        ).toBe('hi <span class="composer-mention">@John Doe</span>, welcome');
+    });
+
+    it("picks the longest matching mention when one is a prefix of another", () => {
+        const mentionTokens = ["#My Channel", "#My Channel 2"];
+        const isMention = (t: string) => mentionTokens.includes(t);
+        expect(
+            decorateComposerText("see #My Channel 2 and #My Channel!", {
+                emojiSrc,
+                isMention,
+                mentionTokens,
+            }),
+        ).toBe(
+            'see <span class="composer-mention">#My Channel 2</span> and <span class="composer-mention">#My Channel</span>!',
+        );
+    });
+
+    it("does not highlight partial or truncated multi-word room names", () => {
+        const mentionTokens = ["#My Cool Channel"];
+        const isMention = (t: string) => mentionTokens.includes(t);
+        expect(
+            decorateComposerText("join #My Cool today", {
+                emojiSrc,
+                isMention,
+                mentionTokens,
+            }),
+        ).toBe("join #My Cool today");
+    });
+
+    it("keeps markdown-like characters inside multi-word room names intact and escaped", () => {
+        const mentionTokens = ["#Q&A *live*", "#foo_bar_baz"];
+        const isMention = (t: string) => mentionTokens.includes(t);
+        expect(
+            decorateComposerText("#Q&A *live* and #foo_bar_baz", {
+                emojiSrc,
+                isMention,
+                mentionTokens,
+            }),
+        ).toBe(
+            '<span class="composer-mention">#Q&amp;A *live*</span> and <span class="composer-mention">#foo_bar_baz</span>',
+        );
+    });
 });

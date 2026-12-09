@@ -18,6 +18,9 @@ export interface DecorateOptions {
     /** Whether an `@token` names someone (or a `#token` is a picked room
      *  link), to highlight it. */
     isMention?: (token: string) => boolean;
+    /** Full known `@mention` / `#room link` tokens (including leading sigil)
+     *  so multi-word names like `#Two Words` or `@John Doe` stay whole. */
+    mentionTokens?: Iterable<string>;
 }
 
 // `__u__` and `_em_` must not follow a word character. That used to be a
@@ -31,9 +34,13 @@ const TOKEN_RE = new RegExp(
     "gi",
 );
 
-/** TOKEN_RE's matches, minus `_`/`__` tokens glued to a word. A rejected one
- *  rescans from the next character, as the lookbehind's failed match did. */
-function* inlineTokens(plain: string): Generator<RegExpExecArray> {
+/** TOKEN_RE's matches, minus `_`/`__` tokens glued to a word, and expanding
+ *  known multi-word `@mention` / `#room` tokens to their full text. A rejected
+ *  `_`/`__` rescans from the next character, as the lookbehind's failed match did. */
+function* inlineTokens(
+    plain: string,
+    sortedMentions: readonly string[],
+): Generator<RegExpExecArray> {
     const re = new RegExp(TOKEN_RE.source, "gi");
     let match: RegExpExecArray | null;
     while ((match = re.exec(plain))) {
@@ -43,6 +50,24 @@ function* inlineTokens(plain: string): Generator<RegExpExecArray> {
         ) {
             re.lastIndex = match.index + 1;
             continue;
+        }
+        if (
+            (match[0].startsWith("@") || match[0].startsWith("#")) &&
+            sortedMentions.length > 0
+        ) {
+            const sigil = match[0][0];
+            const index = match.index ?? 0;
+            for (const known of sortedMentions) {
+                if (known[0] !== sigil) continue;
+                if (
+                    plain.startsWith(known, index) &&
+                    !/[\w:.-]/.test(plain[index + known.length] ?? "")
+                ) {
+                    match[0] = known;
+                    re.lastIndex = index + known.length;
+                    break;
+                }
+            }
         }
         if (/^https?:\/\//i.test(match[0])) {
             // Same end rule as the sender (urlTail.ts): the trimmed-off
@@ -71,11 +96,16 @@ function customEmojiHtml(
 
 export function decorateComposerText(
     plain: string,
-    { emojiSrc, isMention = () => false }: DecorateOptions,
+    { emojiSrc, isMention = () => false, mentionTokens }: DecorateOptions,
 ): string {
+    const sortedMentions = mentionTokens
+        ? [...mentionTokens]
+              .filter((t) => t.length > 1 && (t[0] === "@" || t[0] === "#"))
+              .sort((a, b) => b.length - a.length)
+        : [];
     let html = "";
     let pos = 0;
-    for (const match of inlineTokens(plain)) {
+    for (const match of inlineTokens(plain, sortedMentions)) {
         const token = match[0];
         const index = match.index ?? 0;
         html += escapeHtml(plain.slice(pos, index));
