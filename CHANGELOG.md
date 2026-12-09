@@ -4,6 +4,13 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.58
+
+✨ **New**
+
+- **Jump to spaces with Ctrl+1-9.** Ctrl+1 opens Home and Ctrl+2 to Ctrl+9 open your first eight spaces. Spaces inside a closed folder count too, in folder order, so the numbers don't change when a folder opens; Ctrl+Alt+Up/Down steps through them the same way.
+- **Zoom and pan GIF videos in the viewer** with the wheel, pinch, drag, double-click or the zoom keys, just like images. Ending a pan no longer pauses the video.
+
 ## v1.67.57
 
 ✨ **New**
