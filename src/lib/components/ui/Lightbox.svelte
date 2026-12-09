@@ -1672,11 +1672,14 @@
                      this one aside) showed the previous image instead of the
                      stand-ins. A fresh element starts empty. -->
                 {#key shownSrc}
+                    <!-- Keep alt="" while shownSrc is unset so Blink does not
+                         create an alttext-image ViewportChangeListener that
+                         retains the detached <img> in MediaQueryMatcher. -->
                     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                     <img
                         bind:this={imgEl}
                         src={shownSrc || undefined}
-                        {alt}
+                        alt={shownSrc ? alt : ""}
                         use:fullImage={lightboxOriginal}
                         class="pointer-events-auto"
                         data-own-retry

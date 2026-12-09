@@ -142,7 +142,7 @@
         "prettier-plugin-svelte": "^3.3.3",
         "qrcode": "^1.5.4",
         "spessasynth_core": "4.3.22",
-        "svelte": "^5.33.2",
+        "svelte": "^5.60.2",
         "svelte-check": "^4.2.1",
         "tailwindcss": "^3.4.17",
         "typescript": "^5.8.2",

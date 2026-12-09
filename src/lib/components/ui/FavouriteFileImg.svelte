@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { releaseDecoder } from "$lib/actions/releaseDecoder";
     import {
         resolveEventFavouriteUrl,
         type EventFavouriteSource,
@@ -37,6 +38,7 @@
 {#if video}
     <video
         src={src ?? undefined}
+        use:releaseDecoder
         class={className}
         {style}
         autoplay

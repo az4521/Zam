@@ -18,16 +18,20 @@ export interface DesktopMenuItem {
 /** Runs the chosen key for the row that was right-clicked last. */
 let current: ((key: string) => void) | null = null;
 
-/** Offer `items` in the native menu for this right-click; `run` gets the pick. */
+/** Offer `items` in the native menu for this right-click; `run` gets the pick.
+ *  Returns a disposer that clears the reference if this publish is still active. */
 export function publishMessageMenu(
     items: DesktopMenuItem[],
     run: (key: string) => void,
-): void {
+): () => void {
     const bridge =
         typeof window !== "undefined" ? window.desktop?.contextMenu : undefined;
-    if (!bridge?.setMessageActions) return;
+    if (!bridge?.setMessageActions) return () => {};
     current = run;
     bridge.setMessageActions(items);
+    return () => {
+        if (current === run) current = null;
+    };
 }
 
 /** Route picks from the native menu to the row that published them. Returns an
@@ -36,5 +40,9 @@ export function installDesktopMessageMenu(): () => void {
     const bridge =
         typeof window !== "undefined" ? window.desktop?.contextMenu : undefined;
     if (!bridge?.onMessageAction) return () => {};
-    return bridge.onMessageAction((key) => current?.(key));
+    return bridge.onMessageAction((key) => {
+        const run = current;
+        current = null;
+        run?.(key);
+    });
 }

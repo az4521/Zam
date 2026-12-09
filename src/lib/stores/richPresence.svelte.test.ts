@@ -46,10 +46,15 @@ const setSteamDebugging = vi.fn(
 );
 const statusFn = vi.fn(async () => ({ steam: { enabled: true } }));
 
+let loadedRp: typeof import("./richPresence.svelte") | null = null;
+
 async function load() {
+    loadedRp?.resetRichPresenceForTests();
+    loadedRp = null;
     vi.resetModules();
     const settings = await import("$lib/stores/settings.svelte");
     const rp = await import("./richPresence.svelte");
+    loadedRp = rp;
     return { settings, rp };
 }
 
@@ -105,6 +110,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    loadedRp?.resetRichPresenceForTests();
+    loadedRp = null;
     vi.useRealTimers();
     delete (window as unknown as { desktop?: unknown }).desktop;
 });

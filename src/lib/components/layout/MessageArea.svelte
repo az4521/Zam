@@ -1398,6 +1398,10 @@
 
     const rowKeyOf = new WeakMap<Element, string>();
     let rowObserver: ResizeObserver | null = null;
+    $effect(() => () => {
+        rowObserver?.disconnect();
+        rowObserver = null;
+    });
 
     function measureRow(node: HTMLElement, key: string) {
         if (!canWindow) return;

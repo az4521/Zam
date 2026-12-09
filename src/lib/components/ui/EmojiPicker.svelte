@@ -671,6 +671,19 @@
             else pick(item.data.emoji, e.shiftKey);
         }
     }
+
+    // Direct passive listener instead of Svelte's delegated `onwheel`: Svelte
+    // redefines `currentTarget` on the WheelEvent instance, which caches a V8
+    // AccessorPair holding this picker subtree after it unmounts.
+    function stopWheelPropagation(node: HTMLElement) {
+        const stop = (e: WheelEvent) => e.stopPropagation();
+        node.addEventListener("wheel", stop, { passive: true });
+        return {
+            destroy() {
+                node.removeEventListener("wheel", stop);
+            },
+        };
+    }
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -682,7 +695,7 @@
         ? "height: 50vh; height: 50dvh;"
         : undefined}
     onkeydown={onKeydown}
-    onwheel={(e) => e.stopPropagation()}
+    use:stopWheelPropagation
 >
     {#if !interfaceState.isTouchscreen}
         <button

@@ -25,6 +25,7 @@
     import { parkOffscreen } from "$lib/actions/parkOffscreen";
     import { cancelOffscreenImage } from "$lib/actions/cancelOffscreenImage";
     import { authedVideoSrc } from "$lib/actions/authedVideoSrc";
+    import { releaseDecoder } from "$lib/actions/releaseDecoder";
     import { rememberVolume } from "$lib/actions/rememberVolume";
     import {
         videoNeedsAuthedStream,
@@ -572,6 +573,7 @@
                 bind:this={gifEl}
                 src={playerSrc}
                 use:authedVideoSrc={authedVideoParams}
+                use:releaseDecoder
                 muted
                 loop
                 autoplay
@@ -599,6 +601,7 @@
             <video
                 src={playerSrc}
                 use:authedVideoSrc={authedVideoParams}
+                use:releaseDecoder
                 use:rememberVolume
                 controls
                 controlsList="nodownload"

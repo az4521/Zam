@@ -1645,6 +1645,12 @@
         showMoreMenu = true;
     }
 
+    let clearPublishedMenu: (() => void) | null = null;
+    $effect(() => () => {
+        clearPublishedMenu?.();
+        clearPublishedMenu = null;
+    });
+
     function onRowContextMenu(e: MouseEvent) {
         const desktopBridge = !!window.desktop?.contextMenu;
         // A touch long-press raises the browser's menu on some devices; the
@@ -1687,7 +1693,8 @@
                 },
             ];
         };
-        publishMessageMenu(
+        clearPublishedMenu?.();
+        clearPublishedMenu = publishMessageMenu(
             [
                 ...overflowRows.filter((r) => !r.danger).flatMap(toItems),
                 ...pluginActionViews.map((v) => ({

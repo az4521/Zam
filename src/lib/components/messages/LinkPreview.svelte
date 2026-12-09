@@ -62,6 +62,7 @@
     import { rememberVolume } from "$lib/actions/rememberVolume";
     import { unloadOffscreen } from "$lib/actions/unloadOffscreen";
     import { parkOffscreen } from "$lib/actions/parkOffscreen";
+    import { releaseDecoder } from "$lib/actions/releaseDecoder";
     import YouTubeEmbedCard from "./YouTubeEmbedCard.svelte";
     import {
         cancelOffscreenImage,
@@ -1215,6 +1216,7 @@
                     poster={posterUrl}
                     class="max-w-lg w-full max-h-96 rounded-lg block"
                     style={`aspect-ratio: ${videoAspect}; max-height: 24rem;`}
+                    use:releaseDecoder
                     use:rememberVolume
                     controls
                     autoplay={videoPlaying}
@@ -1349,12 +1351,16 @@
                  does not draw over the card's left accent bar. -->
             <LoadingRim progress={imageRimFraction} />
         {/if}
+        <!-- Keep alt="" until loaded: in Chromium/Electron, an onscreen <img>
+             with no src and non-empty alt mounts the alttext-image shadow tree
+             and registers a strong ViewportChangeListener on MediaQueryMatcher
+             that is never released on detach, pinning the entire row. -->
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
         <img
             src={imgSrc}
             use:cancelOffscreenImage={imgSrc}
-            {alt}
+            alt={imageLoaded ? alt : ""}
             {width}
             {height}
             class="embed-full {imgClass}"

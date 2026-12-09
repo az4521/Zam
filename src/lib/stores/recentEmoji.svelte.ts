@@ -17,7 +17,7 @@ export type { RecentEmoji };
 const WRITE_DELAY_MS = 2000;
 
 class RecentEmojiState {
-    items = $state<RecentEmoji[]>([]);
+    items = $state.raw<RecentEmoji[]>([]);
 }
 
 export const recentEmojiState = new RecentEmojiState();
