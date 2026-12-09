@@ -64,13 +64,20 @@
 
     interface Props {
         room?: Room | null;
-        onSelect: (emoji: string) => void;
-        onSelectCustom?: (emoji: CustomEmoji) => void;
+        /** `keepOpen` is set only when `keepOpenEnabled` allows it and Shift is held. */
+        onSelect: (emoji: string, opts?: { keepOpen: boolean }) => void;
+        onSelectCustom?: (
+            emoji: CustomEmoji,
+            opts?: { keepOpen: boolean },
+        ) => void;
         onClose: () => void;
         onSwitchToSticker?: () => void;
         onSwitchToGif?: () => void;
         /** Hide custom emoji packs, for fields that can only hold unicode. */
         unicodeOnly?: boolean;
+        /** Shift+click / Shift+Enter pick without closing. Off by default so
+         *  every other picker (reactions, profile fields) still closes. */
+        keepOpenEnabled?: boolean;
     }
 
     let {
@@ -81,6 +88,7 @@
         onSwitchToSticker,
         onSwitchToGif,
         unicodeOnly = false,
+        keepOpenEnabled = false,
     }: Props = $props();
 
     // The standard emoji set loads on demand (emojis.ts). Until it resolves the
@@ -566,10 +574,11 @@
         if (row && row.sectionId !== activeTab) activeTab = row.sectionId;
     }
 
-    function pick(emoji: string) {
+    function pick(emoji: string, shift = false) {
+        const keepOpen = keepOpenEnabled && shift;
         recordRecentEmoji({ kind: "unicode", emoji });
-        onSelect(emoji);
-        onClose();
+        onSelect(emoji, { keepOpen });
+        if (!keepOpen) onClose();
     }
 
     function settleThumb(url: string) {
@@ -578,18 +587,19 @@
         loadedThumbs.add(url);
     }
 
-    function pickCustom(emoji: CustomEmoji) {
+    function pickCustom(emoji: CustomEmoji, shift = false) {
+        const keepOpen = keepOpenEnabled && shift;
         recordRecentEmoji({
             kind: "custom",
             shortcode: emoji.shortcode,
             url: emoji.mxcUrl,
         });
         if (onSelectCustom) {
-            onSelectCustom(emoji);
+            onSelectCustom(emoji, { keepOpen });
         } else {
-            onSelect(`:${emoji.shortcode}:`);
+            onSelect(`:${emoji.shortcode}:`, { keepOpen });
         }
-        onClose();
+        if (!keepOpen) onClose();
     }
 
     function onKeydown(e: KeyboardEvent) {
@@ -657,8 +667,8 @@
             // and throws on `.kind`, aborting the handler mid-keystroke.
             e.preventDefault();
             const item = flatItems[activeIndex];
-            if (item.kind === "custom") pickCustom(item.data);
-            else pick(item.data.emoji);
+            if (item.kind === "custom") pickCustom(item.data, e.shiftKey);
+            else pick(item.data.emoji, e.shiftKey);
         }
     }
 </script>
@@ -839,10 +849,10 @@
                                     : item.data.name}
                             <button
                                 data-item-index={idx}
-                                onclick={() =>
+                                onclick={(e) =>
                                     item.kind === "custom"
-                                        ? pickCustom(item.data)
-                                        : pick(item.data.emoji)}
+                                        ? pickCustom(item.data, e.shiftKey)
+                                        : pick(item.data.emoji, e.shiftKey)}
                                 title={label}
                                 id={optionId(listId, idx)}
                                 role="option"

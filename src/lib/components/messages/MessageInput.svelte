@@ -771,10 +771,12 @@
     }
 
     // Insert at the caret (or over the selection) the composer last had.
-    function insertIntoComposer(insert: string, pad = false): void {
+    // Returns the caret offset just after the insert.
+    function insertIntoComposer(insert: string, pad = false): number {
         const next = insertAtSelection(text, insert, insertionSelection(), pad);
         savedSelection = null;
         setComposerText(next.text, next.caret);
+        return next.caret;
     }
 
     function setCaretOffset(offset: number): void {
@@ -2814,16 +2816,30 @@
         }
     }
 
-    function insertEmoji(emoji: string) {
-        insertIntoComposer(textSymbolPresentation(emoji));
+    // Shift-pick (keepOpen) leaves the picker open for another emoji. The
+    // picker keeps keyboard focus, so the textarea is not focused here; the
+    // caret is remembered just after the insert so the next pick appends
+    // after it (insertionSelection reads savedSelection while unfocused).
+    function finishEmojiInsert(caret: number, opts?: { keepOpen: boolean }) {
+        if (opts?.keepOpen) {
+            savedSelection = { start: caret, end: caret, text };
+            return;
+        }
         closeModal();
         textareaEl?.focus();
     }
 
-    function insertCustomEmoji(emoji: CustomEmoji) {
-        insertIntoComposer(`:${emoji.shortcode}:`);
-        closeModal();
-        textareaEl?.focus();
+    function insertEmoji(emoji: string, opts?: { keepOpen: boolean }) {
+        const caret = insertIntoComposer(textSymbolPresentation(emoji));
+        finishEmojiInsert(caret, opts);
+    }
+
+    function insertCustomEmoji(
+        emoji: CustomEmoji,
+        opts?: { keepOpen: boolean },
+    ) {
+        const caret = insertIntoComposer(`:${emoji.shortcode}:`);
+        finishEmojiInsert(caret, opts);
     }
 
     function insertGif(url: string) {
@@ -3996,6 +4012,7 @@
                         <PickerDock onClose={closeModal} {keyboardOffset}>
                             <EmojiPicker
                                 {room}
+                                keepOpenEnabled
                                 onSelect={insertEmoji}
                                 onSelectCustom={insertCustomEmoji}
                                 onClose={() => closePicker("emoji", true)}
@@ -4014,6 +4031,7 @@
                         <div class="absolute bottom-full end-0 mb-2 z-50">
                             <EmojiPicker
                                 {room}
+                                keepOpenEnabled
                                 onSelect={insertEmoji}
                                 onSelectCustom={insertCustomEmoji}
                                 onClose={() => closePicker("emoji", true)}
