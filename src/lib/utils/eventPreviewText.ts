@@ -4,6 +4,7 @@ import { isPollStartEventType } from "$lib/utils/pollContent";
 import { isFileOfferEventType } from "$lib/utils/fileTransfer";
 import { galleryItems, isGalleryMsgtype } from "$lib/utils/gallery";
 import { displayContent } from "$lib/utils/displayContent";
+import { parseSoundMessage } from "$lib/utils/soundMessage";
 
 /**
  * One-line text standing in for a message elsewhere (a reply quote, an
@@ -19,6 +20,9 @@ export function eventPreviewText(ev: MatrixEvent): string | null {
     if (isFileOfferEventType(type))
         return t("messageItem.replyPreviewFileOffer");
     if (type === "m.room.message") {
+        const sound = parseSoundMessage(c);
+        if (sound)
+            return t("messageItem.replyPreviewSound", { name: sound.name });
         const b: string = c?.body ?? "";
         // Strip nested reply prefix from the quoted message's own body
         const parts = b.split("\n\n");

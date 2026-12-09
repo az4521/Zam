@@ -430,6 +430,19 @@ const messages: Partial<Record<MessageKey, string>> = {
     "packUpload.chooseSound": "选择声音",
     "packUpload.stop": "停止",
     "packUpload.failed": "无法添加该文件。",
+    "packUpload.volume": "音量",
+    "packUpload.normalize": "归一化",
+    "packUpload.clipping": "此音量下声音会削波失真，请调低以避免失真。",
+    "soundboard.normalize": "统一音量",
+    "soundboard.confirmNormalize":
+        "统一「{name}」的音量？响度与目标相差 1 dB 或以上的声音会被重新编码，可能会轻微降低音质。",
+    "soundboard.normalizeProgress": "已处理 {done}/{total}",
+    "soundboard.normalizeStop": "停止",
+    "soundboard.normalizeDone":
+        "已统一 {changed} 个，跳过 {skipped} 个，失败 {failed} 个。",
+    "soundboard.normalizeStopped":
+        "已停止。已统一 {changed} 个，跳过 {skipped} 个，失败 {failed} 个。",
+    "soundboard.normalizeFailed": "无法保存统一音量后的声音。",
     "customPackSettings.add": "添加{singular}",
     "customPackSettings.shortcode": "短代码",
     "customPackSettings.sticker": "贴纸",
@@ -5046,6 +5059,18 @@ const messages: Partial<Record<MessageKey, string>> = {
         "点击消息即可放置 · 滚轮旋转 · Shift+滚轮缩放 · Esc 取消",
     "stickerAttachment.moveHintTouch": "轻点或拖到消息上放置",
     "stickerAttachment.couldNotMove": "无法移动贴纸",
+    "common.sounds": "音效",
+    "messageItem.replyPreviewSound": "🔊 {name}",
+    "soundPicker.empty": "还没有音效。请在设置中添加后即可在此发送。",
+    "soundPicker.preview": "试听 {name}",
+    "soundPicker.send": "发送 {name}",
+    "soundPicker.sendFailed": "无法发送该音效。",
+    "soundMessage.label": "音效",
+    "soundMessage.play": "播放 {name}",
+    "soundMessage.stop": "停止 {name}",
+    "soundMessage.addToMine": "将 {name} 添加到我的音效",
+    "soundMessage.alreadyMine": "已在我的音效中",
+    "soundMessage.added": "已将 {name} 添加到你的音效。",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: zhCN };

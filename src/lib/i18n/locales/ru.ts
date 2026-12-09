@@ -459,6 +459,20 @@ const messages: Partial<Record<MessageKey, string>> = {
     "packUpload.chooseSound": "Выбрать звук",
     "packUpload.stop": "Остановить",
     "packUpload.failed": "Не удалось добавить файл.",
+    "packUpload.volume": "Громкость",
+    "packUpload.normalize": "Нормализовать",
+    "packUpload.clipping":
+        "На этой громкости звук будет искажаться. Уменьшите её, чтобы избежать искажений.",
+    "soundboard.normalize": "Выровнять громкость",
+    "soundboard.confirmNormalize":
+        "Выровнять громкость «{name}»? Каждый звук, который отличается от целевого уровня на 1 дБ или больше, будет перекодирован, что может немного снизить качество.",
+    "soundboard.normalizeProgress": "Выровнено {done} из {total}",
+    "soundboard.normalizeStop": "Остановить",
+    "soundboard.normalizeDone":
+        "Выровнено: {changed}, пропущено: {skipped}, с ошибкой: {failed}.",
+    "soundboard.normalizeStopped":
+        "Остановлено. Выровнено: {changed}, пропущено: {skipped}, с ошибкой: {failed}.",
+    "soundboard.normalizeFailed": "Не удалось сохранить выровненные звуки.",
     "customPackSettings.add": "Добавить: {singular}",
     "customPackSettings.shortcode": "короткий код",
     "customPackSettings.sticker": "Стикер",
@@ -5565,6 +5579,19 @@ const messages: Partial<Record<MessageKey, string>> = {
     "stickerAttachment.moveHintTouch":
         "Нажмите или перетащите на сообщение для размещения",
     "stickerAttachment.couldNotMove": "Не удалось переместить стикер",
+    "common.sounds": "Звуки",
+    "messageItem.replyPreviewSound": "🔊 {name}",
+    "soundPicker.empty":
+        "Звуков пока нет. Добавьте их в настройках, чтобы отправлять здесь.",
+    "soundPicker.preview": "Прослушать: {name}",
+    "soundPicker.send": "Отправить: {name}",
+    "soundPicker.sendFailed": "Не удалось отправить этот звук.",
+    "soundMessage.label": "Звук",
+    "soundMessage.play": "Воспроизвести: {name}",
+    "soundMessage.stop": "Остановить: {name}",
+    "soundMessage.addToMine": "Добавить {name} в мои звуки",
+    "soundMessage.alreadyMine": "Уже в ваших звуках",
+    "soundMessage.added": "{name} добавлен в ваши звуки.",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ru };

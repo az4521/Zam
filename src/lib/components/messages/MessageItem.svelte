@@ -58,6 +58,7 @@
     import VerificationRequestMessage from "$lib/components/messages/VerificationRequestMessage.svelte";
     import CallEventCard from "$lib/components/messages/CallEventCard.svelte";
     import VoiceMessagePlayer from "$lib/components/messages/VoiceMessagePlayer.svelte";
+    import SoundMessageChip from "$lib/components/messages/SoundMessageChip.svelte";
     import MidiPlayer from "$lib/components/ui/MidiPlayer.svelte";
     import ForwardMessageDialog from "$lib/components/messages/ForwardMessageDialog.svelte";
     import EditHistoryDialog from "$lib/components/messages/EditHistoryDialog.svelte";
@@ -202,6 +203,7 @@
     import { isVerificationRequestMessage } from "$lib/utils/verificationMessage";
     import { stripFormattedFallback } from "$lib/utils/replyFallback";
     import { parseVoiceContent } from "$lib/utils/voiceMessage";
+    import { parseSoundMessage } from "$lib/utils/soundMessage";
     import { isMidiAttachment } from "$lib/utils/midi";
     import {
         isTrackerAttachment,
@@ -2541,6 +2543,11 @@
     const voiceMsg = $derived(
         msgtype === "m.audio" ? parseVoiceContent(content) : null,
     );
+    // A sound from a sound pack sent as m.audio (utils/soundMessage): a chip
+    // with local playback, not the audio card.
+    const soundMsg = $derived(
+        msgtype === "m.audio" ? parseSoundMessage(content) : null,
+    );
 
     // Audio that plays while it downloads (videoStream.ts). Not for MIDI, which
     // has to be synthesized from the whole file; not for a small encrypted file,
@@ -4261,7 +4268,9 @@
                         </MessageVideo>
                     {:else if msgtype === "m.audio"}
                         {@render mediaCaption()}
-                        {#if voiceMsg}
+                        {#if soundMsg}
+                            <SoundMessageChip sound={soundMsg} />
+                        {:else if voiceMsg}
                             {@const file = content?.file as
                                 EncryptedFile | undefined}
                             <VoiceMessagePlayer

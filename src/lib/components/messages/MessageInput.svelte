@@ -13,6 +13,8 @@
         sendTextMessage,
         sendFormattedMessage,
         sendSticker,
+        sendSoundMessage,
+        getRoom,
         sendFile,
         sendExistingMedia,
         getMediaUploadSizeLimit,
@@ -136,6 +138,9 @@
     const loadGifPicker = lazyOnce(
         () => import("$lib/components/ui/GifPicker.svelte"),
     );
+    const loadSoundPicker = lazyOnce(
+        () => import("$lib/components/ui/SoundPicker.svelte"),
+    );
     const loadStickerPicker = lazyOnce(
         () => import("$lib/components/ui/StickerPicker.svelte"),
     );
@@ -144,6 +149,8 @@
     } from "$lib/components/messages/PickerDock.svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import { roomsState } from "$lib/stores/rooms.svelte";
+    import { getAvailableSoundPacks } from "$lib/matrix/soundboard";
+    import type { Sound } from "$lib/utils/soundboard";
     import { mentionGroupsFor } from "$lib/stores/mentionGroups.svelte";
     import { auth } from "$lib/stores/auth.svelte";
     import { settingsState } from "$lib/stores/settings.svelte";
@@ -252,6 +259,7 @@
         Plus,
         ImagePlay,
         Sticker,
+        AudioLines,
         Smile,
         SendHorizontal,
         Users,
@@ -1127,6 +1135,16 @@
             interfaceState.composerPicker === "sticker" &&
             interfaceState.composerPickerOwner === effComposerKey,
     );
+    const showSoundPicker = $derived(
+        composerPickerOpen &&
+            interfaceState.composerPicker === "sound" &&
+            interfaceState.composerPickerOwner === effComposerKey,
+    );
+    // Sound packs this room offers; the sound button is hidden when there are none.
+    const soundPackCount = $derived.by(() => {
+        void roomsState.roomsTick;
+        return getAvailableSoundPacks(getRoom(roomId)).length;
+    });
     const showGifPicker = $derived(
         composerPickerOpen &&
             interfaceState.composerPicker === "gif" &&
@@ -1210,7 +1228,7 @@
         return composerPickerOpen;
     }
 
-    function openPicker(which: "emoji" | "sticker" | "gif") {
+    function openPicker(which: "emoji" | "sticker" | "sound" | "gif") {
         if (!anyPickerOpen()) {
             textareaFocusedBeforePicker = document.activeElement === textareaEl;
         } else {
@@ -1220,7 +1238,7 @@
     }
 
     function closePicker(
-        _which: "emoji" | "sticker" | "gif",
+        _which: "emoji" | "sticker" | "sound" | "gif",
         refocus: boolean,
     ) {
         closeModal();
@@ -2834,6 +2852,27 @@
         }
     }
 
+    async function sendSoundFromPicker(sound: Sound) {
+        if (isSending || disabled) return;
+        isSending = true;
+        const replyTarget = replyToEvent;
+        try {
+            await sendSoundMessage(
+                roomId,
+                sound,
+                isThread ? { rootEventId: threadRootId! } : undefined,
+                replyTarget?.getId() ?? undefined,
+            );
+            if (replyTarget) onCancelReply?.();
+        } catch (err) {
+            console.error("Failed to send sound:", err);
+            showErrorToast(t("soundPicker.sendFailed"));
+        } finally {
+            isSending = false;
+            textareaEl?.focus();
+        }
+    }
+
     function enqueueFile(file: File, defaultName?: string, direct = false) {
         // Attachments are not offered while editing a message.
         if (activeEdit) return;
@@ -3894,6 +3933,53 @@
                     {/if}
                 {/if}
             </div>
+
+            <!-- Sound button: sounds from the room's sound packs (MSC4577). Hidden
+             when no pack is available here. -->
+            {#if soundPackCount > 0}
+                <div class="flex-shrink-0">
+                    <button
+                        onclick={() => openPicker("sound")}
+                        class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        title={t("common.sounds")}
+                        aria-label={t("common.sounds")}
+                        disabled={disabled || !!activeEdit}
+                    >
+                        <AudioLines size={20} />
+                    </button>
+                    {#if showSoundPicker}
+                        {#if interfaceState.isTouchscreen}
+                            <PickerDock onClose={closeModal} {keyboardOffset}>
+                                {#await loadSoundPicker() then { default: SoundPicker }}
+                                    <SoundPicker
+                                        {roomId}
+                                        onSelect={sendSoundFromPicker}
+                                        onClose={() =>
+                                            closePicker("sound", true)}
+                                    />
+                                {/await}
+                            </PickerDock>
+                        {:else}
+                            <!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
+                            <div
+                                class="fixed inset-0 z-40"
+                                onclick={closeModal}
+                                onkeydown={closeModal}
+                            ></div>
+                            <div class="absolute bottom-full end-0 mb-2 z-50">
+                                {#await loadSoundPicker() then { default: SoundPicker }}
+                                    <SoundPicker
+                                        {roomId}
+                                        onSelect={sendSoundFromPicker}
+                                        onClose={() =>
+                                            closePicker("sound", true)}
+                                    />
+                                {/await}
+                            </div>
+                        {/if}
+                    {/if}
+                </div>
+            {/if}
 
             <!-- Emoji button -->
             <div class="flex-shrink-0">

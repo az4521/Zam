@@ -472,6 +472,21 @@ export const en = {
     "packUpload.chooseSound": "Choose sound",
     "packUpload.stop": "Stop",
     "packUpload.failed": "Couldn't add that file.",
+    // Sound volume: PackUploadForm and SoundPackEditor
+    "packUpload.volume": "Volume",
+    "packUpload.normalize": "Normalize",
+    "packUpload.clipping":
+        "At this volume the sound will clip. Lower it to avoid distortion.",
+    "soundboard.normalize": "Normalize volume",
+    "soundboard.confirmNormalize":
+        'Normalize the volume of "{name}"? Every sound 1 dB or more off the target loudness is re-encoded, which may slightly lower its quality.',
+    "soundboard.normalizeProgress": "Normalizing {done} of {total}",
+    "soundboard.normalizeStop": "Stop",
+    "soundboard.normalizeDone":
+        "Normalized {changed}, skipped {skipped}, failed {failed}.",
+    "soundboard.normalizeStopped":
+        "Stopped. Normalized {changed}, skipped {skipped}, failed {failed}.",
+    "soundboard.normalizeFailed": "Couldn't save the normalized sounds.",
     "customPackSettings.add": "Add {singular}",
     "customPackSettings.shortcode": "shortcode",
     "customPackSettings.sticker": "Sticker",
@@ -5382,6 +5397,20 @@ export const en = {
         "Click a message to place · Scroll to rotate · Shift+Scroll to resize · Esc to cancel",
     "stickerAttachment.moveHintTouch": "Tap or drag onto a message to place",
     "stickerAttachment.couldNotMove": "Couldn't move the sticker",
+    // src/lib/components/ui/SoundPicker.svelte, messages/SoundMessageChip.svelte
+    "common.sounds": "Sounds",
+    "messageItem.replyPreviewSound": "🔊 {name}",
+    "soundPicker.empty":
+        "No sounds yet. Add some in Settings to send them here.",
+    "soundPicker.preview": "Preview {name}",
+    "soundPicker.send": "Send {name}",
+    "soundPicker.sendFailed": "Couldn't send that sound.",
+    "soundMessage.label": "Sound",
+    "soundMessage.play": "Play {name}",
+    "soundMessage.stop": "Stop {name}",
+    "soundMessage.addToMine": "Add {name} to my sounds",
+    "soundMessage.alreadyMine": "Already in your sounds",
+    "soundMessage.added": "Added {name} to your sounds.",
 };
 
 export type MessageKey = keyof typeof en;

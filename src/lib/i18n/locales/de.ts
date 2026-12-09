@@ -459,6 +459,21 @@ const messages: Partial<Record<MessageKey, string>> = {
     "packUpload.chooseSound": "Sound auswählen",
     "packUpload.stop": "Stopp",
     "packUpload.failed": "Die Datei konnte nicht hinzugefügt werden.",
+    "packUpload.volume": "Lautstärke",
+    "packUpload.normalize": "Angleichen",
+    "packUpload.clipping":
+        "Bei dieser Lautstärke wird der Ton übersteuert. Senke sie, um Verzerrungen zu vermeiden.",
+    "soundboard.normalize": "Lautstärke angleichen",
+    "soundboard.confirmNormalize":
+        "Die Lautstärke von „{name}“ angleichen? Jeder Sound, der 1 dB oder mehr vom Zielpegel abweicht, wird neu kodiert, was die Qualität leicht verringern kann.",
+    "soundboard.normalizeProgress": "{done} von {total} angeglichen",
+    "soundboard.normalizeStop": "Stoppen",
+    "soundboard.normalizeDone":
+        "Angeglichen: {changed}, übersprungen: {skipped}, fehlgeschlagen: {failed}.",
+    "soundboard.normalizeStopped":
+        "Abgebrochen. Angeglichen: {changed}, übersprungen: {skipped}, fehlgeschlagen: {failed}.",
+    "soundboard.normalizeFailed":
+        "Die angeglichenen Sounds konnten nicht gespeichert werden.",
     "customPackSettings.add": "Hinzufügen: {singular}",
     "customPackSettings.shortcode": "Kürzel",
     "customPackSettings.sticker": "Sticker",
@@ -5694,6 +5709,19 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Tippen oder auf eine Nachricht ziehen, um ihn zu platzieren",
     "stickerAttachment.couldNotMove":
         "Der Sticker konnte nicht verschoben werden",
+    "common.sounds": "Sounds",
+    "messageItem.replyPreviewSound": "🔊 {name}",
+    "soundPicker.empty":
+        "Noch keine Sounds. Füge in den Einstellungen welche hinzu, um sie hier zu senden.",
+    "soundPicker.preview": "{name} anhören",
+    "soundPicker.send": "{name} senden",
+    "soundPicker.sendFailed": "Der Sound konnte nicht gesendet werden.",
+    "soundMessage.label": "Sound",
+    "soundMessage.play": "{name} abspielen",
+    "soundMessage.stop": "{name} stoppen",
+    "soundMessage.addToMine": "{name} zu meinen Sounds hinzufügen",
+    "soundMessage.alreadyMine": "Bereits in deinen Sounds",
+    "soundMessage.added": "{name} wurde zu deinen Sounds hinzugefügt.",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: de };

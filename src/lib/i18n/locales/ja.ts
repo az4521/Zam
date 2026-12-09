@@ -412,6 +412,21 @@ const messages: Partial<Record<MessageKey, string>> = {
     "packUpload.chooseSound": "サウンドを選択",
     "packUpload.stop": "停止",
     "packUpload.failed": "ファイルを追加できませんでした。",
+    "packUpload.volume": "音量",
+    "packUpload.normalize": "正規化",
+    "packUpload.clipping":
+        "この音量では音が割れます。歪みを避けるには下げてください。",
+    "soundboard.normalize": "音量を揃える",
+    "soundboard.confirmNormalize":
+        "「{name}」の音量を揃えますか？ 目標の音量から1 dB以上ずれているサウンドは再エンコードされ、音質がわずかに下がることがあります。",
+    "soundboard.normalizeProgress": "{done} / {total} 件を処理中",
+    "soundboard.normalizeStop": "停止",
+    "soundboard.normalizeDone":
+        "揃えた: {changed}件、スキップ: {skipped}件、失敗: {failed}件",
+    "soundboard.normalizeStopped":
+        "中止しました。揃えた: {changed}件、スキップ: {skipped}件、失敗: {failed}件",
+    "soundboard.normalizeFailed":
+        "音量を揃えたサウンドを保存できませんでした。",
     "customPackSettings.add": "{singular} を追加",
     "customPackSettings.shortcode": "ショートコード",
     "customPackSettings.sticker": "ステッカー",
@@ -5083,6 +5098,19 @@ const messages: Partial<Record<MessageKey, string>> = {
     "stickerAttachment.moveHintTouch":
         "メッセージをタップまたはドラッグして配置",
     "stickerAttachment.couldNotMove": "スタンプを移動できませんでした",
+    "common.sounds": "サウンド",
+    "messageItem.replyPreviewSound": "🔊 {name}",
+    "soundPicker.empty":
+        "サウンドはまだありません。設定で追加すると、ここから送信できます。",
+    "soundPicker.preview": "{name}を試聴",
+    "soundPicker.send": "{name}を送信",
+    "soundPicker.sendFailed": "そのサウンドを送信できませんでした。",
+    "soundMessage.label": "サウンド",
+    "soundMessage.play": "{name}を再生",
+    "soundMessage.stop": "{name}を停止",
+    "soundMessage.addToMine": "{name}をマイサウンドに追加",
+    "soundMessage.alreadyMine": "マイサウンドに追加済み",
+    "soundMessage.added": "{name}をマイサウンドに追加しました。",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ja };

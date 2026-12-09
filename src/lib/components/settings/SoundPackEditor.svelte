@@ -12,19 +12,28 @@
         audioDuration,
         canEditRoomSounds,
         deleteRoomSoundPack,
+        encodeSoundForUpload,
         getManageableSoundPacks,
         getUserSounds,
         importSoundsToUserPack,
+        normalizedSoundFile,
         removeRoomSound,
         removeUserSound,
         renameRoomSound,
         renameUserSound,
+        replaceSoundFiles,
         setSoundPackGlobal,
         uploadSoundFile,
     } from "$lib/matrix/soundboard";
+    import { captureClient, ownedClient } from "$lib/matrix/runtime";
     import { fetchMediaBytes, mxcToHttp } from "$lib/matrix/media";
+    import { decodeSoundFile } from "$lib/audio/soundEncode";
+    import {
+        needsReencode,
+        type SoundFileReplacement,
+    } from "$lib/utils/soundVolume";
     import { roomsState } from "$lib/stores/rooms.svelte";
-    import { showErrorToast } from "$lib/stores/toasts.svelte";
+    import { showErrorToast, showToast } from "$lib/stores/toasts.svelte";
     import RenameInline from "$lib/components/ui/RenameInline.svelte";
     import PackUploadForm from "$lib/components/ui/PackUploadForm.svelte";
     import {
@@ -109,27 +118,39 @@
     });
 
     /** Checks a picked file against the sound limits, so a problem shows when
-     *  the file is picked rather than after the upload. */
+     *  the file is picked rather than after the upload. A file over the upload
+     *  size is accepted when it decodes: it is re-encoded to fit on upload. */
     async function checkSoundFile(file: File): Promise<string | null> {
         const problem = soundFileProblem(file);
         if (problem === "notAudio") return t("soundboard.notAudio");
-        if (problem === "tooBig") return t("soundboard.tooBig");
         const duration = await audioDuration(file);
         if (duration === null) return t("soundboard.unreadable");
         if (duration > MAX_SOUND_SECONDS)
             return t("soundboard.tooLong", { seconds: MAX_SOUND_SECONDS });
+        if (problem === "tooBig") {
+            try {
+                await decodeSoundFile(file);
+            } catch {
+                return t("soundboard.unreadable");
+            }
+        }
         return null;
     }
 
     /** Upload the picked file and add it. The typed name becomes the shortcode;
-     *  when that had to change, the typed text is kept as the description. */
-    async function addFile(file: File, typed: string) {
+     *  when that had to change, the typed text is kept as the description. The
+     *  gain (1 for none) is baked into a re-encoded copy; the original goes up
+     *  unchanged when the gain is 1 and it fits. */
+    async function addFile(file: File, typed: string, gain = 1) {
         const cleaned = normalizeSoundName(typed);
         const wanted = soundNameFromText(cleaned);
         const body = cleaned !== wanted ? cleaned : undefined;
         const emoji = normalizeSoundEmoji(stagedEmoji);
         const stateKey = targetKey;
-        const { mxcUrl, info } = await uploadSoundFile(file);
+        const upload = needsReencode(gain, file.size, MAX_SOUND_BYTES)
+            ? await encodeSoundForUpload(file, wanted, gain)
+            : file;
+        const { mxcUrl, info } = await uploadSoundFile(upload);
         if (room) {
             const packName =
                 packs.find((pack) => pack.stateKey === stateKey)?.name ||
@@ -301,6 +322,106 @@
             error = (err as Error)?.message ?? t("soundboard.globalFailed");
         } finally {
             pending = null;
+        }
+    }
+
+    // The pack being normalized and its progress. Null when no run is going.
+    let normalizing = $state<{
+        packId: string;
+        done: number;
+        total: number;
+    } | null>(null);
+    // Read across the run's awaits, so a plain object: `stop` ends the run
+    // after the current sound, and the unmount cleanup sets it too.
+    const normalizeRun = { stop: false };
+
+    $effect(() => () => {
+        normalizeRun.stop = true;
+    });
+
+    function stopNormalizing() {
+        normalizeRun.stop = true;
+    }
+
+    /** Re-encodes every sound of an editable pack whose loudness is 1 dB or
+     *  more off the target, then writes the pack once. The run is in the
+     *  background so the rest of settings stays usable. Stop, or leaving the
+     *  page, keeps the sounds done so far. */
+    async function normalizePack(pack: SoundPack) {
+        if (!pack.editable || normalizing || uploading) return;
+        if (!confirm(t("soundboard.confirmNormalize", { name: pack.name })))
+            return;
+        let owner: ReturnType<typeof captureClient>;
+        try {
+            owner = captureClient();
+        } catch (err) {
+            showErrorToast(
+                (err as Error)?.message ?? t("soundboard.normalizeFailed"),
+            );
+            return;
+        }
+        const roomForPack =
+            room && pack.stateKey !== undefined ? room : undefined;
+        error = "";
+        notice = "";
+        normalizeRun.stop = false;
+        normalizing = { packId: pack.id, done: 0, total: pack.sounds.length };
+        const replacements = new Map<string, SoundFileReplacement>();
+        let skipped = 0;
+        let failed = 0;
+        for (const sound of pack.sounds) {
+            if (normalizeRun.stop || !ownedClient(owner)) break;
+            try {
+                const http = mxcToHttp(sound.mxcUrl);
+                if (!http) throw new Error(t("soundboard.unreadable"));
+                const bytes = await fetchMediaBytes(http, MAX_SOUND_BYTES);
+                const upload = await normalizedSoundFile(
+                    new Blob([bytes], { type: sound.info?.mimetype }),
+                    sound.name,
+                );
+                if (!upload) {
+                    skipped++;
+                } else {
+                    const { mxcUrl, info } = await uploadSoundFile(upload);
+                    replacements.set(sound.name, {
+                        fromMxc: sound.mxcUrl,
+                        mxcUrl,
+                        info,
+                    });
+                }
+            } catch {
+                failed++;
+            }
+            if (normalizing)
+                normalizing = { ...normalizing, done: normalizing.done + 1 };
+        }
+        const stopped = normalizeRun.stop;
+        let changed = 0;
+        try {
+            if (replacements.size > 0 && ownedClient(owner)) {
+                const applied = await replaceSoundFiles(
+                    owner,
+                    roomForPack,
+                    roomForPack ? pack.stateKey : undefined,
+                    replacements,
+                );
+                changed = applied.length;
+                roomsState.roomsTick++;
+                load();
+            }
+            const key = stopped
+                ? "soundboard.normalizeStopped"
+                : "soundboard.normalizeDone";
+            showToast(t(key, { changed, skipped, failed }), {
+                tone: "accent",
+            });
+        } catch (err) {
+            showErrorToast(
+                (err as Error)?.message ?? t("soundboard.normalizeFailed"),
+            );
+        } finally {
+            normalizing = null;
+            normalizeRun.stop = false;
         }
     }
 
@@ -505,6 +626,30 @@
                                 class="px-2 py-1 rounded text-xs text-zam-danger hover:bg-zam-messageHover disabled:opacity-50"
                             >
                                 {t("soundboard.deletePack")}
+                            </button>
+                        {/if}
+                    {/if}
+                    {#if pack.editable && pack.sounds.length > 0}
+                        {#if normalizing?.packId === pack.id}
+                            <span class="text-xs text-zam-textMuted">
+                                {t("soundboard.normalizeProgress", {
+                                    done: normalizing.done,
+                                    total: normalizing.total,
+                                })}
+                            </span>
+                            <button
+                                onclick={stopNormalizing}
+                                class="px-2 py-1 rounded text-xs text-zam-textPrimary hover:bg-zam-messageHover"
+                            >
+                                {t("soundboard.normalizeStop")}
+                            </button>
+                        {:else}
+                            <button
+                                onclick={() => normalizePack(pack)}
+                                disabled={normalizing !== null || uploading}
+                                class="px-2 py-1 rounded text-xs text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50"
+                            >
+                                {t("soundboard.normalize")}
                             </button>
                         {/if}
                     {/if}

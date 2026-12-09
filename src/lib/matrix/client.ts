@@ -5,7 +5,8 @@ import {
     groupReactionDetails,
     type ReactionDetailGroup,
 } from "$lib/utils/reactionDetails";
-import type { SoundPackContent } from "$lib/utils/soundboard";
+import type { Sound, SoundPackContent } from "$lib/utils/soundboard";
+import { soundMessageContent } from "$lib/utils/soundMessage";
 import { AUDIT_EVENT_TYPES, type RawAuditEvent } from "$lib/utils/auditLog";
 import type { DelayedEventItem } from "$lib/utils/scheduledMessages";
 import type { RecentEmoji } from "$lib/utils/recentEmoji";
@@ -13353,6 +13354,29 @@ export async function sendSticker(
         replyToEventId,
     );
     await matrixClient.sendEvent(roomId, "m.sticker" as any, finalContent);
+}
+
+/**
+ * Send a sound from a sound pack as an `m.audio` message (see utils/soundMessage).
+ * Relation args match sendSticker, so replies and thread messages work.
+ */
+export async function sendSoundMessage(
+    roomId: string,
+    sound: Sound,
+    thread?: { rootEventId: string },
+    replyToEventId?: string,
+): Promise<void> {
+    if (!matrixClient) throw new Error(t("client.notConnected"));
+    const finalContent = withMessageRelation(
+        soundMessageContent(sound),
+        thread ? threadRelationParams(roomId, thread.rootEventId) : undefined,
+        replyToEventId,
+    );
+    await matrixClient.sendEvent(
+        roomId,
+        "m.room.message" as never,
+        finalContent as never,
+    );
 }
 
 /**

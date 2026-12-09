@@ -3,6 +3,20 @@
     import { t } from "$lib/i18n";
     import { Play, Square } from "lucide-svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
+    import { decodeSoundFile } from "$lib/audio/soundEncode";
+    import {
+        measureLoudness,
+        normalizeGain,
+        type LoudnessMeasure,
+    } from "$lib/audio/soundLoudness";
+    import {
+        VOLUME_DEFAULT_PERCENT,
+        VOLUME_MAX_PERCENT,
+        VOLUME_MIN_PERCENT,
+        clipsAt,
+        gainToPercent,
+        percentToGain,
+    } from "$lib/utils/soundVolume";
     import {
         nameFromFileName,
         packNameProblem,
@@ -25,9 +39,10 @@
         checkFile?: (file: File) => Promise<string | null>;
         /** A problem with the surrounding fields (e.g. no usage picked). Blocks Add. */
         extraError?: string;
-        /** Uploads the file and saves it under the typed name. Throws to keep the
-         *  input and show the error in a toast. */
-        onAdd: (file: File, typedName: string) => Promise<void>;
+        /** Uploads the file and saves it under the typed name. Sound packs also
+         *  get the chosen gain (1 when unchanged or undecodable). Throws to keep
+         *  the input and show the error in a toast. */
+        onAdd: (file: File, typedName: string, gain?: number) => Promise<void>;
         /** Fields shown above the file picker (e.g. a pack selector). */
         leading?: Snippet;
         /** Fields shown below the name (e.g. usage or emoji). */
@@ -58,6 +73,20 @@
     let pickToken = 0;
     let playing = $state(false);
     let audio: HTMLAudioElement | null = null;
+
+    // A picked sound is decoded once: its loudness feeds Normalize, and the
+    // buffer plays through a gain node for the preview. Both stay null when
+    // the file cannot be decoded, which hides the volume controls.
+    let decoded = $state.raw<AudioBuffer | null>(null);
+    let loudness = $state.raw<LoudnessMeasure | null>(null);
+    let volumePercent = $state(VOLUME_DEFAULT_PERCENT);
+    const soundGain = $derived(percentToGain(volumePercent));
+    const clipping = $derived(
+        loudness !== null && clipsAt(loudness.peakDb, soundGain),
+    );
+    let playContext: AudioContext | null = null;
+    let playingSource: AudioBufferSourceNode | null = null;
+    let playingGain: GainNode | null = null;
 
     const chooseLabel = $derived(
         kind === "image"
@@ -97,17 +126,76 @@
             !nameProblem,
     );
 
+    /** Stops whichever playback is running (gain preview or plain audio). */
+    function stopPlayback() {
+        audio?.pause();
+        audio = null;
+        const source = playingSource;
+        const gain = playingGain;
+        playingSource = null;
+        playingGain = null;
+        if (source) {
+            source.onended = null;
+            try {
+                source.stop();
+            } catch {
+                // Already stopped.
+            }
+            source.disconnect();
+        }
+        gain?.disconnect();
+        playing = false;
+    }
+
+    /** Plays the decoded clip through a gain node at the chosen volume. */
+    function playWithGain(buffer: AudioBuffer) {
+        playContext ??= new AudioContext();
+        const context = playContext;
+        void context.resume();
+        const gain = context.createGain();
+        gain.gain.value = soundGain;
+        gain.connect(context.destination);
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.connect(gain);
+        source.onended = () => {
+            if (playingSource !== source) return;
+            playingSource = null;
+            playingGain = null;
+            playing = false;
+            source.disconnect();
+            gain.disconnect();
+        };
+        playingSource = source;
+        playingGain = gain;
+        source.start();
+        playing = true;
+    }
+
     // Frees the object URL (and stops playback) whenever the preview changes
     // or the form goes away.
     $effect(() => {
         const url = previewUrl;
         if (!url) return;
         return () => {
-            audio?.pause();
-            audio = null;
-            playing = false;
+            stopPlayback();
             URL.revokeObjectURL(url);
         };
+    });
+
+    // Closes the play context when the form goes away.
+    $effect(() => {
+        return () => {
+            stopPlayback();
+            void playContext?.close();
+            playContext = null;
+        };
+    });
+
+    // Moving the slider during a preview changes the sound at once.
+    $effect(() => {
+        const gain = soundGain;
+        if (playingGain) playingGain.gain.value = gain;
     });
 
     // Picking a file only fills the name and shows the file; nothing uploads
@@ -119,6 +207,10 @@
         if (!picked) return;
         const token = ++pickToken;
         fileError = "";
+        stopPlayback();
+        decoded = null;
+        loudness = null;
+        volumePercent = VOLUME_DEFAULT_PERCENT;
         const problem = (await checkFile?.(picked)) ?? null;
         if (token !== pickToken) return;
         if (problem) {
@@ -130,14 +222,39 @@
         autoName = suggested;
         file = picked;
         previewUrl = URL.createObjectURL(picked);
+        if (kind === "sound") void measurePick(picked, token);
+    }
+
+    /** Decodes a picked sound for its loudness and the gain preview. A file
+     *  that cannot be decoded keeps only the plain preview and upload. */
+    async function measurePick(picked: File, token: number) {
+        try {
+            const buffer = await decodeSoundFile(picked);
+            if (token !== pickToken) return;
+            decoded = buffer;
+            loudness = measureLoudness(buffer);
+        } catch {
+            if (token !== pickToken) return;
+            decoded = null;
+            loudness = null;
+        }
+    }
+
+    /** Sets the slider to the gain that brings the clip to the target loudness. */
+    function normalizeVolume() {
+        if (loudness) volumePercent = gainToPercent(normalizeGain(loudness));
     }
 
     function reset() {
+        stopPlayback();
         file = null;
         previewUrl = "";
         name = "";
         autoName = "";
         fileError = "";
+        decoded = null;
+        loudness = null;
+        volumePercent = VOLUME_DEFAULT_PERCENT;
     }
 
     async function add() {
@@ -145,7 +262,8 @@
         if (!picked || !canAdd) return;
         uploading = true;
         try {
-            await onAdd(picked, name);
+            const gain = decoded ? soundGain : 1;
+            await onAdd(picked, name, kind === "sound" ? gain : undefined);
             reset();
         } catch (err) {
             showErrorToast((err as Error)?.message ?? t("packUpload.failed"));
@@ -157,8 +275,17 @@
     function togglePlay() {
         if (!previewUrl) return;
         if (playing) {
-            audio?.pause();
-            playing = false;
+            stopPlayback();
+            return;
+        }
+        const buffer = decoded;
+        if (buffer) {
+            try {
+                playWithGain(buffer);
+            } catch {
+                stopPlayback();
+                showErrorToast(t("soundboard.previewFailed"));
+            }
             return;
         }
         audio ??= new Audio(previewUrl);
@@ -231,6 +358,44 @@
                 {/if}
             </button>
         {/if}
+    {/if}
+
+    {#if kind === "sound" && decoded}
+        <div class="space-y-1">
+            <div class="flex items-center gap-2">
+                <span
+                    class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                >
+                    {t("packUpload.volume")}
+                </span>
+                <span class="text-xs text-zam-textPrimary tabular-nums">
+                    {volumePercent}%
+                </span>
+                <button
+                    type="button"
+                    onclick={normalizeVolume}
+                    disabled={disabled || uploading || !loudness}
+                    class="ms-auto px-2 py-1 rounded text-xs text-zam-textPrimary bg-zam-backgroundSecondary hover:bg-zam-messageHover disabled:opacity-50"
+                >
+                    {t("packUpload.normalize")}
+                </button>
+            </div>
+            <input
+                type="range"
+                min={VOLUME_MIN_PERCENT}
+                max={VOLUME_MAX_PERCENT}
+                step="1"
+                bind:value={volumePercent}
+                disabled={disabled || uploading}
+                aria-label={t("packUpload.volume")}
+                class="w-full accent-zam-accent disabled:opacity-50"
+            />
+            {#if clipping}
+                <p class="text-xs text-zam-textMuted">
+                    {t("packUpload.clipping")}
+                </p>
+            {/if}
+        </div>
     {/if}
 
     <label class="grid gap-1">

@@ -7,10 +7,18 @@
  * those of its room and the spaces above it. Playback is in livekitCall.
  */
 import { t } from "$lib/i18n";
-import { EventTimeline, type Room } from "matrix-js-sdk";
-import { matrixClient } from "./runtime";
+import { EventTimeline, type MatrixClient, type Room } from "matrix-js-sdk";
+import { matrixClient, ownedClientOrThrow } from "./runtime";
+import type { ClientOwnership } from "$lib/utils/clientGeneration";
 import { getParentSpaceIds } from "./client";
 import { faststartMp4 } from "$lib/utils/mp4Faststart";
+import { decodeSoundFile, processSoundFile } from "$lib/audio/soundEncode";
+import { measureLoudness, normalizeGain } from "$lib/audio/soundLoudness";
+import {
+    isWorthNormalizing,
+    replaceSoundEntries,
+    type SoundFileReplacement,
+} from "$lib/utils/soundVolume";
 import {
     hasEmoteRoom,
     parseEmoteRooms,
@@ -441,4 +449,72 @@ export async function uploadSoundFile(
             duration: Math.round(duration * 1000),
         },
     };
+}
+
+/** Re-encode a sound at `gain` for upload, named for its shortcode. Throws a
+ *  message fit for the user when the sound cannot be decoded or encoded. */
+export async function encodeSoundForUpload(
+    source: Blob,
+    shortcode: string,
+    gain: number,
+): Promise<File> {
+    try {
+        const { blob, mimetype } = await processSoundFile(source, gain);
+        const ext = mimetype === "audio/ogg" ? "ogg" : "wav";
+        return new File([blob], `${shortcode}.${ext}`, { type: mimetype });
+    } catch (err) {
+        if (err instanceof RangeError) throw new Error(t("soundboard.tooBig"));
+        throw new Error(t("soundboard.unreadable"));
+    }
+}
+
+/** A volume-normalized copy of a pack sound, ready to upload, or null when the
+ *  sound is already within 1 dB of the target or cannot be decoded. */
+export async function normalizedSoundFile(
+    source: Blob,
+    shortcode: string,
+): Promise<File | null> {
+    let buffer: AudioBuffer;
+    try {
+        buffer = await decodeSoundFile(source);
+    } catch {
+        return null;
+    }
+    const gain = normalizeGain(measureLoudness(buffer));
+    if (!isWorthNormalizing(gain)) return null;
+    return encodeSoundForUpload(source, shortcode, gain);
+}
+
+/** Point sounds of one pack at their normalized copies in a single write.
+ *  Only entries still holding the URL the copy was made from change, and the
+ *  pack is re-read just before the write so concurrent edits survive. Returns
+ *  the names changed. A room pack is `room` plus `stateKey`; the user's pack
+ *  has neither. */
+export async function replaceSoundFiles(
+    owner: ClientOwnership<MatrixClient>,
+    room: Room | undefined,
+    stateKey: string | undefined,
+    replacements: ReadonlyMap<string, SoundFileReplacement>,
+): Promise<string[]> {
+    if (replacements.size === 0) return [];
+    if (room && stateKey !== undefined) {
+        if (!canEditRoomSounds(room))
+            throw new Error(t("soundboard.noPermission"));
+        const current = await fetchPackContent(room.roomId, stateKey);
+        const client = ownedClientOrThrow(owner);
+        const result = replaceSoundEntries(current, replacements);
+        if (result.applied.length > 0)
+            await client.sendStateEvent(
+                room.roomId,
+                ROOM_SOUNDBOARD_TYPE as never,
+                result.content as never,
+                stateKey,
+            );
+        return result.applied;
+    }
+    const client = ownedClientOrThrow(owner);
+    const result = replaceSoundEntries(userContent(), replacements);
+    if (result.applied.length > 0)
+        await client.setAccountData(USER_SOUNDBOARD_TYPE, result.content);
+    return result.applied;
 }

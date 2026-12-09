@@ -453,6 +453,20 @@ const messages: Partial<Record<MessageKey, string>> = {
     "packUpload.chooseSound": "Вибрати звук",
     "packUpload.stop": "Зупинити",
     "packUpload.failed": "Не вдалося додати файл.",
+    "packUpload.volume": "Гучність",
+    "packUpload.normalize": "Нормалізувати",
+    "packUpload.clipping":
+        "На цій гучності звук спотвориться. Зменште її, щоб уникнути спотворень.",
+    "soundboard.normalize": "Вирівняти гучність",
+    "soundboard.confirmNormalize":
+        "Вирівняти гучність «{name}»? Кожен звук, що відрізняється від цільового рівня на 1 дБ або більше, буде перекодовано, що може трохи знизити якість.",
+    "soundboard.normalizeProgress": "Вирівняно {done} з {total}",
+    "soundboard.normalizeStop": "Зупинити",
+    "soundboard.normalizeDone":
+        "Вирівняно: {changed}, пропущено: {skipped}, з помилкою: {failed}.",
+    "soundboard.normalizeStopped":
+        "Зупинено. Вирівняно: {changed}, пропущено: {skipped}, з помилкою: {failed}.",
+    "soundboard.normalizeFailed": "Не вдалося зберегти вирівняні звуки.",
     "customPackSettings.add": "Додати {singular}",
     "customPackSettings.shortcode": "короткий код",
     "customPackSettings.sticker": "Стікер",
@@ -5562,6 +5576,19 @@ const messages: Partial<Record<MessageKey, string>> = {
     "stickerAttachment.moveHintTouch":
         "Торкніться або перетягніть на повідомлення для розміщення",
     "stickerAttachment.couldNotMove": "Не вдалося перемістити стікер",
+    "common.sounds": "Звуки",
+    "messageItem.replyPreviewSound": "🔊 {name}",
+    "soundPicker.empty":
+        "Звуків поки немає. Додайте їх у налаштуваннях, щоб надсилати тут.",
+    "soundPicker.preview": "Прослухати: {name}",
+    "soundPicker.send": "Надіслати: {name}",
+    "soundPicker.sendFailed": "Не вдалося надіслати цей звук.",
+    "soundMessage.label": "Звук",
+    "soundMessage.play": "Відтворити: {name}",
+    "soundMessage.stop": "Зупинити: {name}",
+    "soundMessage.addToMine": "Додати {name} до моїх звуків",
+    "soundMessage.alreadyMine": "Уже у ваших звуках",
+    "soundMessage.added": "{name} додано до ваших звуків.",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: uk };
