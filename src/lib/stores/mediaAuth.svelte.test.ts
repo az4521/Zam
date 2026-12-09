@@ -317,7 +317,7 @@ describe("transient media failures", () => {
         stop();
     });
 
-    it("keeps retrying a transient failure, backing off to once a minute", async () => {
+    it("backs off exponentially on a non-429, then gives up", async () => {
         fetchMock.mockImplementation(failWith(502));
         const { retry, stop } = mount(() => MEDIA + "b");
         void retry.onError();
@@ -333,14 +333,30 @@ describe("transient media failures", () => {
             [1, 4],
             [30_000, 5],
             [60_000, 6],
-            [60_000, 7],
-            [60_000, 8],
         ] as const) {
             await vi.advanceTimersByTimeAsync(ms);
             await settle();
             expect(fetchMock).toHaveBeenCalledTimes(calls);
         }
         flushSync();
+        expect(retry.failed).toBe(true);
+        expect(retry.pending).toBe(false);
+
+        await vi.advanceTimersByTimeAsync(600_000);
+        expect(fetchMock).toHaveBeenCalledTimes(6);
+        stop();
+    });
+
+    it("retries a 429 without limit", async () => {
+        fetchMock.mockImplementation(failWith(429));
+        const { retry, stop } = mount(() => MEDIA + "429");
+        void retry.onError();
+        await settle();
+        // Past the non-429 schedule (105.5 s), then ten more minutes.
+        await vi.advanceTimersByTimeAsync(105_500 + 600_000);
+        await settle();
+        flushSync();
+        expect(fetchMock).toHaveBeenCalledTimes(6 + 10);
         expect(retry.failed).toBe(false);
         expect(retry.pending).toBe(true);
 
@@ -349,7 +365,6 @@ describe("transient media failures", () => {
         await settle();
         flushSync();
         expect(retry.src).toMatch(/^blob:retry-/);
-        expect(retry.pending).toBe(false);
         stop();
     });
 
@@ -388,14 +403,27 @@ describe("transient media failures", () => {
     });
 
     it("computes retry delays", () => {
-        expect(mediaRetryDelayMs(0)).toBe(1_500);
-        expect(mediaRetryDelayMs(3)).toBe(30_000);
-        expect(mediaRetryDelayMs(50)).toBe(60_000);
-        // The server's wait wins over the backoff, either way.
-        expect(mediaRetryDelayMs(0, 20_000)).toBe(20_000);
-        expect(mediaRetryDelayMs(50, 5_000)).toBe(5_000);
-        // ...but "0" can't spin a loop.
-        expect(mediaRetryDelayMs(0, 0)).toBe(1_000);
+        const net = { transient: true };
+        const limited = { transient: true, rateLimited: true };
+        expect(mediaRetryDelayMs(0, net)).toBe(1_500);
+        expect(mediaRetryDelayMs(3, net)).toBe(30_000);
+        expect(mediaRetryDelayMs(4, net)).toBe(60_000);
+        expect(mediaRetryDelayMs(5, net)).toBeNull();
+        expect(mediaRetryDelayMs(0, { transient: false })).toBeNull();
+        // A 429 never gives up.
+        expect(mediaRetryDelayMs(50, limited)).toBe(60_000);
+        // The server's wait wins over the backoff...
+        expect(mediaRetryDelayMs(50, { ...limited, retryAfterMs: 5_000 })).toBe(
+            5_000,
+        );
+        expect(mediaRetryDelayMs(0, { ...net, retryAfterMs: 20_000 })).toBe(
+            20_000,
+        );
+        // ...but only a 429 is unlimited, and "0" can't spin a loop.
+        expect(mediaRetryDelayMs(5, { ...net, retryAfterMs: 1 })).toBeNull();
+        expect(mediaRetryDelayMs(0, { ...limited, retryAfterMs: 0 })).toBe(
+            1_000,
+        );
     });
 
     it("retries at once when sync recovers (a proxy came up)", async () => {

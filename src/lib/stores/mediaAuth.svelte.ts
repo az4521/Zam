@@ -174,14 +174,20 @@ export function isTransientMediaStatus(status: number): boolean {
 /**
  * Result of an authed media fetch: the object URL, or why it failed.
  * `transient` failures (network error, 5xx, 429, 408) may succeed later;
- * `retryAfterMs` is how long the server asked us to wait, when it said.
+ * `rateLimited` marks a 429, and `retryAfterMs` is how long the server asked
+ * us to wait, when it said.
  */
-export type MediaBlobResult =
-    { url: string } | { url: null; transient: boolean; retryAfterMs?: number };
+export type MediaBlobResult = { url: string } | ({ url: null } & MediaFailure);
+
+/** Why an authed media fetch failed. */
+export interface MediaFailure {
+    transient: boolean;
+    rateLimited?: boolean;
+    retryAfterMs?: number;
+}
 
 type FetchedMediaBlob =
-    | { ok: true; raw: Blob }
-    | { ok: false; transient: boolean; retryAfterMs?: number };
+    { ok: true; raw: Blob } | ({ ok: false } & MediaFailure);
 
 /**
  * How long a 429 or 503 asked us to wait: the Retry-After header, else a
@@ -210,10 +216,14 @@ async function failedFetch(res: Response): Promise<FetchedMediaBlob> {
     if (!isTransientMediaStatus(res.status)) {
         return { ok: false, transient: false };
     }
+    const failure: { ok: false } & MediaFailure = {
+        ok: false,
+        transient: true,
+    };
+    if (res.status === 429) failure.rateLimited = true;
     const retryAfterMs = await serverRetryAfterMs(res);
-    return retryAfterMs === undefined
-        ? { ok: false, transient: true }
-        : { ok: false, transient: true, retryAfterMs };
+    if (retryAfterMs !== undefined) failure.retryAfterMs = retryAfterMs;
+    return failure;
 }
 
 async function fetchAuthedOrDownloadFallback(
@@ -296,13 +306,8 @@ export async function authedMediaBlobResult(
     if (!c || !isAuthedMediaUrl(src)) return { url: null, transient: false };
     const fetched = await fetchAuthedOrDownloadFallback(src, c.token);
     if (!fetched.ok) {
-        return fetched.retryAfterMs === undefined
-            ? { url: null, transient: fetched.transient }
-            : {
-                  url: null,
-                  transient: fetched.transient,
-                  retryAfterMs: fetched.retryAfterMs,
-              };
+        const { ok: _ok, ...failure } = fetched;
+        return { url: null, ...failure };
     }
     const { raw } = fetched;
     try {
@@ -622,8 +627,9 @@ function addOnlineRetryListener(cb: () => void): () => void {
 }
 
 /**
- * Waits before each automatic retry of a transient authed-fetch failure. The
- * last one repeats: a transient failure is retried until it succeeds.
+ * Exponential backoff before each automatic retry of a transient authed-fetch
+ * failure. Other than a 429 it gives up after these; a 429 keeps the last
+ * step as its interval and retries until the server lets it through.
  */
 export const MEDIA_RETRY_DELAYS_MS = [1_500, 4_000, 10_000, 30_000, 60_000];
 
@@ -631,16 +637,21 @@ export const MEDIA_RETRY_DELAYS_MS = [1_500, 4_000, 10_000, 30_000, 60_000];
 export const MEDIA_RETRY_MIN_MS = 1_000;
 
 /**
- * The wait before retry number `attempt` (0-based). A server that said how
- * long to wait (429 / 503 Retry-After, or a Matrix `retry_after_ms`) is taken
- * at its word instead of the backoff.
+ * The wait before retry number `attempt` (0-based) after this failure, or
+ * null to give up. A 429 is retried without limit, after its Retry-After (or
+ * Matrix `retry_after_ms`) when given. Anything else transient gets the
+ * backoff schedule once; a 503's Retry-After stands in for that step.
  */
 export function mediaRetryDelayMs(
     attempt: number,
-    retryAfterMs?: number,
-): number {
-    if (retryAfterMs !== undefined) {
-        return Math.max(MEDIA_RETRY_MIN_MS, retryAfterMs);
+    failure: MediaFailure,
+): number | null {
+    if (!failure.transient) return null;
+    if (!failure.rateLimited && attempt >= MEDIA_RETRY_DELAYS_MS.length) {
+        return null;
+    }
+    if (failure.retryAfterMs !== undefined) {
+        return Math.max(MEDIA_RETRY_MIN_MS, failure.retryAfterMs);
     }
     return MEDIA_RETRY_DELAYS_MS[
         Math.min(attempt, MEDIA_RETRY_DELAYS_MS.length - 1)
@@ -652,7 +663,8 @@ export interface MediaRetry {
     readonly src: string | null | undefined;
     /**
      * True once the media is genuinely unavailable: a permanent failure
-     * (401/403/404, undecodable). A transient one keeps retrying instead.
+     * (401/403/404, undecodable), or a transient one other than a 429 that
+     * stayed failed through every retry. A 429 keeps retrying.
      */
     readonly failed: boolean;
     /**
@@ -672,9 +684,9 @@ export interface MediaRetry {
  * returned `src` to the `<img>` and `onError` to its `onerror`. On a load
  * failure it fetches the media with auth and swaps to a blob URL — SW-independent,
  * so it works on an uncontrolled (hard-reloaded) page. A transient failure
- * (network, 5xx, 429, 408) is retried until it succeeds: after the server's
- * Retry-After when it gave one, else on a capped backoff, and at once when the
- * window comes back online. A permanent one (401/403/404) is not retried. If the media
+ * (network, 5xx, 408) is retried on an exponential backoff, then given up; a
+ * 429 is retried until it succeeds, after its Retry-After when given. Both are
+ * retried at once when the window comes back online or sync recovers. A permanent one (401/403/404) is not retried. If the media
  * is still unavailable → `failed`, so the caller shows a placeholder.
  */
 export function createMediaRetry(
@@ -747,15 +759,16 @@ export function createMediaRetry(
             }
             if (r.transient) {
                 waitingSrc = s;
-                // Stays pending: the placeholder shows until the retry.
-                timer = window.setTimeout(
-                    () => {
+                const delay = mediaRetryDelayMs(attempts, r);
+                if (delay !== null) {
+                    attempts++;
+                    // Stays pending: the placeholder shows until the retry.
+                    timer = window.setTimeout(() => {
                         timer = 0;
                         startAuthed(s, g);
-                    },
-                    mediaRetryDelayMs(attempts++, r.retryAfterMs),
-                );
-                return;
+                    }, delay);
+                    return;
+                }
             }
             pending = false;
             failed = true;
