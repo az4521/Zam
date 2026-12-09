@@ -4442,6 +4442,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/utils/notificationPrivacy.ts
     "notificationPrivacy.sentAMessage": "надіслав(-ла) повідомлення",
+    "notificationPrivacy.sentAnUpdate": "надіслав(-ла) оновлення",
     "notificationPrivacy.newMessage": "Нове повідомлення",
 
     // src/lib/utils/notifyPermission.ts
@@ -5524,6 +5525,17 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Файл віджета не відповідає індексу репозиторію.",
     "widgetRepo.checksumMismatch":
         "Файл віджета не відповідає опублікованій контрольній сумі.",
+    "widgetLaunch.open": "Відкрити віджет",
+    "widgetLaunch.notInRoom":
+        "У цій кімнаті немає віджета, який відкриває це повідомлення.",
+    "widgetLaunch.notInRepos":
+        "У цій кімнаті немає віджета, який відкриває це повідомлення, і його немає у ваших репозиторіях плагінів.",
+    "widgetLaunch.addTitle": "Додати {name}?",
+    "widgetLaunch.addBody":
+        "Це повідомлення відкриває віджет {name}, якого немає в цій кімнаті. Додати його з {repo}? Його побачать усі в кімнаті.",
+    "widgetLaunch.add": "Додати й відкрити",
+    "widgetLaunch.adding": "Додавання...",
+    "widgetLaunch.addFailed": "Не вдалося додати віджет.",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: uk };

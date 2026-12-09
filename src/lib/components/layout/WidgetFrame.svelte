@@ -48,6 +48,10 @@
         templatedWidgetUrl,
     } from "$lib/stores/widgetBridge";
     import { interfaceState } from "$lib/stores/interface.svelte";
+    import {
+        registerWidgetLauncher,
+        takePendingWidgetLaunch,
+    } from "$lib/stores/widgetLaunch.svelte";
     import WidgetCapabilityDialog from "$lib/components/layout/WidgetCapabilityDialog.svelte";
     import WidgetModalDialog from "$lib/components/layout/WidgetModalDialog.svelte";
     import { LayoutGrid } from "lucide-svelte";
@@ -135,7 +139,14 @@
         if (!el || !canMount || !url) return;
         const w = widget;
         const rid = roomId;
-        const u = url;
+        // Launch data a widget launch message left for this widget. A bundle
+        // gets it in its runner url; any other widget gets the launch action
+        // once it is ready.
+        const launch = untrack(() => takePendingWidgetLaunch(rid, w.id));
+        const u =
+            launch && w.bundle
+                ? (untrack(() => bundleFrameUrl(rid, w, launch)) ?? url)
+                : url;
         // The bundle bridge is attached first: the runner announces itself as
         // soon as its page loads, and that must be heard. It also has to
         // listen before the widget API does (see attachBundleFrame).
@@ -192,9 +203,14 @@
                     }),
             }),
         );
+        if (launch && !w.bundle) m.launch(launch);
+        const unregisterLauncher = registerWidgetLauncher(rid, w.id, (data) =>
+            m.launch(data),
+        );
         mounted = m;
         frameSrc = u;
         return () => {
+            unregisterLauncher();
             // Close the modal first, while the handle is still live, so the
             // opener hears about it.
             closeWidgetModalFor(m);

@@ -36,9 +36,14 @@ export function templatedWidgetUrl(
 /**
  * The local runner url a bundle widget's frame loads, or null when there is no
  * signed-in client. It takes the same values as templatedWidgetUrl but never
- * reads the widget's state url.
+ * reads the widget's state url. `launch` is launch data for the widget (see
+ * utils/widgetLaunch), passed in the query so it opens straight to it.
  */
-export function bundleFrameUrl(roomId: string, w: RoomWidget): string | null {
+export function bundleFrameUrl(
+    roomId: string,
+    w: RoomWidget,
+    launch?: Record<string, unknown>,
+): string | null {
     const ctx = widgetUrlContext(roomId, currentWidgetTheme(), getLocale());
     if (!ctx) return null;
     return bundleRunnerUrl(location.origin, {
@@ -48,6 +53,7 @@ export function bundleFrameUrl(roomId: string, w: RoomWidget): string | null {
         userId: ctx.userId,
         theme: ctx.theme,
         lang: ctx.language,
+        ...(launch ? { launch: JSON.stringify(launch) } : {}),
     });
 }
 

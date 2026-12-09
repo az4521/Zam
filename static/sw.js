@@ -1870,6 +1870,35 @@ function isMentionOfUser(content, userId, displayName) {
 }
 // #endregion mirrored:mentions
 
+// #region mirrored:customNotify
+// Hand-mirrored from isCustomNotifyType() in src/lib/utils/customEventNotify.ts
+// (and into MatrixMessagingService.java); a test runs this region against the
+// same table. A custom event type (a widget's moves, say) is hidden in the
+// timeline and notifies only when it mentions the user, so a push for one
+// that does not is closed silently.
+const CUSTOM_NOTIFY_MESSAGE_TYPES = [
+	"m.room.message",
+	"m.sticker",
+	"org.matrix.msc3381.poll.start",
+	"m.poll.start",
+	"moe.crafty.matrix.file_offer",
+];
+const CUSTOM_NOTIFY_SILENT_TYPES = ["com.zam.call.kick"];
+const CUSTOM_NOTIFY_RESERVED_PREFIXES = [
+	"m.",
+	"org.matrix.",
+	"io.element.",
+	"im.vector.",
+];
+
+function isCustomNotifyType(type) {
+	if (typeof type !== "string" || !type || type.indexOf(".") < 0) return false;
+	if (CUSTOM_NOTIFY_MESSAGE_TYPES.includes(type)) return false;
+	if (CUSTOM_NOTIFY_SILENT_TYPES.includes(type)) return false;
+	return !CUSTOM_NOTIFY_RESERVED_PREFIXES.some((p) => type.startsWith(p));
+}
+// #endregion mirrored:customNotify
+
 /** Whether this room has the encrypted-mentions rule (see above), enabled.
  *  Any doubt (network, 404) is "no", which shows the message as before. */
 async function hasEncryptedMentionsRule(roomId, session) {
@@ -2410,6 +2439,15 @@ async function buildNotification(data, session) {
 		// A moderator's "disconnect from voice" (com.zam.call.kick) is a command,
 		// not a message: show nothing (same as SILENT_ZAM_EVENT_TYPES).
 		if (event && event.type === "com.zam.call.kick") return { own: true };
+		// A custom event type notifies only when it mentions us (see the
+		// mirrored:customNotify region). Still-encrypted ones stay generic.
+		const customEvent =
+			!!event && event.state_key === undefined && isCustomNotifyType(event.type);
+		if (
+			customEvent &&
+			!isMentionOfUser(event.content, session.userId, "")
+		)
+			return { own: true };
 		if (event) {
 			// Homeserver-supplied and untrusted: coerce to strings so a
 			// malformed event can't blow up on .trim() below.
@@ -2494,7 +2532,8 @@ async function buildNotification(data, session) {
 				// entirely when the privacy setting is on.
 				const text = hideNotificationBody ? "" : msg.trim();
 				if (text) body = name ? `${name}: ${text}` : text;
-				else if (name) body = `${name} sent a message`;
+				else if (name)
+					body = customEvent ? `${name} sent an update` : `${name} sent a message`;
 			}
 		}
 

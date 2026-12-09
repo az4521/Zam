@@ -192,6 +192,8 @@
     import { isPollStartEventType } from "$lib/utils/pollContent";
     import { isFileOfferEventType } from "$lib/utils/fileTransfer";
     import { gameInviteOf } from "$lib/utils/gameInvite";
+    import { parseWidgetLaunch } from "$lib/utils/widgetLaunch";
+    import { openWidgetLaunch } from "$lib/stores/widgetLaunch.svelte";
     import { isCallEventType, type CallSummary } from "$lib/utils/callSummary";
     import { mayRedactEvent } from "$lib/utils/redaction";
     import { isVerificationRequestMessage } from "$lib/utils/verificationMessage";
@@ -898,6 +900,11 @@
     // upload has ≥2 same-burst sibling uploads; otherwise the unchanged
     // single-image lightbox (which also covers encrypted images).
     function openImageUpload() {
+        // A widget launch image opens its widget instead of the lightbox.
+        if (widgetLaunch) {
+            launchWidget();
+            return;
+        }
         const events = timelineEvents;
         const idx = timelineIndex;
         if (events && idx != null && idx >= 0 && idx < events.length) {
@@ -1654,6 +1661,20 @@
             ? gameInviteOf(event.getOriginalContent())
             : null,
     );
+    // A message that opens a room widget (moe.crafty.widget_launch): a
+    // captioned image or text for other clients, plus an Open control here.
+    // Read from the original content, like the game invite: an edit cannot
+    // add or change it.
+    const widgetLaunch = $derived(
+        eventType === "m.room.message" &&
+            event.getRelation()?.rel_type !== "m.replace" &&
+            !event.isRedacted()
+            ? parseWidgetLaunch(event.getOriginalContent())
+            : null,
+    );
+    function launchWidget() {
+        if (widgetLaunch) void openWidgetLaunch(room.roomId, widgetLaunch);
+    }
     // A plugin's message renderer for this event (first registered wins).
     const pluginRenderer = $derived.by(() => {
         void pluginRegistry.tick;
@@ -4384,6 +4405,16 @@
                     {/if}
                 {/if}
             </div>
+            {#if widgetLaunch && !decryptionPending && !isUtd}
+                <button
+                    type="button"
+                    onclick={launchWidget}
+                    class="mt-1 flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium text-zam-accent bg-zam-backgroundTertiary hover:bg-zam-messageHover transition-colors"
+                >
+                    <LayoutGrid size={14} aria-hidden="true" />
+                    {t("widgetLaunch.open")}
+                </button>
+            {/if}
 
             <!-- Paged lightbox for this message's OWN inline body images. A single
              media image opens with no dead nav; ≥2 page with the chevrons /

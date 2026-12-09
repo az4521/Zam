@@ -2192,6 +2192,8 @@
         const unsubDecryptedAnnounce = onDecryptedTimelineEvent(
             (event, eventRoom, meta) => {
                 if (eventRoom.roomId !== currentRoomId || isContextView) return;
+                // Custom types are hidden in the timeline: nothing to announce.
+                if (meta.custom) return;
                 if (!shouldAnnounceDecrypted(meta)) return;
                 queueArrivalAnnouncement(event);
             },

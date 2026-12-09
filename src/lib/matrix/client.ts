@@ -408,6 +408,7 @@ import {
 } from "$lib/utils/spaceDescendants";
 import { mapWithConcurrency } from "$lib/utils/async";
 import { createBoundedIdMap } from "$lib/utils/notifyDecrypted";
+import { isCustomNotifyType } from "$lib/utils/customEventNotify";
 import {
     getActiveAccount,
     syncRefreshedTokensFromStorage,
@@ -6973,6 +6974,36 @@ export function onTimelineEvent(
 }
 
 /**
+ * Live custom-type events in the clear (see utils/customEventNotify), for the
+ * notification path only: onTimelineEvent leaves them out, since they are not
+ * shown. Encrypted ones arrive through onDecryptedTimelineEvent instead, and
+ * plugin-rendered types through onTimelineEvent. Edits, redacted and state
+ * events are skipped.
+ */
+export function onLiveCustomEvent(
+    callback: (event: MatrixEvent, room: Room, isLiveAppend: boolean) => void,
+): () => void {
+    if (!matrixClient) return () => {};
+    const handler = (
+        event: MatrixEvent,
+        room: Room | undefined,
+        toStartOfTimeline?: boolean,
+        removed?: boolean,
+        data?: { liveEvent?: boolean },
+    ) => {
+        if (toStartOfTimeline || removed || !room) return;
+        if (event.isEncrypted() || event.isState()) return;
+        const type = event.getType();
+        if (!isCustomNotifyType(type) || pluginTimelineTypes().has(type))
+            return;
+        if (isEditEvent(event) || event.isRedacted()) return;
+        callback(event, room, data?.liveEvent === true);
+    };
+    matrixClient.on(RoomEvent.Timeline, handler as never);
+    return () => matrixClient?.off(RoomEvent.Timeline, handler as never);
+}
+
+/**
  * Live thread-REPLY events — the complement of `onTimelineEvent`, which filters
  * m.thread replies out of the main timeline (that subscription also drives the
  * main-timeline display, so it must not forward them). Fires for message /
@@ -13328,6 +13359,11 @@ export interface DecryptedTimelineMeta {
      * only — is not sufficient here.
      */
     threadRootId: string | null;
+    /**
+     * A custom event type (see utils/customEventNotify): hidden in the
+     * timeline, and notifying only when the push rules highlight it.
+     */
+    custom: boolean;
 }
 
 /**
@@ -13363,7 +13399,9 @@ export function onDecryptedTimelineEvent(
     // at decryption time (below), so the ciphertext handler is never forced to
     // invent one.
     const pending =
-        createBoundedIdMap<Omit<DecryptedTimelineMeta, "threadRootId">>();
+        createBoundedIdMap<
+            Omit<DecryptedTimelineMeta, "threadRootId" | "custom">
+        >();
 
     const onTimeline = (
         event: MatrixEvent,
@@ -13419,15 +13457,20 @@ export function onDecryptedTimelineEvent(
         // self-referential m.thread relation stays a main-timeline event.
         const threadRootId = threadReplyRootId({ relatesTo, eventId });
         const type = event.getType();
+        // A custom type (a widget's moves, say) is forwarded too, flagged, so
+        // a decrypted one that mentions the user can notify. State events
+        // never are.
+        const custom = !event.isState() && isCustomNotifyType(type);
         if (
             type !== "m.room.message" &&
             type !== "m.sticker" &&
-            !isPollStartEventType(type)
+            !isPollStartEventType(type) &&
+            !custom
         )
             return;
         if (event.isRedacted()) return;
 
-        callback(event, room, { ...meta, threadRootId });
+        callback(event, room, { ...meta, threadRootId, custom });
     };
 
     matrixClient.on(RoomEvent.Timeline, onTimeline as never);
@@ -13445,7 +13488,7 @@ const missedLiveSubscribers = new Set<
     (
         event: MatrixEvent,
         room: Room,
-        meta: { threadRootId: string | null },
+        meta: { threadRootId: string | null; custom: boolean },
     ) => void
 >();
 
@@ -13461,7 +13504,7 @@ export function onMissedLiveEvent(
     callback: (
         event: MatrixEvent,
         room: Room,
-        meta: { threadRootId: string | null },
+        meta: { threadRootId: string | null; custom: boolean },
     ) => void,
 ): () => void {
     missedLiveSubscribers.add(callback);
@@ -13512,15 +13555,17 @@ async function recoverSkippedEvents(
         const relatesTo =
             event.getRelation() ?? event.getOriginalContent()?.["m.relates_to"];
         const type = event.getType();
+        const custom = !event.isState() && isCustomNotifyType(type);
         if (
             type !== "m.room.message" &&
             type !== "m.sticker" &&
-            !isPollStartEventType(type)
+            !isPollStartEventType(type) &&
+            !custom
         )
             continue;
         const threadRootId = threadReplyRootId({ relatesTo, eventId });
         for (const cb of missedLiveSubscribers)
-            cb(event, room, { threadRootId });
+            cb(event, room, { threadRootId, custom });
     }
 }
 

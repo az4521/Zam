@@ -466,6 +466,15 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                     // is a command, not a message: never notify for it.
                     if ("com.zam.call.kick".equals(event.optString("type", ""))) return;
                     JSONObject content = event.optJSONObject("content");
+                    // A custom event type (a widget's moves, say) is hidden in
+                    // the timeline and notifies only when it mentions this user.
+                    // Still-encrypted ones keep the generic text.
+                    boolean customEvent = !event.has("state_key")
+                        && isCustomNotifyType(event.optString("type", ""));
+                    if (customEvent && !isMentionOfUser(content, selfUserId, "")) {
+                        PushLog.log(ctx, tag + "skipped: custom event without a mention");
+                        return;
+                    }
                     // A hidden-history placeholder's "_" body is never shown: the
                     // generic "sent a message" text below is used. The marker must
                     // stay identical to HIDDEN_HISTORY_PLACEHOLDER_KEY in
@@ -572,7 +581,9 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                             msgBody = preview;
                             text = name.isEmpty() || dm ? preview : name + ": " + preview;
                         } else if (!name.isEmpty()) {
-                            text = dm ? "Sent a message" : name + " sent a message";
+                            text = customEvent
+                                ? (dm ? "Sent an update" : name + " sent an update")
+                                : (dm ? "Sent a message" : name + " sent a message");
                         }
                     }
                 }
@@ -1622,6 +1633,29 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    private static final String[] CUSTOM_NOTIFY_MESSAGE_TYPES = {
+        "m.room.message", "m.sticker", "org.matrix.msc3381.poll.start", "m.poll.start",
+        "moe.crafty.matrix.file_offer",
+    };
+    private static final String[] CUSTOM_NOTIFY_SILENT_TYPES = { "com.zam.call.kick" };
+    private static final String[] CUSTOM_NOTIFY_RESERVED_PREFIXES = {
+        "m.", "org.matrix.", "io.element.", "im.vector.",
+    };
+
+    /**
+     * Mirror of isCustomNotifyType in src/lib/utils/customEventNotify.ts (and
+     * the mirrored:customNotify region of static/sw.js): a namespaced room
+     * event type that is neither a message type, a spec or well-known client
+     * type, nor a silent Zam command.
+     */
+    static boolean isCustomNotifyType(String type) {
+        if (type == null || type.isEmpty() || type.indexOf('.') < 0) return false;
+        for (String t : CUSTOM_NOTIFY_MESSAGE_TYPES) if (t.equals(type)) return false;
+        for (String t : CUSTOM_NOTIFY_SILENT_TYPES) if (t.equals(type)) return false;
+        for (String p : CUSTOM_NOTIFY_RESERVED_PREFIXES) if (type.startsWith(p)) return false;
+        return true;
     }
 
     /**

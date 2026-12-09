@@ -104,6 +104,17 @@ describe("bundleRunnerUrl", () => {
             "https://app.example/widget-runner.html?widgetId=w1&parentUrl=https%3A%2F%2Fapp.example%2F&roomId=%21r%3Ax&theme=dark&lang=en",
         );
     });
+
+    it("adds launch data last when given", () => {
+        const url = bundleRunnerUrl("https://app.example", {
+            ...params,
+            launch: JSON.stringify({ game: "g&1" }),
+        });
+        expect(
+            url.endsWith("&lang=en&launch=%7B%22game%22%3A%22g%261%22%7D"),
+        ).toBe(true);
+        expect(new URL(url).searchParams.get("launch")).toBe('{"game":"g&1"}');
+    });
 });
 
 describe("widgetApprovalUrl", () => {

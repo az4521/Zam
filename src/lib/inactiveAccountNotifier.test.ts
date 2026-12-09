@@ -117,6 +117,31 @@ describe("inactive account notifier", () => {
         stop();
     });
 
+    it("posts a custom event only when it mentions the account", async () => {
+        const posted: AccountNotice[] = [];
+        const custom = (id: string, ts: number, mentions: unknown) => ({
+            ...note(id, ts),
+            event: {
+                event_id: id,
+                type: "moe.crafty.eightball",
+                sender: "@carol:hs",
+                content: { body: `move ${id}`, "m.mentions": mentions },
+            },
+        });
+        const stop = start(posted);
+        await vi.advanceTimersByTimeAsync(1);
+
+        serverNotifications = [
+            custom("$quiet", 300, {}),
+            custom("$turn", 301, { user_ids: ["@bob:hs"] }),
+        ];
+        await vi.advanceTimersByTimeAsync(35_000);
+        expect(posted.map((n) => [n.eventId, n.body, n.custom])).toEqual([
+            ["$turn", "move $turn", true],
+        ]);
+        stop();
+    });
+
     it("stops polling an account whose token is refused", async () => {
         status = 401;
         const stop = start([]);

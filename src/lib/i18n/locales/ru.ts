@@ -4447,6 +4447,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/utils/notificationPrivacy.ts
     "notificationPrivacy.sentAMessage": "отправил(а) сообщение",
+    "notificationPrivacy.sentAnUpdate": "отправил(а) обновление",
     "notificationPrivacy.newMessage": "Новое сообщение",
 
     // src/lib/utils/notifyPermission.ts
@@ -5528,6 +5529,17 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Файл виджета не соответствует индексу репозитория.",
     "widgetRepo.checksumMismatch":
         "Файл виджета не соответствует опубликованной контрольной сумме.",
+    "widgetLaunch.open": "Открыть виджет",
+    "widgetLaunch.notInRoom":
+        "В этой комнате нет виджета, который открывает это сообщение.",
+    "widgetLaunch.notInRepos":
+        "В этой комнате нет виджета, который открывает это сообщение, и его нет в ваших репозиториях плагинов.",
+    "widgetLaunch.addTitle": "Добавить {name}?",
+    "widgetLaunch.addBody":
+        "Это сообщение открывает виджет {name}, которого нет в этой комнате. Добавить его из {repo}? Его увидят все в комнате.",
+    "widgetLaunch.add": "Добавить и открыть",
+    "widgetLaunch.adding": "Добавление...",
+    "widgetLaunch.addFailed": "Не удалось добавить виджет.",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ru };

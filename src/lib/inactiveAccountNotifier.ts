@@ -20,6 +20,8 @@ import {
     type BoundedIdSet,
 } from "$lib/utils/notifyDecrypted";
 import type { StoredAccount } from "$lib/utils/accounts";
+import { isCustomNotifyType } from "$lib/utils/customEventNotify";
+import { isMentionOfUser } from "$lib/utils/encryptedMentions";
 
 export interface AccountNotice {
     /** The account it belongs to: tapping it switches to this account. */
@@ -32,6 +34,8 @@ export interface AccountNotice {
     /** Message text; empty when it could not be read (still encrypted). */
     body: string;
     loud: boolean;
+    /** A custom event type (a widget's update), not a message. */
+    custom?: boolean;
 }
 
 export interface InactiveAccountNotifierOptions {
@@ -145,7 +149,7 @@ export function startInactiveAccountNotifier(
                 if (stopped || opts.activeUserId() === account.userId) return;
                 const notice = await describe(account, n);
                 if (stopped || opts.activeUserId() === account.userId) return;
-                opts.post(notice);
+                if (notice) opts.post(notice);
             }
             state.failures = 0;
             state.nextAt = Date.now() + interval;
@@ -160,7 +164,7 @@ export function startInactiveAccountNotifier(
     async function describe(
         account: StoredAccount,
         n: ServerNotification,
-    ): Promise<AccountNotice> {
+    ): Promise<AccountNotice | null> {
         const roomId = n.room_id as string;
         const event = (n.event ?? {}) as Record<string, unknown>;
         const sender = typeof event.sender === "string" ? event.sender : "";
@@ -182,6 +186,18 @@ export function startInactiveAccountNotifier(
                 content = clear.content;
             }
         }
+        // A custom type (a widget's update) shows only when it mentions this
+        // account: an encrypted room's events all reach the server's list.
+        const custom = isCustomNotifyType(type);
+        if (
+            custom &&
+            !isMentionOfUser({
+                content,
+                userId: account.userId,
+                displayName: "",
+            })
+        )
+            return null;
         const [senderName, roomName] = await Promise.all([
             displayName(account, roomId, sender),
             roomNameOf(account, roomId),
@@ -198,6 +214,7 @@ export function startInactiveAccountNotifier(
             sender: senderName ?? sender,
             body,
             loud: isLoudNotification(n.actions),
+            ...(custom ? { custom } : {}),
         };
     }
 

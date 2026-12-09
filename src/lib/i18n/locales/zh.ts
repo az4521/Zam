@@ -4058,6 +4058,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/utils/notificationPrivacy.ts
     "notificationPrivacy.sentAMessage": "发来了一条消息",
+    "notificationPrivacy.sentAnUpdate": "发来了一条更新",
     "notificationPrivacy.newMessage": "新消息",
 
     // src/lib/utils/notifyPermission.ts
@@ -5014,6 +5015,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgetRepo.fetchFailed": "无法下载小组件（HTTP {status}）。",
     "widgetRepo.sizeMismatch": "小组件文件与仓库索引不一致。",
     "widgetRepo.checksumMismatch": "小组件文件与其发布的校验和不一致。",
+    "widgetLaunch.open": "打开小组件",
+    "widgetLaunch.notInRoom": "此房间没有这条消息要打开的小组件。",
+    "widgetLaunch.notInRepos":
+        "此房间没有这条消息要打开的小组件，你的插件仓库中也没有。",
+    "widgetLaunch.addTitle": "添加 {name}？",
+    "widgetLaunch.addBody":
+        "这条消息会打开 {name} 小组件，但此房间没有它。要从 {repo} 添加吗？房间里的所有人都会看到它。",
+    "widgetLaunch.add": "添加并打开",
+    "widgetLaunch.adding": "正在添加...",
+    "widgetLaunch.addFailed": "无法添加小组件。",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: zhCN };

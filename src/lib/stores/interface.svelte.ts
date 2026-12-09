@@ -110,7 +110,10 @@ export type ModalId =
     | "add-widget"
     // What a room widget was allowed and denied, with a reset (WidgetPermissionsDialog,
     // WidgetsPanel).
-    | "widget-permissions";
+    | "widget-permissions"
+    // Offer to add the repo widget a widget launch message opens, in a room
+    // without it (WidgetLaunchAddDialog, AppShell; widgetLaunch.svelte.ts).
+    | "widget-launch-add";
 
 export type SidebarId =
     | "members"

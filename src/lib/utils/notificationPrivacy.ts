@@ -23,15 +23,22 @@ export interface NotificationBodyOptions {
     body: string;
     /** The device-global privacy setting. */
     hideBody: boolean;
+    /**
+     * What follows the sender's name when there is no text to show. Defaults
+     * to HIDDEN_BODY_SUFFIX ("sent a message"); a custom event passes "sent
+     * an update".
+     */
+    emptySuffix?: string;
 }
 
 export function notificationBody({
     sender,
     body,
     hideBody,
+    emptySuffix = HIDDEN_BODY_SUFFIX,
 }: NotificationBodyOptions): string {
     const name = sender.trim();
     const text = hideBody ? "" : body.trim();
     if (text) return name ? `${name}: ${text}` : text;
-    return name ? `${name} ${HIDDEN_BODY_SUFFIX}` : GENERIC_NOTIFICATION_BODY;
+    return name ? `${name} ${emptySuffix}` : GENERIC_NOTIFICATION_BODY;
 }

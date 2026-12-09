@@ -3920,6 +3920,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notifActions.reply2": "返信…",
     "notifActions.markAsRead": "既読にする",
     "notificationPrivacy.sentAMessage": "メッセージを送信しました",
+    "notificationPrivacy.sentAnUpdate": "更新を送信しました",
     "notificationPrivacy.newMessage": "新着メッセージ",
     "notifyPermission.notificationsAreBlockedSoIncomingCalls":
         "通知がブロックされているため、このウインドウが非表示のとき着信通話を通知できません。システム設定で通知を許可してください。",
@@ -5046,6 +5047,17 @@ const messages: Partial<Record<MessageKey, string>> = {
         "ウィジェットのファイルがリポジトリのインデックスと一致しません。",
     "widgetRepo.checksumMismatch":
         "ウィジェットのファイルが公開されたチェックサムと一致しません。",
+    "widgetLaunch.open": "ウィジェットを開く",
+    "widgetLaunch.notInRoom":
+        "このルームには、このメッセージが開くウィジェットがありません。",
+    "widgetLaunch.notInRepos":
+        "このルームには、このメッセージが開くウィジェットがなく、プラグインリポジトリにもありません。",
+    "widgetLaunch.addTitle": "{name} を追加しますか？",
+    "widgetLaunch.addBody":
+        "このメッセージは {name} ウィジェットを開きますが、このルームにはありません。{repo} から追加しますか？ルームの全員に表示されます。",
+    "widgetLaunch.add": "追加して開く",
+    "widgetLaunch.adding": "追加中...",
+    "widgetLaunch.addFailed": "ウィジェットを追加できませんでした。",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ja };

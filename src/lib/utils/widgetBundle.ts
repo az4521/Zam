@@ -98,6 +98,11 @@ export interface BundleRunnerParams {
     userId: string | null;
     theme: "light" | "dark";
     lang: string;
+    /**
+     * Launch data from a widget launch message, as JSON. Added as `launch`
+     * when set, so a freshly loaded widget opens straight to it.
+     */
+    launch?: string;
 }
 
 /**
@@ -116,6 +121,7 @@ export function bundleRunnerUrl(
     if (params.userId !== null) query.set("userId", params.userId);
     query.set("theme", params.theme);
     query.set("lang", params.lang);
+    if (params.launch !== undefined) query.set("launch", params.launch);
     return appOrigin + BUNDLE_RUNNER_PATH + "?" + query.toString();
 }
 

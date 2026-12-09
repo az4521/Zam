@@ -83,6 +83,7 @@ import {
     type WidgetUrlContext,
 } from "$lib/utils/widgets";
 import { widgetClosed, widgetOpened } from "$lib/stores/richPresence.svelte";
+import { WIDGET_LAUNCH_ACTION } from "$lib/utils/widgetLaunch";
 import {
     STICKY_MAX_DURATION_MS,
     activeStickyEvents,
@@ -1303,6 +1304,12 @@ export interface MountedWidget {
     notifyModalClosed(data: IModalWidgetReturnData): void;
     /** Modal side: tells the opener that the button `id` was clicked. */
     notifyButtonClicked(id: string): void;
+    /**
+     * Hands the widget launch data from a widget launch message (the
+     * `moe.crafty.widget_launch` toWidget action). Sent once the widget is
+     * ready; before that, the latest data waits for it.
+     */
+    launch(data: Record<string, unknown>): void;
 }
 
 export interface MountWidgetOptions {
@@ -1346,6 +1353,7 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
         setLanguage() {},
         notifyModalClosed() {},
         notifyButtonClicked() {},
+        launch() {},
     };
     let owner: ClientOwnership<MatrixClient>;
     try {
@@ -1409,6 +1417,8 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
     let theme: "light" | "dark" | null = null;
     let language: string | null = null;
     const modal = opts.modal;
+    // Launch data waiting for the widget to be ready.
+    let pendingLaunch: Record<string, unknown> | null = null;
     const unsubs: Array<() => void> = [];
     // Live encrypted events waiting for their decryption, and the ids already fed.
     const pendingEncrypted = new Set<string>();
@@ -1531,6 +1541,11 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
                 console.warn("[zam] widget config failed", e),
             );
         }
+        if (pendingLaunch) {
+            const data = pendingLaunch;
+            pendingLaunch = null;
+            sendLaunch(data);
+        }
         opts.onReady?.();
     });
     api.on("error:preparing", (e: unknown) => {
@@ -1638,6 +1653,14 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
         );
     };
 
+    // Any reply is accepted: a widget that does not know the action answers
+    // with an error, and that is not worth reporting.
+    const sendLaunch = (data: Record<string, unknown>) => {
+        api.transport
+            .send(WIDGET_LAUNCH_ACTION, { data })
+            .catch((e) => console.warn("[zam] widget launch failed", e));
+    };
+
     const applyLanguage = (code: string) => {
         api.updateLanguage(code).catch((e) =>
             console.warn("[zam] widget language update failed", e),
@@ -1671,6 +1694,11 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
             api.notifyModalWidgetClose(data).catch((e) =>
                 console.warn("[zam] widget modal close failed", e),
             );
+        },
+        launch(data) {
+            if (disposed) return;
+            if (ready) sendLaunch(data);
+            else pendingLaunch = data;
         },
         notifyButtonClicked(id) {
             if (disposed || !ready) return;

@@ -48,6 +48,9 @@
     const loadAddWidgetDialog = lazy(
         () => import("$lib/components/layout/AddWidgetDialog.svelte"),
     );
+    const loadWidgetLaunchAddDialog = lazy(
+        () => import("$lib/components/layout/WidgetLaunchAddDialog.svelte"),
+    );
     // After a widget is added, show the widgets panel so the new one is visible.
     // A no-op when it is already open (the add came from the panel itself).
     function showWidgetsSidebar() {
@@ -297,6 +300,7 @@
         onThreadReplyEvent,
         onDecryptedTimelineEvent,
         onMissedLiveEvent,
+        onLiveCustomEvent,
         isThreadParticipant,
         getEventThreadRootId,
         getOwnDeviceId,
@@ -323,6 +327,11 @@
         isTooOldToAlert,
         createBoundedIdSet,
     } from "$lib/utils/notifyDecrypted";
+    import {
+        customEventSuffix,
+        isCustomNotifyType,
+        shouldNotifyCustomEvent,
+    } from "$lib/utils/customEventNotify";
     import {
         ACTIVE_SESSION_KEY,
         IDLE_LIMIT_MS,
@@ -976,6 +985,10 @@
             sender,
             body,
             hideBody: notificationBodyHidden(),
+            // A custom event (a widget's update) without text says so.
+            ...(isCustomNotifyType(event.getType())
+                ? { emptySuffix: customEventSuffix() }
+                : {}),
         });
         try {
             emitPluginNotification({
@@ -1093,6 +1106,7 @@
             sender: notice.sender,
             body: notice.body,
             hideBody: notificationBodyHidden(),
+            ...(notice.custom ? { emptySuffix: customEventSuffix() } : {}),
         });
         try {
             const native = showNativeNotification({
@@ -2452,6 +2466,28 @@
                     event,
                     true,
                 );
+                // A custom type (a widget's moves, say) stays hidden, and
+                // notifies only when it mentions the user.
+                if (meta.custom) {
+                    if (
+                        shouldNotifyCustomEvent({
+                            eventId,
+                            alreadyNotified:
+                                !!eventId && notifiedEventIds.has(eventId),
+                            isLiveAppend: meta.isLiveAppend,
+                            isOwnEvent: event.getSender() === getOwnUserId(),
+                            isState: event.isState(),
+                            highlight: !!(actions?.tweaks as any)?.highlight,
+                        })
+                    )
+                        emitNotification(
+                            event,
+                            room,
+                            !!(actions?.tweaks as any)?.sound,
+                            !meta.arrivedDuringInitialSync,
+                        );
+                    return;
+                }
                 if (
                     !shouldNotifyDecrypted({
                         eventId,
@@ -2532,6 +2568,25 @@
             bumpUnreadTick();
             const eventId = event.getId();
             const actions = getClient()?.getPushActionsForEvent(event, true);
+            if (meta.custom) {
+                if (
+                    shouldNotifyCustomEvent({
+                        eventId,
+                        alreadyNotified:
+                            !!eventId && notifiedEventIds.has(eventId),
+                        isLiveAppend: true,
+                        isOwnEvent: event.getSender() === getOwnUserId(),
+                        isState: event.isState(),
+                        highlight: !!(actions?.tweaks as any)?.highlight,
+                    })
+                )
+                    emitNotification(
+                        event,
+                        room,
+                        !!(actions?.tweaks as any)?.sound,
+                    );
+                return;
+            }
             if (
                 !shouldNotifyDecrypted({
                     eventId,
@@ -2544,6 +2599,25 @@
                         ? isThreadParticipant(room, meta.threadRootId)
                         : false,
                     isMentioned: !!(actions?.tweaks as any)?.highlight,
+                })
+            )
+                return;
+            emitNotification(event, room, !!(actions?.tweaks as any)?.sound);
+        });
+        // Custom types in the clear (unencrypted rooms): not in the timeline,
+        // so onTimelineEvent never sees them. Same rule as the decrypted path:
+        // only a mention notifies.
+        const unsubCustomNotify = onLiveCustomEvent((event, room, isLive) => {
+            const eventId = event.getId();
+            const actions = getClient()?.getPushActionsForEvent(event);
+            if (
+                !shouldNotifyCustomEvent({
+                    eventId,
+                    alreadyNotified: !!eventId && notifiedEventIds.has(eventId),
+                    isLiveAppend: isLive,
+                    isOwnEvent: event.getSender() === getOwnUserId(),
+                    isState: event.isState(),
+                    highlight: !!(actions?.tweaks as any)?.highlight,
                 })
             )
                 return;
@@ -2948,6 +3022,7 @@
             unsubDecryptedNotify();
             unsubThreadNotify();
             unsubMissedNotify();
+            unsubCustomNotify();
             unsubReceipts();
             unsubMarkedUnread();
             unsubReadConfirmed();
@@ -3460,6 +3535,12 @@
             roomId={interfaceState.addWidgetRoomId}
             onAdded={showWidgetsSidebar}
         />
+    {/await}
+{/if}
+
+{#if interfaceState.modal === "widget-launch-add"}
+    {#await loadWidgetLaunchAddDialog() then { default: WidgetLaunchAddDialog }}
+        <WidgetLaunchAddDialog />
     {/await}
 {/if}
 

@@ -4491,6 +4491,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/utils/notificationPrivacy.ts
     "notificationPrivacy.sentAMessage": "ha enviado un mensaje",
+    "notificationPrivacy.sentAnUpdate": "ha enviado una actualización",
     "notificationPrivacy.newMessage": "Mensaje nuevo",
 
     // src/lib/utils/notifyPermission.ts
@@ -5597,6 +5598,17 @@ const messages: Partial<Record<MessageKey, string>> = {
         "El archivo del widget no coincide con el índice del repositorio.",
     "widgetRepo.checksumMismatch":
         "El archivo del widget no coincide con su suma de comprobación publicada.",
+    "widgetLaunch.open": "Abrir widget",
+    "widgetLaunch.notInRoom":
+        "Esta sala no tiene el widget que abre este mensaje.",
+    "widgetLaunch.notInRepos":
+        "Esta sala no tiene el widget que abre este mensaje, y no está en tus repositorios de plugins.",
+    "widgetLaunch.addTitle": "¿Añadir {name}?",
+    "widgetLaunch.addBody":
+        "Este mensaje abre el widget {name}, que esta sala no tiene. ¿Añadirlo desde {repo}? Todos en la sala lo verán.",
+    "widgetLaunch.add": "Añadir y abrir",
+    "widgetLaunch.adding": "Añadiendo...",
+    "widgetLaunch.addFailed": "No se pudo añadir el widget.",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: es };

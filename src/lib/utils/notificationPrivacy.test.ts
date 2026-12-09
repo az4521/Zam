@@ -22,6 +22,25 @@ describe("notificationBody", () => {
         ).toBe("Alice sent a message");
     });
 
+    it("uses the given suffix when there is no text", () => {
+        expect(
+            notificationBody({
+                sender: "Alice",
+                body: "",
+                hideBody: false,
+                emptySuffix: "sent an update",
+            }),
+        ).toBe("Alice sent an update");
+        expect(
+            notificationBody({
+                sender: "Alice",
+                body: "your turn",
+                hideBody: false,
+                emptySuffix: "sent an update",
+            }),
+        ).toBe("Alice: your turn");
+    });
+
     it("falls back to the generic line when there is no body", () => {
         expect(
             notificationBody({ sender: "Alice", body: "", hideBody: false }),

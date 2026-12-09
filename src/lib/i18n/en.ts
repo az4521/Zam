@@ -2050,6 +2050,17 @@ export const en = {
         "The widget file doesn't match the repository index.",
     "widgetRepo.checksumMismatch":
         "The widget file doesn't match its published checksum.",
+    "widgetLaunch.open": "Open widget",
+    "widgetLaunch.notInRoom":
+        "This room doesn't have the widget this message opens.",
+    "widgetLaunch.notInRepos":
+        "This room doesn't have the widget this message opens, and it isn't in your plugin repositories.",
+    "widgetLaunch.addTitle": "Add {name}?",
+    "widgetLaunch.addBody":
+        "This message opens the {name} widget, which this room doesn't have. Add it from {repo}? Everyone in the room will see it.",
+    "widgetLaunch.add": "Add and open",
+    "widgetLaunch.adding": "Adding...",
+    "widgetLaunch.addFailed": "Couldn't add the widget.",
     "pluginsSettings.back": "← Back",
     "pluginsSettings.syncYourEnabledPluginsSettingsTo":
         "Sync your enabled plugins + settings to your Matrix account (per-device otherwise). Pulling shows what will change before anything runs.",
@@ -4407,6 +4418,7 @@ export const en = {
 
     // src/lib/utils/notificationPrivacy.ts
     "notificationPrivacy.sentAMessage": "sent a message",
+    "notificationPrivacy.sentAnUpdate": "sent an update",
     "notificationPrivacy.newMessage": "New message",
 
     // src/lib/utils/notifyPermission.ts
