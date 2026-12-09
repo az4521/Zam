@@ -868,6 +868,7 @@ describe("rich presence store", () => {
             name: "Chess",
             avatarUrl: null,
             url: "https://games.example/play",
+            bundle: null,
             ...over,
         });
         const appKey = () => `widget:${widgetPresenceKey(ROOM, "w1")}`;

@@ -760,6 +760,8 @@ interface OpenWidget {
     avatarUrl: string | null;
     /** The widget's URL. Used only to fetch its site icon; never published. */
     url: string;
+    /** A bundle widget: its URL is Zam's shared page, so no site icon is fetched. */
+    isBundle: boolean;
     /** The uploaded icon (an mxc URI), once one is ready. */
     icon: string | null;
     /** Whether the icon has been looked for, so it is not looked for again. */
@@ -812,7 +814,11 @@ function publishWidget(key: string): void {
 async function attachWidgetIcon(key: string, open: OpenWidget): Promise<void> {
     if (!widgetsOn()) return;
     open.iconTried = true;
-    for (const source of widgetIconSources(open.avatarUrl, open.url)) {
+    for (const source of widgetIconSources(
+        open.avatarUrl,
+        open.url,
+        open.isBundle,
+    )) {
         const mxc =
             source === "origin"
                 ? await originWidgetIcon(open.url)
@@ -833,7 +839,7 @@ async function attachWidgetIcon(key: string, open: OpenWidget): Promise<void> {
 /** A widget was mounted in `roomId`. Publishes on the first open of it. */
 export function widgetOpened(
     roomId: string,
-    widget: Pick<RoomWidget, "id" | "name" | "avatarUrl" | "url">,
+    widget: Pick<RoomWidget, "id" | "name" | "avatarUrl" | "url" | "bundle">,
 ): void {
     const key = widgetPresenceKey(roomId, widget.id);
     const open = openWidgets.get(key);
@@ -847,6 +853,7 @@ export function widgetOpened(
         name: widget.name,
         avatarUrl: widget.avatarUrl,
         url: widget.url,
+        isBundle: widget.bundle !== null,
         icon: null,
         iconTried: false,
     });

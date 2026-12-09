@@ -9,6 +9,7 @@ import {
     addBundleWidget,
     prepareBundleFromBytes,
     updateBundleWidget,
+    uploadWidgetIcon,
 } from "$lib/matrix/widgetHost";
 import type { WidgetBundleSource } from "$lib/utils/widgetBundle";
 import type { RoomWidget } from "$lib/utils/widgets";
@@ -20,6 +21,7 @@ import {
     pinnedFileUrl,
     type ParsedIndex,
     type RepoRef,
+    type WidgetIconEntry,
     type WidgetIndexEntry,
 } from "./repo";
 import { compareVersions } from "./semver";
@@ -144,6 +146,35 @@ async function downloadPinnedWidget(
     return bytes;
 }
 
+/**
+ * Uploads a widget's icon from the pinned commit and returns its mxc URI, or
+ * undefined when the entry has no icon. The icon is verified like the widget file.
+ * Any failure is only logged: the widget installs or updates without an avatar.
+ */
+async function uploadRepoWidgetIcon(
+    ref: RepoRef,
+    sha: string,
+    icon: WidgetIconEntry | undefined,
+): Promise<string | undefined> {
+    if (!icon) return undefined;
+    try {
+        const res = await fetch(
+            pinnedFileUrl(ref, sha, ...icon.path.split("/")),
+        );
+        if (!res.ok) {
+            throw new Error(
+                t("widgetRepo.fetchFailed", { status: res.status }),
+            );
+        }
+        const bytes = await readCapped(res, icon.size);
+        await verifyWidgetBytes(bytes, icon);
+        return await uploadWidgetIcon(bytes);
+    } catch (err) {
+        console.warn("[zam] widget icon skipped", err);
+        return undefined;
+    }
+}
+
 /** The provenance stored with a widget installed from `entry` at `sha`. */
 function bundleSource(
     ref: RepoRef,
@@ -173,10 +204,12 @@ export async function installRepoWidget(
     const entry = await fetchPinnedWidgetEntry(ref, sha, entryId);
     const bytes = await downloadPinnedWidget(ref, sha, entry);
     const { file } = await prepareBundleFromBytes(bytes);
+    const avatarUrl = await uploadRepoWidgetIcon(ref, sha, entry.icon);
     return addBundleWidget(roomId, {
         name: entry.name,
         file,
         source: bundleSource(ref, entry, sha),
+        avatarUrl,
     });
 }
 
@@ -253,9 +286,12 @@ export async function updateRepoWidget(
     }
     const bytes = await downloadPinnedWidget(ref, sha, entry);
     const { file } = await prepareBundleFromBytes(bytes);
+    // A null avatar keeps the widget's current one (see updateBundleWidget).
+    const avatarUrl = await uploadRepoWidgetIcon(ref, sha, entry.icon);
     await updateBundleWidget(roomId, widget, {
         name: entry.name,
         file,
         source: bundleSource(ref, entry, sha),
+        avatarUrl,
     });
 }

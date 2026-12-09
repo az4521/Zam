@@ -48,24 +48,32 @@ describe("widgetIconSources", () => {
     const url = "https://games.example/play";
 
     it("needs no fetch when the widget has an mxc avatar", () => {
-        expect(widgetIconSources("mxc://srv/abc", url)).toEqual([]);
+        expect(widgetIconSources("mxc://srv/abc", url, false)).toEqual([]);
     });
 
     it("tries the site icon, then the generic one", () => {
-        expect(widgetIconSources(null, url)).toEqual(["origin", "generic"]);
+        expect(widgetIconSources(null, url, false)).toEqual([
+            "origin",
+            "generic",
+        ]);
     });
 
     it("skips the site icon when the url has no https origin", () => {
-        expect(widgetIconSources(null, "http://x.example/")).toEqual([
+        expect(widgetIconSources(null, "http://x.example/", false)).toEqual([
             "generic",
         ]);
     });
 
     it("ignores a non-mxc avatar url", () => {
-        expect(widgetIconSources("https://evil.example/a.png", url)).toEqual([
-            "origin",
-            "generic",
-        ]);
+        expect(
+            widgetIconSources("https://evil.example/a.png", url, false),
+        ).toEqual(["origin", "generic"]);
+    });
+
+    it("skips the site icon for a bundle widget, whose url is Zam's shared page", () => {
+        const bundleUrl = "https://zam.crafty.moe/widget.html";
+        expect(widgetIconSources(null, bundleUrl, true)).toEqual(["generic"]);
+        expect(widgetIconSources("mxc://srv/abc", bundleUrl, true)).toEqual([]);
     });
 });
 

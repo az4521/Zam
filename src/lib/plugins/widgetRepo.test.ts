@@ -3,10 +3,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 const addBundleWidget = vi.fn();
 const prepareBundleFromBytes = vi.fn();
 const updateBundleWidget = vi.fn();
+const uploadWidgetIcon = vi.fn();
 vi.mock("$lib/matrix/widgetHost", () => ({
     addBundleWidget: (...a: unknown[]) => addBundleWidget(...a),
     prepareBundleFromBytes: (...a: unknown[]) => prepareBundleFromBytes(...a),
     updateBundleWidget: (...a: unknown[]) => updateBundleWidget(...a),
+    uploadWidgetIcon: (...a: unknown[]) => uploadWidgetIcon(...a),
 }));
 
 import {
@@ -264,6 +266,150 @@ describe("findRepoWidgetUpdate", () => {
             u.endsWith("/index.json"),
         );
         expect(indexFetches).toHaveLength(1);
+    });
+});
+
+describe("repo widget icons", () => {
+    // The icon bytes are "hello", so SHA_HELLO and size 5 verify them.
+    const realFetch = globalThis.fetch;
+    let iconStatus: number;
+    let iconBody: string;
+
+    function indexWith(icon: unknown) {
+        return {
+            schema: 1,
+            plugins: [],
+            widgets: [
+                {
+                    id: "clock",
+                    name: "Clock",
+                    version: "1.1.0",
+                    description: "d",
+                    author: "a",
+                    path: "widgets/clock/widget.html",
+                    sha256: SHA_HELLO,
+                    size: 5,
+                    icon,
+                },
+            ],
+        };
+    }
+
+    function mockFetch(icon: unknown) {
+        globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+            const url = String(input);
+            if (url.includes("/commits/")) {
+                return new Response(COMMIT, { status: 200 });
+            }
+            if (url.endsWith("/index.json")) {
+                return new Response(JSON.stringify(indexWith(icon)), {
+                    status: 200,
+                });
+            }
+            if (url.endsWith("/icon.png")) {
+                return new Response(iconBody, { status: iconStatus });
+            }
+            return new Response("hello", { status: 200 });
+        }) as typeof fetch;
+    }
+
+    const validIcon = {
+        path: "widgets/clock/icon.png",
+        sha256: SHA_HELLO,
+        size: 5,
+    };
+
+    beforeEach(() => {
+        addBundleWidget.mockReset().mockResolvedValue("zam_1");
+        updateBundleWidget.mockReset().mockResolvedValue(undefined);
+        uploadWidgetIcon.mockReset().mockResolvedValue("mxc://x/icon");
+        prepareBundleFromBytes.mockReset().mockResolvedValue({
+            name: undefined,
+            file: { url: "mxc://x/y" },
+        });
+        iconStatus = 200;
+        iconBody = "hello";
+    });
+
+    afterEach(() => {
+        globalThis.fetch = realFetch;
+    });
+
+    it("uploads a verified icon and passes it as the avatar on install", async () => {
+        mockFetch(validIcon);
+        await installRepoWidget("owner/repo", "clock", "!room:x");
+        expect(uploadWidgetIcon).toHaveBeenCalledTimes(1);
+        expect(
+            new TextDecoder().decode(uploadWidgetIcon.mock.calls[0][0]),
+        ).toBe("hello");
+        expect(addBundleWidget.mock.calls[0][1].avatarUrl).toBe("mxc://x/icon");
+    });
+
+    it("installs without an avatar when the icon hash is wrong", async () => {
+        mockFetch({ ...validIcon, sha256: "0".repeat(64) });
+        const id = await installRepoWidget("owner/repo", "clock", "!room:x");
+        expect(id).toBe("zam_1");
+        expect(uploadWidgetIcon).not.toHaveBeenCalled();
+        expect(addBundleWidget.mock.calls[0][1].avatarUrl).toBeUndefined();
+    });
+
+    it("installs without an avatar when the icon download fails", async () => {
+        iconStatus = 404;
+        mockFetch(validIcon);
+        const id = await installRepoWidget("owner/repo", "clock", "!room:x");
+        expect(id).toBe("zam_1");
+        expect(uploadWidgetIcon).not.toHaveBeenCalled();
+        expect(addBundleWidget).toHaveBeenCalledTimes(1);
+    });
+
+    it("installs without an avatar when the icon upload throws", async () => {
+        uploadWidgetIcon.mockRejectedValue(new Error("quota"));
+        mockFetch(validIcon);
+        const id = await installRepoWidget("owner/repo", "clock", "!room:x");
+        expect(id).toBe("zam_1");
+        expect(addBundleWidget.mock.calls[0][1].avatarUrl).toBeUndefined();
+    });
+
+    it("passes no icon work when the entry has no icon", async () => {
+        mockFetch(undefined);
+        await installRepoWidget("owner/repo", "clock", "!room:x");
+        expect(uploadWidgetIcon).not.toHaveBeenCalled();
+        expect(addBundleWidget.mock.calls[0][1].avatarUrl).toBeUndefined();
+    });
+
+    it("uploads the icon on update and passes it as the avatar", async () => {
+        mockFetch(validIcon);
+        const widget = {
+            id: "zam_old",
+            stateType: "im.vector.modular.widgets",
+            type: "m.custom",
+            url: "https://zam.crafty.moe/widget.html",
+            name: "Clock",
+            data: {},
+            creatorUserId: "@a:x",
+            senderId: "@a:x",
+            waitForIframeLoad: true,
+            avatarUrl: "mxc://x/old",
+            bundle: {
+                file: {
+                    url: "mxc://x/old",
+                    key: {},
+                    iv: "i",
+                    hashes: {},
+                    v: "v2",
+                },
+                source: {
+                    repo: "owner/repo",
+                    id: "clock",
+                    version: "1.0.0",
+                    sha: "b".repeat(40),
+                },
+            },
+        } as unknown as RoomWidget;
+        await updateRepoWidget("!room:x", widget);
+        expect(updateBundleWidget.mock.calls[0][2].avatarUrl).toBe(
+            "mxc://x/icon",
+        );
     });
 });
 

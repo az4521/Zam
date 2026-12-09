@@ -778,3 +778,84 @@ describe("repoKey", () => {
         );
     });
 });
+
+describe("parseIndex widget icons", () => {
+    const widget = (icon: unknown) => ({
+        id: "clock",
+        name: "Clock",
+        version: "1.2.0",
+        description: "d",
+        author: "a",
+        path: "widgets/clock/widget.html",
+        sha256: "a".repeat(64),
+        size: 1234,
+        icon,
+    });
+    const validIcon = {
+        path: "widgets/clock/icon.png",
+        sha256: "b".repeat(64),
+        size: 2048,
+    };
+    const parseOne = (icon: unknown) =>
+        parseRepoIndex({ schema: 1, plugins: [], widgets: [widget(icon)] })
+            .widgets;
+
+    it("keeps a valid icon on the widget", () => {
+        const [w] = parseOne(validIcon);
+        expect(w.icon).toEqual(validIcon);
+    });
+
+    it("omits the icon when it has a bad hash", () => {
+        const [w] = parseOne({ ...validIcon, sha256: "B".repeat(64) });
+        expect(w.id).toBe("clock");
+        expect(w).not.toHaveProperty("icon");
+    });
+
+    it("omits the icon when its path is unsafe or not a png", () => {
+        for (const path of [
+            "../x.png",
+            "a.svg",
+            "widgets/../icon.png",
+            "widgets\\icon.png",
+            "/icon.png",
+        ]) {
+            const [w] = parseOne({ ...validIcon, path });
+            expect(w.id).toBe("clock");
+            expect(w).not.toHaveProperty("icon");
+        }
+    });
+
+    it("omits the icon when it is over the size cap", () => {
+        const [w] = parseOne({ ...validIcon, size: 256 * 1024 + 1 });
+        expect(w).not.toHaveProperty("icon");
+        const [max] = parseOne({ ...validIcon, size: 256 * 1024 });
+        expect(max.icon?.size).toBe(256 * 1024);
+    });
+
+    it("omits the icon when its size is zero, fractional or a string", () => {
+        for (const size of [0, 1.5, "100"]) {
+            const [w] = parseOne({ ...validIcon, size });
+            expect(w).not.toHaveProperty("icon");
+        }
+    });
+
+    it("omits a non-object icon", () => {
+        for (const icon of ["icon.png", 42, null, []]) {
+            const [w] = parseOne(icon);
+            expect(w.id).toBe("clock");
+            expect(w).not.toHaveProperty("icon");
+        }
+    });
+
+    it("keeps the widget when its icon is bad", () => {
+        const out = parseRepoIndex({
+            schema: 1,
+            plugins: [],
+            widgets: [
+                widget({ path: "../x.png", sha256: "zz", size: 1 }),
+                { ...widget(undefined), id: "other", icon: undefined },
+            ],
+        }).widgets;
+        expect(out.map((w) => w.id)).toEqual(["clock", "other"]);
+    });
+});

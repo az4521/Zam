@@ -7,6 +7,7 @@
 
 import { t } from "$lib/i18n";
 import { BUNDLE_MAX_BYTES } from "$lib/utils/widgetBundle";
+import { MAX_ICON_BYTES } from "$lib/utils/widgetPresence";
 import { isValidSemver } from "./semver";
 
 const VALID_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -56,6 +57,18 @@ export interface WidgetIndexEntry {
     /** Lowercase hex SHA-256 of the file bytes at the pinned commit. */
     sha256: string;
     /** Exact byte length of the file. */
+    size: number;
+    /** Optional PNG icon at the same pinned commit, used as the widget's avatar. */
+    icon?: WidgetIconEntry;
+}
+
+/** The icon of a widget index entry: a PNG file, verified like the widget. */
+export interface WidgetIconEntry {
+    /** Repo-relative path, always ending in ".png". */
+    path: string;
+    /** Lowercase hex SHA-256 of the icon bytes at the pinned commit. */
+    sha256: string;
+    /** Exact byte length of the icon, at most MAX_ICON_BYTES. */
     size: number;
 }
 
@@ -406,7 +419,7 @@ function parseWidgetEntries(list: unknown[]): WidgetIndexEntry[] {
             continue;
         }
 
-        out.push({
+        const widget: WidgetIndexEntry = {
             id,
             name,
             version,
@@ -415,7 +428,34 @@ function parseWidgetEntries(list: unknown[]): WidgetIndexEntry[] {
             path,
             sha256,
             size,
-        });
+        };
+        const icon = parseWidgetIcon(e.icon);
+        if (icon) widget.icon = icon;
+        out.push(widget);
     }
     return out;
+}
+
+/**
+ * Validate a widget's optional `icon`. Returns null when it is absent or
+ * invalid: a bad icon only drops the icon, never the widget.
+ */
+function parseWidgetIcon(raw: unknown): WidgetIconEntry | null {
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+        return null;
+    }
+    const i = raw as Record<string, unknown>;
+    const { path, sha256, size } = i;
+    if (typeof path !== "string" || !isSafeRelPath(path)) return null;
+    if (!path.endsWith(".png")) return null;
+    if (typeof sha256 !== "string" || !SHA256_HEX.test(sha256)) return null;
+    if (
+        typeof size !== "number" ||
+        !Number.isInteger(size) ||
+        size <= 0 ||
+        size > MAX_ICON_BYTES
+    ) {
+        return null;
+    }
+    return { path, sha256, size };
 }

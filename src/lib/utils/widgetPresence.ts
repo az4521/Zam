@@ -53,15 +53,17 @@ export function widgetFaviconUrl(widgetUrl: string): string | null {
 /**
  * Which icon sources to try, in order, for a widget that has no avatar of its
  * own. An mxc avatar needs no fetch, so the list is empty then: the avatar is
- * already on the entry.
+ * already on the entry. A bundle widget's url is the shared Zam fallback page,
+ * so its origin favicon is Zam's, not the widget's: the origin is skipped.
  */
 export function widgetIconSources(
     avatarUrl: string | null,
     widgetUrl: string,
+    isBundle: boolean,
 ): WidgetIconSource[] {
     if (avatarUrl && MXC.test(avatarUrl)) return [];
     const sources: WidgetIconSource[] = [];
-    if (widgetFaviconUrl(widgetUrl)) sources.push("origin");
+    if (!isBundle && widgetFaviconUrl(widgetUrl)) sources.push("origin");
     sources.push("generic");
     return sources;
 }

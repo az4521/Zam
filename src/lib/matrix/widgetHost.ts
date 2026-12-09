@@ -101,6 +101,9 @@ const WIDGET_STATE_TYPE = "im.vector.modular.widgets";
 const APP_CLIENT_ID = "moe.crafty.zam";
 /** Upper bound for a widget-initiated media download. */
 const MAX_WIDGET_DOWNLOAD_BYTES = 100 * 1024 * 1024;
+
+/** A widget avatar must be an mxc URI (no http, no whitespace). */
+const MXC_URI = /^mxc:\/\/[^/\s]+\/[^/\s]+$/;
 /** Bounded memory for the event ids a live feed has already delivered. */
 const FED_ID_LIMIT = 500;
 /** History pages read to rebuild sticky state on a server without MSC4354. */
@@ -312,6 +315,8 @@ async function sendRoomWidgetState(
         name: string;
         data: object;
         waitForIframeLoad: boolean;
+        /** The widget's avatar (mxc); omitted from the content when absent. */
+        avatarUrl?: string | null;
     },
 ): Promise<void> {
     const client = ownedClientOrThrow(captureClient());
@@ -325,6 +330,9 @@ async function sendRoomWidgetState(
         creatorUserId: me,
         id: state.id,
         waitForIframeLoad: state.waitForIframeLoad,
+        ...(state.avatarUrl && MXC_URI.test(state.avatarUrl)
+            ? { avatar_url: state.avatarUrl }
+            : {}),
     };
     if (!parseWidgetState(state.stateType, state.id, content, me)) {
         throw new Error("widget url must be an http(s) address");
@@ -340,7 +348,13 @@ async function sendRoomWidgetState(
 /** Sends a new widget state entry for `roomId` and returns its generated id. Throws on failure. */
 async function sendNewRoomWidget(
     roomId: string,
-    fields: { type: string; url: string; name: string; data: object },
+    fields: {
+        type: string;
+        url: string;
+        name: string;
+        data: object;
+        avatarUrl?: string | null;
+    },
 ): Promise<string> {
     const id = `zam_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
     await sendRoomWidgetState(roomId, {
@@ -375,6 +389,8 @@ export async function addBundleWidget(
         name: string;
         file: EncryptedFileInfo & { url: string };
         source?: WidgetBundleSource;
+        /** The widget's icon (mxc), shown as its avatar. */
+        avatarUrl?: string | null;
     },
 ): Promise<string> {
     return sendNewRoomWidget(roomId, {
@@ -382,7 +398,21 @@ export async function addBundleWidget(
         url: BUNDLE_FALLBACK_URL,
         name: opts.name,
         data: buildBundleStateData(opts.file, opts.source),
+        avatarUrl: opts.avatarUrl,
     });
+}
+
+/**
+ * Uploads a widget icon (PNG bytes) unencrypted to the media repo and returns
+ * its mxc URI. Icons are public avatars, so they are not encrypted.
+ */
+export async function uploadWidgetIcon(bytes: ArrayBuffer): Promise<string> {
+    const owner = captureClient();
+    const uri = await uploadContent(
+        new File([bytes], "icon.png", { type: "image/png" }),
+    );
+    ownedClientOrThrow(owner);
+    return uri;
 }
 
 /**
@@ -399,6 +429,8 @@ export async function updateBundleWidget(
         name: string;
         file: EncryptedFileInfo & { url: string };
         source?: WidgetBundleSource;
+        /** A new icon (mxc). When absent, the widget keeps its current avatar. */
+        avatarUrl?: string | null;
     },
 ): Promise<void> {
     await sendRoomWidgetState(roomId, {
@@ -411,6 +443,7 @@ export async function updateBundleWidget(
         name: opts.name,
         data: buildBundleStateData(opts.file, opts.source),
         waitForIframeLoad: widget.waitForIframeLoad,
+        avatarUrl: opts.avatarUrl ?? widget.avatarUrl,
     });
 }
 
