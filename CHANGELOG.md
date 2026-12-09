@@ -4,6 +4,19 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.62
+
+✨ **New**
+
+- **Search encrypted rooms using another online device.** Devices with local indexing turned off (or still catching up) can search encrypted rooms over end-to-end encrypted to-device messages via any verified session of your account that holds an index.
+- **Toggle background history prefetch on mobile.** Privacy & Safety now lets you disable background room-history prefetching while keeping foreground indexing enabled when the app is open.
+
+🐛 **Fixed**
+
+- **Android and iOS background history prefetch battery drain.** Background prefetch now runs only while charging on Android (and skips Low Power Mode on iOS), respects the metered-connection setting, uses shorter runs every 4 hours, stops firing immediately on app switch, and cancels itself once indexing finishes or hits the storage cap.
+- **Faster device-to-device index sync.** Index sync now skips offline and non-Zam sessions instead of timing out on them one by one, and moves straight to the next batch when a peer finishes sending.
+- **Multi-word #room links and @mentions in the composer** now highlight the entire name instead of only the first word.
+
 ## v1.67.61
 
 ✨ **New**
