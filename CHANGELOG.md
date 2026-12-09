@@ -4,6 +4,24 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.61
+
+✨ **New**
+
+- **Link rooms with #.** Typing # in the composer suggests your joined rooms and sends a link to the picked room, which never pings anyone. Room pills now show the spaces above the room ("Space > Sub-space > #room").
+- **Instant reactions.** Your own reactions appear at once, greyed out until the server confirms; click a pending one to undo it, and failed reactions roll back with a message.
+- **Sound volume and normalize.** Uploading a sound offers a volume slider and a Normalize button, and pack editors can normalize a whole pack's loudness in one go.
+- **Send sounds in chat.** Sounds can be sent from the composer as a playable chip with an add-to-my-sounds button; other clients see a normal audio file.
+- **Shift-click emoji** in the picker to add several without closing it.
+- **Widget icons from repos.** Widgets installed from a repo now get their icon as the widget avatar.
+
+🐛 **Fixed**
+
+- **SVGs sent as files show inline**, and SVGs that reuse shapes (like game boards) no longer lose their pieces.
+- **Placed stickers survive reloads and video previews.**
+- **Touch sticker drags** no longer cancel when the picker closes.
+- **Widgets can upload any file body type**, not only File objects.
+
 ## v1.67.60
 
 ✨ **New**
