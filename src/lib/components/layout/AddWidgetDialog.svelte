@@ -1,6 +1,6 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
-    import { onMount } from "svelte";
+    import { onDestroy, onMount } from "svelte";
     import {
         addBundleWidget,
         addRoomWidget,
@@ -48,6 +48,10 @@
     let repoLoading = $state(true);
     let repoGroups = $state<RepoWidgetGroup[]>([]);
     let repoAdding = $state<string | null>(null);
+    let mounted = true;
+    onDestroy(() => {
+        mounted = false;
+    });
 
     async function loadRepoWidgets() {
         const refs = mergeRepoList(pluginRepos.refs).map((r) => r.ref);
@@ -69,18 +73,24 @@
     }
 
     async function addFromRepo(repoRef: string, entry: WidgetIndexEntry) {
-        if (saving || repoAdding) return;
+        if ((mounted && saving) || repoAdding) return;
         const key = `${repoRef}|${entry.id}`;
         repoAdding = key;
         error = "";
         try {
             await installRepoWidget(repoRef, entry.id, roomId);
             showToast(t("widgets.addDialog.added"), { tone: "accent" });
-            onAdded?.();
-            closeModal();
+            if (mounted) {
+                onAdded?.();
+                closeModal();
+            }
         } catch (err) {
             showErrorToast(
                 matrixErrorMessage(err, t("widgets.repos.addFailed")),
+                {
+                    label: t("common.retry"),
+                    run: () => void addFromRepo(repoRef, entry),
+                },
             );
         } finally {
             repoAdding = null;

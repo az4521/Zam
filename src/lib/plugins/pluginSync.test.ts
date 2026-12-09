@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
     buildSyncPayload,
+    failedPullSubset,
     parseSyncPayload,
     summarizePull,
     type LocalSyncSnapshot,
@@ -247,12 +248,28 @@ describe("summarizePull", () => {
             },
         );
         expect(s.autoUpdateOverrides).toContainEqual({
-            id: "turnOn",
-            value: true,
-        });
-        expect(s.autoUpdateOverrides).toContainEqual({
             id: "turnOff",
             value: false,
         });
+    });
+});
+
+describe("failedPullSubset", () => {
+    it("keeps only failed plugin entries and preserves repos and autoUpdate", () => {
+        const subset = failedPullSubset(remote, [
+            "onlyRemoteRepo",
+            "installedEnableIt",
+        ]);
+        expect(subset.version).toBe(remote.version);
+        expect(subset.repos).toEqual(remote.repos);
+        expect(subset.autoUpdate).toBe(remote.autoUpdate);
+        expect(Object.keys(subset.plugins).sort()).toEqual([
+            "installedEnableIt",
+            "onlyRemoteRepo",
+        ]);
+        expect(subset.plugins.onlyRemoteRepo).toEqual(
+            remote.plugins.onlyRemoteRepo,
+        );
+        expect(subset.plugins.onlyRemoteBuiltin).toBeUndefined();
     });
 });

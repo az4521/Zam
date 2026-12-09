@@ -8,6 +8,7 @@
         pluginPrefs,
         pluginUpdates,
         pluginNeedsUpdate,
+        markPluginError,
     } from "$lib/stores/plugins.svelte";
     import {
         enablePlugin,
@@ -44,9 +45,10 @@
     import { listWidgetTargetRooms } from "$lib/matrix/widgetHost";
     import { matrixErrorMessage } from "$lib/utils/knock";
     import { showErrorToast, showToast } from "$lib/stores/toasts.svelte";
-    import type {
-        PullSummary,
-        PluginSyncPayload,
+    import {
+        failedPullSubset,
+        type PullSummary,
+        type PluginSyncPayload,
     } from "$lib/plugins/pluginSync";
     import {
         filesFromDirectory,
@@ -112,6 +114,7 @@
     let syncError = $state("");
     let pullSummary = $state<PullSummary | null>(null);
     let pullPayload = $state<PluginSyncPayload | null>(null);
+    let failedPullPayload = $state<PluginSyncPayload | null>(null);
 
     function openSync() {
         syncView = true;
@@ -119,11 +122,13 @@
         syncError = "";
         pullSummary = null;
         pullPayload = null;
+        failedPullPayload = null;
     }
     function closeSync() {
         syncView = false;
         pullSummary = null;
         pullPayload = null;
+        failedPullPayload = null;
     }
 
     // Reselecting the "Plugins" tab (or navigating to it) bumps `navSignal` in
@@ -143,6 +148,7 @@
         syncBusy = true;
         syncError = "";
         syncMessage = "";
+        failedPullPayload = null;
         const res = await pushPluginSync();
         syncBusy = false;
         if (res.ok)
@@ -156,6 +162,7 @@
         syncMessage = "";
         pullSummary = null;
         pullPayload = null;
+        failedPullPayload = null;
         const res = await getPullSummary();
         syncBusy = false;
         if (res.ok && res.summary && res.payload) {
@@ -166,21 +173,36 @@
         }
     }
 
-    async function doApplyPull() {
-        if (!pullPayload) return;
+    async function runApplyPull(payload: PluginSyncPayload) {
         syncBusy = true;
+        syncError = "";
         try {
-            const { failed } = await applyPull(pullPayload);
+            const { failed } = await applyPull(payload);
             pullSummary = null;
             pullPayload = null;
             syncMessage = t("pluginsSettings.appliedTheSyncedPluginSet");
-            if (failed.length)
+            if (failed.length) {
+                failedPullPayload = failedPullSubset(
+                    payload,
+                    failed.map((f) => f.id),
+                );
                 syncError = t("pluginsSettings.couldNotInstall", {
                     join: failed.map((f) => `${f.id} (${f.error})`).join(", "),
                 });
+            } else {
+                failedPullPayload = null;
+            }
         } finally {
             syncBusy = false;
         }
+    }
+
+    function doApplyPull() {
+        if (pullPayload) void runApplyPull(pullPayload);
+    }
+
+    function retryFailedPull() {
+        if (failedPullPayload) void runApplyPull(failedPullPayload);
     }
 
     // Global auto-update toggle
@@ -203,11 +225,25 @@
     async function doUpdate(id: string) {
         updateBusy[id] = true;
         delete updateError[id];
+        markPluginError(id, null);
         const res = await updateRepoPlugin(id);
-        if (!res.ok)
+        if (!res.ok) {
             updateError[id] = res.error ?? t("pluginsSettings.updateFailed");
-        refreshUpdates();
+        } else {
+            refreshUpdates();
+        }
         updateBusy[id] = false;
+    }
+
+    function retryPluginError(p: (typeof installedList)[number]) {
+        if (
+            p.source === "repo" &&
+            (pluginUpdates.available[p.id] || pluginNeedsUpdate[p.id] || !p.sha)
+        ) {
+            void doUpdate(p.id);
+        } else {
+            void toggle(p.id, true);
+        }
     }
 
     // On DESKTOP only, register the form's close with the central dismiss stack so
@@ -384,8 +420,9 @@
         repoRef: string,
         entry: WidgetIndexEntry,
         key: string,
+        roomIdOverride?: string,
     ) {
-        const roomId = widgetTarget[key];
+        const roomId = roomIdOverride ?? widgetTarget[key];
         if (!roomId || widgetBusy[key]) return;
         widgetBusy[key] = true;
         try {
@@ -396,6 +433,10 @@
         } catch (err) {
             showErrorToast(
                 matrixErrorMessage(err, t("pluginsSettings.widgetAddFailed")),
+                {
+                    label: t("common.retry"),
+                    run: () => void addRepoWidget(repoRef, entry, key, roomId),
+                },
             );
         } finally {
             widgetBusy[key] = false;
@@ -456,12 +497,25 @@
 
     // Install a repo plugin
     let installError = $state("");
+    let installBusy = $state<string | null>(null);
+    let failedInstall = $state<{
+        ref: string;
+        entry: PluginIndexEntry;
+    } | null>(null);
 
     async function install(ref: string, entry: PluginIndexEntry) {
+        if (installBusy !== null) return;
+        installBusy = `${ref}|${entry.id}`;
         installError = "";
-        const res = await installRepoPlugin(ref, entry);
-        if (!res.ok) {
-            installError = res.error ?? t("pluginsSettings.installFailed");
+        failedInstall = null;
+        try {
+            const res = await installRepoPlugin(ref, entry);
+            if (!res.ok) {
+                installError = res.error ?? t("pluginsSettings.installFailed");
+                failedInstall = { ref, entry };
+            }
+        } finally {
+            installBusy = null;
         }
     }
 
@@ -510,7 +564,21 @@
             <p class="text-sm text-zam-textSecondary">{syncMessage}</p>
         {/if}
         {#if syncError}
-            <p class="text-sm text-zam-danger">{syncError}</p>
+            <div class="flex items-start gap-2" role="alert">
+                <p class="text-sm text-zam-danger flex-1 min-w-0">
+                    {syncError}
+                </p>
+                {#if failedPullPayload}
+                    <button
+                        type="button"
+                        onclick={retryFailedPull}
+                        disabled={syncBusy}
+                        class="shrink-0 text-xs font-medium text-zam-accent hover:underline disabled:opacity-50"
+                    >
+                        {t("common.retry")}
+                    </button>
+                {/if}
+            </div>
         {/if}
         {#if pullSummary}
             <div
@@ -600,6 +668,7 @@
                         onclick={() => {
                             pullSummary = null;
                             pullPayload = null;
+                            failedPullPayload = null;
                         }}
                         class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary transition-colors"
                     >
@@ -648,14 +717,31 @@
                                     {/if}
                                 </p>
                                 {#if p.error}
-                                    <div class="flex items-center gap-1.5 mt-1">
+                                    <div
+                                        class="flex items-center gap-1.5 mt-1"
+                                        role="alert"
+                                    >
                                         <TriangleAlert
                                             size={14}
                                             class="text-zam-danger flex-shrink-0"
                                         />
-                                        <p class="text-xs text-zam-danger">
+                                        <p
+                                            class="text-xs text-zam-danger flex-1 min-w-0"
+                                        >
                                             {p.error}
                                         </p>
+                                        {#if p.source === "repo"}
+                                            <button
+                                                type="button"
+                                                onclick={() =>
+                                                    retryPluginError(p)}
+                                                disabled={updateBusy[p.id] ||
+                                                    busy[p.id]}
+                                                class="shrink-0 text-xs font-medium text-zam-accent hover:underline disabled:opacity-50"
+                                            >
+                                                {t("common.retry")}
+                                            </button>
+                                        {/if}
                                     </div>
                                 {/if}
                                 {#if pluginUpdates.available[p.id] || pluginNeedsUpdate[p.id]}
@@ -694,12 +780,24 @@
                                     </div>
                                 {/if}
                                 {#if updateError[p.id]}
-                                    <p
-                                        class="text-xs text-zam-danger mt-1"
+                                    <div
+                                        class="flex items-start gap-2 mt-1"
                                         role="alert"
                                     >
-                                        {updateError[p.id]}
-                                    </p>
+                                        <p
+                                            class="text-xs text-zam-danger flex-1 min-w-0"
+                                        >
+                                            {updateError[p.id]}
+                                        </p>
+                                        <button
+                                            type="button"
+                                            onclick={() => doUpdate(p.id)}
+                                            disabled={updateBusy[p.id]}
+                                            class="shrink-0 text-xs font-medium text-zam-accent hover:underline disabled:opacity-50"
+                                        >
+                                            {t("common.retry")}
+                                        </button>
+                                    </div>
                                 {/if}
                                 {#if removeError[p.id]}
                                     <p
@@ -834,7 +932,23 @@
                 {t("pluginsSettings.browse")}
             </p>
             {#if installError}
-                <p class="text-sm text-zam-danger mb-2">{installError}</p>
+                <div class="flex items-start gap-2 mb-2" role="alert">
+                    <p class="text-sm text-zam-danger flex-1 min-w-0">
+                        {installError}
+                    </p>
+                    {#if failedInstall}
+                        <button
+                            type="button"
+                            onclick={() =>
+                                failedInstall &&
+                                install(failedInstall.ref, failedInstall.entry)}
+                            disabled={installBusy !== null}
+                            class="shrink-0 text-xs font-medium text-zam-accent hover:underline disabled:opacity-50"
+                        >
+                            {t("common.retry")}
+                        </button>
+                    {/if}
+                </div>
             {/if}
             <div
                 class="flex items-center gap-1 mb-4 p-1 rounded bg-zam-backgroundTertiary"
@@ -1005,9 +1119,10 @@
                                         {:else}
                                             <button
                                                 type="button"
+                                                disabled={installBusy !== null}
                                                 onclick={() =>
                                                     install(repo.ref, entry)}
-                                                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors"
+                                                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
                                                 >{t(
                                                     "pluginsSettings.install",
                                                 )}</button

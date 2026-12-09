@@ -169,3 +169,22 @@ export function summarizePull(
         autoUpdateOverrides,
     };
 }
+
+/** Narrow a pull payload down to just the plugins in `failedIds` so a retry
+ *  re-attempts only what failed instead of re-applying everything else. */
+export function failedPullSubset(
+    payload: PluginSyncPayload,
+    failedIds: string[],
+): PluginSyncPayload {
+    const wanted = new Set(failedIds);
+    const plugins: Record<string, PluginSyncEntry> = {};
+    for (const [id, entry] of Object.entries(payload.plugins)) {
+        if (wanted.has(id)) plugins[id] = entry;
+    }
+    return {
+        version: payload.version,
+        repos: [...payload.repos],
+        plugins,
+        autoUpdate: payload.autoUpdate,
+    };
+}

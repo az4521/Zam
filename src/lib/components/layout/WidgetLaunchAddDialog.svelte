@@ -1,5 +1,6 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
+    import { onDestroy } from "svelte";
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
     import { closeModal } from "$lib/stores/interface.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
@@ -16,10 +17,13 @@
     // "widget-launch-add" modal slot.
     const offer = $derived(widgetLaunchOffer.current);
     let adding = $state(false);
+    let mounted = true;
+    onDestroy(() => {
+        mounted = false;
+    });
 
-    async function add() {
-        const o = offer;
-        if (!o || adding) return;
+    async function addOffer(o: NonNullable<typeof widgetLaunchOffer.current>) {
+        if (adding) return;
         adding = true;
         try {
             const widgetId = await installRepoWidget(
@@ -27,15 +31,25 @@
                 o.entry.id,
                 o.roomId,
             );
-            closeModal();
+            if (mounted && widgetLaunchOffer.current === o) {
+                closeModal();
+            }
             showLaunchedWidget(o.roomId, widgetId, o.data);
         } catch (err) {
             showErrorToast(
                 matrixErrorMessage(err, t("widgetLaunch.addFailed")),
+                {
+                    label: t("common.retry"),
+                    run: () => void addOffer(o),
+                },
             );
         } finally {
             adding = false;
         }
+    }
+
+    function add() {
+        if (offer) void addOffer(offer);
     }
 </script>
 

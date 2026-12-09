@@ -195,8 +195,8 @@
     const checkedOffers = new Set<string>();
     let updatingKey = $state<string | null>(null);
 
-    function offerKey(w: RoomWidget): string {
-        return `${room.roomId}\n${w.id}@${w.bundle?.source?.version ?? ""}`;
+    function offerKey(w: RoomWidget, targetRoomId = room.roomId): string {
+        return `${targetRoomId}\n${w.id}@${w.bundle?.source?.version ?? ""}`;
     }
 
     function offeredUpdate(w: RoomWidget | null): WidgetIndexEntry | null {
@@ -220,15 +220,19 @@
         }
     });
 
-    async function applyUpdate(w: RoomWidget) {
+    async function applyUpdate(w: RoomWidget, targetRoomId = room.roomId) {
         if (updatingKey !== null) return;
-        updatingKey = offerKey(w);
+        updatingKey = offerKey(w, targetRoomId);
         try {
-            await updateRepoWidget(room.roomId, w);
+            await updateRepoWidget(targetRoomId, w);
             showToast(t("widgets.bundle.updated"));
         } catch (err) {
             showErrorToast(
                 matrixErrorMessage(err, t("widgets.bundle.updateFailed")),
+                {
+                    label: t("common.retry"),
+                    run: () => void applyUpdate(w, targetRoomId),
+                },
             );
         } finally {
             updatingKey = null;
