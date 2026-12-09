@@ -1,6 +1,6 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
-    import { Image as ImageIcon } from "lucide-svelte";
+    import { Image as ImageIcon, MessageSquare } from "lucide-svelte";
     import { currentImageLimits } from "$lib/stores/settings.svelte";
     import { untrack } from "svelte";
     import type { Room } from "matrix-js-sdk";
@@ -56,9 +56,11 @@
     interface Props {
         room: Room;
         onClose: () => void;
+        /** Shows a message in the timeline (MessageArea's scrollToMessage). */
+        onJumpTo: (eventId: string) => void;
     }
 
-    let { room, onClose }: Props = $props();
+    let { room, onClose, onJumpTo }: Props = $props();
 
     let items = $state<RoomMediaItem[]>([]);
     let nextToken = $state<string | null>(null);
@@ -245,6 +247,14 @@
         const index = gallery.findIndex((i) => mediaItemKey(i) === key);
         if (index === -1) return;
         viewerIndex = index;
+    }
+
+    /** Shows the message an item was sent in. On a phone the panel covers the
+     *  chat, so it closes; on desktop it stays open beside it. */
+    function jumpTo(item: RoomMediaItem): void {
+        viewerIndex = null;
+        onJumpTo(item.eventId);
+        if (interfaceState.isMobile) onClose();
     }
 
     function step(delta: number): void {
@@ -721,128 +731,157 @@
                 {#each split.visual as media (mediaItemKey(media))}
                     {@const thumb = tileThumb(media)}
                     {@const duration = formatMediaDuration(media.durationMs)}
-                    <button
-                        onclick={() => openViewer(media)}
-                        use:nearViewport={mediaItemKey(media)}
-                        class="relative aspect-square rounded overflow-hidden bg-zam-background hover:opacity-80 transition-opacity"
-                        title={media.kind === "video"
-                            ? t("roomMediaPanel.play", { name: media.name })
-                            : media.name}
-                    >
-                        {#if thumb}
-                            <!-- Decrypted or unencrypted thumbnail -->
-                            <img
-                                src={thumb}
-                                alt={media.name}
-                                loading="lazy"
-                                use:fullImage={() => tileOriginal(media)}
-                                data-own-retry
-                                class="w-full h-full object-cover"
-                                onerror={() => {
-                                    const id = mediaItemKey(media);
-                                    if (
-                                        !media.encrypted &&
-                                        media.kind === "image" &&
-                                        !thumbUseFull[id] &&
-                                        !shouldSkipServerThumbnail(
-                                            media.mimetype,
-                                            media.name,
-                                        )
-                                    ) {
-                                        thumbUseFull[id] = true;
-                                        return;
-                                    }
-                                    if (!healTried.has(id) && thumb) {
-                                        healTried.add(id);
-                                        const gen = blobGen;
-                                        const local =
-                                            thumb.startsWith("blob:") ||
-                                            thumb.startsWith("data:");
-                                        const heal = local
-                                            ? fallbackDecodedUrl(thumb)
-                                            : authedMediaBlobUrl(
-                                                  thumb,
-                                                  imageMimeHint(
-                                                      media.mimetype,
-                                                      media.name,
-                                                  ),
-                                              );
-                                        void heal.then((url) => {
-                                            if (!url) {
-                                                if (gen === blobGen)
-                                                    thumbFailed[id] = true;
-                                                return;
-                                            }
-                                            if (gen !== blobGen) {
-                                                URL.revokeObjectURL(url);
-                                                return;
-                                            }
-                                            healedThumbs[id] = url;
-                                        });
-                                        return;
-                                    }
-                                    thumbFailed[id] = true;
-                                }}
-                            />
-                        {:else if media.kind === "video"}
-                            <!-- Nothing to show: a flat tile that lets the play
+                    <div class="relative group">
+                        <button
+                            onclick={() => openViewer(media)}
+                            use:nearViewport={mediaItemKey(media)}
+                            class="relative block w-full aspect-square rounded overflow-hidden bg-zam-background hover:opacity-80 transition-opacity"
+                            title={media.kind === "video"
+                                ? t("roomMediaPanel.play", { name: media.name })
+                                : media.name}
+                        >
+                            {#if thumb}
+                                <!-- Decrypted or unencrypted thumbnail -->
+                                <img
+                                    src={thumb}
+                                    alt={media.name}
+                                    loading="lazy"
+                                    use:fullImage={() => tileOriginal(media)}
+                                    data-own-retry
+                                    class="w-full h-full object-cover"
+                                    onerror={() => {
+                                        const id = mediaItemKey(media);
+                                        if (
+                                            !media.encrypted &&
+                                            media.kind === "image" &&
+                                            !thumbUseFull[id] &&
+                                            !shouldSkipServerThumbnail(
+                                                media.mimetype,
+                                                media.name,
+                                            )
+                                        ) {
+                                            thumbUseFull[id] = true;
+                                            return;
+                                        }
+                                        if (!healTried.has(id) && thumb) {
+                                            healTried.add(id);
+                                            const gen = blobGen;
+                                            const local =
+                                                thumb.startsWith("blob:") ||
+                                                thumb.startsWith("data:");
+                                            const heal = local
+                                                ? fallbackDecodedUrl(thumb)
+                                                : authedMediaBlobUrl(
+                                                      thumb,
+                                                      imageMimeHint(
+                                                          media.mimetype,
+                                                          media.name,
+                                                      ),
+                                                  );
+                                            void heal.then((url) => {
+                                                if (!url) {
+                                                    if (gen === blobGen)
+                                                        thumbFailed[id] = true;
+                                                    return;
+                                                }
+                                                if (gen !== blobGen) {
+                                                    URL.revokeObjectURL(url);
+                                                    return;
+                                                }
+                                                healedThumbs[id] = url;
+                                            });
+                                            return;
+                                        }
+                                        thumbFailed[id] = true;
+                                    }}
+                                />
+                            {:else if media.kind === "video"}
+                                <!-- Nothing to show: a flat tile that lets the play
                                  badge below carry the meaning on its own. -->
-                            <div
-                                class="w-full h-full bg-zam-backgroundTertiary"
-                            ></div>
-                        {:else if media.kind === "image" && imageTooLargeForTile(media, currentImageLimits())}
-                            <!-- Too big to preview (utils/oversizedImage); the
+                                <div
+                                    class="w-full h-full bg-zam-backgroundTertiary"
+                                ></div>
+                            {:else if media.kind === "image" && imageTooLargeForTile(media, currentImageLimits())}
+                                <!-- Too big to preview (utils/oversizedImage); the
                                  viewer loads it. -->
-                            <span
-                                class="w-full h-full flex items-center justify-center bg-zam-backgroundTertiary text-zam-textMuted"
-                            >
-                                <ImageIcon class="w-6 h-6" />
-                            </span>
-                        {/if}
-                        {#if media.kind === "video"}
-                            <!-- Play affordance: a still tile that reads as
-                                 playable, with no media element behind it. -->
-                            <span
-                                class="absolute inset-0 flex items-center justify-center"
-                            >
                                 <span
-                                    class="w-9 h-9 rounded-full bg-black/60 flex items-center justify-center"
+                                    class="w-full h-full flex items-center justify-center bg-zam-backgroundTertiary text-zam-textMuted"
                                 >
-                                    <svg
-                                        class="w-4 h-4 text-white ms-0.5"
-                                        fill="currentColor"
-                                        viewBox="0 0 24 24"
-                                        ><path d="M8 5v14l11-7z" /></svg
-                                    >
+                                    <ImageIcon class="w-6 h-6" />
                                 </span>
-                            </span>
-                            <span
-                                class="absolute bottom-1 end-1 px-1 rounded bg-black/60 text-white text-[0.625rem]"
-                                >{duration || t("roomMediaPanel.video")}</span
-                            >
-                        {/if}
-                    </button>
+                            {/if}
+                            {#if media.kind === "video"}
+                                <!-- Play affordance: a still tile that reads as
+                                 playable, with no media element behind it. -->
+                                <span
+                                    class="absolute inset-0 flex items-center justify-center"
+                                >
+                                    <span
+                                        class="w-9 h-9 rounded-full bg-black/60 flex items-center justify-center"
+                                    >
+                                        <svg
+                                            class="w-4 h-4 text-white ms-0.5"
+                                            fill="currentColor"
+                                            viewBox="0 0 24 24"
+                                            ><path d="M8 5v14l11-7z" /></svg
+                                        >
+                                    </span>
+                                </span>
+                                <span
+                                    class="absolute bottom-1 end-1 px-1 rounded bg-black/60 text-white text-[0.625rem]"
+                                    >{duration ||
+                                        t("roomMediaPanel.video")}</span
+                                >
+                            {/if}
+                        </button>
+                        <!-- A sibling, not inside the tile: a button cannot hold a
+                         button. Always shown on touch, on hover elsewhere. -->
+                        <button
+                            onclick={() => jumpTo(media)}
+                            title={t("roomMediaPanel.jumpToMessage")}
+                            aria-label={t("roomMediaPanel.jumpToMessage")}
+                            class="absolute top-1 start-1 p-1 rounded bg-black/60 text-white hover:bg-black/80 transition-opacity {interfaceState.isMobile
+                                ? ''
+                                : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}"
+                        >
+                            <MessageSquare class="w-3.5 h-3.5" />
+                        </button>
+                    </div>
                 {/each}
             </div>
         {:else}
             <div class="p-2 space-y-1">
                 {#each split.files as file (mediaItemKey(file))}
-                    <button
-                        onclick={(e) => download(file, e.shiftKey)}
-                        class="w-full text-start p-2 rounded-lg hover:bg-zam-messageHover transition-colors"
+                    <div
+                        class="flex items-center rounded-lg hover:bg-zam-messageHover transition-colors group"
                     >
-                        <p
-                            class="text-xs font-semibold text-zam-textPrimary truncate"
+                        <button
+                            onclick={(e) => download(file, e.shiftKey)}
+                            class="flex-1 min-w-0 text-start p-2"
                         >
-                            {file.name}
-                        </p>
-                        <p class="text-xs text-zam-textMuted">
-                            {formatMediaSize(file.size) ||
-                                (file.kind === "audio"
-                                    ? t("roomMediaPanel.audio")
-                                    : t("roomMediaPanel.file"))}
-                        </p>
-                    </button>
+                            <p
+                                class="text-xs font-semibold text-zam-textPrimary truncate"
+                            >
+                                {file.name}
+                            </p>
+                            <p class="text-xs text-zam-textMuted">
+                                {formatMediaSize(file.size) ||
+                                    (file.kind === "audio"
+                                        ? t("roomMediaPanel.audio")
+                                        : t("roomMediaPanel.file"))}
+                            </p>
+                        </button>
+                        <button
+                            onclick={() => jumpTo(file)}
+                            title={t("roomMediaPanel.jumpToMessage")}
+                            aria-label={t("roomMediaPanel.jumpToMessage")}
+                            class="p-2 me-1 rounded text-zam-textMuted hover:text-zam-textPrimary transition-opacity {interfaceState.isMobile
+                                ? ''
+                                : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}"
+                        >
+                            <MessageSquare class="w-4 h-4" />
+                        </button>
+                    </div>
                 {/each}
             </div>
         {/if}
@@ -909,6 +948,7 @@
                 mimetype={item.mimetype}
                 sizeHint={item.size}
                 onClose={() => (viewerIndex = null)}
+                onJumpToMessage={() => jumpTo(item)}
                 onPrev={viewerIndex > 0 ? () => step(-1) : undefined}
                 onNext={viewerIndex < gallery.length - 1
                     ? () => step(1)

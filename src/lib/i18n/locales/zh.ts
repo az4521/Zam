@@ -1170,6 +1170,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/ui/Lightbox.svelte
     "lightbox.closeViewer": "关闭{mediaNoun}查看器",
     "lightbox.viewer": "{MediaNoun}查看器{value}",
+    "lightbox.jumpToMessage": "跳转到消息",
     "lightbox.download": "下载",
     "lightbox.previous": "上一个",
     "lightbox.previous2": "上一个{mediaNoun}",
@@ -2294,6 +2295,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.failedToSetOrder": "设置排序失败",
 
     // src/lib/components/layout/RoomMediaPanel.svelte
+    "roomMediaPanel.jumpToMessage": "跳转到消息",
     "roomMediaPanel.media": "媒体",
     "roomMediaPanel.closeMediaPanel": "关闭媒体面板",
     "roomMediaPanel.media2": "媒体（{length}{value}）",

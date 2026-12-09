@@ -44,6 +44,9 @@
          *  key step to the neighbouring item; omit at the ends of the list. */
         onPrev?: () => void;
         onNext?: () => void;
+        /** When set, a button that closes the viewer's context and shows the
+         *  message this media was sent in (the room media panel). */
+        onJumpToMessage?: () => void;
         /** Gallery position text ("2 of 5") from galleryPositionLabel. Shown
          *  as a chip and announced politely on every step; omit it (or pass
          *  null) for a single item. */
@@ -150,6 +153,7 @@
         favourite,
         onPrev,
         onNext,
+        onJumpToMessage,
         position = null,
         encryptedFile,
         mimetype = null,
@@ -1367,6 +1371,28 @@
                             />
                         </svg>
                     {/if}
+                </button>
+            {/if}
+            {#if onJumpToMessage}
+                <button
+                    onclick={onJumpToMessage}
+                    title={t("lightbox.jumpToMessage")}
+                    aria-label={t("lightbox.jumpToMessage")}
+                    class="p-2 rounded-full bg-black/50 text-white hover:bg-black/70 transition-colors"
+                >
+                    <svg
+                        class="w-5 h-5"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        viewBox="0 0 24 24"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
+                        />
+                    </svg>
                 </button>
             {/if}
             <button

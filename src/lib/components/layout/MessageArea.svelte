@@ -3952,7 +3952,11 @@
                         onOpenThread={openThread}
                     />
                 {:else if showMediaPanel}
-                    <RoomMediaPanel {room} onClose={closeSidebar} />
+                    <RoomMediaPanel
+                        {room}
+                        onClose={closeSidebar}
+                        onJumpTo={scrollToMessage}
+                    />
                 {:else}
                     <PinnedMessagesPanel
                         {room}
@@ -3979,7 +3983,11 @@
                 onOpenThread={openThread}
             />
         {:else if showMediaPanel}
-            <RoomMediaPanel {room} onClose={closeSidebar} />
+            <RoomMediaPanel
+                {room}
+                onClose={closeSidebar}
+                onJumpTo={scrollToMessage}
+            />
         {:else if showWidgetsPanel}
             <WidgetsPanel {room} onClose={closeSidebar} />
         {:else if showPinnedPanel}

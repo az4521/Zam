@@ -1244,6 +1244,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/ui/Lightbox.svelte
     "lightbox.closeViewer": "Закрити перегляд ({mediaNoun})",
     "lightbox.viewer": "Перегляд: {MediaNoun}{value}",
+    "lightbox.jumpToMessage": "Перейти до повідомлення",
     "lightbox.download": "Завантажити",
     "lightbox.previous": "Попереднє",
     "lightbox.previous2": "Попереднє ({mediaNoun})",
@@ -2488,6 +2489,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.failedToSetOrder": "Не вдалося задати порядок",
 
     // src/lib/components/layout/RoomMediaPanel.svelte
+    "roomMediaPanel.jumpToMessage": "Перейти до повідомлення",
     "roomMediaPanel.media": "Медіа",
     "roomMediaPanel.closeMediaPanel": "Закрити панель медіа",
     "roomMediaPanel.media2": "Медіа ({length}{value})",

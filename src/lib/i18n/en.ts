@@ -1213,6 +1213,7 @@ export const en = {
     // src/lib/components/ui/Lightbox.svelte
     "lightbox.closeViewer": "Close {mediaNoun} viewer",
     "lightbox.viewer": "{MediaNoun} viewer{value}",
+    "lightbox.jumpToMessage": "Jump to message",
     "lightbox.download": "Download",
     "lightbox.previous": "Previous",
     "lightbox.previous2": "Previous {mediaNoun}",
@@ -2437,6 +2438,7 @@ export const en = {
     "roomList.failedToSetOrder": "Failed to set order",
 
     // src/lib/components/layout/RoomMediaPanel.svelte
+    "roomMediaPanel.jumpToMessage": "Jump to message",
     "roomMediaPanel.media": "Media",
     "roomMediaPanel.closeMediaPanel": "Close media panel",
     "roomMediaPanel.media2": "Media ({length}{value})",

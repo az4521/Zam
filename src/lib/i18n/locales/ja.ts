@@ -1021,6 +1021,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "joinConsentDialog.joinRoom": "ルームに参加",
     "lightbox.closeViewer": "{mediaNoun}ビューアを閉じる",
     "lightbox.viewer": "{MediaNoun}ビューア{value}",
+    "lightbox.jumpToMessage": "メッセージへ移動",
     "lightbox.download": "ダウンロード",
     "lightbox.previous": "前へ",
     "lightbox.previous2": "前の{mediaNoun}",
@@ -2140,6 +2141,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.orderMustBeBetween0And":
         "並び順は0から1の間で指定してください。代わりに {value} を使用しました。",
     "roomList.failedToSetOrder": "並び順を設定できませんでした",
+    "roomMediaPanel.jumpToMessage": "メッセージへ移動",
     "roomMediaPanel.media": "メディア",
     "roomMediaPanel.closeMediaPanel": "メディアパネルを閉じる",
     "roomMediaPanel.media2": "メディア（{length}{value}）",
