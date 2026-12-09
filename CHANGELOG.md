@@ -4,6 +4,24 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.57
+
+✨ **New**
+
+- **Jump to a message from the media panel.** Each image, video and file in the room media panel has a jump button (always visible on touch, on hover on desktop), and the viewer opened from the panel has one beside download. On a phone the panel closes after jumping.
+- **Download card for very large images.** Images over 100 MB or 64 megapixels show a card with their thumbnail, size, dimensions, a download button and "Open anyway" instead of loading in the timeline. Both limits can be changed in debug settings. Sizes of a gigabyte and up now read in GB.
+
+🐛 **Fixed**
+
+- **Images retry more patiently.** An image that fails for a temporary reason retries with an increasing wait (1.5 s up to a minute) before showing the Retry button. A rate-limited image (429) waits as long as the server asks and keeps retrying until it loads. Images waiting to retry also load as soon as the connection comes back, including when a proxy such as Tor finishes connecting.
+- **Huge images no longer freeze tiles.** Print-resolution images (such as very large JPEG XL files) show their thumbnail or a "large image" card in the timeline, media panel, galleries and pinned messages instead of decoding the full original; the original loads only in the viewer.
+- **The media panel is full width on phones**, and its viewer opens full screen instead of inside the drawer.
+- **Smoother swipes in the media panel viewer**, which also plays GIF videos muted and looping like a GIF.
+- **The viewer never flashes the previous image** on a slow step or swipe.
+- **GIF videos look much better.** They are sent at far higher quality while still smaller than the GIF.
+- **GIF videos no longer stall** after a frame that is held for a long time.
+- **Transparent GIFs are sent as video** instead of falling back to the original GIF.
+
 ## v1.67.56
 
 ✨ **New**
