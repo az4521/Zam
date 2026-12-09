@@ -644,6 +644,8 @@ export const en = {
     "keybinds.action.nextMentionChannel": "Next channel with mentions",
     "keybinds.action.prevServer": "Previous space",
     "keybinds.action.nextServer": "Next space",
+    "keybinds.action.goToHome": "Go to Home",
+    "keybinds.action.goToSpace": "Go to space {n}",
     "keybinds.action.navigateBack": "Go back",
     "keybinds.action.navigateForward": "Go forward",
     "keybinds.action.previousTextChannel": "Return to previous channel",

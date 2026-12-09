@@ -609,6 +609,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.action.nextMentionChannel": "Salon suivant avec mentions",
     "keybinds.action.prevServer": "Espace précédent",
     "keybinds.action.nextServer": "Espace suivant",
+    "keybinds.action.goToHome": "Aller à l'accueil",
+    "keybinds.action.goToSpace": "Aller à l'espace {n}",
     "keybinds.action.navigateBack": "Retour",
     "keybinds.action.navigateForward": "Suivant",
     "keybinds.action.previousTextChannel": "Revenir au salon précédent",

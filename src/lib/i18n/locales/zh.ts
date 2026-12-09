@@ -626,6 +626,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.action.nextMentionChannel": "下一个有提及的频道",
     "keybinds.action.prevServer": "上一个空间",
     "keybinds.action.nextServer": "下一个空间",
+    "keybinds.action.goToHome": "转到主页",
+    "keybinds.action.goToSpace": "转到空间 {n}",
     "keybinds.action.navigateBack": "后退",
     "keybinds.action.navigateForward": "前进",
     "keybinds.action.previousTextChannel": "返回上一个频道",

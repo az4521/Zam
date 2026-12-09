@@ -635,6 +635,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.action.nextMentionChannel": "Следующий канал с упоминаниями",
     "keybinds.action.prevServer": "Предыдущее пространство",
     "keybinds.action.nextServer": "Следующее пространство",
+    "keybinds.action.goToHome": "Перейти на главную",
+    "keybinds.action.goToSpace": "Перейти в пространство {n}",
     "keybinds.action.navigateBack": "Назад",
     "keybinds.action.navigateForward": "Вперёд",
     "keybinds.action.previousTextChannel": "Вернуться к предыдущему каналу",

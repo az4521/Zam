@@ -564,6 +564,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.action.nextMentionChannel": "メンションのある次のチャンネル",
     "keybinds.action.prevServer": "前のスペース",
     "keybinds.action.nextServer": "次のスペース",
+    "keybinds.action.goToHome": "ホームへ移動",
+    "keybinds.action.goToSpace": "スペース {n} へ移動",
     "keybinds.action.navigateBack": "戻る",
     "keybinds.action.navigateForward": "進む",
     "keybinds.action.previousTextChannel": "前のチャンネルに戻る",

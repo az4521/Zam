@@ -105,6 +105,25 @@ beforeEach(() => {
     sidebar([["a"], ["b"], ["c", "unread"], ["d"], ["e", "mention"]]);
 });
 
+describe("space jumps", () => {
+    it("Ctrl+1 is Home and Ctrl+2 to Ctrl+9 the rail's spaces in order", () => {
+        document.body.innerHTML =
+            `<button data-nav-space=""></button>` +
+            `<button data-nav-space="!s1"></button>` +
+            `<button data-nav-space="!s2"></button>`;
+        expect(handleKeybindDown(key("3", { ctrlKey: true }, "Digit3"))).toBe(
+            true,
+        );
+        expect(rooms.setActiveSpace).toHaveBeenLastCalledWith("!s2");
+        handleKeybindDown(key("1", { ctrlKey: true }, "Digit1"));
+        expect(rooms.setActiveSpace).toHaveBeenLastCalledWith(null);
+        // No fourth slot: the key is left to the page.
+        expect(handleKeybindDown(key("4", { ctrlKey: true }, "Digit4"))).toBe(
+            false,
+        );
+    });
+});
+
 describe("channel navigation", () => {
     it("moves through the sidebar's rooms, wrapping", () => {
         expect(handleKeybindDown(key("ArrowDown", { altKey: true }))).toBe(

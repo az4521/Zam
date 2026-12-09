@@ -146,14 +146,27 @@ function stepRoom(
     return null;
 }
 
+/** The rail as rendered: Home ("") first, then spaces (open folders' too). */
+function navSpaces(): string[] {
+    return [...document.querySelectorAll<HTMLElement>("[data-nav-space]")].map(
+        (el) => el.dataset.navSpace ?? "",
+    );
+}
+
 function stepSpace(dir: 1 | -1): boolean {
-    const ids = [
-        ...document.querySelectorAll<HTMLElement>("[data-nav-space]"),
-    ].map((el) => el.dataset.navSpace ?? "");
+    const ids = navSpaces();
     if (ids.length < 2) return false;
     const cur = Math.max(0, ids.indexOf(roomsState.activeSpaceId ?? ""));
     const next = ids[(cur + dir + ids.length) % ids.length];
     setActiveSpace(next || null);
+    return true;
+}
+
+/** Ctrl+1 to Ctrl+9: rail slot `i` (0 is Home). */
+function jumpToSpace(i: number): boolean {
+    const ids = navSpaces();
+    if (i >= ids.length) return false;
+    setActiveSpace(ids[i] || null);
     return true;
 }
 
@@ -209,6 +222,17 @@ function run(id: KeybindAction): boolean {
         case "prevServer":
         case "nextServer":
             return stepSpace(id === "nextServer" ? 1 : -1);
+        case "goToHome":
+            return jumpToSpace(0);
+        case "goToSpace1":
+        case "goToSpace2":
+        case "goToSpace3":
+        case "goToSpace4":
+        case "goToSpace5":
+        case "goToSpace6":
+        case "goToSpace7":
+        case "goToSpace8":
+            return jumpToSpace(Number(id.slice("goToSpace".length)));
         case "navigateBack":
             return goHistory(-1);
         case "navigateForward":

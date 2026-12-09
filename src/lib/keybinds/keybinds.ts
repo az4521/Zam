@@ -32,6 +32,8 @@ export type KeybindAction =
     | "nextMentionChannel"
     | "prevServer"
     | "nextServer"
+    | "goToHome"
+    | GoToSpaceAction
     | "navigateBack"
     | "navigateForward"
     | "previousTextChannel"
@@ -66,6 +68,9 @@ export type KeybindAction =
     | "shortcutsHelp"
     | "toggleDebug"
     | "toggleStreamerMode";
+
+/** Jump to the Nth space in the rail (after Home), as rendered. */
+export type GoToSpaceAction = `goToSpace${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`;
 
 export interface KeybindDef {
     id: KeybindAction;
@@ -119,6 +124,13 @@ export const KEYBIND_DEFS: readonly KeybindDef[] = [
         category: "navigation",
         defaultBinding: "Mod+Alt+ArrowDown",
     },
+    // Mod+1 to Mod+9: Home, then the first eight spaces in the rail.
+    { id: "goToHome", category: "navigation", defaultBinding: "Mod+1" },
+    ...([1, 2, 3, 4, 5, 6, 7, 8] as const).map((n): KeybindDef => ({
+        id: `goToSpace${n}`,
+        category: "navigation",
+        defaultBinding: `Mod+${n + 1}`,
+    })),
     {
         id: "navigateBack",
         category: "navigation",
