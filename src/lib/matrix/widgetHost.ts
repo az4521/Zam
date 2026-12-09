@@ -65,6 +65,7 @@ import {
     uploadEncryptedBytes,
 } from "$lib/matrix/media";
 import type { EncryptedFileInfo } from "$lib/utils/decryptAttachment";
+import { widgetUploadBodyToFile } from "$lib/utils/widgetUpload";
 import {
     BUNDLE_FALLBACK_URL,
     BUNDLE_MAX_BYTES,
@@ -1310,9 +1311,8 @@ export class ZamWidgetDriver extends WidgetDriver {
         file: XMLHttpRequestBodyInit,
     ): Promise<{ contentUri: string }> {
         this.client();
-        if (!(file instanceof File))
-            throw new Error("widget upload needs a file");
-        return { contentUri: await uploadContent(file) };
+        const upload = await widgetUploadBodyToFile(file);
+        return { contentUri: await uploadContent(upload) };
     }
 
     override async downloadFile(
