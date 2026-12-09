@@ -53,13 +53,35 @@ describe("stickerAttachmentTarget", () => {
 });
 
 describe("buildStickerAttachmentContent & parseStickerAttachment", () => {
-    it("builds normalized content with mentions suppression and parses it back", () => {
+    function assertAllNumbersAreSafeIntegers(value: unknown): void {
+        if (typeof value === "number") {
+            expect(Number.isSafeInteger(value)).toBe(true);
+            return;
+        }
+        if (Array.isArray(value)) {
+            for (const item of value) assertAllNumbersAreSafeIntegers(item);
+            return;
+        }
+        if (value && typeof value === "object") {
+            for (const v of Object.values(value)) {
+                assertAllNumbersAreSafeIntegers(v);
+            }
+        }
+    }
+
+    it("encodes all numeric fields as Canonical-JSON-safe integers and round-trips", () => {
         const content = buildStickerAttachmentContent(
             "$target",
             {
                 mxcUrl: "mxc://example.org/abc123",
                 body: "   happy cat   ",
-                info: { w: 128, h: 128 },
+                info: {
+                    w: 128.7,
+                    h: 128.2,
+                    size: 4321.9,
+                    mimetype: "image/webp",
+                    extraFloat: 1.5,
+                },
             },
             {
                 x: 0.123456,
@@ -72,10 +94,27 @@ describe("buildStickerAttachmentContent & parseStickerAttachment", () => {
             },
         );
 
+        assertAllNumbersAreSafeIntegers(content);
         expect(content["m.mentions"]).toEqual({});
         expect(content["m.relates_to"]).toEqual({
             rel_type: STICKER_ATTACHMENT_REL_TYPE,
             event_id: "$target",
+        });
+        expect(content.placement).toEqual({
+            v: 2,
+            x: 1235,
+            y: 9877,
+            ox: 24,
+            oy: -11,
+            scale: 126,
+            rotation: 13,
+            align: "end",
+        });
+        expect(content.info).toEqual({
+            mimetype: "image/webp",
+            w: 129,
+            h: 128,
+            size: 4322,
         });
 
         const parsed = parseStickerAttachment({
@@ -92,17 +131,51 @@ describe("buildStickerAttachmentContent & parseStickerAttachment", () => {
             ts: 1700000000000,
             url: "mxc://example.org/abc123",
             body: "happy cat",
-            info: { w: 128, h: 128 },
+            info: { mimetype: "image/webp", w: 129, h: 128, size: 4322 },
             placement: {
                 x: 0.1235,
                 y: 0.9877,
-                ox: 24.4,
-                oy: -10.6,
+                ox: 24,
+                oy: -11,
                 scale: 1.26,
                 rotation: 13,
                 align: "end",
             },
             isPending: false,
+        });
+    });
+
+    it("still parses legacy v1 float placement events (without v: 2)", () => {
+        const parsed = parseStickerAttachment({
+            eventId: "$legacy",
+            sender: "@alice:example.org",
+            ts: 1700000000000,
+            content: {
+                url: "mxc://example.org/abc123",
+                body: "cat",
+                "m.relates_to": {
+                    rel_type: STICKER_ATTACHMENT_REL_TYPE,
+                    event_id: "$target",
+                },
+                placement: {
+                    x: 0.25,
+                    y: 0.75,
+                    ox: -12,
+                    oy: 6,
+                    scale: 1.15,
+                    rotation: -8,
+                    align: "start",
+                },
+            },
+        });
+        expect(parsed?.placement).toEqual({
+            x: 0.25,
+            y: 0.75,
+            ox: -12,
+            oy: 6,
+            scale: 1.15,
+            rotation: -8,
+            align: "start",
         });
     });
 
@@ -230,6 +303,52 @@ describe("buildStickerAttachmentContent & parseStickerAttachment", () => {
             },
         });
         expect(lowScale?.placement.scale).toBe(MIN_STICKER_SCALE);
+    });
+
+    it("supports scaling up to 1600% as an integer wire scale and clamps above 16", () => {
+        expect(MAX_STICKER_SCALE).toBe(16);
+        const content = buildStickerAttachmentContent(
+            "$target",
+            {
+                mxcUrl: "mxc://example.org/big",
+                body: "big cat",
+            },
+            {
+                x: 0.5,
+                y: 0.5,
+                ox: 0,
+                oy: 0,
+                scale: 16,
+                rotation: 0,
+                align: "start",
+            },
+        );
+        assertAllNumbersAreSafeIntegers(content);
+        expect((content.placement as Record<string, unknown>).v).toBe(2);
+        expect((content.placement as Record<string, unknown>).scale).toBe(1600);
+
+        const parsed = parseStickerAttachment({
+            eventId: "$stk-big",
+            sender: "@alice:example.org",
+            ts: 1700000000000,
+            content,
+        });
+        expect(parsed?.placement.scale).toBe(16);
+
+        const over = parseStickerAttachment({
+            eventId: "$stk-over",
+            sender: "@alice:example.org",
+            ts: 1700000000000,
+            content: {
+                "m.relates_to": {
+                    rel_type: STICKER_ATTACHMENT_REL_TYPE,
+                    event_id: "$target",
+                },
+                url: "mxc://example.org/big",
+                placement: { v: 2, x: 5000, y: 5000, scale: 2500 },
+            },
+        });
+        expect(over?.placement.scale).toBe(16);
     });
 });
 

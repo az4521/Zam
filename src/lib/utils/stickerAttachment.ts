@@ -21,12 +21,16 @@ export const COMPACT_STICKER_SIZE_PX = 56;
 export const COMPACT_CONTAINER_BREAKPOINT = 420;
 
 export const MIN_STICKER_SCALE = 0.5;
-export const MAX_STICKER_SCALE = 1.8;
+export const MAX_STICKER_SCALE = 16;
 export const MAX_STICKER_ROTATION = 45;
 export const MAX_OVERHANG_X = 160;
 export const MAX_OVERHANG_Y = 24;
 export const MAX_STICKERS_PER_MESSAGE = 20;
 export const MAX_STICKER_BODY_LENGTH = 100;
+
+export const PLACEMENT_WIRE_VERSION = 2;
+export const PLACEMENT_COORD_SCALE = 10000;
+export const PLACEMENT_SCALE_UNIT = 100;
 
 export type StickerAlign = "start" | "end";
 
@@ -90,17 +94,39 @@ function normalizePlacement(raw: StickerPlacement): StickerPlacement {
     return {
         x: roundTo(clamp(raw.x, 0, 1), 4),
         y: roundTo(clamp(raw.y, 0, 1), 4),
-        ox: roundTo(clamp(raw.ox, -MAX_OVERHANG_X, MAX_OVERHANG_X), 1),
-        oy: roundTo(clamp(raw.oy, -MAX_OVERHANG_Y, MAX_OVERHANG_Y), 1),
+        ox: Math.round(clamp(raw.ox, -MAX_OVERHANG_X, MAX_OVERHANG_X)) || 0,
+        oy: Math.round(clamp(raw.oy, -MAX_OVERHANG_Y, MAX_OVERHANG_Y)) || 0,
         scale: roundTo(
             clamp(raw.scale, MIN_STICKER_SCALE, MAX_STICKER_SCALE),
             2,
         ),
-        rotation: Math.round(
-            clamp(raw.rotation, -MAX_STICKER_ROTATION, MAX_STICKER_ROTATION),
-        ),
+        rotation:
+            Math.round(
+                clamp(
+                    raw.rotation,
+                    -MAX_STICKER_ROTATION,
+                    MAX_STICKER_ROTATION,
+                ),
+            ) || 0,
         align: raw.align === "end" ? "end" : "start",
     };
+}
+
+function sanitiseStickerInfo(
+    raw: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+    const out: Record<string, unknown> = {};
+    if (typeof raw.mimetype === "string" && raw.mimetype) {
+        out.mimetype = raw.mimetype;
+    }
+    for (const key of ["w", "h", "size"] as const) {
+        const val = raw[key];
+        if (typeof val === "number" && Number.isFinite(val) && val > 0) {
+            out[key] = Math.round(val);
+        }
+    }
+    return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /**
@@ -135,15 +161,25 @@ export function buildStickerAttachmentContent(
     const content: Record<string, unknown> = {
         body,
         url: sticker.mxcUrl,
-        placement: normalized,
+        placement: {
+            v: PLACEMENT_WIRE_VERSION,
+            x: Math.round(normalized.x * PLACEMENT_COORD_SCALE) || 0,
+            y: Math.round(normalized.y * PLACEMENT_COORD_SCALE) || 0,
+            ox: Math.round(normalized.ox) || 0,
+            oy: Math.round(normalized.oy) || 0,
+            scale: Math.round(normalized.scale * PLACEMENT_SCALE_UNIT) || 0,
+            rotation: Math.round(normalized.rotation) || 0,
+            align: normalized.align,
+        },
         "m.mentions": {},
         "m.relates_to": {
             rel_type: STICKER_ATTACHMENT_REL_TYPE,
             event_id: targetEventId,
         },
     };
-    if (sticker.info && typeof sticker.info === "object") {
-        content.info = sticker.info;
+    const info = sanitiseStickerInfo(sticker.info);
+    if (info) {
+        content.info = info;
     }
     return content;
 }
@@ -180,8 +216,16 @@ export function parseStickerAttachment(input: {
 
     const ox = typeof p.ox === "number" && Number.isFinite(p.ox) ? p.ox : 0;
     const oy = typeof p.oy === "number" && Number.isFinite(p.oy) ? p.oy : 0;
-    const scale =
-        typeof p.scale === "number" && Number.isFinite(p.scale) ? p.scale : 1;
+    const isV2 = p.v === PLACEMENT_WIRE_VERSION;
+    const x = isV2 ? p.x / PLACEMENT_COORD_SCALE : p.x;
+    const y = isV2 ? p.y / PLACEMENT_COORD_SCALE : p.y;
+    const rawScale =
+        typeof p.scale === "number" && Number.isFinite(p.scale)
+            ? p.scale
+            : isV2
+              ? PLACEMENT_SCALE_UNIT
+              : 1;
+    const scale = isV2 ? rawScale / PLACEMENT_SCALE_UNIT : rawScale;
     const rotation =
         typeof p.rotation === "number" && Number.isFinite(p.rotation)
             ? p.rotation
@@ -207,8 +251,8 @@ export function parseStickerAttachment(input: {
         body,
         info,
         placement: normalizePlacement({
-            x: p.x,
-            y: p.y,
+            x,
+            y,
             ox,
             oy,
             scale,

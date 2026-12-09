@@ -71,7 +71,7 @@ function stopAutoScroll(): void {
 function findScrollContainer(x: number, y: number): HTMLElement | null {
     const stack = document.elementsFromPoint(x, y);
     for (const el of stack) {
-        if (!(el instanceof HTMLElement)) continue;
+        if (!(el instanceof Element)) continue;
         const timeline = el.closest<HTMLElement>(
             '[data-zam-region="timeline"], [data-thread-scroll="true"]',
         );
@@ -87,7 +87,7 @@ function findEligibleSurface(
 ): HTMLElement | null {
     const stack = document.elementsFromPoint(x, y);
     for (const el of stack) {
-        if (!(el instanceof HTMLElement)) continue;
+        if (!(el instanceof Element)) continue;
         const direct = el.closest<HTMLElement>(
             '[data-sticker-surface][data-sticker-eligible="true"]',
         );
@@ -217,6 +217,14 @@ function clampScale(s: number): number {
     );
 }
 
+function stepScale(current: number, direction: 1 | -1): number {
+    const next =
+        direction > 0
+            ? Math.max(current + 0.1, current * 1.15)
+            : Math.min(current - 0.1, current / 1.15);
+    return clampScale(next);
+}
+
 export function cancelStickerDrag(): void {
     stopAutoScroll();
     cleanupListeners?.();
@@ -272,7 +280,7 @@ export function startStickerDrag(input: {
         e.preventDefault();
         const dir = e.deltaY > 0 ? 1 : -1;
         if (e.shiftKey) {
-            active.scale = clampScale(active.scale - dir * 0.1);
+            active.scale = stepScale(active.scale, e.deltaY > 0 ? -1 : 1);
         } else {
             active.rotation = clampRotation(active.rotation + dir * 10);
         }
@@ -295,11 +303,11 @@ export function startStickerDrag(input: {
             updateHoveredTarget();
         } else if (e.key === "-" || e.key === "_") {
             e.preventDefault();
-            active.scale = clampScale(active.scale - 0.1);
+            active.scale = stepScale(active.scale, -1);
             updateHoveredTarget();
         } else if (e.key === "=" || e.key === "+") {
             e.preventDefault();
-            active.scale = clampScale(active.scale + 0.1);
+            active.scale = stepScale(active.scale, 1);
             updateHoveredTarget();
         }
     };

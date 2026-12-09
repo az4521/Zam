@@ -113,10 +113,12 @@
         ro.observe(el);
         const rowEl = el.closest<HTMLElement>("[data-event-id]");
         if (rowEl && rowEl !== el) ro.observe(rowEl);
+        el.addEventListener("load", measure, true);
 
         return () => {
             cancelAnimationFrame(raf);
             ro.disconnect();
+            el.removeEventListener("load", measure, true);
         };
     });
 
@@ -264,7 +266,7 @@
     <div
         data-sticker-layer={eventId}
         aria-label={t("stickerAttachment.attachedStickers")}
-        class="pointer-events-none absolute inset-0 z-[12]"
+        class="pointer-events-none absolute inset-0 z-[15]"
     >
         {#each renderedStickers as item (item.sticker.eventId)}
             {@const { sticker, layout, src } = item}
@@ -280,7 +282,7 @@
                         name: sticker.body,
                     })}
                     title={sticker.body}
-                    class="pointer-events-auto absolute p-0 border-0 bg-transparent cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zam-accent rounded transition-transform duration-150 hover:z-[14] hover:scale-105"
+                    class="pointer-events-auto absolute p-0 border-0 bg-transparent cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zam-accent rounded transition-transform duration-150 hover:z-[18] hover:scale-105"
                     class:opacity-60={sticker.isPending}
                     style="left: {layout.left}px; top: {layout.top}px; width: {layout.size}px; height: {layout.size}px; transform: translate(-50%, -50%) rotate({layout.rotation}deg); filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));"
                 >
