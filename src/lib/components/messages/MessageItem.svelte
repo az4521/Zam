@@ -5029,8 +5029,8 @@
     </div>
 {/snippet}
 
-<!-- An image or sticker that stayed unavailable through every automatic
-     retry: say so, and let the user try again. -->
+<!-- An image or sticker that is permanently unavailable (a temporary
+     failure keeps retrying instead): say so, and let the user try again. -->
 {#snippet mediaLoadFailed()}
     <div
         class="flex items-center gap-2 p-3 bg-zam-backgroundSecondary rounded-lg mt-1 max-w-sm"

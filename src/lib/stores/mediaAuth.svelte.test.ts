@@ -26,6 +26,8 @@ import {
     installMediaHealer,
     isTransientMediaStatus,
     markSwMediaReady,
+    mediaRetryDelayMs,
+    noteSyncStateForMedia,
     swMediaAuth,
     type MediaRetry,
 } from "./mediaAuth.svelte";
@@ -239,11 +241,19 @@ describe("transient media failures", () => {
         ok: true,
         blob: async () => new Blob(["x"], { type: "image/png" }),
     });
-    const failWith = (status: number) => async () => ({
-        ok: false,
-        status,
-        blob: async () => new Blob(),
-    });
+    const failWith =
+        (
+            status: number,
+            headers: Record<string, string> = {},
+            body: unknown = {},
+        ) =>
+        async () => ({
+            ok: false,
+            status,
+            headers: new Headers(headers),
+            json: async () => body,
+            blob: async () => new Blob(),
+        });
     const networkError = async (): Promise<never> => {
         throw new TypeError("Failed to fetch");
     };
@@ -307,7 +317,7 @@ describe("transient media failures", () => {
         stop();
     });
 
-    it("gives up after three retries at 1.5s, 4s and 10s", async () => {
+    it("keeps retrying a transient failure, backing off to once a minute", async () => {
         fetchMock.mockImplementation(failWith(502));
         const { retry, stop } = mount(() => MEDIA + "b");
         void retry.onError();
@@ -321,17 +331,96 @@ describe("transient media failures", () => {
             [1, 3],
             [9_999, 3],
             [1, 4],
+            [30_000, 5],
+            [60_000, 6],
+            [60_000, 7],
+            [60_000, 8],
         ] as const) {
             await vi.advanceTimersByTimeAsync(ms);
             await settle();
             expect(fetchMock).toHaveBeenCalledTimes(calls);
         }
         flushSync();
-        expect(retry.failed).toBe(true);
-        expect(retry.pending).toBe(false);
+        expect(retry.failed).toBe(false);
+        expect(retry.pending).toBe(true);
 
+        fetchMock.mockImplementation(okResponse);
         await vi.advanceTimersByTimeAsync(60_000);
+        await settle();
+        flushSync();
+        expect(retry.src).toMatch(/^blob:retry-/);
+        expect(retry.pending).toBe(false);
+        stop();
+    });
+
+    it("waits as long as a 429's Retry-After says, not the backoff", async () => {
+        fetchMock.mockImplementationOnce(failWith(429, { "retry-after": "7" }));
+        const { retry, stop } = mount(() => MEDIA + "ra");
+        void retry.onError();
+        await settle();
+        await vi.advanceTimersByTimeAsync(6_999);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(1);
+        await settle();
+        flushSync();
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(retry.src).toMatch(/^blob:retry-/);
+        stop();
+    });
+
+    it("falls back to a Matrix 429 body's retry_after_ms", async () => {
+        fetchMock.mockImplementationOnce(
+            failWith(
+                429,
+                {},
+                { errcode: "M_LIMIT_EXCEEDED", retry_after_ms: 2_500 },
+            ),
+        );
+        const { retry, stop } = mount(() => MEDIA + "rabody");
+        void retry.onError();
+        await settle();
+        await vi.advanceTimersByTimeAsync(2_499);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(1);
+        await settle();
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        stop();
+    });
+
+    it("computes retry delays", () => {
+        expect(mediaRetryDelayMs(0)).toBe(1_500);
+        expect(mediaRetryDelayMs(3)).toBe(30_000);
+        expect(mediaRetryDelayMs(50)).toBe(60_000);
+        // The server's wait wins over the backoff, either way.
+        expect(mediaRetryDelayMs(0, 20_000)).toBe(20_000);
+        expect(mediaRetryDelayMs(50, 5_000)).toBe(5_000);
+        // ...but "0" can't spin a loop.
+        expect(mediaRetryDelayMs(0, 0)).toBe(1_000);
+    });
+
+    it("retries at once when sync recovers (a proxy came up)", async () => {
+        noteSyncStateForMedia("SYNCING");
+        fetchMock.mockImplementation(networkError);
+        const { retry, stop } = mount(() => MEDIA + "proxy");
+        void retry.onError();
+        await settle();
+        await vi.advanceTimersByTimeAsync(15_500);
+        await settle();
         expect(fetchMock).toHaveBeenCalledTimes(4);
+
+        noteSyncStateForMedia("ERROR");
+        await settle();
+        expect(fetchMock).toHaveBeenCalledTimes(4);
+        fetchMock.mockImplementation(okResponse);
+        noteSyncStateForMedia("SYNCING");
+        await settle();
+        flushSync();
+        expect(fetchMock).toHaveBeenCalledTimes(5);
+        expect(retry.src).toMatch(/^blob:retry-/);
+        // Staying live doesn't fire again.
+        noteSyncStateForMedia("SYNCING");
+        await settle();
+        expect(fetchMock).toHaveBeenCalledTimes(5);
         stop();
     });
 
@@ -367,12 +456,12 @@ describe("transient media failures", () => {
         const { retry, stop } = mount(() => MEDIA + "online");
         void retry.onError();
         await settle();
-        // Exhaust the schedule so the media has given up.
+        // Deep into the schedule: the next try is a minute away.
         await vi.advanceTimersByTimeAsync(15_500);
         await settle();
         flushSync();
         expect(fetchMock).toHaveBeenCalledTimes(4);
-        expect(retry.failed).toBe(true);
+        expect(retry.pending).toBe(true);
 
         fetchMock.mockImplementation(okResponse);
         window.dispatchEvent(new Event("online"));

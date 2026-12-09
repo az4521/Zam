@@ -19,6 +19,7 @@
     import { isPendingOAuthCallback } from "$lib/matrix/oauth";
     import { unregisterPush } from "$lib/push";
     import { showToast } from "$lib/stores/toasts.svelte";
+    import { noteSyncStateForMedia } from "$lib/stores/mediaAuth.svelte";
     import { clearNativeSession, syncNativeSession } from "$lib/nativeSession";
     // The crypto-store delete helper is deliberately NOT imported here: session
     // expiry must never wipe the crypto store (user decision, 2026-07-30 — only
@@ -194,6 +195,7 @@
         const dispose = await startSync(
             (state) => {
                 auth.syncState = state;
+                noteSyncStateForMedia(state);
             },
             handleSessionExpired,
             (reason) => showToast(reason, { tone: "accent" }),
@@ -227,6 +229,7 @@
         const dispose = await startSync(
             (state) => {
                 auth.syncState = state;
+                noteSyncStateForMedia(state);
             },
             handleSessionExpired,
             (reason) => showToast(reason, { tone: "accent" }),

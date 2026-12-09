@@ -8,6 +8,7 @@ import { downscaleImage } from "$lib/utils/tileImage";
 import { BlobUrlCache } from "$lib/utils/blobUrlCache";
 import { fetchLaneBlob } from "$lib/matrix/mediaLane";
 import { onSessionTeardown } from "$lib/utils/sessionCleanup";
+import { parseRetryAfter } from "$lib/utils/usageLimits";
 
 class SessionBlobUrlCache extends BlobUrlCache {
     private inner: BlobUrlCache;
@@ -172,13 +173,48 @@ export function isTransientMediaStatus(status: number): boolean {
 
 /**
  * Result of an authed media fetch: the object URL, or why it failed.
- * `transient` failures (network error, 5xx, 429, 408) may succeed later.
+ * `transient` failures (network error, 5xx, 429, 408) may succeed later;
+ * `retryAfterMs` is how long the server asked us to wait, when it said.
  */
 export type MediaBlobResult =
-    { url: string } | { url: null; transient: boolean };
+    { url: string } | { url: null; transient: boolean; retryAfterMs?: number };
 
 type FetchedMediaBlob =
-    { ok: true; raw: Blob } | { ok: false; transient: boolean };
+    | { ok: true; raw: Blob }
+    | { ok: false; transient: boolean; retryAfterMs?: number };
+
+/**
+ * How long a 429 or 503 asked us to wait: the Retry-After header, else a
+ * Matrix 429 body's `retry_after_ms`. Undefined when the server didn't say.
+ */
+async function serverRetryAfterMs(res: Response): Promise<number | undefined> {
+    if (res.status !== 429 && res.status !== 503) return undefined;
+    const fromHeader = parseRetryAfter(res.headers?.get?.("retry-after"));
+    if (fromHeader !== undefined) return fromHeader;
+    if (res.status !== 429 || typeof res.json !== "function") return undefined;
+    try {
+        const body: unknown = await res.json();
+        const ms =
+            body && typeof body === "object"
+                ? (body as { retry_after_ms?: unknown }).retry_after_ms
+                : undefined;
+        return typeof ms === "number" && Number.isFinite(ms) && ms >= 0
+            ? ms
+            : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+async function failedFetch(res: Response): Promise<FetchedMediaBlob> {
+    if (!isTransientMediaStatus(res.status)) {
+        return { ok: false, transient: false };
+    }
+    const retryAfterMs = await serverRetryAfterMs(res);
+    return retryAfterMs === undefined
+        ? { ok: false, transient: true }
+        : { ok: false, transient: true, retryAfterMs };
+}
 
 async function fetchAuthedOrDownloadFallback(
     src: string,
@@ -222,13 +258,10 @@ async function fetchAuthedOrDownloadFallback(
                 }
                 return { ok: true, raw: second.raw };
             }
-            return {
-                ok: false,
-                transient: isTransientMediaStatus(second.res.status),
-            };
+            return failedFetch(second.res);
         }
     }
-    return { ok: false, transient: isTransientMediaStatus(res.status) };
+    return failedFetch(res);
 }
 
 async function maybeDecodeFallbackImage(blob: Blob): Promise<Blob> {
@@ -262,7 +295,15 @@ export async function authedMediaBlobResult(
     const c = mediaCreds();
     if (!c || !isAuthedMediaUrl(src)) return { url: null, transient: false };
     const fetched = await fetchAuthedOrDownloadFallback(src, c.token);
-    if (!fetched.ok) return { url: null, transient: fetched.transient };
+    if (!fetched.ok) {
+        return fetched.retryAfterMs === undefined
+            ? { url: null, transient: fetched.transient }
+            : {
+                  url: null,
+                  transient: fetched.transient,
+                  retryAfterMs: fetched.retryAfterMs,
+              };
+    }
     const { raw } = fetched;
     try {
         // Retyped like any attachment: these URLs sit in an <img>, where
@@ -550,6 +591,23 @@ const onlineRetryListeners = new Set<() => void>();
 function dispatchOnlineRetries(): void {
     for (const cb of [...onlineRetryListeners]) cb();
 }
+// The connection can come back without an `online` event: a proxy (Tor) that
+// was still starting fails every request as a network error while the OS
+// reports online the whole time. Sync recovering is the signal there.
+let syncWasLive = false;
+
+/**
+ * Feed every sync state change here. When sync becomes live again after an
+ * error, media waiting on a transient retry is fetched at once rather than at
+ * its next backoff step (up to a minute away).
+ */
+export function noteSyncStateForMedia(state: string | null | undefined): void {
+    const live = state === "SYNCING" || state === "PREPARED";
+    const recovered = live && !syncWasLive;
+    syncWasLive = live;
+    if (recovered) dispatchOnlineRetries();
+}
+
 function addOnlineRetryListener(cb: () => void): () => void {
     if (onlineRetryListeners.size === 0 && typeof window !== "undefined") {
         window.addEventListener("online", dispatchOnlineRetries);
@@ -563,15 +621,38 @@ function addOnlineRetryListener(cb: () => void): () => void {
     };
 }
 
-/** Waits before each automatic retry of a transient authed-fetch failure. */
-export const MEDIA_RETRY_DELAYS_MS = [1_500, 4_000, 10_000];
+/**
+ * Waits before each automatic retry of a transient authed-fetch failure. The
+ * last one repeats: a transient failure is retried until it succeeds.
+ */
+export const MEDIA_RETRY_DELAYS_MS = [1_500, 4_000, 10_000, 30_000, 60_000];
+
+/** Floor under a server's Retry-After, so "0" can't spin a request loop. */
+export const MEDIA_RETRY_MIN_MS = 1_000;
+
+/**
+ * The wait before retry number `attempt` (0-based). A server that said how
+ * long to wait (429 / 503 Retry-After, or a Matrix `retry_after_ms`) is taken
+ * at its word instead of the backoff.
+ */
+export function mediaRetryDelayMs(
+    attempt: number,
+    retryAfterMs?: number,
+): number {
+    if (retryAfterMs !== undefined) {
+        return Math.max(MEDIA_RETRY_MIN_MS, retryAfterMs);
+    }
+    return MEDIA_RETRY_DELAYS_MS[
+        Math.min(attempt, MEDIA_RETRY_DELAYS_MS.length - 1)
+    ];
+}
 
 export interface MediaRetry {
     /** The src to bind to the `<img>` — the original URL, or a healed blob URL. */
     readonly src: string | null | undefined;
     /**
-     * True once the media is genuinely unavailable: a permanent failure, or a
-     * transient one that stayed failed through every retry.
+     * True once the media is genuinely unavailable: a permanent failure
+     * (401/403/404, undecodable). A transient one keeps retrying instead.
      */
     readonly failed: boolean;
     /**
@@ -591,8 +672,9 @@ export interface MediaRetry {
  * returned `src` to the `<img>` and `onError` to its `onerror`. On a load
  * failure it fetches the media with auth and swaps to a blob URL — SW-independent,
  * so it works on an uncontrolled (hard-reloaded) page. A transient failure
- * (network, 5xx, 429, 408) is retried on a backoff, and at once when the window
- * comes back online; a permanent one (401/403/404) is not retried. If the media
+ * (network, 5xx, 429, 408) is retried until it succeeds: after the server's
+ * Retry-After when it gave one, else on a capped backoff, and at once when the
+ * window comes back online. A permanent one (401/403/404) is not retried. If the media
  * is still unavailable → `failed`, so the caller shows a placeholder.
  */
 export function createMediaRetry(
@@ -665,14 +747,15 @@ export function createMediaRetry(
             }
             if (r.transient) {
                 waitingSrc = s;
-                if (attempts < MEDIA_RETRY_DELAYS_MS.length) {
-                    // Stays pending: the placeholder shows until the retry.
-                    timer = window.setTimeout(() => {
+                // Stays pending: the placeholder shows until the retry.
+                timer = window.setTimeout(
+                    () => {
                         timer = 0;
                         startAuthed(s, g);
-                    }, MEDIA_RETRY_DELAYS_MS[attempts++]);
-                    return;
-                }
+                    },
+                    mediaRetryDelayMs(attempts++, r.retryAfterMs),
+                );
+                return;
             }
             pending = false;
             failed = true;
