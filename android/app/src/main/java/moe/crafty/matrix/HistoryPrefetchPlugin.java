@@ -68,12 +68,15 @@ public class HistoryPrefetchPlugin extends Plugin {
 
         try {
             HistoryPrefetchStore.setPlan(getContext(), plan, rooms);
+            if (HistoryPrefetchStore.hasPendingWork(getContext())) {
+                HistoryPrefetchWorker.enqueuePeriodic(getContext(), call.getBoolean("allowMetered", false));
+            } else {
+                HistoryPrefetchWorker.cancelAll(getContext());
+            }
         } catch (IOException e) {
             call.reject("history prefetch: could not save the plan");
             return;
         }
-        HistoryPrefetchWorker.enqueuePeriodic(getContext(), call.getBoolean("allowMetered", false));
-        HistoryPrefetchWorker.enqueueOnce(getContext());
         call.resolve();
     }
 
@@ -128,12 +131,22 @@ public class HistoryPrefetchPlugin extends Plugin {
             return;
         }
         try {
-            boolean remaining = HistoryPrefetchStore.clear(getContext(), accountKey);
-            if (!remaining) HistoryPrefetchWorker.cancelPeriodic(getContext());
+            HistoryPrefetchStore.clear(getContext(), accountKey);
+            if (!HistoryPrefetchStore.hasPendingWork(getContext())) {
+                HistoryPrefetchWorker.cancelAll(getContext());
+            }
         } catch (IOException e) {
             call.reject("history prefetch: could not clear");
             return;
         }
+        call.resolve();
+    }
+
+    /** Delete every account's plan and pages and cancel all scheduled prefetch work. */
+    @PluginMethod
+    public void clearAll(PluginCall call) {
+        HistoryPrefetchStore.clearAll(getContext());
+        HistoryPrefetchWorker.cancelAll(getContext());
         call.resolve();
     }
 

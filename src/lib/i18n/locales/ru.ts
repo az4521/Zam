@@ -5592,6 +5592,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundMessage.addToMine": "Добавить {name} в мои звуки",
     "soundMessage.alreadyMine": "Уже в ваших звуках",
     "soundMessage.added": "{name} добавлен в ваши звуки.",
+    "privacySafetySettings.backgroundHistoryPrefetch":
+        "Загружать историю комнат в фоне",
+    "privacySafetySettings.backgroundHistoryPrefetchHint":
+        "Заранее загружает старые зашифрованные сообщения, пока приложение закрыто, чтобы поиск завершился быстрее (на Android только во время зарядки). Выключите, чтобы индексировать только при открытом приложении.",
+    "messageSearchPanel.searchingOtherDevice": "Поиск на другом устройстве...",
+    "messageSearchPanel.searchedOtherDevice": "Найдено на другом устройстве",
+    "messageSearchPanel.includesOtherDevice":
+        "Включает результаты с другого устройства",
+    "messageSearchPanel.noOtherDevice":
+        "Локальная индексация выключена, и ни одно другое подтверждённое устройство не ответило, поэтому поиск по зашифрованным сообщениям не выполнен.",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ru };

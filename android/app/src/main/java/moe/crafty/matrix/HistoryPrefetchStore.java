@@ -221,7 +221,11 @@ final class HistoryPrefetchStore {
     }
 
     static File accountDir(Context ctx, String accountKey) {
-        return new File(root(ctx), sha256Hex(accountKey));
+        return accountDir(root(ctx), accountKey);
+    }
+
+    static File accountDir(File rootDir, String accountKey) {
+        return new File(rootDir, sha256Hex(accountKey));
     }
 
     static File roomDir(File accountDir, String roomId) {
@@ -244,9 +248,13 @@ final class HistoryPrefetchStore {
 
     /** Every saved plan, newest setPlan first. Corrupt plans are skipped. */
     static List<Plan> loadPlans(Context ctx) throws IOException {
+        return loadPlans(root(ctx));
+    }
+
+    static List<Plan> loadPlans(File rootDir) throws IOException {
         synchronized (LOCK) {
             List<Plan> out = new ArrayList<>();
-            File[] dirs = root(ctx).listFiles();
+            File[] dirs = rootDir.listFiles();
             if (dirs == null) return out;
             for (File d : dirs) {
                 Plan p = loadPlan(d);
@@ -290,8 +298,12 @@ final class HistoryPrefetchStore {
      * `from`; rooms no longer listed lose their pages.
      */
     static void setPlan(Context ctx, Plan incoming, List<RoomStart> rooms) throws IOException {
+        setPlan(root(ctx), incoming, rooms);
+    }
+
+    static void setPlan(File rootDir, Plan incoming, List<RoomStart> rooms) throws IOException {
         synchronized (LOCK) {
-            File acct = accountDir(ctx, incoming.accountKey);
+            File acct = accountDir(rootDir, incoming.accountKey);
             File roomsRoot = new File(acct, "rooms");
             Set<String> keep = new HashSet<>();
             List<String> planRooms = new ArrayList<>();
@@ -331,9 +343,24 @@ final class HistoryPrefetchStore {
 
     /** Delete the account's plan and pages. Returns true when another plan remains. */
     static boolean clear(Context ctx, String accountKey) throws IOException {
+        return clear(root(ctx), accountKey);
+    }
+
+    static boolean clear(File rootDir, String accountKey) throws IOException {
         synchronized (LOCK) {
-            deleteRecursively(accountDir(ctx, accountKey));
-            return !loadPlans(ctx).isEmpty();
+            deleteRecursively(accountDir(rootDir, accountKey));
+            return !loadPlans(rootDir).isEmpty();
+        }
+    }
+
+    /** Delete every account's plan and prefetched pages. */
+    static void clearAll(Context ctx) {
+        clearAll(root(ctx));
+    }
+
+    static void clearAll(File rootDir) {
+        synchronized (LOCK) {
+            deleteRecursively(rootDir);
         }
     }
 
@@ -476,8 +503,34 @@ final class HistoryPrefetchStore {
 
     /** Total bytes across all accounts, for the storage cap. */
     static long totalBytes(Context ctx) {
+        return totalBytes(root(ctx));
+    }
+
+    static long totalBytes(File rootDir) {
         synchronized (LOCK) {
-            return sizeOf(root(ctx));
+            return sizeOf(rootDir);
+        }
+    }
+
+    /**
+     * True when at least one valid plan has an unfinished room and total
+     * stored bytes remain below the storage cap.
+     */
+    static boolean hasPendingWork(Context ctx) throws IOException {
+        return hasPendingWork(root(ctx), STORAGE_CAP_BYTES);
+    }
+
+    static boolean hasPendingWork(File rootDir, long storageCapBytes) throws IOException {
+        synchronized (LOCK) {
+            if (sizeOf(rootDir) >= storageCapBytes) return false;
+            for (Plan p : loadPlans(rootDir)) {
+                if (p.tokenInvalid) continue;
+                for (String roomId : p.roomIds) {
+                    Chain c = loadChain(roomDir(p.dir, roomId));
+                    if (c != null && !c.done) return true;
+                }
+            }
+            return false;
         }
     }
 

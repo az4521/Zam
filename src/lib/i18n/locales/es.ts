@@ -5662,6 +5662,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundMessage.addToMine": "Añadir {name} a mis sonidos",
     "soundMessage.alreadyMine": "Ya está en tus sonidos",
     "soundMessage.added": "Se añadió {name} a tus sonidos.",
+    "privacySafetySettings.backgroundHistoryPrefetch":
+        "Descargar historial de salas en segundo plano",
+    "privacySafetySettings.backgroundHistoryPrefetchHint":
+        "Descarga por adelantado mensajes cifrados antiguos mientras la app está cerrada para que la búsqueda termine antes (en Android, solo mientras se carga). Desactívalo para indexar solo con la app abierta.",
+    "messageSearchPanel.searchingOtherDevice":
+        "Buscando en otro dispositivo...",
+    "messageSearchPanel.searchedOtherDevice": "Buscado en otro dispositivo",
+    "messageSearchPanel.includesOtherDevice":
+        "Incluye resultados de otro dispositivo",
+    "messageSearchPanel.noOtherDevice":
+        "La indexación local está desactivada y ningún otro dispositivo verificado respondió, así que no se pudieron buscar los mensajes cifrados.",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: es };

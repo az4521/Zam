@@ -679,6 +679,12 @@ export {
     getIndexedMedia,
 } from "./eventIndex";
 export type { LocalSearchResult } from "./eventIndex";
+export {
+    startPeerSearch,
+    stopPeerSearch,
+    searchPeerIndex,
+    type PeerSearchOutcome,
+} from "./peerSearch";
 
 function getIndexedDBFactory(): IDBFactory | null {
     try {

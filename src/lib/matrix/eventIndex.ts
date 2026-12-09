@@ -91,6 +91,7 @@ import {
     type TakenPrefetchPage,
 } from "$lib/utils/historyPrefetchPlan";
 import {
+    clearAllPrefetch,
     clearPrefetch,
     historyPrefetchAvailable,
     prefetchStatus,
@@ -1900,7 +1901,9 @@ async function crawlStep(
         const up = state?.upTs ?? Date.now();
         // Native may already hold the page for this exact token.
         const prefetched =
-            from !== null && historyPrefetchAvailable()
+            settingsState.backgroundHistoryPrefetch &&
+            from !== null &&
+            historyPrefetchAvailable()
                 ? await takePrefetchedPage(s.dbName, room.roomId, from)
                 : null;
         if (!prefetched && !serverAllowed) {
@@ -1961,6 +1964,10 @@ function pushPrefetchPlan(s: Session): Promise<void> {
 
 async function sendPrefetchPlan(s: Session): Promise<void> {
     if (!historyPrefetchAvailable() || s.stopped) return;
+    if (!settingsState.backgroundHistoryPrefetch) {
+        await clearAllPrefetch(s.dbName);
+        return;
+    }
     try {
         const accessToken = s.client.getAccessToken();
         if (!accessToken) return;
@@ -2000,7 +2007,7 @@ async function sendPrefetchPlan(s: Session): Promise<void> {
 /** Push the plan at most once per interval; the push reads the rows when it
  *  runs, so it always carries the latest tokens. */
 function schedulePrefetchPlan(s: Session): void {
-    if (prefetchTimer) return;
+    if (!settingsState.backgroundHistoryPrefetch || prefetchTimer) return;
     prefetchTimer = setTimeout(() => {
         prefetchTimer = null;
         void pushPrefetchPlan(s);
@@ -2010,7 +2017,14 @@ function schedulePrefetchPlan(s: Session): void {
 /** Push the plan now when the app goes to the background: native takes over there. */
 function onVisibilityChange(): void {
     const s = session;
-    if (s && !s.stopped && document.hidden) void pushPrefetchPlan(s);
+    if (
+        s &&
+        !s.stopped &&
+        document.hidden &&
+        settingsState.backgroundHistoryPrefetch
+    ) {
+        void pushPrefetchPlan(s);
+    }
 }
 
 // ── Full build lock ────────────────────────────────────────────────────────
@@ -2352,7 +2366,14 @@ export async function deleteEventIndex(
 /** Re-send the native prefetch plan now, e.g. after the metered setting
  *  changed, so the Android worker picks up its new network constraint. */
 export function refreshPrefetchPlan(): void {
-    if (session && !session.stopped) void pushPrefetchPlan(session);
+    if (session && !session.stopped) {
+        void pushPrefetchPlan(session);
+    } else if (
+        !settingsState.backgroundHistoryPrefetch &&
+        historyPrefetchAvailable()
+    ) {
+        void clearAllPrefetch();
+    }
 }
 
 /** Whether the index is running and can answer for encrypted rooms. */
@@ -2399,6 +2420,14 @@ function entryEvent(roomId: string, entry: CompactEntry): MatrixEvent {
         type: "m.room.message",
         content,
     });
+}
+
+/** Convert a compact index entry into a placeholder MatrixEvent. */
+export function indexEntryToEvent(
+    roomId: string,
+    entry: CompactEntry,
+): MatrixEvent {
+    return entryEvent(roomId, entry);
 }
 
 export interface LocalSearchResult {
@@ -2494,6 +2523,72 @@ export async function searchLocalIndex(
     };
 }
 
+async function scanRoomsRaw(
+    s: Session,
+    uniqueRooms: readonly string[],
+    parsed: ParsedSearchQuery,
+    onCollected?: (
+        collected: { roomId: string; entry: CompactEntry }[],
+    ) => void,
+    signal?: AbortSignal,
+): Promise<{
+    hits: { roomId: string; entry: CompactEntry }[];
+    complete: boolean;
+}> {
+    const db = await s.db;
+    await flush();
+    if (signal?.aborted) return { hits: [], complete: false };
+
+    const collected: { roomId: string; entry: CompactEntry }[] = [];
+    let allComplete = true;
+
+    for (const roomId of uniqueRooms) {
+        if (signal?.aborted || !isCurrent(s)) break;
+        const data = await readRoomSearchData(db, roomId);
+        if (!data.complete) allComplete = false;
+        const hits = await scanIndexInWorker({
+            blocks: data.blocks,
+            tail: data.tail,
+            redacted: data.redacted,
+            parsed,
+            signal,
+        });
+        if (hits.length > 0) {
+            for (const entry of hits) collected.push({ roomId, entry });
+            if (onCollected && !signal?.aborted) {
+                onCollected(collected);
+            }
+        }
+    }
+    if (signal?.aborted) return { hits: [], complete: false };
+    return {
+        hits: collected
+            .slice()
+            .sort((a, b) => b.entry.t - a.entry.t)
+            .slice(0, 500),
+        complete: allComplete,
+    };
+}
+
+/**
+ * Search across multiple encrypted rooms in the local index, returning raw
+ * compact entries sorted newest-first (capped at 500). Used for peer search.
+ */
+export async function searchLocalIndexRaw(
+    roomIds: readonly string[],
+    parsed: ParsedSearchQuery,
+    signal?: AbortSignal,
+): Promise<{
+    hits: { roomId: string; entry: CompactEntry }[];
+    complete: boolean;
+}> {
+    const s = session;
+    if (!s || signal?.aborted) return { hits: [], complete: false };
+    const uniqueRooms = [...new Set(roomIds)];
+    if (uniqueRooms.length === 0) return { hits: [], complete: true };
+    return scanRoomsRaw(s, uniqueRooms, parsed, undefined, signal);
+}
+
 /**
  * Search across multiple encrypted rooms in the local index, merging hits
  * newest-first (capped at 500) and streaming partial updates as rooms finish.
@@ -2511,40 +2606,25 @@ export async function searchLocalIndexRooms(
     if (uniqueRooms.length === 1) {
         return searchLocalIndex(uniqueRooms[0], parsed, onPartial, signal);
     }
-    const db = await s.db;
-    await flush();
-    if (signal?.aborted) return { events: [], complete: false };
-
-    const collected: { roomId: string; entry: CompactEntry }[] = [];
-    let allComplete = true;
-    const mergedSorted = () =>
-        collected
+    const mergedSorted = (
+        items: readonly { roomId: string; entry: CompactEntry }[],
+    ) =>
+        items
             .slice()
             .sort((a, b) => b.entry.t - a.entry.t)
             .slice(0, 500)
             .map((item) => entryEvent(item.roomId, item.entry));
 
-    for (const roomId of uniqueRooms) {
-        if (signal?.aborted || !isCurrent(s)) break;
-        const data = await readRoomSearchData(db, roomId);
-        if (!data.complete) allComplete = false;
-        const hits = await scanIndexInWorker({
-            blocks: data.blocks,
-            tail: data.tail,
-            redacted: data.redacted,
-            parsed,
-            signal,
-        });
-        if (hits.length > 0) {
-            for (const entry of hits) collected.push({ roomId, entry });
-            if (onPartial && !signal?.aborted) {
-                onPartial(mergedSorted());
-            }
-        }
-    }
+    const res = await scanRoomsRaw(
+        s,
+        uniqueRooms,
+        parsed,
+        onPartial ? (items) => onPartial(mergedSorted(items)) : undefined,
+        signal,
+    );
     return {
-        events: signal?.aborted ? [] : mergedSorted(),
-        complete: allComplete,
+        events: res.hits.map((item) => entryEvent(item.roomId, item.entry)),
+        complete: res.complete,
     };
 }
 

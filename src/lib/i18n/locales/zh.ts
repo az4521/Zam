@@ -5071,6 +5071,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundMessage.addToMine": "将 {name} 添加到我的音效",
     "soundMessage.alreadyMine": "已在我的音效中",
     "soundMessage.added": "已将 {name} 添加到你的音效。",
+    "privacySafetySettings.backgroundHistoryPrefetch": "在后台下载房间历史记录",
+    "privacySafetySettings.backgroundHistoryPrefetchHint":
+        "在应用关闭时预先获取较早的加密消息，以加快搜索索引完成速度（在 Android 上仅在充电时运行）。关闭后仅在应用打开时进行索引。",
+    "messageSearchPanel.searchingOtherDevice": "正在其他设备上搜索...",
+    "messageSearchPanel.searchedOtherDevice": "已在其他设备上搜索",
+    "messageSearchPanel.includesOtherDevice": "包含来自其他设备的结果",
+    "messageSearchPanel.noOtherDevice":
+        "本地索引已关闭且没有其他已验证设备响应，因此无法搜索加密消息。",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: zhCN };

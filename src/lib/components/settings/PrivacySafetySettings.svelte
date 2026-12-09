@@ -15,6 +15,7 @@
         setGifPickerMedia,
         setIndexEncryptedRooms,
         setPauseIndexOnMetered,
+        setBackgroundHistoryPrefetch,
         settingsState,
     } from "$lib/stores/settings.svelte";
     import type { LinkPreviewMedia } from "$lib/utils/linkPreviewPolicy";
@@ -26,6 +27,7 @@
         deleteEventIndex,
         refreshPrefetchPlan,
     } from "$lib/matrix/client";
+    import { historyPrefetchAvailable } from "$lib/matrix/historyPrefetch";
     import { syncNativeNotificationPrivacy } from "$lib/nativeSession";
     import { captureProtectionSupported } from "$lib/desktopCapture";
     import { mirrorReceiptPrivacy } from "$lib/receiptPrivacySync";
@@ -125,6 +127,11 @@
 
     function onTogglePauseIndexOnMetered(value: boolean) {
         setPauseIndexOnMetered(value);
+        refreshPrefetchPlan();
+    }
+
+    function onToggleBackgroundHistoryPrefetch(value: boolean) {
+        setBackgroundHistoryPrefetch(value);
         refreshPrefetchPlan();
     }
 
@@ -274,6 +281,31 @@
                     label={t("privacySafetySettings.pauseIndexOnMetered")}
                 />
             </div>
+            {#if historyPrefetchAvailable()}
+                <div
+                    class="flex items-center gap-3 py-2 border-b border-zam-divider"
+                >
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm text-zam-textPrimary">
+                            {t(
+                                "privacySafetySettings.backgroundHistoryPrefetch",
+                            )}
+                        </p>
+                        <p class="text-xs text-zam-textMuted">
+                            {t(
+                                "privacySafetySettings.backgroundHistoryPrefetchHint",
+                            )}
+                        </p>
+                    </div>
+                    <ToggleSwitch
+                        checked={settingsState.backgroundHistoryPrefetch}
+                        onChange={onToggleBackgroundHistoryPrefetch}
+                        label={t(
+                            "privacySafetySettings.backgroundHistoryPrefetch",
+                        )}
+                    />
+                </div>
+            {/if}
         {/if}
         <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
             <div class="flex-1 min-w-0">

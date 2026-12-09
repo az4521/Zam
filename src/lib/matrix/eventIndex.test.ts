@@ -31,6 +31,7 @@ import {
     getRedactedTombstones,
     importPeerEntries,
     importPeerRedactions,
+    refreshPrefetchPlan,
     runPendingRetries,
     resolveOriginTimes,
     readEntriesInRanges,
@@ -40,11 +41,13 @@ import {
     stopEventIndex,
 } from "./eventIndex";
 import {
+    clearAllPrefetch,
     clearPrefetch,
     historyPrefetchAvailable,
     setPrefetchPlan,
     takePrefetchedPage,
 } from "./historyPrefetch";
+import { settingsState } from "$lib/stores/settings.svelte";
 import { mediaFilterDefinition } from "$lib/utils/roomMedia";
 
 // The background crawler against a fake client and an in-memory IndexedDB.
@@ -91,6 +94,7 @@ vi.mock("./historyPrefetch", () => ({
     setPrefetchPlan: vi.fn(async () => {}),
     takePrefetchedPage: vi.fn(async () => null),
     clearPrefetch: vi.fn(async () => {}),
+    clearAllPrefetch: vi.fn(async () => {}),
     prefetchStatus: vi.fn(async () => null),
 }));
 
@@ -779,6 +783,11 @@ describe("v3 repair", () => {
 describe("the Android background download feeds the crawler", () => {
     beforeEach(() => {
         vi.mocked(historyPrefetchAvailable).mockReturnValue(true);
+        settingsState.backgroundHistoryPrefetch = true;
+    });
+
+    afterEach(() => {
+        settingsState.backgroundHistoryPrefetch = true;
     });
 
     function crawlRow(roomId: string) {
@@ -875,6 +884,63 @@ describe("the Android background download feeds the crawler", () => {
     it("clears the account's native download when its index is deleted", async () => {
         await deleteEventIndex(USER, DEVICE);
         expect(clearPrefetch).toHaveBeenCalledWith(ownDbName());
+    });
+
+    it("clears native prefetch and skips setPlan/takePage when backgroundHistoryPrefetch is off", async () => {
+        addRoom(ENC_ROOM, 2000);
+        client.script.set(ENC_ROOM, [
+            { chunk: [plainRaw("$e1", ENC_ROOM, 900, "e1")], end: "tokE1" },
+            { chunk: [plainRaw("$e2", ENC_ROOM, 800, "e2")], end: "tokE2" },
+        ]);
+        startEventIndex();
+        expect(await crawlOnceForTests()).toBe(true);
+
+        settingsState.backgroundHistoryPrefetch = false;
+        vi.mocked(setPrefetchPlan).mockClear();
+        vi.mocked(clearAllPrefetch).mockClear();
+
+        refreshPrefetchPlan();
+        await vi.waitFor(() =>
+            expect(clearAllPrefetch).toHaveBeenCalledWith(ownDbName()),
+        );
+        expect(setPrefetchPlan).not.toHaveBeenCalled();
+
+        document.dispatchEvent(new Event("visibilitychange"));
+        await Promise.resolve();
+        expect(setPrefetchPlan).not.toHaveBeenCalled();
+
+        vi.mocked(takePrefetchedPage).mockResolvedValueOnce({
+            chunk: [plainRaw("$pre", ENC_ROOM, 500, "from native")],
+            end: "tokPre",
+            fetchedAt: 1,
+        });
+        expect(await crawlOnceForTests()).toBe(true);
+        expect(takePrefetchedPage).not.toHaveBeenCalled();
+        expect(client.calls.get(ENC_ROOM)).toBe(2);
+        expect(await eventIdsIn(ENC_ROOM)).toEqual(["$e1", "$e2"]);
+    });
+
+    it("re-pushes the native plan when backgroundHistoryPrefetch is turned back on", async () => {
+        addRoom(ENC_ROOM, 2000);
+        client.script.set(ENC_ROOM, [
+            { chunk: [plainRaw("$e", ENC_ROOM, 900, "e")], end: "tokE" },
+        ]);
+        settingsState.backgroundHistoryPrefetch = false;
+        startEventIndex();
+        expect(await crawlOnceForTests()).toBe(true);
+
+        vi.mocked(setPrefetchPlan).mockClear();
+        settingsState.backgroundHistoryPrefetch = true;
+        refreshPrefetchPlan();
+
+        await vi.waitFor(() =>
+            expect(setPrefetchPlan).toHaveBeenLastCalledWith(
+                expect.objectContaining({
+                    accountKey: ownDbName(),
+                    rooms: [{ roomId: ENC_ROOM, from: "tokE" }],
+                }),
+            ),
+        );
     });
 });
 

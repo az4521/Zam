@@ -5722,6 +5722,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundMessage.addToMine": "{name} zu meinen Sounds hinzufügen",
     "soundMessage.alreadyMine": "Bereits in deinen Sounds",
     "soundMessage.added": "{name} wurde zu deinen Sounds hinzugefügt.",
+    "privacySafetySettings.backgroundHistoryPrefetch":
+        "Raumverlauf im Hintergrund herunterladen",
+    "privacySafetySettings.backgroundHistoryPrefetchHint":
+        "Lädt ältere verschlüsselte Nachrichten vorab, während die App geschlossen ist, damit die Suche schneller fertig wird (unter Android nur beim Laden). Ausschalten, um nur bei geöffneter App zu indizieren.",
+    "messageSearchPanel.searchingOtherDevice":
+        "Durchsuche ein anderes Gerät...",
+    "messageSearchPanel.searchedOtherDevice": "Auf einem anderen Gerät gesucht",
+    "messageSearchPanel.includesOtherDevice":
+        "Enthält Ergebnisse von einem anderen Gerät",
+    "messageSearchPanel.noOtherDevice":
+        "Die lokale Indizierung ist ausgeschaltet und kein anderes verifiziertes Gerät hat geantwortet, daher konnten verschlüsselte Nachrichten nicht durchsucht werden.",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: de };

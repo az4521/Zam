@@ -5683,6 +5683,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundMessage.addToMine": "Ajouter {name} à mes sons",
     "soundMessage.alreadyMine": "Déjà dans vos sons",
     "soundMessage.added": "{name} a été ajouté à vos sons.",
+    "privacySafetySettings.backgroundHistoryPrefetch":
+        "Télécharger l'historique des salons en arrière-plan",
+    "privacySafetySettings.backgroundHistoryPrefetchHint":
+        "Précharge les anciens messages chiffrés lorsque l'application est fermée afin que la recherche se termine plus vite (sous Android, uniquement en charge). Désactivez pour n'indexer que lorsque l'application est ouverte.",
+    "messageSearchPanel.searchingOtherDevice":
+        "Recherche sur un autre appareil...",
+    "messageSearchPanel.searchedOtherDevice": "Recherché sur un autre appareil",
+    "messageSearchPanel.includesOtherDevice":
+        "Inclut des résultats d'un autre appareil",
+    "messageSearchPanel.noOtherDevice":
+        "L'indexation locale est désactivée et aucun autre appareil vérifié n'a répondu, les messages chiffrés n'ont donc pas pu être recherchés.",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: fr };

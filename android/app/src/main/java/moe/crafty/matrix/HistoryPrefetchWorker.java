@@ -5,9 +5,7 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.work.Constraints;
 import androidx.work.ExistingPeriodicWorkPolicy;
-import androidx.work.ExistingWorkPolicy;
 import androidx.work.NetworkType;
-import androidx.work.OneTimeWorkRequest;
 import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkManager;
 import androidx.work.Worker;
@@ -36,6 +34,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -44,7 +43,7 @@ import java.util.concurrent.TimeUnit;
  * never decrypts anything.
  *
  * Each run walks the saved plans newest first, round-robin over their rooms,
- * and stops at the first budget it hits: 8 minutes, 300 pages, or 150 MB
+ * and stops at the first budget it hits: 3 minutes, 100 pages, or 150 MB
  * stored across accounts. Requests are paced 500 ms apart.
  *
  * Every request goes through ZamProxy.open, so it follows the same proxy
@@ -56,8 +55,10 @@ public class HistoryPrefetchWorker extends Worker {
     static final String PERIODIC_NAME = "history-prefetch-periodic";
     static final String ONCE_NAME = "history-prefetch-once";
 
-    private static final long BUDGET_MS = 8L * 60L * 1000L;
-    private static final int MAX_PAGES = 300;
+    private static final long BUDGET_MS = 3L * 60L * 1000L;
+    private static final int MAX_PAGES = 100;
+    private static final long PERIODIC_HOURS = 4L;
+    private static final long PERIODIC_FLEX_HOURS = 1L;
     private static final long PACE_MS = 500L;
     private static final long RETRY_DEFAULT_MS = 5000L;
     private static final long RETRY_CAP_MS = 30000L;
@@ -66,46 +67,47 @@ public class HistoryPrefetchWorker extends Worker {
     private static final int READ_TIMEOUT = 60000;
     private static final int MAX_BODY = 16 * 1024 * 1024;
 
+    private final CountDownLatch stopLatch = new CountDownLatch(1);
+
     public HistoryPrefetchWorker(@NonNull Context context, @NonNull WorkerParameters params) {
         super(context, params);
     }
 
     /**
-     * Every 2 h (flex 30 min), battery and storage not low, on unmetered
-     * networks unless the user turned off "pause on metered connections".
-     * UPDATE keeps the existing schedule and only swaps the constraints.
+     * Every 4 h (flex 1 h) while charging, battery and storage not low, on
+     * unmetered networks unless the user turned off "pause on metered
+     * connections". UPDATE keeps the existing schedule and only swaps the
+     * constraints. Also cancels any legacy one-time work from older APKs.
      */
     static void enqueuePeriodic(Context ctx, boolean allowMetered) {
         Constraints constraints = new Constraints.Builder()
             .setRequiredNetworkType(allowMetered ? NetworkType.CONNECTED : NetworkType.UNMETERED)
+            .setRequiresCharging(true)
             .setRequiresBatteryNotLow(true)
             .setRequiresStorageNotLow(true)
             .build();
         PeriodicWorkRequest request = new PeriodicWorkRequest.Builder(
-                HistoryPrefetchWorker.class, 2, TimeUnit.HOURS, 30, TimeUnit.MINUTES)
+                HistoryPrefetchWorker.class,
+                PERIODIC_HOURS, TimeUnit.HOURS,
+                PERIODIC_FLEX_HOURS, TimeUnit.HOURS)
             .setConstraints(constraints)
             .build();
-        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(
+        WorkManager wm = WorkManager.getInstance(ctx);
+        wm.enqueueUniquePeriodicWork(
             PERIODIC_NAME, ExistingPeriodicWorkPolicy.UPDATE, request);
+        wm.cancelUniqueWork(ONCE_NAME);
     }
 
-    /** One run soon, on any network, so a fresh plan does not wait two hours. */
-    static void enqueueOnce(Context ctx) {
-        Constraints constraints = new Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .setRequiresBatteryNotLow(true)
-            // Never fill a nearly full phone: the app's own stores need it.
-            .setRequiresStorageNotLow(true)
-            .build();
-        OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(HistoryPrefetchWorker.class)
-            .setConstraints(constraints)
-            .build();
-        WorkManager.getInstance(ctx).enqueueUniqueWork(
-            ONCE_NAME, ExistingWorkPolicy.KEEP, request);
+    static void cancelAll(Context ctx) {
+        WorkManager wm = WorkManager.getInstance(ctx);
+        wm.cancelUniqueWork(PERIODIC_NAME);
+        wm.cancelUniqueWork(ONCE_NAME);
     }
 
-    static void cancelPeriodic(Context ctx) {
-        WorkManager.getInstance(ctx).cancelUniqueWork(PERIODIC_NAME);
+    @Override
+    public void onStopped() {
+        stopLatch.countDown();
+        super.onStopped();
     }
 
     @NonNull
@@ -114,7 +116,7 @@ public class HistoryPrefetchWorker extends Worker {
         try {
             return runOnce();
         } catch (IOException e) {
-            return Result.retry();
+            return Result.success();
         }
     }
 
@@ -142,6 +144,10 @@ public class HistoryPrefetchWorker extends Worker {
 
     private Result runOnce() throws IOException {
         Context ctx = getApplicationContext();
+        if (!HistoryPrefetchStore.hasPendingWork(ctx)) {
+            cancelAll(ctx);
+            return Result.success();
+        }
         long started = System.nanoTime();
 
         List<Plan> plans = new ArrayList<>();
@@ -237,7 +243,18 @@ public class HistoryPrefetchWorker extends Worker {
             }
             String token = chain.tail;
 
-            Fetch f = fetch(plan, job.roomId, token);
+            Fetch f;
+            try {
+                f = fetch(plan, job.roomId, token);
+            } catch (IOException e) {
+                if (isStopped()) {
+                    result = "stopped";
+                } else {
+                    result = "network-error";
+                    error = e.getMessage();
+                }
+                break;
+            }
             if (f.body == null) {
                 result = "page-too-large";
                 break;
@@ -290,6 +307,9 @@ public class HistoryPrefetchWorker extends Worker {
         for (Plan p : usable) {
             String r = invalid.contains(p.dir.getName()) ? "token-invalid" : result;
             HistoryPrefetchStore.recordRun(p, r, error);
+        }
+        if (!HistoryPrefetchStore.hasPendingWork(ctx)) {
+            cancelAll(ctx);
         }
         return Result.success();
     }
@@ -378,17 +398,13 @@ public class HistoryPrefetchWorker extends Worker {
 
     /** Sleep for ms, returning false early if the work was stopped. */
     private boolean sleepUnlessStopped(long ms) {
-        long endNanos = System.nanoTime() + ms * 1_000_000L;
-        while (true) {
-            if (isStopped()) return false;
-            long leftMs = (endNanos - System.nanoTime()) / 1_000_000L;
-            if (leftMs <= 0) return true;
-            try {
-                Thread.sleep(Math.min(100L, leftMs));
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return false;
-            }
+        if (isStopped()) return false;
+        if (ms <= 0) return true;
+        try {
+            return !stopLatch.await(ms, TimeUnit.MILLISECONDS) && !isStopped();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
         }
     }
 }

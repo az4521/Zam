@@ -502,6 +502,10 @@ export const settingsState = $state({
      *  sync and (Android) native history prefetch on metered connections.
      *  Default ON. Local-only. */
     pauseIndexOnMetered: readBool("pauseIndexOnMetered", true),
+    /** Device-global (Android/iOS): prefetch encrypted room history in the
+     *  background while the app is closed. Default ON. Local-only. Turning
+     *  off leaves foreground indexing active while the app is open. */
+    backgroundHistoryPrefetch: readBool("backgroundHistoryPrefetch", true),
     /** Device-global: pause a playing inline/embed video when it scrolls out
      *  of the viewport (saves CPU/battery). Resume stays user-driven — we never
      *  auto-play a video. Default ON (least surprising). Local-only, like
@@ -1620,6 +1624,11 @@ export function setIndexEncryptedRooms(value: boolean): void {
 export function setPauseIndexOnMetered(value: boolean): void {
     settingsState.pauseIndexOnMetered = value;
     writeBool("pauseIndexOnMetered", value);
+}
+
+export function setBackgroundHistoryPrefetch(value: boolean): void {
+    settingsState.backgroundHistoryPrefetch = value;
+    writeBool("backgroundHistoryPrefetch", value);
 }
 
 export function setPauseVideoOnScrollOff(value: boolean): void {

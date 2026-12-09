@@ -7,10 +7,10 @@ import Capacitor
 // and HistoryPrefetchWorker.java. Contract: src/lib/matrix/historyPrefetch.ts
 // and src/lib/utils/historyPrefetchPlan.ts.
 //
-// The plugin is the page's entry point. HistoryPrefetchWorker runs the fetch
-// passes: one kicked off by setPlan, and one per BGAppRefreshTask. Native
-// fetches raw, still-encrypted /messages pages into app-private storage. The
-// search-index crawler takes them from there. Native never decrypts anything.
+// The plugin is the page's entry point. HistoryPrefetchWorker runs a pass per
+// BGAppRefreshTask. Native fetches raw, still-encrypted /messages pages into
+// app-private storage. The search-index crawler takes them from there. Native
+// never decrypts anything.
 //
 // The access token is written to app-private storage so the worker can run
 // without the app open. It is never logged or echoed back.
@@ -22,6 +22,7 @@ public class HistoryPrefetchPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setPlan", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "takePage", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clear", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearAll", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
     ]
 
@@ -56,11 +57,13 @@ public class HistoryPrefetchPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         let roomStarts = rooms
 
+        let allowMetered = call.getBool("allowMetered") ?? false
         let plan = HistoryPrefetchStore.PlanRecord(accountKey: accountKey,
                                                    baseUrl: stripTrailingSlash(baseUrl),
                                                    accessToken: accessToken,
                                                    filter: call.getString("filter") ?? "",
-                                                   pageSize: pageSize)
+                                                   pageSize: pageSize,
+                                                   allowMetered: allowMetered)
         HistoryPrefetchStore.queue.async {
             do {
                 try HistoryPrefetchStore.setPlan(plan, rooms: roomStarts)
@@ -70,8 +73,11 @@ public class HistoryPrefetchPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
                 return
             }
-            HistoryPrefetchWorker.schedule()
-            HistoryPrefetchWorker.kick()
+            if HistoryPrefetchStore.hasPendingWork() {
+                HistoryPrefetchWorker.schedule()
+            } else {
+                HistoryPrefetchWorker.cancelSchedule()
+            }
             DispatchQueue.main.async {
                 call.resolve()
             }
@@ -137,8 +143,23 @@ public class HistoryPrefetchPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         HistoryPrefetchStore.queue.async {
-            let remaining = HistoryPrefetchStore.clear(accountKey: accountKey)
-            if !remaining { HistoryPrefetchWorker.cancelSchedule() }
+            _ = HistoryPrefetchStore.clear(accountKey: accountKey)
+            if !HistoryPrefetchStore.hasPendingWork() {
+                HistoryPrefetchWorker.cancelActivePass()
+                HistoryPrefetchWorker.cancelSchedule()
+            }
+            DispatchQueue.main.async {
+                call.resolve()
+            }
+        }
+    }
+
+    /// Delete every account's plan and pages, and cancel scheduled prefetch work.
+    @objc func clearAll(_ call: CAPPluginCall) {
+        HistoryPrefetchStore.queue.async {
+            HistoryPrefetchStore.clearAll()
+            HistoryPrefetchWorker.cancelActivePass()
+            HistoryPrefetchWorker.cancelSchedule()
             DispatchQueue.main.async {
                 call.resolve()
             }
@@ -190,41 +211,16 @@ final class PrefetchRun {
     }
 }
 
-/// A UIKit background task, begun and ended on the main thread.
-final class BackgroundHold {
-    private var identifier: UIBackgroundTaskIdentifier = .invalid
-    private let onExpire: () -> Void
-
-    init(onExpire: @escaping () -> Void) {
-        self.onExpire = onExpire
-    }
-
-    func begin(name: String) {
-        guard identifier == .invalid else { return }
-        identifier = UIApplication.shared.beginBackgroundTask(withName: name) {
-            self.onExpire()
-            self.end()
-        }
-    }
-
-    func end() {
-        guard identifier != .invalid else { return }
-        let current = identifier
-        identifier = .invalid
-        UIApplication.shared.endBackgroundTask(current)
-    }
-}
-
 /// Runs prefetch passes. Port of HistoryPrefetchWorker.java: round-robin over
-/// the saved plans' rooms, paced requests, and a budget per pass (8 minutes,
-/// 300 pages, or 150 MB stored across accounts).
+/// the saved plans' rooms, paced requests, and a budget per pass (3 minutes,
+/// 100 pages, or 150 MB stored across accounts).
 enum HistoryPrefetchWorker {
     /// Must match Info.plist BGTaskSchedulerPermittedIdentifiers.
     static let taskIdentifier = "moe.crafty.matrix.history-prefetch"
 
-    private static let scheduleDelay: TimeInterval = 2 * 60 * 60
-    private static let budgetSeconds: TimeInterval = 8 * 60
-    private static let maxPages = 300
+    private static let scheduleDelay: TimeInterval = 4 * 60 * 60
+    private static let budgetSeconds: TimeInterval = 3 * 60
+    private static let maxPages = 100
     private static let paceMs: Int64 = 500
     private static let retryDefaultMs: Int64 = 5000
     private static let retryCapMs: Int64 = 30000
@@ -232,7 +228,7 @@ enum HistoryPrefetchWorker {
     private static let readTimeout: TimeInterval = 60
     private static let maxBody = 16 * 1024 * 1024
 
-    /// The pass in progress, if any. Touched only on HistoryPrefetchStore.queue.
+    private static let passLock = NSLock()
     private static var activePass: PrefetchRun?
 
     private typealias Plan = HistoryPrefetchStore.PlanRecord
@@ -306,32 +302,26 @@ enum HistoryPrefetchWorker {
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: taskIdentifier)
     }
 
+    static func cancelActivePass() {
+        passLock.lock()
+        let current = activePass
+        passLock.unlock()
+        current?.cancel()
+    }
+
     private static func handleRefresh(_ task: BGAppRefreshTask) {
-        // Reschedule first, so the next pass is queued even if this one is cut short.
-        schedule()
         let run = PrefetchRun()
         task.expirationHandler = {
             run.cancel()
         }
         DispatchQueue.global(qos: .utility).async {
             let completed = runPassIfIdle(run)
-            task.setTaskCompleted(success: completed)
-        }
-    }
-
-    /// One immediate pass, so a fresh plan does not wait two hours. Background
-    /// time is held for the pass.
-    static func kick() {
-        let run = PrefetchRun()
-        let hold = BackgroundHold(onExpire: { run.cancel() })
-        DispatchQueue.main.async {
-            hold.begin(name: "moe.crafty.matrix.history-prefetch.kick")
-            DispatchQueue.global(qos: .utility).async {
-                _ = runPassIfIdle(run)
-                DispatchQueue.main.async {
-                    hold.end()
-                }
+            if onStore({ HistoryPrefetchStore.hasPendingWork() }) {
+                schedule()
+            } else {
+                cancelSchedule()
             }
+            task.setTaskCompleted(success: completed)
         }
     }
 
@@ -340,21 +330,22 @@ enum HistoryPrefetchWorker {
     /// Runs one pass unless another is already running. Returns false only
     /// when the pass was cut short by the system.
     private static func runPassIfIdle(_ run: PrefetchRun) -> Bool {
-        let claimed: Bool = HistoryPrefetchStore.queue.sync { () -> Bool in
-            if activePass != nil { return false }
-            activePass = run
-            return true
-        }
+        passLock.lock()
+        let claimed = activePass == nil
+        if claimed { activePass = run }
+        passLock.unlock()
         guard claimed else { return true }
         let completed = runPass(run)
-        HistoryPrefetchStore.queue.sync {
-            if activePass === run { activePass = nil }
-        }
+        passLock.lock()
+        if activePass === run { activePass = nil }
+        passLock.unlock()
         return completed
     }
 
     /// Mirrors HistoryPrefetchWorker.runOnce.
     private static func runPass(_ run: PrefetchRun) -> Bool {
+        if ProcessInfo.processInfo.isLowPowerModeEnabled { return true }
+        if !onStore({ HistoryPrefetchStore.hasPendingWork() }) { return true }
         let started = Date()
         let plans = onStore({ HistoryPrefetchStore.loadPlans() }).filter { !$0.tokenInvalid }
         if plans.isEmpty { return true }
@@ -395,8 +386,12 @@ enum HistoryPrefetchWorker {
             round += 1
         }
 
-        let session = makeSession()
-        defer { session.invalidateAndCancel() }
+        let unmeteredSession = makeSession(allowMetered: false)
+        let meteredSession = makeSession(allowMetered: true)
+        defer {
+            unmeteredSession.invalidateAndCancel()
+            meteredSession.invalidateAndCancel()
+        }
 
         var bytes = onStore({ HistoryPrefetchStore.totalBytes() })
         var pages = 0
@@ -441,6 +436,7 @@ enum HistoryPrefetchWorker {
             let token = latest.tail
 
             let fetch: Fetch
+            let session = plan.allowMetered ? meteredSession : unmeteredSession
             do {
                 fetch = try fetchPage(plan, roomId: job.roomId, from: token, session: session, run: run)
             } catch {
@@ -524,11 +520,13 @@ enum HistoryPrefetchWorker {
         return try HistoryPrefetchStore.locked(body)
     }
 
-    private static func makeSession() -> URLSession {
+    private static func makeSession(allowMetered: Bool) -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = readTimeout
         config.httpShouldSetCookies = false
         config.urlCache = nil
+        config.allowsExpensiveNetworkAccess = allowMetered
+        config.allowsConstrainedNetworkAccess = allowMetered
         return URLSession(configuration: config, delegate: NoRedirectDelegate(), delegateQueue: nil)
     }
 

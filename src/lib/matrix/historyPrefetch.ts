@@ -23,6 +23,7 @@ interface HistoryPrefetchPlugin {
         from: string;
     }): Promise<unknown>;
     clear(options: { accountKey: string }): Promise<void>;
+    clearAll?(): Promise<void>;
     status(options: { accountKey: string }): Promise<unknown>;
 }
 
@@ -92,6 +93,43 @@ export async function clearPrefetch(accountKey: string): Promise<void> {
         await p.clear({ accountKey });
     } catch (err) {
         warn("clear", err);
+    }
+}
+
+/**
+ * Remove every account's plan and prefetched pages and cancel any scheduled
+ * background work (used when background history prefetch is disabled).
+ * Falls back to clearing `fallbackAccountKey` on older native builds that do
+ * not yet implement `clearAll`.
+ */
+export async function clearAllPrefetch(
+    fallbackAccountKey?: string,
+): Promise<void> {
+    const p = native();
+    if (!p) return;
+    if (typeof p.clearAll === "function") {
+        try {
+            await p.clearAll();
+            return;
+        } catch (err) {
+            if (!fallbackAccountKey) {
+                warn("clearAll", err);
+                return;
+            }
+            try {
+                await p.clear({ accountKey: fallbackAccountKey });
+                return;
+            } catch (fallbackErr) {
+                warn("clearAll", fallbackErr);
+                return;
+            }
+        }
+    }
+    if (!fallbackAccountKey) return;
+    try {
+        await p.clear({ accountKey: fallbackAccountKey });
+    } catch (err) {
+        warn("clearAll", err);
     }
 }
 

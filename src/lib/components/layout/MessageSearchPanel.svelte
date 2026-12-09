@@ -7,6 +7,7 @@
         searchRoomMessagesMore,
         searchLocalIndex,
         searchLocalIndexRooms,
+        searchPeerIndex,
         resolveIndexedEventId,
         isEventIndexActive,
         getMemberName,
@@ -76,6 +77,10 @@
     // hasn't reached yet; the two are merged.
     let localEvents = $state.raw<MatrixEvent[]>([]);
     let usedLocal = $state(false);
+    let usedPeer = $state(false);
+    let peerStatus = $state<"idle" | "searching" | "responded" | "no-peer">(
+        "idle",
+    );
     let scope = $state<"room" | "all">("room");
     // Bumped per search and per room switch: only the latest local search
     // may write its results.
@@ -103,6 +108,8 @@
         activeToken = null;
         localEvents = [];
         usedLocal = false;
+        usedPeer = false;
+        peerStatus = "idle";
         localGen++;
     }
 
@@ -147,6 +154,21 @@
         });
     }
 
+    function mergeEvents(a: MatrixEvent[], b: MatrixEvent[]): MatrixEvent[] {
+        const seenIds = new Set<string>();
+        const seenKeys = new Set<string>();
+        const out: MatrixEvent[] = [];
+        for (const e of [...a, ...b]) {
+            const id = e.getId();
+            const key = `${e.getRoomId() ?? room.roomId}|${e.getSender()}|${e.getTs()}`;
+            if ((id && seenIds.has(id)) || seenKeys.has(key)) continue;
+            if (id) seenIds.add(id);
+            seenKeys.add(key);
+            out.push(e);
+        }
+        return out.sort((x, y) => y.getTs() - x.getTs());
+    }
+
     async function runSearch() {
         const query = term.trim();
         const parsed = parseSearchQuery(query);
@@ -163,6 +185,9 @@
         // permanently stuck on "Loading…".
         loadingMore = false;
         localEvents = [];
+        usedLocal = false;
+        usedPeer = false;
+        peerStatus = "idle";
         localAbort?.abort();
         const abort = new AbortController();
         localAbort = abort;
@@ -174,12 +199,11 @@
             : scope === "all"
               ? getRooms()
               : [room];
-        const encryptedIds = isEventIndexActive()
-            ? scopedRooms
-                  .filter((r) => r.hasEncryptionStateEvent())
-                  .map((r) => r.roomId)
-            : [];
-        usedLocal = encryptedIds.length > 0;
+        const encryptedIds = scopedRooms
+            .filter((r) => r.hasEncryptionStateEvent())
+            .map((r) => r.roomId);
+        const hasLocalIndex = encryptedIds.length > 0 && isEventIndexActive();
+        usedLocal = hasLocalIndex;
 
         if (hasInFilter && scopedRooms.length === 0) {
             searching = false;
@@ -194,31 +218,79 @@
             searched = query;
             searchedQuery = parsed;
         }
-        const local = usedLocal
-            ? (encryptedIds.length === 1
-                  ? searchLocalIndex(
-                        encryptedIds[0],
-                        parsed,
-                        (partial) => {
-                            if (gen === localGen) localEvents = partial;
-                        },
-                        abort.signal,
-                    )
-                  : searchLocalIndexRooms(
-                        encryptedIds,
-                        parsed,
-                        (partial) => {
-                            if (gen === localGen) localEvents = partial;
-                        },
-                        abort.signal,
-                    )
-              ).then(
-                  (r) => {
-                      if (gen === localGen) localEvents = r.events;
-                  },
-                  (e) => console.warn("Local search failed", e),
-              )
-            : Promise.resolve();
+        let local: Promise<void>;
+        if (hasLocalIndex) {
+            local = (
+                encryptedIds.length === 1
+                    ? searchLocalIndex(
+                          encryptedIds[0],
+                          parsed,
+                          (partial) => {
+                              if (gen === localGen) localEvents = partial;
+                          },
+                          abort.signal,
+                      )
+                    : searchLocalIndexRooms(
+                          encryptedIds,
+                          parsed,
+                          (partial) => {
+                              if (gen === localGen) localEvents = partial;
+                          },
+                          abort.signal,
+                      )
+            ).then(
+                (r) => {
+                    if (gen !== localGen) return;
+                    localEvents = r.events;
+                    if (!r.complete && !abort.signal.aborted) {
+                        const base = r.events;
+                        void searchPeerIndex(encryptedIds, query, {
+                            signal: abort.signal,
+                            onPartial: (evs) => {
+                                if (gen !== localGen) return;
+                                localEvents = mergeEvents(base, evs);
+                                usedPeer = true;
+                                peerStatus = "responded";
+                            },
+                        }).then((outcome) => {
+                            if (gen !== localGen || abort.signal.aborted)
+                                return;
+                            if (outcome.responded) {
+                                localEvents = mergeEvents(base, outcome.events);
+                                usedPeer = true;
+                                peerStatus = "responded";
+                            }
+                        });
+                    }
+                },
+                (e) => console.warn("Local search failed", e),
+            );
+        } else if (encryptedIds.length > 0) {
+            peerStatus = "searching";
+            local = searchPeerIndex(encryptedIds, query, {
+                signal: abort.signal,
+                onPartial: (evs) => {
+                    if (gen !== localGen) return;
+                    localEvents = evs;
+                    usedLocal = true;
+                    usedPeer = true;
+                    searched = query;
+                    searchedQuery = parsed;
+                },
+            }).then((outcome) => {
+                if (gen !== localGen || abort.signal.aborted) return;
+                if (outcome.responded) {
+                    localEvents = outcome.events;
+                    usedLocal = true;
+                    usedPeer = true;
+                    peerStatus = "responded";
+                } else {
+                    peerStatus = "no-peer";
+                }
+            });
+        } else {
+            local = Promise.resolve();
+        }
 
         const serverScope = hasInFilter
             ? scopedRooms.map((r) => r.roomId)
@@ -307,18 +379,25 @@
         void resultsTick;
         if (!results && localEvents.length === 0) return [];
         const seen = new Set<string>();
-        const server = (results?.results ?? []).map((r) =>
-            r.context.getEvent(),
-        );
+        const refineServer =
+            !!searchedQuery && parsedQueryNeedsClientRefine(searchedQuery);
+        const server = (results?.results ?? [])
+            .map((r) => r.context.getEvent())
+            .filter(
+                (e) =>
+                    !refineServer ||
+                    matchesParsedQuery(metaOf(e), searchedQuery!),
+            );
         // A local hit the server also returned (same room, sender and time) is
         // shown once: the two carry different ids.
         const keyOf = (e: MatrixEvent) =>
             `${e.getRoomId() ?? room.roomId}|${e.getSender()}|${e.getTs()}`;
         const serverKeys = new Set(server.map(keyOf));
         const local = localEvents.filter((e) => !serverKeys.has(keyOf(e)));
-        const merged = usedLocal
-            ? [...server, ...local].sort((a, b) => b.getTs() - a.getTs())
-            : server;
+        const merged =
+            usedLocal || usedPeer
+                ? [...server, ...local].sort((a, b) => b.getTs() - a.getTs())
+                : server;
         return merged.filter((e) => {
             const id = e.getId();
             if (
@@ -329,10 +408,6 @@
             )
                 return false;
             seen.add(id);
-            // Client-side refinement when the server can't fully honor the query.
-            if (searchedQuery && parsedQueryNeedsClientRefine(searchedQuery)) {
-                if (!matchesParsedQuery(metaOf(e), searchedQuery)) return false;
-            }
             return true;
         });
     });
@@ -350,6 +425,7 @@
     const resultCount = $derived(
         (void resultsTick,
         usedLocal ||
+        usedPeer ||
         (searchedQuery && parsedQueryNeedsClientRefine(searchedQuery))
             ? rows.length
             : (results?.count ?? rows.length)),
@@ -583,10 +659,15 @@
 
     <div class="flex-1 overflow-y-auto">
         {#if searching && rows.length === 0}
-            <div class="flex justify-center mt-8">
+            <div class="flex flex-col items-center gap-2 mt-8 px-4">
                 <div
                     class="w-5 h-5 border-2 border-zam-accent border-t-transparent rounded-full animate-spin"
                 ></div>
+                {#if peerStatus === "searching"}
+                    <p class="text-xs text-zam-textMuted text-center">
+                        {t("messageSearchPanel.searchingOtherDevice")}
+                    </p>
+                {/if}
             </div>
         {:else if error}
             <p class="text-sm text-zam-danger text-center mt-8 px-4">
@@ -604,6 +685,17 @@
                     ? t("messageSearchPanel.noMatchesInTheResultsLoaded")
                     : t("messageSearchPanel.noResultsFor", { searched })}
             </p>
+            {#if peerStatus === "responded"}
+                <p class="text-xs text-zam-textMuted text-center mt-2 px-4">
+                    {usedLocal && isEventIndexActive()
+                        ? t("messageSearchPanel.includesOtherDevice")
+                        : t("messageSearchPanel.searchedOtherDevice")}
+                </p>
+            {:else if peerStatus === "no-peer"}
+                <p class="text-xs text-zam-textMuted text-center mt-2 px-4">
+                    {t("messageSearchPanel.noOtherDevice")}
+                </p>
+            {/if}
             {#if hasMore}
                 <div class="p-2">
                     <button
@@ -621,6 +713,17 @@
             <p class="text-xs text-zam-textMuted px-4 mt-2">
                 {t("messageSearchPanel.resultCount", { count: resultCount })}
             </p>
+            {#if peerStatus === "responded"}
+                <p class="text-xs text-zam-textMuted px-4 mt-0.5">
+                    {usedLocal && isEventIndexActive()
+                        ? t("messageSearchPanel.includesOtherDevice")
+                        : t("messageSearchPanel.searchedOtherDevice")}
+                </p>
+            {:else if peerStatus === "no-peer"}
+                <p class="text-xs text-zam-textMuted px-4 mt-0.5">
+                    {t("messageSearchPanel.noOtherDevice")}
+                </p>
+            {/if}
             <div class="p-2 space-y-1">
                 {#each rows as event (event.getId())}
                     {@const eventRoomId = event.getRoomId() ?? room.roomId}

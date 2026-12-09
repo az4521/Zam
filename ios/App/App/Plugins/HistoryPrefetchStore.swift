@@ -48,12 +48,58 @@ enum HistoryPrefetchStore {
         var accessToken: String
         var filter: String
         var pageSize: Int
+        var allowMetered: Bool = false
         var savedAt: Int64 = 0
         var tokenInvalid: Bool = false
         var lastRunAt: Int64 = 0
         var lastError: String? = nil
         var lastResult: String? = nil
         var rooms: [String] = []
+
+        enum CodingKeys: String, CodingKey {
+            case accountKey
+            case baseUrl
+            case accessToken
+            case filter
+            case pageSize
+            case allowMetered
+            case savedAt
+            case tokenInvalid
+            case lastRunAt
+            case lastError
+            case lastResult
+            case rooms
+        }
+
+        init(accountKey: String,
+             baseUrl: String,
+             accessToken: String,
+             filter: String,
+             pageSize: Int,
+             allowMetered: Bool = false) {
+            self.accountKey = accountKey
+            self.baseUrl = baseUrl
+            self.accessToken = accessToken
+            self.filter = filter
+            self.pageSize = pageSize
+            self.allowMetered = allowMetered
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            accountKey = try c.decode(String.self, forKey: .accountKey)
+            baseUrl = try c.decode(String.self, forKey: .baseUrl)
+            accessToken = try c.decode(String.self, forKey: .accessToken)
+            filter = try c.decode(String.self, forKey: .filter)
+            pageSize = try c.decode(Int.self, forKey: .pageSize)
+            allowMetered = try c.decodeIfPresent(Bool.self, forKey: .allowMetered) ?? false
+            savedAt = try c.decodeIfPresent(Int64.self, forKey: .savedAt) ?? 0
+            tokenInvalid = try c.decodeIfPresent(Bool.self, forKey: .tokenInvalid) ?? false
+            lastRunAt = try c.decodeIfPresent(Int64.self, forKey: .lastRunAt) ?? 0
+            lastError = try c.decodeIfPresent(String.self, forKey: .lastError)
+            lastResult = try c.decodeIfPresent(String.self, forKey: .lastResult)
+            rooms = try c.decodeIfPresent([String].self, forKey: .rooms) ?? []
+        }
     }
 
     /// A page held for a room, in fetch order.
@@ -206,6 +252,27 @@ enum HistoryPrefetchStore {
     static func clear(accountKey: String) -> Bool {
         removeTree(accountDir(accountKey))
         return !loadPlans().isEmpty
+    }
+
+    /// Delete every account's plan and prefetched pages.
+    static func clearAll() {
+        removeTree(root())
+    }
+
+    /// True when at least one valid plan has an unfinished room and total
+    /// stored bytes remain below the storage cap.
+    static func hasPendingWork() -> Bool {
+        if totalBytes() >= storageCapBytes { return false }
+        for plan in loadPlans() where !plan.tokenInvalid {
+            let acct = accountDir(plan.accountKey)
+            for roomId in plan.rooms {
+                let rd = roomDir(acct, roomId)
+                if let chain = loadChain(rd), !chain.done {
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     static func markTokenInvalid(accountKey: String, result: String) throws {

@@ -1763,6 +1763,12 @@ export const en = {
         "Couldn't find that message on the server.",
     "messageSearchPanel.resultCount":
         "{count, plural, one {# result} other {# results}}",
+    "messageSearchPanel.searchingOtherDevice": "Searching another device...",
+    "messageSearchPanel.searchedOtherDevice": "Searched on another device",
+    "messageSearchPanel.includesOtherDevice":
+        "Includes results from another device",
+    "messageSearchPanel.noOtherDevice":
+        "Local indexing is off and no other verified device answered, so encrypted messages could not be searched.",
 
     // src/lib/components/settings/MessagesMediaSettings.svelte
     "messagesMediaSettings.messages": "Messages",
@@ -2201,6 +2207,10 @@ export const en = {
         "Pause background indexing on metered connections",
     "privacySafetySettings.pauseIndexOnMeteredHint":
         "Waits for Wi-Fi before fetching history and syncing the index with your other devices when you're on mobile data or Data Saver. Turn off to keep going on any connection.",
+    "privacySafetySettings.backgroundHistoryPrefetch":
+        "Download room history in the background",
+    "privacySafetySettings.backgroundHistoryPrefetchHint":
+        "Prefetches older encrypted messages while the app is closed so search finishes sooner (on Android, only while charging). Turn off to only index while the app is open.",
     "privacySafetySettings.letOthersInARoomSee":
         "Let other people in a room see when you are typing. Turn off to type without anyone being told.",
     "privacySafetySettings.hideYourReadReceiptsFromOther":

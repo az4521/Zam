@@ -5111,6 +5111,15 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundMessage.addToMine": "{name}をマイサウンドに追加",
     "soundMessage.alreadyMine": "マイサウンドに追加済み",
     "soundMessage.added": "{name}をマイサウンドに追加しました。",
+    "privacySafetySettings.backgroundHistoryPrefetch":
+        "バックグラウンドでルーム履歴をダウンロード",
+    "privacySafetySettings.backgroundHistoryPrefetchHint":
+        "検索が早く完了するように、アプリを閉じている間に過去の暗号化メッセージを先読みします（Androidでは充電中のみ）。オフにするとアプリを開いている間だけインデックスを作成します。",
+    "messageSearchPanel.searchingOtherDevice": "他のデバイスを検索中...",
+    "messageSearchPanel.searchedOtherDevice": "他のデバイスで検索しました",
+    "messageSearchPanel.includesOtherDevice": "他のデバイスの結果を含みます",
+    "messageSearchPanel.noOtherDevice":
+        "ローカルインデックスがオフで、他の認証済みデバイスからも応答がなかったため、暗号化メッセージを検索できませんでした。",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ja };

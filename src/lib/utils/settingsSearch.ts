@@ -534,6 +534,22 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         anchor: "notif-privacy",
     },
     {
+        tab: "privacy",
+        label: t("privacySafetySettings.backgroundHistoryPrefetch"),
+        keywords: [
+            "background",
+            "sync",
+            "prefetch",
+            "battery",
+            "index",
+            "history",
+            "encrypted",
+            "search",
+        ],
+        anchor: "notif-privacy",
+        available: (p) => p.nativeApp,
+    },
+    {
         tab: "notifications",
         label: t("settingsSearch.notificationRules"),
         keywords: ["mentions", "dms", "invites", "loud", "silent"],

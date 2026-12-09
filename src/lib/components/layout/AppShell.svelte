@@ -326,6 +326,7 @@
         onReadReceiptConfirmed,
         markRoomLaunchedUnread,
         startEventIndex,
+        startPeerSearch,
         type ActiveSessionHeartbeat,
     } from "$lib/matrix/client";
     import { startRoomPrefetch } from "$lib/stores/roomPrefetch.svelte";
@@ -2922,6 +2923,7 @@
         const unsubEventIndex = settingsState.indexEncryptedRooms
             ? startEventIndex()
             : () => {};
+        const unsubPeerSearch = startPeerSearch();
         // Recent messages for the rooms visible in the list, so opening one
         // shows its text at once (stores/roomPrefetch.svelte.ts).
         const unsubRoomPrefetch = startRoomPrefetch();
@@ -3065,6 +3067,7 @@
             unsubLiveLocation();
             unsubOutbox();
             unsubEventIndex();
+            unsubPeerSearch();
             unsubRoomPrefetch();
             unsubBackgroundRelease();
             unsubHistoryTrim();
