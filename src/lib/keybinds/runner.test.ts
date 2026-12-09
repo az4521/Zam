@@ -117,6 +117,24 @@ describe("space jumps", () => {
         expect(rooms.setActiveSpace).toHaveBeenLastCalledWith("!s2");
         handleKeybindDown(key("1", { ctrlKey: true }, "Digit1"));
         expect(rooms.setActiveSpace).toHaveBeenLastCalledWith(null);
+        // A closed folder's spaces take their own slots.
+        document.body.innerHTML =
+            `<button data-nav-space=""></button>` +
+            `<button data-nav-folder="!f1 !f2"></button>` +
+            `<button data-nav-space="!s1"></button>`;
+        handleKeybindDown(key("3", { ctrlKey: true }, "Digit3"));
+        expect(rooms.setActiveSpace).toHaveBeenLastCalledWith("!f2");
+        handleKeybindDown(key("4", { ctrlKey: true }, "Digit4"));
+        expect(rooms.setActiveSpace).toHaveBeenLastCalledWith("!s1");
+        // Ctrl+Alt+Down steps into a closed folder's spaces too.
+        rooms.state.activeSpaceId = "!f1";
+        handleKeybindDown(key("ArrowDown", { ctrlKey: true, altKey: true }));
+        expect(rooms.setActiveSpace).toHaveBeenLastCalledWith("!f2");
+        rooms.state.activeSpaceId = null;
+        document.body.innerHTML =
+            `<button data-nav-space=""></button>` +
+            `<button data-nav-space="!s1"></button>` +
+            `<button data-nav-space="!s2"></button>`;
         // No fourth slot: the key is left to the page.
         expect(handleKeybindDown(key("4", { ctrlKey: true }, "Digit4"))).toBe(
             false,

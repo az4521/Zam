@@ -1361,6 +1361,9 @@
                     ontouchend={onItemTouchEnd}
                     data-drag-id={item.id}
                     data-drag-kind="folder"
+                    data-nav-folder={isExpanded
+                        ? undefined
+                        : folderSpaceIds.join(" ")}
                     class="group relative w-12 h-12 flex items-center justify-center flex-shrink-0"
                     class:ring-2={isIntoTarget}
                     class:ring-zam-accent={isIntoTarget}

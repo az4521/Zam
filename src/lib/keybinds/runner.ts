@@ -146,10 +146,18 @@ function stepRoom(
     return null;
 }
 
-/** The rail as rendered: Home ("") first, then spaces (open folders' too). */
+/** The rail as rendered: Home ("") first, then every space in order,
+ *  including those in a closed folder (its button lists them in
+ *  data-nav-folder). */
 function navSpaces(): string[] {
-    return [...document.querySelectorAll<HTMLElement>("[data-nav-space]")].map(
-        (el) => el.dataset.navSpace ?? "",
+    return [
+        ...document.querySelectorAll<HTMLElement>(
+            "[data-nav-space], [data-nav-folder]",
+        ),
+    ].flatMap((el) =>
+        "navFolder" in el.dataset
+            ? (el.dataset.navFolder ?? "").split(" ").filter(Boolean)
+            : [el.dataset.navSpace ?? ""],
     );
 }
 
