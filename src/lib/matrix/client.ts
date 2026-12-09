@@ -311,6 +311,7 @@ import { isPendingSendStatus } from "$lib/utils/pendingSend";
 import {
     STICKER_ATTACHMENT_EVENT_TYPE,
     STICKER_ATTACHMENT_REL_TYPE,
+    MAX_STICKERS_PER_MESSAGE,
     buildStickerAttachmentContent,
     buildStickerAttachmentPushRule,
     orderAndCapStickers,
@@ -319,6 +320,10 @@ import {
     type StickerAttachment,
     type StickerPlacement,
 } from "$lib/utils/stickerAttachment";
+import {
+    createStickerRelationHydrator,
+    shouldHydrateStickerRelations,
+} from "$lib/utils/stickerRelationHydration";
 export {
     STICKER_ATTACHMENT_EVENT_TYPE,
     STICKER_ATTACHMENT_REL_TYPE,
@@ -1918,6 +1923,7 @@ export async function startSync(
         recalcCallOnMemberLoaded(e),
     );
     client.on(RoomStateEvent.Events, onMemberState);
+    decryptStickerRelationsOnMap(client);
     // Sliding sync leaves timeline member changes out of room state; see
     // applyTimelineMemberEvent.
     const onTimelineMember = guardOwnership(
@@ -1944,6 +1950,37 @@ export async function startSync(
         },
     );
     client.on(RoomEvent.Timeline as never, onTimelineMember as never);
+    const onTimelineResetStickers = guardOwnership(
+        owner,
+        readOwner,
+        (room: Room | undefined) => {
+            if (room) gappyStickerRooms.add(room.roomId);
+        },
+    );
+    client.on(
+        RoomEvent.TimelineReset as never,
+        onTimelineResetStickers as never,
+    );
+    const onRedactionHydratedStickers = guardOwnership(
+        owner,
+        readOwner,
+        (event: MatrixEvent) => {
+            if (!event.isRedaction()) return;
+            const targetId = event.getAssociatedId();
+            if (!targetId) return;
+            const target = hydratedStickerEvents.get(targetId);
+            if (!target) return;
+            const roomId = event.getRoomId();
+            const room = roomId ? client.getRoom(roomId) : null;
+            if (!room) return;
+            hydratedStickerEvents.delete(targetId);
+            if (!target.isRedacted()) {
+                target.makeRedacted(event, room);
+            }
+            notifyStickerHydrationListeners(target, room);
+        },
+    );
+    client.on(ClientEvent.Event as never, onRedactionHydratedStickers as never);
     // Our own receipt can land after the newest message already decrypted and
     // was counted unread (the receipts extension runs last under sliding sync).
     // Re-check the room then. Registered here, before AppShell subscribes
@@ -1996,6 +2033,14 @@ export async function startSync(
         client.off(ClientEvent.Room as never, onRoom as never);
         client.off(RoomStateEvent.Events, onMemberState);
         client.off(RoomEvent.Timeline as never, onTimelineMember as never);
+        client.off(
+            RoomEvent.TimelineReset as never,
+            onTimelineResetStickers as never,
+        );
+        client.off(
+            ClientEvent.Event as never,
+            onRedactionHydratedStickers as never,
+        );
         client.off(RoomEvent.Receipt as never, onOwnReceipt as never);
         client.off(
             MatrixEventEvent.Decrypted as never,
@@ -8462,10 +8507,10 @@ function rememberContextTimelineSet(
 /** The renderable message events currently held by a context window, filtered
  *  identically to the live timeline so the jump view matches normal rendering. */
 export function getContextWindowEvents(window: TimelineWindow): MatrixEvent[] {
+    const raw = window.getEvents();
+    decryptForDisplay(raw);
     return dedupeById(
-        collapseCallEvents(
-            window.getEvents().filter(isRenderableTimelineEvent),
-        ),
+        collapseCallEvents(raw.filter(isRenderableTimelineEvent)),
         (e) => e.getId(),
     );
 }
@@ -13374,15 +13419,188 @@ function isStickerAttachmentEvent(event: MatrixEvent): boolean {
     );
 }
 
+const stickerMapperPatched = new WeakSet<MatrixClient>();
+
+/**
+ * Sliding sync maps timeline events with `{ decrypt: false }`, and the SDK
+ * routes relation events whose target message is not yet loaded through
+ * `unknownRelations` (never calling `addEventToTimeline` / `RoomEvent.Timeline`),
+ * where `RelationsContainer.aggregateChildEvent` parks on `Decrypted`.
+ * Schedule decryption on a microtask for encrypted sticker relations mapped
+ * with `decrypt: false` so they decrypt and aggregate even without a timeline.
+ */
+function decryptStickerRelationsOnMap(client: MatrixClient): void {
+    if (stickerMapperPatched.has(client)) return;
+    stickerMapperPatched.add(client);
+    const getMapper = client.getEventMapper.bind(client);
+    client.getEventMapper = (options) => {
+        const mapper = getMapper(options);
+        if (options?.decrypt !== false) return mapper;
+        return (plainOldJsObject: Partial<IEvent>) => {
+            const event = mapper(plainOldJsObject);
+            if (
+                event.isEncrypted() &&
+                isStickerAttachmentEvent(event) &&
+                event.shouldAttemptDecryption()
+            ) {
+                queueMicrotask(() => {
+                    if (
+                        matrixClient === client &&
+                        event.shouldAttemptDecryption()
+                    ) {
+                        void client.decryptEventIfNeeded(event);
+                    }
+                });
+            }
+            return event;
+        };
+    };
+}
+
+const gappyStickerRooms = new Set<string>();
+const stickerHydrator = createStickerRelationHydrator();
+const MAX_HYDRATED_STICKER_EVENTS = 1000;
+const hydratedStickerEvents = new Map<string, MatrixEvent>();
+const stickerHydrationListeners = new Set<
+    (event: MatrixEvent, room: Room) => void
+>();
+
+function rememberHydratedStickerEvent(event: MatrixEvent): void {
+    const id = event.getId();
+    if (!id) return;
+    hydratedStickerEvents.delete(id);
+    hydratedStickerEvents.set(id, event);
+    while (hydratedStickerEvents.size > MAX_HYDRATED_STICKER_EVENTS) {
+        const oldest = hydratedStickerEvents.keys().next().value;
+        if (oldest === undefined) break;
+        hydratedStickerEvents.delete(oldest);
+    }
+}
+
+function notifyStickerHydrationListeners(event: MatrixEvent, room: Room): void {
+    for (const cb of stickerHydrationListeners) {
+        cb(event, room);
+    }
+}
+
+onSessionTeardown(() => {
+    gappyStickerRooms.clear();
+    stickerHydrator.clear();
+    hydratedStickerEvents.clear();
+});
+
+/**
+ * Fetch and aggregate `moe.crafty.matrix.sticker_attachment` relations for
+ * `eventId` when it lives outside a contiguous gap-free live timeline (e.g.,
+ * context windows, threads, multi-timeline history, or after a timeline reset).
+ * Returns a cleanup callback that cancels a still-queued request.
+ */
+export function hydrateStickerAttachments(
+    room: Room,
+    eventId: string,
+): () => void {
+    const client = matrixClient;
+    if (!client) return () => {};
+    const needed = shouldHydrateStickerRelations({
+        eventId,
+        isCachedOnly: isRoomCachedOnly(room.roomId),
+        inLiveChain: isInLiveTimeline(room, eventId),
+        timelineCount: room.getUnfilteredTimelineSet().getTimelines().length,
+        roomHadGap: gappyStickerRooms.has(room.roomId),
+    });
+    if (!needed) return () => {};
+
+    const owner = captureClient();
+    const roomId = room.roomId;
+    return stickerHydrator.schedule(`${roomId}\0${eventId}`, async () => {
+        if (!ownedClient(owner)) return "retry";
+        try {
+            // EventType `null` so encrypted `m.room.encrypted` relations
+            // carrying cleartext `m.relates_to` are included by the server.
+            const res = await owner.client.fetchRelations(
+                roomId,
+                eventId,
+                STICKER_ATTACHMENT_REL_TYPE,
+                null,
+                { dir: Direction.Backward, limit: MAX_STICKERS_PER_MESSAGE },
+            );
+            if (!ownedClient(owner)) return "retry";
+
+            const mapper = owner.client.getEventMapper();
+            const existing = room.relations.getChildEventsForEvent(
+                eventId,
+                STICKER_ATTACHMENT_REL_TYPE,
+                STICKER_ATTACHMENT_EVENT_TYPE,
+            );
+            const existingIds = new Set(
+                existing?.getRelations().map((e) => e.getId()) ?? [],
+            );
+
+            let addedAny = false;
+            let lastAdded: MatrixEvent | null = null;
+
+            for (const raw of res.chunk) {
+                const ev = mapper(raw);
+                if (ev.isEncrypted() && ev.shouldAttemptDecryption()) {
+                    try {
+                        await owner.client.decryptEventIfNeeded(ev);
+                    } catch {
+                        // Leave undecrypted events skipped below.
+                    }
+                    if (!ownedClient(owner)) return "retry";
+                }
+                if (
+                    ev.isRedacted() ||
+                    ev.status === EventStatus.CANCELLED ||
+                    ev.status === EventStatus.NOT_SENT
+                ) {
+                    continue;
+                }
+                const evId = ev.getId();
+                if (!evId) continue;
+                const parsed = parseStickerAttachment({
+                    eventId: evId,
+                    sender: ev.getSender() ?? "",
+                    ts: ev.getTs(),
+                    content: ev.getContent(),
+                    wireContent: ev.getWireContent(),
+                });
+                if (!parsed) continue;
+                rememberHydratedStickerEvent(ev);
+                if (!existingIds.has(evId)) {
+                    existingIds.add(evId);
+                    room.relations.aggregateChildEvent(ev);
+                    addedAny = true;
+                    lastAdded = ev;
+                }
+            }
+
+            if (addedAny && lastAdded && ownedClient(owner)) {
+                notifyStickerHydrationListeners(lastAdded, room);
+            }
+            return "done";
+        } catch (err) {
+            console.warn(
+                "[stickerAttachments] relation hydration failed",
+                roomId,
+                eventId,
+                err,
+            );
+            return "retry";
+        }
+    });
+}
+
 /**
  * Fires when a sticker attachment arrives on the timeline, finishes decrypting
- * (scheduled on a microtask so `room.relations` aggregates first), or updates
- * its local echo state.
+ * (scheduled on a microtask so `room.relations` aggregates first), updates its
+ * local echo state, or is hydrated via `/relations`.
  */
 export function onStickerAttachmentEvent(
     callback: (event: MatrixEvent, room: Room) => void,
 ): () => void {
     if (!matrixClient) return () => {};
+    stickerHydrationListeners.add(callback);
     const onTimeline = (event: MatrixEvent, room: Room | undefined) => {
         if (room && isStickerAttachmentEvent(event)) {
             callback(event, room);
@@ -13391,9 +13609,11 @@ export function onStickerAttachmentEvent(
     const onDecrypted = (event: MatrixEvent) => {
         if (!isStickerAttachmentEvent(event)) return;
         const roomId = event.getRoomId();
-        const room = roomId ? matrixClient?.getRoom(roomId) : undefined;
-        if (!room) return;
-        queueMicrotask(() => callback(event, room));
+        if (!roomId) return;
+        queueMicrotask(() => {
+            const room = matrixClient?.getRoom(roomId);
+            if (room) callback(event, room);
+        });
     };
     const onLocalEcho = (event: MatrixEvent, room: Room | undefined) => {
         if (room && isStickerAttachmentEvent(event)) {
@@ -13404,6 +13624,7 @@ export function onStickerAttachmentEvent(
     matrixClient.on(MatrixEventEvent.Decrypted as never, onDecrypted as never);
     matrixClient.on(RoomEvent.LocalEchoUpdated, onLocalEcho as never);
     return () => {
+        stickerHydrationListeners.delete(callback);
         matrixClient?.off(RoomEvent.Timeline, onTimeline as never);
         matrixClient?.off(
             MatrixEventEvent.Decrypted as never,

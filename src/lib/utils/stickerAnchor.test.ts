@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getMessageAnchorRect } from "./stickerAnchor";
+import {
+    collectObservedAnchorTargets,
+    getMessageAnchorRect,
+} from "./stickerAnchor";
 
 function rect(
     left: number,
@@ -225,5 +228,68 @@ describe("getMessageAnchorRect", () => {
             width: 300,
             height: 160,
         });
+    });
+
+    it("ignores LinkPreview 1x1 aria-hidden rowAnchor spans including right-aligned messages", () => {
+        const surface = document.createElement("div");
+        setRect(surface, rect(40, 100, 800, 320));
+
+        const contents = document.createElement("div");
+        contents.className = "contents";
+        setRect(contents, rect(0, 0, 0, 0));
+
+        const rowAnchor = document.createElement("span");
+        rowAnchor.className = "absolute w-px h-px pointer-events-none";
+        rowAnchor.setAttribute("aria-hidden", "true");
+        rowAnchor.setAttribute("data-sticker-anchor-ignore", "");
+        setRect(rowAnchor, rect(40, 100, 1, 1));
+
+        // Simulate another aria-hidden 1x1 span without data-sticker-anchor-ignore
+        const legacyAnchor = document.createElement("span");
+        legacyAnchor.className = "absolute w-px h-px";
+        legacyAnchor.setAttribute("aria-hidden", "true");
+        setRect(legacyAnchor, rect(40, 100, 1, 1));
+
+        const videoWrap = document.createElement("div");
+        videoWrap.className = "relative inline-block group/media mt-1";
+        setRect(videoWrap, rect(520, 126, 320, 294));
+
+        contents.appendChild(rowAnchor);
+        contents.appendChild(legacyAnchor);
+        contents.appendChild(videoWrap);
+        surface.appendChild(contents);
+
+        expect(getMessageAnchorRect(surface)).toEqual({
+            left: 520,
+            top: 126,
+            width: 320,
+            height: 294,
+        });
+    });
+
+    it("collectObservedAnchorTargets unwraps .contents and skips sticker layers and ignored spans", () => {
+        const surface = document.createElement("div");
+        const contents = document.createElement("div");
+        contents.className = "contents";
+
+        const ignored = document.createElement("span");
+        ignored.setAttribute("data-sticker-anchor-ignore", "");
+        const body = document.createElement("div");
+        body.className = "message-body";
+        const videoWrap = document.createElement("div");
+        videoWrap.className = "relative inline-block";
+        const layer = document.createElement("div");
+        layer.setAttribute("data-sticker-layer", "$e1");
+
+        contents.appendChild(ignored);
+        contents.appendChild(body);
+        contents.appendChild(videoWrap);
+        surface.appendChild(contents);
+        surface.appendChild(layer);
+
+        expect(collectObservedAnchorTargets(surface)).toEqual([
+            body,
+            videoWrap,
+        ]);
     });
 });

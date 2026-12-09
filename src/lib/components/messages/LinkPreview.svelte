@@ -791,6 +791,7 @@
     bind:this={rowAnchor}
     class="absolute w-px h-px pointer-events-none"
     aria-hidden="true"
+    data-sticker-anchor-ignore
 ></span>
 {#if directEmbed?.type === "youtube"}
     <YouTubeEmbedCard

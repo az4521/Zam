@@ -6,6 +6,7 @@
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import BottomSheet from "$lib/components/ui/BottomSheet.svelte";
     import Portal from "$lib/components/ui/Portal.svelte";
+    import StickerAttachmentImage from "$lib/components/messages/StickerAttachmentImage.svelte";
     import { focusTrap } from "$lib/actions/focusTrap";
     import {
         STICKER_ATTACHMENT_EVENT_TYPE,
@@ -36,7 +37,10 @@
     import { matrixErrorMessage } from "$lib/utils/knock";
     import { motionOK } from "$lib/utils/motionPreference";
     import { mayRedactEvent } from "$lib/utils/redaction";
-    import { getMessageAnchorRect } from "$lib/utils/stickerAnchor";
+    import {
+        collectObservedAnchorTargets,
+        getMessageAnchorRect,
+    } from "$lib/utils/stickerAnchor";
     import {
         MAX_OVERHANG_Y,
         resolveStickerLayout,
@@ -114,18 +118,76 @@
         void hidden;
         if (!el || hidden) return;
 
+        let raf = 0;
+        const scheduleMeasure = () => {
+            if (raf) return;
+            raf = requestAnimationFrame(() => {
+                raf = 0;
+                measure();
+            });
+        };
+
+        const ro = new ResizeObserver(scheduleMeasure);
+        const observed = new Set<HTMLElement>();
+        const syncObservedChildren = () => {
+            const nextTargets = new Set<HTMLElement>([
+                el,
+                ...collectObservedAnchorTargets(el),
+            ]);
+            const rowEl = el.closest<HTMLElement>("[data-event-id]");
+            if (rowEl && rowEl !== el) nextTargets.add(rowEl);
+
+            for (const target of observed) {
+                if (!nextTargets.has(target)) {
+                    ro.unobserve(target);
+                    observed.delete(target);
+                }
+            }
+            for (const target of nextTargets) {
+                if (!observed.has(target)) {
+                    ro.observe(target);
+                    observed.add(target);
+                }
+            }
+        };
+
+        const isInsideStickerLayer = (node: Node): boolean => {
+            const element = node instanceof Element ? node : node.parentElement;
+            return !!element?.closest("[data-sticker-layer]");
+        };
+
+        const mo = new MutationObserver((records) => {
+            const relevant = records.some(
+                (r) => !isInsideStickerLayer(r.target),
+            );
+            if (!relevant) return;
+            syncObservedChildren();
+            scheduleMeasure();
+        });
+        mo.observe(el, { childList: true, subtree: true });
+
+        syncObservedChildren();
         measure();
-        const raf = requestAnimationFrame(measure);
-        const ro = new ResizeObserver(measure);
-        ro.observe(el);
-        const rowEl = el.closest<HTMLElement>("[data-event-id]");
-        if (rowEl && rowEl !== el) ro.observe(rowEl);
-        el.addEventListener("load", measure, true);
+        scheduleMeasure();
+
+        const mediaEvents = [
+            "load",
+            "loadedmetadata",
+            "loadeddata",
+            "resize",
+        ] as const;
+        for (const ev of mediaEvents) {
+            el.addEventListener(ev, scheduleMeasure, true);
+        }
 
         return () => {
-            cancelAnimationFrame(raf);
+            if (raf) cancelAnimationFrame(raf);
+            mo.disconnect();
             ro.disconnect();
-            el.removeEventListener("load", measure, true);
+            observed.clear();
+            for (const ev of mediaEvents) {
+                el.removeEventListener(ev, scheduleMeasure, true);
+            }
         };
     });
 
@@ -339,13 +401,14 @@
                     class:opacity-60={sticker.isPending}
                     style="left: {layout.left}px; top: {layout.top}px; width: {layout.size}px; height: {layout.size}px; transform: translate(-50%, -50%) rotate({layout.rotation}deg); filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));"
                 >
-                    <img
+                    <StickerAttachmentImage
                         {src}
                         alt={sticker.body}
-                        draggable={false}
-                        loading="lazy"
+                        mimetype={typeof sticker.info?.mimetype === "string"
+                            ? sticker.info.mimetype
+                            : undefined}
                         class="w-full h-full object-contain pointer-events-none"
-                        class:sticker-land={landed}
+                        {landed}
                     />
                 </button>
             {/if}
@@ -358,9 +421,12 @@
     <div class="p-3 flex flex-col gap-2.5">
         <div class="flex items-center gap-3 min-w-0">
             {#if imgSrc}
-                <img
+                <StickerAttachmentImage
                     src={imgSrc}
                     alt={sticker.body}
+                    mimetype={typeof sticker.info?.mimetype === "string"
+                        ? sticker.info.mimetype
+                        : undefined}
                     class="w-12 h-12 object-contain flex-shrink-0 rounded bg-zam-backgroundTertiary p-1"
                 />
             {/if}
@@ -456,19 +522,3 @@
         </Portal>
     {/if}
 {/if}
-
-<style>
-    .sticker-land {
-        animation: sticker-land 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-    @keyframes sticker-land {
-        0% {
-            transform: scale(1.35);
-            opacity: 0.6;
-        }
-        100% {
-            transform: scale(1);
-            opacity: 1;
-        }
-    }
-</style>

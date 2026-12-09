@@ -59,14 +59,30 @@ function isContentsWrapper(el: HTMLElement): boolean {
     return false;
 }
 
+function isIgnoredAnchorElement(el: HTMLElement): boolean {
+    if (
+        el.hasAttribute("data-sticker-layer") ||
+        el.hasAttribute("data-sticker-anchor-ignore") ||
+        el.classList.contains("forward-label") ||
+        el.classList.contains("forward-source")
+    ) {
+        return true;
+    }
+    if (
+        el.getAttribute("aria-hidden") === "true" &&
+        el.tagName === "SPAN" &&
+        el.classList.contains("w-px") &&
+        el.classList.contains("h-px")
+    ) {
+        return true;
+    }
+    return false;
+}
+
 function collectVisualRects(container: HTMLElement, rects: AnchorBox[]): void {
     for (const child of container.children) {
         if (!(child instanceof HTMLElement)) continue;
-        if (
-            child.hasAttribute("data-sticker-layer") ||
-            child.classList.contains("forward-label") ||
-            child.classList.contains("forward-source")
-        ) {
+        if (isIgnoredAnchorElement(child)) {
             continue;
         }
 
@@ -91,8 +107,39 @@ function collectVisualRects(container: HTMLElement, rects: AnchorBox[]): void {
         }
 
         const rect = child.getBoundingClientRect();
+        if (
+            child.getAttribute("aria-hidden") === "true" &&
+            rect.width <= 1 &&
+            rect.height <= 1
+        ) {
+            continue;
+        }
         if (rect.width > 0 && rect.height > 0) rects.push(toBox(rect));
     }
+}
+
+/**
+ * Direct visual children inside `surfaceEl` (unwrapping `display: contents`
+ * wrappers) that should be observed with `ResizeObserver` so late-loading media
+ * and asynchronously swapped link/video previews trigger re-measurement.
+ */
+export function collectObservedAnchorTargets(
+    surfaceEl: HTMLElement,
+): HTMLElement[] {
+    const targets: HTMLElement[] = [];
+    const visit = (container: HTMLElement) => {
+        for (const child of container.children) {
+            if (!(child instanceof HTMLElement)) continue;
+            if (isIgnoredAnchorElement(child)) continue;
+            if (isContentsWrapper(child)) {
+                visit(child);
+                continue;
+            }
+            targets.push(child);
+        }
+    };
+    visit(surfaceEl);
+    return targets;
 }
 
 export function getMessageAnchorRect(surfaceEl: HTMLElement): AnchorBox {

@@ -143,6 +143,7 @@
         getRoomUnreadInfo,
         getThreadName,
         getStickerAttachments,
+        hydrateStickerAttachments,
         getHomeserverBaseUrl,
         getRoomDisplayName,
         getRoomPolicyServer,
@@ -1216,6 +1217,12 @@
     });
     $effect(() => {
         if (attachedStickers.length === 0) stickersHidden = false;
+    });
+    $effect(() => {
+        const currentRoom = room;
+        const currentId = eventId;
+        if (!canReceiveStickers) return;
+        return untrack(() => hydrateStickerAttachments(currentRoom, currentId));
     });
     const isStickerDropTarget = $derived(
         stickerDragState.active?.hoveredEventId === eventId,
