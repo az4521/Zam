@@ -4,6 +4,16 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.63
+
+✨ **New**
+
+- **Widget icons in the room widgets panel.** Widgets now display their icon (or an initials badge when none is set) in the room widgets list and open-widget header.
+
+🐛 **Fixed**
+
+- **High memory usage over long sessions.** Upgraded Svelte to 5.60.2 to fix unmounted derived chains retaining closed GIF pickers and room views, prevented unloaded link-preview and lightbox images from pinning detached message rows in Chromium, cleared Electron right-click menu callbacks on action or unmount, stopped delegated wheel listeners from retaining closed emoji pickers, and released video decoders immediately on unmount.
+
 ## v1.67.62
 
 ✨ **New**
