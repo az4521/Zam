@@ -77,6 +77,28 @@ export function isSvg(
     return matchesImageFormat(mimetype, filename, SVG, /\.svgz?$/i);
 }
 
+/**
+ * The msgtype to render a media event as. Clients that can't thumbnail an SVG
+ * (Element among them) send it as `m.file`, which left it a download card; an
+ * SVG `m.file` shows as an image. Everything else keeps its own msgtype.
+ */
+export function displayMsgtype(
+    msgtype: unknown,
+    mimetype: unknown,
+    filename: unknown,
+): string {
+    const type = typeof msgtype === "string" ? msgtype : "";
+    if (
+        type === "m.file" &&
+        isSvg(
+            typeof mimetype === "string" ? mimetype : null,
+            typeof filename === "string" ? filename : null,
+        )
+    )
+        return "m.image";
+    return type;
+}
+
 /** True when an attachment is AVIF by its mimetype or `.avif` filename. */
 export function isAvif(
     mimetype: string | null | undefined,
@@ -156,6 +178,11 @@ export function imageMimeHint(
  *  external fetches; svgPurifier keeps them for harmless attributes so animated
  *  SVGs keep moving. */
 const ANIMATION_TAGS = ["animate", "set"] as const;
+/** `<use>` is off DOMPurify's SVG profile because it can pull in an external
+ *  document; the href hook below keeps only same-document `#id` references,
+ *  so it is safe here, and SVGs that draw repeated shapes (sprites, icons)
+ *  rendered those shapes blank without it. */
+const EXTRA_SVG_TAGS = ["use"] as const;
 const ANIMATION_ELEMENT_NAMES = new Set([
     "animate",
     "set",
@@ -222,9 +249,11 @@ function svgPurifier(): ReturnType<typeof DOMPurify> {
         // same-document references and embedded raster data.
         if (
             /^(?:xlink:)?href$/i.test(data.attrName) &&
-            !/^\s*(?:#|data:image\/(?:png|jpe?g|gif|webp);)/i.test(
-                data.attrValue,
-            )
+            !(
+                node.nodeName.toLowerCase() === "use"
+                    ? /^\s*#/
+                    : /^\s*(?:#|data:image\/(?:png|jpe?g|gif|webp);)/i
+            ).test(data.attrValue)
         ) {
             data.keepAttr = false;
             return;
@@ -300,7 +329,7 @@ export function sanitizedSvgBlob(bytes: ArrayBuffer | Uint8Array): Blob | null {
     svgPurifier().sanitize(root, {
         IN_PLACE: true,
         USE_PROFILES: { svg: true, svgFilters: true },
-        ADD_TAGS: [...ANIMATION_TAGS],
+        ADD_TAGS: [...ANIMATION_TAGS, ...EXTRA_SVG_TAGS],
         ADD_ATTR: [...ANIMATION_ATTRS],
     });
     // A root read from HTML may use `xlink:` attributes it never declared.

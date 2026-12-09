@@ -212,6 +212,7 @@
         vectorMediaBox,
     } from "$lib/utils/mediaDimensions";
     import {
+        displayMsgtype,
         imageMimeHint,
         isSvg,
         shouldSkipServerThumbnail,
@@ -858,8 +859,18 @@
             msgtype?: string;
             url?: unknown;
             file?: unknown;
+            info?: { mimetype?: unknown };
+            filename?: unknown;
+            body?: unknown;
         };
-        if (c?.msgtype !== "m.image") return false;
+        if (
+            displayMsgtype(
+                c?.msgtype,
+                c?.info?.mimetype,
+                c?.filename ?? c?.body,
+            ) !== "m.image"
+        )
+            return false;
         if (c?.file) return false;
         // Paging must never show a spoiler its reader hasn't revealed.
         if (isSpoilerMedia(c)) return false;
@@ -1171,7 +1182,18 @@
             : displayName,
     );
 
-    const msgtype = $derived(content?.msgtype ?? "");
+    // The event's own msgtype, for plugins and anything that acts on the event.
+    const eventMsgtype = $derived(
+        typeof content?.msgtype === "string" ? content.msgtype : "",
+    );
+    // What it renders as: an SVG sent as m.file shows as an image.
+    const msgtype = $derived(
+        displayMsgtype(
+            eventMsgtype,
+            (content?.info as { mimetype?: unknown } | undefined)?.mimetype,
+            content?.filename ?? content?.body,
+        ),
+    );
 
     // An encrypted envelope nobody has decided yet (a cached replay before the
     // background decryption pass reaches it, or an attempt in flight) is NOT a
@@ -1394,7 +1416,7 @@
         return pluginMessageActions(pluginRegistry.messageActions, {
             roomId: room.roomId,
             eventId,
-            msgtype,
+            msgtype: eventMsgtype,
         });
     });
 
@@ -1404,7 +1426,7 @@
         return collectAnnotation(pluginRegistry.annotators, {
             roomId: room.roomId,
             eventId,
-            msgtype,
+            msgtype: eventMsgtype,
         });
     });
 
@@ -1715,7 +1737,7 @@
         return findRenderer(
             pluginRegistry.messageRenderers.map((e) => e.value),
             eventType,
-            msgtype,
+            eventMsgtype,
         );
     });
     // Remount a plugin's view only when the event's content really changes

@@ -133,6 +133,19 @@ describe("mediaItemFromEvent", () => {
         expect(result?.kind).toBe("file");
     });
 
+    it("counts an SVG sent as m.file as an image", () => {
+        const result = mediaItemFromEvent(
+            ev({
+                content: {
+                    msgtype: "m.file",
+                    body: "shot.svg",
+                    url: "mxc://example.org/s",
+                },
+            }),
+        );
+        expect(result?.kind).toBe("image");
+    });
+
     it("carries a video's server thumbnail through", () => {
         const result = mediaItemFromEvent(
             ev({

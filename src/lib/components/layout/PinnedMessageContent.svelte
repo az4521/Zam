@@ -8,6 +8,7 @@
     import { cancelOffscreenImage } from "$lib/actions/cancelOffscreenImage";
     import { fullImage, type FullImageSource } from "$lib/actions/fullImage";
     import {
+        displayMsgtype,
         imageMimeHint,
         shouldSkipServerThumbnail,
     } from "$lib/utils/attachmentMime";
@@ -39,7 +40,11 @@
     const kind = $derived.by((): Kind => {
         void messagesState.timelineTick;
         if (event.getType() === "m.sticker") return "sticker";
-        const msgtype = content.msgtype;
+        const msgtype = displayMsgtype(
+            content.msgtype,
+            objectOf(content.info).mimetype,
+            content.filename ?? content.body,
+        );
         if (msgtype === "m.image") return "image";
         if (msgtype === "m.video") return "video";
         return null;

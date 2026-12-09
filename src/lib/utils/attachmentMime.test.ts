@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
 import DOMPurify from "dompurify";
 import {
+    displayMsgtype,
     imageMimeHint,
     isAvif,
     isHeif,
@@ -520,5 +521,61 @@ describe("isAvif / isJxl / shouldSkipServerThumbnail / imageMimeHint", () => {
             imageMimeHint("application/octet-stream", "doc.pdf"),
         ).toBeUndefined();
         expect(imageMimeHint(undefined, "avif.png")).toBeUndefined();
+    });
+});
+
+describe("displayMsgtype", () => {
+    it("shows an SVG sent as m.file as an image, by mimetype or name", () => {
+        expect(displayMsgtype("m.file", "image/svg+xml", "x.bin")).toBe(
+            "m.image",
+        );
+        expect(
+            displayMsgtype("m.file", "application/octet-stream", "shot.svg"),
+        ).toBe("m.image");
+    });
+
+    it("leaves other files and msgtypes alone", () => {
+        expect(displayMsgtype("m.file", "application/pdf", "a.pdf")).toBe(
+            "m.file",
+        );
+        expect(displayMsgtype("m.file", "image/png", "a.png")).toBe("m.file");
+        expect(displayMsgtype("m.text", "image/svg+xml", "a.svg")).toBe(
+            "m.text",
+        );
+        expect(displayMsgtype(undefined, 5, null)).toBe("");
+    });
+});
+
+describe("sanitizedSvgBlob <use>", () => {
+    const enc = (s: string) => new TextEncoder().encode(s);
+
+    it("keeps same-document <use> references", async () => {
+        const blob = sanitizedSvgBlob(
+            enc(
+                '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">' +
+                    '<defs><g id="b"><circle r="10"/></g></defs>' +
+                    '<use xlink:href="#b" transform="translate(5 5)"/>' +
+                    '<use href="#b" x="20"/>' +
+                    "</svg>",
+            ),
+        );
+        const out = await blob!.text();
+        expect(out.match(/<use /g)).toHaveLength(2);
+        expect(out).toContain('xlink:href="#b"');
+        expect(out).toContain('href="#b"');
+    });
+
+    it("drops <use> hrefs that leave the document", async () => {
+        const blob = sanitizedSvgBlob(
+            enc(
+                '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">' +
+                    '<use href="https://evil.example/x.svg#a"/>' +
+                    '<use xlink:href="data:image/png;base64,AAAA"/>' +
+                    "</svg>",
+            ),
+        );
+        const out = await blob!.text();
+        expect(out).not.toContain("evil.example");
+        expect(out).not.toContain("data:");
     });
 });

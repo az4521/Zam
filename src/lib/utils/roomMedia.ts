@@ -13,6 +13,7 @@ import { thumbnailPrefixLength } from "./thumbnailPrefix";
 import { isOversizedImage, type ImageLimits } from "./oversizedImage";
 import { galleryItems, isGalleryContent } from "./gallery";
 import { isGifVideoInfo } from "./gifVideo";
+import { displayMsgtype } from "./attachmentMime";
 
 export type MediaKind = "image" | "video" | "file" | "audio";
 
@@ -298,7 +299,12 @@ function mediaItemFromContent(
     // Own-property check only: `msgtype` is remote-controlled, and a plain
     // object literal would happily resolve "toString"/"constructor" off
     // Object.prototype and hand back a truthy non-MediaKind.
-    const msgtype = str(content.msgtype) ?? "";
+    // An SVG sent as m.file counts as an image (see displayMsgtype).
+    const msgtype = displayMsgtype(
+        str(content.msgtype) ?? "",
+        (content.info as { mimetype?: unknown } | null | undefined)?.mimetype,
+        content.filename ?? content.body,
+    );
     const kind: MediaKind | undefined = Object.prototype.hasOwnProperty.call(
         KIND_BY_MSGTYPE,
         msgtype,
