@@ -10,7 +10,10 @@
         getRoom,
         type CustomSticker,
     } from "$lib/matrix/client";
-    import { startStickerDrag } from "$lib/stores/stickerDrag.svelte";
+    import {
+        startStickerDrag,
+        stickerDragState,
+    } from "$lib/stores/stickerDrag.svelte";
     import { roomsState } from "$lib/stores/rooms.svelte";
 
     import {
@@ -340,6 +343,21 @@
         cancelPendingDrag = null;
     });
 
+    // A blocking touchmove listener has to exist when the touch starts:
+    // Chrome decides at touchstart whether it may scroll without asking the
+    // page, so the drag's own listeners (added after the hold) come too late
+    // to stop the pan that fires pointercancel. Svelte's ontouchmove is
+    // passive, hence addEventListener.
+    $effect(() => {
+        const el = scrollEl;
+        if (!el) return;
+        const onTouchMove = (e: TouchEvent) => {
+            if (stickerDragState.active && e.cancelable) e.preventDefault();
+        };
+        el.addEventListener("touchmove", onTouchMove, { passive: false });
+        return () => el.removeEventListener("touchmove", onTouchMove);
+    });
+
     function handleStickerClick(sticker: CustomSticker) {
         if (suppressNextClick) {
             suppressNextClick = false;
@@ -355,6 +373,7 @@
 
         const pointerId = e.pointerId;
         const pointerType = e.pointerType;
+        const touchTarget = e.target;
         const startX = e.clientX;
         const startY = e.clientY;
         let lastX = startX;
@@ -385,6 +404,7 @@
                 pointerType,
                 clientX: lastX,
                 clientY: lastY,
+                touchTarget: pointerType === "touch" ? touchTarget : null,
             });
             onClose();
         };

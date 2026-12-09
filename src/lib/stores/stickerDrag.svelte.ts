@@ -372,6 +372,11 @@ export function startStickerDrag(input: {
     initialRotation?: number;
     initialScale?: number;
     replacingEventId?: string | null;
+    /** The element the starting touch landed on. Touch events keep going to
+     *  it even after it leaves the DOM (the picker closes as the drag starts),
+     *  and then they no longer bubble to window, so the scroll block must sit
+     *  on the target itself or the browser pans and cancels the pointer. */
+    touchTarget?: EventTarget | null;
 }): void {
     cancelStickerDrag();
 
@@ -519,6 +524,10 @@ export function startStickerDrag(input: {
     window.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("touchmove", onTouchMove, { passive: false });
+    const touchTarget = input.touchTarget ?? null;
+    touchTarget?.addEventListener("touchmove", onTouchMove as EventListener, {
+        passive: false,
+    });
     if (pickCapture) {
         window.addEventListener("pointerdown", onPointerDown, true);
         window.addEventListener("contextmenu", onContextMenu, true);
@@ -531,6 +540,10 @@ export function startStickerDrag(input: {
         window.removeEventListener("wheel", onWheel);
         window.removeEventListener("keydown", onKeyDown, true);
         window.removeEventListener("touchmove", onTouchMove);
+        touchTarget?.removeEventListener(
+            "touchmove",
+            onTouchMove as EventListener,
+        );
         if (pickCapture) {
             window.removeEventListener("pointerdown", onPointerDown, true);
             window.removeEventListener("contextmenu", onContextMenu, true);
