@@ -4,6 +4,17 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.59
+
+✨ **New**
+
+- **Drag-and-drop stickers onto messages.** Drag a sticker out of the sticker picker (or hold and drag on touch) to stick it on any message, with scroll to rotate and Shift+scroll to resize. Placement anchors to the message content, mirrors overhanging stickers in left/right mode, and stays inside narrow screens. Click or tap a placed sticker to see who stuck it, remove it, or hide stickers on that message.
+- **Open widgets from launch messages**, and notify when a hidden custom room event mentions you.
+
+🐛 **Fixed**
+
+- **Favourite GIF videos send back as GIF videos.** Starring a video sent as a GIF now preserves its GIF playback flags when resent from favourites, and the "Play as GIF" toggle is available when editing a favourite video attachment.
+
 ## v1.67.58
 
 ✨ **New**
