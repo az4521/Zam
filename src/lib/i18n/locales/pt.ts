@@ -5597,6 +5597,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "stickerAttachment.couldNotRemove": "Não foi possível remover a figurinha",
     "stickerAttachment.stickerAlt": "Figurinha: {name}",
     "stickerAttachment.attachedStickers": "Figurinhas coladas",
+    "stickerAttachment.move": "Mover",
+    "stickerAttachment.moveHintDesktop":
+        "Clique em uma mensagem para posicionar · Role para girar · Shift+Roda para redimensionar · Esc para cancelar",
+    "stickerAttachment.moveHintTouch":
+        "Toque ou arraste para uma mensagem para posicionar",
+    "stickerAttachment.couldNotMove": "Não foi possível mover a figurinha",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ptBR };

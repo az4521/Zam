@@ -5556,6 +5556,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "stickerAttachment.couldNotRemove": "Не удалось удалить стикер",
     "stickerAttachment.stickerAlt": "Стикер: {name}",
     "stickerAttachment.attachedStickers": "Наклеенные стикеры",
+    "stickerAttachment.move": "Переместить",
+    "stickerAttachment.moveHintDesktop":
+        "Нажмите на сообщение для размещения · Колёсико для поворота · Shift+колёсико для размера · Esc для отмены",
+    "stickerAttachment.moveHintTouch":
+        "Нажмите или перетащите на сообщение для размещения",
+    "stickerAttachment.couldNotMove": "Не удалось переместить стикер",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ru };

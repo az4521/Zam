@@ -1,5 +1,6 @@
 import { t } from "$lib/i18n";
 import {
+    removeStickerAttachment,
     sendStickerAttachment,
     type CustomSticker,
     type StickerPlacement,
@@ -21,6 +22,8 @@ import {
 export interface StickerDragSession {
     roomId: string;
     sticker: CustomSticker;
+    mode: "drag" | "pick";
+    replacingEventId: string | null;
     pointerId: number;
     pointerType: string;
     clientX: number;
@@ -37,7 +40,55 @@ export interface StickerDragSession {
 export const stickerDragState = $state({
     active: null as StickerDragSession | null,
     justLandedIds: [] as string[],
+    pendingMoves: [] as string[],
 });
+
+export function isStickerHiddenForMove(eventId: string): boolean {
+    if (!eventId) return false;
+    return (
+        stickerDragState.active?.replacingEventId === eventId ||
+        stickerDragState.pendingMoves.includes(eventId)
+    );
+}
+
+const pendingMoveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function addPendingMove(eventId: string): void {
+    if (!eventId) return;
+    const prevTimer = pendingMoveTimers.get(eventId);
+    if (prevTimer) {
+        clearTimeout(prevTimer);
+        pendingMoveTimers.delete(eventId);
+    }
+    if (!stickerDragState.pendingMoves.includes(eventId)) {
+        stickerDragState.pendingMoves = [
+            ...stickerDragState.pendingMoves,
+            eventId,
+        ];
+    }
+}
+
+function removePendingMove(eventId: string): void {
+    const prevTimer = pendingMoveTimers.get(eventId);
+    if (prevTimer) {
+        clearTimeout(prevTimer);
+        pendingMoveTimers.delete(eventId);
+    }
+    if (stickerDragState.pendingMoves.includes(eventId)) {
+        stickerDragState.pendingMoves = stickerDragState.pendingMoves.filter(
+            (id) => id !== eventId,
+        );
+    }
+}
+
+function scheduleRemovePendingMove(eventId: string): void {
+    const prevTimer = pendingMoveTimers.get(eventId);
+    if (prevTimer) clearTimeout(prevTimer);
+    pendingMoveTimers.set(
+        eventId,
+        setTimeout(() => removePendingMove(eventId), 5000),
+    );
+}
 
 export function isRecentlyLandedSticker(eventId: string): boolean {
     return stickerDragState.justLandedIds.includes(eventId);
@@ -232,6 +283,84 @@ export function cancelStickerDrag(): void {
     stickerDragState.active = null;
 }
 
+function suppressNextWindowClick(): void {
+    const cleanup = () => {
+        clearTimeout(timer);
+        window.removeEventListener("click", swallow, true);
+    };
+    const swallow = (ev: MouseEvent) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        cleanup();
+    };
+    const timer = setTimeout(cleanup, 0);
+    window.addEventListener("click", swallow, true);
+}
+
+function commitActiveDrop(): void {
+    const active = stickerDragState.active;
+    if (!active) return;
+    const {
+        roomId,
+        sticker,
+        hoveredEventId,
+        previewPlacement,
+        replacingEventId,
+    } = active;
+    cancelStickerDrag();
+
+    if (!hoveredEventId || !previewPlacement) return;
+    if (replacingEventId) addPendingMove(replacingEventId);
+
+    void sendStickerAttachment(
+        roomId,
+        hoveredEventId,
+        sticker,
+        previewPlacement,
+    )
+        .then(async (eventId) => {
+            markJustLanded(eventId);
+            bumpReactionTick();
+            if (replacingEventId) {
+                try {
+                    await removeStickerAttachment(roomId, replacingEventId);
+                    scheduleRemovePendingMove(replacingEventId);
+                } catch (err) {
+                    removePendingMove(replacingEventId);
+                    console.error(
+                        "[StickerDrag] failed to redact moved sticker",
+                        err,
+                    );
+                    showErrorToast(
+                        matrixErrorMessage(
+                            err,
+                            t("stickerAttachment.couldNotRemove"),
+                        ),
+                    );
+                }
+                bumpReactionTick();
+            }
+        })
+        .catch((err) => {
+            if (replacingEventId) {
+                removePendingMove(replacingEventId);
+                bumpReactionTick();
+            }
+            console.error("[StickerDrag] failed to attach sticker", err);
+            showErrorToast(
+                matrixErrorMessage(
+                    err,
+                    t(
+                        replacingEventId
+                            ? "stickerAttachment.couldNotMove"
+                            : "stickerAttachment.couldNotStick",
+                    ),
+                ),
+            );
+        });
+    queueMicrotask(() => bumpReactionTick());
+}
+
 export function startStickerDrag(input: {
     roomId: string;
     sticker: CustomSticker;
@@ -239,33 +368,80 @@ export function startStickerDrag(input: {
     pointerType: string;
     clientX: number;
     clientY: number;
+    mode?: "drag" | "pick";
+    initialRotation?: number;
+    initialScale?: number;
+    replacingEventId?: string | null;
 }): void {
     cancelStickerDrag();
+
+    const mode = input.mode ?? "drag";
+    const initialRotation = clampRotation(input.initialRotation ?? 0);
+    const initialScale = clampScale(input.initialScale ?? 1);
+    const replacingEventId = input.replacingEventId ?? null;
+    let pickPressed = false;
 
     stickerDragState.active = {
         roomId: input.roomId,
         sticker: input.sticker,
+        mode,
+        replacingEventId,
         pointerId: input.pointerId,
         pointerType: input.pointerType,
         clientX: input.clientX,
         clientY: input.clientY,
-        rotation: 0,
-        scale: 1,
+        rotation: initialRotation,
+        scale: initialScale,
         hoveredEventId: null,
         previewPlacement: null,
         previewViewportX: input.clientX,
         previewViewportY: input.clientY,
-        previewSize: stickerDisplaySize(1, window.innerWidth),
+        previewSize: stickerDisplaySize(initialScale, window.innerWidth),
     };
     updateHoveredTarget();
     autoScrollRaf = requestAnimationFrame(tickAutoScroll);
 
     const onPointerMove = (e: PointerEvent) => {
         const active = stickerDragState.active;
-        if (!active || e.pointerId !== active.pointerId) return;
+        if (!active) return;
+        if (active.mode === "drag" || pickPressed) {
+            if (e.pointerId !== active.pointerId) return;
+        }
         active.clientX = e.clientX;
         active.clientY = e.clientY;
         updateHoveredTarget();
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+        const active = stickerDragState.active;
+        if (!active || active.mode !== "pick") return;
+        if (
+            (e.target as Element | null)?.closest?.(
+                "[data-sticker-drag-cancel]",
+            )
+        ) {
+            return;
+        }
+        if (e.pointerType === "mouse" && e.button !== 0) {
+            e.preventDefault();
+            e.stopPropagation();
+            cancelStickerDrag();
+            return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        active.pointerId = e.pointerId;
+        active.pointerType = e.pointerType;
+        active.clientX = e.clientX;
+        active.clientY = e.clientY;
+        pickPressed = true;
+        updateHoveredTarget();
+    };
+
+    const onContextMenu = (e: MouseEvent) => {
+        if (stickerDragState.active?.mode !== "pick") return;
+        e.preventDefault();
+        cancelStickerDrag();
     };
 
     const onTouchMove = (e: TouchEvent) => {
@@ -292,6 +468,7 @@ export function startStickerDrag(input: {
         if (!active) return;
         if (e.key === "Escape") {
             e.preventDefault();
+            e.stopPropagation();
             cancelStickerDrag();
         } else if (e.key === "[") {
             e.preventDefault();
@@ -314,35 +491,19 @@ export function startStickerDrag(input: {
 
     const onPointerUp = (e: PointerEvent) => {
         const active = stickerDragState.active;
-        if (!active || e.pointerId !== active.pointerId) return;
+        if (!active) return;
+        if (active.mode === "pick") {
+            if (!pickPressed || e.pointerId !== active.pointerId) return;
+            e.preventDefault();
+            e.stopPropagation();
+            suppressNextWindowClick();
+        } else if (e.pointerId !== active.pointerId) {
+            return;
+        }
         active.clientX = e.clientX;
         active.clientY = e.clientY;
         updateHoveredTarget();
-
-        const { roomId, sticker, hoveredEventId, previewPlacement } = active;
-        cancelStickerDrag();
-
-        if (!hoveredEventId || !previewPlacement) return;
-        void sendStickerAttachment(
-            roomId,
-            hoveredEventId,
-            sticker,
-            previewPlacement,
-        )
-            .then((eventId) => {
-                markJustLanded(eventId);
-                bumpReactionTick();
-            })
-            .catch((err) => {
-                console.error("[StickerDrag] failed to attach sticker", err);
-                showErrorToast(
-                    matrixErrorMessage(
-                        err,
-                        t("stickerAttachment.couldNotStick"),
-                    ),
-                );
-            });
-        queueMicrotask(() => bumpReactionTick());
+        commitActiveDrop();
     };
 
     const onPointerCancel = (e: PointerEvent) => {
@@ -351,19 +512,28 @@ export function startStickerDrag(input: {
         cancelStickerDrag();
     };
 
+    const pickCapture = mode === "pick";
     window.addEventListener("pointermove", onPointerMove);
-    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointerup", onPointerUp, pickCapture);
     window.addEventListener("pointercancel", onPointerCancel);
     window.addEventListener("wheel", onWheel, { passive: false });
-    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("touchmove", onTouchMove, { passive: false });
+    if (pickCapture) {
+        window.addEventListener("pointerdown", onPointerDown, true);
+        window.addEventListener("contextmenu", onContextMenu, true);
+    }
 
     cleanupListeners = () => {
         window.removeEventListener("pointermove", onPointerMove);
-        window.removeEventListener("pointerup", onPointerUp);
+        window.removeEventListener("pointerup", onPointerUp, pickCapture);
         window.removeEventListener("pointercancel", onPointerCancel);
         window.removeEventListener("wheel", onWheel);
-        window.removeEventListener("keydown", onKeyDown);
+        window.removeEventListener("keydown", onKeyDown, true);
         window.removeEventListener("touchmove", onTouchMove);
+        if (pickCapture) {
+            window.removeEventListener("pointerdown", onPointerDown, true);
+            window.removeEventListener("contextmenu", onContextMenu, true);
+        }
     };
 }

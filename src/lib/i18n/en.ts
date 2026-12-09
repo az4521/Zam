@@ -5374,6 +5374,11 @@ export const en = {
     "stickerAttachment.couldNotRemove": "Couldn't remove the sticker",
     "stickerAttachment.stickerAlt": "Sticker: {name}",
     "stickerAttachment.attachedStickers": "Attached stickers",
+    "stickerAttachment.move": "Move",
+    "stickerAttachment.moveHintDesktop":
+        "Click a message to place · Scroll to rotate · Shift+Scroll to resize · Esc to cancel",
+    "stickerAttachment.moveHintTouch": "Tap or drag onto a message to place",
+    "stickerAttachment.couldNotMove": "Couldn't move the sticker",
 };
 
 export type MessageKey = keyof typeof en;

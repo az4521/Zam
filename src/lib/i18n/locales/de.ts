@@ -5684,6 +5684,13 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Der Sticker konnte nicht entfernt werden",
     "stickerAttachment.stickerAlt": "Sticker: {name}",
     "stickerAttachment.attachedStickers": "Angeheftete Sticker",
+    "stickerAttachment.move": "Verschieben",
+    "stickerAttachment.moveHintDesktop":
+        "Zum Platzieren auf eine Nachricht klicken · Scrollen zum Drehen · Umschalt+Scrollen für Größe · Esc zum Abbrechen",
+    "stickerAttachment.moveHintTouch":
+        "Tippen oder auf eine Nachricht ziehen, um ihn zu platzieren",
+    "stickerAttachment.couldNotMove":
+        "Der Sticker konnte nicht verschoben werden",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: de };

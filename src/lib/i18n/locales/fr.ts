@@ -5646,6 +5646,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "stickerAttachment.couldNotRemove": "Impossible de retirer l'autocollant",
     "stickerAttachment.stickerAlt": "Autocollant : {name}",
     "stickerAttachment.attachedStickers": "Autocollants collés",
+    "stickerAttachment.move": "Déplacer",
+    "stickerAttachment.moveHintDesktop":
+        "Cliquez sur un message pour placer · Molette pour pivoter · Maj+Molette pour redimensionner · Échap pour annuler",
+    "stickerAttachment.moveHintTouch":
+        "Appuyez ou faites glisser sur un message pour placer",
+    "stickerAttachment.couldNotMove": "Impossible de déplacer l'autocollant",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: fr };

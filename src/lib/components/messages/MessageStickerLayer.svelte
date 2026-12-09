@@ -8,12 +8,15 @@
     import Portal from "$lib/components/ui/Portal.svelte";
     import { focusTrap } from "$lib/actions/focusTrap";
     import {
+        STICKER_ATTACHMENT_EVENT_TYPE,
+        canSendEventType,
         getMemberAvatar,
         getMemberName,
         getMyPowerLevel,
         getRoomPowerLevels,
         mxcToHttp,
         removeStickerAttachment,
+        type CustomSticker,
         type StickerAttachment,
     } from "$lib/matrix/client";
     import { auth } from "$lib/stores/auth.svelte";
@@ -24,7 +27,11 @@
         openModal,
     } from "$lib/stores/interface.svelte";
     import { roomsState } from "$lib/stores/rooms.svelte";
-    import { isRecentlyLandedSticker } from "$lib/stores/stickerDrag.svelte";
+    import {
+        isRecentlyLandedSticker,
+        isStickerHiddenForMove,
+        startStickerDrag,
+    } from "$lib/stores/stickerDrag.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import { matrixErrorMessage } from "$lib/utils/knock";
     import { motionOK } from "$lib/utils/motionPreference";
@@ -138,7 +145,11 @@
     });
 
     const visibleStickers = $derived(
-        stickers.filter((s) => !pendingRemovals.has(s.eventId)),
+        stickers.filter(
+            (s) =>
+                !pendingRemovals.has(s.eventId) &&
+                !isStickerHiddenForMove(s.eventId),
+        ),
     );
 
     const viewerAlign = $derived(alignOwn ? "end" : "start");
@@ -161,6 +172,8 @@
     let selectedStickerId = $state<string | null>(null);
     let popoverX = $state(0);
     let popoverY = $state(0);
+    let stickerCenterX = 0;
+    let stickerCenterY = 0;
     let slotToken = 0;
 
     $effect(() => () => clearModalIfOwner(slotToken));
@@ -197,16 +210,56 @@
             redactLevel: getRoomPowerLevels(room).redact,
         });
     });
+    const canMoveActive = $derived.by(() => {
+        void roomsState.roomsTick;
+        if (!activeSticker || activeSticker.isPending) return false;
+        if (activeSticker.sender !== auth.userId || !canRemoveActive) {
+            return false;
+        }
+        return canSendEventType(room, STICKER_ATTACHMENT_EVENT_TYPE);
+    });
 
     function openStickerInfo(e: MouseEvent, sticker: StickerAttachment) {
         e.stopPropagation();
         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
         popoverX = rect.left + rect.width / 2;
         popoverY = rect.top;
+        stickerCenterX = rect.left + rect.width / 2;
+        stickerCenterY = rect.top + rect.height / 2;
         slotToken = openModal("sticker-info", () => {
             selectedStickerId = null;
         });
         selectedStickerId = sticker.eventId;
+    }
+
+    function toCustomSticker(sticker: StickerAttachment): CustomSticker {
+        return {
+            shortcode: sticker.body,
+            mxcUrl: sticker.url,
+            url: mxcToHttp(sticker.url) ?? "",
+            body: sticker.body,
+            info: sticker.info,
+        };
+    }
+
+    function handleMove(e: MouseEvent, sticker: StickerAttachment) {
+        if (!canMoveActive) return;
+        closeModal();
+        const useStickerCenter =
+            interfaceState.isTouchscreen ||
+            (e.clientX === 0 && e.clientY === 0);
+        startStickerDrag({
+            roomId: room.roomId,
+            sticker: toCustomSticker(sticker),
+            pointerId: -1,
+            pointerType: interfaceState.isTouchscreen ? "touch" : "mouse",
+            clientX: useStickerCenter ? stickerCenterX : e.clientX,
+            clientY: useStickerCenter ? stickerCenterY : e.clientY,
+            mode: "pick",
+            initialRotation: sticker.placement.rotation,
+            initialScale: sticker.placement.scale,
+            replacingEventId: sticker.eventId,
+        });
     }
 
     async function handleRemove(sticker: StickerAttachment) {
@@ -338,13 +391,25 @@
                 {/if}
             </div>
         </div>
-        <div class="flex items-center gap-2 pt-1 border-t border-zam-divider">
+        <div
+            class="flex flex-wrap items-center gap-2 pt-1 border-t border-zam-divider"
+        >
+            {#if canMoveActive}
+                <button
+                    type="button"
+                    disabled={sticker.isPending}
+                    onclick={(e) => handleMove(e, sticker)}
+                    class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap bg-zam-accent/15 text-zam-accent hover:bg-zam-accent/25 transition-colors disabled:opacity-50"
+                >
+                    {t("stickerAttachment.move")}
+                </button>
+            {/if}
             {#if canRemoveActive}
                 <button
                     type="button"
                     disabled={sticker.isPending}
                     onclick={() => void handleRemove(sticker)}
-                    class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zam-danger/15 text-zam-danger hover:bg-zam-danger/25 transition-colors disabled:opacity-50"
+                    class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap bg-zam-danger/15 text-zam-danger hover:bg-zam-danger/25 transition-colors disabled:opacity-50"
                 >
                     {t("stickerAttachment.remove")}
                 </button>
@@ -352,7 +417,7 @@
             <button
                 type="button"
                 onclick={handleHide}
-                class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zam-backgroundTertiary text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap bg-zam-backgroundTertiary text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
             >
                 {t("stickerAttachment.hideOnMessage")}
             </button>

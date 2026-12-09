@@ -5038,6 +5038,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "stickerAttachment.couldNotRemove": "无法移除贴纸",
     "stickerAttachment.stickerAlt": "贴纸：{name}",
     "stickerAttachment.attachedStickers": "已贴附的贴纸",
+    "stickerAttachment.move": "移动",
+    "stickerAttachment.moveHintDesktop":
+        "点击消息即可放置 · 滚轮旋转 · Shift+滚轮缩放 · Esc 取消",
+    "stickerAttachment.moveHintTouch": "轻点或拖到消息上放置",
+    "stickerAttachment.couldNotMove": "无法移动贴纸",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: zhCN };

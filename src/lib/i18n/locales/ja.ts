@@ -5074,6 +5074,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "stickerAttachment.couldNotRemove": "スタンプを削除できませんでした",
     "stickerAttachment.stickerAlt": "スタンプ: {name}",
     "stickerAttachment.attachedStickers": "貼り付けられたスタンプ",
+    "stickerAttachment.move": "移動",
+    "stickerAttachment.moveHintDesktop":
+        "メッセージをクリックして配置 · スクロールで回転 · Shift+スクロールでサイズ変更 · Escでキャンセル",
+    "stickerAttachment.moveHintTouch":
+        "メッセージをタップまたはドラッグして配置",
+    "stickerAttachment.couldNotMove": "スタンプを移動できませんでした",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ja };

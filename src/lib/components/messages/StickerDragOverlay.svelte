@@ -1,8 +1,12 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
+    import { X } from "lucide-svelte";
     import { mxcToHttp } from "$lib/matrix/client";
     import { interfaceState } from "$lib/stores/interface.svelte";
-    import { stickerDragState } from "$lib/stores/stickerDrag.svelte";
+    import {
+        cancelStickerDrag,
+        stickerDragState,
+    } from "$lib/stores/stickerDrag.svelte";
 
     const active = $derived(stickerDragState.active);
     const imgSrc = $derived(
@@ -17,9 +21,13 @@
     );
     const size = $derived(active ? active.previewSize : 64);
     const hintText = $derived(
-        interfaceState.isTouchscreen
-            ? t("stickerAttachment.dropHintTouch")
-            : t("stickerAttachment.dropHintDesktop"),
+        active?.mode === "pick"
+            ? interfaceState.isTouchscreen
+                ? t("stickerAttachment.moveHintTouch")
+                : t("stickerAttachment.moveHintDesktop")
+            : interfaceState.isTouchscreen
+              ? t("stickerAttachment.dropHintTouch")
+              : t("stickerAttachment.dropHintDesktop"),
     );
 </script>
 
@@ -44,6 +52,18 @@
                             ? `${Math.round(active.scale * 100)}%`
                             : ""}
                     </span>
+                {/if}
+                {#if active.mode === "pick"}
+                    <button
+                        type="button"
+                        data-sticker-drag-cancel
+                        aria-label={t("common.cancel")}
+                        title={t("common.cancel")}
+                        onclick={cancelStickerDrag}
+                        class="pointer-events-auto -me-1 p-0.5 rounded-full text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                    >
+                        <X size={14} />
+                    </button>
                 {/if}
             </div>
         </div>

@@ -5625,6 +5625,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "stickerAttachment.couldNotRemove": "No se pudo quitar el sticker",
     "stickerAttachment.stickerAlt": "Sticker: {name}",
     "stickerAttachment.attachedStickers": "Stickers pegados",
+    "stickerAttachment.move": "Mover",
+    "stickerAttachment.moveHintDesktop":
+        "Haz clic en un mensaje para colocar · Rueda para rotar · Mayús+Rueda para redimensionar · Esc para cancelar",
+    "stickerAttachment.moveHintTouch":
+        "Toca o arrastra sobre un mensaje para colocar",
+    "stickerAttachment.couldNotMove": "No se pudo mover el sticker",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: es };
