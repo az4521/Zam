@@ -53,7 +53,11 @@ import {
     type IWidgetApiRequest,
 } from "matrix-widget-api";
 import { parseMatrixLink } from "$lib/utils/matrixLinks";
-import { getRoomDisplayName, getRooms } from "$lib/matrix/client";
+import {
+    getRoomDisplayName,
+    getRooms,
+    holdSlidingSyncRoom,
+} from "$lib/matrix/client";
 import {
     captureClient,
     getClient,
@@ -61,7 +65,7 @@ import {
     ownedClientOrThrow,
 } from "$lib/matrix/runtime";
 import type { ClientOwnership } from "$lib/utils/clientGeneration";
-import { configuredRtcFoci } from "$lib/matrix/livekitCall";
+import { bypassProxyFor, configuredRtcFoci } from "$lib/matrix/livekitCall";
 import {
     mxcToHttp,
     fetchMediaBytes,
@@ -1044,6 +1048,15 @@ export class ZamWidgetDriver extends WidgetDriver {
                 { prefix },
             );
         if (!ownedClient(this.deps.owner)) throw new Error("client changed");
+        // Widget LiveKit connections get the same proxy exception as Zam's own
+        // calls (see bypassProxyFor). Name the SFU before the widget connects.
+        const sfu = res as unknown as Record<string, unknown>;
+        await Promise.all(
+            ["url", "livekit_url"]
+                .map((k) => sfu[k])
+                .filter((u): u is string => typeof u === "string")
+                .map((u) => bypassProxyFor(u)),
+        );
         return res;
     }
 
@@ -1080,6 +1093,16 @@ export class ZamWidgetDriver extends WidgetDriver {
                 !!f &&
                 typeof f === "object" &&
                 typeof (f as { type?: unknown }).type === "string",
+        );
+        // Widget LiveKit connections get the same proxy exception as Zam's own
+        // calls (see bypassProxyFor). A widget that fetches its own token from
+        // the token service goes direct too, so name each one before returning.
+        await Promise.all(
+            transports.map((t) => {
+                const u = (t as { livekit_service_url?: unknown })
+                    .livekit_service_url;
+                return typeof u === "string" ? bypassProxyFor(u) : undefined;
+            }),
         );
         return { rtc_transports: transports };
     }
@@ -1518,6 +1541,11 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
     // Launch data waiting for the widget to be ready.
     let pendingLaunch: Record<string, unknown> | null = null;
     const unsubs: Array<() => void> = [];
+    // A widget keeps running while the user is in other rooms (a popped-out
+    // widget especially). Under sliding sync a room that is not viewed only
+    // gets its newest event per update, so hold the widget's room at full
+    // timeline depth while it is mounted, or a burst of its events is lost.
+    unsubs.push(holdSlidingSyncRoom(opts.roomId));
     // Live encrypted events waiting for their decryption, and the ids already fed.
     const pendingEncrypted = new Set<string>();
     const fed = new Set<string>();

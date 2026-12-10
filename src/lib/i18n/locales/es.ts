@@ -5416,6 +5416,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.confirmRemove": "¿Quitar {name} de esta sala?",
     "widgets.confirmRemoveButton": "Sí, quitar",
     "widgets.removeFailed": "No se pudo quitar el widget",
+    "widgets.fullscreen": "Pantalla completa",
+    "widgets.exitFullscreen": "Salir de pantalla completa",
+    "widgets.popOut": "Abrir en una ventana",
+    "widgets.pictureInPicture": "Imagen en imagen",
+    "widgets.inOtherWindow": "Este widget está abierto en otra ventana.",
+    "widgets.bringBack": "Traer de vuelta",
+    "widgets.focusWindow": "Enfocar ventana",
+    "widgets.returnToPanel": "Volver al panel",
+    "widgets.windowBlocked":
+        "No se pudo abrir una ventana para este widget. Permite las ventanas emergentes e inténtalo de nuevo.",
     "widgets.unsafeUrl":
         "La dirección de este widget no está permitida, así que no se ha cargado.",
     "widgets.unavailable": "Vuelve a iniciar sesión para abrir este widget.",

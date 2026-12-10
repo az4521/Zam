@@ -5343,6 +5343,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.confirmRemove": "Видалити {name} з цієї кімнати?",
     "widgets.confirmRemoveButton": "Так, видалити",
     "widgets.removeFailed": "Не вдалося видалити віджет",
+    "widgets.fullscreen": "На весь екран",
+    "widgets.exitFullscreen": "Вийти з повноекранного режиму",
+    "widgets.popOut": "Відкрити в окремому вікні",
+    "widgets.pictureInPicture": "Картинка в картинці",
+    "widgets.inOtherWindow": "Цей віджет відкрито в іншому вікні.",
+    "widgets.bringBack": "Повернути",
+    "widgets.focusWindow": "Показати вікно",
+    "widgets.returnToPanel": "Повернутися на панель",
+    "widgets.windowBlocked":
+        "Не вдалося відкрити вікно для цього віджета. Дозвольте спливаючі вікна й спробуйте ще раз.",
     "widgets.unsafeUrl":
         "Адреса цього віджета не дозволена, тому його не завантажено.",
     "widgets.unavailable": "Увійдіть знову, щоб відкрити цей віджет.",

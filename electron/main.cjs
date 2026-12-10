@@ -125,6 +125,11 @@ const callPipWindows = new Set();
 // window.open name of the call's pop-out window (src/lib/stores/callPopout.svelte.ts).
 const CALL_POPOUT_FRAME = "zam-call-popout";
 const callPopoutWindows = new Set();
+// window.open names of a room widget's own window: "zam-widget-popout-N" or
+// "zam-widget-pip-N" (src/lib/stores/widgetWindows.svelte.ts). The page adds
+// the counter, so every window has its own name.
+const WIDGET_FRAME_RE = /^zam-widget-(popout|pip)-\d+$/;
+const widgetWindows = new Set();
 // Size the page asked for before opening the pop-out (call-pip:spawn-size),
 // used once by the next open; null keeps the default.
 let pendingCallPipSize = null;
@@ -2895,63 +2900,125 @@ async function createWindow() {
     // One exception: the call's floating video (src/lib/stores/callPip.svelte.ts),
     // a blank popup the page fills itself. Chromium's own picture-in-picture
     // window prints the page origin on it, our loopback address and port.
-    mainWindow.webContents.setWindowOpenHandler(({ url, frameName }) => {
-        if (url === "about:blank" && frameName === CALL_PIP_FRAME) {
-            const size = pendingCallPipSize ?? { width: 480, height: 270 };
-            pendingCallPipSize = null;
-            return {
-                action: "allow",
-                overrideBrowserWindowOptions: {
-                    width: size.width,
-                    height: size.height,
-                    minWidth: 160,
-                    minHeight: 90,
-                    title: "Zam",
-                    icon: ICON_PATH,
-                    backgroundColor: "#000000",
-                    // The page draws Chromium-style controls and drags itself.
-                    frame: false,
-                    alwaysOnTop: true,
-                    // Element fullscreen (the page's own fullscreen button)
-                    // puts the window fullscreen; Electron refuses that when
-                    // this is false.
-                    fullscreenable: true,
-                    minimizable: false,
-                    maximizable: false,
-                    skipTaskbar: true,
-                    webPreferences: {
-                        contextIsolation: true,
-                        nodeIntegration: false,
-                        sandbox: true,
-                    },
-                },
-            };
+    // Only the app's own page may open a widget window. A widget's frame has
+    // no referrer (referrerpolicy="no-referrer"), so a widget cannot open an
+    // always-on-top window of its own through this name.
+    const fromAppPage = (referrer) => {
+        try {
+            return new URL(referrer?.url ?? "").origin === appOrigin;
+        } catch {
+            return false;
         }
-        // The call's pop-out: a normal framed, resizable window the page fills.
-        if (url === "about:blank" && frameName === CALL_POPOUT_FRAME) {
-            return {
-                action: "allow",
-                overrideBrowserWindowOptions: {
-                    width: 960,
-                    height: 600,
-                    minWidth: 480,
-                    minHeight: 320,
-                    title: "Zam",
-                    icon: ICON_PATH,
-                    backgroundColor: "#313338",
-                    autoHideMenuBar: true,
-                    webPreferences: {
-                        contextIsolation: true,
-                        nodeIntegration: false,
-                        sandbox: true,
+    };
+    mainWindow.webContents.setWindowOpenHandler(
+        ({ url, frameName, referrer }) => {
+            if (url === "about:blank" && frameName === CALL_PIP_FRAME) {
+                const size = pendingCallPipSize ?? { width: 480, height: 270 };
+                pendingCallPipSize = null;
+                return {
+                    action: "allow",
+                    overrideBrowserWindowOptions: {
+                        width: size.width,
+                        height: size.height,
+                        minWidth: 160,
+                        minHeight: 90,
+                        title: "Zam",
+                        icon: ICON_PATH,
+                        backgroundColor: "#000000",
+                        // The page draws Chromium-style controls and drags itself.
+                        frame: false,
+                        alwaysOnTop: true,
+                        // Element fullscreen (the page's own fullscreen button)
+                        // puts the window fullscreen; Electron refuses that when
+                        // this is false.
+                        fullscreenable: true,
+                        minimizable: false,
+                        maximizable: false,
+                        skipTaskbar: true,
+                        webPreferences: {
+                            contextIsolation: true,
+                            nodeIntegration: false,
+                            sandbox: true,
+                        },
                     },
-                },
-            };
-        }
-        openExternalSafely(url);
-        return { action: "deny" };
-    });
+                };
+            }
+            // The call's pop-out: a normal framed, resizable window the page fills.
+            if (url === "about:blank" && frameName === CALL_POPOUT_FRAME) {
+                return {
+                    action: "allow",
+                    overrideBrowserWindowOptions: {
+                        width: 960,
+                        height: 600,
+                        minWidth: 480,
+                        minHeight: 320,
+                        title: "Zam",
+                        icon: ICON_PATH,
+                        backgroundColor: "#313338",
+                        autoHideMenuBar: true,
+                        webPreferences: {
+                            contextIsolation: true,
+                            nodeIntegration: false,
+                            sandbox: true,
+                        },
+                    },
+                };
+            }
+            // A room widget's own window (src/lib/stores/widgetWindows.svelte.ts):
+            // a framed window the page fills. Picture-in-picture is small and sits
+            // above other windows.
+            const widgetFrame = WIDGET_FRAME_RE.exec(frameName ?? "");
+            if (url === "about:blank" && widgetFrame && fromAppPage(referrer)) {
+                const pip = widgetFrame[1] === "pip";
+                return {
+                    action: "allow",
+                    overrideBrowserWindowOptions: {
+                        width: pip ? 480 : 960,
+                        height: pip ? 360 : 640,
+                        minWidth: pip ? 240 : 320,
+                        minHeight: pip ? 180 : 240,
+                        title: "Zam",
+                        icon: ICON_PATH,
+                        backgroundColor: "#313338",
+                        autoHideMenuBar: true,
+                        alwaysOnTop: pip,
+                        minimizable: !pip,
+                        maximizable: true,
+                        fullscreenable: true,
+                        skipTaskbar: false,
+                        webPreferences: {
+                            contextIsolation: true,
+                            nodeIntegration: false,
+                            sandbox: true,
+                        },
+                    },
+                };
+            }
+            openExternalSafely(url);
+            return { action: "deny" };
+        },
+    );
     mainWindow.webContents.on("did-create-window", (win, { frameName }) => {
+        if (WIDGET_FRAME_RE.test(frameName ?? "")) {
+            widgetWindows.add(win);
+            win.on("closed", () => widgetWindows.delete(win));
+            win.removeMenu();
+            if (/^zam-widget-pip-/.test(frameName)) {
+                // Above full-screen games and players too, like the call's PiP.
+                win.setAlwaysOnTop(true, "screen-saver");
+                win.setVisibleOnAllWorkspaces(true, {
+                    visibleOnFullScreen: true,
+                });
+            }
+            // The page's own content never navigates, and a link in a widget
+            // opens in the system browser (http and https only).
+            win.webContents.on("will-navigate", (e) => e.preventDefault());
+            win.webContents.setWindowOpenHandler(({ url }) => {
+                if (/^https?:\/\//i.test(url)) openExternalSafely(url);
+                return { action: "deny" };
+            });
+            return;
+        }
         if (frameName === CALL_POPOUT_FRAME) {
             callPopoutWindows.add(win);
             win.on("closed", () => callPopoutWindows.delete(win));
@@ -3028,6 +3095,7 @@ async function createWindow() {
     mainWindow.on("closed", () => {
         for (const w of callPipWindows) if (!w.isDestroyed()) w.close();
         for (const w of callPopoutWindows) if (!w.isDestroyed()) w.close();
+        for (const w of widgetWindows) if (!w.isDestroyed()) w.close();
     });
 
     // Any attempt to navigate the window away from the app → open externally.

@@ -48,11 +48,23 @@
         widgetsPanelMaxWidth,
     } from "$lib/utils/widgetsPanelWidth";
     import {
+        widgetPipSupported,
+        widgetPopoutSupported,
+        widgetWindowKind,
+        openWidgetWindow,
+        closeWidgetWindowFor,
+        focusWidgetWindowFor,
+    } from "$lib/stores/widgetWindows.svelte";
+    import {
         ArrowLeft,
         ExternalLink,
         LayoutGrid,
+        Maximize,
+        Minimize,
+        PictureInPicture,
         Plus,
         ShieldCheck,
+        SquareArrowOutUpRight,
         Trash2,
         X,
     } from "lucide-svelte";
@@ -293,11 +305,43 @@
         showCallView(room.roomId);
     }
 
+    // The widget's own window, when it is out of the panel. While it is out
+    // the panel shows a note instead of a second frame of the same widget.
+    const windowKind = $derived(
+        activeWidget ? widgetWindowKind(room.roomId, activeWidget.id) : null,
+    );
+
+    // Full screen covers the frame's element (not the iframe), so the widget
+    // is not reloaded. The wrapper below is that element.
+    const canFullscreen =
+        typeof document !== "undefined" && document.fullscreenEnabled;
+    let frameWrapEl = $state<HTMLDivElement | undefined>();
+    let fullscreenOn = $state(false);
+    $effect(() => {
+        const sync = () => {
+            fullscreenOn =
+                !!frameWrapEl && document.fullscreenElement === frameWrapEl;
+        };
+        sync();
+        document.addEventListener("fullscreenchange", sync);
+        return () => document.removeEventListener("fullscreenchange", sync);
+    });
+    function toggleFullscreen() {
+        if (document.fullscreenElement) {
+            void document.exitFullscreen().catch(() => {});
+            return;
+        }
+        // Refused outside a user gesture or when the page is not allowed to
+        // go full screen; the button then simply does nothing.
+        void frameWrapEl?.requestFullscreen().catch(() => {});
+    }
+
     async function removeWidget(w: RoomWidget) {
         if (removing) return;
         removing = true;
         try {
             await removeRoomWidget(room.roomId, w);
+            closeWidgetWindowFor(room.roomId, w.id);
             if (activeWidget?.id === w.id) setActiveWidget(null, null);
         } catch (err) {
             showErrorToast(matrixErrorMessage(err, t("widgets.removeFailed")));
@@ -398,6 +442,51 @@
                     <ExternalLink size={16} />
                 </a>
             {/if}
+            {#if !interfaceState.isMobile && !windowKind}
+                {#if canFullscreen}
+                    <button
+                        type="button"
+                        onclick={toggleFullscreen}
+                        class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                        title={fullscreenOn
+                            ? t("widgets.exitFullscreen")
+                            : t("widgets.fullscreen")}
+                        aria-label={fullscreenOn
+                            ? t("widgets.exitFullscreen")
+                            : t("widgets.fullscreen")}
+                    >
+                        {#if fullscreenOn}
+                            <Minimize size={16} />
+                        {:else}
+                            <Maximize size={16} />
+                        {/if}
+                    </button>
+                {/if}
+                {#if widgetPopoutSupported() && !inCallHere}
+                    <button
+                        type="button"
+                        onclick={() =>
+                            openWidgetWindow(room, activeWidget!, "popout")}
+                        class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                        title={t("widgets.popOut")}
+                        aria-label={t("widgets.popOut")}
+                    >
+                        <SquareArrowOutUpRight size={16} />
+                    </button>
+                {/if}
+                {#if widgetPipSupported() && !inCallHere}
+                    <button
+                        type="button"
+                        onclick={() =>
+                            openWidgetWindow(room, activeWidget!, "pip")}
+                        class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                        title={t("widgets.pictureInPicture")}
+                        aria-label={t("widgets.pictureInPicture")}
+                    >
+                        <PictureInPicture size={16} />
+                    </button>
+                {/if}
+            {/if}
             <button
                 type="button"
                 onclick={() => openModal("widget-permissions", () => {})}
@@ -481,7 +570,39 @@
     <div class="flex-1 min-h-0 flex flex-col overflow-y-auto">
         {#if activeWidget}
             {#key activeFrameKey}
-                {#if inCallHere}
+                {#if windowKind}
+                    <div
+                        class="p-4 flex flex-col items-center gap-3 text-center"
+                    >
+                        <p class="text-sm text-zam-textMuted">
+                            {t("widgets.inOtherWindow")}
+                        </p>
+                        <button
+                            type="button"
+                            onclick={() =>
+                                activeWidget &&
+                                closeWidgetWindowFor(
+                                    room.roomId,
+                                    activeWidget.id,
+                                )}
+                            class="rounded px-4 py-2 text-sm font-medium text-zam-accent hover:underline"
+                        >
+                            {t("widgets.bringBack")}
+                        </button>
+                        <button
+                            type="button"
+                            onclick={() =>
+                                activeWidget &&
+                                focusWidgetWindowFor(
+                                    room.roomId,
+                                    activeWidget.id,
+                                )}
+                            class="rounded px-4 py-2 text-sm font-medium text-zam-accent hover:underline"
+                        >
+                            {t("widgets.focusWindow")}
+                        </button>
+                    </div>
+                {:else if inCallHere}
                     <div
                         class="p-4 flex flex-col items-center gap-3 text-center"
                     >
@@ -499,7 +620,12 @@
                         </button>
                     </div>
                 {:else}
-                    <WidgetFrame {room} widget={activeWidget} />
+                    <div
+                        bind:this={frameWrapEl}
+                        class="flex-1 h-full w-full min-h-0 flex flex-col bg-zam-backgroundSecondary"
+                    >
+                        <WidgetFrame {room} widget={activeWidget} />
+                    </div>
                 {/if}
             {/key}
         {:else if widgets.length === 0}

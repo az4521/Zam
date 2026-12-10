@@ -113,7 +113,13 @@
     }
 
     function onMessage(ev) {
-        if (ev.source !== window.parent || ev.origin !== parentOrigin) return;
+        // A widget popped out into its own window (widgetWindows.svelte.ts)
+        // has that window as its parent, but the load message still comes
+        // from the main app window, which opened it.
+        var opener = null;
+        try { opener = window.parent.opener; } catch (e) { /* cross-origin read refused */ }
+        if (ev.source !== window.parent && (!opener || ev.source !== opener)) return;
+        if (ev.origin !== parentOrigin) return;
         var d = ev.data;
         if (!d || d.type !== "zam-widget-runner-load" || typeof d.html !== "string") return;
         window.removeEventListener("message", onMessage);

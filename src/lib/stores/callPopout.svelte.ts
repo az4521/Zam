@@ -44,7 +44,7 @@ interface DocumentPipApi {
     }): Promise<Window>;
 }
 
-function documentPipApi(): DocumentPipApi | undefined {
+export function documentPipApi(): DocumentPipApi | undefined {
     if (typeof window === "undefined") return undefined;
     const api = (
         window as Window & { documentPictureInPicture?: DocumentPipApi }
@@ -52,7 +52,7 @@ function documentPipApi(): DocumentPipApi | undefined {
     return api && typeof api.requestWindow === "function" ? api : undefined;
 }
 
-function isDesktopApp(): boolean {
+export function isDesktopApp(): boolean {
     return typeof window !== "undefined" && !!window.desktop;
 }
 
@@ -67,7 +67,7 @@ export function callPopoutSupported(): boolean {
 
 /** Keep `dst`'s attributes equal to `src`'s, for as long as it lives. Used to
  *  mirror the theme and font attributes of the root element. */
-function mirrorAttributes(src: Element, dst: Element): () => void {
+export function mirrorAttributes(src: Element, dst: Element): () => void {
     const sync = () => {
         for (const attr of Array.from(dst.attributes)) {
             if (!src.hasAttribute(attr.name)) dst.removeAttribute(attr.name);

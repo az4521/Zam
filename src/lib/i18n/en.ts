@@ -5258,6 +5258,16 @@ export const en = {
     "widgets.confirmRemove": "Remove {name} from this room?",
     "widgets.confirmRemoveButton": "Yes, remove",
     "widgets.removeFailed": "Could not remove the widget",
+    "widgets.fullscreen": "Full screen",
+    "widgets.exitFullscreen": "Exit full screen",
+    "widgets.popOut": "Open in a window",
+    "widgets.pictureInPicture": "Picture-in-picture",
+    "widgets.inOtherWindow": "This widget is open in another window.",
+    "widgets.bringBack": "Bring back",
+    "widgets.focusWindow": "Focus window",
+    "widgets.returnToPanel": "Return to panel",
+    "widgets.windowBlocked":
+        "Couldn't open a window for this widget. Allow pop-ups and try again.",
     "widgets.unsafeUrl":
         "This widget's address is not allowed, so it was not loaded.",
     "widgets.unavailable": "Sign in again to open this widget.",

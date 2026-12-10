@@ -5835,9 +5835,10 @@ function trackOwners(lkRoom: LivekitRoom): Record<string, StreamOwner> {
  *  ZamProxy.java): name a call server (token service or SFU) before
  *  connecting to it, so its host skips the proxy. Media needs nothing: every IP address goes direct
  *  in that mode. The homeserver's own host is never named, so a call
- *  server sharing it keeps the homeserver on the proxy. Resolves once the
- *  rules apply; never throws. */
-async function bypassProxyFor(url: string): Promise<void> {
+ *  server sharing it keeps the homeserver on the proxy. Widgets that open
+ *  their own LiveKit connection (widgetHost.ts) use this too. Resolves once
+ *  the rules apply; never throws. */
+export async function bypassProxyFor(url: string): Promise<void> {
     const proxy = proxyBridge();
     if (!proxy) return;
     try {

@@ -5438,6 +5438,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.confirmRemove": "Retirer {name} de ce salon ?",
     "widgets.confirmRemoveButton": "Oui, retirer",
     "widgets.removeFailed": "Impossible de retirer le widget",
+    "widgets.fullscreen": "Plein écran",
+    "widgets.exitFullscreen": "Quitter le plein écran",
+    "widgets.popOut": "Ouvrir dans une fenêtre",
+    "widgets.pictureInPicture": "Image dans l'image",
+    "widgets.inOtherWindow": "Ce widget est ouvert dans une autre fenêtre.",
+    "widgets.bringBack": "Ramener",
+    "widgets.focusWindow": "Afficher la fenêtre",
+    "widgets.returnToPanel": "Retour au panneau",
+    "widgets.windowBlocked":
+        "Impossible d'ouvrir une fenêtre pour ce widget. Autorisez les fenêtres pop-up et réessayez.",
     "widgets.unsafeUrl":
         "L'adresse de ce widget n'est pas autorisée, il n'a donc pas été chargé.",
     "widgets.unavailable": "Reconnectez-vous pour ouvrir ce widget.",

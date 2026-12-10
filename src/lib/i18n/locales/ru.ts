@@ -5351,6 +5351,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.confirmRemove": "Удалить {name} из этой комнаты?",
     "widgets.confirmRemoveButton": "Да, удалить",
     "widgets.removeFailed": "Не удалось удалить виджет",
+    "widgets.fullscreen": "Во весь экран",
+    "widgets.exitFullscreen": "Выйти из полноэкранного режима",
+    "widgets.popOut": "Открыть в отдельном окне",
+    "widgets.pictureInPicture": "Картинка в картинке",
+    "widgets.inOtherWindow": "Этот виджет открыт в другом окне.",
+    "widgets.bringBack": "Вернуть",
+    "widgets.focusWindow": "Показать окно",
+    "widgets.returnToPanel": "Вернуться на панель",
+    "widgets.windowBlocked":
+        "Не удалось открыть окно для этого виджета. Разрешите всплывающие окна и попробуйте снова.",
     "widgets.unsafeUrl":
         "Адрес этого виджета не разрешён, поэтому он не был загружен.",
     "widgets.unavailable": "Войдите снова, чтобы открыть этот виджет.",

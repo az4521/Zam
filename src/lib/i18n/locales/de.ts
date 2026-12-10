@@ -5467,6 +5467,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.confirmRemove": "{name} aus diesem Raum entfernen?",
     "widgets.confirmRemoveButton": "Ja, entfernen",
     "widgets.removeFailed": "Das Widget konnte nicht entfernt werden",
+    "widgets.fullscreen": "Vollbild",
+    "widgets.exitFullscreen": "Vollbild beenden",
+    "widgets.popOut": "In eigenem Fenster öffnen",
+    "widgets.pictureInPicture": "Bild-in-Bild",
+    "widgets.inOtherWindow":
+        "Dieses Widget ist in einem anderen Fenster geöffnet.",
+    "widgets.bringBack": "Zurückholen",
+    "widgets.focusWindow": "Fenster anzeigen",
+    "widgets.returnToPanel": "Zurück zum Bereich",
+    "widgets.windowBlocked":
+        "Das Fenster für dieses Widget konnte nicht geöffnet werden. Erlaube Pop-ups und versuche es erneut.",
     "widgets.unsafeUrl":
         "Die Adresse dieses Widgets ist nicht erlaubt, daher wurde es nicht geladen.",
     "widgets.unavailable": "Melde dich erneut an, um dieses Widget zu öffnen.",

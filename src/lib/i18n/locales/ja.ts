@@ -4869,6 +4869,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.confirmRemove": "このルームから {name} を削除しますか？",
     "widgets.confirmRemoveButton": "はい、削除します",
     "widgets.removeFailed": "ウィジェットを削除できませんでした",
+    "widgets.fullscreen": "全画面表示",
+    "widgets.exitFullscreen": "全画面表示を終了",
+    "widgets.popOut": "別のウィンドウで開く",
+    "widgets.pictureInPicture": "ピクチャーインピクチャー",
+    "widgets.inOtherWindow": "このウィジェットは別のウィンドウで開いています。",
+    "widgets.bringBack": "戻す",
+    "widgets.focusWindow": "ウィンドウを前面に表示",
+    "widgets.returnToPanel": "パネルに戻る",
+    "widgets.windowBlocked":
+        "このウィジェットのウィンドウを開けませんでした。ポップアップを許可してもう一度お試しください。",
     "widgets.unsafeUrl":
         "このウィジェットのアドレスは許可されていないため、読み込まれませんでした。",
     "widgets.unavailable":

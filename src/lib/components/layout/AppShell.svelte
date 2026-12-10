@@ -677,7 +677,14 @@
         // Escape → dismiss the topmost popup/sidebar. Only when there was
         // nothing to dismiss does it reach the shortcuts (decline a ringing
         // call, mark the channel read).
-        if (e.key === "Escape" && !e.shiftKey && dismissTopmost()) {
+        // Escape in element full screen (a widget's) leaves full screen; it
+        // must not also close the sidebar behind it.
+        if (
+            e.key === "Escape" &&
+            !e.shiftKey &&
+            !document.fullscreenElement &&
+            dismissTopmost()
+        ) {
             e.preventDefault();
             return;
         }

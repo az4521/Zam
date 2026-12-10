@@ -25,7 +25,8 @@ vi.mock("$lib/matrix/runtime", () => ({
     ownedClientOrThrow: () => fakeClient,
 }));
 vi.mock("$lib/matrix/livekitCall", () => ({
-    configuredRtcFoci: async () => [],
+    configuredRtcFoci: vi.fn(async () => []),
+    bypassProxyFor: vi.fn(async () => {}),
 }));
 vi.mock("$lib/matrix/media", () => ({
     mxcToHttp: () => null,
@@ -42,6 +43,7 @@ import {
     type ServerStateEvent,
 } from "./widgetHost";
 import type { RoomWidget } from "$lib/utils/widgets";
+import { bypassProxyFor, configuredRtcFoci } from "$lib/matrix/livekitCall";
 
 const ROOM = "!room:example.org";
 
@@ -695,6 +697,40 @@ describe("ZamWidgetDriver MSC4533 LiveKit actions", () => {
                 member_id: "@me:example.org:DEV",
             }),
         ).rejects.toBe(err);
+    });
+
+    it("names the SFU url from a get_token reply to the proxy bypass before returning", async () => {
+        vi.mocked(bypassProxyFor).mockClear();
+        authedRequest.mockResolvedValue({
+            jwt: "jwt-value",
+            url: "wss://sfu.example.net",
+        });
+        await driver().getRtcLivekitToken({
+            server_name: "example.org",
+            url: "wss://sfu.example.net",
+            room_id: ROOM,
+            slot_id: "com.example.game#lobby",
+            member_id: "@me:example.org:DEV",
+        });
+        expect(bypassProxyFor).toHaveBeenCalledWith("wss://sfu.example.net");
+    });
+
+    it("names each livekit_service_url from getRtcTransports to the proxy bypass", async () => {
+        vi.mocked(bypassProxyFor).mockClear();
+        vi.mocked(configuredRtcFoci).mockResolvedValueOnce([
+            { type: "livekit", livekit_service_url: "https://a.example.net" },
+            {
+                type: "livekit",
+                livekit_service_url: "https://b.example.net/jwt",
+            },
+        ] as never);
+        const res = await driver().getRtcTransports();
+        expect(res.rtc_transports).toHaveLength(2);
+        expect(bypassProxyFor).toHaveBeenCalledTimes(2);
+        expect(bypassProxyFor).toHaveBeenCalledWith("https://a.example.net");
+        expect(bypassProxyFor).toHaveBeenCalledWith(
+            "https://b.example.net/jwt",
+        );
     });
 
     it("forwards MatrixError status, headers, url, and response via processError", () => {
