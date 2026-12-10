@@ -130,6 +130,11 @@
     // answered. Setting src before the bridge exists would lose it.
     let iframeEl = $state<HTMLIFrameElement | null>(null);
     let frameSrc = $state<string | null>(null);
+    // The src whose page has fired `load`. Until then the frame shows the
+    // theme background instead of a white box; after it, white, for widgets
+    // that leave their page background unset.
+    let loadedSrc = $state<string | null>(null);
+    const frameLoaded = $derived(frameSrc !== null && loadedSrc === frameSrc);
     let mounted = $state.raw<MountedWidget | null>(null);
 
     const canMount = $derived(
@@ -375,11 +380,14 @@
             <iframe
                 bind:this={iframeEl}
                 src={frameSrc ?? undefined}
+                onload={() => (loadedSrc = frameSrc)}
                 title={widget.name}
                 sandbox={widget.bundle ? BUNDLE_SANDBOX : WIDGET_SANDBOX}
                 allow="camera; microphone; display-capture; encrypted-media; autoplay; clipboard-write; fullscreen"
                 referrerpolicy="no-referrer"
-                class="flex-1 w-full min-h-0 border-0 bg-white"
+                class="flex-1 w-full min-h-0 border-0 {frameLoaded
+                    ? 'bg-white'
+                    : 'bg-zam-background'}"
             ></iframe>
         {/key}
     {/if}

@@ -98,6 +98,11 @@
 
     let iframeEl = $state<HTMLIFrameElement | null>(null);
     let frameSrc = $state<string | null>(null);
+    // The src whose page has fired `load`. Until then the frame shows the
+    // theme background instead of a white box; after it, white, for widgets
+    // that leave their page background unset.
+    let loadedSrc = $state<string | null>(null);
+    const frameLoaded = $derived(frameSrc !== null && loadedSrc === frameSrc);
     let handle = $state.raw<MountedWidget | null>(null);
 
     // Mounted only after the iframe exists, and src is set after mountWidget
@@ -238,11 +243,14 @@
                 <iframe
                     bind:this={iframeEl}
                     src={frameSrc ?? undefined}
+                    onload={() => (loadedSrc = frameSrc)}
                     title={req.name || t("widgets.modal.fallbackTitle")}
                     sandbox="allow-forms allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts allow-presentation allow-downloads allow-modals"
                     allow="camera; microphone; display-capture; encrypted-media; autoplay; clipboard-write; fullscreen"
                     referrerpolicy="no-referrer"
-                    class="mt-3 flex-1 w-full min-h-0 border-0 bg-white"
+                    class="mt-3 flex-1 w-full min-h-0 border-0 {frameLoaded
+                        ? 'bg-white'
+                        : 'bg-zam-backgroundSecondary'}"
                 ></iframe>
             {/if}
         </div>
