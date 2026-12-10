@@ -4,6 +4,16 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.64
+
+✨ **New**
+
+- **Normalize soundboard volume in calls.** Soundboard clips played in a call are now loudness-normalized to match voices, with an "Even out soundboard volumes" toggle in Voice & Audio settings (on by default).
+
+🐛 **Fixed**
+
+- **Slow and jumpy scrollback past hidden widget events.** Paginated batches now finish decrypting before hidden custom events are counted or rendered, stopping encrypted widget events from flashing as placeholders or keeping batch sizes stuck at 15. Backfill now ramps up faster across consecutive hidden events (in both live and jumped-to context views) and skips large dead zones using timestamps from the local encrypted-room index when covered.
+
 ## v1.67.63
 
 ✨ **New**
