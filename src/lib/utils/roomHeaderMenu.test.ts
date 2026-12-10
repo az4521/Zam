@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { roomHeaderMenuRows, type RoomHeaderMenuInput } from "./roomHeaderMenu";
+import {
+    headerInlineCount,
+    roomHeaderMenuRows,
+    type RoomHeaderMenuInput,
+} from "./roomHeaderMenu";
 
 const base: RoomHeaderMenuInput = {
     activeSidebar: null,
@@ -276,5 +280,22 @@ describe("pluginHeaderMenuRows", () => {
     it("none active when activeKey is null", () => {
         const rows = pluginHeaderMenuRows([{ key: "k", label: "L" }], null);
         expect(rows[0].active).toBe(false);
+    });
+});
+
+describe("headerInlineCount", () => {
+    it("keeps every button when they all fit", () => {
+        expect(headerInlineCount(440, 10, 44)).toBe(10);
+        expect(headerInlineCount(Infinity, 6, 44)).toBe(6);
+    });
+    it("gives one slot to the more button when they do not", () => {
+        expect(headerInlineCount(439, 10, 44)).toBe(8);
+        expect(headerInlineCount(176, 6, 44)).toBe(3);
+    });
+    it("never goes below zero or hides nothing behind a more button", () => {
+        expect(headerInlineCount(10, 6, 44)).toBe(0);
+        expect(headerInlineCount(-50, 6, 44)).toBe(0);
+        expect(headerInlineCount(0, 0, 44)).toBe(0);
+        expect(headerInlineCount(263, 6, 44)).toBe(4);
     });
 });

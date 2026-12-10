@@ -185,3 +185,22 @@ export function pluginHeaderMenuRows(
         active: btn.key === activeKey,
     }));
 }
+
+/**
+ * Desktop: how many of the collapsible header buttons (the menu rows, then
+ * plugin buttons, in header order) stay inline. The rest move into the "⋯"
+ * menu, rightmost first, so a wide side panel can never push them under it.
+ *
+ * `available` is the width the collapsible buttons may use. When all of them
+ * fit, all stay and there is no "⋯"; otherwise the "⋯" takes one slot.
+ */
+export function headerInlineCount(
+    available: number,
+    total: number,
+    slot: number,
+): number {
+    if (total <= 0) return 0;
+    if (!Number.isFinite(available) || slot <= 0) return total;
+    if (available >= total * slot) return total;
+    return Math.max(0, Math.min(total - 1, Math.floor(available / slot) - 1));
+}

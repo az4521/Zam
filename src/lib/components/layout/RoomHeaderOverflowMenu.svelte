@@ -2,6 +2,8 @@
     import { t, type MessageKey } from "$lib/i18n";
     import Portal from "$lib/components/ui/Portal.svelte";
     import BottomSheet from "$lib/components/ui/BottomSheet.svelte";
+    import { focusTrap } from "$lib/actions/focusTrap";
+    import { dismissOnOutsidePointer } from "$lib/actions/dismissOnOutsidePointer";
     import {
         roomHeaderMenuRows,
         type RoomHeaderMenuKey,
@@ -29,6 +31,13 @@
         onChoose: (key: RoomHeaderMenuKey) => void;
         onChoosePlugin?: (key: string) => void;
         onClose: () => void;
+        /**
+         * Desktop: the "⋯" button. The menu drops down from it instead of
+         * rising as a bottom sheet.
+         */
+        anchor?: HTMLElement | null;
+        /** Only these rows (the buttons that did not fit). All when absent. */
+        keys?: ReadonlySet<string>;
     }
     let {
         activeSidebar,
@@ -40,6 +49,8 @@
         onChoose,
         onChoosePlugin,
         onClose,
+        anchor = null,
+        keys,
     }: Props = $props();
 
     const rows = $derived(
@@ -49,8 +60,30 @@
             threadAnyUnread,
             pinnedCount,
             hasWidgets,
-        }),
+        }).filter((r) => !keys || keys.has(r.key)),
     );
+    const plugins = $derived(
+        pluginRows.filter((r) => !keys || keys.has(r.key)),
+    );
+
+    // Below the anchor, its end edge lined up with the anchor's, clamped into
+    // the viewport.
+    function placeBelow(node: HTMLElement, el: HTMLElement) {
+        const place = () => {
+            const r = el.getBoundingClientRect();
+            const vw = window.innerWidth;
+            const rtl = getComputedStyle(el).direction === "rtl";
+            let left = rtl ? r.left : r.right - node.offsetWidth;
+            left = Math.max(4, Math.min(left, vw - node.offsetWidth - 4));
+            const top = r.bottom + 4;
+            node.style.left = left + "px";
+            node.style.top = top + "px";
+            node.style.maxHeight = window.innerHeight - top - 4 + "px";
+        };
+        place();
+        window.addEventListener("resize", place);
+        return { destroy: () => window.removeEventListener("resize", place) };
+    }
 
     // The same lucide outline icons the desktop header buttons use, so the two
     // layouts read as the same controls.
@@ -120,82 +153,101 @@
     }
 </script>
 
-<Portal>
-    <BottomSheet {onClose}>
-        <div
-            role="menu"
-            aria-label={t("roomHeaderOverflowMenu.moreRoomOptions")}
-            class="pb-1"
-        >
-            {#each rows as row (row.key)}
-                {@const Icon = ICONS[row.key]}
+{#snippet items(menuClass: string)}
+    <div
+        role="menu"
+        aria-label={t("roomHeaderOverflowMenu.moreRoomOptions")}
+        class={menuClass}
+    >
+        {#each rows as row (row.key)}
+            {@const Icon = ICONS[row.key]}
+            <!--
+              menuitemcheckbox, not menuitem: each row toggles a panel, and
+              `aria-checked` is what carries "this one is open" to anything
+              that cannot see the accent colour (WCAG 1.4.1).
+            -->
+            <button
+                role="menuitemcheckbox"
+                aria-checked={row.active}
+                onclick={() => choose(row.key)}
+                class="w-full flex items-center gap-3 px-4 {anchor
+                    ? 'py-2'
+                    : 'py-3'} text-start text-sm transition-colors hover:bg-zam-messageHover {row.active
+                    ? 'text-zam-accent'
+                    : 'text-zam-textPrimary'}"
+            >
+                <Icon
+                    size={20}
+                    class="flex-shrink-0 {row.active
+                        ? 'text-zam-accent'
+                        : 'text-zam-textMuted'}"
+                />
+                <span class="flex-1 truncate">{row.label}</span>
                 <!--
-                  menuitemcheckbox, not menuitem: each row toggles a panel, and
-                  `aria-checked` is what carries "this one is open" to anything
-                  that cannot see the accent colour (WCAG 1.4.1).
+                  The pill and the dot are both hidden from assistive tech
+                  and re-announced by an adjacent sr-only span: `aria-label`
+                  is not valid on a generic-role span (it only ever worked
+                  here by accident), and an unlabelled "3" says nothing
+                  about what was counted.
                 -->
-                <button
-                    role="menuitemcheckbox"
-                    aria-checked={row.active}
-                    onclick={() => choose(row.key)}
-                    class="w-full flex items-center gap-3 px-4 py-3 text-start text-sm transition-colors hover:bg-zam-messageHover {row.active
+                {#if row.badge}
+                    <span
+                        aria-hidden="true"
+                        class="flex-shrink-0 {BADGE_CLASSES[
+                            row.key
+                        ]} text-[10px] leading-none font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center"
+                        >{row.badge}</span
+                    >
+                    <span class="sr-only"
+                        >{badgeAnnouncement(row.key, row.badge)}</span
+                    >
+                {:else if row.dot}
+                    <span
+                        aria-hidden="true"
+                        class="flex-shrink-0 w-2 h-2 rounded-full bg-zam-accent"
+                    ></span>
+                    <span class="sr-only"
+                        >{t("roomHeaderOverflowMenu.unread")}</span
+                    >
+                {/if}
+            </button>
+        {/each}
+        {#each plugins as row (row.key)}
+            <button
+                role="menuitemcheckbox"
+                aria-checked={row.active}
+                onclick={() => choosePlugin(row.key)}
+                class="w-full flex items-center gap-3 px-4 {anchor
+                    ? 'py-2'
+                    : 'py-3'} text-start text-sm transition-colors hover:bg-zam-messageHover {row.active
+                    ? 'text-zam-accent'
+                    : 'text-zam-textPrimary'}"
+            >
+                <AppWindow
+                    size={20}
+                    class="flex-shrink-0 {row.active
                         ? 'text-zam-accent'
-                        : 'text-zam-textPrimary'}"
-                >
-                    <Icon
-                        size={20}
-                        class="flex-shrink-0 {row.active
-                            ? 'text-zam-accent'
-                            : 'text-zam-textMuted'}"
-                    />
-                    <span class="flex-1 truncate">{row.label}</span>
-                    <!--
-                      The pill and the dot are both hidden from assistive tech
-                      and re-announced by an adjacent sr-only span: `aria-label`
-                      is not valid on a generic-role span (it only ever worked
-                      here by accident), and an unlabelled "3" says nothing
-                      about what was counted.
-                    -->
-                    {#if row.badge}
-                        <span
-                            aria-hidden="true"
-                            class="flex-shrink-0 {BADGE_CLASSES[
-                                row.key
-                            ]} text-[10px] leading-none font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center"
-                            >{row.badge}</span
-                        >
-                        <span class="sr-only"
-                            >{badgeAnnouncement(row.key, row.badge)}</span
-                        >
-                    {:else if row.dot}
-                        <span
-                            aria-hidden="true"
-                            class="flex-shrink-0 w-2 h-2 rounded-full bg-zam-accent"
-                        ></span>
-                        <span class="sr-only"
-                            >{t("roomHeaderOverflowMenu.unread")}</span
-                        >
-                    {/if}
-                </button>
-            {/each}
-            {#each pluginRows as row (row.key)}
-                <button
-                    role="menuitemcheckbox"
-                    aria-checked={row.active}
-                    onclick={() => choosePlugin(row.key)}
-                    class="w-full flex items-center gap-3 px-4 py-3 text-start text-sm transition-colors hover:bg-zam-messageHover {row.active
-                        ? 'text-zam-accent'
-                        : 'text-zam-textPrimary'}"
-                >
-                    <AppWindow
-                        size={20}
-                        class="flex-shrink-0 {row.active
-                            ? 'text-zam-accent'
-                            : 'text-zam-textMuted'}"
-                    />
-                    <span class="flex-1 truncate">{row.label}</span>
-                </button>
-            {/each}
+                        : 'text-zam-textMuted'}"
+                />
+                <span class="flex-1 truncate">{row.label}</span>
+            </button>
+        {/each}
+    </div>
+{/snippet}
+
+<Portal>
+    {#if anchor}
+        <div
+            use:placeBelow={anchor}
+            use:focusTrap={{ onEscape: onClose }}
+            use:dismissOnOutsidePointer={{ onDismiss: onClose, ignore: anchor }}
+            class="fixed z-50 min-w-56 max-w-80 overflow-y-auto rounded-lg border border-zam-divider bg-zam-backgroundTertiary py-1 shadow-xl"
+        >
+            {@render items("")}
         </div>
-    </BottomSheet>
+    {:else}
+        <BottomSheet {onClose}>
+            {@render items("pb-1")}
+        </BottomSheet>
+    {/if}
 </Portal>

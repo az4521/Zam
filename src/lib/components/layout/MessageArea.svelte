@@ -213,6 +213,7 @@
     import RoomHeaderOverflowMenu from "$lib/components/layout/RoomHeaderOverflowMenu.svelte";
     import RoomInfoPopup from "$lib/components/layout/RoomInfoPopup.svelte";
     import {
+        headerInlineCount,
         pluginHeaderButtons,
         pluginHeaderMenuRows,
         type RoomHeaderMenuKey,
@@ -587,26 +588,62 @@
         if (interfaceState.sidebar === "plugin") closeSidebar();
     }
 
-    // Mobile only: threads / pinned / notifications / members move off the
-    // header into a "⋯" sheet so the room name and topic get width at 412px.
+    // On mobile, threads / pinned / notifications / members move off the
+    // header into a "⋯" sheet so the room name and topic get width at 412px;
+    // on desktop only the buttons that do not fit move, into a "⋯" dropdown.
     // It uses the shared modal slot, so Escape and Android's back button
     // dismiss it through AppShell.dismissTopmost like every other popup.
     const overflowOpen = $derived(
         interfaceState.modal === "room-header-overflow",
     );
 
-    // On desktop each of the four buttons colours itself accent while its own
-    // panel is open. The "⋯" trigger stands in for all four, so it has to carry
-    // that signal too — otherwise opening the member list on mobile leaves the
-    // header with no indication that any panel is open.
+    // Desktop: the panel buttons stay in the header while they fit and fold
+    // into the "⋯" menu, rightmost first, when a wide side panel squeezes the
+    // chat column. Each button is 32px plus the header's 12px gap.
+    const HEADER_SLOT = 44;
+    // Header padding plus the room icon and enough of the name to read it.
+    const HEADER_LEADING = 32 + 220;
+    let headerWidth = $state(0);
+    let moreButtonEl = $state<HTMLButtonElement | null>(null);
+    const headerKeys = $derived([
+        "threads",
+        "pinned",
+        "notifications",
+        "media",
+        "members",
+        ...(hasWidgets ? ["widgets"] : []),
+        ...pluginHeaderBtns.map((b) => b.key),
+    ]);
+    const headerInline = $derived.by(() => {
+        if (isMobile || headerWidth <= 0)
+            return isMobile ? 0 : headerKeys.length;
+        const fixedButtons =
+            (startCallMode === "join" ? 1 : 0) +
+            (callCount > 0 || isVideoRoomView ? 1 : 0) +
+            (searchState.unsupported ? 0 : 1);
+        const available =
+            headerWidth -
+            HEADER_LEADING -
+            (roomEncrypted ? 28 : 0) -
+            fixedButtons * HEADER_SLOT;
+        return headerInlineCount(available, headerKeys.length, HEADER_SLOT);
+    });
+    const headerInlineKeys = $derived(
+        new Set(headerKeys.slice(0, headerInline)),
+    );
+    const headerHiddenKeys = $derived(new Set(headerKeys.slice(headerInline)));
+    const showHeaderMore = $derived(headerHiddenKeys.size > 0);
+
+    // Each header button colours itself accent while its own panel is open.
+    // The "⋯" trigger stands in for the folded ones, so it has to carry that
+    // signal too: otherwise opening the member list from it leaves the header
+    // with no indication that any panel is open.
     const overflowActive = $derived(
         overflowOpen ||
-            showThreadsPanel ||
-            showPinnedPanel ||
-            showNotificationsPanel ||
-            showMemberList ||
-            showWidgetsPanel ||
-            interfaceState.sidebar === "plugin",
+            (interfaceState.sidebar !== null &&
+                headerHiddenKeys.has(interfaceState.sidebar)) ||
+            (activePluginPanelKey !== null &&
+                headerHiddenKeys.has(activePluginPanelKey)),
     );
 
     function toggleOverflowMenu() {
@@ -618,8 +655,9 @@
         toggleSidebar(key);
     }
 
-    // The sheet only renders while `isMobile && overflowOpen`, but the slot it
-    // registers in is global. Widening past the 767px breakpoint (devtools,
+    // The menu only renders while `showHeaderMore && overflowOpen`, but the
+    // slot it registers in is global. Widening the chat column until every
+    // button fits, crossing the 767px breakpoint (devtools,
     // an Electron window, a tablet rotating) or unmounting this component
     // (call view, inbox, no active room) makes the sheet disappear WITHOUT
     // touching interfaceState.modal, stranding the slot on an invisible modal:
@@ -647,7 +685,7 @@
     // both live inside untrack(), so this effect can never take its own store
     // write as a dependency and re-trigger itself (effect_update_depth_exceeded).
     $effect(() => {
-        if (isMobile) return;
+        if (showHeaderMore) return;
         untrack(releaseOverflowSlot);
     });
 
@@ -3373,6 +3411,7 @@
         <!-- Room header -->
         <div
             data-zam-region="room-header"
+            bind:clientWidth={headerWidth}
             class="h-12 px-4 flex items-center gap-3 border-b border-zam-divider shadow-sm flex-shrink-0"
         >
             {#if isMobile}
@@ -3549,77 +3588,87 @@
                  only; on mobile they live in the "⋯" sheet below so the room
                  name and topic are not starved by eight unshrinkable buttons. -->
             {#if !isMobile}
-                <!-- Threads list button -->
-                <button
-                    onclick={() => toggleSidebar("threads")}
-                    class="relative p-1.5 rounded transition-colors {showThreadsPanel
-                        ? 'text-zam-accent bg-zam-messageHover'
-                        : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
-                    title={t("messageArea.threads")}
-                    aria-label={t("messageArea.toggleThreadsList")}
-                >
-                    <MessageSquareText size={20} />
-                    {#if threadRollup.mentions > 0}
-                        <span
-                            class="absolute -top-1 -end-1 flex-shrink-0 bg-zam-danger text-white text-[10px] leading-none font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center ring-2 ring-zam-backgroundSecondary"
-                            title={t("messageArea.unreadThreadMentions")}
-                            >{threadRollup.mentions > 99
-                                ? "99+"
-                                : threadRollup.mentions}</span
-                        >
-                    {:else if threadRollup.anyUnread}
-                        <span
-                            class="absolute top-0.5 end-0.5 w-2 h-2 rounded-full bg-zam-accent ring-2 ring-zam-backgroundSecondary"
-                            title={t("messageArea.unreadThreads")}
-                        ></span>
-                    {/if}
-                </button>
-                <!-- Pinned messages button -->
-                <button
-                    onclick={() => toggleSidebar("pinned")}
-                    class="p-1.5 rounded transition-colors {showPinnedPanel
-                        ? 'text-zam-accent bg-zam-messageHover'
-                        : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
-                    title={pinnedCount > 0
-                        ? t("messageArea.pinnedMessagesCount", {
-                              count: pinnedCount,
-                          })
-                        : t("messageArea.pinnedMessages")}
-                >
-                    <Pin size={20} />
-                </button>
-                <!-- Notifications inbox button -->
-                <button
-                    onclick={() => toggleSidebar("notifications")}
-                    class="p-1.5 rounded transition-colors {showNotificationsPanel
-                        ? 'text-zam-accent bg-zam-messageHover'
-                        : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
-                    title={t("messageArea.notificationsInbox")}
-                >
-                    <Bell size={20} />
-                </button>
-                <!-- Media and files browser -->
-                <button
-                    onclick={() => toggleSidebar("media")}
-                    class="p-1.5 rounded transition-colors {showMediaPanel
-                        ? 'text-zam-accent bg-zam-messageHover'
-                        : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
-                    title={t("messageArea.mediaAndFiles")}
-                    aria-label={t("messageArea.mediaAndFiles")}
-                >
-                    <Image size={20} />
-                </button>
-                <!-- Toggle member list -->
-                <button
-                    onclick={() => toggleSidebar("members")}
-                    class="p-1.5 rounded transition-colors {showMemberList
-                        ? 'text-zam-accent bg-zam-messageHover'
-                        : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
-                    title={t("messageArea.toggleMemberList")}
-                >
-                    <Users size={20} />
-                </button>
-                {#if hasWidgets}
+                {#if headerInlineKeys.has("threads")}
+                    <!-- Threads list button -->
+                    <button
+                        onclick={() => toggleSidebar("threads")}
+                        class="relative p-1.5 rounded transition-colors {showThreadsPanel
+                            ? 'text-zam-accent bg-zam-messageHover'
+                            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
+                        title={t("messageArea.threads")}
+                        aria-label={t("messageArea.toggleThreadsList")}
+                    >
+                        <MessageSquareText size={20} />
+                        {#if threadRollup.mentions > 0}
+                            <span
+                                class="absolute -top-1 -end-1 flex-shrink-0 bg-zam-danger text-white text-[10px] leading-none font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center ring-2 ring-zam-backgroundSecondary"
+                                title={t("messageArea.unreadThreadMentions")}
+                                >{threadRollup.mentions > 99
+                                    ? "99+"
+                                    : threadRollup.mentions}</span
+                            >
+                        {:else if threadRollup.anyUnread}
+                            <span
+                                class="absolute top-0.5 end-0.5 w-2 h-2 rounded-full bg-zam-accent ring-2 ring-zam-backgroundSecondary"
+                                title={t("messageArea.unreadThreads")}
+                            ></span>
+                        {/if}
+                    </button>
+                {/if}
+                {#if headerInlineKeys.has("pinned")}
+                    <!-- Pinned messages button -->
+                    <button
+                        onclick={() => toggleSidebar("pinned")}
+                        class="p-1.5 rounded transition-colors {showPinnedPanel
+                            ? 'text-zam-accent bg-zam-messageHover'
+                            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
+                        title={pinnedCount > 0
+                            ? t("messageArea.pinnedMessagesCount", {
+                                  count: pinnedCount,
+                              })
+                            : t("messageArea.pinnedMessages")}
+                    >
+                        <Pin size={20} />
+                    </button>
+                {/if}
+                {#if headerInlineKeys.has("notifications")}
+                    <!-- Notifications inbox button -->
+                    <button
+                        onclick={() => toggleSidebar("notifications")}
+                        class="p-1.5 rounded transition-colors {showNotificationsPanel
+                            ? 'text-zam-accent bg-zam-messageHover'
+                            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
+                        title={t("messageArea.notificationsInbox")}
+                    >
+                        <Bell size={20} />
+                    </button>
+                {/if}
+                {#if headerInlineKeys.has("media")}
+                    <!-- Media and files browser -->
+                    <button
+                        onclick={() => toggleSidebar("media")}
+                        class="p-1.5 rounded transition-colors {showMediaPanel
+                            ? 'text-zam-accent bg-zam-messageHover'
+                            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
+                        title={t("messageArea.mediaAndFiles")}
+                        aria-label={t("messageArea.mediaAndFiles")}
+                    >
+                        <Image size={20} />
+                    </button>
+                {/if}
+                {#if headerInlineKeys.has("members")}
+                    <!-- Toggle member list -->
+                    <button
+                        onclick={() => toggleSidebar("members")}
+                        class="p-1.5 rounded transition-colors {showMemberList
+                            ? 'text-zam-accent bg-zam-messageHover'
+                            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
+                        title={t("messageArea.toggleMemberList")}
+                    >
+                        <Users size={20} />
+                    </button>
+                {/if}
+                {#if headerInlineKeys.has("widgets")}
                     <!-- Room widgets (desktop only; mobile has a row in the "⋯" sheet) -->
                     <button
                         onclick={() => toggleSidebar("widgets")}
@@ -3632,7 +3681,7 @@
                         <LayoutGrid size={20} />
                     </button>
                 {/if}
-                {#each pluginHeaderBtns as btn (btn.entryId)}
+                {#each pluginHeaderBtns.filter( (b) => headerInlineKeys.has(b.key) ) as btn (btn.entryId)}
                     <button
                         onclick={() => openPluginHeaderPanel(btn)}
                         class="p-1.5 rounded transition-colors {activePluginPanelKey ===
@@ -3655,8 +3704,10 @@
                         {/if}
                     </button>
                 {/each}
-            {:else}
+            {/if}
+            {#if showHeaderMore}
                 <button
+                    bind:this={moreButtonEl}
                     onclick={toggleOverflowMenu}
                     class="relative p-1.5 rounded transition-colors flex-shrink-0 {overflowActive
                         ? 'text-zam-accent bg-zam-messageHover'
@@ -3667,7 +3718,9 @@
                     aria-expanded={overflowOpen}
                 >
                     <MoreHorizontal size={20} />
-                    {#if threadRollup.mentions > 0}
+                    <!-- Only while the threads button is folded away; otherwise
+                         it badges itself. -->
+                    {#if headerHiddenKeys.has("threads") && threadRollup.mentions > 0}
                         <span
                             class="absolute -top-1 -end-1 flex-shrink-0 bg-zam-danger text-white text-[10px] leading-none font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center ring-2 ring-zam-backgroundSecondary"
                             title={t("messageArea.unreadThreadMentions")}
@@ -3675,7 +3728,7 @@
                                 ? "99+"
                                 : threadRollup.mentions}</span
                         >
-                    {:else if threadRollup.anyUnread}
+                    {:else if headerHiddenKeys.has("threads") && threadRollup.anyUnread}
                         <span
                             class="absolute top-0.5 end-0.5 w-2 h-2 rounded-full bg-zam-accent ring-2 ring-zam-backgroundSecondary"
                             title={t("messageArea.unreadThreads")}
@@ -4315,8 +4368,10 @@
     </div>
 </div>
 
-{#if isMobile && overflowOpen}
+{#if showHeaderMore && overflowOpen}
     <RoomHeaderOverflowMenu
+        anchor={isMobile ? null : moreButtonEl}
+        keys={isMobile ? undefined : headerHiddenKeys}
         activeSidebar={interfaceState.sidebar}
         threadMentions={threadRollup.mentions}
         threadAnyUnread={threadRollup.anyUnread}
