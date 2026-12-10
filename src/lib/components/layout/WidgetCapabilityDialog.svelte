@@ -12,6 +12,11 @@
     import type { WidgetPrompt } from "$lib/stores/widgetPrompts.svelte";
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
     import Portal from "$lib/components/ui/Portal.svelte";
+    import { useWidgetPortal } from "$lib/components/layout/widgetPortalContext";
+
+    // Rendered by WidgetFrame: portal into that frame's fullscreen wrapper or
+    // window document, not the main body (see WidgetFrame).
+    const portal = useWidgetPortal();
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
 
     // The consent prompt for one widget request. WidgetFrame mounts it while
@@ -91,7 +96,7 @@
     }
 </script>
 
-<Portal>
+<Portal target={portal.current}>
     <ModalDialog
         onClose={dismiss}
         labelledBy="widget-capabilities-title"

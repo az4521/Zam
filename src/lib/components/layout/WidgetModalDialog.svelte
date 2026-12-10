@@ -38,6 +38,11 @@
     } from "$lib/utils/widgetModal";
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
     import Portal from "$lib/components/ui/Portal.svelte";
+    import { useWidgetPortal } from "$lib/components/layout/widgetPortalContext";
+
+    // Rendered by WidgetFrame: portal into that frame's fullscreen wrapper or
+    // window document, not the main body (see WidgetFrame).
+    const portal = useWidgetPortal();
 
     // A modal widget (MSC2790) its opener WidgetFrame asked for. WidgetFrame
     // renders it while the "widget-modal" slot is ours, so it lives exactly as
@@ -197,7 +202,7 @@
     }
 </script>
 
-<Portal>
+<Portal target={portal.current}>
     <ModalDialog
         onClose={dismiss}
         labelledBy="widget-modal-title"

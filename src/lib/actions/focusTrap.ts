@@ -40,9 +40,10 @@ const FOCUSABLE_SELECTOR = [
 ].join(",");
 
 function focusableWithin(node: HTMLElement): HTMLElement[] {
+    const doc = node.ownerDocument;
     return Array.from(
         node.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-    ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+    ).filter((el) => el.offsetParent !== null || el === doc.activeElement);
 }
 
 /**
@@ -56,7 +57,11 @@ function focusableWithin(node: HTMLElement): HTMLElement[] {
 export function focusTrap(node: HTMLElement, params: FocusTrapParams = {}) {
     let p = params;
     let focusRaf = 0;
-    const previouslyFocused = document.activeElement as HTMLElement | null;
+    // The node may live in another window (a widget pop-out or PiP window):
+    // focus and frames belong to that window, not the main document.
+    const doc = node.ownerDocument;
+    const win = doc.defaultView ?? window;
+    const previouslyFocused = doc.activeElement as HTMLElement | null;
 
     function focusFirst() {
         const items = focusableWithin(node);
@@ -91,9 +96,7 @@ export function focusTrap(node: HTMLElement, params: FocusTrapParams = {}) {
         }
         if (e.key !== "Tab") return;
         const items = focusableWithin(node);
-        const activeIndex = items.indexOf(
-            document.activeElement as HTMLElement,
-        );
+        const activeIndex = items.indexOf(doc.activeElement as HTMLElement);
         const target = focusWrapTarget(items.length, activeIndex, e.shiftKey);
         if (target !== null) {
             e.preventDefault();
@@ -109,14 +112,14 @@ export function focusTrap(node: HTMLElement, params: FocusTrapParams = {}) {
     // `focusTrap` registers its reveal rAF first and it fires first, so
     // `focusFirst` lands on a visible element. Focusing a `visibility:hidden`
     // element (which a microtask-timed focus would hit) is a browser no-op.
-    focusRaf = requestAnimationFrame(focusFirst);
+    focusRaf = win.requestAnimationFrame(focusFirst);
 
     return {
         update(next: FocusTrapParams) {
             p = next;
         },
         destroy() {
-            cancelAnimationFrame(focusRaf);
+            win.cancelAnimationFrame(focusRaf);
             node.removeEventListener("keydown", onKeydown);
             if (previouslyFocused && previouslyFocused.isConnected) {
                 previouslyFocused.focus();

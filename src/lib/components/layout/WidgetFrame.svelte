@@ -54,6 +54,8 @@
     } from "$lib/stores/widgetLaunch.svelte";
     import WidgetCapabilityDialog from "$lib/components/layout/WidgetCapabilityDialog.svelte";
     import WidgetModalDialog from "$lib/components/layout/WidgetModalDialog.svelte";
+    import { provideWidgetPortal } from "$lib/components/layout/widgetPortalContext";
+    import { pickPortalTarget } from "$lib/utils/widgetPortalTarget";
     import { LayoutGrid } from "lucide-svelte";
 
     // One widget, sandboxed in an iframe. Owns the load consent card, the
@@ -253,6 +255,24 @@
         );
     }
 
+    // Where this frame's dialogs portal to: its fullscreen wrapper, or its own
+    // document body (the side panel, or a pop-out / PiP window). Re-picked on
+    // any fullscreen change in the frame's document.
+    let frameEl = $state<HTMLDivElement | undefined>();
+    let portalTarget = $state<HTMLElement | undefined>(undefined);
+    $effect(() => {
+        const el = frameEl;
+        if (!el) return;
+        const doc = el.ownerDocument;
+        const sync = () => {
+            portalTarget = pickPortalTarget(el);
+        };
+        sync();
+        doc.addEventListener("fullscreenchange", sync);
+        return () => doc.removeEventListener("fullscreenchange", sync);
+    });
+    provideWidgetPortal(() => portalTarget);
+
     const showPrompt = $derived(
         widgetPrompts.current !== null &&
             interfaceState.modal === "widget-capabilities",
@@ -268,7 +288,7 @@
     );
 </script>
 
-<div class="h-full w-full min-h-0 flex flex-col">
+<div bind:this={frameEl} class="h-full w-full min-h-0 flex flex-col">
     {#if unsafe}
         <p class="p-4 text-sm text-zam-danger" role="alert">
             {t("widgets.unsafeUrl")}
