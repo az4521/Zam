@@ -2747,6 +2747,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceSidebar.dissolveFolder": "フォルダを解散",
     "spaceSidebar.somethingWentWrong": "問題が発生しました",
     "spaceSidebar.folder": "フォルダー",
+    "pinnedRooms.pinToSidebar": "サイドバーにピン留め",
+    "pinnedRooms.unpinFromSidebar": "サイドバーからピン留めを解除",
+    "pinnedRooms.saveFailed":
+        "ピン留めしたルームを更新できませんでした。もう一度お試しください。",
     "spaceSidebar.liveBadge": "ライブ",
     "spaceSidebar.inVoiceCount": "通話中 {count} 人",
     "spaceSidebar.moreParticipants": "+{count} 人",

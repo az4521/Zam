@@ -3106,6 +3106,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceSidebar.dissolveFolder": "Расформировать папку",
     "spaceSidebar.somethingWentWrong": "Что-то пошло не так",
     "spaceSidebar.folder": "Папка",
+    "pinnedRooms.pinToSidebar": "Закрепить на боковой панели",
+    "pinnedRooms.unpinFromSidebar": "Открепить от боковой панели",
+    "pinnedRooms.saveFailed":
+        "Не удалось обновить закреплённые комнаты. Попробуйте ещё раз.",
     "spaceSidebar.liveBadge": "LIVE",
     "spaceSidebar.inVoiceCount": "{count} в голосовом канале",
     "spaceSidebar.moreParticipants": "+{count} ещё",

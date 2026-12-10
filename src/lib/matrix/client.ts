@@ -388,6 +388,7 @@ import {
     elementToLayout,
     layoutToCommet,
 } from "./spaceLayoutKeys";
+import { PINNED_ROOMS_TYPE, parsePinnedRooms } from "$lib/utils/pinnedRooms";
 import { historyTrimCut } from "$lib/utils/historyTrim";
 import { rebuildLiveTimeline } from "./timelineRebuild";
 import {
@@ -615,6 +616,7 @@ declare module "matrix-js-sdk" {
         "m.image_pack.rooms": EmoteRoomsContent;
         "moe.crafty.matrix.active_session": ActiveSessionHeartbeat;
         "moe.crafty.matrix.plugins": PluginSyncAccountData;
+        "moe.crafty.pinned_rooms": { rooms: string[] };
     }
 }
 
@@ -9549,6 +9551,17 @@ export async function setSpaceLayout(layout: SpaceLayout): Promise<void> {
     } catch (err) {
         console.warn("[setSpaceLayout] Commet ordering not written:", err);
     }
+}
+
+/** Pinned rooms on the space rail, as stored (utils/pinnedRooms.ts). Parsed
+ *  here because account data is untrusted. */
+export function getPinnedRooms(): string[] {
+    return parsePinnedRooms(lookupAccountData(PINNED_ROOMS_TYPE)?.getContent());
+}
+
+export async function persistPinnedRooms(rooms: string[]): Promise<void> {
+    if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    await matrixClient.setAccountData(PINNED_ROOMS_TYPE, { rooms });
 }
 
 export function getSpaceOrder(): string[] {

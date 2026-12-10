@@ -114,7 +114,12 @@
     import { collectSpaceAndDescendantRoomIds } from "$lib/utils/spaceNotifications";
     import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { latestMessage } from "$lib/utils/roomPreview";
-    import { roomsState, setActiveRoom } from "$lib/stores/rooms.svelte";
+    import {
+        roomsState,
+        setActiveRoom,
+        togglePinnedRoom,
+    } from "$lib/stores/rooms.svelte";
+    import { isRoomPinned } from "$lib/utils/pinnedRooms";
     import { hasLoudInRoom } from "$lib/stores/notifications.svelte";
     import {
         interfaceState,
@@ -444,6 +449,11 @@
         } catch (err) {
             console.error("Failed to update room tag:", err);
         }
+    }
+
+    function handleTogglePin(roomId: string) {
+        closeModal();
+        togglePinnedRoom(roomId);
     }
 
     async function handleLeave(roomId: string) {
@@ -2265,6 +2275,22 @@
                     {label}
                 </button>
             {/each}
+            {#if !getRoom(cm.roomId)?.isSpaceRoom()}
+                {@const pinned =
+                    (void roomsState.roomsTick,
+                    isRoomPinned(roomsState.pinnedRooms, cm.roomId))}
+                <button
+                    onclick={() => handleTogglePin(cm.roomId)}
+                    aria-pressed={pinned}
+                    class="w-full text-start px-3 py-1.5 text-sm transition-colors flex items-center gap-2 hover:bg-zam-messageHover hover:text-zam-textPrimary {pinned
+                        ? 'text-zam-textPrimary'
+                        : 'text-zam-textSecondary'}"
+                    >{pinned
+                        ? t("pinnedRooms.unpinFromSidebar")
+                        : t("pinnedRooms.pinToSidebar")}</button
+                >
+                <div class="w-full h-px bg-zam-divider my-1"></div>
+            {/if}
             {#if getSpaces().filter( (s) => canAddRoomToSpace(s.roomId) ).length > 0}
                 {@const eligibleSpaces = getSpaces().filter((s) =>
                     canAddRoomToSpace(s.roomId),

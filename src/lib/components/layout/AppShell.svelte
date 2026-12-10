@@ -134,6 +134,7 @@
         reloadLastLocationFromStorage,
         resolvePendingSurface,
         resolveLandingSurface,
+        refreshPinnedRooms,
     } from "$lib/stores/rooms.svelte";
     import { bumpReactionTick } from "$lib/stores/messages.svelte";
     import {
@@ -269,6 +270,7 @@
         getRoomClassification,
         getRoomsInSpace,
         getSpaceLayout,
+        getPinnedRooms,
         getSpaceChildSignature,
         fetchSpaceHierarchy,
         getCachedHierarchy,
@@ -1821,6 +1823,7 @@
         // spaceLayout and leans on this reassignment to pick up renamed or
         // re-avatared spaces. Do not dedupe it.
         roomsState.spaceLayout = layout;
+        refreshPinnedRooms(getPinnedRooms());
         const classification = getRoomClassification(roomsState.activeSpaceId);
         const spaces = classification.spaces;
         if (layout.order.length) {
@@ -2986,7 +2989,8 @@
             if (
                 type === "im.client.space_layout" ||
                 type === "im.client.space_order" ||
-                type === "chat.commet.sidebar_ordering"
+                type === "chat.commet.sidebar_ordering" ||
+                type === "moe.crafty.pinned_rooms"
             )
                 refreshRooms();
             if (type === ACTIVE_SESSION_KEY) {

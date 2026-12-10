@@ -3031,6 +3031,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceSidebar.dissolveFolder": "Dissoudre le dossier",
     "spaceSidebar.somethingWentWrong": "Une erreur s'est produite",
     "spaceSidebar.folder": "Dossier",
+    "pinnedRooms.pinToSidebar": "Épingler à la barre latérale",
+    "pinnedRooms.unpinFromSidebar": "Retirer de la barre latérale",
+    "pinnedRooms.saveFailed":
+        "Impossible de mettre à jour les salons épinglés. Réessayez.",
     "spaceSidebar.liveBadge": "EN DIRECT",
     "spaceSidebar.inVoiceCount": "{count} en vocal",
     "spaceSidebar.moreParticipants": "+{count} de plus",

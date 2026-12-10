@@ -44,7 +44,10 @@
         setActiveRoom,
         showSpaceHome,
         restoreLastRoom,
+        openPinnedRoom,
+        togglePinnedRoom,
     } from "$lib/stores/rooms.svelte";
+    import { railPinnedRoomIds } from "$lib/utils/pinnedRooms";
     import { openInviteDialog } from "$lib/stores/inviteDialog.svelte";
     import { hasLoudInRoom } from "$lib/stores/notifications.svelte";
     import { openModal, closeModal } from "$lib/stores/interface.svelte";
@@ -306,6 +309,13 @@
         | {
               kind: "folder";
               folderId: string;
+              x: number;
+              y: number;
+              touch: boolean;
+          }
+        | {
+              kind: "pinned";
+              roomId: string;
               x: number;
               y: number;
               touch: boolean;
@@ -689,6 +699,99 @@
     function onDrop(e: DragEvent) {
         e.preventDefault();
         performDrop();
+    }
+
+    // ── Pinned rooms: rooms pinned to the rail, after Home (utils/pinnedRooms.ts)
+
+    /** Pinned rooms the rail draws: joined, not spaces, in pin order. */
+    const pinnedRailRooms = $derived.by((): Room[] => {
+        void roomsState.roomsTick; // membership changes mutate Room objects
+        return railPinnedRoomIds(roomsState.pinnedRooms, (id) => {
+            const room = getRoom(id);
+            return room
+                ? {
+                      joined: room.getMyMembership() === "join",
+                      isSpace: room.isSpaceRoom(),
+                  }
+                : null;
+        })
+            .map((id) => getRoom(id))
+            .filter((r): r is Room => r !== null);
+    });
+
+    function getRoomRailNotifs(room: Room): {
+        unread: boolean;
+        highlight: number;
+        loud: boolean;
+    } {
+        void roomsState.unreadTick;
+        const info = getRoomUnreadInfo(room);
+        const loud = hasLoudInRoom(room.roomId);
+        return { unread: info.unread || loud, highlight: info.highlight, loud };
+    }
+
+    function getPinnedVoice(room: Room): SpaceVoiceSummary {
+        return summarizeVoice(voiceRoomsOf([room]), currentLiveShare());
+    }
+
+    // Touch long-press on a pinned icon opens its menu. Pinned icons take no
+    // drag (their order is the pin order), so this is a plain timer rather than
+    // the rail's drag-or-menu gesture.
+    const PINNED_LONG_PRESS_MS = 600;
+    let pinnedPressTimer: ReturnType<typeof setTimeout> | null = null;
+    let pinnedPressX = 0;
+    let pinnedPressY = 0;
+
+    function cancelPinnedLongPress() {
+        if (pinnedPressTimer) {
+            clearTimeout(pinnedPressTimer);
+            pinnedPressTimer = null;
+        }
+    }
+
+    function startPinnedLongPress(e: TouchEvent, roomId: string) {
+        const touch = e.touches[0];
+        pinnedPressX = touch.clientX;
+        pinnedPressY = touch.clientY;
+        cancelPinnedLongPress();
+        pinnedPressTimer = setTimeout(() => {
+            pinnedPressTimer = null;
+            navigator.vibrate?.(50);
+            openPinnedContextMenu(
+                { clientX: pinnedPressX, clientY: pinnedPressY },
+                roomId,
+            );
+        }, PINNED_LONG_PRESS_MS);
+    }
+
+    function moveCancelPinnedLongPress(e: TouchEvent) {
+        const touch = e.touches[0];
+        if (!touch) return;
+        const dx = touch.clientX - pinnedPressX;
+        const dy = touch.clientY - pinnedPressY;
+        if (Math.sqrt(dx * dx + dy * dy) > 8) cancelPinnedLongPress();
+    }
+
+    function openPinnedContextMenu(
+        e: MouseEvent | { clientX: number; clientY: number },
+        roomId: string,
+    ) {
+        if (e instanceof MouseEvent) e.preventDefault();
+        hideHoverCard();
+        // Claim first — a same-id handover runs the outgoing close.
+        openModal("space-menu", () => (contextMenu = null));
+        contextMenu = {
+            kind: "pinned",
+            roomId,
+            x: e.clientX,
+            y: e.clientY,
+            touch: !(e instanceof MouseEvent),
+        };
+    }
+
+    function handleUnpinRoom(roomId: string) {
+        closeModal();
+        togglePinnedRoom(roomId);
     }
 
     // --- Context menu ---
@@ -1211,6 +1314,64 @@
 
     <!-- Separator -->
     <div class="w-8 h-px bg-zam-divider my-1 flex-shrink-0"></div>
+
+    <!-- Pinned rooms: round avatars straight into a room, in the Home context.
+         Not draggable: their order is the order they were pinned in. -->
+    {#each pinnedRailRooms as room (room.roomId)}
+        {@const roomName = getRoomDisplayName(room)}
+        {@const isActive = roomsState.activeRoomId === room.roomId}
+        {@const notifs = getRoomRailNotifs(room)}
+        <button
+            onclick={() => openPinnedRoom(room.roomId)}
+            data-nav-pinned={room.roomId}
+            oncontextmenu={(e) => openPinnedContextMenu(e, room.roomId)}
+            ontouchstart={(e) => startPinnedLongPress(e, room.roomId)}
+            ontouchmove={moveCancelPinnedLongPress}
+            ontouchend={cancelPinnedLongPress}
+            class="group relative w-12 h-12 flex items-center justify-center transition-all duration-200 flex-shrink-0"
+            aria-label={roomName}
+            aria-current={isActive ? "true" : undefined}
+            onpointerenter={(e) =>
+                onIconPointerEnter(e, roomName, () => getPinnedVoice(room))}
+            onpointerleave={hideHoverCard}
+            onfocus={(e) =>
+                onIconFocus(e, roomName, () => getPinnedVoice(room))}
+            onblur={hideHoverCard}
+        >
+            <Avatar
+                src={getRoomAvatar(room)}
+                name={roomName}
+                size={48}
+                rounded="none"
+                class="rounded-full transition-all duration-200 {isActive
+                    ? 'ring-2 ring-zam-textPrimary'
+                    : 'group-hover:ring-2 group-hover:ring-zam-textMuted'}"
+            />
+            {@render voiceBadge(getPinnedVoice(room), false)}
+            {#if isActive}
+                <div
+                    class="absolute start-0 top-1/2 -translate-y-1/2 -translate-x-3 mirror:translate-x-3 w-1 h-8 bg-zam-textPrimary rounded-e-full"
+                ></div>
+            {:else if notifs.unread}
+                <div
+                    class="absolute start-0 top-1/2 -translate-y-1/2 -translate-x-3 mirror:translate-x-3 w-1 rounded-e-full pointer-events-none {notifs.loud ||
+                    notifs.highlight > 0
+                        ? 'h-4 bg-zam-danger'
+                        : 'h-2 bg-zam-textPrimary'}"
+                ></div>
+            {/if}
+            {#if notifs.highlight > 0}
+                <span
+                    class="absolute -end-1 -top-1 min-w-[18px] h-[18px] px-1 rounded-full bg-zam-danger text-white text-[10px] font-bold leading-[18px] text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                    aria-hidden="true"
+                    >{notifs.highlight > 99 ? "99+" : notifs.highlight}</span
+                >
+            {/if}
+        </button>
+    {/each}
+    {#if pinnedRailRooms.length > 0}
+        <div class="w-8 h-px bg-zam-divider my-1 flex-shrink-0"></div>
+    {/if}
 
     <!-- Root items -->
     {#each rootItems as item (item.id)}
@@ -2007,6 +2168,12 @@
                         >{t("spaceSidebar.leaveSpace")}</button
                     >
                 {/if}
+            {:else if cm.kind === "pinned"}
+                <button
+                    onclick={() => handleUnpinRoom(cm.roomId)}
+                    class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                    >{t("pinnedRooms.unpinFromSidebar")}</button
+                >
             {:else if cm.kind === "folder"}
                 <button
                     onclick={() => openColorPicker(cm.folderId)}

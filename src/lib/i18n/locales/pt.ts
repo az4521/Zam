@@ -3107,6 +3107,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceSidebar.dissolveFolder": "Desfazer pasta",
     "spaceSidebar.somethingWentWrong": "Algo deu errado",
     "spaceSidebar.folder": "Pasta",
+    "pinnedRooms.pinToSidebar": "Fixar na barra lateral",
+    "pinnedRooms.unpinFromSidebar": "Desafixar da barra lateral",
+    "pinnedRooms.saveFailed":
+        "Não foi possível atualizar as salas fixadas. Tente novamente.",
     "spaceSidebar.liveBadge": "AO VIVO",
     "spaceSidebar.inVoiceCount": "{count} em voz",
     "spaceSidebar.moreParticipants": "+{count} mais",

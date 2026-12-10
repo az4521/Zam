@@ -3056,6 +3056,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceSidebar.dissolveFolder": "Ordner auflösen",
     "spaceSidebar.somethingWentWrong": "Etwas ist schiefgelaufen",
     "spaceSidebar.folder": "Ordner",
+    "pinnedRooms.pinToSidebar": "An Seitenleiste anheften",
+    "pinnedRooms.unpinFromSidebar": "Von der Seitenleiste lösen",
+    "pinnedRooms.saveFailed":
+        "Angeheftete Räume konnten nicht aktualisiert werden. Bitte erneut versuchen.",
     "spaceSidebar.liveBadge": "LIVE",
     "spaceSidebar.inVoiceCount": "{count} im Sprachkanal",
     "spaceSidebar.moreParticipants": "+{count} weitere",

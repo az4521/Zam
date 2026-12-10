@@ -12,7 +12,11 @@ import {
     roomTypeIsKnown,
 } from "$lib/matrix/client";
 import type { SpaceChildInfo, SpaceLayout } from "$lib/matrix/client";
+import { t } from "$lib/i18n";
+import { persistPinnedRooms } from "$lib/matrix/client";
 import { sortRoomsByTag } from "$lib/utils/roomOrdering";
+import { samePinnedRooms, togglePinned } from "$lib/utils/pinnedRooms";
+import { showErrorToast } from "./toasts.svelte";
 import { resolveLandingTarget } from "$lib/utils/landingSurface";
 import { interfaceState } from "./interface.svelte";
 import { settingsState } from "./settings.svelte";
@@ -118,6 +122,9 @@ export const roomsState = $state({
     unreadTick: 0,
     roomsTick: 0,
     spaceLayout: { order: [], folders: {} } as SpaceLayout,
+    /** Pinned room ids, oldest pin first (utils/pinnedRooms.ts). Includes ids
+     *  the rail will not draw; the rail filters them. */
+    pinnedRooms: [] as string[],
     /**
      * A message to scroll to as soon as its room's timeline is mounted — set by
      * a notification tap or a cross-room permalink jump, and consumed + cleared
@@ -457,6 +464,50 @@ export function openDraftDm(userId: string, encrypt: boolean): void {
 /** Drop the draft DM, if any, returning the main pane to `activeRoomId`. */
 export function closeDraftDm(): void {
     roomsState.draftDm = null;
+}
+
+/** Pin writes not yet confirmed by the server. While any is pending, the
+ *  account data we read back may be older than what we just chose. */
+let pinWritesInFlight = 0;
+
+/** Adopt the account's pinned list, unless our own write is still on its way. */
+export function refreshPinnedRooms(remote: readonly string[]): void {
+    if (pinWritesInFlight > 0) return;
+    if (samePinnedRooms(remote, roomsState.pinnedRooms)) return;
+    roomsState.pinnedRooms = [...remote];
+}
+
+/**
+ * Pin or unpin a room. The rail updates at once; the write is rolled back and
+ * reported if the server refuses it.
+ */
+export function togglePinnedRoom(roomId: string): void {
+    const previous = roomsState.pinnedRooms;
+    const next = togglePinned(previous, roomId);
+    roomsState.pinnedRooms = next;
+    pinWritesInFlight++;
+    persistPinnedRooms(next)
+        .catch((err) => {
+            console.error("Failed to save pinned rooms:", err);
+            if (roomsState.pinnedRooms === next)
+                roomsState.pinnedRooms = previous;
+            showErrorToast(t("pinnedRooms.saveFailed"));
+        })
+        .finally(() => {
+            pinWritesInFlight--;
+        });
+}
+
+/**
+ * Open a pinned room from the rail. It opens in the Home context, the same as
+ * the Home button: the room's timeline with the Home channel list, whatever
+ * space was active before. Opening it inside its own space would mean reading
+ * which space it belongs to, and a pinned room is often one we reach from no
+ * space at all.
+ */
+export function openPinnedRoom(roomId: string): void {
+    setActiveSpace(null);
+    setActiveRoom(roomId);
 }
 
 export function getActiveRoom(): Room | undefined {
