@@ -242,6 +242,10 @@ const SIMPLE_CAPABILITY_KEYS: Record<string, string> = {
     "org.matrix.msc4407.send.sticky_event": "widgets.cap.sendSticky",
     "org.matrix.msc4407.receive.sticky_event": "widgets.cap.receiveSticky",
     "org.matrix.msc4515.rtc_transports": "widgets.cap.rtcTransports",
+    "org.matrix.msc4533.rtc_livekit_get_token":
+        "widgets.cap.rtcLivekitGetToken",
+    "org.matrix.msc4533.rtc_livekit_delegate_delayed_leave":
+        "widgets.cap.rtcLivekitDelegateDelayedLeave",
     "m.sticker": "widgets.cap.sticker",
 };
 
@@ -261,6 +265,8 @@ export const WIDGET_CAP_KEYS: string[] = [
     "widgets.cap.sendSticky",
     "widgets.cap.receiveSticky",
     "widgets.cap.rtcTransports",
+    "widgets.cap.rtcLivekitGetToken",
+    "widgets.cap.rtcLivekitDelegateDelayedLeave",
     "widgets.cap.sticker",
     "widgets.cap.receiveAccountData",
     "widgets.cap.timelineAll",

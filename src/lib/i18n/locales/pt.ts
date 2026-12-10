@@ -5414,9 +5414,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.perm.liveSessions.title": "Executar sessões ao vivo",
     "widgets.perm.liveSessions.description":
         "Manter uma sessão ao vivo com outras pessoas, como uma chamada ou um quadro compartilhado.",
-    "widgets.perm.liveConnection.title": "Trocar dados ao vivo",
+    "widgets.perm.liveConnection.title": "Entrar em chamadas e sessões ao vivo",
     "widgets.perm.liveConnection.description":
-        "Conectar-se ao servidor de chamadas do seu servidor doméstico para trocar dados ao vivo com outras pessoas nesta sala.",
+        "Obter acesso ao servidor de chamadas do seu servidor doméstico como você, para entrar em chamadas ou trocar dados ao vivo nas salas em que você está.",
     "widgets.perm.stayOpen.title": "Permanecer na tela",
     "widgets.perm.stayOpen.description":
         "Continuar funcionando enquanto você usa outras salas, ou levar você para outra sala.",
@@ -5533,6 +5533,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Receber eventos que continuam valendo por um tempo",
     "widgets.cap.rtcTransports":
         "Consultar o servidor de chamadas do seu servidor",
+    "widgets.cap.rtcLivekitGetToken":
+        "Obter tokens de acesso ao servidor de chamadas como você",
+    "widgets.cap.rtcLivekitDelegateDelayedLeave":
+        "Permitir que seu servidor doméstico cuide da saída de uma chamada se você se desconectar",
     "widgets.cap.sticker": "Enviar figurinhas nesta sala",
     "widgets.cap.receiveAccountData":
         "Ler os dados de conta da sala do tipo {eventType}",

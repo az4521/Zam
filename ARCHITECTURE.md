@@ -647,9 +647,10 @@ The iframe URL is built by `buildWidgetUrl`, which fills the `$matrix_*` and `$o
 template variables and the widget's own data keys, then sets `widgetId` and `parentUrl`.
 
 Consent and capabilities: opening a widget asks the user to load it. The widget then asks for
-capabilities, and the driver in `matrix/widgetHost.ts` offers only those it supports (delayed and
-sticky events, RTC transports, LiveKit tokens and room account data are filtered out before the
-prompt). OpenID identity is a separate yes or no. Approvals are kept per room, widget id and raw
+capabilities, and the driver in `matrix/widgetHost.ts` offers only those it supports (unsupported
+capabilities, if any, are filtered out before the prompt; delayed and sticky events, RTC
+transports, LiveKit tokens and delegated delayed leave under MSC4533, and room account data are
+all supported). OpenID identity is a separate yes or no. Approvals are kept per room, widget id and raw
 URL in scoped storage (`stores/widgets.svelte.ts`, key `zam_widget_approvals`), so a changed URL
 asks again. The driver defaults to the viewed room. Other rooms are reached only through MSC2762
 timeline capabilities (`timeline:<roomId>` or `timeline:*`): events from every joined room are fed

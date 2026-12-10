@@ -1556,25 +1556,6 @@ export async function joinHiddenSfuRoom(
     return connectHiddenRoom(url, jwt);
 }
 
-/**
- * A LiveKit token and SFU url for a widget's slot (MSC4533 get_token). The
- * caller has already checked the request (see utils/widgetLivekit.ts); this
- * only fetches the token for `slotId` on `serviceUrl` as `memberId`.
- */
-export async function widgetSlotToken(
-    serviceUrl: string,
-    roomId: string,
-    slotId: string,
-    memberId: string,
-): Promise<{ url: string; jwt: string }> {
-    const target: LivekitTarget = { serviceUrl, alias: slotId };
-    const result = await fetchSlotJwt(target, { roomId, memberId });
-    await bypassProxyFor(result.url);
-    if (typeof result.url !== "string" || typeof result.jwt !== "string")
-        throw new Error("LiveKit token response is malformed");
-    return { url: result.url, jwt: result.jwt };
-}
-
 /** No LiveKit relay on this account's homeserver, so no hidden room exists. */
 export class NoRelayError extends Error {
     constructor() {

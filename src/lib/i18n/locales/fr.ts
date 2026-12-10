@@ -5465,9 +5465,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.perm.liveSessions.title": "Lancer des sessions en direct",
     "widgets.perm.liveSessions.description":
         "Maintenir une session en direct avec d'autres, comme un appel ou un tableau partagé.",
-    "widgets.perm.liveConnection.title": "Échanger des données en direct",
+    "widgets.perm.liveConnection.title":
+        "Rejoindre des appels et des sessions en direct",
     "widgets.perm.liveConnection.description":
-        "Se connecter au serveur d'appels de votre serveur d'accueil pour échanger des données en direct avec d'autres personnes de ce salon.",
+        "Obtenir l'accès au serveur d'appels de votre serveur d'accueil en tant que vous, pour rejoindre des appels ou échanger des données en direct dans les salons où vous êtes.",
     "widgets.perm.stayOpen.title": "Rester à l'écran",
     "widgets.perm.stayOpen.description":
         "Continuer à fonctionner pendant que vous utilisez d'autres salons, ou vous conduire vers un autre salon.",
@@ -5583,6 +5584,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Recevoir des événements qui restent actuels un moment",
     "widgets.cap.rtcTransports":
         "Consulter le serveur d'appels de votre serveur d'accueil",
+    "widgets.cap.rtcLivekitGetToken":
+        "Obtenir des jetons d'accès au serveur d'appels en tant que vous",
+    "widgets.cap.rtcLivekitDelegateDelayedLeave":
+        "Laisser votre serveur d'accueil gérer la sortie d'un appel si vous vous déconnectez",
     "widgets.cap.sticker": "Envoyer des autocollants dans ce salon",
     "widgets.cap.receiveAccountData":
         "Lire les données de compte du salon de type {eventType}",

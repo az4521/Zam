@@ -5371,9 +5371,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.perm.liveSessions.title": "Запускати живі сеанси",
     "widgets.perm.liveSessions.description":
         "Підтримувати живий сеанс з іншими, наприклад дзвінок або спільну дошку.",
-    "widgets.perm.liveConnection.title": "Обмін даними в реальному часі",
+    "widgets.perm.liveConnection.title":
+        "Участь у дзвінках і сесіях у реальному часі",
     "widgets.perm.liveConnection.description":
-        "Підключення до сервера дзвінків вашого домашнього сервера для обміну даними в реальному часі з іншими учасниками цієї кімнати.",
+        "Отримання доступу до сервера дзвінків вашого домашнього сервера від вашого імені, щоб приєднуватися до дзвінків або обмінюватися даними в реальному часі в кімнатах, де ви перебуваєте.",
     "widgets.perm.stayOpen.title": "Залишатися на екрані",
     "widgets.perm.stayOpen.description":
         "Продовжувати працювати, поки ви користуєтеся іншими кімнатами, або переводити вас до іншої кімнати.",
@@ -5487,6 +5488,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Отримувати події, що залишаються актуальними деякий час",
     "widgets.cap.rtcTransports":
         "Дізнаватися сервер дзвінків вашого домашнього сервера",
+    "widgets.cap.rtcLivekitGetToken":
+        "Отримувати токени доступу до сервера дзвінків від вашого імені",
+    "widgets.cap.rtcLivekitDelegateDelayedLeave":
+        "Дозволяти вашому домашньому серверу завершувати участь у дзвінку при розриві з'єднання",
     "widgets.cap.sticker": "Надсилати стікери в цій кімнаті",
     "widgets.cap.receiveAccountData":
         "Читати дані облікового запису кімнати типу {eventType}",

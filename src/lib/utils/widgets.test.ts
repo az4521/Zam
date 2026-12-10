@@ -416,6 +416,14 @@ describe("describeCapability", () => {
         expect(
             describeCapability("org.matrix.msc4515.rtc_transports").key,
         ).toBe("widgets.cap.rtcTransports");
+        expect(
+            describeCapability("org.matrix.msc4533.rtc_livekit_get_token").key,
+        ).toBe("widgets.cap.rtcLivekitGetToken");
+        expect(
+            describeCapability(
+                "org.matrix.msc4533.rtc_livekit_delegate_delayed_leave",
+            ).key,
+        ).toBe("widgets.cap.rtcLivekitDelegateDelayedLeave");
     });
 
     it("maps timeline capabilities", () => {
@@ -571,6 +579,8 @@ describe("describeCapability", () => {
                 "org.matrix.msc4407.send.sticky_event",
                 "org.matrix.msc4407.receive.sticky_event",
                 "org.matrix.msc4515.rtc_transports",
+                "org.matrix.msc4533.rtc_livekit_get_token",
+                "org.matrix.msc4533.rtc_livekit_delegate_delayed_leave",
                 "org.matrix.msc2762.timeline:*",
                 "org.matrix.msc2762.timeline:!r:x",
                 "org.matrix.msc2762.send.state_event:a#",

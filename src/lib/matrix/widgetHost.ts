@@ -9,9 +9,11 @@
  */
 import {
     ClientEvent,
+    ClientPrefix,
     Direction,
     MatrixError,
     MatrixEventEvent,
+    Method,
     RoomEvent,
     RoomStateEvent,
     type MatrixClient,
@@ -29,7 +31,6 @@ import {
     WidgetDriver,
     type Capability,
     type IGetMediaConfigResult,
-    type IMatrixApiError,
     type IModalWidgetOpenRequestData,
     type IModalWidgetReturnData,
     type IOpenIDUpdate,
@@ -37,6 +38,8 @@ import {
     type IRoomAccountData,
     type IRoomEvent,
     type ISearchUserDirectoryResult,
+    type IRtcLivekitDelegateDelayedLeaveFromWidgetRequestData,
+    type IRtcLivekitDelegateDelayedLeaveFromWidgetResponseData,
     type IRtcLivekitGetTokenFromWidgetRequestData,
     type IRtcLivekitGetTokenFromWidgetResponseData,
     type IRtcTransport,
@@ -58,9 +61,7 @@ import {
     ownedClientOrThrow,
 } from "$lib/matrix/runtime";
 import type { ClientOwnership } from "$lib/utils/clientGeneration";
-import { configuredRtcFoci, widgetSlotToken } from "$lib/matrix/livekitCall";
-import { livekitServiceUrls } from "$lib/utils/voiceCall";
-import { checkWidgetTokenRequest } from "$lib/utils/widgetLivekit";
+import { configuredRtcFoci } from "$lib/matrix/livekitCall";
 import {
     mxcToHttp,
     fetchMediaBytes,
@@ -120,21 +121,21 @@ function isWidgetStateType(type: string): boolean {
 }
 
 /**
- * Capabilities Zam does not implement are dropped before the user is asked,
- * so a prompt never offers something the driver would then reject. Of the
- * MSC4533 LiveKit capabilities only get_token is implemented (see
- * ZamWidgetDriver.getRtcLivekitToken); delegated leave and any other MSC4533
- * capability stay refused. Room account data is supported for the widget's
- * own room only.
+ * MSC4195 (LiveKit RTC) unstable prefix used by the MSC4533 widget actions as
+ * a fallback when the homeserver does not advertise `org.matrix.msc4195.stable`.
  */
-const MSC4533_PREFIX = "org.matrix.msc4533.";
-const SUPPORTED_MSC4533_CAPABILITIES: readonly string[] = [
-    "org.matrix.msc4533.rtc_livekit_get_token",
-];
+const MSC4195_UNSTABLE_PREFIX = `${ClientPrefix.Unstable}/io.element.msc4195`;
+
+/**
+ * Capabilities Zam does not implement are dropped before the user is asked,
+ * so a prompt never offers something the driver would then reject. Every
+ * MSC4533 capability is implemented, so this list is empty. Room account data
+ * is supported for the widget's own room only.
+ */
+const UNSUPPORTED_CAPABILITY_PREFIXES: readonly string[] = [];
 
 export function isSupportedCapability(cap: string): boolean {
-    if (SUPPORTED_MSC4533_CAPABILITIES.includes(cap)) return true;
-    return !cap.startsWith(MSC4533_PREFIX);
+    return !UNSUPPORTED_CAPABILITY_PREFIXES.some((p) => cap.startsWith(p));
 }
 
 function rememberId(set: Set<string>, id: string): void {
@@ -766,14 +767,7 @@ export class ZamWidgetDriver extends WidgetDriver {
         error: unknown,
     ): IWidgetApiErrorResponseDataDetails | undefined {
         if (!(error instanceof MatrixError)) return undefined;
-        return {
-            matrix_api_error: {
-                http_status: error.httpStatus ?? 0,
-                http_headers: {},
-                url: error.url ?? "",
-                response: error.data as unknown as IMatrixApiError["response"],
-            },
-        };
+        return { matrix_api_error: error.asWidgetApiErrorData() };
     }
 
     override async validateCapabilities(
@@ -1015,36 +1009,65 @@ export class ZamWidgetDriver extends WidgetDriver {
         return out;
     }
 
+    private async livekitEndpointPrefix(client: MatrixClient): Promise<string> {
+        const stable =
+            typeof client.doesServerSupportUnstableFeature === "function"
+                ? await client
+                      .doesServerSupportUnstableFeature(
+                          "org.matrix.msc4195.stable",
+                      )
+                      .catch(() => false)
+                : false;
+        if (!ownedClient(this.deps.owner)) throw new Error("client changed");
+        return stable ? ClientPrefix.V1 : MSC4195_UNSTABLE_PREFIX;
+    }
+
     /**
-     * MSC4533 get_token: a LiveKit token for a widget slot in its own namespace.
-     * The request is checked against the widget's room, the advertised call
-     * servers and the user's own member before any token is fetched.
+     * MSC4533 get_token: the widget's data is relayed verbatim to the
+     * homeserver's get_token endpoint, and the response body is returned
+     * verbatim. Per MSC4533 the client does no checks of its own; the
+     * homeserver authorises the request against the user's membership. A
+     * failed call throws the SDK's MatrixError, which the widget API turns
+     * into a matrix_api_error reply.
      */
     override async getRtcLivekitToken(
         data: IRtcLivekitGetTokenFromWidgetRequestData,
     ): Promise<IRtcLivekitGetTokenFromWidgetResponseData> {
         const client = this.client();
-        const foci = await configuredRtcFoci();
+        const prefix = await this.livekitEndpointPrefix(client);
+        const res =
+            await client.http.authedRequest<IRtcLivekitGetTokenFromWidgetResponseData>(
+                Method.Post,
+                "/rtc/livekit/get_token",
+                undefined,
+                data as unknown as Record<string, unknown>,
+                { prefix },
+            );
         if (!ownedClient(this.deps.owner)) throw new Error("client changed");
-        const check = checkWidgetTokenRequest(data, {
-            widgetRoomId: this.deps.roomId,
-            userId: client.getUserId() ?? "",
-            deviceId: client.getDeviceId() ?? "",
-            advertisedUrls: livekitServiceUrls(foci),
-        });
-        if (!check.ok) throw new Error(check.reason);
-        const token = await widgetSlotToken(
-            data.url,
-            data.room_id,
-            data.slot_id,
-            check.memberId,
-        );
+        return res;
+    }
+
+    /**
+     * MSC4533 delegate_delayed_leave: the widget's data is relayed verbatim to
+     * the homeserver's delegate_delayed_leave endpoint, and the response body
+     * is returned verbatim. The homeserver authorises the request, as for
+     * get_token above.
+     */
+    override async delegateRtcLivekitDelayedLeave(
+        data: IRtcLivekitDelegateDelayedLeaveFromWidgetRequestData,
+    ): Promise<IRtcLivekitDelegateDelayedLeaveFromWidgetResponseData> {
+        const client = this.client();
+        const prefix = await this.livekitEndpointPrefix(client);
+        const res =
+            await client.http.authedRequest<IRtcLivekitDelegateDelayedLeaveFromWidgetResponseData>(
+                Method.Post,
+                "/rtc/livekit/delegate_delayed_leave",
+                undefined,
+                data as unknown as Record<string, unknown>,
+                { prefix },
+            );
         if (!ownedClient(this.deps.owner)) throw new Error("client changed");
-        // The SDK types only declare jwt; the widget also gets the SFU url.
-        const reply: IRtcLivekitGetTokenFromWidgetResponseData & {
-            url: string;
-        } = { jwt: token.jwt, url: token.url };
-        return reply;
+        return res;
     }
 
     /** MSC4143 call transports: the same discovery Zam's own calls use. */

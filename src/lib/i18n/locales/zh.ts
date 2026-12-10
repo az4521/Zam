@@ -4889,9 +4889,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.perm.liveSessions.title": "运行实时会话",
     "widgets.perm.liveSessions.description":
         "与他人保持实时会话，例如通话或共享白板。",
-    "widgets.perm.liveConnection.title": "交换实时数据",
+    "widgets.perm.liveConnection.title": "加入通话和实时会话",
     "widgets.perm.liveConnection.description":
-        "连接你的主服务器的通话服务器，以便与本房间中的其他人交换实时数据。",
+        "以你的身份获取主服务器通话服务器的访问权限，以便加入通话或在你所在的房间中交换实时数据。",
     "widgets.perm.stayOpen.title": "保持在屏幕上",
     "widgets.perm.stayOpen.description":
         "在你使用其他房间时继续运行，或将你带到另一个房间。",
@@ -4986,6 +4986,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.cap.sendSticky": "发送在一段时间内保持有效的事件",
     "widgets.cap.receiveSticky": "接收在一段时间内保持有效的事件",
     "widgets.cap.rtcTransports": "查询你的主服务器的通话服务器",
+    "widgets.cap.rtcLivekitGetToken": "以你的身份获取通话服务器访问令牌",
+    "widgets.cap.rtcLivekitDelegateDelayedLeave":
+        "在你断开连接时让你的主服务器处理退出通话",
     "widgets.cap.sticker": "在此房间发送贴纸",
     "widgets.cap.receiveAccountData": "读取此房间的 {eventType} 账户数据",
     "widgets.unsupportedCapabilities":

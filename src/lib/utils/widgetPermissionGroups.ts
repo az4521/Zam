@@ -61,6 +61,7 @@ const EXACT_GROUPS: Readonly<Record<string, WidgetPermissionGroupId>> = {
     "org.matrix.msc4407.receive.sticky_event": "readRoom",
     "org.matrix.msc4515.rtc_transports": "liveConnection",
     "org.matrix.msc4533.rtc_livekit_get_token": "liveConnection",
+    "org.matrix.msc4533.rtc_livekit_delegate_delayed_leave": "liveConnection",
     "m.always_on_screen": "stayOpen",
     "org.matrix.msc2931.always_on_screen": "stayOpen",
     "org.matrix.msc2931.navigate": "stayOpen",

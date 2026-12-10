@@ -5284,9 +5284,9 @@ export const en = {
     "widgets.perm.liveSessions.title": "Run live sessions",
     "widgets.perm.liveSessions.description":
         "Keep a live session going with others, like a call or a shared board.",
-    "widgets.perm.liveConnection.title": "Exchange live data",
+    "widgets.perm.liveConnection.title": "Join calls and live sessions",
     "widgets.perm.liveConnection.description":
-        "Connect to your homeserver's call server to exchange live data with other people in this room.",
+        "Get access to your homeserver's call server as you, to join calls or exchange live data in rooms you're in.",
     "widgets.perm.stayOpen.title": "Stay on screen",
     "widgets.perm.stayOpen.description":
         "Keep running while you use other rooms, or take you to another room.",
@@ -5388,6 +5388,9 @@ export const en = {
     "widgets.cap.sendSticky": "Send events that stay current for a while",
     "widgets.cap.receiveSticky": "Receive events that stay current for a while",
     "widgets.cap.rtcTransports": "Look up your homeserver's call server",
+    "widgets.cap.rtcLivekitGetToken": "Get call server access tokens as you",
+    "widgets.cap.rtcLivekitDelegateDelayedLeave":
+        "Let your homeserver handle leaving a call if you disconnect",
     "widgets.cap.sticker": "Send stickers in this room",
     "widgets.cap.receiveAccountData":
         "Read this room's {eventType} account data",

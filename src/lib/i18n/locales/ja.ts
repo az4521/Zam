@@ -4897,9 +4897,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.perm.liveSessions.title": "ライブセッションを実行",
     "widgets.perm.liveSessions.description":
         "通話や共有ボードのように、他の人とライブセッションを続けます。",
-    "widgets.perm.liveConnection.title": "ライブデータを交換",
+    "widgets.perm.liveConnection.title": "通話とライブセッションへの参加",
     "widgets.perm.liveConnection.description":
-        "このルームの他の人とライブデータを交換するため、ホームサーバーの通話サーバーに接続します。",
+        "あなたとして、ホームサーバーの通話サーバーへのアクセスを取得し、参加中のルームで通話に参加したりライブデータを交換したりします。",
     "widgets.perm.stayOpen.title": "画面に残る",
     "widgets.perm.stayOpen.description":
         "他のルームを使用中も動作し続けます。または別のルームへ移動させます。",
@@ -5010,6 +5010,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.cap.sendSticky": "しばらく有効なイベントを送信する",
     "widgets.cap.receiveSticky": "しばらく有効なイベントを受信する",
     "widgets.cap.rtcTransports": "ホームサーバーの通話サーバーを調べる",
+    "widgets.cap.rtcLivekitGetToken":
+        "あなたとして通話サーバーのアクセストークンを取得する",
+    "widgets.cap.rtcLivekitDelegateDelayedLeave":
+        "切断時にホームサーバーが通話からの退出を処理できるようにする",
     "widgets.cap.sticker": "このルームにステッカーを送信する",
     "widgets.cap.receiveAccountData":
         "ルームのアカウントデータ（{eventType}）を読む",

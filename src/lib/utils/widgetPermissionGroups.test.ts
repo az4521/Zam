@@ -31,6 +31,10 @@ describe("capabilityGroupId", () => {
         ["org.matrix.msc4407.send.sticky_event", "liveSessions"],
         ["org.matrix.msc4515.rtc_transports", "liveConnection"],
         ["org.matrix.msc4533.rtc_livekit_get_token", "liveConnection"],
+        [
+            "org.matrix.msc4533.rtc_livekit_delegate_delayed_leave",
+            "liveConnection",
+        ],
         ["m.always_on_screen", "stayOpen"],
         ["org.matrix.msc2931.always_on_screen", "stayOpen"],
         ["org.matrix.msc2931.navigate", "stayOpen"],

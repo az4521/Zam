@@ -1,7 +1,20 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { EventEmitter } from "events";
-import { MatrixEvent, RoomEvent } from "matrix-js-sdk";
-import { ClientWidgetApi, Symbols } from "matrix-widget-api";
+import {
+    ClientPrefix,
+    MatrixError,
+    Method,
+    MatrixEvent,
+    RoomEvent,
+} from "matrix-js-sdk";
+import {
+    ClientWidgetApi,
+    MatrixCapabilities,
+    Symbols,
+    UnstableApiVersion,
+    Widget,
+    WidgetApiFromWidgetAction,
+} from "matrix-widget-api";
 
 const fakeClient = new EventEmitter();
 
@@ -67,21 +80,15 @@ describe("isSupportedCapability", () => {
         ).toBe(true);
     });
 
-    it("accepts the MSC4533 get_token capability", () => {
+    it("accepts both MSC4533 LiveKit capabilities", () => {
         expect(
             isSupportedCapability("org.matrix.msc4533.rtc_livekit_get_token"),
         ).toBe(true);
-    });
-
-    it("still refuses MSC4533 delegated leave and other MSC4533 capabilities", () => {
         expect(
             isSupportedCapability(
                 "org.matrix.msc4533.rtc_livekit_delegate_delayed_leave",
             ),
-        ).toBe(false);
-        expect(isSupportedCapability("org.matrix.msc4533.something_new")).toBe(
-            false,
-        );
+        ).toBe(true);
     });
 
     it("accepts ordinary capabilities", () => {
@@ -563,5 +570,302 @@ describe("mountWidget cross-room feeds", () => {
             room_id: OTHER,
         });
         m.dispose();
+    });
+});
+
+describe("ZamWidgetDriver MSC4533 LiveKit actions", () => {
+    const fake = fakeClient as unknown as Record<string, unknown>;
+    const authedRequest = vi.fn();
+    const PREFIX = "/_matrix/client/unstable/io.element.msc4195";
+
+    function driver() {
+        return new ZamWidgetDriver({
+            roomId: ROOM,
+            owner: undefined as never,
+            canUseRoom: () => false,
+            hasExplicitTimeline: () => false,
+            requestCapabilities: async (r) => r,
+            requestOpenId: async () => false,
+        });
+    }
+
+    beforeEach(() => {
+        authedRequest.mockReset();
+        fake.http = { authedRequest };
+    });
+
+    afterEach(() => {
+        delete fake.http;
+        delete fake.doesServerSupportUnstableFeature;
+    });
+
+    it("uses the MSC4195 stable v1 prefix when org.matrix.msc4195.stable is advertised", async () => {
+        fake.doesServerSupportUnstableFeature = vi.fn(
+            async (f: string) => f === "org.matrix.msc4195.stable",
+        );
+        authedRequest.mockResolvedValue({ jwt: "stable-jwt" });
+        const tokenReq = {
+            server_name: "example.org",
+            url: "wss://sfu.example.org",
+            room_id: ROOM,
+            slot_id: "com.example.game#lobby",
+            member_id: "@me:example.org:DEV",
+        };
+        await expect(driver().getRtcLivekitToken(tokenReq)).resolves.toEqual({
+            jwt: "stable-jwt",
+        });
+        expect(authedRequest).toHaveBeenLastCalledWith(
+            Method.Post,
+            "/rtc/livekit/get_token",
+            undefined,
+            tokenReq,
+            { prefix: ClientPrefix.V1 },
+        );
+
+        const leaveReq = {
+            url: "wss://sfu.example.org",
+            room_id: ROOM,
+            slot_id: "com.example.game#lobby",
+            member_id: "@me:example.org:DEV",
+            delay_id: "delay-1",
+        };
+        authedRequest.mockResolvedValue({});
+        await expect(
+            driver().delegateRtcLivekitDelayedLeave(leaveReq),
+        ).resolves.toEqual({});
+        expect(authedRequest).toHaveBeenLastCalledWith(
+            Method.Post,
+            "/rtc/livekit/delegate_delayed_leave",
+            undefined,
+            leaveReq,
+            { prefix: ClientPrefix.V1 },
+        );
+    });
+
+    it("relays get_token data verbatim and returns the reply unchanged", async () => {
+        const data = {
+            server_name: "example.org",
+            url: "wss://sfu.example.org",
+            room_id: ROOM,
+            slot_id: "com.example.game#lobby",
+            member_id: "@me:example.org:DEV",
+            extra: "kept",
+        };
+        const reply = { jwt: "jwt-value", url: "wss://sfu.example.org", x: 1 };
+        authedRequest.mockResolvedValue(reply);
+        const res = await driver().getRtcLivekitToken(data);
+        expect(authedRequest).toHaveBeenCalledTimes(1);
+        const [method, path, query, body, opts] = authedRequest.mock.calls[0];
+        expect(method).toBe(Method.Post);
+        expect(path).toBe("/rtc/livekit/get_token");
+        expect(query).toBeUndefined();
+        expect(body).toBe(data);
+        expect(opts).toEqual({ prefix: PREFIX });
+        expect(res).toBe(reply);
+    });
+
+    it("relays delegate_delayed_leave data verbatim and returns the reply unchanged", async () => {
+        const data = {
+            url: "wss://sfu.example.org",
+            room_id: ROOM,
+            slot_id: "com.example.game#lobby",
+            member_id: "@me:example.org:DEV",
+            delay_id: "delay-1",
+        };
+        const reply = { delay_id: "delay-1", extra: true };
+        authedRequest.mockResolvedValue(reply);
+        const res = await driver().delegateRtcLivekitDelayedLeave(data);
+        const [method, path, , body, opts] = authedRequest.mock.calls[0];
+        expect(method).toBe(Method.Post);
+        expect(path).toBe("/rtc/livekit/delegate_delayed_leave");
+        expect(body).toBe(data);
+        expect(opts).toEqual({ prefix: PREFIX });
+        expect(res).toBe(reply);
+    });
+
+    it("lets a homeserver error reach the widget unchanged", async () => {
+        const err = new Error("forbidden");
+        authedRequest.mockRejectedValue(err);
+        await expect(
+            driver().getRtcLivekitToken({
+                server_name: "example.org",
+                url: "wss://sfu.example.org",
+                room_id: ROOM,
+                slot_id: "com.example.game#lobby",
+                member_id: "@me:example.org:DEV",
+            }),
+        ).rejects.toBe(err);
+    });
+
+    it("forwards MatrixError status, headers, url, and response via processError", () => {
+        const err = new MatrixError(
+            { errcode: "M_UNRECOGNIZED", error: "Unrecognized request" },
+            404,
+            "https://hs.example.org/_matrix/client/v1/rtc/livekit/delegate_delayed_leave",
+            undefined,
+            new Headers({ "retry-after": "5" }),
+        );
+        expect(driver().processError(err)).toEqual({
+            matrix_api_error: {
+                http_status: 404,
+                http_headers: { "retry-after": "5" },
+                url: "https://hs.example.org/_matrix/client/v1/rtc/livekit/delegate_delayed_leave",
+                response: {
+                    errcode: "M_UNRECOGNIZED",
+                    error: "Unrecognized request",
+                },
+            },
+        });
+    });
+
+    describe("through ClientWidgetApi", () => {
+        function createApi(approvedCaps: string[] = []) {
+            const iframe = document.createElement("iframe");
+            document.body.appendChild(iframe);
+            const drv = new ZamWidgetDriver({
+                roomId: ROOM,
+                owner: undefined as never,
+                canUseRoom: () => false,
+                hasExplicitTimeline: () => false,
+                requestCapabilities: async (requested) =>
+                    new Set(
+                        [...requested].filter((c) => approvedCaps.includes(c)),
+                    ),
+                requestOpenId: async () => false,
+            });
+            const api = new ClientWidgetApi(
+                new Widget({
+                    id: "w1",
+                    creatorUserId: "@me:example.org",
+                    type: "m.custom",
+                    url: "https://widget.example.org/",
+                    name: "Test",
+                    data: {},
+                    waitForIframeLoad: true,
+                }),
+                iframe,
+                drv,
+            );
+            vi.spyOn(api.transport, "send").mockResolvedValue({});
+            const reply = vi
+                .spyOn(api.transport, "reply")
+                .mockResolvedValue(undefined);
+            return {
+                api,
+                reply,
+                sendFromWidget(action: string, data: Record<string, unknown>) {
+                    api.transport.emit(
+                        "message",
+                        new CustomEvent("message", {
+                            detail: {
+                                api: "fromWidget",
+                                widgetId: "w1",
+                                requestId: `req-${action}`,
+                                action,
+                                data,
+                            },
+                        }),
+                    );
+                },
+                cleanup() {
+                    api.stop();
+                    iframe.remove();
+                },
+            };
+        }
+
+        it("rejects get_token with Missing capability when not approved", async () => {
+            const { sendFromWidget, reply, cleanup } = createApi([]);
+            try {
+                sendFromWidget(
+                    WidgetApiFromWidgetAction.MSC4533RtcLivekitGetToken,
+                    {
+                        server_name: "example.org",
+                        url: "wss://sfu.example.org",
+                        room_id: ROOM,
+                        slot_id: "com.example.game#lobby",
+                        member_id: "@me:example.org:DEV",
+                    },
+                );
+                await vi.waitFor(() => expect(reply).toHaveBeenCalledTimes(1));
+                expect(reply.mock.calls[0][1]).toEqual({
+                    error: { message: "Missing capability" },
+                });
+                expect(authedRequest).not.toHaveBeenCalled();
+            } finally {
+                cleanup();
+            }
+        });
+
+        it("returns matrix_api_error details when delegated leave is unsupported (404 M_UNRECOGNIZED)", async () => {
+            const cap =
+                MatrixCapabilities.MSC4533RtcLivekitDelegateDelayedLeave;
+            const { api, sendFromWidget, reply, cleanup } = createApi([cap]);
+            try {
+                const notified = new Promise<void>((resolve) =>
+                    api.once("capabilitiesNotified", () => resolve()),
+                );
+                sendFromWidget(
+                    WidgetApiFromWidgetAction.MSC2974RenegotiateCapabilities,
+                    { capabilities: [cap] },
+                );
+                await notified;
+                reply.mockClear();
+
+                const hsError = new MatrixError(
+                    {
+                        errcode: "M_UNRECOGNIZED",
+                        error: "Unrecognized request",
+                    },
+                    404,
+                    "https://hs.example.org/_matrix/client/v1/rtc/livekit/delegate_delayed_leave",
+                );
+                authedRequest.mockRejectedValue(hsError);
+
+                sendFromWidget(
+                    WidgetApiFromWidgetAction.MSC4533RtcLivekitDelegateDelayedLeave,
+                    {
+                        url: "wss://sfu.example.org",
+                        room_id: ROOM,
+                        slot_id: "com.example.game#lobby",
+                        member_id: "@me:example.org:DEV",
+                        delay_id: "delay-1",
+                    },
+                );
+                await vi.waitFor(() => expect(reply).toHaveBeenCalledTimes(1));
+                expect(reply.mock.calls[0][1]).toMatchObject({
+                    error: {
+                        matrix_api_error: {
+                            http_status: 404,
+                            response: {
+                                errcode: "M_UNRECOGNIZED",
+                                error: "Unrecognized request",
+                            },
+                        },
+                    },
+                });
+            } finally {
+                cleanup();
+            }
+        });
+
+        it("advertises org.matrix.msc4533 in supported_api_versions", () => {
+            const { sendFromWidget, reply, cleanup } = createApi([]);
+            try {
+                sendFromWidget(
+                    WidgetApiFromWidgetAction.SupportedApiVersions,
+                    {},
+                );
+                expect(reply).toHaveBeenCalledTimes(1);
+                const body = reply.mock.calls[0][1] as {
+                    supported_versions: string[];
+                };
+                expect(body.supported_versions).toContain(
+                    UnstableApiVersion.MSC4533,
+                );
+            } finally {
+                cleanup();
+            }
+        });
     });
 });

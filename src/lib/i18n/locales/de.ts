@@ -5493,9 +5493,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.perm.liveSessions.title": "Live-Sitzungen durchführen",
     "widgets.perm.liveSessions.description":
         "Eine Live-Sitzung mit anderen am Laufen halten, etwa einen Anruf oder ein gemeinsames Board.",
-    "widgets.perm.liveConnection.title": "Live-Daten austauschen",
+    "widgets.perm.liveConnection.title": "Anrufe und Live-Sitzungen beitreten",
     "widgets.perm.liveConnection.description":
-        "Mit dem Anrufserver deines Heimservers verbinden, um Live-Daten mit anderen in diesem Raum auszutauschen.",
+        "Zugang zum Anrufserver deines Homeservers als du selbst erhalten, um Anrufen beizutreten oder Live-Daten in Räumen auszutauschen, in denen du bist.",
     "widgets.perm.stayOpen.title": "Auf dem Bildschirm bleiben",
     "widgets.perm.stayOpen.description":
         "Weiterlaufen, während du andere Räume nutzt, oder dich in einen anderen Raum führen.",
@@ -5615,6 +5615,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.cap.receiveSticky":
         "Ereignisse empfangen, die eine Weile aktuell bleiben",
     "widgets.cap.rtcTransports": "Den Anrufserver deines Homeservers abfragen",
+    "widgets.cap.rtcLivekitGetToken":
+        "Zugangstoken für den Anrufserver als du selbst abrufen",
+    "widgets.cap.rtcLivekitDelegateDelayedLeave":
+        "Deinen Homeserver das Verlassen eines Anrufs übernehmen lassen, wenn du die Verbindung trennst",
     "widgets.cap.sticker": "Sticker in diesem Raum senden",
     "widgets.cap.receiveAccountData":
         "Die Raum-Kontodaten vom Typ {eventType} lesen",
