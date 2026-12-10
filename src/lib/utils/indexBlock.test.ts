@@ -4,11 +4,13 @@ import { initPpmd } from "./ppmd";
 import {
     decodeBlockKeys,
     decodeBlockMetaSummary,
+    decodeBlockTimestamps,
     decodeIndexBlock,
     encodeIndexBlock,
     eventIdHash,
     ppmdBlockCodec,
     storedBlockCodec,
+    type BlockCodec,
     type CompactEntry,
     type EncodedIndexBlock,
 } from "./indexBlock";
@@ -386,5 +388,33 @@ describe("Format 3 (FLAG_L) and decodeBlockMetaSummary", () => {
         expect(v2.meta[0]).toBe(2);
         const backV2 = decodeIndexBlock(v2, storedBlockCodec);
         expect(backV2[0].l).toBeUndefined();
+    });
+});
+
+describe("decodeBlockTimestamps", () => {
+    it("decodes hashes, timestamps, and edit flags without decoding body", () => {
+        const entries: CompactEntry[] = [
+            base(0, { t: 1000 }),
+            base(1, { t: 2000, o: eventIdHash("$0"), ot: 1000 }),
+            base(2, { t: 3000 }),
+        ];
+        const block = encodeIndexBlock(entries, storedBlockCodec, 3);
+        const metaOnlyCodec: BlockCodec = {
+            encode: storedBlockCodec.encode,
+            decode(data, rawSize, codec, p1, p2) {
+                if (rawSize === block.body.length && data === block.body) {
+                    throw new Error("should not decode body");
+                }
+                return storedBlockCodec.decode(data, rawSize, codec, p1, p2);
+            },
+        };
+        const ts = decodeBlockTimestamps(
+            { meta: block.meta, body: new Uint8Array(0) },
+            metaOnlyCodec,
+        );
+        expect(ts.count).toBe(3);
+        expect(Array.from(ts.t)).toEqual([1000, 2000, 3000]);
+        expect(Array.from(ts.h)).toEqual(entries.map((e) => e.h));
+        expect(Array.from(ts.isEdit)).toEqual([0, 1, 0]);
     });
 });

@@ -14,7 +14,11 @@ export const BACKFILL_BUFFER_ROWS = 30;
  *  rows measured as a ~50ms frame, so pages stay below that. */
 export const BACKFILL_ROWS_PER_PAGE = 15;
 export const BACKFILL_MIN_EVENTS = 15;
-export const BACKFILL_MAX_EVENTS = 100;
+export const BACKFILL_MAX_EVENTS = 300;
+/** Escalating page sizes when consecutive pages yield zero visible messages. */
+export const EMPTY_STREAK_LIMITS = [15, 60, 150, 300] as const;
+/** Try jumping over an invisible dead zone via the local index after this many empty pages. */
+export const INDEX_JUMP_MIN_EMPTY_STREAK = 2;
 /** Starting guess for a room: an ordinary chat shows nearly every event. */
 export const INITIAL_VISIBLE_RATIO = 1;
 // Below this a page is effectively empty; keeps the division finite.
@@ -22,12 +26,31 @@ const MIN_RATIO = 0.01;
 
 /** Events to request for the next page. */
 export function nextBackfillLimit(
-    rowsNeeded: number,
+    _rowsNeeded: number,
     visibleRatio: number,
+    emptyStreak = 0,
 ): number {
-    const rows = Math.min(Math.max(rowsNeeded, 1), BACKFILL_ROWS_PER_PAGE);
-    const events = Math.ceil(rows / Math.max(visibleRatio, MIN_RATIO));
-    return Math.min(BACKFILL_MAX_EVENTS, Math.max(BACKFILL_MIN_EVENTS, events));
+    const ratioLimit = Math.ceil(
+        BACKFILL_ROWS_PER_PAGE / Math.max(visibleRatio, MIN_RATIO),
+    );
+    const streakFloor =
+        emptyStreak > 0
+            ? EMPTY_STREAK_LIMITS[
+                  Math.min(emptyStreak, EMPTY_STREAK_LIMITS.length - 1)
+              ]
+            : BACKFILL_MIN_EVENTS;
+    return Math.min(
+        BACKFILL_MAX_EVENTS,
+        Math.max(BACKFILL_MIN_EVENTS, ratioLimit, streakFloor),
+    );
+}
+
+/** Whether backfill should attempt jumping over an invisible stretch via the local search index. */
+export function shouldTryIndexJump(
+    emptyStreak: number,
+    showAllEvents: boolean,
+): boolean {
+    return !showAllEvents && emptyStreak >= INDEX_JUMP_MIN_EMPTY_STREAK;
 }
 
 /** Blend the last page's share of visible events into the running estimate

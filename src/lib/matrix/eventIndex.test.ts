@@ -26,6 +26,7 @@ import {
     crawlOnceForTests,
     deleteEventIndex,
     eventIndexDbName,
+    findPreviousIndexedMessageTs,
     getCoverage,
     getIndexSummary,
     getRedactedTombstones,
@@ -1531,5 +1532,62 @@ describe("peer redaction import, summary, and multi-room search", () => {
             [OTHER_ROOM, 3000],
             [ENC_ROOM, 2000],
         ]);
+    });
+});
+
+describe("findPreviousIndexedMessageTs", () => {
+    it("returns the newest non-edit, non-redacted covered message timestamp before beforeTs", async () => {
+        addRoom(ENC_ROOM, 5000);
+        const chunk = Array.from({ length: 260 }, (_, i) =>
+            plainRaw(`$m${i}`, ENC_ROOM, 1000 + i * 10, `msg ${i}`),
+        );
+        // Add an edit and a redacted message right before the cutoff (4000).
+        chunk.push(plainRaw("$red", ENC_ROOM, 3800, "secret"));
+        chunk.push(editRaw("$ed", "$m259", 3900, "edited"));
+        client.script.set(ENC_ROOM, [{ chunk, end: null }]);
+        startEventIndex();
+        await crawlOnceForTests();
+
+        await importPeerRedactions(ENC_ROOM, [["$red", 3800]]);
+
+        // Coverage spans [0, 5000] (crawled to end: null, room oldest at 5000 -> wait, minTs/crawl sets coverage).
+        // Let's check exact coverage and verify beforeTs inside and outside coverage.
+        const cov = await getCoverage(ENC_ROOM);
+        expect(cov.length).toBeGreaterThan(0);
+        const insideHi = cov[0][1];
+        expect(insideHi).toBeGreaterThanOrEqual(3900);
+
+        // Should skip $ed (3900, edit) and $red (3800, redacted) and find $m259 (1000 + 259*10 = 3590).
+        expect(await findPreviousIndexedMessageTs(ENC_ROOM, 3950)).toBe(3590);
+        // Searching strictly before 3590 finds $m258 (3580).
+        expect(await findPreviousIndexedMessageTs(ENC_ROOM, 3590)).toBe(3580);
+        // Searching inside block entries (< 1000 + 250*10 = 3500) finds block entry.
+        expect(await findPreviousIndexedMessageTs(ENC_ROOM, 2005)).toBe(2000);
+        // Outside coverage (beyond covHi) returns null so uncovered gaps are not skipped.
+        expect(
+            await findPreviousIndexedMessageTs(ENC_ROOM, insideHi + 1000),
+        ).toBeNull();
+    });
+
+    it("finds unflushed live pending entries when covered", async () => {
+        addRoom(ENC_ROOM, 2000);
+        client.script.set(ENC_ROOM, [
+            { chunk: [plainRaw("$old", ENC_ROOM, 1000, "old")], end: null },
+        ]);
+        startEventIndex();
+        await crawlOnceForTests();
+        // Seed an extra coverage range [1000, 3000] via peer import of one event, then emit a live pending event at 2500.
+        await importPeerEntries(ENC_ROOM, [1000, 3000], []);
+        const liveEv = new MatrixEvent({
+            event_id: "$live",
+            room_id: ENC_ROOM,
+            sender: "@a:x",
+            origin_server_ts: 2500,
+            type: "m.room.message",
+            content: { msgtype: "m.text", body: "live msg" },
+        });
+        client.emit(RoomEvent.Timeline, liveEv, { roomId: ENC_ROOM });
+
+        expect(await findPreviousIndexedMessageTs(ENC_ROOM, 2800)).toBe(2500);
     });
 });

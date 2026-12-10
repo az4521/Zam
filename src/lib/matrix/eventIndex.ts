@@ -57,6 +57,7 @@ import {
 } from "$lib/utils/eventIndex";
 import {
     decodeBlockKeys,
+    decodeBlockTimestamps,
     decodeIndexBlock,
     encodeIndexBlock,
     eventIdHash,
@@ -2960,4 +2961,88 @@ export async function resolveIndexedEventId(
         console.warn("[eventIndex] could not resolve a search hit", e);
     }
     return fallback;
+}
+
+/**
+ * Timestamp of the newest indexed non-edit, non-redacted message in `roomId`
+ * strictly older than `beforeTs`, provided `beforeTs` lies inside a time
+ * range the index has fully covered (so an unindexed gap is never skipped).
+ * Reads IndexedDB and in-memory pending entries without blocking on flush().
+ */
+export async function findPreviousIndexedMessageTs(
+    roomId: string,
+    beforeTs: number,
+): Promise<number | null> {
+    const s = session;
+    if (!s || !Number.isFinite(beforeTs) || beforeTs <= 0) return null;
+    const db = await s.db;
+    const tx = db.transaction([COVERAGE, TAILS, BLOCKS, REDACTED], "readonly");
+    const [coverageRow, tailRow, blocks, redactedRows] = await Promise.all([
+        req(tx.objectStore(COVERAGE).get(roomId)) as Promise<
+            StoredCoverage | undefined
+        >,
+        req(tx.objectStore(TAILS).get(roomId)) as Promise<
+            StoredTail | undefined
+        >,
+        req(tx.objectStore(BLOCKS).index("room").getAll(roomId)) as Promise<
+            StoredBlock[]
+        >,
+        req(tx.objectStore(REDACTED).index("room").getAll(roomId)) as Promise<
+            { eventId: string; ts?: number }[]
+        >,
+    ]);
+    const covering = (coverageRow?.ranges ?? []).find(
+        ([lo, hi]) => lo < beforeTs && beforeTs <= hi,
+    );
+    if (!covering) return null;
+    const covLo = covering[0];
+
+    const redacted = redactionKeysOf(redactedRows);
+    const pendingRoom = pending.get(roomId);
+    if (pendingRoom) {
+        for (const r of pendingRoom.redacted) {
+            if (r.ts !== undefined) {
+                redacted.add(redactionKeyOf(eventIdHash(r.eventId), r.ts));
+            }
+        }
+    }
+
+    let bestTs = -Infinity;
+    const consider = (entries: readonly CompactEntry[]) => {
+        for (const e of entries) {
+            if (e.o !== undefined) continue;
+            if (e.t >= beforeTs || e.t < covLo) continue;
+            if (redacted.has(redactionKeyOf(e.h, e.t))) continue;
+            if (e.t > bestTs) bestTs = e.t;
+        }
+    };
+    if (pendingRoom) consider(pendingRoom.entries);
+    consider(tailEntries(tailRow));
+
+    const sortedBlocks = [...blocks].sort((a, b) => b.maxTs - a.maxTs);
+    let ppmdReady = false;
+    for (const b of sortedBlocks) {
+        if (b.maxTs <= bestTs || b.maxTs < covLo) break;
+        if (b.minTs >= beforeTs) continue;
+        if ("fmt" in b) {
+            if (!ppmdReady) {
+                await initPpmd();
+                ppmdReady = true;
+            }
+            const meta = decodeBlockTimestamps(b);
+            for (let i = meta.count - 1; i >= 0; i--) {
+                const t = meta.t[i];
+                if (t >= beforeTs) continue;
+                if (t <= bestTs || t < covLo) break;
+                if (meta.isEdit[i]) continue;
+                if (redacted.has(redactionKeyOf(meta.h[i], t))) continue;
+                bestTs = t;
+                break;
+            }
+        } else {
+            const legacy = await decodeLegacyBlock(b);
+            consider(legacy.map((entry) => legacyToCompact(entry)));
+        }
+    }
+    return bestTs === -Infinity ? null : bestTs;
 }

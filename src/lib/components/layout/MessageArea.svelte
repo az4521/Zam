@@ -32,6 +32,7 @@
         onTimelineReset,
         onRoomHealed,
         loadPreviousMessages,
+        jumpBackwardViaIndex,
         loadMessagesUntilEvent,
         createContextWindow,
         getContextWindowEvents,
@@ -151,6 +152,7 @@
         INITIAL_VISIBLE_RATIO,
         countRowsAbove,
         nextBackfillLimit,
+        shouldTryIndexJump,
         updateVisibleRatio,
     } from "$lib/utils/backfillSizing";
     import {
@@ -767,6 +769,7 @@
                 const win = await createContextWindow(room, eventId);
                 if (win && room.roomId === rid) {
                     contextWindow = win;
+                    resetContextBackfill();
                     contextMessages = getContextWindowEvents(win);
                     contextAtReadPosition = false;
                     await tick();
@@ -1774,6 +1777,10 @@
         // finally in loadOlderMessages only clears the lock for its own room.
         loadingOlder = false;
         visibleRatio = INITIAL_VISIBLE_RATIO;
+        emptyStreak = 0;
+        lastIndexJumpTs = null;
+        decryptedWhileLoading = false;
+        resetContextBackfill();
         windowKeys = null;
     });
 
@@ -1879,6 +1886,7 @@
                     if (room.roomId !== id) return;
                     if (win) {
                         contextWindow = win;
+                        resetContextBackfill();
                         contextMessages = getContextWindowEvents(win);
                         contextAtReadPosition = true;
                         await tick();
@@ -2217,21 +2225,51 @@
     // and are filtered out of the live-append path (onTimelineEvent) until they
     // decrypt. Re-read the timeline when an event in this room finishes
     // decrypting so new encrypted messages appear live instead of only after a
-    // manual reload. getTimelineMessages includes the now-decrypted message and
-    // still excludes decrypted reactions, so the re-read stays correct.
+    // manual reload. Coalesce bursts per microtask and skip no-op rewrites
+    // when an invisible event (e.g. a widget custom event) decrypted.
     $effect(() => {
         const currentRoomId = roomId;
         const currentRoom = room;
+        let decryptFlushQueued = false;
+        let cancelled = false;
         const unsub = onEventDecrypted(
             (_event: MatrixEvent, eventRoom: Room) => {
-                if (eventRoom.roomId !== currentRoomId || isContextView) return;
-                setMessages(currentRoomId, getTimelineMessages(currentRoom));
-                if (isAtBottom) {
-                    tick().then(() => scrollToBottom(false));
-                }
+                if (eventRoom.roomId !== currentRoomId || decryptFlushQueued)
+                    return;
+                decryptFlushQueued = true;
+                queueMicrotask(() => {
+                    decryptFlushQueued = false;
+                    if (cancelled || room.roomId !== currentRoomId) return;
+                    if (isContextView) {
+                        if (loadingOlder || loadingNewer || !contextWindow)
+                            return;
+                        const next = getContextWindowEvents(contextWindow);
+                        if (
+                            !contextMessages ||
+                            !sameEventList(next, contextMessages)
+                        ) {
+                            contextMessages = next;
+                        }
+                        return;
+                    }
+                    if (loadingOlder) {
+                        decryptedWhileLoading = true;
+                        return;
+                    }
+                    const next = getTimelineMessages(currentRoom);
+                    const prev = getMessages(currentRoomId);
+                    if (sameEventList(next, prev)) return;
+                    setMessages(currentRoomId, next);
+                    if (isAtBottom) {
+                        tick().then(() => scrollToBottom(false));
+                    }
+                });
             },
         );
-        return unsub;
+        return () => {
+            cancelled = true;
+            unsub();
+        };
     });
 
     // Subscribe to local echo updates (own pending messages in Detached ordering mode)
@@ -2665,8 +2703,35 @@
     });
 
     // This room's recent share of history events that render as a message
-    // (low in rooms full of joins); sizes the next page (utils/backfillSizing).
+    // (low in rooms full of joins or widget events); sizes the next page
+    // (utils/backfillSizing). Plain non-reactive state so async updates don't
+    // retrigger Svelte effects.
     let visibleRatio = INITIAL_VISIBLE_RATIO;
+    let emptyStreak = 0;
+    let lastIndexJumpTs: number | null = null;
+    let decryptedWhileLoading = false;
+    let contextBackRatio = INITIAL_VISIBLE_RATIO;
+    let contextBackEmptyStreak = 0;
+    let contextFwdRatio = INITIAL_VISIBLE_RATIO;
+    let contextFwdEmptyStreak = 0;
+
+    function resetContextBackfill() {
+        contextBackRatio = INITIAL_VISIBLE_RATIO;
+        contextBackEmptyStreak = 0;
+        contextFwdRatio = INITIAL_VISIBLE_RATIO;
+        contextFwdEmptyStreak = 0;
+    }
+
+    function sameEventList(
+        a: readonly MatrixEvent[],
+        b: readonly MatrixEvent[],
+    ): boolean {
+        if (a.length !== b.length) return false;
+        for (let i = 0; i < a.length; i++) {
+            if (a[i] !== b[i]) return false;
+        }
+        return true;
+    }
 
     // The row a history prepend is measured against: the one after the first
     // row on screen. Measuring the oldest rendered row missed its own change:
@@ -2707,6 +2772,7 @@
             return;
         }
         loadingOlder = true;
+        decryptedWhileLoading = false;
         // Capture the room we started paginating. MessageArea is one persistent
         // instance, so `room` can change while the load awaits; on a mismatch we
         // drop the result so room A's "no more history" verdict is never written
@@ -2732,37 +2798,97 @@
 
         try {
             if (isContextView && contextWindow) {
-                await paginateContextWindow(contextWindow, false);
+                const limit = nextBackfillLimit(
+                    BACKFILL_BUFFER_ROWS - rowsAboveViewport(),
+                    contextBackRatio,
+                    contextBackEmptyStreak,
+                );
+                const prevCount = contextMessages?.length ?? 0;
+                await paginateContextWindow(contextWindow, false, limit);
                 if (room.roomId !== rid) return;
+                const next = getContextWindowEvents(contextWindow);
+                const gained = Math.max(0, next.length - prevCount);
+                contextBackRatio = updateVisibleRatio(
+                    contextBackRatio,
+                    gained,
+                    limit,
+                );
+                contextBackEmptyStreak =
+                    gained === 0 ? contextBackEmptyStreak + 1 : 0;
+                if (contextMessages && sameEventList(next, contextMessages)) {
+                    return;
+                }
                 const refEl = backfillReferenceRow();
                 refId = (refEl as HTMLElement | null)?.dataset.eventId;
                 prevTop = refEl?.getBoundingClientRect().top;
-                contextMessages = getContextWindowEvents(contextWindow);
+                contextMessages = next;
             } else {
-                const limit = nextBackfillLimit(
-                    BACKFILL_BUFFER_ROWS - rowsAboveViewport(),
-                    visibleRatio,
-                );
-                const hasMore = await loadPreviousMessages(room, limit);
-                if (room.roomId !== rid) return;
+                let hasMore: boolean;
+                let eventsRequested: number;
+                let usedJump = false;
+                if (
+                    shouldTryIndexJump(emptyStreak, settingsState.showAllEvents)
+                ) {
+                    const jump = await jumpBackwardViaIndex(
+                        room,
+                        lastIndexJumpTs ?? undefined,
+                    );
+                    if (room.roomId !== rid) return;
+                    if (jump.targetTs !== null) lastIndexJumpTs = jump.targetTs;
+                    if (jump.jumped) {
+                        usedJump = true;
+                        hasMore = jump.hasMore;
+                        eventsRequested = 30;
+                    } else {
+                        eventsRequested = nextBackfillLimit(
+                            BACKFILL_BUFFER_ROWS - rowsAboveViewport(),
+                            visibleRatio,
+                            emptyStreak,
+                        );
+                        hasMore = await loadPreviousMessages(
+                            room,
+                            eventsRequested,
+                        );
+                        if (room.roomId !== rid) return;
+                    }
+                } else {
+                    eventsRequested = nextBackfillLimit(
+                        BACKFILL_BUFFER_ROWS - rowsAboveViewport(),
+                        visibleRatio,
+                        emptyStreak,
+                    );
+                    hasMore = await loadPreviousMessages(room, eventsRequested);
+                    if (room.roomId !== rid) return;
+                }
                 if (!hasMore) {
                     setCanLoadMore(rid, false);
                     retryHistoryAfterJoin(rid);
                 }
                 const events = getTimelineMessages(room);
                 const current = getMessages(rid);
-                visibleRatio = updateVisibleRatio(
-                    visibleRatio,
-                    events.length - current.length,
-                    limit,
-                );
+                const gained = Math.max(0, events.length - current.length);
+                if (usedJump) {
+                    if (gained > 0) {
+                        emptyStreak = 0;
+                        visibleRatio = updateVisibleRatio(
+                            INITIAL_VISIBLE_RATIO,
+                            gained,
+                            eventsRequested,
+                        );
+                    } else {
+                        emptyStreak += 1;
+                    }
+                } else {
+                    visibleRatio = updateVisibleRatio(
+                        visibleRatio,
+                        gained,
+                        eventsRequested,
+                    );
+                    emptyStreak = gained === 0 ? emptyStreak + 1 : 0;
+                }
                 // A page of only hidden events changes nothing on screen:
                 // skip the write, which would re-derive every mounted row.
-                if (
-                    events.length === current.length &&
-                    events[0] === current[0]
-                )
-                    return;
+                if (sameEventList(events, current)) return;
                 const refEl = backfillReferenceRow();
                 refId = (refEl as HTMLElement | null)?.dataset.eventId;
                 prevTop = refEl?.getBoundingClientRect().top;
@@ -2770,7 +2896,9 @@
             }
 
             await tick();
-            if (
+            if (room.roomId === rid && decryptedWhileLoading && isAtBottom) {
+                scrollToBottom(false);
+            } else if (
                 room.roomId === rid &&
                 scrollEl &&
                 refId !== undefined &&
@@ -2803,9 +2931,26 @@
             loadingNewer = true;
             let grew = false;
             try {
-                grew = await paginateContextWindow(win, true);
+                const limit = nextBackfillLimit(
+                    BACKFILL_BUFFER_ROWS,
+                    contextFwdRatio,
+                    contextFwdEmptyStreak,
+                );
+                const prevCount = contextMessages?.length ?? 0;
+                grew = await paginateContextWindow(win, true, limit);
                 if (contextWindow !== win) return; // left the view mid-load
-                contextMessages = getContextWindowEvents(win);
+                const next = getContextWindowEvents(win);
+                const gained = Math.max(0, next.length - prevCount);
+                contextFwdRatio = updateVisibleRatio(
+                    contextFwdRatio,
+                    gained,
+                    limit,
+                );
+                contextFwdEmptyStreak =
+                    gained === 0 ? contextFwdEmptyStreak + 1 : 0;
+                if (!contextMessages || !sameEventList(next, contextMessages)) {
+                    contextMessages = next;
+                }
             } finally {
                 loadingNewer = false;
             }
@@ -2870,6 +3015,7 @@
         contextWindow = null;
         contextMessages = null;
         contextAtReadPosition = false;
+        resetContextBackfill();
         setMessages(roomId, live);
         await tick();
         const el = anchor ? await revealRow(anchor.eventId) : null;

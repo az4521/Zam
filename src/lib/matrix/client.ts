@@ -643,7 +643,11 @@ export {
 export type { MediaCaption, MediaRelation, RoomMediaPage } from "./media";
 
 // Local index of encrypted rooms (search + media drawer); see eventIndex.ts.
-import { deleteEventIndex } from "./eventIndex";
+import {
+    deleteEventIndex,
+    findPreviousIndexedMessageTs,
+    isEventIndexActive,
+} from "./eventIndex";
 import {
     backfillEmptyTimeline,
     noteLiveSyncResponse,
@@ -3719,6 +3723,15 @@ function isShownMembershipEvent(e: MatrixEvent): boolean {
 function isRenderableTimelineEvent(e: MatrixEvent): boolean {
     if (settingsState.showAllEvents) return true;
     if (e.isRedacted()) return false;
+    // In-flight encrypted events (e.g. widget custom events, which carry no
+    // cleartext m.relates_to) must not flash as UTD placeholders or count as
+    // visible before decryption resolves their cleartext type.
+    if (
+        e.getType() === "m.room.encrypted" &&
+        e.isBeingDecrypted?.() &&
+        !e.isDecryptionFailure?.()
+    )
+        return false;
     if (isMembershipTimelineEvent(e)) return isShownMembershipEvent(e);
     // By relation, not type: an undecryptable name or sticker attachment is no message to placehold.
     if (e.isRelation(THREAD_NAME_REL_TYPE)) return false;
@@ -8015,6 +8028,42 @@ const BACKFILL_BATCH = 15;
  * hit this constantly), which ended the timeline mid-history.
  * paginateEventTimeline only stops when the server omits `end`.
  */
+const BATCH_DECRYPT_TIMEOUT_MS = 2_000;
+
+/**
+ * Wait briefly for encrypted events in a freshly paged batch to finish
+ * decrypting before callers filter and measure what actually rendered.
+ */
+async function awaitBatchDecryption(
+    client: MatrixClient,
+    events: readonly MatrixEvent[],
+    timeoutMs = BATCH_DECRYPT_TIMEOUT_MS,
+): Promise<void> {
+    const pending: Promise<unknown>[] = [];
+    for (const e of events) {
+        if (
+            e.getType() === "m.room.encrypted" &&
+            !e.isRedacted() &&
+            !e.isDecryptionFailure() &&
+            (e.isBeingDecrypted() || e.shouldAttemptDecryption())
+        ) {
+            pending.push(client.decryptEventIfNeeded(e).catch(() => {}));
+        }
+    }
+    if (pending.length === 0) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        await Promise.race([
+            Promise.all(pending),
+            new Promise<void>((resolve) => {
+                timer = setTimeout(resolve, timeoutMs);
+            }),
+        ]);
+    } finally {
+        if (timer !== undefined) clearTimeout(timer);
+    }
+}
+
 async function paginateLiveChain(
     client: MatrixClient,
     room: Room,
@@ -8025,6 +8074,7 @@ async function paginateLiveChain(
     // less /messages returns the NEWEST events, which would be prepended.
     if (oldest.getPaginationToken(Direction.Backward)) {
         await client.paginateEventTimeline(oldest, { backwards: true, limit });
+        await awaitBatchDecryption(client, liveChainEvents(room));
     }
     // The page may have joined a further-back timeline; its token decides.
     return !!liveTimelineChain(room)[0].getPaginationToken(Direction.Backward);
@@ -8128,6 +8178,176 @@ export async function loadPreviousMessages(
         );
     }
     return paginateLiveChain(client, room, limit);
+}
+
+function oldestChainTimestamp(room: Room, beforeTs?: number): number {
+    let oldest = Infinity;
+    for (const e of liveChainEvents(room)) {
+        const ts = e.getTs();
+        if (ts > 0 && ts < oldest) oldest = ts;
+    }
+    if (beforeTs !== undefined && Number.isFinite(beforeTs)) {
+        oldest = Math.min(oldest, beforeTs);
+    }
+    return oldest;
+}
+
+/**
+ * Skip a large stretch of invisible events during scrollback by asking the
+ * local encrypted-room index for the newest covered message timestamp older
+ * than the current timeline edge, resolving it via `timestamp_to_event`, and
+ * splicing its `/context` page onto the oldest timeline in the live chain.
+ */
+export async function jumpBackwardViaIndex(
+    room: Room,
+    beforeTs?: number,
+): Promise<{ jumped: boolean; hasMore: boolean; targetTs: number | null }> {
+    if (!matrixClient || settingsState.showAllEvents || !isEventIndexActive()) {
+        return { jumped: false, hasMore: true, targetTs: null };
+    }
+    const owner = captureOwnership(matrixClient, clientGeneration);
+    const oldest = liveTimelineChain(room)[0];
+    if (!oldest.getPaginationToken(Direction.Backward)) {
+        return { jumped: false, hasMore: false, targetTs: null };
+    }
+    const oldestRawTs = oldestChainTimestamp(room, beforeTs);
+    if (!Number.isFinite(oldestRawTs) || oldestRawTs <= 0) {
+        return { jumped: false, hasMore: true, targetTs: null };
+    }
+    try {
+        const targetTs = await findPreviousIndexedMessageTs(
+            room.roomId,
+            oldestRawTs,
+        );
+        if (targetTs === null || targetTs >= oldestRawTs) {
+            return { jumped: false, hasMore: true, targetTs: null };
+        }
+        const client = ownedClient(owner);
+        if (!client) {
+            return {
+                jumped: false,
+                hasMore: !!liveTimelineChain(room)[0].getPaginationToken(
+                    Direction.Backward,
+                ),
+                targetTs: null,
+            };
+        }
+        const timelineSet = room.getUnfilteredTimelineSet();
+        let anchor = await timestampToEventAnchor(
+            room.roomId,
+            targetTs,
+            Direction.Forward,
+        );
+        if (
+            !anchor ||
+            anchor.ts >= oldestRawTs ||
+            timelineSet.getTimelineForEvent(anchor.eventId)
+        ) {
+            anchor = await timestampToEventAnchor(
+                room.roomId,
+                targetTs,
+                Direction.Backward,
+            );
+        }
+        if (
+            !anchor ||
+            anchor.ts >= oldestRawTs ||
+            timelineSet.getTimelineForEvent(anchor.eventId)
+        ) {
+            return { jumped: false, hasMore: true, targetTs };
+        }
+        type RawContextEvent = Partial<IEvent> & {
+            event_id?: unknown;
+            origin_server_ts?: unknown;
+        };
+        const res = await client.http.authedRequest<{
+            start?: string;
+            end?: string;
+            event?: RawContextEvent;
+            events_before?: RawContextEvent[];
+            events_after?: RawContextEvent[];
+            state?: RawContextEvent[];
+        }>(
+            Method.Get,
+            `/rooms/${encodeURIComponent(room.roomId)}/context/${encodeURIComponent(anchor.eventId)}`,
+            {
+                limit: "30",
+                filter: JSON.stringify(Filter.LAZY_LOADING_MESSAGES_FILTER),
+            },
+        );
+        const liveClient = ownedClient(owner);
+        const targetTimeline = liveTimelineChain(room)[0];
+        if (
+            !liveClient ||
+            !targetTimeline.getPaginationToken(Direction.Backward) ||
+            !res?.event
+        ) {
+            return {
+                jumped: false,
+                hasMore: !!targetTimeline.getPaginationToken(
+                    Direction.Backward,
+                ),
+                targetTs,
+            };
+        }
+        const currentOldestTs = oldestChainTimestamp(room);
+        if (
+            !(anchor.ts < currentOldestTs) ||
+            timelineSet.getTimelineForEvent(anchor.eventId)
+        ) {
+            return { jumped: false, hasMore: true, targetTs };
+        }
+        const olderAfter = (res.events_after ?? [])
+            .filter(
+                (e) =>
+                    typeof e.origin_server_ts === "number" &&
+                    e.origin_server_ts < currentOldestTs,
+            )
+            .reverse();
+        const rawList = [
+            ...olderAfter,
+            res.event,
+            ...(res.events_before ?? []),
+        ].filter(
+            (e): e is RawContextEvent & { event_id: string } =>
+                typeof e?.event_id === "string" &&
+                !timelineSet.getTimelineForEvent(e.event_id),
+        );
+        const mapper = liveClient.getEventMapper();
+        if (res.state?.length) {
+            targetTimeline
+                .getState(EventTimeline.BACKWARDS)
+                ?.setUnknownStateEvents(res.state.map((s) => mapper(s)));
+        }
+        const mapped = rawList.map((e) => mapper(e));
+        const [timelineEvents, threadedEvents, unknownRelations] =
+            room.partitionThreadedEvents(mapped);
+        timelineSet.addEventsToTimeline(
+            timelineEvents,
+            true,
+            false,
+            targetTimeline,
+            res.start ?? null,
+        );
+        if (threadedEvents.length > 0) {
+            liveClient.processThreadEvents(room, threadedEvents, true);
+        }
+        liveClient.processAggregatedTimelineEvents(room, timelineEvents);
+        for (const rel of unknownRelations) {
+            room.relations.aggregateChildEvent(rel);
+        }
+        gappyStickerRooms.add(room.roomId);
+        await awaitBatchDecryption(liveClient, timelineEvents);
+        return {
+            jumped: true,
+            hasMore: !!liveTimelineChain(room)[0].getPaginationToken(
+                Direction.Backward,
+            ),
+            targetTs,
+        };
+    } catch {
+        return { jumped: false, hasMore: true, targetTs: null };
+    }
 }
 
 /**
@@ -8366,6 +8586,8 @@ async function loadContextWindow(
     // load() resolves even when the event's timeline could not be fetched; an
     // empty window means we have nothing to show, so treat it as unavailable.
     if (window.getEvents().length === 0) return null;
+    if (matrixClient)
+        await awaitBatchDecryption(matrixClient, window.getEvents());
     contextWindowRooms.set(window, room);
     windowTimelineSets.set(window, timelineSet);
     return window;
@@ -8524,13 +8746,17 @@ export function getContextWindowEvents(window: TimelineWindow): MatrixEvent[] {
 
 /** Extends a context window by `limit` events in one direction (forwards =
  *  towards newer/live). Returns true if more events were loaded. */
-export function paginateContextWindow(
+export async function paginateContextWindow(
     window: TimelineWindow,
     forwards: boolean,
     limit = 30,
 ): Promise<boolean> {
     const dir = forwards ? EventTimeline.FORWARDS : EventTimeline.BACKWARDS;
-    return window.paginate(dir, limit);
+    const grew = await window.paginate(dir, limit);
+    if (grew && matrixClient) {
+        await awaitBatchDecryption(matrixClient, window.getEvents());
+    }
+    return grew;
 }
 
 /** Whether a context window can still extend in the given direction. A false

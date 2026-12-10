@@ -76,6 +76,14 @@ export interface BlockKeys {
     targetTs: Float64Array;
 }
 
+export interface BlockTimestamps {
+    count: number;
+    h: Uint32Array;
+    t: Float64Array;
+    /** 1 if entry is an m.replace edit (FLAG_O), else 0. */
+    isEdit: Uint8Array;
+}
+
 /** Metadata summary decoded from `meta` alone (body never touched). */
 export interface BlockMetaSummary {
     version: 2 | 3;
@@ -677,6 +685,24 @@ export function decodeBlockKeys(
         bodyRaw: p.bodyRaw,
         targets: Uint32Array.from(targetIdx.map((i) => p.o[i])),
         targetTs: Float64Array.from(targetIdx.map((i) => p.ot[i] as number)),
+    };
+}
+
+/** Decodes entry hashes, timestamps, and edit flags from `meta` without touching `body`. */
+export function decodeBlockTimestamps(
+    block: EncodedIndexBlock,
+    codec: BlockCodec = ppmdBlockCodec,
+): BlockTimestamps {
+    const p = parseMeta(block.meta, codec);
+    const isEdit = new Uint8Array(p.count);
+    for (let i = 0; i < p.count; i++) {
+        isEdit[i] = p.flags[i] & FLAG_O ? 1 : 0;
+    }
+    return {
+        count: p.count,
+        h: p.h,
+        t: p.t,
+        isEdit,
     };
 }
 
