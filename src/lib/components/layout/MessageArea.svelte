@@ -3948,7 +3948,7 @@
              open so it doesn't fight the autocomplete for the same space. -->
         {#if !isAtBottom && (!isContextView || unreadSummary || contextAtReadPosition) && messages.length > 0 && !composerAutocompleteOpen}
             <div
-                class="absolute start-0 end-0 flex justify-center z-10 pointer-events-none"
+                class="absolute start-0 end-0 flex justify-center z-20 pointer-events-none"
                 style="bottom: {composerHeight + 12}px;"
             >
                 <button
@@ -3976,7 +3976,7 @@
         <!-- Searching for unloaded message indicator -->
         {#if jumpingToEventId}
             <div
-                class="absolute start-0 end-0 flex justify-center z-10 pointer-events-none"
+                class="absolute start-0 end-0 flex justify-center z-20 pointer-events-none"
                 style="bottom: {composerHeight + 12}px;"
             >
                 <div
@@ -3994,7 +3994,7 @@
              the divider and a way to dismiss it without scrolling down. -->
         {#if unreadSummary}
             <div
-                class="absolute top-12 start-0 end-0 mx-4 z-10 flex items-stretch rounded-b-lg overflow-hidden shadow-lg bg-zam-accent text-white text-sm font-semibold"
+                class="absolute top-12 start-0 end-0 mx-4 z-20 flex items-stretch rounded-b-lg overflow-hidden shadow-lg bg-zam-accent text-white text-sm font-semibold"
             >
                 <button
                     onpointerdown={(e) => e.preventDefault()}
@@ -4021,7 +4021,7 @@
              is opened at the read position) -->
         {#if isContextView && !unreadSummary && !contextAtReadPosition}
             <div
-                class="absolute top-12 start-0 end-0 flex justify-center z-10 pointer-events-none"
+                class="absolute top-12 start-0 end-0 flex justify-center z-20 pointer-events-none"
             >
                 <div
                     class="pointer-events-auto bg-zam-warning/20 text-zam-warning px-3 py-1.5 rounded-full shadow-lg text-sm border border-zam-warning/40 flex items-center gap-2"
