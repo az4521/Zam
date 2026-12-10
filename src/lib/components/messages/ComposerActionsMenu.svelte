@@ -12,6 +12,8 @@
         onTakePhoto?: () => void;
         onSendDirectly?: () => void;
         onCreatePoll: () => void;
+        /** Set only when the room has a sound pack available. */
+        onSendSound?: () => void;
         onRecordVoice?: () => void;
         onShareLocation?: () => void;
         onCreateThread?: () => void;
@@ -29,6 +31,7 @@
         onTakePhoto,
         onSendDirectly,
         onCreatePoll,
+        onSendSound,
         onRecordVoice,
         onShareLocation,
         onCreateThread,
@@ -87,6 +90,17 @@
                 run: () => onCreatePoll(),
                 icon: "M5 9.2h3V19H5V9.2zM10.6 5h2.8v14h-2.8V5zm5.6 8H19v6h-2.8v-6z",
             },
+            // Filled version of the lucide AudioLines bars (this menu fills its icons).
+            ...(onSendSound
+                ? [
+                      {
+                          key: "sound",
+                          label: t("common.sounds"),
+                          run: () => onSendSound?.(),
+                          icon: "M1 9a1 1 0 0 1 2 0v5a1 1 0 0 1-2 0zM5 5a1 1 0 0 1 2 0v13a1 1 0 0 1-2 0zM9 2a1 1 0 0 1 2 0v20a1 1 0 0 1-2 0zM13 7a1 1 0 0 1 2 0v9a1 1 0 0 1-2 0zM17 4a1 1 0 0 1 2 0v15a1 1 0 0 1-2 0zM21 9a1 1 0 0 1 2 0v5a1 1 0 0 1-2 0z",
+                      },
+                  ]
+                : []),
             // Only with a running game someone could be invited to.
             ...(onInviteToGame && invitableGames().length > 0
                 ? [

@@ -259,7 +259,6 @@
         Plus,
         ImagePlay,
         Sticker,
-        AudioLines,
         Smile,
         SendHorizontal,
         Users,
@@ -3671,6 +3670,9 @@
                                     : () => directFileInputEl?.click()}
                                 onCreatePoll={() =>
                                     openCreatePollDialog(roomId)}
+                                onSendSound={soundPackCount > 0
+                                    ? () => openPicker("sound")
+                                    : undefined}
                                 onRecordVoice={voiceSupported && !isThread
                                     ? () => {
                                           closeModal();
@@ -3711,6 +3713,9 @@
                                     : () => directFileInputEl?.click()}
                                 onCreatePoll={() =>
                                     openCreatePollDialog(roomId)}
+                                onSendSound={soundPackCount > 0
+                                    ? () => openPicker("sound")
+                                    : undefined}
                                 onRecordVoice={voiceSupported && !isThread
                                     ? () => {
                                           closeModal();
@@ -3778,6 +3783,36 @@
                                 onPick={pickSchedule}
                                 onClose={closeModal}
                             />
+                        </div>
+                    {/if}
+                {/if}
+                <!-- Sounds are opened from the "+" menu (sound packs, MSC4577). -->
+                {#if showSoundPicker}
+                    {#if interfaceState.isTouchscreen}
+                        <PickerDock onClose={closeModal} {keyboardOffset}>
+                            {#await loadSoundPicker() then { default: SoundPicker }}
+                                <SoundPicker
+                                    {roomId}
+                                    onSelect={sendSoundFromPicker}
+                                    onClose={() => closePicker("sound", true)}
+                                />
+                            {/await}
+                        </PickerDock>
+                    {:else}
+                        <!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
+                        <div
+                            class="fixed inset-0 z-40"
+                            onclick={closeModal}
+                            onkeydown={closeModal}
+                        ></div>
+                        <div class="absolute bottom-full start-0 mb-2 z-50">
+                            {#await loadSoundPicker() then { default: SoundPicker }}
+                                <SoundPicker
+                                    {roomId}
+                                    onSelect={sendSoundFromPicker}
+                                    onClose={() => closePicker("sound", true)}
+                                />
+                            {/await}
                         </div>
                     {/if}
                 {/if}
@@ -3945,53 +3980,6 @@
                     {/if}
                 {/if}
             </div>
-
-            <!-- Sound button: sounds from the room's sound packs (MSC4577). Hidden
-             when no pack is available here. -->
-            {#if soundPackCount > 0}
-                <div class="flex-shrink-0">
-                    <button
-                        onclick={() => openPicker("sound")}
-                        class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                        title={t("common.sounds")}
-                        aria-label={t("common.sounds")}
-                        disabled={disabled || !!activeEdit}
-                    >
-                        <AudioLines size={20} />
-                    </button>
-                    {#if showSoundPicker}
-                        {#if interfaceState.isTouchscreen}
-                            <PickerDock onClose={closeModal} {keyboardOffset}>
-                                {#await loadSoundPicker() then { default: SoundPicker }}
-                                    <SoundPicker
-                                        {roomId}
-                                        onSelect={sendSoundFromPicker}
-                                        onClose={() =>
-                                            closePicker("sound", true)}
-                                    />
-                                {/await}
-                            </PickerDock>
-                        {:else}
-                            <!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
-                            <div
-                                class="fixed inset-0 z-40"
-                                onclick={closeModal}
-                                onkeydown={closeModal}
-                            ></div>
-                            <div class="absolute bottom-full end-0 mb-2 z-50">
-                                {#await loadSoundPicker() then { default: SoundPicker }}
-                                    <SoundPicker
-                                        {roomId}
-                                        onSelect={sendSoundFromPicker}
-                                        onClose={() =>
-                                            closePicker("sound", true)}
-                                    />
-                                {/await}
-                            </div>
-                        {/if}
-                    {/if}
-                </div>
-            {/if}
 
             <!-- Emoji button -->
             <div class="flex-shrink-0">
