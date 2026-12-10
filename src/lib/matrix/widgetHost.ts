@@ -11,6 +11,7 @@ import {
     ClientEvent,
     ClientPrefix,
     Direction,
+    Filter,
     MatrixError,
     MatrixEventEvent,
     Method,
@@ -592,41 +593,163 @@ export function roomLabelFor(roomId: string): string {
 // Timeline and state reads.
 // ---------------------------------------------------------------------------
 
+/** What a widget asks for in one timeline read of one room. */
+interface TimelineQuery {
+    eventType: string;
+    msgtype?: string;
+    stateKey?: string;
+    /** 0 means no limit. */
+    limit: number;
+    since?: string;
+}
+
+/** Events per server page when a timeline read goes past the loaded events. */
+const BACKFILL_PAGE_SIZE = 200;
+/** Server pages one timeline read of one room may fetch, so a widget cannot make the client scan forever. */
+const BACKFILL_MAX_PAGES = 25;
 /**
- * Reads the live timeline of `room`, filtered by type, msgtype and state key.
- * With `since` the events after that id are returned, oldest first. Without
- * it the newest events are returned. `limit` 0 means no limit. Only decrypted
- * events match: an undecrypted event keeps the type m.room.encrypted.
+ * Wall-clock budget for the backfill of one widget read call, shared by every
+ * room it covers. Widgets give up after 15 s, so the read returns what it has
+ * found once this much time has passed.
  */
-function collectTimeline(
-    room: Room,
-    q: {
-        eventType: string;
-        msgtype?: string;
-        stateKey?: string;
-        limit: number;
-        since?: string;
-    },
-): IRoomEvent[] {
+const BACKFILL_BUDGET_MS = 6000;
+
+/** Whether `e` is an event the query asks for. Only decrypted events match. */
+function matchesTimelineQuery(e: MatrixEvent, q: TimelineQuery): boolean {
+    if (e.getType() !== q.eventType) return false;
+    if (q.msgtype !== undefined && e.getContent().msgtype !== q.msgtype)
+        return false;
+    if (q.stateKey !== undefined && e.getStateKey() !== q.stateKey)
+        return false;
+    return true;
+}
+
+/**
+ * The matches in the loaded live timeline of a room. `matched` is oldest
+ * first and holds every match after `since` (or all of them when `since` is
+ * not loaded).
+ */
+interface LocalTimelineRead {
+    matched: MatrixEvent[];
+    sinceLoaded: boolean;
+}
+
+function readLocalTimeline(room: Room, q: TimelineQuery): LocalTimelineRead {
     const all = room.getLiveTimeline().getEvents();
-    let candidates = all;
-    if (q.since) {
-        const idx = all.findIndex((e) => e.getId() === q.since);
-        if (idx >= 0) candidates = all.slice(idx + 1);
-    }
-    const matched = candidates.filter((e) => {
-        if (e.getType() !== q.eventType) return false;
-        if (q.msgtype !== undefined && e.getContent().msgtype !== q.msgtype)
-            return false;
-        if (q.stateKey !== undefined && e.getStateKey() !== q.stateKey)
-            return false;
-        return true;
-    });
+    const idx = q.since ? all.findIndex((e) => e.getId() === q.since) : -1;
+    const candidates = idx >= 0 ? all.slice(idx + 1) : all;
+    return {
+        matched: candidates.filter((e) => matchesTimelineQuery(e, q)),
+        sinceLoaded: idx >= 0,
+    };
+}
+
+/**
+ * Keeps the events a read asks for from an oldest-first list. Without `since`
+ * these are the newest `limit`; with it, the oldest `limit` after `since`.
+ */
+function capTimeline(events: MatrixEvent[], q: TimelineQuery): MatrixEvent[] {
     const cap = q.limit > 0 ? q.limit : Number.POSITIVE_INFINITY;
-    const picked = q.since
-        ? matched.slice(0, cap)
-        : matched.slice(Math.max(0, matched.length - cap));
-    return picked.map(toRaw);
+    return q.since
+        ? events.slice(0, cap)
+        : events.slice(Math.max(0, events.length - cap));
+}
+
+/**
+ * The matching events older than the loaded timeline of `room`, oldest first,
+ * read from the server with a type filter (so they are cheap even far back).
+ * Read-only: nothing is added to the room's timeline. Empty when the start of
+ * the room is loaded, when the loaded events already hold `limit` matches
+ * (without `since`), when `since` is loaded, or when the request fails (logged).
+ * No page starts after `deadline` (a `Date.now()` value); the matches found
+ * by then are returned.
+ */
+async function backfillTimeline(
+    client: MatrixClient,
+    room: Room,
+    local: LocalTimelineRead,
+    q: TimelineQuery,
+    deadline: number,
+): Promise<MatrixEvent[]> {
+    // Within `since` everything after it is loaded, so nothing older is needed.
+    if (q.since && local.sinceLoaded) return [];
+    const cap = q.limit > 0 ? q.limit : Number.POSITIVE_INFINITY;
+    if (!q.since && local.matched.length >= cap) return [];
+    // A null token means the start of the room is already loaded.
+    let from = room.getLiveTimeline().getPaginationToken(Direction.Backward);
+    if (!from) return [];
+    // With `since` every match back to it is wanted, so the scan runs to it.
+    const need = q.since
+        ? Number.POSITIVE_INFINITY
+        : cap - local.matched.length;
+
+    const seen = new Set(local.matched.map((e) => e.getId()));
+    const types = [q.eventType];
+    // Encrypted events keep the type m.room.encrypted on the server, so they
+    // are fetched too and matched after decryption.
+    if (client.isRoomEncrypted(room.roomId)) types.push("m.room.encrypted");
+    const filter = new Filter(client.getUserId());
+    filter.setDefinition({ room: { timeline: { types } } });
+
+    // Pages run newest first; `found` is in that order.
+    const found: MatrixEvent[] = [];
+    try {
+        // Not re-emitted: these old events must not reach the app's own
+        // decryption listeners (unread counts and the like).
+        const mapper = client.getEventMapper({ preventReEmit: true });
+        for (
+            let page = 0;
+            page < BACKFILL_MAX_PAGES && found.length < need;
+            page++
+        ) {
+            if (Date.now() >= deadline) break;
+            const res = await client.createMessagesRequest(
+                room.roomId,
+                from,
+                BACKFILL_PAGE_SIZE,
+                Direction.Backward,
+                filter,
+            );
+            const batch: MatrixEvent[] = [];
+            let reachedSince = false;
+            for (const raw of res.chunk) {
+                if (q.since && raw.event_id === q.since) {
+                    reachedSince = true;
+                    break;
+                }
+                batch.push(mapper({ ...raw, room_id: room.roomId }));
+            }
+            // Once the budget has passed, no more decryption starts: encrypted
+            // events then stay undecrypted and match nothing. Plain matches on
+            // the page still count. The page's encrypted events decrypt
+            // together, not one after another.
+            const expired = Date.now() >= deadline;
+            if (!expired) {
+                await Promise.all(
+                    batch
+                        .filter((ev) => ev.isEncrypted())
+                        .map((ev) => client.decryptEventIfNeeded(ev)),
+                );
+            }
+            for (const ev of batch) {
+                const id = ev.getId();
+                if (seen.has(id) || !matchesTimelineQuery(ev, q)) continue;
+                seen.add(id);
+                found.push(ev);
+            }
+            if (expired || reachedSince || !res.end || res.chunk.length === 0)
+                break;
+            from = res.end;
+        }
+    } catch (e) {
+        console.warn(
+            "[zam] widget timeline backfill failed; using the loaded timeline",
+            e,
+        );
+        return [];
+    }
+    // The nearest `need` matches, oldest first.
+    return found.slice(0, need).reverse();
 }
 
 // ---------------------------------------------------------------------------
@@ -1137,9 +1260,11 @@ export class ZamWidgetDriver extends WidgetDriver {
     }
 
     /**
-     * The timeline of `roomId`, or of every room a `*` or a list names, read
-     * from the local timeline. Rooms the widget cannot access give nothing.
-     * The limit applies per room, as the widget API expects.
+     * The timeline of `roomId`, or of every room a `*` or a list names. The
+     * loaded timeline answers first; when it holds fewer matches than `limit`,
+     * older events are read from the server (read-only, see backfillTimeline).
+     * Rooms the widget cannot access give nothing. The limit applies per room,
+     * as the widget API expects.
      */
     override async readRoomTimeline(
         roomId: string,
@@ -1149,19 +1274,50 @@ export class ZamWidgetDriver extends WidgetDriver {
         limit: number,
         since: string | undefined,
     ): Promise<IRoomEvent[]> {
+        return this.readTimelineBefore(
+            roomId,
+            eventType,
+            msgtype,
+            stateKey,
+            limit,
+            since,
+            Date.now() + BACKFILL_BUDGET_MS,
+        );
+    }
+
+    /**
+     * readRoomTimeline with the backfill deadline given by the caller, so one
+     * widget read over several rooms shares a single budget.
+     */
+    private async readTimelineBefore(
+        roomId: string,
+        eventType: string,
+        msgtype: string | undefined,
+        stateKey: string | undefined,
+        limit: number,
+        since: string | undefined,
+        deadline: number,
+    ): Promise<IRoomEvent[]> {
         const client = this.client();
         const out: IRoomEvent[] = [];
         for (const id of this.expandRoomIds([roomId])) {
             const room = client.getRoom(id);
             if (!room) continue;
+            const q: TimelineQuery = {
+                eventType,
+                msgtype,
+                stateKey,
+                limit,
+                since,
+            };
+            const local = readLocalTimeline(room, q);
+            // A read that names a state key is a state read: loaded events only.
+            const older =
+                stateKey === undefined
+                    ? await backfillTimeline(client, room, local, q, deadline)
+                    : [];
             out.push(
-                ...collectTimeline(room, {
-                    eventType,
-                    msgtype,
-                    stateKey,
-                    limit,
-                    since,
-                }),
+                ...capTimeline([...older, ...local.matched], q).map(toRaw),
             );
         }
         return out;
@@ -1175,15 +1331,18 @@ export class ZamWidgetDriver extends WidgetDriver {
         since?: string,
     ): Promise<IRoomEvent[]> {
         const out: IRoomEvent[] = [];
+        // One budget for the whole call, however many rooms `*` covers.
+        const deadline = Date.now() + BACKFILL_BUDGET_MS;
         for (const id of this.expandRoomIds(roomIds)) {
             out.push(
-                ...(await this.readRoomTimeline(
+                ...(await this.readTimelineBefore(
                     id,
                     eventType,
                     msgtype,
                     undefined,
                     limit,
                     since,
+                    deadline,
                 )),
             );
         }

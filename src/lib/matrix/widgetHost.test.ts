@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { EventEmitter } from "events";
 import {
     ClientPrefix,
+    Direction,
     MatrixError,
     Method,
     MatrixEvent,
@@ -324,6 +325,7 @@ describe("ZamWidgetDriver across rooms", () => {
             roomId: id,
             getLiveTimeline: () => ({
                 getEvents: () => timelines.get(id) ?? [],
+                getPaginationToken: () => null,
             }),
             currentState: { getStateEvents: () => [] },
             getAccountData: () => undefined,
@@ -903,5 +905,292 @@ describe("ZamWidgetDriver MSC4533 LiveKit actions", () => {
                 cleanup();
             }
         });
+    });
+});
+
+describe("ZamWidgetDriver timeline backfill", () => {
+    const fake = fakeClient as unknown as Record<string, unknown>;
+    let liveEvents: MatrixEvent[];
+    let token: string | null;
+    let encrypted: boolean;
+    let pages: Map<string | null, { chunk: unknown[]; end?: string }>;
+    let requested: unknown[][];
+
+    function driver() {
+        return new ZamWidgetDriver({
+            roomId: ROOM,
+            owner: undefined as never,
+            canUseRoom: () => false,
+            hasExplicitTimeline: () => false,
+            requestCapabilities: async (r) => r,
+            requestOpenId: async () => false,
+        });
+    }
+
+    function serverMsg(eventId: string, ts: number, type = "m.room.message") {
+        return {
+            type,
+            event_id: eventId,
+            room_id: ROOM,
+            sender: "@me:example.org",
+            origin_server_ts: ts,
+            content: { msgtype: "m.text", body: eventId },
+        };
+    }
+
+    beforeEach(() => {
+        liveEvents = [msg(ROOM, "$m2", 2000)];
+        token = "tok1";
+        encrypted = false;
+        pages = new Map();
+        requested = [];
+        fake.getRoom = () => ({
+            roomId: ROOM,
+            getLiveTimeline: () => ({
+                getEvents: () => liveEvents,
+                getPaginationToken: () => token,
+            }),
+            currentState: { getStateEvents: () => [] },
+            getAccountData: () => undefined,
+        });
+        fake.getUserId = () => "@me:example.org";
+        fake.isRoomEncrypted = () => encrypted;
+        fake.getEventMapper = () => (raw: object) =>
+            new MatrixEvent(raw as never);
+        fake.decryptEventIfNeeded = vi.fn(async () => undefined);
+        fake.createMessagesRequest = vi.fn(
+            async (roomId: string, from: string | null, ...rest: unknown[]) => {
+                requested.push([roomId, from, ...rest]);
+                return pages.get(from) ?? { chunk: [] };
+            },
+        );
+    });
+
+    afterEach(() => {
+        for (const k of [
+            "getRoom",
+            "getUserId",
+            "isRoomEncrypted",
+            "getEventMapper",
+            "decryptEventIfNeeded",
+            "createMessagesRequest",
+        ])
+            delete fake[k];
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    it("pages older matches from the server past the loaded timeline, oldest first", async () => {
+        pages.set("tok1", {
+            chunk: [
+                serverMsg("$m1", 1500),
+                serverMsg("$topic", 1400, "m.room.topic"),
+                serverMsg("$m0", 1000),
+            ],
+            end: "tok2",
+        });
+        const events = await driver().readRoomTimeline(
+            ROOM,
+            "m.room.message",
+            undefined,
+            undefined,
+            3,
+            undefined,
+        );
+        expect(events.map((e) => e.event_id)).toEqual(["$m0", "$m1", "$m2"]);
+        expect(requested).toHaveLength(1);
+        expect(requested[0].slice(0, 4)).toEqual([
+            ROOM,
+            "tok1",
+            200,
+            Direction.Backward,
+        ]);
+    });
+
+    it("filters the server request by the requested type, and adds encrypted events in an encrypted room", async () => {
+        encrypted = true;
+        await driver().readRoomTimeline(
+            ROOM,
+            "m.room.message",
+            undefined,
+            undefined,
+            5,
+            undefined,
+        );
+        const filter = requested[0][4] as unknown as {
+            getRoomTimelineFilterComponent(): {
+                toJSON(): { types?: string[] };
+            };
+        };
+        expect(filter.getRoomTimelineFilterComponent().toJSON().types).toEqual([
+            "m.room.message",
+            "m.room.encrypted",
+        ]);
+    });
+
+    it("does not page when the start of the room is already loaded", async () => {
+        token = null;
+        const events = await driver().readRoomTimeline(
+            ROOM,
+            "m.room.message",
+            undefined,
+            undefined,
+            5,
+            undefined,
+        );
+        expect(events.map((e) => e.event_id)).toEqual(["$m2"]);
+        expect(fake.createMessagesRequest).not.toHaveBeenCalled();
+    });
+
+    it("does not page when the loaded timeline already holds the limit", async () => {
+        const events = await driver().readRoomTimeline(
+            ROOM,
+            "m.room.message",
+            undefined,
+            undefined,
+            1,
+            undefined,
+        );
+        expect(events.map((e) => e.event_id)).toEqual(["$m2"]);
+        expect(fake.createMessagesRequest).not.toHaveBeenCalled();
+    });
+
+    it("drops server events already loaded in memory", async () => {
+        pages.set("tok1", {
+            chunk: [serverMsg("$m2", 2000), serverMsg("$m1", 1500)],
+        });
+        const events = await driver().readRoomTimeline(
+            ROOM,
+            "m.room.message",
+            undefined,
+            undefined,
+            5,
+            undefined,
+        );
+        expect(events.map((e) => e.event_id)).toEqual(["$m1", "$m2"]);
+    });
+
+    it("stops at since and returns the events after it", async () => {
+        pages.set("tok1", {
+            chunk: [
+                serverMsg("$m1", 1500),
+                serverMsg("$since", 1200),
+                serverMsg("$m0", 1000),
+            ],
+            end: "tok2",
+        });
+        const events = await driver().readRoomTimeline(
+            ROOM,
+            "m.room.message",
+            undefined,
+            undefined,
+            0,
+            "$since",
+        );
+        expect(events.map((e) => e.event_id)).toEqual(["$m1", "$m2"]);
+        expect(requested).toHaveLength(1);
+    });
+
+    it("does not match encrypted events that stay undecrypted", async () => {
+        encrypted = true;
+        pages.set("tok1", {
+            chunk: [serverMsg("$enc", 1500, "m.room.encrypted")],
+        });
+        const events = await driver().readRoomTimeline(
+            ROOM,
+            "m.room.message",
+            undefined,
+            undefined,
+            5,
+            undefined,
+        );
+        expect(events.map((e) => e.event_id)).toEqual(["$m2"]);
+    });
+
+    it("returns the loaded timeline when the backfill request fails", async () => {
+        fake.createMessagesRequest = vi.fn(async () => {
+            throw new Error("boom");
+        });
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const events = await driver().readRoomTimeline(
+            ROOM,
+            "m.room.message",
+            undefined,
+            undefined,
+            3,
+            undefined,
+        );
+        expect(events.map((e) => e.event_id)).toEqual(["$m2"]);
+        expect(warn).toHaveBeenCalled();
+    });
+
+    it("returns the matches found when the budget runs out mid-scan, without throwing", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(1_000_000);
+        pages.set("tok1", { chunk: [serverMsg("$a", 1500)], end: "tok2" });
+        pages.set("tok2", { chunk: [serverMsg("$b", 1400)], end: "tok3" });
+        pages.set("tok3", { chunk: [serverMsg("$c", 1300)], end: "tok4" });
+        // Each server request takes 4 s, so the 6 s budget lasts two pages.
+        const base = fake.createMessagesRequest as (
+            ...args: unknown[]
+        ) => Promise<unknown>;
+        fake.createMessagesRequest = vi.fn(async (...args: unknown[]) => {
+            vi.setSystemTime(Date.now() + 4000);
+            return base(...args);
+        });
+        const events = await driver().readRoomTimeline(
+            ROOM,
+            "m.room.message",
+            undefined,
+            undefined,
+            0,
+            undefined,
+        );
+        expect(events.map((e) => e.event_id)).toEqual(["$b", "$a", "$m2"]);
+        expect(fake.createMessagesRequest).toHaveBeenCalledTimes(2);
+    });
+
+    it("shares one budget across the rooms of a wildcard read", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(1_000_000);
+        const rooms = [ROOM, OTHER, THIRD];
+        fake.getRooms = () =>
+            rooms.map((id) => ({ roomId: id, getMyMembership: () => "join" }));
+        fake.getRoom = (id: string) => ({
+            roomId: id,
+            getLiveTimeline: () => ({
+                getEvents: () => [msg(id, `$live-${id}`, 2000)],
+                getPaginationToken: () => `tok-${id}`,
+            }),
+            currentState: { getStateEvents: () => [] },
+            getAccountData: () => undefined,
+        });
+        // Every page is a non-matching event, so each room would page on.
+        const createMessages = vi.fn(async (_roomId: string, from: string) => {
+            vi.setSystemTime(Date.now() + 4000);
+            return {
+                chunk: [serverMsg(`$t-${from}`, 1000, "m.room.topic")],
+                end: `${from}+`,
+            };
+        });
+        fake.createMessagesRequest = createMessages;
+        const d = new ZamWidgetDriver({
+            roomId: ROOM,
+            owner: undefined as never,
+            canUseRoom: () => true,
+            hasExplicitTimeline: () => false,
+            requestCapabilities: async (r) => r,
+            requestOpenId: async () => false,
+        });
+        const events = await d.readRoomEvents("m.room.message", undefined, 0, [
+            Symbols.AnyRoom,
+        ]);
+        expect(events.map((e) => e.event_id).sort()).toEqual(
+            ["$live-" + ROOM, "$live-" + OTHER, "$live-" + THIRD].sort(),
+        );
+        // The first room used the whole budget; the others never paged.
+        expect(createMessages).toHaveBeenCalledTimes(2);
+        const pagedRooms = createMessages.mock.calls.map((call) => call[0]);
+        expect(new Set(pagedRooms)).toEqual(new Set([ROOM]));
     });
 });
