@@ -29,6 +29,7 @@ import {
 import {
     ClientEvent,
     EventTimeline,
+    MatrixEvent,
     MatrixEventEvent,
     Method,
     RoomMemberEvent,
@@ -38,7 +39,6 @@ import type {
     AuthDict,
     MatrixClient,
     MatrixError,
-    MatrixEvent,
     Room,
     UIAuthCallback,
 } from "matrix-js-sdk";
@@ -551,6 +551,9 @@ export async function initCrypto(
         attachSecurityListeners(client);
         detachKeyBackfill = attachKeyBackfill(client);
         detachFileTransfer = attachFileTransfer(client);
+        // Every send goes through the backend's encryptEvent, which throws when
+        // the room has no in-memory encryptor. Configure the room first.
+        installEncryptGuard(cryptoApi as CryptoSyncHooks | null);
         if (!(await installRekeyRepair(cryptoApi, { userId, deviceId })))
             console.warn("[matrix] can't watch for re-keyed sessions");
         bootMark("rekey-repair-done");
@@ -864,7 +867,23 @@ function detachSecurityListeners(): void {
 interface CryptoSyncHooks {
     onCryptoEvent?: (room: Room, event: MatrixEvent) => Promise<void>;
     roomEncryptors?: Record<string, unknown>;
+    /** rust-crypto's send path; throws when the room has no encryptor. */
+    encryptEvent?: (event: MatrixEvent, room: Room) => Promise<void>;
 }
+
+/** Marks a backend's encryptEvent as already wrapped by installEncryptGuard. */
+const ENCRYPT_GUARD_MARK = Symbol.for("zam.encryptGuard");
+
+/** Stored room settings, as read from the crypto store (matrix-sdk-crypto-wasm). */
+interface StoredRoomSettings {
+    algorithm?: unknown;
+    encryptStateEvents?: boolean;
+    sessionRotationPeriodMs?: number;
+    sessionRotationPeriodMessages?: number;
+}
+
+/** Per-backend, per-room in-flight configuration, so concurrent sends share one run. */
+const roomConfigInFlight = new WeakMap<object, Map<string, Promise<void>>>();
 
 /**
  * Teach the crypto layer about a room whose `m.room.encryption` state event
@@ -890,21 +909,178 @@ export async function ensureRoomCryptoConfigured(room: Room): Promise<void> {
     if (!cryptoAvailable) return;
     const crypto = getClient()?.getCrypto() as
         (CryptoSyncHooks | undefined) | undefined;
-    if (!crypto?.onCryptoEvent) return;
-    if (crypto.roomEncryptors?.[room.roomId]) return;
+    if (!crypto) return;
+    await configureRoomOn(crypto, room);
+}
+
+/**
+ * Make sure `backend` has an encryptor for `room`, trying sources in order and
+ * stopping as soon as `roomEncryptors` has one:
+ *   (a) the local m.room.encryption state event. onCryptoEvent silently keeps no
+ *       encryptor for a non-megolm (e.g. redacted) event, so re-check after it.
+ *   (b) the room settings persisted in the crypto store, read locally. The SDK
+ *       encrypts a room if it has a state event OR these settings exist, so this
+ *       covers rooms whose state event is absent from the Room model.
+ *   (c) the server's m.room.encryption state, fetched last.
+ * Never throws; a room that stays unconfigured fails at send time as before.
+ * Concurrent calls for the same room on the same backend share one run.
+ */
+function configureRoomOn(backend: CryptoSyncHooks, room: Room): Promise<void> {
+    if (!backend.onCryptoEvent) return Promise.resolve();
+    if (backend.roomEncryptors?.[room.roomId]) return Promise.resolve();
+    let perRoom = roomConfigInFlight.get(backend);
+    if (!perRoom) {
+        perRoom = new Map();
+        roomConfigInFlight.set(backend, perRoom);
+    }
+    const map = perRoom;
+    const existing = map.get(room.roomId);
+    if (existing) return existing;
+    const run: Promise<void> = runRoomConfiguration(backend, room).finally(
+        () => {
+            if (map.get(room.roomId) === run) map.delete(room.roomId);
+        },
+    );
+    map.set(room.roomId, run);
+    return run;
+}
+
+async function runRoomConfiguration(
+    backend: CryptoSyncHooks,
+    room: Room,
+): Promise<void> {
+    const roomId = room.roomId;
+    const configured = (): boolean => !!backend.roomEncryptors?.[roomId];
+    const replay = async (event: MatrixEvent | null): Promise<void> => {
+        if (!event || configured()) return;
+        try {
+            await backend.onCryptoEvent!(room, event);
+        } catch (err) {
+            console.warn(
+                `[matrix] could not configure crypto for ${roomId}`,
+                err,
+            );
+        }
+    };
+    try {
+        // (a) the local state event.
+        await replay(localEncryptionEvent(room));
+        // (b) the crypto store's own settings for this room.
+        if (!configured())
+            await replay(await storedEncryptionEvent(backend, room));
+        // (c) the server, for a room with neither of the above locally.
+        if (!configured()) await replay(await fetchEncryptionEvent(room));
+    } catch (err) {
+        console.warn(`[matrix] could not configure crypto for ${roomId}`, err);
+    }
+}
+
+function localEncryptionEvent(room: Room): MatrixEvent | null {
     const event = room
         .getLiveTimeline()
         .getState(EventTimeline.FORWARDS)
         ?.getStateEvents(ROOM_ENCRYPTION_EVENT_TYPE, "");
-    if (!event) return;
+    return (event as MatrixEvent | undefined) ?? null;
+}
+
+/**
+ * Build a synthetic m.room.encryption event from the crypto store's settings.
+ * Reads the backend's private olmMachine the same way the SDK does; no network.
+ * Returns null when the room has no stored algorithm.
+ */
+async function storedEncryptionEvent(
+    backend: CryptoSyncHooks,
+    room: Room,
+): Promise<MatrixEvent | null> {
+    const machine = (
+        backend as unknown as {
+            olmMachine?: {
+                getRoomSettings?: (
+                    id: unknown,
+                ) => Promise<StoredRoomSettings | undefined>;
+            };
+        }
+    ).olmMachine;
+    if (!machine?.getRoomSettings) return null;
     try {
-        await crypto.onCryptoEvent(room, event as MatrixEvent);
-    } catch (err) {
-        console.warn(
-            `[matrix] could not configure crypto for ${room.roomId}`,
-            err,
-        );
+        const { RoomId } = await import("@matrix-org/matrix-sdk-crypto-wasm");
+        const settings = await machine.getRoomSettings(new RoomId(room.roomId));
+        if (!settings?.algorithm) return null;
+        const content: Record<string, unknown> = {
+            algorithm: "m.megolm.v1.aes-sha2",
+        };
+        if (settings.sessionRotationPeriodMs !== undefined)
+            content.rotation_period_ms = settings.sessionRotationPeriodMs;
+        if (settings.sessionRotationPeriodMessages !== undefined)
+            content.rotation_period_msgs =
+                settings.sessionRotationPeriodMessages;
+        if (settings.encryptStateEvents)
+            content["io.element.msc4362.encrypt_state_events"] = true;
+        return buildSyntheticEncryptionEvent(room.roomId, content, "stored");
+    } catch {
+        return null;
     }
+}
+
+/**
+ * Fetch the room's m.room.encryption state from the server. Any failure (404
+ * for an unencrypted room, network, permissions) gives up quietly.
+ */
+async function fetchEncryptionEvent(room: Room): Promise<MatrixEvent | null> {
+    const client = (room as { client?: MatrixClient }).client;
+    if (!client) return null;
+    try {
+        const content = await client.getStateEvent(
+            room.roomId,
+            ROOM_ENCRYPTION_EVENT_TYPE,
+            "",
+        );
+        if (!content || typeof content !== "object") return null;
+        return buildSyntheticEncryptionEvent(
+            room.roomId,
+            content as Record<string, unknown>,
+            "server",
+        );
+    } catch {
+        return null;
+    }
+}
+
+function buildSyntheticEncryptionEvent(
+    roomId: string,
+    content: Record<string, unknown>,
+    source: string,
+): MatrixEvent {
+    // A placeholder id: this event never leaves the client, it only feeds
+    // onCryptoEvent, which needs an event object and nothing else from it.
+    return new MatrixEvent({
+        type: ROOM_ENCRYPTION_EVENT_TYPE,
+        state_key: "",
+        content,
+        room_id: roomId,
+        event_id: `$local-encryption-${source}-${roomId}`,
+        sender: "",
+        origin_server_ts: Date.now(),
+    });
+}
+
+/**
+ * Wrap the backend's encryptEvent so a send into a room whose encryptor was
+ * never built (the in-memory map is filled only by the sync loop, so it is
+ * empty after a resume or restart from cache) configures the room first.
+ * Idempotent: a backend already wrapped is left alone.
+ */
+export function installEncryptGuard(backend: CryptoSyncHooks | null): void {
+    if (!backend?.encryptEvent) return;
+    const original = backend.encryptEvent;
+    if ((original as unknown as Record<symbol, unknown>)[ENCRYPT_GUARD_MARK])
+        return;
+    const guarded = async (event: MatrixEvent, room: Room): Promise<void> => {
+        await configureRoomOn(backend, room);
+        await original.call(backend, event, room);
+    };
+    Object.defineProperty(guarded, ENCRYPT_GUARD_MARK, { value: true });
+    backend.encryptEvent = guarded;
 }
 
 /**

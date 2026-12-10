@@ -19,6 +19,15 @@ import {
 } from "$lib/utils/pendingCryptoWipe";
 import { getCryptoDbName } from "$lib/utils/cryptoStore";
 
+// The config helper reads stored room settings through a wasm RoomId; stub the
+// wasm module so these tests never load the real engine.
+vi.mock("@matrix-org/matrix-sdk-crypto-wasm", () => ({
+    RoomId: class {
+        constructor(public readonly id: string) {}
+    },
+    OlmMachine: { prototype: {} },
+}));
+
 // Regression cover for the "Cannot encrypt event in unconfigured room" bug
 // (2026-07-25, cross-server DM with a federated homeserver).
 //
@@ -274,6 +283,213 @@ describe("ensureRoomCryptoConfigured", () => {
         await mod.ensureRoomCryptoConfigured(makeRoom(event) as never);
 
         expect(h.onCryptoEvent).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("installEncryptGuard", () => {
+    let mod: typeof import("./crypto");
+
+    beforeEach(async () => {
+        vi.clearAllMocks();
+        vi.resetModules();
+        for (const key of Object.keys(h.roomEncryptors)) {
+            delete h.roomEncryptors[key];
+        }
+        mod = await import("./crypto");
+    });
+
+    /** Backend stand-in: onCryptoEvent configures the room like the SDK does. */
+    function makeBackend(
+        opts: {
+            onCryptoEvent?: (room: unknown, event: unknown) => Promise<void>;
+            settings?: unknown;
+        } = {},
+    ) {
+        const onCryptoEvent = vi.fn(
+            opts.onCryptoEvent ??
+                ((room: unknown) => {
+                    h.roomEncryptors[(room as { roomId: string }).roomId] = {};
+                    return Promise.resolve();
+                }),
+        );
+        const encryptEvent = vi.fn(() => Promise.resolve());
+        const backend: Record<string, unknown> = {
+            onCryptoEvent,
+            roomEncryptors: h.roomEncryptors,
+            encryptEvent,
+        };
+        if (opts.settings !== undefined) {
+            backend.olmMachine = {
+                getRoomSettings: vi.fn(() => Promise.resolve(opts.settings)),
+            };
+        }
+        return { backend, onCryptoEvent, encryptEvent };
+    }
+
+    function roomWith(
+        localEvent: unknown,
+        client?: { getStateEvent: ReturnType<typeof vi.fn> },
+    ) {
+        return { ...makeRoom(localEvent), client };
+    }
+
+    const send = (
+        backend: Record<string, unknown>,
+        event: unknown,
+        room: unknown,
+    ) =>
+        (backend.encryptEvent as (...a: unknown[]) => Promise<void>)(
+            event,
+            room,
+        );
+
+    it("configures the room before encrypting when the map is empty", async () => {
+        const { backend, onCryptoEvent, encryptEvent } = makeBackend();
+        mod.installEncryptGuard(backend as never);
+        const event = { e: 1 };
+        const room = roomWith({ fake: "m.room.encryption" });
+
+        await send(backend, event, room);
+
+        expect(onCryptoEvent).toHaveBeenCalledTimes(1);
+        expect(encryptEvent).toHaveBeenCalledWith(event, room);
+        expect(onCryptoEvent.mock.invocationCallOrder[0]).toBeLessThan(
+            encryptEvent.mock.invocationCallOrder[0],
+        );
+    });
+
+    it("skips configuration when the room already has an encryptor", async () => {
+        const { backend, onCryptoEvent, encryptEvent } = makeBackend();
+        h.roomEncryptors[ROOM_ID] = { alreadyThere: true };
+        mod.installEncryptGuard(backend as never);
+
+        await send(backend, {}, roomWith({ fake: 1 }));
+
+        expect(onCryptoEvent).not.toHaveBeenCalled();
+        expect(encryptEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it("falls through to the stored settings when the local event yields no encryptor", async () => {
+        // The local event's onCryptoEvent keeps no encryptor (e.g. redacted).
+        const { backend, onCryptoEvent, encryptEvent } = makeBackend({
+            // Keeps no encryptor for the local event; configures only the stored one.
+            onCryptoEvent: (room: unknown, event: unknown) => {
+                const id = (event as { getId?: () => string }).getId?.();
+                if (id?.includes("stored"))
+                    h.roomEncryptors[(room as { roomId: string }).roomId] = {};
+                return Promise.resolve();
+            },
+            settings: {
+                algorithm: "megolm",
+                sessionRotationPeriodMs: 1000,
+                sessionRotationPeriodMessages: 50,
+                encryptStateEvents: false,
+            },
+        });
+        const getStateEvent = vi.fn(() => Promise.resolve({}));
+        mod.installEncryptGuard(backend as never);
+
+        await send(
+            backend,
+            {},
+            roomWith({ fake: "m.room.encryption" }, { getStateEvent }),
+        );
+
+        expect(onCryptoEvent).toHaveBeenCalledTimes(2);
+        const synthetic = onCryptoEvent.mock.calls[1][1] as {
+            getContent: () => Record<string, unknown>;
+            getType: () => string;
+        };
+        expect(synthetic.getType()).toBe("m.room.encryption");
+        expect(synthetic.getContent()).toEqual({
+            algorithm: "m.megolm.v1.aes-sha2",
+            rotation_period_ms: 1000,
+            rotation_period_msgs: 50,
+        });
+        expect(getStateEvent).not.toHaveBeenCalled();
+        expect(encryptEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it("configures from stored settings with no state event and no server call", async () => {
+        const { backend, onCryptoEvent } = makeBackend({
+            settings: { algorithm: "megolm" },
+        });
+        const getStateEvent = vi.fn(() => Promise.resolve({}));
+        mod.installEncryptGuard(backend as never);
+
+        await send(backend, {}, roomWith(null, { getStateEvent }));
+
+        expect(onCryptoEvent).toHaveBeenCalledTimes(1);
+        expect(getStateEvent).not.toHaveBeenCalled();
+    });
+
+    it("uses the server's m.room.encryption when nothing is local", async () => {
+        const content = { algorithm: "m.megolm.v1.aes-sha2" };
+        const getStateEvent = vi.fn(() => Promise.resolve(content));
+        const { backend, onCryptoEvent, encryptEvent } = makeBackend();
+        mod.installEncryptGuard(backend as never);
+
+        await send(backend, {}, roomWith(null, { getStateEvent }));
+
+        expect(getStateEvent).toHaveBeenCalledWith(
+            ROOM_ID,
+            "m.room.encryption",
+            "",
+        );
+        const sent = onCryptoEvent.mock.calls[0][1] as {
+            getContent: () => unknown;
+        };
+        expect(sent.getContent()).toEqual(content);
+        expect(encryptEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it("a failed server fetch never throws, and the original encrypt still runs", async () => {
+        const getStateEvent = vi.fn(() => Promise.reject(new Error("404")));
+        const { backend, onCryptoEvent, encryptEvent } = makeBackend();
+        mod.installEncryptGuard(backend as never);
+
+        await expect(
+            send(backend, {}, roomWith(null, { getStateEvent })),
+        ).resolves.toBeUndefined();
+
+        expect(onCryptoEvent).not.toHaveBeenCalled();
+        expect(encryptEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it("is idempotent: a second install does not double-wrap", async () => {
+        const { backend, onCryptoEvent, encryptEvent } = makeBackend();
+        mod.installEncryptGuard(backend as never);
+        const wrapped = backend.encryptEvent;
+        mod.installEncryptGuard(backend as never);
+
+        expect(backend.encryptEvent).toBe(wrapped);
+        await send(backend, {}, roomWith({ fake: 1 }));
+        expect(onCryptoEvent).toHaveBeenCalledTimes(1);
+        expect(encryptEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it("concurrent sends in one room configure it once", async () => {
+        let release!: () => void;
+        const gate = new Promise<void>((r) => (release = r));
+        const { backend, onCryptoEvent, encryptEvent } = makeBackend({
+            onCryptoEvent: async (room: unknown) => {
+                await gate;
+                h.roomEncryptors[(room as { roomId: string }).roomId] = {};
+            },
+        });
+        mod.installEncryptGuard(backend as never);
+        const room = roomWith({ fake: 1 });
+
+        const sends = Promise.all([
+            send(backend, {}, room),
+            send(backend, {}, room),
+        ]);
+        expect(onCryptoEvent).toHaveBeenCalledTimes(1);
+        release();
+        await sends;
+
+        expect(onCryptoEvent).toHaveBeenCalledTimes(1);
+        expect(encryptEvent).toHaveBeenCalledTimes(2);
     });
 });
 
