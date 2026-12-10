@@ -16,7 +16,7 @@
         videoPoster,
         formatMediaDuration,
     } from "$lib/utils/roomMedia";
-    import { safeAspectRatio, safeDimension } from "$lib/utils/mediaDimensions";
+    import { videoBoxAspect, videoBoxStyle } from "$lib/utils/videoBox";
     import {
         learnMediaSize,
         learnedMediaSize,
@@ -451,70 +451,49 @@
         formatMediaDuration((content?.info as any)?.duration),
     );
     // `info.w`/`info.h` come off the wire, so they are whatever the sender put
-    // there — never interpolate them into style text raw (a crafted value
-    // closes the declaration and adds its own). safeAspectRatio only ever
-    // yields `<int> / <int>`.
-    const videoAspectRatio = $derived(
-        safeAspectRatio((content?.info as any)?.w, (content?.info as any)?.h),
-    );
-    // True only when the sender gave usable dimensions. When false,
-    // `videoAspectRatio` is just the 16/9 fallback guess, so we prefer a
-    // self-measured ratio (below) once the element reports one. Bridged
-    // Discord/Twitter media (OOYE) routinely omits info.w/info.h.
-    const videoHasDims = $derived(
-        safeDimension((content?.info as any)?.w) !== null &&
-            safeDimension((content?.info as any)?.h) !== null,
-    );
-    // Aspect ratio recovered from the played <video>'s own intrinsic size when
-    // the sender omitted dims. `safeAspectRatio` keeps this to `<int> / <int>`,
-    // and its inputs are the element's videoWidth/videoHeight — trusted browser
-    // integers, never event content — so it is safe to put in `style`.
-    // Starts from what this video measured earlier this session, so a row the
-    // timeline mounts again keeps its shape.
+    // there. They only ever reach style text through videoBoxAspect, which
+    // yields `<int> / <int>` or the 16/9 default (see utils/videoBox.ts).
     const videoSizeKey = $derived(
         ((content?.url ?? (content?.file as any)?.url) as string | undefined) ??
             null,
     );
-    let measuredVideoAspect = $state<string | null>(
+    // The decoded size of this video (videoWidth/videoHeight, rotation applied),
+    // learned for this session and persisted per account. Starts from what this
+    // video measured earlier, so a row the timeline mounts again keeps its shape.
+    let measuredVideoSize = $state<{ width: number; height: number } | null>(
         untrack(() => {
             const s = learnedMediaSize(videoSizeKey);
-            return s ? safeAspectRatio(s.width, s.height) : null;
+            return s ? { width: s.width, height: s.height } : null;
         }),
     );
-    // The aspect ratio the played/poster box is actually drawn at: the sender's
-    // when they gave one, else the self-measured value once we have it, else the
-    // 16/9 fallback.
-    // A GIF prefers the measured shape even over the sender's: its box is
-    // drawn at exactly that shape (gifBoxStyle), so wrong dims would letterbox.
+    // The aspect the box is drawn at. The decoded size wins over the sender's
+    // info.w/info.h: senders routinely describe the coded frame, not the shown
+    // one, and a box drawn at the wrong shape letterboxes the video.
     const effectiveVideoAspect = $derived(
-        videoHasDims && !(gifCandidate && measuredVideoAspect)
-            ? videoAspectRatio
-            : (measuredVideoAspect ?? videoAspectRatio),
+        videoBoxAspect(
+            measuredVideoSize,
+            (content?.info as any)?.w,
+            (content?.info as any)?.h,
+        ),
     );
-    // A GIF's box is as wide as its shape allows under the 24rem height cap,
-    // like an image, instead of the full column with black bars at the sides.
-    // effectiveVideoAspect is always `<int> / <int>`, so the calc is valid and
-    // safe in style text.
-    const gifBoxStyle = $derived(
-        `aspect-ratio: ${effectiveVideoAspect}; width: min(100%, 32rem, calc(24rem * ${effectiveVideoAspect})); max-height: 24rem;`,
-    );
-    // Recover the true aspect of a dimension-less video from its metadata, so a
-    // bridged clip settles to its real shape once (gently, inside the bounded
-    // box) instead of the browser's unbounded intrinsic-size jump. Ignored when
-    // the sender's dims are present — those stay authoritative.
+    // The one box every video is drawn in (played, poster, decrypting and
+    // parked alike), so swapping between them does not move the timeline.
+    const boxStyle = $derived(videoBoxStyle(effectiveVideoAspect));
+    // Learn the decoded size once metadata loads, whatever the sender said, so
+    // the box settles to the shape the video is actually drawn at. The rest of
+    // the box is bounded, so the change is gentle.
     function onVideoMetadata(e: Event) {
         const el = e.currentTarget as HTMLVideoElement;
         if (resumeAt > 0) {
             el.currentTime = resumeAt;
             resumeAt = 0;
         }
-        if (videoHasDims && !gifCandidate) return;
         if (el.videoWidth > 0 && el.videoHeight > 0) {
             learnMediaSize(videoSizeKey, el.videoWidth, el.videoHeight);
-            measuredVideoAspect = safeAspectRatio(
-                el.videoWidth,
-                el.videoHeight,
-            );
+            measuredVideoSize = {
+                width: el.videoWidth,
+                height: el.videoHeight,
+            };
         }
     }
 </script>
@@ -531,7 +510,7 @@
         class="relative group/vid max-w-lg {gifCandidate
             ? ''
             : 'w-full'} {extraClass}"
-        style={gifCandidate ? gifBoxStyle : undefined}
+        style={gifCandidate ? boxStyle : undefined}
     >
         {#if useGifCanvas}
             <!-- The same GIF drawn by the canvas player (see webmCanvasPlayer.ts).
@@ -609,7 +588,7 @@
                 playsinline
                 preload="auto"
                 class="w-full rounded-lg block object-contain bg-black"
-                style={`aspect-ratio: ${effectiveVideoAspect}; max-height: 24rem;`}
+                style={boxStyle}
                 onloadedmetadata={onVideoMetadata}
                 oncanplay={() => (videoStreamReady = true)}
                 onerror={onVideoError}
@@ -643,9 +622,7 @@
             : videoThumbnailUrl && !videoThumbFailed
               ? 'w-full'
               : 'w-64 max-w-full bg-zam-backgroundSecondary'}"
-        style={gifCandidate
-            ? gifBoxStyle
-            : `aspect-ratio: ${effectiveVideoAspect}; max-height: 24rem;`}
+        style={boxStyle}
         aria-busy="true"
     >
         {#if videoThumbnailUrl && !videoThumbFailed}
@@ -718,9 +695,7 @@
         class="relative max-w-lg mt-1 rounded-lg overflow-hidden cursor-pointer group group/vid bg-black {gifCandidate
             ? ''
             : 'w-full'}"
-        style={gifCandidate
-            ? gifBoxStyle
-            : `aspect-ratio: ${effectiveVideoAspect}; max-height: 24rem;`}
+        style={boxStyle}
         onclick={playVideo}
         title={filename || undefined}
     >
@@ -758,7 +733,7 @@
                 class="relative max-w-lg mt-1 rounded-lg {gifCandidate
                     ? ''
                     : 'w-full'}"
-                style={gifCandidate ? gifBoxStyle : undefined}
+                style={gifCandidate ? boxStyle : undefined}
                 aria-busy={!videoStreamReady}
             >
                 {@render player("")}
@@ -783,11 +758,7 @@
         !videoThumbFailed
             ? ''
             : 'w-full'}"
-        style={videoThumbnailUrl && !videoThumbFailed
-            ? gifCandidate
-                ? gifBoxStyle
-                : `aspect-ratio: ${effectiveVideoAspect}; max-height: 24rem;`
-            : ""}
+        style={videoThumbnailUrl && !videoThumbFailed ? boxStyle : ""}
         onclick={playVideo}
         use:whenNear={gifCandidate ? startGifNearViewport : null}
     >
