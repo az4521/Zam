@@ -96,6 +96,8 @@ export interface BundleRunnerParams {
     parentUrl: string;
     roomId: string;
     userId: string | null;
+    /** The signed-in device id, passed as `deviceId`. Omitted when null. */
+    deviceId: string | null;
     theme: "light" | "dark";
     lang: string;
     /**
@@ -119,6 +121,7 @@ export function bundleRunnerUrl(
     query.set("parentUrl", params.parentUrl);
     query.set("roomId", params.roomId);
     if (params.userId !== null) query.set("userId", params.userId);
+    if (params.deviceId !== null) query.set("deviceId", params.deviceId);
     query.set("theme", params.theme);
     query.set("lang", params.lang);
     if (params.launch !== undefined) query.set("launch", params.launch);

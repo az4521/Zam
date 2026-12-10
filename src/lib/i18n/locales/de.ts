@@ -5493,6 +5493,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.perm.liveSessions.title": "Live-Sitzungen durchführen",
     "widgets.perm.liveSessions.description":
         "Eine Live-Sitzung mit anderen am Laufen halten, etwa einen Anruf oder ein gemeinsames Board.",
+    "widgets.perm.liveConnection.title": "Live-Daten austauschen",
+    "widgets.perm.liveConnection.description":
+        "Mit dem Anrufserver deines Heimservers verbinden, um Live-Daten mit anderen in diesem Raum auszutauschen.",
     "widgets.perm.stayOpen.title": "Auf dem Bildschirm bleiben",
     "widgets.perm.stayOpen.description":
         "Weiterlaufen, während du andere Räume nutzt, oder dich in einen anderen Raum führen.",

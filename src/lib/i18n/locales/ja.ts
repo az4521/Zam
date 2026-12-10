@@ -4897,6 +4897,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.perm.liveSessions.title": "ライブセッションを実行",
     "widgets.perm.liveSessions.description":
         "通話や共有ボードのように、他の人とライブセッションを続けます。",
+    "widgets.perm.liveConnection.title": "ライブデータを交換",
+    "widgets.perm.liveConnection.description":
+        "このルームの他の人とライブデータを交換するため、ホームサーバーの通話サーバーに接続します。",
     "widgets.perm.stayOpen.title": "画面に残る",
     "widgets.perm.stayOpen.description":
         "他のルームを使用中も動作し続けます。または別のルームへ移動させます。",

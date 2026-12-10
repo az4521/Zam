@@ -87,13 +87,14 @@ describe("bundleRunnerUrl", () => {
         parentUrl: "https://app.example/",
         roomId: "!r:x",
         userId: "@alice:example.org",
+        deviceId: "DEV1",
         theme: "dark" as const,
         lang: "en",
     };
 
     it("builds the query in a fixed order from the params", () => {
         expect(bundleRunnerUrl("https://app.example", params)).toBe(
-            "https://app.example/widget-runner.html?widgetId=w1&parentUrl=https%3A%2F%2Fapp.example%2F&roomId=%21r%3Ax&userId=%40alice%3Aexample.org&theme=dark&lang=en",
+            "https://app.example/widget-runner.html?widgetId=w1&parentUrl=https%3A%2F%2Fapp.example%2F&roomId=%21r%3Ax&userId=%40alice%3Aexample.org&deviceId=DEV1&theme=dark&lang=en",
         );
     });
 
@@ -101,7 +102,7 @@ describe("bundleRunnerUrl", () => {
         expect(
             bundleRunnerUrl("https://app.example", { ...params, userId: null }),
         ).toBe(
-            "https://app.example/widget-runner.html?widgetId=w1&parentUrl=https%3A%2F%2Fapp.example%2F&roomId=%21r%3Ax&theme=dark&lang=en",
+            "https://app.example/widget-runner.html?widgetId=w1&parentUrl=https%3A%2F%2Fapp.example%2F&roomId=%21r%3Ax&deviceId=DEV1&theme=dark&lang=en",
         );
     });
 

@@ -5284,6 +5284,9 @@ export const en = {
     "widgets.perm.liveSessions.title": "Run live sessions",
     "widgets.perm.liveSessions.description":
         "Keep a live session going with others, like a call or a shared board.",
+    "widgets.perm.liveConnection.title": "Exchange live data",
+    "widgets.perm.liveConnection.description":
+        "Connect to your homeserver's call server to exchange live data with other people in this room.",
     "widgets.perm.stayOpen.title": "Stay on screen",
     "widgets.perm.stayOpen.description":
         "Keep running while you use other rooms, or take you to another room.",

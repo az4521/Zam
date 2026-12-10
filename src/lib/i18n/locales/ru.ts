@@ -5378,6 +5378,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.perm.liveSessions.title": "Запускать живые сеансы",
     "widgets.perm.liveSessions.description":
         "Поддерживать живой сеанс с другими, например звонок или общую доску.",
+    "widgets.perm.liveConnection.title": "Обмен данными в реальном времени",
+    "widgets.perm.liveConnection.description":
+        "Подключение к серверу звонков вашего домашнего сервера для обмена данными в реальном времени с другими участниками этой комнаты.",
     "widgets.perm.stayOpen.title": "Оставаться на экране",
     "widgets.perm.stayOpen.description":
         "Продолжать работу, пока вы пользуетесь другими комнатами, или переводить вас в другую комнату.",

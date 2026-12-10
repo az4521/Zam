@@ -37,6 +37,8 @@ import {
     type IRoomAccountData,
     type IRoomEvent,
     type ISearchUserDirectoryResult,
+    type IRtcLivekitGetTokenFromWidgetRequestData,
+    type IRtcLivekitGetTokenFromWidgetResponseData,
     type IRtcTransport,
     type IRtcTransportsResult,
     type ISendDelayedEventDetails,
@@ -56,7 +58,9 @@ import {
     ownedClientOrThrow,
 } from "$lib/matrix/runtime";
 import type { ClientOwnership } from "$lib/utils/clientGeneration";
-import { configuredRtcFoci } from "$lib/matrix/livekitCall";
+import { configuredRtcFoci, widgetSlotToken } from "$lib/matrix/livekitCall";
+import { livekitServiceUrls } from "$lib/utils/voiceCall";
+import { checkWidgetTokenRequest } from "$lib/utils/widgetLivekit";
 import {
     mxcToHttp,
     fetchMediaBytes,
@@ -117,14 +121,20 @@ function isWidgetStateType(type: string): boolean {
 
 /**
  * Capabilities Zam does not implement are dropped before the user is asked,
- * so a prompt never offers something the driver would then reject: LiveKit
- * tokens and delegated leave (MSC4533). Room account data is supported for
- * the widget's own room only.
+ * so a prompt never offers something the driver would then reject. Of the
+ * MSC4533 LiveKit capabilities only get_token is implemented (see
+ * ZamWidgetDriver.getRtcLivekitToken); delegated leave and any other MSC4533
+ * capability stay refused. Room account data is supported for the widget's
+ * own room only.
  */
-const UNSUPPORTED_CAPABILITY_PREFIXES = ["org.matrix.msc4533."];
+const MSC4533_PREFIX = "org.matrix.msc4533.";
+const SUPPORTED_MSC4533_CAPABILITIES: readonly string[] = [
+    "org.matrix.msc4533.rtc_livekit_get_token",
+];
 
 export function isSupportedCapability(cap: string): boolean {
-    return !UNSUPPORTED_CAPABILITY_PREFIXES.some((p) => cap.startsWith(p));
+    if (SUPPORTED_MSC4533_CAPABILITIES.includes(cap)) return true;
+    return !cap.startsWith(MSC4533_PREFIX);
 }
 
 function rememberId(set: Set<string>, id: string): void {
@@ -1003,6 +1013,38 @@ export class ZamWidgetDriver extends WidgetDriver {
             from = res.end;
         }
         return out;
+    }
+
+    /**
+     * MSC4533 get_token: a LiveKit token for a widget slot in its own namespace.
+     * The request is checked against the widget's room, the advertised call
+     * servers and the user's own member before any token is fetched.
+     */
+    override async getRtcLivekitToken(
+        data: IRtcLivekitGetTokenFromWidgetRequestData,
+    ): Promise<IRtcLivekitGetTokenFromWidgetResponseData> {
+        const client = this.client();
+        const foci = await configuredRtcFoci();
+        if (!ownedClient(this.deps.owner)) throw new Error("client changed");
+        const check = checkWidgetTokenRequest(data, {
+            widgetRoomId: this.deps.roomId,
+            userId: client.getUserId() ?? "",
+            deviceId: client.getDeviceId() ?? "",
+            advertisedUrls: livekitServiceUrls(foci),
+        });
+        if (!check.ok) throw new Error(check.reason);
+        const token = await widgetSlotToken(
+            data.url,
+            data.room_id,
+            data.slot_id,
+            check.memberId,
+        );
+        if (!ownedClient(this.deps.owner)) throw new Error("client changed");
+        // The SDK types only declare jwt; the widget also gets the SFU url.
+        const reply: IRtcLivekitGetTokenFromWidgetResponseData & {
+            url: string;
+        } = { jwt: token.jwt, url: token.url };
+        return reply;
     }
 
     /** MSC4143 call transports: the same discovery Zam's own calls use. */

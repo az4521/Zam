@@ -67,10 +67,21 @@ describe("isSupportedCapability", () => {
         ).toBe(true);
     });
 
-    it("refuses the MSC4533 LiveKit capabilities", () => {
+    it("accepts the MSC4533 get_token capability", () => {
         expect(
-            isSupportedCapability("org.matrix.msc4533.rtc.livekit.get_token"),
+            isSupportedCapability("org.matrix.msc4533.rtc_livekit_get_token"),
+        ).toBe(true);
+    });
+
+    it("still refuses MSC4533 delegated leave and other MSC4533 capabilities", () => {
+        expect(
+            isSupportedCapability(
+                "org.matrix.msc4533.rtc_livekit_delegate_delayed_leave",
+            ),
         ).toBe(false);
+        expect(isSupportedCapability("org.matrix.msc4533.something_new")).toBe(
+            false,
+        );
     });
 
     it("accepts ordinary capabilities", () => {

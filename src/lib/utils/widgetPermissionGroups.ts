@@ -17,6 +17,7 @@ export type WidgetPermissionGroupId =
     | "deviceMessages"
     | "readRoom"
     | "liveSessions"
+    | "liveConnection"
     | "stayOpen"
     | "files"
     | "people"
@@ -36,6 +37,7 @@ const GROUP_ORDER: readonly WidgetPermissionGroupId[] = [
     "deviceMessages",
     "readRoom",
     "liveSessions",
+    "liveConnection",
     "stayOpen",
     "files",
     "people",
@@ -47,6 +49,7 @@ const SENSITIVE: ReadonlySet<WidgetPermissionGroupId> = new Set([
     "changeRoom",
     "otherRooms",
     "deviceMessages",
+    "liveConnection",
 ]);
 
 /** Capabilities classified by exact string, checked before any parsing. */
@@ -56,7 +59,8 @@ const EXACT_GROUPS: Readonly<Record<string, WidgetPermissionGroupId>> = {
     "org.matrix.msc4157.update_delayed_event": "liveSessions",
     "org.matrix.msc4407.send.sticky_event": "liveSessions",
     "org.matrix.msc4407.receive.sticky_event": "readRoom",
-    "org.matrix.msc4515.rtc_transports": "liveSessions",
+    "org.matrix.msc4515.rtc_transports": "liveConnection",
+    "org.matrix.msc4533.rtc_livekit_get_token": "liveConnection",
     "m.always_on_screen": "stayOpen",
     "org.matrix.msc2931.always_on_screen": "stayOpen",
     "org.matrix.msc2931.navigate": "stayOpen",

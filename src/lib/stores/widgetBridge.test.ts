@@ -67,7 +67,7 @@ describe("bundleFrameUrl", () => {
             origin +
                 "/widget-runner.html?widgetId=w1&parentUrl=" +
                 encodeURIComponent(origin + location.pathname) +
-                "&roomId=%21r%3Ax&userId=%40alice%3Aexample.org&theme=dark&lang=en",
+                "&roomId=%21r%3Ax&userId=%40alice%3Aexample.org&deviceId=DEV&theme=dark&lang=en",
         );
     });
 

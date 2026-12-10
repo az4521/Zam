@@ -5414,6 +5414,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.perm.liveSessions.title": "Executar sessões ao vivo",
     "widgets.perm.liveSessions.description":
         "Manter uma sessão ao vivo com outras pessoas, como uma chamada ou um quadro compartilhado.",
+    "widgets.perm.liveConnection.title": "Trocar dados ao vivo",
+    "widgets.perm.liveConnection.description":
+        "Conectar-se ao servidor de chamadas do seu servidor doméstico para trocar dados ao vivo com outras pessoas nesta sala.",
     "widgets.perm.stayOpen.title": "Permanecer na tela",
     "widgets.perm.stayOpen.description":
         "Continuar funcionando enquanto você usa outras salas, ou levar você para outra sala.",

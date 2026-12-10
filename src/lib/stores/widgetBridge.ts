@@ -51,6 +51,7 @@ export function bundleFrameUrl(
         parentUrl: location.origin + location.pathname,
         roomId: ctx.roomId,
         userId: ctx.userId,
+        deviceId: ctx.deviceId || null,
         theme: ctx.theme,
         lang: ctx.language,
         ...(launch ? { launch: JSON.stringify(launch) } : {}),

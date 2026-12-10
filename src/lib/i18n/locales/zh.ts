@@ -4889,6 +4889,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.perm.liveSessions.title": "运行实时会话",
     "widgets.perm.liveSessions.description":
         "与他人保持实时会话，例如通话或共享白板。",
+    "widgets.perm.liveConnection.title": "交换实时数据",
+    "widgets.perm.liveConnection.description":
+        "连接你的主服务器的通话服务器，以便与本房间中的其他人交换实时数据。",
     "widgets.perm.stayOpen.title": "保持在屏幕上",
     "widgets.perm.stayOpen.description":
         "在你使用其他房间时继续运行，或将你带到另一个房间。",
