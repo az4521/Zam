@@ -4,6 +4,26 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.67
+
+✨ **New**
+
+- **Pin rooms to the sidebar.** Pinned rooms sit between Home and your spaces in the rail, with unread and mention badges. Pin or unpin a room from its context menu or from the pinned icon's own menu. Pins sync across your devices.
+- **Widget versions in the widget sidebar.** Widgets installed from a repo now show their version.
+- **Plugins can list a message's custom images.** The new `zam.matrix.getEventImages` returns every custom emoji, custom reaction and sticker on a message, so plugins such as the Emoji Stealer no longer have to scrape the page.
+
+🐛 **Fixed**
+
+- **"Cannot encrypt event in unconfigured room" after Android resumes Zam.** Zam now sets up a room's encryption before every encrypted send, so these sends no longer fail.
+- **Stickers flickering and refetching endlessly on matrix.org and other OAuth accounts.** Media on those accounts also loads through the service worker again.
+- **Black bars around timeline videos.** Videos are now sized to their own shape, so portrait clips no longer sit inside a wide black box. Videos with extreme shapes still get a box big enough to see and click.
+- **Room header buttons hidden behind a wide side panel.** On desktop, header buttons that don't fit now move into a "⋯" menu.
+- **Bright white flash while a widget loads.** Widgets now show the theme background until they load.
+- **Widget permission prompts missing in popped-out, picture-in-picture and full-screen widgets.** The prompts now appear in the widget's own window, so these widgets no longer hang.
+- **Stickers opening drawers.** Dragging a sticker sideways no longer opens a drawer or starts swipe-to-reply.
+- **Stickers covering banners.** The jump-to-present button and timeline banners now draw above stickers.
+- **Faster photo uploads.** Preparing a JPEG for upload is now 2 to 2.5 times faster, saving about a second on large photos.
+
 ## v1.67.66
 
 ✨ **New**
