@@ -4,6 +4,16 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.68
+
+✨ **New**
+
+- **Pinch and twist stickers on touchscreens.** While dragging a sticker, put a second finger down to pinch it bigger or smaller and twist it to rotate it.
+
+🔧 **Changed**
+
+- **Sounds moved into the + menu.** The sounds button next to the emoji button is gone; open sounds from the composer's + menu instead.
+
 ## v1.67.67
 
 ✨ **New**
