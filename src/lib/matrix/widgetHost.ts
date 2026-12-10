@@ -94,6 +94,7 @@ import {
 } from "$lib/utils/widgets";
 import { widgetClosed, widgetOpened } from "$lib/stores/richPresence.svelte";
 import { WIDGET_LAUNCH_ACTION } from "$lib/utils/widgetLaunch";
+import { framePoster, type FramePost } from "$lib/utils/widgetFrameRelay";
 import {
     STICKY_MAX_DURATION_MS,
     activeStickyEvents,
@@ -1522,6 +1523,17 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
         // runner document, so posting to any origin is safe here.
         (api.transport as unknown as { targetOrigin: string }).targetOrigin =
             "*";
+    }
+    // A frame in a widget window (pop-out, PiP) has that window as its
+    // parent. Widgets that accept only window.parent's messages would drop
+    // ours, so they go through the relay there (widgetFrameRelay.ts).
+    const relay = framePoster(opts.iframe);
+    if (relay) {
+        (
+            api.transport as unknown as {
+                transportWindow: { postMessage: FramePost };
+            }
+        ).transportWindow = { postMessage: relay };
     }
     // Without a viewed room the API drops every fed event and state update
     // for a widget that has no timeline capability (most of them), and never

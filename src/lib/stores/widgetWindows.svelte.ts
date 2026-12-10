@@ -14,6 +14,7 @@ import { interfaceState, openSidebar } from "$lib/stores/interface.svelte";
 import { navigateToRoom, roomsState } from "$lib/stores/rooms.svelte";
 import { setActiveWidget } from "$lib/stores/widgets.svelte";
 import type { RoomWidget } from "$lib/utils/widgets";
+import { installFrameRelay, isRelayMessage } from "$lib/utils/widgetFrameRelay";
 import {
     WIDGET_WINDOW_SIZE,
     widgetWindowFrameName,
@@ -117,7 +118,9 @@ async function openHost(
 
     // The frame posts to this window. The widget API and the bundle runner
     // listen on the main window, so re-post there with the source kept.
+    // Relay requests from the main window are for the relay script, not back.
     const forward = (ev: MessageEvent) => {
+        if (ev.source === window && isRelayMessage(ev.data)) return;
         window.dispatchEvent(
             new MessageEvent("message", {
                 data: ev.data,
@@ -141,6 +144,11 @@ async function openHost(
         if (win.closed) gone();
     }, 1000);
     h.cleanup.push(() => clearInterval(poll));
+
+    // Messages to the widget go through this window (widgetFrameRelay.ts), so
+    // the relay must be running before the frame exists.
+    await installFrameRelay(doc);
+    if (hosts.get(key) !== h) return;
 
     // Loaded on first use, so the store does not pull in the widget UI.
     const { default: WidgetWindowView } =

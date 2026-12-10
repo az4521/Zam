@@ -13,6 +13,7 @@ import {
     readBundleStorage,
 } from "$lib/stores/widgetBundleStorage";
 import type { RoomWidget } from "$lib/utils/widgets";
+import { framePoster } from "$lib/utils/widgetFrameRelay";
 
 /** Runner handshake: the runner asks for its document. */
 const RUNNER_READY = "zam-widget-runner-ready";
@@ -93,14 +94,17 @@ export function attachBundleFrame(opts: BundleFrameOptions): () => void {
         runnerLoaded = false;
         readySource = null;
         expectWidgetLoad = true;
-        target.postMessage(
-            {
-                type: RUNNER_LOAD,
-                html,
-                storage: readBundleStorage(userId, roomId, widget.id),
-            },
-            "*",
-        );
+        const msg = {
+            type: RUNNER_LOAD,
+            html,
+            storage: readBundleStorage(userId, roomId, widget.id),
+        };
+        // In a widget window the runner's parent is that window, so post
+        // through its relay (Document PiP windows have no opener for the
+        // runner to recognise us by).
+        const relay = framePoster(iframe);
+        if (relay) relay(msg, "*");
+        else target.postMessage(msg, "*");
     };
 
     // The iframe fires two load events for a bundle: one when the runner page
