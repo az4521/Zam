@@ -404,11 +404,18 @@
                 rounded="md"
                 person={false}
             />
-            <h3
-                class="text-xs font-semibold text-zam-textPrimary truncate flex-1 min-w-0"
-            >
-                {activeWidget.name}
-            </h3>
+            <div class="flex items-baseline gap-1.5 flex-1 min-w-0">
+                <h3
+                    class="text-xs font-semibold text-zam-textPrimary truncate min-w-0"
+                >
+                    {activeWidget.name}
+                </h3>
+                {#if activeWidget.bundle?.source?.version}
+                    <span class="shrink-0 text-xs text-zam-textMuted"
+                        >v{activeWidget.bundle.source.version}</span
+                    >
+                {/if}
+            </div>
             {#if activeWidget && offeredUpdate(activeWidget)}
                 <button
                     type="button"
@@ -651,9 +658,19 @@
                             />
                             <span class="min-w-0 flex-1">
                                 <span
-                                    class="block text-sm font-semibold text-zam-textPrimary truncate"
-                                    >{w.name}</span
+                                    class="flex items-baseline gap-1.5 min-w-0"
                                 >
+                                    <span
+                                        class="text-sm font-semibold text-zam-textPrimary truncate"
+                                        >{w.name}</span
+                                    >
+                                    {#if w.bundle?.source?.version}
+                                        <span
+                                            class="shrink-0 text-xs text-zam-textMuted"
+                                            >v{w.bundle.source.version}</span
+                                        >
+                                    {/if}
+                                </span>
                                 <span
                                     class="block text-xs text-zam-textMuted truncate"
                                     >{w.bundle
