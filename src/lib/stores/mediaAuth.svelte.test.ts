@@ -149,6 +149,61 @@ describe("media auth without a ready service worker", () => {
         stop();
     });
 
+    it("does not refetch when the getter yields a new object with the same src", async () => {
+        // Mirrors a parent that rebuilds its item objects (new identity, same
+        // src string) on every layout pass: the src effect must not re-run the
+        // authed fetch, which would revoke the blob and loop.
+        expect(swMediaAuth.ready).toBe(false);
+        const holder = $state({ item: { src: (MEDIA + "sticker") as string } });
+        const revoke = vi.spyOn(URL, "revokeObjectURL");
+        let retry!: MediaRetry;
+        const stop = $effect.root(() => {
+            retry = createMediaRetry(() => holder.item.src);
+        });
+        flushSync();
+        await flush();
+        flushSync();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        const url = retry.src;
+        expect(url).toMatch(/^blob:healed-/);
+
+        fetchMock.mockClear();
+        revoke.mockClear();
+        holder.item = { src: MEDIA + "sticker" };
+        flushSync();
+        await flush();
+        flushSync();
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(revoke).not.toHaveBeenCalled();
+        expect(retry.src).toBe(url);
+        expect(retry.pending).toBe(false);
+        revoke.mockRestore();
+        stop();
+    });
+
+    it("refetches when the src string really changes", async () => {
+        const holder = $state({ item: { src: (MEDIA + "first") as string } });
+        let retry!: MediaRetry;
+        const stop = $effect.root(() => {
+            retry = createMediaRetry(() => holder.item.src);
+        });
+        flushSync();
+        await flush();
+        flushSync();
+        fetchMock.mockClear();
+        holder.item = { src: MEDIA + "second" };
+        flushSync();
+        await flush();
+        flushSync();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(fetchMock).toHaveBeenCalledWith(MEDIA + "second", {
+            headers: { Authorization: "Bearer tok" },
+            priority: "low",
+        });
+        expect(retry.src).toMatch(/^blob:healed-/);
+        stop();
+    });
+
     it("leaves non-homeserver media alone", () => {
         const { retry, stop } = retryFor("https://other.example/pic.png");
         expect(retry.src).toBe("https://other.example/pic.png");

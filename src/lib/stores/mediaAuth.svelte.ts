@@ -714,6 +714,11 @@ export function createMediaRetry(
     // The authed src that is waiting on a retry, or gave up for a transient
     // reason. `online` retries it straight away.
     let waitingSrc: string | null = null;
+    // The src string the follow-src effect last handled. The getter can be
+    // re-read with a new object that carries the same string (a parent that
+    // rebuilds its items on every layout pass); that must not restart the fetch.
+    let initialised = false;
+    let handledSrc: string | null | undefined;
 
     function cancelRetry(): void {
         if (timer) clearTimeout(timer);
@@ -779,6 +784,9 @@ export function createMediaRetry(
     $effect(() => {
         const s = getSrc();
         untrack(() => {
+            if (initialised && s === handledSrc) return;
+            initialised = true;
+            handledSrc = s;
             gen++;
             cancelRetry();
             waitingSrc = null;

@@ -68,7 +68,7 @@ import {
     shouldKickSync,
     watchdogOverdueMs,
 } from "$lib/utils/slidingSyncHelpers";
-import { logSync } from "$lib/matrix/syncLog";
+import { describeSyncError, logSync } from "$lib/matrix/syncLog";
 import { resetSlidingSyncTimeout } from "$lib/matrix/slidingSyncTimeout";
 import { isDesktopTray } from "$lib/desktopTray";
 import { applyTimelineMemberEvent } from "$lib/matrix/slidingMemberState";
@@ -83,6 +83,7 @@ import {
 } from "$lib/matrix/slidingSyncPref";
 import { discoverOAuthMetadata, type PendingOAuth } from "$lib/matrix/oauth";
 import type { OAuthSessionInfo, StoredAccount } from "$lib/utils/accounts";
+import { plainExpiresAt, plainOauth } from "$lib/utils/swAuthMessage";
 import {
     buildAccountManagementUrl,
     type AccountManagementAction,
@@ -5442,14 +5443,16 @@ export async function initServiceWorker(): Promise<void> {
     if (!token || !hsUrl) return;
     const account = getActiveAccount();
     const sameAccount = account && account.userId === uid ? account : null;
+    // Plain copies only: the account record is a Svelte $state proxy, which
+    // postMessage cannot structured-clone (DataCloneError).
     const authMsg = {
         type: "SET_AUTH",
         accessToken: token,
         homeserverUrl: hsUrl,
         userId: uid,
         deviceId: devId,
-        oauth: sameAccount?.oauth ?? null,
-        accessTokenExpiresAt: sameAccount?.accessTokenExpiresAt ?? null,
+        oauth: plainOauth(sameAccount?.oauth),
+        accessTokenExpiresAt: plainExpiresAt(sameAccount?.accessTokenExpiresAt),
     };
     const notifMsg = {
         type: "SET_NOTIF_PRIVACY",
@@ -5461,6 +5464,10 @@ export async function initServiceWorker(): Promise<void> {
     // AppShell posts it (updateServiceWorkerReceiptPrivacy) once settings load.
     latestSwAuthMessage = authMsg;
     attachSwMediaListeners();
+    // A worker from an earlier load already controls the page and keeps its
+    // stored token, so ask it now rather than only after registration, which
+    // can fail or stall.
+    if (navigator.serviceWorker.controller) probeSwMediaAuth();
     try {
         const reg = await navigator.serviceWorker.register("/sw.js", {
             scope: "/",
@@ -5483,8 +5490,14 @@ export async function initServiceWorker(): Promise<void> {
         const ready = await navigator.serviceWorker.ready;
         ready.active?.postMessage(authMsg);
         ready.active?.postMessage(notifMsg);
+        // The worker answers in message order, after it has read its stored
+        // token, so this sees the token just posted above.
+        probeSwMediaAuth();
     } catch (e) {
         console.error("[SW] registration failed", e);
+        logSync(`service worker: registration failed: ${describeSyncError(e)}`);
+        // A controlling worker still holds the token even if registration failed.
+        probeSwMediaAuth();
     }
 }
 
@@ -5501,19 +5514,23 @@ export function updateServiceWorkerAuth(accessToken?: string): void {
     const uid = matrixClient?.getUserId() ?? undefined;
     const account = getActiveAccount();
     const sameAccount = account && account.userId === uid ? account : null;
+    // Plain copies only: see initServiceWorker (DataCloneError on $state proxies).
     const authMsg = {
         type: "SET_AUTH",
         accessToken: token,
         homeserverUrl: hsUrl,
         userId: uid,
         deviceId: matrixClient?.getDeviceId() ?? undefined,
-        oauth: sameAccount?.oauth ?? null,
-        accessTokenExpiresAt: sameAccount?.accessTokenExpiresAt ?? null,
+        oauth: plainOauth(sameAccount?.oauth),
+        accessTokenExpiresAt: plainExpiresAt(sameAccount?.accessTokenExpiresAt),
     };
     // Keep the controllerchange re-post on the new account's token.
     latestSwAuthMessage = authMsg;
     navigator.serviceWorker.ready
-        .then((reg) => reg.active?.postMessage(authMsg))
+        .then((reg) => {
+            reg.active?.postMessage(authMsg);
+            probeSwMediaAuth();
+        })
         .catch(() => {});
 }
 
