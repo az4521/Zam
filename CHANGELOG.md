@@ -4,6 +4,16 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.65
+
+✨ **New**
+
+- **Widgets can join their own LiveKit calls.** Widgets can now request a LiveKit token (MSC4533) for their own call slot in the room they live in, so call-based widgets connect without a separate login. Zam's own call slots stay off limits to widgets.
+
+🐛 **Fixed**
+
+- **Constant "HTTP 403" errors in the plugin and widget store.** Installs and update checks no longer go through GitHub's rate-limited API on desktop and Android; they read the repo's git refs directly instead, and an update check across many plugins makes a single request. The web app still uses the API.
+
 ## v1.67.64
 
 ✨ **New**
