@@ -553,6 +553,18 @@
 
     function drawerDragMove(e: TouchEvent) {
         if (!dragPending && !isDragging) return;
+        // A sticker drag starts mid-touch (after the hold in the picker), so a
+        // touch the drawer already armed on must be given up the moment it
+        // turns into one; a drawer already moving snaps back.
+        if (stickerDragState.active) {
+            dragPending = false;
+            cleanupDocListeners();
+            if (isDragging) {
+                isDragging = false;
+                drawerTranslate = dragBaseTranslate;
+            }
+            return;
+        }
         const touch = e.touches[0];
         const rawDx = touch.clientX - dragStartX;
         const dx = rawDx * DIR;
@@ -626,6 +638,7 @@
             interfaceState.sidebar !== null ||
             interfaceState.lightboxOpen ||
             interfaceState.modal !== null ||
+            stickerDragState.active ||
             !canStartLayoutSwipe(e.target)
         )
             return;

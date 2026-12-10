@@ -138,6 +138,7 @@
     import { shouldDismissSelectionOnScroll } from "$lib/utils/scrollDismiss";
     import { targetCanScrollHoriz } from "$lib/utils/scrollHoriz";
     import { canStartLayoutSwipe } from "$lib/utils/gestureTarget";
+    import { stickerDragState } from "$lib/stores/stickerDrag.svelte";
     import { daySeparator, messageTimestamp } from "$lib/utils/timeFormat";
     import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { canSendReceipt } from "$lib/utils/receiptGate";
@@ -940,6 +941,17 @@
 
     function memberDragMove(e: TouchEvent) {
         if (!memberDragPending && !isMemberDragging) return;
+        // A sticker drag starts mid-touch (after the hold in the picker): give
+        // the touch up, and snap a drawer that already moved back.
+        if (stickerDragState.active) {
+            memberDragPending = false;
+            cleanupMemberListeners();
+            if (isMemberDragging) {
+                isMemberDragging = false;
+                memberTranslate = memberDragBase;
+            }
+            return;
+        }
         const touch = e.touches[0];
         const rawDx = touch.clientX - memberDragStartX;
         const dx = rawDx * DIR;
@@ -1007,7 +1019,8 @@
             interfaceState.leftOpen ||
             interfaceState.lightboxOpen ||
             interfaceState.modal !== null ||
-            showRightPanel
+            showRightPanel ||
+            stickerDragState.active
         )
             return;
         memberDragStartX = e.touches[0].clientX;
@@ -1059,6 +1072,15 @@
 
     function pinnedDragMove(e: TouchEvent) {
         if (!pinnedDragPending && !isPinnedDragging) return;
+        if (stickerDragState.active) {
+            pinnedDragPending = false;
+            cleanupPinnedListeners();
+            if (isPinnedDragging) {
+                isPinnedDragging = false;
+                pinnedTranslate = pinnedDragBase;
+            }
+            return;
+        }
         const touch = e.touches[0];
         const rawDx = touch.clientX - pinnedDragStartX;
         const dx = rawDx * DIR;
@@ -1115,7 +1137,8 @@
             pinnedDragPending ||
             interfaceState.leftOpen ||
             interfaceState.lightboxOpen ||
-            showMemberList
+            showMemberList ||
+            stickerDragState.active
         )
             return;
         pinnedDragStartX = e.touches[0].clientX;

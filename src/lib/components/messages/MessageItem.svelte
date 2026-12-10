@@ -553,7 +553,9 @@
             pluginRegistry.swipeHandlers.length > 0 &&
             interfaceState.modal === null &&
             !interfaceState.lightboxOpen &&
-            interfaceState.sidebar === null),
+            interfaceState.sidebar === null &&
+            // The finger is carrying a sticker: it is not a swipe-to-reply.
+            !stickerDragState.active),
     );
 
     // Read-receipt reader-list popover (click/tap the avatar cluster).
