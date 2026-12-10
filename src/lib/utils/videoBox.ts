@@ -14,6 +14,14 @@ import { safeAspectRatio } from "./mediaDimensions";
 /** Ordinary landscape video: used when nothing better is known. */
 export const DEFAULT_VIDEO_ASPECT = "16 / 9";
 
+/**
+ * Most a video box may stretch in either direction (30:1 or 1:30). Past that a
+ * clip is so thin the box is effectively invisible and unclickable, so the box
+ * stops at this ratio instead: extreme shapes get bars inside a usable box
+ * rather than shrinking to nothing.
+ */
+export const MAX_VIDEO_ASPECT = 30;
+
 /** Largest width a video box takes (the timeline's `max-w-lg`). */
 const BOX_MAX_WIDTH_REM = 32;
 /** Largest height a video box takes. */
@@ -42,9 +50,27 @@ export function videoBoxAspect(
             measured.height,
             "",
         );
-        if (fromMeasured) return fromMeasured;
+        if (fromMeasured) return clampVideoAspect(fromMeasured);
     }
-    return safeAspectRatio(infoWidth, infoHeight, DEFAULT_VIDEO_ASPECT);
+    return clampVideoAspect(
+        safeAspectRatio(infoWidth, infoHeight, DEFAULT_VIDEO_ASPECT),
+    );
+}
+
+/**
+ * Limit a `<int> / <int>` aspect to MAX_VIDEO_ASPECT in either direction. A
+ * value already inside the limit (including exact 30:1 and 1:30) comes back
+ * unchanged, so normal videos keep their exact integers. Anything else is
+ * returned as-is.
+ */
+function clampVideoAspect(aspect: string): string {
+    const m = /^([1-9][0-9]*) \/ ([1-9][0-9]*)$/.exec(aspect);
+    if (!m) return aspect;
+    const w = Number(m[1]);
+    const h = Number(m[2]);
+    if (w > h * MAX_VIDEO_ASPECT) return `${MAX_VIDEO_ASPECT} / 1`;
+    if (h > w * MAX_VIDEO_ASPECT) return `1 / ${MAX_VIDEO_ASPECT}`;
+    return aspect;
 }
 
 /**
@@ -52,11 +78,14 @@ export function videoBoxAspect(
  * largest that fits the column and the height cap while keeping the ratio, so
  * the box is never taller or wider-than-needed for its shape and `object-contain`
  * has nothing to letterbox. A malformed aspect falls back to the default rather
- * than reaching `style` (the input is normally already `<int> / <int>`).
+ * than reaching `style` (the input is normally already `<int> / <int>`). An
+ * aspect beyond MAX_VIDEO_ASPECT is clamped to it.
  */
 export function videoBoxStyle(aspect: string): string {
-    const safe = /^[1-9][0-9]* \/ [1-9][0-9]*$/.test(aspect)
-        ? aspect
-        : DEFAULT_VIDEO_ASPECT;
+    const safe = clampVideoAspect(
+        /^[1-9][0-9]* \/ [1-9][0-9]*$/.test(aspect)
+            ? aspect
+            : DEFAULT_VIDEO_ASPECT,
+    );
     return `aspect-ratio: ${safe}; width: min(100%, ${BOX_MAX_WIDTH_REM}rem, calc(${BOX_MAX_HEIGHT_REM}rem * ${safe})); max-height: ${BOX_MAX_HEIGHT_REM}rem;`;
 }

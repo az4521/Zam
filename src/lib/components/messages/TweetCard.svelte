@@ -12,6 +12,7 @@
     import { gifTileVideo } from "$lib/actions/gifTileVideo";
     import { hlsSource } from "$lib/actions/hlsSource";
     import { reservedMediaBox } from "$lib/utils/mediaDimensions";
+    import { videoBoxAspect } from "$lib/utils/videoBox";
     import { galleryNav, galleryPositionLabel } from "$lib/utils/mediaGallery";
     import {
         compactDateTime,
@@ -322,7 +323,7 @@
                         type="button"
                         aria-label={t("linkPreview.playVideo")}
                         class="group/media relative w-full max-h-72 min-w-0 rounded overflow-hidden cursor-pointer bg-black block p-0 border-0"
-                        style={`aspect-ratio: ${box ? `${box.width}/${box.height}` : "16/9"}`}
+                        style={`aspect-ratio: ${videoBoxAspect(null, item.width, item.height)}`}
                         onclick={() => {
                             playing = new Set(playing).add(item.url);
                         }}

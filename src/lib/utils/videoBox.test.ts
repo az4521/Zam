@@ -45,6 +45,27 @@ describe("videoBoxAspect", () => {
         );
         expect(aspect).toBe(DEFAULT_VIDEO_ASPECT);
     });
+
+    it("clamps an extreme decoded size to 1:30", () => {
+        expect(videoBoxAspect({ width: 1, height: 10000 }, 1920, 1080)).toBe(
+            "1 / 30",
+        );
+    });
+
+    it("clamps an extreme sender info size to 30:1", () => {
+        expect(videoBoxAspect(null, 10000, 1)).toBe("30 / 1");
+    });
+
+    it("leaves exactly 30:1 and 1:30 unchanged", () => {
+        expect(videoBoxAspect(null, 30, 1)).toBe("30 / 1");
+        expect(
+            videoBoxAspect({ width: 1, height: 30 }, undefined, undefined),
+        ).toBe("1 / 30");
+    });
+
+    it("leaves a normal 1920x1080 video unchanged", () => {
+        expect(videoBoxAspect(null, 1920, 1080)).toBe("1920 / 1080");
+    });
 });
 
 describe("videoBoxStyle", () => {
@@ -61,5 +82,13 @@ describe("videoBoxStyle", () => {
         const style = videoBoxStyle("1px;background:red");
         expect(style).toBe(videoBoxStyle(DEFAULT_VIDEO_ASPECT));
         expect(style).not.toContain("background");
+    });
+
+    it("clamps an aspect beyond the limit", () => {
+        const style = videoBoxStyle("1 / 1000");
+        expect(style).toContain("aspect-ratio: 1 / 30;");
+        expect(style).toContain(
+            "width: min(100%, 32rem, calc(24rem * 1 / 30));",
+        );
     });
 });

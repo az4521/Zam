@@ -79,6 +79,7 @@
         isGifSiteUrl,
     } from "$lib/utils/linkPreviewFetch";
     import { reservedMediaBox } from "$lib/utils/mediaDimensions";
+    import { videoBoxAspect } from "$lib/utils/videoBox";
     import {
         learnImageSize,
         learnedMediaSize,
@@ -702,7 +703,11 @@
     const videoAspect = $derived.by(() => {
         const w = preview?.videoWidth ?? frameSize?.width;
         const h = preview?.videoHeight ?? frameSize?.height;
-        return w && h ? `${w}/${h}` : "16/9";
+        return videoBoxAspect(
+            w && h ? { width: w, height: h } : null,
+            undefined,
+            undefined,
+        );
     });
     $effect(() => {
         const src = preview?.videoUrl;
