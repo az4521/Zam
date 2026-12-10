@@ -58,6 +58,18 @@ describe("jpegToProgressive", () => {
         expect(app(src, 0xe1)).toHaveLength(1);
     });
 
+    it("gives the same bytes however many rewrites ran before", () => {
+        // The encoder keeps a reusable event log per call; no state may carry over.
+        const names = Object.keys(FIXTURES);
+        const first = names.map((n) => jpegToProgressive(bytesOf(FIXTURES[n])));
+        for (let i = names.length - 1; i >= 0; i--) {
+            const again = jpegToProgressive(bytesOf(FIXTURES[names[i]]));
+            expect(Buffer.from(again!).equals(Buffer.from(first[i]!))).toBe(
+                true,
+            );
+        }
+    });
+
     it("leaves an already progressive file alone", () => {
         const once = jpegToProgressive(bytesOf(FIXTURES.ycc420))!;
         expect(jpegToProgressive(once)).toBeNull();

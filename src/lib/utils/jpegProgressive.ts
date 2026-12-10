@@ -300,6 +300,10 @@ class ByteWriter {
         next.set(this.buf.subarray(0, this.len));
         this.buf = next;
     }
+    /** Make room for `n` more bytes so the writes that follow cannot grow. */
+    reserve(n: number): void {
+        this.grow(n);
+    }
     byte(b: number): void {
         this.grow(1);
         this.buf[this.len++] = b;
@@ -322,52 +326,117 @@ class ByteWriter {
     }
 }
 
-/** Where a scan's symbols and bits go: counted (to build optimal tables) or
- *  written. */
-interface Sink {
-    symbol(table: number, sym: number): void;
-    bits(value: number, n: number): void;
-}
+/** Where a scan's symbols and bits go while it is being encoded. A scan is
+ *  encoded once: its symbols are recorded here, the counts build the optimal
+ *  Huffman tables, and the record is then replayed into the output. The symbol
+ *  stream does not depend on the tables, so encoding the scan a second time
+ *  would only repeat the same work. */
+const EV_RAW = 1 << 15;
 
-class CountingSink implements Sink {
-    freqs: Int32Array[] = [];
-    constructor(tables: number) {
-        for (let i = 0; i < tables; i++) this.freqs.push(new Int32Array(257));
+class EventLog {
+    /**
+     * One word per event: bits 0-7 the symbol, 8-9 its table, 10-14 the number
+     * of extra bits, 15 the raw flag, 16-31 the extra bits' value. A symbol
+     * event is a Huffman code followed by its extra bits; a raw event is extra
+     * bits alone. The value is masked when recorded, exactly as the writer
+     * would mask it, so replay needs no masking.
+     */
+    ev = new Uint32Array(1 << 16);
+    n = 0;
+    /** Upper bound on the bits the replay will emit (codes are at most 16). */
+    maxBits = 0;
+    readonly freqs: Int32Array[] = [];
+
+    constructor() {
+        for (let i = 0; i < 4; i++) this.freqs.push(new Int32Array(257));
     }
-    symbol(table: number, sym: number): void {
+
+    reset(): void {
+        this.n = 0;
+        this.maxBits = 0;
+        for (const f of this.freqs) f.fill(0);
+    }
+
+    /** A Huffman symbol of `table`, then `nbits` extra bits (0 for none). */
+    symbol(table: number, sym: number, value: number, nbits: number): void {
         this.freqs[table][sym]++;
+        this.maxBits += 16 + nbits;
+        this.push(
+            sym |
+                (table << 8) |
+                (nbits << 10) |
+                ((value & ((1 << nbits) - 1)) << 16),
+        );
     }
-    bits(): void {}
+
+    /** `nbits` extra bits with no symbol (DC refinement, correction bits). */
+    raw(value: number, nbits: number): void {
+        if (nbits === 0) return;
+        this.maxBits += nbits;
+        this.push(
+            EV_RAW | (nbits << 10) | ((value & ((1 << nbits) - 1)) << 16),
+        );
+    }
+
+    private push(word: number): void {
+        if (this.n === this.ev.length) {
+            const next = new Uint32Array(this.ev.length * 2);
+            next.set(this.ev);
+            this.ev = next;
+        }
+        this.ev[this.n++] = word;
+    }
 }
 
-class WritingSink implements Sink {
+/** Bit packer with 0xff stuffing, writing into space `replayScan` reserved. */
+class BitPacker {
     private acc = 0;
     private cnt = 0;
-    constructor(
-        private out: ByteWriter,
-        private codes: { code: Uint16Array; size: Uint8Array }[],
-    ) {}
-    symbol(table: number, sym: number): void {
-        const t = this.codes[table];
-        const size = t.size[sym];
-        if (!size) throw new Error("symbol without a code");
-        this.bits(t.code[sym], size);
-    }
-    bits(value: number, n: number): void {
+    constructor(private out: ByteWriter) {}
+    put(value: number, n: number): void {
         if (n === 0) return;
         this.acc = ((this.acc << n) | (value & ((1 << n) - 1))) >>> 0;
         this.cnt += n;
+        const buf = this.out.buf;
+        let len = this.out.len;
         while (this.cnt >= 8) {
             this.cnt -= 8;
             const b = (this.acc >>> this.cnt) & 0xff;
-            this.out.byte(b);
-            if (b === 0xff) this.out.byte(0);
+            buf[len++] = b;
+            if (b === 0xff) buf[len++] = 0;
         }
+        this.out.len = len;
         this.acc &= (1 << this.cnt) - 1;
     }
     flush(): void {
-        if (this.cnt > 0) this.bits(0x7f, 8 - this.cnt);
+        if (this.cnt > 0) this.put(0x7f, 8 - this.cnt);
     }
+}
+
+type Codes = { code: Uint16Array; size: Uint8Array };
+
+/** Write a recorded scan with the given Huffman codes. The space is reserved
+ *  up front (stuffing at most doubles the bytes) so the loop never grows. */
+function replayScan(out: ByteWriter, log: EventLog, codes: Codes[]): void {
+    out.reserve(2 * Math.ceil(log.maxBits / 8) + 8);
+    const w = new BitPacker(out);
+    const ev = log.ev;
+    for (let i = 0; i < log.n; i++) {
+        const word = ev[i];
+        const nbits = (word >>> 10) & 31;
+        const value = word >>> 16;
+        if (word & EV_RAW) {
+            w.put(value, nbits);
+            continue;
+        }
+        const sym = word & 0xff;
+        const t = codes[(word >>> 8) & 3];
+        const size = t.size[sym];
+        if (!size) throw new Error("symbol without a code");
+        w.put(t.code[sym], size);
+        w.put(value, nbits);
+    }
+    w.flush();
 }
 
 /** libjpeg's jpeg_gen_optimal_table: code lengths (≤ 16) from frequencies. */
@@ -520,8 +589,31 @@ function scanScript(frame: Frame): ScanSpec[] {
 
 const MAX_CORR_BITS = 1000;
 
-/** Run one progressive scan's symbols and bits into `sink` (jcphuff.c). */
-function encodeScan(frame: Frame, scan: ScanSpec, sink: Sink): void {
+/**
+ * Per block, the index of its last nonzero coefficient (0 when it has none).
+ * Nothing after that index is nonzero at any bit position, so the scan loops
+ * stop there instead of walking all 64 coefficients.
+ */
+function lastNonzero(c: Component): Uint8Array {
+    const blocks = c.paddedW * c.paddedH;
+    const last = new Uint8Array(blocks);
+    const coef = c.coef;
+    for (let b = 0; b < blocks; b++) {
+        const at = b * 64;
+        let k = 63;
+        while (k > 0 && coef[at + k] === 0) k--;
+        last[b] = k;
+    }
+    return last;
+}
+
+/** Record one progressive scan's symbols and bits into `log` (jcphuff.c). */
+function encodeScan(
+    frame: Frame,
+    scan: ScanSpec,
+    log: EventLog,
+    last: Uint8Array[],
+): void {
     const comps = scan.comps.map((i) => frame.components[i]);
     const { ss, se, ah, al } = scan;
 
@@ -531,7 +623,7 @@ function encodeScan(frame: Frame, scan: ScanSpec, sink: Sink): void {
         const dcBlock = (ci: number, at: number) => {
             const coef = comps[ci].coef[at];
             if (ah) {
-                sink.bits((coef >> al) & 1, 1);
+                log.raw((coef >> al) & 1, 1);
                 return;
             }
             const v = coef >> al;
@@ -543,8 +635,7 @@ function encodeScan(frame: Frame, scan: ScanSpec, sink: Sink): void {
                 bitsVal--;
             }
             const nbits = bitLength(diff);
-            sink.symbol(ci, nbits);
-            sink.bits(bitsVal, nbits);
+            log.symbol(ci, nbits, bitsVal, nbits);
         };
         if (comps.length === 1) {
             const c = comps[0];
@@ -577,28 +668,31 @@ function encodeScan(frame: Frame, scan: ScanSpec, sink: Sink): void {
 
     // AC scan: always one component.
     const c = comps[0];
+    const lastBlk = last[scan.comps[0]];
     let eobrun = 0;
     const corr = new Uint8Array(MAX_CORR_BITS + 64);
     let be = 0;
     const emitEobrun = () => {
         if (eobrun > 0) {
             const nbits = bitLength(eobrun) - 1;
-            sink.symbol(0, nbits << 4);
-            sink.bits(eobrun, nbits);
+            log.symbol(0, nbits << 4, eobrun, nbits);
             eobrun = 0;
-            for (let i = 0; i < be; i++) sink.bits(corr[i], 1);
+            for (let i = 0; i < be; i++) log.raw(corr[i], 1);
             be = 0;
         }
     };
-    const abs = new Int32Array(64);
 
     for (let by = 0; by < c.blocksH; by++) {
         for (let bx = 0; bx < c.blocksW; bx++) {
-            const at = (by * c.paddedW + bx) * 64;
+            const blk = by * c.paddedW + bx;
+            const at = blk * 64;
             const coef = c.coef;
+            // Coefficients past kEnd are zero at every bit position. Their
+            // zeros still belong to the run: the EOB test below counts them.
+            const kEnd = Math.max(ss - 1, Math.min(se, lastBlk[blk]));
             if (ah === 0) {
                 let r = 0;
-                for (let k = ss; k <= se; k++) {
+                for (let k = ss; k <= kEnd; k++) {
                     let t = coef[at + k];
                     if (t === 0) {
                         r++;
@@ -618,42 +712,46 @@ function encodeScan(frame: Frame, scan: ScanSpec, sink: Sink): void {
                     }
                     emitEobrun();
                     while (r > 15) {
-                        sink.symbol(0, 0xf0);
+                        log.symbol(0, 0xf0, 0, 0);
                         r -= 16;
                     }
                     const nbits = bitLength(t);
-                    sink.symbol(0, (r << 4) + nbits);
-                    sink.bits(t2, nbits);
+                    log.symbol(0, (r << 4) + nbits, t2, nbits);
                     r = 0;
                 }
-                if (r > 0) {
+                if (r > 0 || kEnd < se) {
                     eobrun++;
                     if (eobrun === 0x7fff) emitEobrun();
                 }
             } else {
+                // The last coefficient whose magnitude is 1 after the shift:
+                // a run of zeros is only flushed with ZRL before this point.
                 let eob = 0;
-                for (let k = ss; k <= se; k++) {
+                for (let k = kEnd; k >= ss; k--) {
                     let t = coef[at + k];
                     if (t < 0) t = -t;
-                    t >>= al;
-                    abs[k] = t;
-                    if (t === 1) eob = k;
+                    if (t >> al === 1) {
+                        eob = k;
+                        break;
+                    }
                 }
                 let r = 0;
                 let br = 0;
                 let brStart = be;
-                for (let k = ss; k <= se; k++) {
-                    const t = abs[k];
+                for (let k = ss; k <= kEnd; k++) {
+                    let t = coef[at + k];
+                    if (t < 0) t = -t;
+                    t >>= al;
                     if (t === 0) {
                         r++;
                         continue;
                     }
                     while (r > 15 && k <= eob) {
                         emitEobrun();
-                        sink.symbol(0, 0xf0);
+                        log.symbol(0, 0xf0, 0, 0);
                         r -= 16;
                         for (let i = 0; i < br; i++)
-                            sink.bits(corr[brStart + i], 1);
+                            log.raw(corr[brStart + i], 1);
                         brStart = 0;
                         br = 0;
                     }
@@ -662,15 +760,13 @@ function encodeScan(frame: Frame, scan: ScanSpec, sink: Sink): void {
                         continue;
                     }
                     emitEobrun();
-                    sink.symbol(0, (r << 4) + 1);
-                    sink.bits(coef[at + k] < 0 ? 0 : 1, 1);
-                    for (let i = 0; i < br; i++)
-                        sink.bits(corr[brStart + i], 1);
+                    log.symbol(0, (r << 4) + 1, coef[at + k] < 0 ? 0 : 1, 1);
+                    for (let i = 0; i < br; i++) log.raw(corr[brStart + i], 1);
                     brStart = 0;
                     br = 0;
                     r = 0;
                 }
-                if (r > 0 || br > 0) {
+                if (kEnd < se || r > 0 || br > 0) {
                     eobrun++;
                     be += br;
                     if (eobrun === 0x7fff || be > MAX_CORR_BITS - 64 + 1) {
@@ -793,7 +889,11 @@ function transcode(data: Uint8Array): Uint8Array | null {
     out.u16(sofPayload.length + 2);
     out.bytes(sofPayload);
 
-    for (const scan of scanScript(frame)) writeScan(out, frame, scan);
+    // Each component's last nonzero coefficients, once for all scans.
+    const log = new EventLog();
+    const last = frame.components.map(lastNonzero);
+    for (const scan of scanScript(frame))
+        writeScan(out, frame, scan, log, last);
     out.marker(M_EOI);
     return out.result();
 }
@@ -928,16 +1028,23 @@ function readScanHeaderAndData(
     return readScan(data, pos, frame, scanComps, restartInterval);
 }
 
-function writeScan(out: ByteWriter, frame: Frame, scan: ScanSpec): void {
+function writeScan(
+    out: ByteWriter,
+    frame: Frame,
+    scan: ScanSpec,
+    log: EventLog,
+    last: Uint8Array[],
+): void {
     const isDc = scan.ss === 0;
     const refineDc = isDc && scan.ah > 0;
     const tableCount = refineDc ? 0 : isDc ? scan.comps.length : 1;
 
-    let codes: { code: Uint16Array; size: Uint8Array }[] = [];
+    log.reset();
+    encodeScan(frame, scan, log, last);
+
+    let codes: Codes[] = [];
     if (tableCount) {
-        const counter = new CountingSink(tableCount);
-        encodeScan(frame, scan, counter);
-        const tables = counter.freqs.map(optimalTable);
+        const tables = log.freqs.slice(0, tableCount).map(optimalTable);
         codes = tables.map(encoderCodes);
         out.marker(M_DHT);
         out.u16(2 + tables.reduce((s, t) => s + 17 + t.values.length, 0));
@@ -959,7 +1066,5 @@ function writeScan(out: ByteWriter, frame: Frame, scan: ScanSpec): void {
     out.byte(scan.se);
     out.byte((scan.ah << 4) | scan.al);
 
-    const writer = new WritingSink(out, codes);
-    encodeScan(frame, scan, writer);
-    writer.flush();
+    replayScan(out, log, codes);
 }
