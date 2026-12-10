@@ -4,6 +4,17 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.66
+
+✨ **New**
+
+- **Full screen, pop-out and picture-in-picture for widgets.** On desktop, an open widget can fill the screen, move into its own window, or float in a small always-on-top window. A popped-out widget keeps running while you browse other rooms and spaces, and "Return to panel" takes you back to its room with the widget open.
+
+🐛 **Fixed**
+
+- **Laggy widget games behind a proxy.** When calls are set to skip the proxy, widgets that open their own LiveKit connection (like Bumper Links) now skip it too, instead of sending all their traffic through it.
+- **Widgets missing room events while you are elsewhere.** A widget's room now stays fully synced while the widget is open, so bursts of its messages are not dropped when you are viewing another room.
+
 ## v1.67.65
 
 ✨ **New**
