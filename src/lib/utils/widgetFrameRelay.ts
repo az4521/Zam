@@ -28,7 +28,7 @@ export function framePoster(
     iframe: HTMLIFrameElement,
     appWindow: Window = window,
 ): FramePost | null {
-    const host = iframe.ownerDocument.defaultView;
+    const host = iframe.ownerDocument?.defaultView;
     if (!host || host === appWindow) return null;
     let frame = iframe.getAttribute(RELAY_FRAME_ATTR);
     if (!frame) {
