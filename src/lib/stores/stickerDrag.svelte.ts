@@ -9,6 +9,7 @@ import { bumpReactionTick } from "$lib/stores/messages.svelte";
 import { showErrorToast } from "$lib/stores/toasts.svelte";
 import { matrixErrorMessage } from "$lib/utils/knock";
 import { getMessageAnchorRect } from "$lib/utils/stickerAnchor";
+import { createPinchTracker } from "$lib/utils/stickerGesture";
 import {
     MAX_OVERHANG_Y,
     MAX_STICKER_ROTATION,
@@ -385,6 +386,7 @@ export function startStickerDrag(input: {
     const initialScale = clampScale(input.initialScale ?? 1);
     const replacingEventId = input.replacingEventId ?? null;
     let pickPressed = false;
+    const pinch = createPinchTracker();
 
     stickerDragState.active = {
         roomId: input.roomId,
@@ -427,6 +429,18 @@ export function startStickerDrag(input: {
         ) {
             return;
         }
+        // A second finger while the first is already pressed is a gesture
+        // (pinch/twist), not a new pick. Swallow it and keep the original
+        // pointer; its move/up events are already ignored by pointerId.
+        if (
+            pickPressed &&
+            e.pointerType === "touch" &&
+            e.pointerId !== active.pointerId
+        ) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+        }
         if (e.pointerType === "mouse" && e.button !== 0) {
             e.preventDefault();
             e.stopPropagation();
@@ -450,9 +464,31 @@ export function startStickerDrag(input: {
     };
 
     const onTouchMove = (e: TouchEvent) => {
-        if (stickerDragState.active) {
-            e.preventDefault();
+        const active = stickerDragState.active;
+        if (!active) return;
+        e.preventDefault();
+        if (e.touches.length < 2) {
+            pinch.reset();
+            return;
         }
+        const a = e.touches[0];
+        const b = e.touches[1];
+        // Absolute-from-baseline, so this running twice for one event (window
+        // and touchTarget both receive it) is harmless.
+        const next = pinch.update(
+            { x: a.clientX, y: a.clientY },
+            { x: b.clientX, y: b.clientY },
+            active.scale,
+            active.rotation,
+        );
+        if (!next) return;
+        active.scale = clampScale(next.scale);
+        active.rotation = clampRotation(next.rotation);
+        updateHoveredTarget();
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+        if (e.touches.length < 2) pinch.reset();
     };
 
     const onWheel = (e: WheelEvent) => {
@@ -524,10 +560,14 @@ export function startStickerDrag(input: {
     window.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("touchmove", onTouchMove, { passive: false });
+    window.addEventListener("touchend", onTouchEnd);
+    window.addEventListener("touchcancel", onTouchEnd);
     const touchTarget = input.touchTarget ?? null;
     touchTarget?.addEventListener("touchmove", onTouchMove as EventListener, {
         passive: false,
     });
+    touchTarget?.addEventListener("touchend", onTouchEnd as EventListener);
+    touchTarget?.addEventListener("touchcancel", onTouchEnd as EventListener);
     if (pickCapture) {
         window.addEventListener("pointerdown", onPointerDown, true);
         window.addEventListener("contextmenu", onContextMenu, true);
@@ -540,9 +580,19 @@ export function startStickerDrag(input: {
         window.removeEventListener("wheel", onWheel);
         window.removeEventListener("keydown", onKeyDown, true);
         window.removeEventListener("touchmove", onTouchMove);
+        window.removeEventListener("touchend", onTouchEnd);
+        window.removeEventListener("touchcancel", onTouchEnd);
         touchTarget?.removeEventListener(
             "touchmove",
             onTouchMove as EventListener,
+        );
+        touchTarget?.removeEventListener(
+            "touchend",
+            onTouchEnd as EventListener,
+        );
+        touchTarget?.removeEventListener(
+            "touchcancel",
+            onTouchEnd as EventListener,
         );
         if (pickCapture) {
             window.removeEventListener("pointerdown", onPointerDown, true);
