@@ -15,14 +15,20 @@
  * while a remote voice is talking (measured here, on the voice elements).
  * Soundboard clips (playBuffer, playElement) get the same cut, each on its own
  * filter chain, so a change of the setting reaches clips already playing.
+ * With their own switch they are normalized too, towards the voices' target:
+ * a decoded clip by its measured loudness, a clip still streaming by its
+ * level as it plays.
  */
 import {
     rmsDb,
     createNormalizer,
     normalizationGain,
     normalizerStep,
+    clipNormalizationGain,
+    clipNormalizerStep,
     type NormalizerState,
 } from "./voiceNormalization";
+import { measureLoudness } from "./soundLoudness";
 import { rememberLevel, rememberedLevel } from "./normalizerMemory";
 import { createSoftClipper } from "./softClip";
 import { contextNeedsResume, keepContextRunning } from "./keepContextRunning";
@@ -38,6 +44,34 @@ import {
 } from "$lib/utils/shareVocalCut";
 
 const NORMALIZE_TICK_MS = 100;
+
+/** Normalization gain of each decoded clip, measured once: a cached clip is
+ *  replayed many times. */
+const clipGains = new WeakMap<AudioBuffer, number>();
+
+function measuredClipGain(buffer: AudioBuffer): number {
+    let gain = clipGains.get(buffer);
+    if (gain === undefined) {
+        try {
+            const m = measureLoudness(buffer);
+            gain = clipNormalizationGain(m.loudnessDb, m.peakDb);
+        } catch {
+            gain = 1;
+        }
+        clipGains.set(buffer, gain);
+    }
+    return gain;
+}
+
+/** A soundboard clip playing now, for normalization. A streamed clip has an
+ *  analyser and is measured as it plays; a decoded one has its gain. */
+interface PlayingClip {
+    norm: GainNode;
+    analyser: AnalyserNode | null;
+    level: number | null;
+    /** The measured gain of a decoded clip. */
+    gain: number;
+}
 
 interface RoutedSource {
     source: MediaStreamAudioSourceNode;
@@ -88,6 +122,8 @@ export interface CallAudioGraph {
      *  Returns a function that disconnects it, or null when it cannot. */
     playElement(el: HTMLMediaElement, gain: number): (() => void) | null;
     setNormalize(on: boolean): void;
+    /** Normalize soundboard clips (separate from voices). */
+    setNormalizeSounds(on: boolean): void;
     /** How the vocal cut on screen-share sound behaves. */
     setVocalCutMode(mode: VocalCutMode): void;
     /** Whether any routed element or playing soundboard clip carries the
@@ -163,6 +199,7 @@ export function createCallAudioGraph(opts: {
     sinkId: string | null;
     muted: boolean;
     normalize: boolean;
+    normalizeSounds: boolean;
     onSuspendedChange: () => void;
 }): CallAudioGraph | null {
     if (typeof AudioContext === "undefined") return null;
@@ -210,6 +247,7 @@ export function createCallAudioGraph(opts: {
 
     const routed = new Map<HTMLAudioElement, RoutedSource>();
     let normalize = opts.normalize;
+    let normalizeSounds = opts.normalizeSounds;
     let timer: ReturnType<typeof setInterval> | null = null;
     let closed = false;
     const buf = new Float32Array(2048);
@@ -238,6 +276,12 @@ export function createCallAudioGraph(opts: {
     const soundCuts = new Set<BiquadFilterNode[]>();
     /** Stop callbacks for active playBuffer clips so close() tears them down. */
     const activeBuffers = new Set<() => void>();
+    /** Soundboard clips playing now, so normalization follows the setting. */
+    const clips = new Set<PlayingClip>();
+    const streamingClips = () => {
+        for (const c of clips) if (c.analyser) return true;
+        return false;
+    };
     const hasCuts = () => cutCount > 0 || soundCuts.size > 0;
     const speechTick = () => {
         if (ctx.state !== "running") return;
@@ -273,21 +317,37 @@ export function createCallAudioGraph(opts: {
     const tick = () => {
         if (ctx.state !== "running") return;
         const now = ctx.currentTime;
-        for (const r of routed.values()) {
-            r.analyser.getFloatTimeDomainData(buf);
-            const step = normalizerStep(
-                r.state,
-                rmsDb(buf),
-                NORMALIZE_TICK_MS / 1000,
-                r.norm.gain.value,
-            );
-            if (step === null) continue;
-            r.norm.gain.setTargetAtTime(step.gain, now, step.timeConstant);
-            if (r.key) rememberLevel(r.key, r.state);
-        }
+        if (normalize)
+            for (const r of routed.values()) {
+                r.analyser.getFloatTimeDomainData(buf);
+                const step = normalizerStep(
+                    r.state,
+                    rmsDb(buf),
+                    NORMALIZE_TICK_MS / 1000,
+                    r.norm.gain.value,
+                );
+                if (step === null) continue;
+                r.norm.gain.setTargetAtTime(step.gain, now, step.timeConstant);
+                if (r.key) rememberLevel(r.key, r.state);
+            }
+        if (normalizeSounds)
+            for (const c of clips) {
+                if (!c.analyser) continue;
+                c.analyser.getFloatTimeDomainData(buf);
+                const step = clipNormalizerStep(
+                    c,
+                    rmsDb(buf),
+                    c.norm.gain.value,
+                );
+                if (step === null) continue;
+                c.norm.gain.setTargetAtTime(step.gain, now, step.timeConstant);
+            }
     };
     const syncTimer = () => {
-        const want = normalize && routed.size > 0 && !closed;
+        const want =
+            ((normalize && routed.size > 0) ||
+                (normalizeSounds && streamingClips())) &&
+            !closed;
         if (want && timer === null)
             timer = setInterval(tick, NORMALIZE_TICK_MS);
         else if (!want && timer !== null) {
@@ -308,6 +368,32 @@ export function createCallAudioGraph(opts: {
         if (!soundCuts.delete(chain)) return;
         for (const f of chain) f.disconnect();
         syncSpeechTimer();
+    };
+    /** A soundboard clip's normalization stage. `buffer` for a decoded clip
+     *  (gain measured up front); without one the clip is measured live
+     *  through an analyser fed from `src`. */
+    const addClip = (src: AudioNode, buffer?: AudioBuffer): PlayingClip => {
+        const norm = ctx.createGain();
+        let analyser: AnalyserNode | null = null;
+        let gain = 1;
+        if (buffer) {
+            gain = measuredClipGain(buffer);
+        } else {
+            analyser = ctx.createAnalyser();
+            analyser.fftSize = buf.length;
+            src.connect(analyser);
+        }
+        norm.gain.value = normalizeSounds ? gain : 1;
+        const clip: PlayingClip = { norm, analyser, level: null, gain };
+        clips.add(clip);
+        syncTimer();
+        return clip;
+    };
+    const dropClip = (clip: PlayingClip) => {
+        if (!clips.delete(clip)) return;
+        clip.norm.disconnect();
+        clip.analyser?.disconnect();
+        syncTimer();
     };
 
     const start = async () => {
@@ -409,8 +495,9 @@ export function createCallAudioGraph(opts: {
                 const g = ctx.createGain();
                 g.gain.value = gain;
                 src.buffer = buffer;
+                const clip = addClip(src, buffer);
                 const chain = addSoundCut();
-                connectThrough(src, chain, g);
+                connectThrough(src, [clip.norm, ...chain], g);
                 g.connect(limiter);
                 let ended = false;
                 let stallTimer: ReturnType<typeof setTimeout> | null = null;
@@ -426,6 +513,7 @@ export function createCallAudioGraph(opts: {
                     src.disconnect();
                     g.disconnect();
                     dropSoundCut(chain);
+                    dropClip(clip);
                     onEnd?.();
                 };
                 const stop = () => {
@@ -464,14 +552,16 @@ export function createCallAudioGraph(opts: {
                 const src = ctx.createMediaElementSource(el);
                 const g = ctx.createGain();
                 g.gain.value = gain;
+                const clip = addClip(src);
                 const chain = addSoundCut();
-                connectThrough(src, chain, g);
+                connectThrough(src, [clip.norm, ...chain], g);
                 g.connect(limiter);
                 void start();
                 return () => {
                     src.disconnect();
                     g.disconnect();
                     dropSoundCut(chain);
+                    dropClip(clip);
                 };
             } catch {
                 return null;
@@ -479,15 +569,38 @@ export function createCallAudioGraph(opts: {
         },
         setNormalize(on) {
             normalize = on;
+            const glide = (node: GainNode, value: number) => {
+                if (ctx.state === "running") {
+                    node.gain.setTargetAtTime(value, ctx.currentTime, 0.1);
+                } else {
+                    node.gain.value = value;
+                }
+            };
             if (!on)
                 for (const r of routed.values()) {
                     r.state.level = null;
-                    if (ctx.state === "running") {
-                        r.norm.gain.setTargetAtTime(1, ctx.currentTime, 0.1);
-                    } else {
-                        r.norm.gain.value = 1;
-                    }
+                    glide(r.norm, 1);
                 }
+            syncTimer();
+        },
+        setNormalizeSounds(on) {
+            normalizeSounds = on;
+            const glide = (node: GainNode, value: number) => {
+                if (ctx.state === "running") {
+                    node.gain.setTargetAtTime(value, ctx.currentTime, 0.1);
+                } else {
+                    node.gain.value = value;
+                }
+            };
+            for (const c of clips) {
+                if (c.analyser) {
+                    // A streamed clip relearns from the next window.
+                    c.level = null;
+                    if (!on) glide(c.norm, 1);
+                } else {
+                    glide(c.norm, on ? c.gain : 1);
+                }
+            }
             syncTimer();
         },
         setVocalCutMode(mode) {
@@ -536,6 +649,7 @@ export function createCallAudioGraph(opts: {
             closed = true;
             for (const stop of [...activeBuffers]) stop();
             for (const chain of [...soundCuts]) dropSoundCut(chain);
+            for (const clip of [...clips]) dropClip(clip);
             syncTimer();
             syncSpeechTimer();
             unwatchAll();

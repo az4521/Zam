@@ -677,6 +677,18 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "voice",
+        label: t("settingsSearch.normalizeSoundboard"),
+        keywords: [
+            "soundboard",
+            "sounds",
+            "normalization",
+            "normalize",
+            "loudness",
+            "volume",
+        ],
+    },
+    {
+        tab: "voice",
         label: t("settingsSearch.shareVocalCut"),
         keywords: [
             "screen share",

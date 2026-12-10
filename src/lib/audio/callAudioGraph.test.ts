@@ -141,6 +141,7 @@ describe("createCallAudioGraph", () => {
             sinkId: null,
             muted: false,
             normalize: false,
+            normalizeSounds: false,
             onSuspendedChange: vi.fn(),
         })!;
         const el = {
@@ -174,6 +175,7 @@ describe("createCallAudioGraph", () => {
             sinkId: null,
             muted: false,
             normalize: true,
+            normalizeSounds: false,
             onSuspendedChange: vi.fn(),
         })!;
         lastCtx.state = "suspended";
@@ -211,6 +213,7 @@ describe("createCallAudioGraph", () => {
             sinkId: null,
             muted: false,
             normalize: false,
+            normalizeSounds: false,
             onSuspendedChange: vi.fn(),
         })!;
         lastCtx.state = "suspended";

@@ -20,6 +20,7 @@
         setMeshPublicStun,
         setMicGainMode,
         setNormalizeCallAudio,
+        setNormalizeSoundboard,
         setShareVocalCutEnabled,
         setShareVocalCutOnlyTalking,
         setCallSoundsEnabled,
@@ -94,6 +95,7 @@
         setVoiceOutputDevice,
         setVoiceOutputVolume,
         setVoiceNormalization,
+        setSoundboardNormalization,
         setShareVocalCut,
         updateServiceWorkerRingEnabled,
         setVoiceCaptureConstraints,
@@ -655,6 +657,24 @@
                     setVoiceNormalization(v);
                 }}
                 label={t("voiceAudioSettings.normalizeVoices")}
+            />
+        </div>
+        <div class="mt-3 flex items-center gap-3">
+            <div class="flex-1">
+                <p class="text-sm text-zam-textPrimary">
+                    {t("voiceAudioSettings.normalizeSoundboard")}
+                </p>
+                <p class="text-xs text-zam-textMuted">
+                    {t("voiceAudioSettings.normalizeSoundboardHint")}
+                </p>
+            </div>
+            <ToggleSwitch
+                checked={settingsState.normalizeSoundboard}
+                onChange={(v) => {
+                    setNormalizeSoundboard(v);
+                    setSoundboardNormalization(v);
+                }}
+                label={t("voiceAudioSettings.normalizeSoundboard")}
             />
         </div>
         <div class="mt-3 flex items-center gap-3">

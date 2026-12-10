@@ -575,6 +575,8 @@ let voiceOutputDeviceId: string | null = null;
 let voiceOutputVolume = 1;
 // Incoming-voice normalization; captured at join like the above.
 let voiceNormalize = false;
+// Soundboard clip normalization; separate switch, captured the same way.
+let soundNormalize = true;
 // Vocal cut on screen-share sound (utils/shareVocalCut); captured at join.
 let shareVocalCut: VocalCutMode = "off";
 
@@ -599,6 +601,7 @@ function ensureAudioGraph(call: ActiveVoiceCall): CallAudioGraph | null {
                 sinkId: voiceOutputDeviceId,
                 muted: voicePlaybackMuted,
                 normalize: voiceNormalize,
+                normalizeSounds: soundNormalize,
                 onSuspendedChange: () => refreshPlaybackBlocked(call),
             }) ?? false;
         if (call.audioGraph) call.audioGraph.setVocalCutMode(shareVocalCut);
@@ -3298,6 +3301,7 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
     voiceOutputDeviceId = settingsState.audioOutputDeviceId;
     voiceOutputVolume = settingsState.callOutputVolume;
     voiceNormalize = settingsState.normalizeCallAudio;
+    soundNormalize = settingsState.normalizeSoundboard;
     shareVocalCut = vocalCutMode(
         settingsState.shareVocalCut,
         settingsState.shareVocalCutOnlyTalking,
@@ -4040,6 +4044,14 @@ export function setVoiceOutputDevice(deviceId: string | null): void {
     if (!activeVoice) return;
     for (const el of activeVoice.audioEls) applyVoiceSink(el);
     if (activeVoice.audioGraph) activeVoice.audioGraph.setSink(deviceId);
+}
+
+/** Turn soundboard clip normalization on or off for the live call and later
+ *  joins. Clips always play through the graph, so nothing is rerouted. */
+export function setSoundboardNormalization(on: boolean): void {
+    soundNormalize = on;
+    if (!activeVoice) return;
+    (activeVoice.audioGraph || null)?.setNormalizeSounds(on);
 }
 
 /** Turn incoming-voice normalization on or off for the live call and later

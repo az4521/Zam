@@ -15051,6 +15051,7 @@ export {
     setVoiceOutputDevice,
     setVoiceOutputVolume,
     setVoiceNormalization,
+    setSoundboardNormalization,
     setShareVocalCut,
     setVoiceInputDevice,
     setScreenShareEnabled,

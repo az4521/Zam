@@ -3427,6 +3427,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.normalizeVoices": "Égaliser le volume des voix",
     "voiceAudioSettings.normalizeVoicesHint":
         "Monte automatiquement les personnes trop faibles et baisse celles trop fortes, pour ne pas avoir à régler le volume de chacun à la main.",
+    "voiceAudioSettings.normalizeSoundboard":
+        "Égaliser le volume de la table de sons",
+    "voiceAudioSettings.normalizeSoundboardHint":
+        "Joue les sons de la table de sons en appel à un volume similaire, pour qu'un clip faible soit audible et qu'un clip fort ne vous assourdisse pas.",
     "voiceAudioSettings.shareVocalCut":
         "Garder les voix claires par-dessus le son partagé",
     "voiceAudioSettings.shareVocalCutHint":
@@ -4755,6 +4759,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.echoCancellation": "Annulation de l'écho",
     "settingsSearch.autoGainControl": "Contrôle automatique du gain",
     "settingsSearch.normalizeVoices": "Égaliser le volume des voix",
+    "settingsSearch.normalizeSoundboard":
+        "Égaliser le volume de la table de sons",
     "settingsSearch.shareVocalCut":
         "Garder les voix claires par-dessus le son partagé",
     "settingsSearch.mirrorMyCamera": "Afficher ma caméra en miroir",

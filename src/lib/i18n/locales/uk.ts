@@ -3487,6 +3487,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.normalizeVoices": "Вирівнювати гучність голосів",
     "voiceAudioSettings.normalizeVoicesHint":
         "Автоматично підсилює тихих людей і приглушує гучних, щоб вам не доводилося налаштовувати гучність кожного вручну.",
+    "voiceAudioSettings.normalizeSoundboard": "Вирівнювати гучність саундборда",
+    "voiceAudioSettings.normalizeSoundboardHint":
+        "Відтворює звуки саундборда у дзвінках з подібною гучністю: тихі чути, а гучні не оглушують.",
     "voiceAudioSettings.shareVocalCut":
         "Зберігати розбірливість голосів поверх спільного звуку",
     "voiceAudioSettings.shareVocalCutHint":
@@ -4750,6 +4753,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.echoCancellation": "Усунення відлуння",
     "settingsSearch.autoGainControl": "Автоматичне регулювання підсилення",
     "settingsSearch.normalizeVoices": "Вирівнювати гучність голосів",
+    "settingsSearch.normalizeSoundboard": "Вирівнювати гучність саундборда",
     "settingsSearch.shareVocalCut":
         "Зберігати розбірливість голосів поверх спільного звуку",
     "settingsSearch.mirrorMyCamera": "Віддзеркалювати мою камеру",

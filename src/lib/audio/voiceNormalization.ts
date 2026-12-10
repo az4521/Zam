@@ -150,3 +150,39 @@ export function speechWindow(
         windowDb >= floor + SPEECH_ABOVE_FLOOR_DB
     );
 }
+
+/** Highest sample peak, in dBFS, a soundboard clip may be lifted to. The
+ *  shared soft clipper would catch more, but audibly. */
+export const CLIP_PEAK_CEILING_DB = -1;
+
+/** Normalization gain for a whole soundboard clip whose gated loudness and
+ *  sample peak are known (soundLoudness.measureLoudness): the same target and
+ *  range as voices, but a boost never lifts the peak past
+ *  CLIP_PEAK_CEILING_DB. Turning a clip down is never limited. 1 for silence. */
+export function clipNormalizationGain(
+    loudnessDb: number,
+    peakDb: number,
+): number {
+    const gain = normalizationGain(
+        Number.isFinite(loudnessDb) ? loudnessDb : null,
+    );
+    if (gain === null) return 1;
+    if (gain <= 1 || !Number.isFinite(peakDb)) return gain;
+    const headroom = 10 ** ((CLIP_PEAK_CEILING_DB - peakDb) / 20);
+    return Math.max(1, Math.min(gain, headroom));
+}
+
+/** One window of a soundboard clip still downloading, normalized as it
+ *  plays. Unlike a voice there is no noise floor to learn: a clip is all
+ *  content, so every window above the gate moves the level. Null while
+ *  nothing above the gate has played: hold the gain. */
+export function clipNormalizerStep(
+    state: { level: number | null },
+    windowDb: number,
+    currentGain: number,
+): { gain: number; timeConstant: number } | null {
+    state.level = nextSpeechLevel(state.level, windowDb);
+    const gain = normalizationGain(state.level);
+    if (gain === null) return null;
+    return { gain, timeConstant: gainTimeConstant(currentGain, gain) };
+}

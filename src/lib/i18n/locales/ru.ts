@@ -3492,6 +3492,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.normalizeVoices": "Выравнивать громкость голосов",
     "voiceAudioSettings.normalizeVoicesHint":
         "Автоматически делает тихих людей громче, а громких - тише, чтобы вам не приходилось настраивать громкость каждого вручную.",
+    "voiceAudioSettings.normalizeSoundboard":
+        "Выравнивать громкость звуковой панели",
+    "voiceAudioSettings.normalizeSoundboardHint":
+        "Воспроизводит звуки звуковой панели в звонках с похожей громкостью: тихие слышно, а громкие не оглушают.",
     "voiceAudioSettings.shareVocalCut":
         "Сохранять разборчивость голосов поверх общего звука",
     "voiceAudioSettings.shareVocalCutHint":
@@ -4756,6 +4760,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.echoCancellation": "Эхоподавление",
     "settingsSearch.autoGainControl": "Автоматическая регулировка усиления",
     "settingsSearch.normalizeVoices": "Выравнивать громкость голосов",
+    "settingsSearch.normalizeSoundboard":
+        "Выравнивать громкость звуковой панели",
     "settingsSearch.shareVocalCut":
         "Сохранять разборчивость голосов поверх общего звука",
     "settingsSearch.mirrorMyCamera": "Зеркалить мою камеру",

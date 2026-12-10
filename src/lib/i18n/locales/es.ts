@@ -3484,6 +3484,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.normalizeVoices": "Igualar el volumen de las voces",
     "voiceAudioSettings.normalizeVoicesHint":
         "Sube automáticamente a quien habla bajo y baja a quien habla alto, para que no tengas que ajustar el volumen de cada persona a mano.",
+    "voiceAudioSettings.normalizeSoundboard":
+        "Igualar el volumen del panel de sonidos",
+    "voiceAudioSettings.normalizeSoundboardHint":
+        "Reproduce los sonidos del panel en las llamadas con un volumen parecido, para que un clip bajo se oiga y uno alto no atrone.",
     "voiceAudioSettings.shareVocalCut":
         "Mantener las voces claras sobre el audio compartido",
     "voiceAudioSettings.shareVocalCutHint":
@@ -4808,6 +4812,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.echoCancellation": "Cancelación de eco",
     "settingsSearch.autoGainControl": "Control automático de ganancia",
     "settingsSearch.normalizeVoices": "Igualar el volumen de las voces",
+    "settingsSearch.normalizeSoundboard":
+        "Igualar el volumen del panel de sonidos",
     "settingsSearch.shareVocalCut":
         "Mantener las voces claras sobre el audio compartido",
     "settingsSearch.mirrorMyCamera": "Reflejar mi cámara",

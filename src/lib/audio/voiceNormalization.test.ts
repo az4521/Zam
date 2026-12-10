@@ -13,6 +13,9 @@ import {
     createNormalizer,
     normalizerStep,
     NORMALIZE_MAX_NOISE_DB,
+    clipNormalizationGain,
+    clipNormalizerStep,
+    CLIP_PEAK_CEILING_DB,
 } from "./voiceNormalization";
 
 describe("rmsDb", () => {
@@ -122,5 +125,55 @@ describe("normalizerStep noise cap", () => {
         let step = null;
         for (let i = 0; i < 20; i++) step = normalizerStep(state, -8, 0.1, 1);
         expect(step!.gain).toBeLessThan(1);
+    });
+});
+
+describe("clipNormalizationGain", () => {
+    it("turns a loud clip down to the voice target", () => {
+        expect(
+            clipNormalizationGain(NORMALIZE_TARGET_DB + 12, -0.1),
+        ).toBeCloseTo(10 ** (-12 / 20));
+    });
+    it("boosts a quiet clip only as far as its peak allows", () => {
+        // 10 dB quiet, but only 4 dB of headroom below the ceiling.
+        const gain = clipNormalizationGain(
+            NORMALIZE_TARGET_DB - 10,
+            CLIP_PEAK_CEILING_DB - 4,
+        );
+        expect(gain).toBeCloseTo(10 ** (4 / 20));
+    });
+    it("boosts fully when the peak has room", () => {
+        expect(clipNormalizationGain(NORMALIZE_TARGET_DB - 6, -30)).toBeCloseTo(
+            10 ** (6 / 20),
+        );
+    });
+    it("stays within the voice range", () => {
+        expect(clipNormalizationGain(10, 10)).toBe(NORMALIZE_MIN_GAIN);
+        expect(clipNormalizationGain(-70, -60)).toBe(NORMALIZE_MAX_GAIN);
+    });
+    it("leaves silence alone and never cuts a clip that is already peaking", () => {
+        expect(clipNormalizationGain(-Infinity, -Infinity)).toBe(1);
+        expect(clipNormalizationGain(NORMALIZE_TARGET_DB - 6, 0)).toBe(1);
+    });
+});
+
+describe("clipNormalizerStep", () => {
+    it("holds until something above the gate plays", () => {
+        const state = { level: null };
+        expect(clipNormalizerStep(state, NORMALIZE_GATE_DB - 5, 1)).toBeNull();
+        expect(clipNormalizerStep(state, -Infinity, 1)).toBeNull();
+    });
+    it("turns a loud clip down quickly from its first window", () => {
+        const state = { level: null };
+        const step = clipNormalizerStep(state, NORMALIZE_TARGET_DB + 6, 1);
+        expect(step?.gain).toBeCloseTo(10 ** (-6 / 20));
+        expect(step?.timeConstant).toBe(gainTimeConstant(1, 0.5));
+    });
+    it("counts steady loud content, which a voice's floor gate would not", () => {
+        const state = { level: null };
+        let step = null;
+        for (let i = 0; i < 10; i++)
+            step = clipNormalizerStep(state, NORMALIZE_TARGET_DB + 10, 1);
+        expect(step?.gain).toBeLessThan(0.4);
     });
 });

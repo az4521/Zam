@@ -3451,6 +3451,9 @@ export const en = {
     "voiceAudioSettings.normalizeVoices": "Even out voice volumes",
     "voiceAudioSettings.normalizeVoicesHint":
         "Automatically turns quiet people up and loud people down, so you don't have to set everyone's volume by hand.",
+    "voiceAudioSettings.normalizeSoundboard": "Even out soundboard volumes",
+    "voiceAudioSettings.normalizeSoundboardHint":
+        "Plays soundboard sounds in calls at a similar loudness, so a quiet clip is audible and a loud one doesn't blast.",
     "voiceAudioSettings.shareVocalCut": "Keep voices clear over shared audio",
     "voiceAudioSettings.shareVocalCutHint":
         "Turns down the speech frequencies of screen share sound and soundboard sounds, like music in a shop, so people talking are easier to hear.",
@@ -4702,6 +4705,7 @@ export const en = {
     "settingsSearch.echoCancellation": "Echo cancellation",
     "settingsSearch.autoGainControl": "Auto gain control",
     "settingsSearch.normalizeVoices": "Even out voice volumes",
+    "settingsSearch.normalizeSoundboard": "Even out soundboard volumes",
     "settingsSearch.shareVocalCut": "Keep voices clear over shared audio",
     "settingsSearch.mirrorMyCamera": "Mirror my camera",
     "settingsSearch.videoCodec": "Video codec",

@@ -3103,6 +3103,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.normalizeVoices": "声の音量を均一にする",
     "voiceAudioSettings.normalizeVoicesHint":
         "声の小さい人を自動で大きく、大きい人を小さくするので、全員の音量を手動で調整する必要がありません。",
+    "voiceAudioSettings.normalizeSoundboard": "サウンドボードの音量を均一化",
+    "voiceAudioSettings.normalizeSoundboardHint":
+        "通話中のサウンドボードの音を同じくらいの音量で再生します。小さい音は聞こえるように、大きい音はうるさくならないようにします。",
     "voiceAudioSettings.shareVocalCut":
         "共有音声の上でも声を聞き取りやすくする",
     "voiceAudioSettings.shareVocalCutHint":
@@ -4177,6 +4180,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.echoCancellation": "エコーキャンセル",
     "settingsSearch.autoGainControl": "自動ゲイン調整",
     "settingsSearch.normalizeVoices": "音量を均一化",
+    "settingsSearch.normalizeSoundboard": "サウンドボードの音量を均一化",
     "settingsSearch.shareVocalCut": "共有音声の上でも声を聞き取りやすくする",
     "settingsSearch.mirrorMyCamera": "カメラをミラー表示",
     "settingsSearch.videoCodec": "映像コーデック",

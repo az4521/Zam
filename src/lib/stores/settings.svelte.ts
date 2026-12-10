@@ -781,6 +781,8 @@ export const settingsState = $state({
     soundIntervalMs: readSoundInterval(),
     /** Even out how loud each remote speaker plays (receive side). */
     normalizeCallAudio: readAccountBool("normalizeCallAudio", false),
+    /** Even out how loud soundboard clips play in calls (receive side). */
+    normalizeSoundboard: readAccountBool("normalizeSoundboard", true),
     /** Cut the speech band out of screen-share sound so voices stay clear
      *  over it (receive side, utils/shareVocalCut). */
     shareVocalCut: readAccountBool("shareVocalCut", false),
@@ -1344,6 +1346,10 @@ export function reloadAccountSettings(): void {
     settingsState.normalizeCallAudio = readAccountBool(
         "normalizeCallAudio",
         false,
+    );
+    settingsState.normalizeSoundboard = readAccountBool(
+        "normalizeSoundboard",
+        true,
     );
     settingsState.shareVocalCut = readAccountBool("shareVocalCut", false);
     settingsState.shareVocalCutOnlyTalking = readAccountBool(
@@ -2054,6 +2060,11 @@ export function setMicGainMode(value: MicGainMode): void {
 export function setNormalizeCallAudio(value: boolean): void {
     settingsState.normalizeCallAudio = value;
     writeAccountBool("normalizeCallAudio", value);
+}
+
+export function setNormalizeSoundboard(value: boolean): void {
+    settingsState.normalizeSoundboard = value;
+    writeAccountBool("normalizeSoundboard", value);
 }
 
 export function setShareVocalCutEnabled(value: boolean): void {

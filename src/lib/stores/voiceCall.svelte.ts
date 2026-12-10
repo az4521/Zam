@@ -644,6 +644,7 @@ export function initVoiceCall(): () => void {
         settingsState.noiseSuppressionMode === "deepfilter" ||
         settingsState.micGainMode === "normalize" ||
         settingsState.normalizeCallAudio ||
+        settingsState.normalizeSoundboard ||
         (settingsState.shareVocalCut && settingsState.shareVocalCutOnlyTalking);
     let lastReportedNeedsTimers: boolean | null = null;
 

@@ -3210,6 +3210,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.normalizeVoices": "均衡人声音量",
     "voiceAudioSettings.normalizeVoicesHint":
         "自动调大声音小的人、调小声音大的人，这样你就不必手动设置每个人的音量。",
+    "voiceAudioSettings.normalizeSoundboard": "均衡音效板音量",
+    "voiceAudioSettings.normalizeSoundboardHint":
+        "以相近的响度播放通话中的音效，让小声的片段听得见，大声的片段不刺耳。",
     "voiceAudioSettings.shareVocalCut": "在共享音频上保持人声清晰",
     "voiceAudioSettings.shareVocalCutHint":
         "像商场背景音乐一样，降低屏幕共享声音和音效板音效中的人声频段，让说话的人更容易听清。",
@@ -4345,6 +4348,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.echoCancellation": "回声消除",
     "settingsSearch.autoGainControl": "自动增益控制",
     "settingsSearch.normalizeVoices": "均衡人声音量",
+    "settingsSearch.normalizeSoundboard": "均衡音效板音量",
     "settingsSearch.shareVocalCut": "在共享音频上保持人声清晰",
     "settingsSearch.mirrorMyCamera": "镜像我的摄像头",
     "settingsSearch.videoCodec": "视频编解码器",

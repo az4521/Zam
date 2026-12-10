@@ -3449,6 +3449,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.normalizeVoices": "Stimmlautstärke angleichen",
     "voiceAudioSettings.normalizeVoicesHint":
         "Macht leise Personen automatisch lauter und laute leiser, damit du nicht die Lautstärke jeder Person einzeln einstellen musst.",
+    "voiceAudioSettings.normalizeSoundboard":
+        "Soundboard-Lautstärke angleichen",
+    "voiceAudioSettings.normalizeSoundboardHint":
+        "Spielt Soundboard-Sounds in Anrufen ähnlich laut ab, damit leise Clips hörbar sind und laute nicht dröhnen.",
     "voiceAudioSettings.shareVocalCut":
         "Stimmen über geteiltem Ton verständlich halten",
     "voiceAudioSettings.shareVocalCutHint":
@@ -4786,6 +4790,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.echoCancellation": "Echounterdrückung",
     "settingsSearch.autoGainControl": "Automatische Pegelanpassung",
     "settingsSearch.normalizeVoices": "Stimmlautstärke angleichen",
+    "settingsSearch.normalizeSoundboard": "Soundboard-Lautstärke angleichen",
     "settingsSearch.shareVocalCut":
         "Stimmen über geteiltem Ton verständlich halten",
     "settingsSearch.mirrorMyCamera": "Meine Kamera spiegeln",
