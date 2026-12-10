@@ -68,6 +68,7 @@ const {
     downloadAttachment,
 } = require("./discordAttachments.cjs");
 const { fetchLinkPage, netRequestFetch } = require("./linkPage.cjs");
+const { fetchGitRefs } = require("./gitRefs.cjs");
 const dns = require("dns");
 const { createUpdateGuard } = require("./updateGuard.cjs");
 const {
@@ -1486,6 +1487,13 @@ ipcMain.handle("link-page:fetch", (_e, url, mode) =>
         fetch: linkPageFetch,
         lookup: (h, o) => dns.promises.lookup(h, o),
     }),
+);
+
+// Plugin branch -> SHA lookups (gitRefs.cjs): the git ref advertisement, read
+// with the git User-Agent through the same proxy-aware net fetch. Null on failure.
+const gitRefsFetch = netRequestFetch(net);
+ipcMain.handle("git-refs:fetch", (_e, owner, repo) =>
+    fetchGitRefs(owner, repo, { fetch: gitRefsFetch }),
 );
 
 // --- Call priority -------------------------------------------------------

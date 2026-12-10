@@ -112,6 +112,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PluginSocketsPlugin.class);
         registerPlugin(SharedFilePlugin.class);
         registerPlugin(LinkPagePlugin.class);
+        registerPlugin(GitRefsPlugin.class);
         registerPlugin(NativeVaultPlugin.class);
         bridgeStarted = true;
         super.onCreate(savedInstanceState);

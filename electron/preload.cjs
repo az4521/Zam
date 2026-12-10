@@ -93,6 +93,11 @@ contextBridge.exposeInMainWorld("desktop", {
         fetch: (url, mode) =>
             ipcRenderer.invoke("link-page:fetch", String(url), String(mode)),
     },
+    // Plugin branch -> SHA through the git ref advertisement (gitRefs.cjs).
+    gitRefs: {
+        fetch: (owner, repo) =>
+            ipcRenderer.invoke("git-refs:fetch", String(owner), String(repo)),
+    },
     // The call's pop-out window (main.cjs, CALL_PIP_FRAME). Main moves it with
     // the cursor during a drag and reports a drop back over the app's window.
     callPip: {

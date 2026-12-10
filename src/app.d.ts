@@ -214,6 +214,11 @@ declare global {
                     | null
                 >;
             };
+            /** Plugin branch -> SHA: the repo's git ref advertisement, read in
+             *  main (electron/gitRefs.cjs). Null on any failure. */
+            gitRefs?: {
+                fetch(owner: string, repo: string): Promise<string | null>;
+            };
             /** Settings > General > Network (electron/proxy.cjs). */
             proxy?: {
                 info: () => Promise<DesktopProxyInfo>;

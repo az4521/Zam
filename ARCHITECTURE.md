@@ -737,7 +737,7 @@ plugin entry.
 `blob:` is already in `script-src`.
 
 **Repo plugins are pinned to a commit.** Install and update resolve the repo branch to a commit SHA
-through the unauthenticated GitHub commits API (`repo.ts` `commitShaApiUrl`). Install then fetches
+through the unauthenticated GitHub commits API (`repo.ts` `commitShaApiUrl`) only as a fallback. On the desktop shell (`electron/gitRefs.cjs`) and Android (`GitRefsPlugin.java`) the branch is read from git's smart-HTTP ref advertisement (`github.com/<owner>/<repo>.git/info/refs`, parsed by `gitRefs.ts`), which the REST rate limit does not cover; `commitSha.ts` caches it per repo for 60 seconds. A dev API override or the web build uses the API. Install then fetches
 the manifest and bundle at that SHA; update also fetches the index at it. (Install still reads the
 entry path from the Browse index at the branch head, so a moved path fails closed with a 404.) If the SHA can't be resolved, the install or update fails with a
 visible error; it never falls back to the branch head. The SHA is stored with the installed record

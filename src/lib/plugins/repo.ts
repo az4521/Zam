@@ -235,6 +235,11 @@ export function pinnedFileUrl(
 /**
  * Build the GitHub API URL for resolving a branch to a commit SHA.
  */
+/** True when a dev build points plugin lookups at a local stand-in for GitHub. */
+export function hasDevPluginApiBase(): boolean {
+    return devBase("zam.dev.pluginApiBase") !== null;
+}
+
 export function commitShaApiUrl(ref: RepoRef): string {
     return `${devBase("zam.dev.pluginApiBase") ?? API_BASE}repos/${ref.owner}/${ref.repo}/commits/${encodeURIComponent(ref.branch)}`;
 }
