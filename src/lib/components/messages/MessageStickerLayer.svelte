@@ -391,6 +391,7 @@
                 <button
                     type="button"
                     draggable={false}
+                    data-sticker-event-id={sticker.eventId}
                     onpointerdown={(e) => e.stopPropagation()}
                     onclick={(e) => openStickerInfo(e, sticker)}
                     aria-label={t("stickerAttachment.stickerAlt", {

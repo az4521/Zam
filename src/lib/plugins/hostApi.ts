@@ -46,6 +46,7 @@ import {
     getPluginMedia,
     sendPluginEvent,
     getPluginEvent,
+    getPluginEventImages,
     getPluginRooms,
     getPluginState,
     listPluginState,
@@ -480,6 +481,8 @@ export function buildHostApi(opts: BuildHostApiOptions): PluginHost {
                 eventId: await sendPluginEvent(roomId, type, content),
             }),
             getEvent: (roomId, eventId) => getPluginEvent(roomId, eventId),
+            getEventImages: (roomId, eventId) =>
+                getPluginEventImages(roomId, eventId),
             getRooms: () => getPluginRooms(),
             getState: (roomId, type, stateKey) =>
                 getPluginState(roomId, type, stateKey),

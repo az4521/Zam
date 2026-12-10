@@ -428,6 +428,27 @@ export interface PluginEventSummary {
     isOwn: boolean;
 }
 
+/** One custom image on a message, for matrix.getEventImages. */
+export interface PluginEventImage {
+    /** emoticon: an inline custom emoji in the message's formatted_body;
+     *  reaction: a custom (mxc) reaction key on the message;
+     *  sticker: the message itself is an m.sticker;
+     *  attachedSticker: a sticker someone dropped onto the message. */
+    kind: "emoticon" | "reaction" | "sticker" | "attachedSticker";
+    /** The image's mxc:// URI, or null when the image is encrypted (use getMedia with sourceEventId). */
+    mxc: string | null;
+    /** Shortcode without colons, if known. */
+    shortcode: string | null;
+    /** The sticker's or image's body / alt text, if any. */
+    body: string | null;
+    /** The event's info block (mimetype, w, h, size) for stickers, if any. */
+    info: Record<string, unknown> | null;
+    /** The event that carries the image: the message for emoticon and sticker,
+     *  the m.reaction event (null when several people reacted; take any) for reaction,
+     *  the attachment event for attachedSticker. */
+    sourceEventId: string | null;
+}
+
 export interface PluginPresenceState {
     presence: "online" | "unavailable" | "offline";
     statusMsg: string | null;
@@ -1095,6 +1116,10 @@ export interface ZamPluginApi {
         ): Promise<{ eventId: string }>;
         /** One event the client has loaded, or null. */
         getEvent(roomId: string, eventId: string): PluginEventSummary | null;
+        /** Every custom image on a loaded event: inline custom emoji, custom
+         *  reaction keys, an m.sticker body, and stickers dropped onto it.
+         *  Empty when the room or event is not loaded. */
+        getEventImages(roomId: string, eventId: string): PluginEventImage[];
         /** The rooms (not spaces) and spaces you have joined. */
         getRooms(): PluginRoomSummary[];
         /** A room state event's content, or null if unset. */

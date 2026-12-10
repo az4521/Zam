@@ -13,8 +13,15 @@ import type {
     PluginMemberSummary,
     PluginTimelineMessage,
     PluginEventSummary,
+    PluginEventImage,
     PluginPresenceState,
 } from "../plugins/types";
+import {
+    attachedStickerImages,
+    emoticonEventImages,
+    reactionEventImages,
+    stickerEventImage,
+} from "$lib/utils/eventImages";
 import {
     selectRecentMessages,
     type PluginTimelineRecord,
@@ -40,7 +47,9 @@ import {
     getRoomAvatar,
     getRoomMembers,
     getRoomTopic,
+    getReactions,
     getRooms,
+    getStickerAttachments,
     getTimelineMessages,
     getUserPresence,
     mxcToHttp,
@@ -180,6 +189,35 @@ export function getPluginEvent(
         isRedacted: ev.isRedacted(),
         isOwn: ev.getSender() === matrixClient?.getUserId(),
     };
+}
+
+/**
+ * Every custom image on a loaded event. Content comes from the latest edit
+ * (`getContent()` returns the replacement once an edit is applied).
+ */
+export function getPluginEventImages(
+    roomId: string,
+    eventId: string,
+): PluginEventImage[] {
+    const room = getRoom(roomId);
+    const ev = room?.findEventById(eventId);
+    if (!room || !ev) return [];
+    const type = ev.getType();
+    const content = { ...(ev.getContent() ?? {}) } as Record<string, unknown>;
+    const out: PluginEventImage[] = [];
+    const sticker = stickerEventImage(eventId, type, content);
+    if (sticker) out.push(sticker);
+    out.push(
+        ...emoticonEventImages(
+            eventId,
+            typeof content.formatted_body === "string"
+                ? content.formatted_body
+                : undefined,
+        ),
+    );
+    out.push(...reactionEventImages(getReactions(room, eventId)));
+    out.push(...attachedStickerImages(getStickerAttachments(room, eventId)));
+    return out;
 }
 
 export function getPluginState(
