@@ -4,6 +4,17 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.69
+
+✨ **New**
+
+- **Hide widget invites in the media panel.** A puzzle button in the media panel hides the images that widget invites post.
+
+🐛 **Fixed**
+
+- **Games work in pop-out and picture-in-picture windows.** They no longer act as if you had not approved their permissions.
+- **Widgets can see older history.** Games no longer lose track of rounds older than the messages currently loaded.
+
 ## v1.67.68
 
 ✨ **New**
