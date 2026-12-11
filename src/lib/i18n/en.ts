@@ -2482,6 +2482,8 @@ export const en = {
     "roomMediaPanel.jumpToMessage": "Jump to message",
     "roomMediaPanel.media": "Media",
     "roomMediaPanel.closeMediaPanel": "Close media panel",
+    "roomMediaPanel.hideWidgetInvites": "Hide widget invites",
+    "roomMediaPanel.showWidgetInvites": "Show widget invites",
     "roomMediaPanel.media2": "Media ({length}{value})",
     "roomMediaPanel.files": "Files ({length}{value})",
     "roomMediaPanel.tryAgain": "Try again",

@@ -1,7 +1,11 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
-    import { Image as ImageIcon, MessageSquare } from "lucide-svelte";
-    import { currentImageLimits } from "$lib/stores/settings.svelte";
+    import { Image as ImageIcon, MessageSquare, Puzzle } from "lucide-svelte";
+    import {
+        currentImageLimits,
+        settingsState,
+        setHideWidgetLaunchesInMedia,
+    } from "$lib/stores/settings.svelte";
     import { untrack } from "svelte";
     import type { Room } from "matrix-js-sdk";
     import {
@@ -36,6 +40,7 @@
         imageTooLargeForTile,
         mediaViewerItem,
         mediaItemKey,
+        withoutWidgetLaunches,
         type RoomMediaItem,
     } from "$lib/utils/roomMedia";
     import { galleryPositionLabel } from "$lib/utils/mediaGallery";
@@ -95,7 +100,9 @@
     // other item lets go of it at once.
     let liveIds = new Set<string>();
 
-    const split = $derived(splitMediaItems(items));
+    // Every count, grid and empty state below reads the visible set, so
+    // hiding widget invites shrinks them all at once.
+    const split = $derived(splitMediaItems(visibleItems(items)));
     const visible = $derived(tab === "media" ? split.visual : split.files);
     const hasMore = $derived(!exhausted);
 
@@ -211,8 +218,17 @@
         }
     }
 
+    /** The items the panel shows: widget launches dropped when the user has
+     *  hidden them. Reads the setting, so call it inside a $derived or untracked
+     *  code path. */
+    function visibleItems(list: RoomMediaItem[]): RoomMediaItem[] {
+        return settingsState.hideWidgetLaunchesInMedia
+            ? withoutWidgetLaunches(list)
+            : list;
+    }
+
     function tabCount(): number {
-        const s = splitMediaItems(items);
+        const s = splitMediaItems(visibleItems(items));
         return (tab === "media" ? s.visual : s.files).length;
     }
 
@@ -660,39 +676,59 @@
 
     <div
         class="flex items-center gap-1 px-2 py-2 border-b border-zam-divider flex-shrink-0"
-        role="tablist"
     >
+        <div class="flex flex-1 items-center gap-1" role="tablist">
+            <button
+                id="room-media-tab-media"
+                role="tab"
+                aria-selected={tab === "media"}
+                aria-controls="room-media-tabpanel"
+                onclick={() => (tab = "media")}
+                class="flex-1 py-1 text-xs rounded transition-colors {tab ===
+                'media'
+                    ? 'bg-zam-messageHover text-zam-textPrimary'
+                    : 'text-zam-textMuted hover:text-zam-textPrimary'}"
+            >
+                {t("roomMediaPanel.media2", {
+                    length: split.visual.length,
+                    value: hasMore ? "+" : "",
+                })}
+            </button>
+            <button
+                id="room-media-tab-files"
+                role="tab"
+                aria-selected={tab === "files"}
+                aria-controls="room-media-tabpanel"
+                onclick={() => (tab = "files")}
+                class="flex-1 py-1 text-xs rounded transition-colors {tab ===
+                'files'
+                    ? 'bg-zam-messageHover text-zam-textPrimary'
+                    : 'text-zam-textMuted hover:text-zam-textPrimary'}"
+            >
+                {t("roomMediaPanel.files", {
+                    length: split.files.length,
+                    value: hasMore ? "+" : "",
+                })}
+            </button>
+        </div>
         <button
-            id="room-media-tab-media"
-            role="tab"
-            aria-selected={tab === "media"}
-            aria-controls="room-media-tabpanel"
-            onclick={() => (tab = "media")}
-            class="flex-1 py-1 text-xs rounded transition-colors {tab ===
-            'media'
+            type="button"
+            onclick={() =>
+                setHideWidgetLaunchesInMedia(
+                    !settingsState.hideWidgetLaunchesInMedia,
+                )}
+            aria-pressed={settingsState.hideWidgetLaunchesInMedia}
+            title={settingsState.hideWidgetLaunchesInMedia
+                ? t("roomMediaPanel.showWidgetInvites")
+                : t("roomMediaPanel.hideWidgetInvites")}
+            aria-label={settingsState.hideWidgetLaunchesInMedia
+                ? t("roomMediaPanel.showWidgetInvites")
+                : t("roomMediaPanel.hideWidgetInvites")}
+            class="flex-shrink-0 p-1 rounded transition-colors {settingsState.hideWidgetLaunchesInMedia
                 ? 'bg-zam-messageHover text-zam-textPrimary'
                 : 'text-zam-textMuted hover:text-zam-textPrimary'}"
         >
-            {t("roomMediaPanel.media2", {
-                length: split.visual.length,
-                value: hasMore ? "+" : "",
-            })}
-        </button>
-        <button
-            id="room-media-tab-files"
-            role="tab"
-            aria-selected={tab === "files"}
-            aria-controls="room-media-tabpanel"
-            onclick={() => (tab = "files")}
-            class="flex-1 py-1 text-xs rounded transition-colors {tab ===
-            'files'
-                ? 'bg-zam-messageHover text-zam-textPrimary'
-                : 'text-zam-textMuted hover:text-zam-textPrimary'}"
-        >
-            {t("roomMediaPanel.files", {
-                length: split.files.length,
-                value: hasMore ? "+" : "",
-            })}
+            <Puzzle class="w-4 h-4" />
         </button>
     </div>
 

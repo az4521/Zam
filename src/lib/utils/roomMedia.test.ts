@@ -15,6 +15,9 @@ import {
     videoSource,
     videoPoster,
     mediaTileSource,
+    withoutWidgetLaunches,
+    needsWidgetLaunchCheck,
+    type StoredMediaRepairRow,
     type MediaSourceEvent,
     type RoomMediaItem,
 } from "./roomMedia";
@@ -1253,5 +1256,79 @@ describe("mediaItemKey", () => {
     it("treats an explicit index 0 as a gallery item", () => {
         const item = { ...mediaItemFromEvent(ev())!, itemIndex: 0 };
         expect(mediaItemKey(item)).toBe("$1#0");
+    });
+});
+
+describe("widget launch messages", () => {
+    const launch = {
+        v: 1,
+        widget_id: "w",
+        bundle: "",
+        data: {},
+    };
+
+    it("flags an m.image carrying a valid launch request", () => {
+        const img = mediaItemFromEvent(
+            ev({
+                content: {
+                    msgtype: "m.image",
+                    body: "invite.png",
+                    url: "mxc://example.org/invite",
+                    "moe.crafty.widget_launch": launch,
+                },
+            }),
+        );
+        expect(img?.widgetLaunch).toBe(true);
+    });
+
+    it("leaves a plain m.image unflagged", () => {
+        const img = mediaItemFromEvent(
+            ev({
+                content: {
+                    msgtype: "m.image",
+                    body: "cat.png",
+                    url: "mxc://example.org/abc",
+                },
+            }),
+        );
+        expect(img?.widgetLaunch).toBeUndefined();
+    });
+
+    it("drops launch messages from the list and keeps the rest", () => {
+        const kept = item({ eventId: "$1", kind: "image" });
+        const launch = item({
+            eventId: "$2",
+            kind: "image",
+            widgetLaunch: true,
+        });
+        expect(withoutWidgetLaunches([kept, launch])).toEqual([kept]);
+    });
+});
+
+describe("needsWidgetLaunchCheck", () => {
+    const since = Date.UTC(2026, 11, 8);
+    const row = (over: Partial<StoredMediaRepairRow> = {}) => ({
+        eventId: "$1",
+        ts: since + 1000,
+        kind: "image",
+        ...over,
+    });
+
+    it("selects an unflagged single image from the window", () => {
+        expect(needsWidgetLaunchCheck(row())).toBe(true);
+    });
+
+    it("skips flagged rows, gallery rows, other kinds and older rows", () => {
+        expect(needsWidgetLaunchCheck(row({ widgetLaunch: true }))).toBe(false);
+        expect(needsWidgetLaunchCheck(row({ gallery: [] }))).toBe(false);
+        expect(needsWidgetLaunchCheck(row({ kind: "video" }))).toBe(false);
+        expect(needsWidgetLaunchCheck(row({ ts: since - 1 }))).toBe(false);
+    });
+
+    it("includes the day of slack before the first widget launch", () => {
+        expect(needsWidgetLaunchCheck(row({ ts: since }))).toBe(true);
+        expect(needsWidgetLaunchCheck(row({ ts: since - 1 }), since)).toBe(
+            false,
+        );
     });
 });

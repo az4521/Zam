@@ -2316,6 +2316,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomMediaPanel.jumpToMessage": "跳转到消息",
     "roomMediaPanel.media": "媒体",
     "roomMediaPanel.closeMediaPanel": "关闭媒体面板",
+    "roomMediaPanel.hideWidgetInvites": "隐藏小组件邀请",
+    "roomMediaPanel.showWidgetInvites": "显示小组件邀请",
     "roomMediaPanel.media2": "媒体（{length}{value}）",
     "roomMediaPanel.files": "文件（{length}{value}）",
     "roomMediaPanel.tryAgain": "重试",

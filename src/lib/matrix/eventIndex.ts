@@ -74,8 +74,11 @@ import { initPpmd } from "$lib/utils/ppmd";
 import {
     mediaFilterDefinition,
     mediaItemsFromEvent,
+    needsWidgetLaunchCheck,
     type RoomMediaItem,
+    type StoredMediaRepairRow,
 } from "$lib/utils/roomMedia";
+import { parseWidgetLaunch } from "$lib/utils/widgetLaunch";
 import type { ParsedSearchQuery } from "$lib/utils/messageSearch";
 import {
     raceWithTimeout,
@@ -122,6 +125,9 @@ const REDACTED = "redacted";
 const COVERAGE = "coverage";
 const META = "meta";
 const REDACTION_SCRUB_KEY = "redaction-scrub";
+const WIDGET_LAUNCH_FLAG_KEY = "widget-launch-flag-repair";
+/** Pause between the server lookups of the widget launch repair. */
+const WIDGET_LAUNCH_REPAIR_DELAY_MS = 500;
 const MIGRATION_KEY = "format-2-migration";
 /** Compaction: a block whose bodies total at most a half of this is "small".
  *  Adjacent blocks are merged while their bodies fit it. */
@@ -1336,6 +1342,109 @@ async function scrubPriorRedactions(s: Session): Promise<void> {
     await done(flagTx);
 }
 
+/** Server errors that mean the event cannot be checked now or ever. */
+const UNCHECKABLE_ERRCODES = new Set(["M_NOT_FOUND", "M_FORBIDDEN"]);
+
+/** Whether the event's content is a widget launch message. Throws only when
+ *  the event cannot be fetched (a network or server error). A decryption that
+ *  fails or hangs leaves the content unreadable, which counts as no launch. */
+async function isWidgetLaunchEvent(
+    s: Session,
+    roomId: string,
+    eventId: string,
+): Promise<boolean> {
+    const raw = await s.client.fetchRoomEvent(roomId, eventId);
+    const ev = s.client.getEventMapper({ decrypt: false })({
+        ...raw,
+        room_id: roomId,
+    });
+    if (ev.isEncrypted()) {
+        await raceWithTimeout(
+            s.client.decryptEventIfNeeded(ev),
+            CRAWL_DECRYPT_TIMEOUT_MS,
+        ).catch(() => {});
+    }
+    return (
+        parseWidgetLaunch(ev.getClearContent() ?? ev.getOriginalContent()) !==
+        null
+    );
+}
+
+/** Sets `widgetLaunch` on a stored single-media row. Runs on the write chain
+ *  and re-reads the row, since it may have changed while the event was fetched.
+ *  Gallery rows and rows gone meanwhile are left alone. */
+async function markWidgetLaunch(s: Session, eventId: string): Promise<void> {
+    const db = await s.db;
+    const cur = (await req(
+        db.transaction(MEDIA).objectStore(MEDIA).get(eventId),
+    )) as StoredMedia | undefined;
+    if (!cur || !needsWidgetLaunchCheck(cur as StoredMediaRepairRow)) return;
+    const tx = db.transaction(MEDIA, "readwrite");
+    tx.objectStore(MEDIA).put({ ...cur, widgetLaunch: true });
+    await done(tx);
+}
+
+/**
+ * Once per index: a media row stored before widget launch messages were
+ * flagged has no `widgetLaunch`, and stored rows keep no content to recheck.
+ * Each image row from the repair window is fetched (serially, paced) and, when
+ * its content is a widget launch, marked. The network lookups run off the write
+ * chain so live writes are not held up; each flag write goes through
+ * serialWrite. A row whose event cannot be fetched for a transient reason
+ * leaves the META flag unset, so the next start retries. Events the server has
+ * no longer (or refuses) count as checked.
+ */
+async function repairWidgetLaunchFlags(s: Session): Promise<void> {
+    const db = await s.db;
+    const flag = await req(
+        db.transaction(META).objectStore(META).get(WIDGET_LAUNCH_FLAG_KEY),
+    );
+    if (flag) return;
+    const rows = (await req(
+        db.transaction(MEDIA).objectStore(MEDIA).getAll(),
+    )) as StoredMedia[];
+    const candidates = rows.filter((r) =>
+        needsWidgetLaunchCheck(r as StoredMediaRepairRow),
+    ) as { eventId: string; roomId: string }[];
+    let incomplete = false;
+    for (const row of candidates) {
+        if (!isCurrent(s)) return;
+        let launch: boolean;
+        try {
+            launch = await isWidgetLaunchEvent(s, row.roomId, row.eventId);
+        } catch (e) {
+            if (
+                !UNCHECKABLE_ERRCODES.has(
+                    (e as { errcode?: string }).errcode ?? "",
+                )
+            )
+                incomplete = true;
+            continue;
+        } finally {
+            await new Promise((r) =>
+                setTimeout(r, WIDGET_LAUNCH_REPAIR_DELAY_MS),
+            );
+        }
+        if (!launch) continue;
+        let written = false;
+        await serialWrite(async () => {
+            if (!isCurrent(s)) return;
+            await markWidgetLaunch(s, row.eventId);
+            written = true;
+        });
+        if (!written) incomplete = true;
+    }
+    if (incomplete || !isCurrent(s)) return;
+    await serialWrite(async () => {
+        if (!isCurrent(s)) return;
+        const flagTx = db.transaction(META, "readwrite");
+        flagTx
+            .objectStore(META)
+            .put({ key: WIDGET_LAUNCH_FLAG_KEY, done: true, at: Date.now() });
+        await done(flagTx);
+    });
+}
+
 /**
  * Once per index: rewrite each room that still holds legacy (format 1) rows
  * into format 2. Every entry of the room is read, duplicates are dropped (a
@@ -2230,6 +2339,9 @@ async function runFullBuild(opts: {
 async function runCrawler(s: Session): Promise<void> {
     await serialWrite(() => migrateLegacyIndex(s));
     await serialWrite(() => scrubPriorRedactions(s));
+    void repairWidgetLaunchFlags(s).catch((e) =>
+        console.warn("[eventIndex] widget launch repair failed", e),
+    );
     void runPendingRetries().catch((e) =>
         console.warn("[eventIndex] retry failed", e),
     );

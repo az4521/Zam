@@ -686,6 +686,9 @@ export const settingsState = $state({
     /** Keep the mobile room-list drawer open after navigating (Home, spaces,
      *  rooms) instead of auto-closing it. */
     keepSidebarOpen: readBool("keepSidebarOpen", false),
+    /** Hide widget launch messages (game and widget invites) from the room
+     *  media browser. Device-local: readBool/writeBool, never customization sync. */
+    hideWidgetLaunchesInMedia: readBool("hideWidgetLaunchesInMedia", false),
     /** Send private read receipts (m.read.private): the server still tracks
      *  what you've read, but other users can't see it. Default is public. */
     privateReadReceipts: readAccountBool("privateReadReceipts", false),
@@ -1904,6 +1907,11 @@ export function setKeepSidebarOpen(value: boolean): void {
     settingsState.keepSidebarOpen = value;
     writeBool("keepSidebarOpen", value);
     customizationChanged();
+}
+
+export function setHideWidgetLaunchesInMedia(value: boolean): void {
+    settingsState.hideWidgetLaunchesInMedia = value;
+    writeBool("hideWidgetLaunchesInMedia", value);
 }
 
 export function setPrivateReadReceipts(value: boolean): void {

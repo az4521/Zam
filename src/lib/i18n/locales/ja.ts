@@ -2164,6 +2164,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomMediaPanel.jumpToMessage": "メッセージへ移動",
     "roomMediaPanel.media": "メディア",
     "roomMediaPanel.closeMediaPanel": "メディアパネルを閉じる",
+    "roomMediaPanel.hideWidgetInvites": "ウィジェットの招待を非表示",
+    "roomMediaPanel.showWidgetInvites": "ウィジェットの招待を表示",
     "roomMediaPanel.media2": "メディア（{length}{value}）",
     "roomMediaPanel.files": "ファイル（{length}{value}）",
     "roomMediaPanel.tryAgain": "再試行",
