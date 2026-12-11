@@ -4,6 +4,17 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.67.70
+
+🐛 **Fixed**
+
+- **Exporting from a popped-out game works.** Widgets in pop-out and picture-in-picture windows can upload files again.
+- **Widgets keep their permissions.** They no longer start refusing everything partway through, until you reload them.
+- **Live updates in widgets.** Changes a widget saves to the room now reach it right away.
+- **Encrypted device messages from widgets arrive** when sent to all of someone's devices.
+- **Widgets can read the upload size limit.**
+- **One permission prompt at a time per widget.** Another open widget no longer shows or cancels it.
+
 ## v1.67.69
 
 ✨ **New**
