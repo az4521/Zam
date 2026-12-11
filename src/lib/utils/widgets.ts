@@ -115,6 +115,34 @@ export function parseWidgetState(
     };
 }
 
+/** JSON with object keys sorted at every depth, so key order never matters. */
+function stableJson(value: unknown): string {
+    if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+    if (isPlainObject(value)) {
+        const parts = Object.keys(value)
+            .sort()
+            .map((k) => `${JSON.stringify(k)}:${stableJson(value[k])}`);
+        return `{${parts.join(",")}}`;
+    }
+    return JSON.stringify(value) ?? "null";
+}
+
+/**
+ * A string that changes exactly when the widget's frame must be rebuilt: its
+ * id, url, data, bundle file and creator. Sync re-delivers the state event as
+ * a new object with the same content, which gives the same string. Name and
+ * avatar do not affect what the frame loads, so they are left out.
+ */
+export function widgetFrameIdentity(widget: RoomWidget): string {
+    return JSON.stringify([
+        widget.id,
+        widget.url,
+        stableJson(widget.data),
+        widget.bundle?.file.url ?? null,
+        widget.creatorUserId,
+    ]);
+}
+
 /** Element Call widgets: hidden, because Zam has native MatrixRTC calls. */
 export function isCallWidget(w: Pick<RoomWidget, "type">): boolean {
     return CALL_WIDGET_TYPES.has(w.type);

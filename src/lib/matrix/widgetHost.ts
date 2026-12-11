@@ -781,6 +781,43 @@ interface DriverDeps {
  * through the captured owner, so a widget that outlives its account gets an
  * error instead of acting on the successor's client.
  */
+/**
+ * Resolves an encrypted sendToDevice content map into one (payload, targets)
+ * group per distinct payload object. `*` expands to every known device of the
+ * user that the map does not name explicitly; the sender's own device is left
+ * out. Pure, so the expansion can be tested without a client.
+ */
+function planEncryptedToDevice(
+    contentMap: { [userId: string]: { [deviceId: string]: object } },
+    known: ReadonlyMap<string, ReadonlyMap<string, unknown>>,
+    self: { userId: string | null; deviceId: string | null },
+): { payload: object; targets: { userId: string; deviceId: string }[] }[] {
+    const groups = new Map<object, { userId: string; deviceId: string }[]>();
+    const add = (payload: object, userId: string, deviceId: string) => {
+        if (userId === self.userId && deviceId === self.deviceId) return;
+        let targets = groups.get(payload);
+        if (!targets) {
+            targets = [];
+            groups.set(payload, targets);
+        }
+        targets.push({ userId, deviceId });
+    };
+    for (const [userId, devices] of Object.entries(contentMap)) {
+        const wildcard = devices["*"];
+        const explicit = Object.entries(devices).filter(([id]) => id !== "*");
+        if (wildcard !== undefined) {
+            const named = new Set(explicit.map(([id]) => id));
+            for (const deviceId of known.get(userId)?.keys() ?? []) {
+                if (!named.has(deviceId)) add(wildcard, userId, deviceId);
+            }
+        }
+        for (const [deviceId, payload] of explicit) {
+            add(payload, userId, deviceId);
+        }
+    }
+    return [...groups].map(([payload, targets]) => ({ payload, targets }));
+}
+
 export class ZamWidgetDriver extends WidgetDriver {
     private readonly deps: DriverDeps;
     /** One coalesced server state read per room, so rooms never share a result. */
@@ -1237,15 +1274,7 @@ export class ZamWidgetDriver extends WidgetDriver {
         contentMap: { [userId: string]: { [deviceId: string]: object } },
     ): Promise<void> {
         if (encrypted) {
-            for (const [userId, devices] of Object.entries(contentMap)) {
-                for (const [deviceId, payload] of Object.entries(devices)) {
-                    await this.client().encryptAndSendToDevice(
-                        eventType,
-                        [{ userId, deviceId }],
-                        payload as Record<string, unknown>,
-                    );
-                }
-            }
+            await this.sendEncryptedToDevice(eventType, contentMap);
             return;
         }
         const map = new Map<string, Map<string, Record<string, unknown>>>();
@@ -1257,6 +1286,44 @@ export class ZamWidgetDriver extends WidgetDriver {
             map.set(userId, inner);
         }
         await this.client().sendToDevice(eventType, map);
+    }
+
+    /**
+     * Encrypted to-device sends. A device id of `*` means every device of that
+     * user the SDK knows; an explicit device id overrides the wildcard for that
+     * device. The current device is never a target, since it cannot encrypt to
+     * itself. Each distinct payload goes out in one encryptAndSendToDevice call.
+     */
+    private async sendEncryptedToDevice(
+        eventType: string,
+        contentMap: { [userId: string]: { [deviceId: string]: object } },
+    ): Promise<void> {
+        const client = this.client();
+        const crypto = client.getCrypto();
+        if (!crypto) {
+            throw new Error(
+                "Cannot send an encrypted to-device message: crypto is not available",
+            );
+        }
+        const wildcardUsers = Object.keys(contentMap).filter(
+            (userId) => contentMap[userId]?.["*"] !== undefined,
+        );
+        const known =
+            wildcardUsers.length > 0
+                ? await crypto.getUserDeviceInfo(wildcardUsers, true)
+                : new Map<string, Map<string, unknown>>();
+        if (!ownedClient(this.deps.owner)) throw new Error("client changed");
+        const plan = planEncryptedToDevice(contentMap, known, {
+            userId: client.getUserId(),
+            deviceId: client.getDeviceId(),
+        });
+        for (const { payload, targets } of plan) {
+            await client.encryptAndSendToDevice(
+                eventType,
+                targets,
+                payload as Record<string, unknown>,
+            );
+        }
     }
 
     /**
@@ -1552,7 +1619,17 @@ export class ZamWidgetDriver extends WidgetDriver {
     }
 
     override async getMediaConfig(): Promise<IGetMediaConfigResult> {
-        return { ...(await this.client().getMediaConfig()) };
+        const client = this.client();
+        try {
+            return { ...(await client.getMediaConfig(true)) };
+        } catch (e) {
+            // Servers that predate authenticated media only have the
+            // deprecated unauthenticated route; anything else is a real error.
+            if (e instanceof MatrixError && e.httpStatus === 404) {
+                return { ...(await client.getMediaConfig(false)) };
+            }
+            throw e;
+        }
     }
 
     override async uploadFile(
@@ -1720,6 +1797,9 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
     // Live encrypted events waiting for their decryption, and the ids already fed.
     const pendingEncrypted = new Set<string>();
     const fed = new Set<string>();
+    // State updates already fed, by event id. Kept apart from `fed`: a state
+    // event can arrive both as a timeline event and as a room state change.
+    const fedState = new Set<string>();
     const live = () => !disposed && ownedClient(owner) !== null;
     /**
      * Whether events of `roomId` may reach the widget API: the viewed room, or
@@ -1741,18 +1821,42 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
         );
     };
 
+    /**
+     * Feeds a state change as a widget `update_state`, once per event id.
+     * Reached from RoomStateEvent.Events and from live timeline state events.
+     */
+    const feedState = (event: MatrixEvent) => {
+        if (!live() || !canFeedRoom(event.getRoomId())) return;
+        const id = event.getId();
+        if (id) {
+            if (fedState.has(id)) return;
+            rememberId(fedState, id);
+        }
+        api.feedStateUpdate(toRaw(event)).catch((e) =>
+            console.warn("[zam] widget feedStateUpdate failed", e),
+        );
+    };
+
     const attachFeeds = () => {
         const onTimeline = (
             event: MatrixEvent,
             room: Room | undefined,
             toStartOfTimeline?: boolean,
             removed?: boolean,
+            data?: { liveEvent?: boolean },
         ) => {
             if (!live() || toStartOfTimeline || removed) return;
             if (!room || !canFeedRoom(room.roomId)) return;
+            // Under sliding sync live timeline events are added with
+            // addToState false, so RoomStateEvent.Events never fires for a
+            // state type that required_state does not list (a widget's own
+            // type). Feed those from here. Only live events: backfilled
+            // history must not overwrite newer widget state.
+            if (data?.liveEvent === true && event.getStateKey() !== undefined) {
+                feedState(event);
+            }
             // State events are fed here too, as Element does: a widget
-            // without MSC2762 update_state only learns of them as send_event,
-            // and feedStateUpdate below covers the ones that do support it.
+            // without MSC2762 update_state only learns of them as send_event.
             if (event.getType() === "m.room.encrypted") {
                 const id = event.getId();
                 if (id) rememberId(pendingEncrypted, id);
@@ -1760,12 +1864,7 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
             }
             feedEvent(event);
         };
-        const onState = (event: MatrixEvent) => {
-            if (!live() || !canFeedRoom(event.getRoomId())) return;
-            api.feedStateUpdate(toRaw(event)).catch((e) =>
-                console.warn("[zam] widget feedStateUpdate failed", e),
-            );
-        };
+        const onState = (event: MatrixEvent) => feedState(event);
         const onDecrypted = (event: MatrixEvent) => {
             if (!live() || !canFeedRoom(event.getRoomId())) return;
             const id = event.getId();

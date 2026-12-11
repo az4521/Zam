@@ -46,6 +46,24 @@ export function framePoster(
     };
 }
 
+/**
+ * Copy a message's data into the realm of `realm` (the main window). A message
+ * from a popped-out widget was deserialized in the widget window's JS realm, so
+ * a File, Blob or ArrayBuffer in it fails instanceof checks made in the main
+ * window. structuredClone from the main window rebuilds it there. Falls back to
+ * the original when cloning is unavailable or throws (e.g. a function inside).
+ */
+export function cloneIntoRealm(
+    data: unknown,
+    realm: typeof globalThis = globalThis,
+): unknown {
+    try {
+        return realm.structuredClone(data);
+    } catch {
+        return data;
+    }
+}
+
 /** Whether a message is a relay request (the widget window's forwarder skips these). */
 export function isRelayMessage(data: unknown): boolean {
     return (

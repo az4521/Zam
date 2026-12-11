@@ -41,6 +41,9 @@ export interface WidgetPromptRequest {
     roomId: string;
     /** Requested capabilities, all default-approved in the dialog. */
     capabilities: string[];
+    /** The widget frame that raised the prompt (see widgetPromptOwner). Only
+     *  that frame shows the dialog, and only its own unmount dismisses it. */
+    owner: string;
 }
 
 export interface WidgetPrompt extends WidgetPromptRequest {
@@ -73,8 +76,19 @@ export const widgetPrompts = $state<{
 let nextPromptId = 1;
 
 /**
+ * Identity of the widget a prompt belongs to. A widget is mounted in one frame
+ * at a time (panel, call tile, pop-out or PiP), so room plus widget id names
+ * that frame.
+ */
+export function widgetPromptOwner(roomId: string, widgetId: string): string {
+    return `${roomId}\u0000${widgetId}`;
+}
+
+/**
  * Ask the user about a widget's request. Opens the "widget-capabilities" modal.
  * Resolves with the user's decision, or a denial if the dialog is dismissed.
+ * A newer request supersedes the pending one (there is no queue): the older
+ * one resolves as dismissed, never left waiting.
  */
 export function askWidgetPermission(
     req: WidgetPromptRequest,
@@ -101,10 +115,13 @@ export function askWidgetPermission(
     });
 }
 
-/** Dismiss any pending prompt and close its dialog. Called when the widget that
- *  asked goes away. */
-export function dismissWidgetPrompt(): void {
-    widgetPrompts.current?.settle(DISMISSED);
+/** Dismiss the pending prompt and close its dialog, but only when `owner`
+ *  raised it. Called when a widget frame goes away: a prompt from another
+ *  widget is left untouched. */
+export function dismissWidgetPrompt(owner: string): void {
+    const prompt = widgetPrompts.current;
+    if (!prompt || prompt.owner !== owner) return;
+    prompt.settle(DISMISSED);
     if (interfaceState.modal === "widget-capabilities") closeModal();
 }
 
@@ -284,6 +301,7 @@ export async function resolveCapabilityRequest(
         host: widgetOrigin(w.url) ?? w.url,
         roomId,
         capabilities: undecided,
+        owner: widgetPromptOwner(roomId, w.id),
     });
     // A dismissal is not a decision: record nothing, grant only what was
     // already approved.
@@ -313,6 +331,7 @@ export async function resolveOpenIdRequest(
         host: widgetOrigin(w.url) ?? w.url,
         roomId,
         capabilities: [],
+        owner: widgetPromptOwner(roomId, w.id),
     });
     // A dismissal is not a decision: record nothing and refuse this time.
     if (decision.dismissed) return false;

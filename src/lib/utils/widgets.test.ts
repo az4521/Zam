@@ -7,6 +7,7 @@ import {
     isCallWidget,
     isUnsafeWidgetUrl,
     parseWidgetState,
+    widgetFrameIdentity,
     widgetOrigin,
     type RoomWidget,
     type WidgetUrlContext,
@@ -337,6 +338,46 @@ describe("buildWidgetUrl", () => {
         expect(u.searchParams.get("parentUrl")).toBe(
             "https://zam.example/#/room",
         );
+    });
+});
+
+describe("widgetFrameIdentity", () => {
+    it("is the same for a new object with the same content", () => {
+        const a = widget({ data: { title: "Votes", n: 2 } });
+        const b = widget({ data: { title: "Votes", n: 2 } });
+        expect(a).not.toBe(b);
+        expect(widgetFrameIdentity(b)).toBe(widgetFrameIdentity(a));
+    });
+
+    it("ignores key order in data, at any depth", () => {
+        const a = widget({ data: { x: 1, y: { p: 1, q: [{ a: 1, b: 2 }] } } });
+        const b = widget({ data: { y: { q: [{ b: 2, a: 1 }], p: 1 }, x: 1 } });
+        expect(widgetFrameIdentity(b)).toBe(widgetFrameIdentity(a));
+    });
+
+    it("changes when the url changes", () => {
+        expect(
+            widgetFrameIdentity(widget({ url: "https://other.example/app" })),
+        ).not.toBe(widgetFrameIdentity(widget()));
+    });
+
+    it("changes when data, id, creator or bundle file changes", () => {
+        const base = widgetFrameIdentity(widget());
+        expect(widgetFrameIdentity(widget({ data: { k: "v" } }))).not.toBe(
+            base,
+        );
+        expect(widgetFrameIdentity(widget({ id: "w2" }))).not.toBe(base);
+        expect(
+            widgetFrameIdentity(widget({ creatorUserId: "@bob:example.org" })),
+        ).not.toBe(base);
+    });
+
+    it("ignores the name and avatar", () => {
+        const base = widgetFrameIdentity(widget());
+        expect(widgetFrameIdentity(widget({ name: "Renamed" }))).toBe(base);
+        expect(
+            widgetFrameIdentity(widget({ avatarUrl: "mxc://example.org/av" })),
+        ).toBe(base);
     });
 });
 

@@ -14,7 +14,11 @@ import { interfaceState, openSidebar } from "$lib/stores/interface.svelte";
 import { navigateToRoom, roomsState } from "$lib/stores/rooms.svelte";
 import { setActiveWidget } from "$lib/stores/widgets.svelte";
 import type { RoomWidget } from "$lib/utils/widgets";
-import { installFrameRelay, isRelayMessage } from "$lib/utils/widgetFrameRelay";
+import {
+    cloneIntoRealm,
+    installFrameRelay,
+    isRelayMessage,
+} from "$lib/utils/widgetFrameRelay";
 import {
     WIDGET_WINDOW_SIZE,
     widgetWindowFrameName,
@@ -121,9 +125,11 @@ async function openHost(
     // Relay requests from the main window are for the relay script, not back.
     const forward = (ev: MessageEvent) => {
         if (ev.source === window && isRelayMessage(ev.data)) return;
+        // Re-created in the main window's realm: a File or Blob from the
+        // popup fails instanceof checks made here (widgetUpload.ts) otherwise.
         window.dispatchEvent(
             new MessageEvent("message", {
-                data: ev.data,
+                data: cloneIntoRealm(ev.data, window),
                 origin: ev.origin,
                 source: ev.source,
                 ports: [...ev.ports],

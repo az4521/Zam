@@ -1,15 +1,18 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
     capabilityDecisionDelta,
+    dismissWidgetPrompt,
     effectiveApproval,
     mergeApproval,
     planCapabilityRequest,
     resolveCapabilityRequest,
     resetWidgetApproval,
     resolveOpenIdRequest,
+    widgetPromptOwner,
     widgetPrompts,
 } from "./widgetPrompts.svelte";
 import { getWidgetApproval } from "./widgets.svelte";
+import { interfaceState } from "./interface.svelte";
 import type { RoomWidget } from "$lib/utils/widgets";
 
 const USER = "@alice:example.org";
@@ -282,6 +285,71 @@ describe("dismissed prompts are not decisions", () => {
             remember: false,
         });
         await expect(again).resolves.toBe(true);
+    });
+});
+
+describe("prompt ownership", () => {
+    const flush = () => new Promise((r) => setTimeout(r, 0));
+
+    it("dismissing as a non-owner leaves the prompt and its dialog alone", async () => {
+        const room = freshRoom();
+        const w = widget();
+        let settled = false;
+        const first = resolveCapabilityRequest(
+            USER,
+            room,
+            w,
+            new Set(["a"]),
+        ).then((r) => {
+            settled = true;
+            return r;
+        });
+        // Another widget in the same room, and the same widget id in another room.
+        dismissWidgetPrompt(widgetPromptOwner(room, "other-widget"));
+        dismissWidgetPrompt(widgetPromptOwner(freshRoom(), w.id));
+        await flush();
+        expect(settled).toBe(false);
+        expect(widgetPrompts.current?.capabilities).toEqual(["a"]);
+        expect(interfaceState.modal).toBe("widget-capabilities");
+
+        widgetPrompts.current?.settle({ approved: [], remember: false });
+        await first;
+    });
+
+    it("dismissing as the owner settles the prompt and closes its dialog", async () => {
+        const room = freshRoom();
+        const w = widget();
+        const first = resolveCapabilityRequest(USER, room, w, new Set(["a"]));
+        expect(widgetPrompts.current?.owner).toBe(
+            widgetPromptOwner(room, w.id),
+        );
+        dismissWidgetPrompt(widgetPromptOwner(room, w.id));
+        await expect(first).resolves.toEqual(new Set());
+        expect(widgetPrompts.current).toBeNull();
+        expect(interfaceState.modal).toBeNull();
+        // A dismissal is not a decision: nothing is recorded.
+        expect(effectiveApproval(USER, room, w)).toBeNull();
+    });
+
+    it("a superseded owner cannot dismiss the newer widget's prompt", async () => {
+        const room = freshRoom();
+        const w = widget();
+        const older = resolveCapabilityRequest(USER, room, w, new Set(["a"]));
+        const newerRoom = freshRoom();
+        const newer = resolveCapabilityRequest(
+            USER,
+            newerRoom,
+            widget({ id: "w2" }),
+            new Set(["b"]),
+        );
+        // The older prompt was superseded: it resolved as dismissed already.
+        await expect(older).resolves.toEqual(new Set());
+        dismissWidgetPrompt(widgetPromptOwner(room, w.id));
+        expect(widgetPrompts.current?.capabilities).toEqual(["b"]);
+        expect(interfaceState.modal).toBe("widget-capabilities");
+
+        dismissWidgetPrompt(widgetPromptOwner(newerRoom, "w2"));
+        await expect(newer).resolves.toEqual(new Set());
     });
 });
 

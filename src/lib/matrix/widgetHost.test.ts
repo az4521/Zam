@@ -7,6 +7,7 @@ import {
     Method,
     MatrixEvent,
     RoomEvent,
+    RoomStateEvent,
 } from "matrix-js-sdk";
 import {
     ClientWidgetApi,
@@ -278,6 +279,291 @@ describe("mountWidget", () => {
         });
         expect(ev.event).not.toHaveProperty("msc4354_sticky");
         m.dispose();
+    });
+
+    /** Mounts a widget that is ready and returns its API and the stubs. */
+    function readyWidget() {
+        const feed = vi
+            .spyOn(ClientWidgetApi.prototype, "feedEvent")
+            .mockResolvedValue(undefined);
+        const feedState = vi
+            .spyOn(ClientWidgetApi.prototype, "feedStateUpdate")
+            .mockResolvedValue(undefined);
+        let api: ClientWidgetApi | null = null;
+        const orig = ClientWidgetApi.prototype.setViewedRoomId;
+        vi.spyOn(
+            ClientWidgetApi.prototype,
+            "setViewedRoomId",
+        ).mockImplementation(function (this: ClientWidgetApi, id) {
+            api = this;
+            return orig.call(this, id);
+        });
+        const m = mount();
+        api!.emit("ready");
+        return { m, feed, feedState };
+    }
+
+    function stateEvent(eventId: string): MatrixEvent {
+        return new MatrixEvent({
+            type: "net.nordeck.whiteboard",
+            state_key: "board",
+            room_id: ROOM,
+            event_id: eventId,
+            sender: "@me:example.org",
+            content: {},
+        });
+    }
+
+    it("feeds a live state timeline event as a state update, once", () => {
+        // Sliding sync adds timeline events with addToState false, so this
+        // path is the only one that sees a widget's own state type.
+        const { m, feedState } = readyWidget();
+        const ev = stateEvent("$live1");
+        fakeClient.emit(
+            RoomEvent.Timeline,
+            ev,
+            { roomId: ROOM },
+            false,
+            false,
+            { liveEvent: true },
+        );
+        expect(feedState).toHaveBeenCalledTimes(1);
+        expect(feedState.mock.calls[0][0]).toMatchObject({
+            event_id: "$live1",
+        });
+        m.dispose();
+    });
+
+    it("feeds a state event seen on both the timeline and room state once", () => {
+        // A type in required_state arrives on both paths.
+        const { m, feedState } = readyWidget();
+        const ev = stateEvent("$both1");
+        fakeClient.emit(
+            RoomEvent.Timeline,
+            ev,
+            { roomId: ROOM },
+            false,
+            false,
+            { liveEvent: true },
+        );
+        fakeClient.emit(RoomStateEvent.Events, ev, {}, null);
+        expect(feedState).toHaveBeenCalledTimes(1);
+        m.dispose();
+    });
+
+    it("feeds a state event from room state when it has no event id", () => {
+        const { m, feedState } = readyWidget();
+        const ev = new MatrixEvent({
+            type: "net.nordeck.whiteboard",
+            state_key: "board",
+            room_id: ROOM,
+            sender: "@me:example.org",
+            content: {},
+        });
+        fakeClient.emit(RoomStateEvent.Events, ev, {}, null);
+        expect(feedState).toHaveBeenCalledTimes(1);
+        m.dispose();
+    });
+
+    it("does not feed a backfilled state timeline event as a state update", () => {
+        // Backfilled history must not overwrite newer widget state.
+        const { m, feedState } = readyWidget();
+        fakeClient.emit(
+            RoomEvent.Timeline,
+            stateEvent("$old1"),
+            { roomId: ROOM },
+            false,
+            false,
+            { liveEvent: false },
+        );
+        expect(feedState).not.toHaveBeenCalled();
+        m.dispose();
+    });
+});
+
+describe("ZamWidgetDriver getMediaConfig", () => {
+    const fake = fakeClient as unknown as Record<string, unknown>;
+
+    function driver() {
+        return new ZamWidgetDriver({
+            roomId: ROOM,
+            owner: undefined as never,
+            canUseRoom: () => false,
+            hasExplicitTimeline: () => false,
+            requestCapabilities: async (r) => r,
+            requestOpenId: async () => false,
+        });
+    }
+
+    afterEach(() => {
+        delete fake.getMediaConfig;
+    });
+
+    it("uses the authenticated media config", async () => {
+        const getMediaConfig = vi.fn(async () => ({ "m.upload.size": 1 }));
+        fake.getMediaConfig = getMediaConfig;
+        await expect(driver().getMediaConfig()).resolves.toEqual({
+            "m.upload.size": 1,
+        });
+        expect(getMediaConfig).toHaveBeenCalledTimes(1);
+        expect(getMediaConfig).toHaveBeenCalledWith(true);
+    });
+
+    it("falls back to the deprecated config only on a 404", async () => {
+        const getMediaConfig = vi.fn(async (authenticated?: boolean) => {
+            if (authenticated) {
+                throw new MatrixError(
+                    { errcode: "M_UNRECOGNIZED", error: "Unrecognized" },
+                    404,
+                );
+            }
+            return { "m.upload.size": 2 };
+        });
+        fake.getMediaConfig = getMediaConfig;
+        await expect(driver().getMediaConfig()).resolves.toEqual({
+            "m.upload.size": 2,
+        });
+        expect(getMediaConfig).toHaveBeenLastCalledWith(false);
+    });
+
+    it("lets other errors reach the caller without a fallback", async () => {
+        const err = new MatrixError(
+            { errcode: "M_UNKNOWN", error: "boom" },
+            500,
+        );
+        const getMediaConfig = vi.fn(async () => {
+            throw err;
+        });
+        fake.getMediaConfig = getMediaConfig;
+        await expect(driver().getMediaConfig()).rejects.toBe(err);
+        expect(getMediaConfig).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("ZamWidgetDriver sendToDevice", () => {
+    const fake = fakeClient as unknown as Record<string, unknown>;
+    const ME = "@me:example.org";
+    const BOB = "@bob:example.org";
+
+    function driver() {
+        return new ZamWidgetDriver({
+            roomId: ROOM,
+            owner: undefined as never,
+            canUseRoom: () => false,
+            hasExplicitTimeline: () => false,
+            requestCapabilities: async (r) => r,
+            requestOpenId: async () => false,
+        });
+    }
+
+    /** `known` maps each user to the device ids the SDK reports for them. */
+    function setup(known: Record<string, string[]>, crypto = true) {
+        const getUserDeviceInfo = vi.fn(
+            async () =>
+                new Map(
+                    Object.entries(known).map(([userId, ids]) => [
+                        userId,
+                        new Map(ids.map((id) => [id, {}])),
+                    ]),
+                ),
+        );
+        const encryptAndSendToDevice = vi.fn(async () => {});
+        const sendToDevice = vi.fn(async () => {});
+        fake.getCrypto = () => (crypto ? { getUserDeviceInfo } : undefined);
+        fake.getUserId = () => ME;
+        fake.getDeviceId = () => "MINE";
+        fake.encryptAndSendToDevice = encryptAndSendToDevice;
+        fake.sendToDevice = sendToDevice;
+        return { getUserDeviceInfo, encryptAndSendToDevice, sendToDevice };
+    }
+
+    afterEach(() => {
+        delete fake.getCrypto;
+        delete fake.getUserId;
+        delete fake.getDeviceId;
+        delete fake.encryptAndSendToDevice;
+        delete fake.sendToDevice;
+    });
+
+    it("expands a * device to every known device with one encrypted send", async () => {
+        const { getUserDeviceInfo, encryptAndSendToDevice } = setup({
+            [BOB]: ["A", "B"],
+            [ME]: ["MINE", "PHONE"],
+        });
+        const payload = { hello: 1 };
+        await driver().sendToDevice("t", true, {
+            [BOB]: { "*": payload },
+            [ME]: { "*": payload },
+        });
+        expect(getUserDeviceInfo).toHaveBeenCalledWith([BOB, ME], true);
+        expect(encryptAndSendToDevice).toHaveBeenCalledTimes(1);
+        expect(encryptAndSendToDevice).toHaveBeenCalledWith(
+            "t",
+            [
+                { userId: BOB, deviceId: "A" },
+                { userId: BOB, deviceId: "B" },
+                { userId: ME, deviceId: "PHONE" },
+            ],
+            payload,
+        );
+    });
+
+    it("lets an explicit device override the * payload without a second send to it", async () => {
+        const { encryptAndSendToDevice } = setup({ [BOB]: ["A", "B"] });
+        const wildcard = { v: "wild" };
+        const explicit = { v: "explicit" };
+        await driver().sendToDevice("t", true, {
+            [BOB]: { "*": wildcard, A: explicit },
+        });
+        expect(encryptAndSendToDevice.mock.calls).toEqual([
+            ["t", [{ userId: BOB, deviceId: "B" }], wildcard],
+            ["t", [{ userId: BOB, deviceId: "A" }], explicit],
+        ]);
+    });
+
+    it("never targets the sender's own device", async () => {
+        const { encryptAndSendToDevice } = setup({ [ME]: ["MINE", "PHONE"] });
+        await driver().sendToDevice("t", true, { [ME]: { "*": { x: 1 } } });
+        expect(encryptAndSendToDevice).toHaveBeenCalledWith(
+            "t",
+            [{ userId: ME, deviceId: "PHONE" }],
+            { x: 1 },
+        );
+    });
+
+    it("sends an explicit device without looking up device lists", async () => {
+        const { getUserDeviceInfo, encryptAndSendToDevice } = setup({
+            [BOB]: ["A"],
+        });
+        const payload = { x: 2 };
+        await driver().sendToDevice("t", true, { [BOB]: { A: payload } });
+        expect(getUserDeviceInfo).not.toHaveBeenCalled();
+        expect(encryptAndSendToDevice).toHaveBeenCalledWith(
+            "t",
+            [{ userId: BOB, deviceId: "A" }],
+            payload,
+        );
+    });
+
+    it("throws instead of reporting success when crypto is unavailable", async () => {
+        const { encryptAndSendToDevice } = setup({ [BOB]: ["A"] }, false);
+        await expect(
+            driver().sendToDevice("t", true, { [BOB]: { "*": { x: 1 } } }),
+        ).rejects.toThrow();
+        expect(encryptAndSendToDevice).not.toHaveBeenCalled();
+    });
+
+    it("leaves an unencrypted * to the server", async () => {
+        const { sendToDevice, encryptAndSendToDevice } = setup({});
+        const payload = { x: 3 };
+        await driver().sendToDevice("t", false, { [BOB]: { "*": payload } });
+        expect(encryptAndSendToDevice).not.toHaveBeenCalled();
+        expect(sendToDevice).toHaveBeenCalledTimes(1);
+        const [, map] = sendToDevice.mock.calls[0] as unknown as [
+            string,
+            Map<string, Map<string, unknown>>,
+        ];
+        expect(map.get(BOB)?.get("*")).toBe(payload);
     });
 });
 

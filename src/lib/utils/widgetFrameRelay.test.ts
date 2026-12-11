@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
     RELAY_FRAME_ATTR,
     RELAY_MESSAGE_TYPE,
+    cloneIntoRealm,
     framePoster,
     isRelayMessage,
 } from "./widgetFrameRelay";
@@ -50,6 +51,25 @@ describe("framePoster", () => {
         const first = frame.getAttribute(RELAY_FRAME_ATTR);
         framePoster(frame);
         expect(frame.getAttribute(RELAY_FRAME_ATTR)).toBe(first);
+    });
+});
+
+describe("cloneIntoRealm", () => {
+    it("returns an equal copy of plain data", () => {
+        const data = { api: "fromWidget", action: "upload_file", n: [1, "a"] };
+        const copy = cloneIntoRealm(data);
+        expect(copy).toEqual(data);
+        expect(copy).not.toBe(data);
+    });
+
+    it("falls back to the original when cloning throws", () => {
+        const data = { api: "fromWidget", callback: () => {} };
+        expect(cloneIntoRealm(data)).toBe(data);
+    });
+
+    it("falls back to the original when structuredClone is missing", () => {
+        const data = { a: 1 };
+        expect(cloneIntoRealm(data, {} as typeof globalThis)).toBe(data);
     });
 });
 

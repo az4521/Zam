@@ -13,6 +13,7 @@
         widgetOrigin,
         isUnsafeWidgetUrl,
         describeCapability,
+        widgetFrameIdentity,
         type RoomWidget,
     } from "$lib/utils/widgets";
 
@@ -29,6 +30,7 @@
         resolveCapabilityRequest,
         resolveOpenIdRequest,
         dismissWidgetPrompt,
+        widgetPromptOwner,
         confirmedWidgetOrigins,
         confirmWidgetOrigin,
     } from "$lib/stores/widgetPrompts.svelte";
@@ -71,12 +73,22 @@
     let { room, widget }: Props = $props();
 
     const roomId = $derived(room.roomId);
+    // The permission prompts this frame's widget raises belong to it alone.
+    const promptOwner = $derived(widgetPromptOwner(roomId, widget.id));
+    // Sync re-delivers the widget state as a new object with the same content.
+    // A derived string only notifies when its value changes, so nothing keyed
+    // on `identity` is rebuilt for such a re-delivery.
+    const identity = $derived(widgetFrameIdentity(widget));
+    // What the mount effect and the iframe key on: the widget id and its bundle
+    // file. A change here means a different page or bridge.
+    const bridgeKey = $derived(
+        `${widget.id}\n${widget.bundle?.file.url ?? ""}`,
+    );
     // The theme is read once: a theme change must not change the URL and
     // reload the widget. It reaches the widget through setTheme instead. A
     // bundle's URL is the local runner, built without the state's url at all.
     const url = $derived.by(() => {
-        void widget.id;
-        void widget.url;
+        void identity;
         void roomId;
         return untrack(() =>
             widget.bundle
@@ -84,6 +96,13 @@
                 : templatedWidgetUrl(roomId, widget),
         );
     });
+    // Replaces the iframe element whenever the page it shows changes, and when
+    // the prompt reset generation bumps (any open frame reloads, see
+    // widgetPrompts). A new element always loads, and the mount effect re-runs
+    // for it, since iframeEl is one of its dependencies.
+    const frameKey = $derived(
+        JSON.stringify([widgetPrompts.resetGeneration, roomId, url, bridgeKey]),
+    );
     // Judge the URL the frame actually loads: a `$key` from the widget's data
     // can rewrite the host, so the raw template alone proves nothing.
     const host = $derived(widgetOrigin(url || widget.url) ?? widget.url);
@@ -141,10 +160,14 @@
         !unsafe && !!url && loadAllowed && !originPending,
     );
 
+    // Tracked: iframeEl, canMount, url, roomId, bridgeKey. The widget prop is
+    // read untracked, so a re-delivered object with the same content does not
+    // dispose and remount the bridge on a page that is still live.
     $effect(() => {
         const el = iframeEl;
         if (!el || !canMount || !url) return;
-        const w = widget;
+        void bridgeKey;
+        const w = untrack(() => widget);
         const rid = roomId;
         // Launch data a widget launch message left for this widget. A bundle
         // gets it in its runner url; any other widget gets the launch action
@@ -216,6 +239,10 @@
         );
         mounted = m;
         frameSrc = u;
+        // Set here, after the bridges exist, rather than through the template.
+        // Assigning src always navigates, so the page loads even if the same
+        // URL were ever mounted on the same element again.
+        el.src = u;
         return () => {
             unregisterLauncher();
             // Close the modal first, while the handle is still live, so the
@@ -244,10 +271,12 @@
         if (m) untrack(() => m.setLanguage(getLocale()));
     });
 
-    // A prompt belongs to this frame. If the frame goes away while the user is
-    // being asked, deny it so the widget's pending request settles.
+    // A prompt belongs to the widget that raised it. If this frame's widget goes
+    // away while the user is being asked, deny that prompt so the widget's
+    // pending request settles. Other frames' prompts are not touched.
     $effect(() => {
-        return () => dismissWidgetPrompt();
+        const owner = promptOwner;
+        return () => dismissWidgetPrompt(owner);
     });
 
     function allowLoad(remember: boolean) {
@@ -278,8 +307,11 @@
     });
     provideWidgetPortal(() => portalTarget);
 
+    // Only the frame whose widget raised the prompt shows it. The modal slot is
+    // global, so every other frame sees the same slot and must ignore it.
     const showPrompt = $derived(
         widgetPrompts.current !== null &&
+            widgetPrompts.current.owner === promptOwner &&
             interfaceState.modal === "widget-capabilities",
     );
 
@@ -376,10 +408,9 @@
             </div>
         </div>
     {:else}
-        {#key widgetPrompts.resetGeneration}
+        {#key frameKey}
             <iframe
                 bind:this={iframeEl}
-                src={frameSrc ?? undefined}
                 onload={() => (loadedSrc = frameSrc)}
                 title={widget.name}
                 sandbox={widget.bundle ? BUNDLE_SANDBOX : WIDGET_SANDBOX}
