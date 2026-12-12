@@ -559,19 +559,19 @@
                 </button>
             {/if}
         {/if}
-        {#if interfaceState.isMobile}
-            <!-- Full-screen on mobile: the close control is the way out (the
-                 Android back button and Escape also close it). -->
-            <button
-                type="button"
-                onclick={onClose}
-                class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover flex-shrink-0"
-                title={t("widgets.close")}
-                aria-label={t("widgets.close")}
-            >
-                <X size={20} />
-            </button>
-        {/if}
+        <!-- The panel's own close control. On mobile it is the way out of the
+             full-screen panel; on desktop it closes the side panel even when a
+             widget is open in it or has been popped out (Escape and the room
+             header's widgets button also close it). -->
+        <button
+            type="button"
+            onclick={onClose}
+            class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover flex-shrink-0"
+            title={t("widgets.close")}
+            aria-label={t("widgets.close")}
+        >
+            <X size={20} />
+        </button>
     </div>
 
     <div class="flex-1 min-h-0 flex flex-col overflow-y-auto">
