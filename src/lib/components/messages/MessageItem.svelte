@@ -2240,21 +2240,33 @@
         const heldFull = decryptedBlobs.get(file.url);
         if (heldFull) {
             full = heldFull;
-            imageDecrypting = false;
             encryptedImageFullUrl = heldFull.url;
-            if (oversized) return cleanup;
-            encryptedImageThumbUrl = heldFull.url;
+            if (oversized) {
+                imageDecrypting = false;
+                return cleanup;
+            }
             const cachedTile = cachedDecryptedImage(file.url);
             if (cachedTile) {
+                imageDecrypting = false;
                 tileUrl = URL.createObjectURL(cachedTile.blob);
                 encryptedImageThumbUrl = tileUrl;
             } else {
-                // Cut the tile from the held copy; until then the tile is the
-                // full image itself, which the browser scales down.
+                // No tile was kept, so cut one from the held copy. Never paint
+                // the full-size original in the tile meanwhile: it showed sharp,
+                // then the low-res stand-in while the cut copy decoded, then the
+                // copy (a visible full -> thumbnail -> full flicker). The
+                // stand-in box stays up until the tile lands. A copy that is
+                // already small enough reports null and is its own tile.
+                imageDecrypting = true;
                 void tileCopyOf(heldFull.blob, file.url).then((tile) => {
-                    if (cancelled || !tile) return;
-                    tileUrl = URL.createObjectURL(tile);
-                    encryptedImageThumbUrl = tileUrl;
+                    if (cancelled) return;
+                    if (tile) {
+                        tileUrl = URL.createObjectURL(tile);
+                        encryptedImageThumbUrl = tileUrl;
+                    } else {
+                        encryptedImageThumbUrl = heldFull.url;
+                    }
+                    imageDecrypting = false;
                 });
             }
             return cleanup;
