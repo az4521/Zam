@@ -28,9 +28,11 @@ Changes from the original, made by `scripts/build-soundfont.mjs` and
 - Samples re-encoded as Opus (64 kbps) in a custom packing, taking the file
   from 6.3 MB to about 1.8 MB. This is not a standard SF3: only this app's
   worker (`src/lib/workers/midiRender.worker.ts`) can decode it.
-- Melodic presets leveled: the three banks are mastered at different levels,
-  so presets louder than the typical microgm/GeneralUser one are turned down
-  to it with preset attenuation (the samples themselves are unchanged).
+- Levels matched between the three banks, which are mastered differently:
+  Phoenix's presets are turned down 3.2 dB and GeneralUser's 1 dB, so each
+  bank's typical preset plays as loud as microgm's, and the 19 presets still
+  well over that level are brought down to it. Done with preset attenuation,
+  so the samples and each bank's own balance are unchanged.
 
 To rebuild (needs ffmpeg with libopus on PATH), then level the result:
 

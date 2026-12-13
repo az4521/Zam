@@ -1,7 +1,7 @@
 /**
- * Evens out the loudness of the melodic presets in a bank built by
- * build-soundfont.mjs, whose instruments come from three unrelated banks
- * (Phoenix MT-32, microgm, GeneralUser GS) mastered at different levels:
+ * Evens out the loudness between the three unrelated banks a bank built by
+ * build-soundfont.mjs is made from (Phoenix MT-32, microgm, GeneralUser GS),
+ * which are mastered at different levels:
  *
  *   node scripts/level-soundfont.mjs [in.sf3] [out.sf3] [--dry-run]
  *
@@ -9,20 +9,25 @@
  *
  * Each melodic preset is played through spessasynth (the synth the app
  * renders MIDI with) at three pitches, velocity 100, dry, and its loudness is
- * the loudest 400 ms window of K-weighted power (as in ITU-R BS.1770),
- * averaged over the notes. Presets louder than the target are turned down by
- * adding initial attenuation to their own zones. Samples, instruments and
- * every level inside a preset (velocity layers, key splits, stereo pairs)
- * are left as they are, so nothing is re-encoded. Only attenuation is used:
- * the app normalizes each rendered song, so turning the loud presets down is
- * the same as turning the quiet ones up. The target is the typical level of
- * the imported presets, which sit a few dB under Phoenix's; presets already
- * under it (sound effects, noises, short mallet and percussion sounds, whose
- * decay reads quieter) keep their level rather than drag everything down.
- * Drum kits all come from Phoenix MT-32 and are not touched.
+ * the loudest 100 ms window of K-weighted power (BS.1770 weighting),
+ * averaged over the notes. A short window reads every note at its peak, so a
+ * note that fades (piano, mallets) is not taken for quieter than a held one.
+ *
+ * Each source bank is then turned down as a whole until its median preset
+ * matches the quietest bank's median, so the balance between the presets of
+ * one bank (a cello against a piano) stays as its author set it. Drum kits
+ * move with their bank. The few presets still more than OUTLIER_DB over that
+ * level are brought down to it. Flattening every preset to one level was
+ * tried first: it pushed sustained instruments well under the piano and
+ * moved real songs further from how they are meant to sound.
+ *
+ * Only preset attenuation changes: samples, instruments and every level
+ * inside a preset (velocity layers, key splits, stereo pairs) stay as they
+ * are, so nothing is re-encoded. Turning presets down only is enough because
+ * the app normalizes each rendered song.
  *
  * The attenuation added is relative to the input, so run this once on a
- * fresh build: a second run measures the leveled bank and changes little.
+ * fresh build: a second run measures the leveled bank and changes nothing.
  */
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -47,6 +52,8 @@ const HOLD_SECONDS = 1.2;
 const RENDER_SECONDS = 1.6;
 /** No preset is turned down by more than this. */
 const MAX_CUT_DB = 24;
+/** How far over the reference level a preset may stay after its bank's shift. */
+const OUTLIER_DB = 4;
 /** Generator 48, in centibels. */
 const INITIAL_ATTENUATION = 48;
 /**
@@ -198,12 +205,17 @@ function kWeight(x) {
     biquad(x, 1, -2, 1, -1.99004745483398, 0.99007225036621);
 }
 
-/** Loudest 400 ms window of K-weighted power across both channels, in dB. */
-function momentaryMax(left, right) {
+/**
+ * Loudest 100 ms window of K-weighted power across both channels, in dB. A
+ * short window reads a note at its peak, so a note that fades (piano, mallets,
+ * plucks) is not taken for quieter than a held one (strings, organ) as a
+ * 400 ms window does, while a slow attack still reaches its peak in time.
+ */
+function shortTermMax(left, right) {
     kWeight(left);
     kWeight(right);
-    const win = Math.round(0.4 * RATE);
-    const hop = Math.round(0.1 * RATE);
+    const win = Math.round(0.1 * RATE);
+    const hop = Math.round(0.01 * RATE);
     let best = 0;
     for (let s = 0; s + win <= left.length; s += hop) {
         let sum = 0;
@@ -255,7 +267,7 @@ async function measure(bank, presets) {
                     synth.noteOff(0, note);
                 synth.process(left, right, i, Math.min(BLOCK, frames - i));
             }
-            const db = momentaryMax(left, right);
+            const db = shortTermMax(left, right);
             if (Number.isFinite(db)) {
                 power += Math.pow(10, db / 10);
                 heard++;
@@ -289,6 +301,8 @@ async function decodedBank(path) {
     return bank;
 }
 
+const presetKey = (p) =>
+    `${p.isDrum ? "drum " : ""}${p.bankMSB}:${p.bankLSB}:${p.program}`;
 const melodic = (bank) => bank.presets.filter((p) => !p.isDrum);
 const median = (xs) => {
     const s = [...xs].sort((a, b) => a - b);
@@ -327,26 +341,45 @@ const measured = await decodedBank(input);
 const before = await measure(measured, melodic(measured));
 report(before, "before");
 
-// The target is the median of the imported (microgm and GeneralUser GS)
-// presets, which sit a few dB under Phoenix's: everything louder comes down
-// to it.
-const imported = [...before]
-    .filter(([p, db]) => sourceOf(p) !== "Phoenix" && Number.isFinite(db))
-    .map(([, db]) => db);
-const target = median(imported);
-console.log(`target ${target.toFixed(1)} dB`);
-
-const cuts = new Map();
+// Each source bank is shifted as a whole so its median preset matches the
+// quietest bank's median, which keeps the balance between the presets of one
+// bank as its author set it. Then any preset still more than OUTLIER_DB over
+// that level is brought down to it.
+const bySource = new Map();
 for (const [p, db] of before) {
     if (!Number.isFinite(db)) continue;
-    const cut = Math.min(MAX_CUT_DB, db - target);
-    if (cut >= 0.5) cuts.set(`${p.bankMSB}:${p.bankLSB}:${p.program}`, cut);
+    const k = sourceOf(p);
+    if (!bySource.has(k)) bySource.set(k, []);
+    bySource.get(k).push(db);
 }
+const sourceMedian = new Map([...bySource].map(([k, xs]) => [k, median(xs)]));
+const reference = Math.min(...sourceMedian.values());
+for (const [k, m] of sourceMedian)
+    console.log(`${k}: turned down ${(m - reference).toFixed(1)} dB`);
+const ceiling = reference + OUTLIER_DB;
+
+const cuts = new Map();
+let clamped = 0;
+for (const [p, db] of before) {
+    if (!Number.isFinite(db)) continue;
+    const shifted = db - (sourceMedian.get(sourceOf(p)) - reference);
+    const extra = Math.max(0, shifted - ceiling);
+    if (extra > 0) clamped++;
+    const cut = Math.min(MAX_CUT_DB, db - shifted + extra);
+    if (cut >= 0.5) cuts.set(presetKey(p), cut);
+}
+// Drum kits are not measured (a kit is many sounds), but they move with their
+// bank's shift so they keep their place against its melodic presets.
+for (const p of measured.presets.filter((x) => x.isDrum)) {
+    const shift = (sourceMedian.get(sourceOf(p)) ?? reference) - reference;
+    if (shift >= 0.5) cuts.set(presetKey(p), shift);
+}
+console.log(`${clamped} presets over ${OUTLIER_DB} dB above the reference`);
 
 function applyCuts(bank) {
     let changed = 0;
-    for (const p of melodic(bank)) {
-        const cut = cuts.get(`${p.bankMSB}:${p.bankLSB}:${p.program}`);
+    for (const p of bank.presets) {
+        const cut = cuts.get(presetKey(p));
         if (!cut) continue;
         const cb = Math.round((cut * 10) / ATTENUATION_SCALE);
         // Preset zone generators add to the instrument's; a zone's own value
@@ -370,7 +403,8 @@ if (!dryRun) {
     const bank = loadBank(input);
     const changed = applyCuts(bank);
     // CC BY asks for changes to be indicated; the build lists its own.
-    const note = " Melodic presets leveled by scripts/level-soundfont.mjs.";
+    const note =
+        " Levels matched between the source banks by scripts/level-soundfont.mjs.";
     const comment = bank.soundBankInfo.comment ?? "";
     if (!comment.includes(note.trim()))
         bank.soundBankInfo.comment = comment + note;
