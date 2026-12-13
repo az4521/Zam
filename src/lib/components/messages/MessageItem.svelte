@@ -172,6 +172,7 @@
         hasTextSelection,
         installPointerTypeTracker,
         lastPointerWasMouse,
+        linkHrefOf,
         shouldOpenWebMessageMenu,
     } from "$lib/utils/messageContextMenu";
 
@@ -271,6 +272,8 @@
 
     import { messagesState } from "$lib/stores/messages.svelte";
     import { stickerDragState } from "$lib/stores/stickerDrag.svelte";
+    import { hiddenStickerSenderIds } from "$lib/stores/hiddenStickerSenders.svelte";
+    import { filterHiddenStickers } from "$lib/utils/hiddenStickerSenders";
     import {
         roomsState,
         navigateToRoom,
@@ -1087,6 +1090,16 @@
         }
     }
 
+    // The address of a link the desktop right-click landed on (not the message).
+    async function copyLinkAddress(href: string) {
+        try {
+            await navigator.clipboard.writeText(href);
+            showToast(t("messageItem.linkCopied"), { tone: "accent" });
+        } catch {
+            showErrorToast(t("messageActionsMenu.couldnTCopyLinkAddress"));
+        }
+    }
+
     const senderId = $derived(event.getSender() ?? "");
     // Depend on roomsTick so a sender whose member loads AFTER this row rendered
     // (lazy-loaded/bridged members) re-resolves from raw MXID to name+avatar —
@@ -1239,7 +1252,10 @@
         void reactionTick;
         void messagesState.timelineTick;
         if (!canReceiveStickers) return [];
-        return getStickerAttachments(room, eventId);
+        return filterHiddenStickers(
+            getStickerAttachments(room, eventId),
+            hiddenStickerSenderIds(),
+        );
     });
     $effect(() => {
         if (attachedStickers.length === 0) stickersHidden = false;
@@ -1695,9 +1711,21 @@
                 },
             ];
         };
+        // Right-clicking a link offers its address first, so "Copy link" is
+        // never ambiguous between the link and this message's permalink.
+        const href = linkHrefOf(e.target);
+        const linkRows: DesktopMenuItem[] = href
+            ? [
+                  {
+                      key: "copy-link-address",
+                      label: t("messageActionsMenu.copyLinkAddress"),
+                  },
+              ]
+            : [];
         clearPublishedMenu?.();
         clearPublishedMenu = publishMessageMenu(
             [
+                ...linkRows,
                 ...overflowRows.filter((r) => !r.danger).flatMap(toItems),
                 ...pluginActionViews.map((v) => ({
                     key: `plugin:${v.key}`,
@@ -1706,6 +1734,10 @@
                 ...overflowRows.filter((r) => r.danger).flatMap(toItems),
             ],
             (key) => {
+                if (key === "copy-link-address") {
+                    if (href) void copyLinkAddress(href);
+                    return;
+                }
                 const quick = quickReactionFromKey(recents, key);
                 if (quick) quickReact(quick);
                 else if (key === "quick-react") handleActionChoose("react");

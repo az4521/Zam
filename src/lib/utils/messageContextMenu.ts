@@ -53,6 +53,25 @@ export function classifyContextTarget(
     };
 }
 
+/**
+ * The absolute URL of the `<a href>` the event target is on (or inside), or
+ * null when the target is not on a link. Resolved against the document's base
+ * so a relative href copies the address the link actually points to.
+ */
+export function linkHrefOf(target: EventTarget | null): string | null {
+    const el = target as Element | null;
+    if (typeof el?.closest !== "function") return null;
+    const anchor = el.closest("a[href]");
+    if (!anchor) return null;
+    const raw = anchor.getAttribute("href")?.trim();
+    if (!raw) return null;
+    try {
+        return new URL(raw, anchor.ownerDocument.baseURI).href;
+    } catch {
+        return null;
+    }
+}
+
 // The last pointer type seen, so a touch-capable device with a mouse can tell
 // a mouse right-click from a touch long-press (both fire `contextmenu`).
 let lastPointerType = "";

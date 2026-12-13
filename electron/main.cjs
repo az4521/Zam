@@ -3184,11 +3184,19 @@ async function createWindow() {
                           },
                       ]
                     : []),
-                {
-                    label: "Copy link",
-                    click: () =>
-                        clipboard.writeText(params.linkURL).catch(() => {}),
-                },
+                // With message actions, the page already offers "Copy link
+                // address" for this link, so don't list a second copy here.
+                ...(useMessageActions
+                    ? []
+                    : [
+                          {
+                              label: "Copy link",
+                              click: () =>
+                                  clipboard
+                                      .writeText(params.linkURL)
+                                      .catch(() => {}),
+                          },
+                      ]),
             ]);
         }
         if (params.mediaType === "image" && params.srcURL) {

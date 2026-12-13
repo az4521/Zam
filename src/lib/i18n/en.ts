@@ -4400,7 +4400,10 @@ export const en = {
     "messageActionsMenu.edit": "Edit",
     "messageActionsMenu.unpin": "Unpin",
     "messageActionsMenu.pin": "Pin",
-    "messageActionsMenu.copyLink": "Copy link",
+    "messageActionsMenu.copyLink": "Copy message link",
+    "messageActionsMenu.copyLinkAddress": "Copy link address",
+    "messageActionsMenu.couldnTCopyLinkAddress":
+        "Couldn't copy the link address",
     "messageActionsMenu.viewReactions": "View reactions",
     "messageActionsMenu.markUnread": "Mark as unread",
     "messageActionsMenu.couldNotMarkUnread": "Couldn't mark as unread",
@@ -5421,6 +5424,9 @@ export const en = {
     "stickerAttachment.stuckBy": "Stuck by {name}",
     "stickerAttachment.remove": "Remove sticker",
     "stickerAttachment.hideOnMessage": "Hide stickers",
+    "stickerAttachment.hideSender": "Hide all stickers from {name}",
+    "stickerAttachment.senderHidden": "Stickers from {name} are hidden",
+    "stickerAttachment.undo": "Undo",
     "stickerAttachment.showCount":
         "{count, plural, one {Show # sticker} other {Show # stickers}}",
     "stickerAttachment.couldNotStick": "Couldn't attach the sticker",

@@ -34,6 +34,11 @@
         startStickerDrag,
     } from "$lib/stores/stickerDrag.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
+    import {
+        hiddenStickerSenderIds,
+        hideStickerSenderWithUndo,
+    } from "$lib/stores/hiddenStickerSenders.svelte";
+    import { filterHiddenStickers } from "$lib/utils/hiddenStickerSenders";
     import { matrixErrorMessage } from "$lib/utils/knock";
     import { motionOK } from "$lib/utils/motionPreference";
     import { mayRedactEvent } from "$lib/utils/redaction";
@@ -207,10 +212,13 @@
     });
 
     const visibleStickers = $derived(
-        stickers.filter(
-            (s) =>
-                !pendingRemovals.has(s.eventId) &&
-                !isStickerHiddenForMove(s.eventId),
+        filterHiddenStickers(
+            stickers.filter(
+                (s) =>
+                    !pendingRemovals.has(s.eventId) &&
+                    !isStickerHiddenForMove(s.eventId),
+            ),
+            hiddenStickerSenderIds(),
         ),
     );
 
@@ -344,6 +352,11 @@
     function handleHide() {
         closeModal();
         onHide();
+    }
+
+    function handleHideSender(sticker: StickerAttachment) {
+        closeModal();
+        hideStickerSenderWithUndo(sticker.sender, activeSenderName);
     }
 
     function positionCard(node: HTMLElement, pos: { x: number; y: number }) {
@@ -488,6 +501,17 @@
             >
                 {t("stickerAttachment.hideOnMessage")}
             </button>
+            {#if sticker.sender !== auth.userId}
+                <button
+                    type="button"
+                    onclick={() => handleHideSender(sticker)}
+                    class="w-full px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zam-backgroundTertiary text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                >
+                    {t("stickerAttachment.hideSender", {
+                        name: activeSenderName,
+                    })}
+                </button>
+            {/if}
         </div>
     </div>
 {/snippet}

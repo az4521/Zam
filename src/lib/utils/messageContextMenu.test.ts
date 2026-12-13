@@ -2,8 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
     classifyContextTarget,
     hasTextSelection,
+    linkHrefOf,
     shouldOpenWebMessageMenu,
 } from "./messageContextMenu";
+
+function bodyWith(html: string): HTMLElement {
+    const host = document.createElement("div");
+    host.innerHTML = html;
+    document.body.appendChild(host);
+    return host;
+}
 
 const plain = {
     shiftKey: false,
@@ -105,5 +113,48 @@ describe("classifyContextTarget", () => {
             inMedia: false,
             inEditable: false,
         });
+    });
+});
+
+describe("linkHrefOf", () => {
+    it("is null for a missing target or one that is not on a link", () => {
+        expect(linkHrefOf(null)).toBeNull();
+        const row = bodyWith("<p>plain text</p>");
+        expect(linkHrefOf(row.querySelector("p"))).toBeNull();
+        row.remove();
+    });
+
+    it("returns the href of the link the target is on", () => {
+        const row = bodyWith(
+            '<p><a href="https://example.org/a?b=1">example</a></p>',
+        );
+        expect(linkHrefOf(row.querySelector("a"))).toBe(
+            "https://example.org/a?b=1",
+        );
+        row.remove();
+    });
+
+    it("finds the link when the target is nested inside it", () => {
+        const row = bodyWith(
+            '<a href="https://example.org/x"><strong>bold</strong></a>',
+        );
+        expect(linkHrefOf(row.querySelector("strong"))).toBe(
+            "https://example.org/x",
+        );
+        row.remove();
+    });
+
+    it("ignores an anchor without an href", () => {
+        const row = bodyWith('<a name="top">anchor</a>');
+        expect(linkHrefOf(row.querySelector("a"))).toBeNull();
+        row.remove();
+    });
+
+    it("resolves a relative href against the document", () => {
+        const row = bodyWith('<a href="/rooms/here">room</a>');
+        expect(linkHrefOf(row.querySelector("a"))).toBe(
+            new URL("/rooms/here", document.baseURI).href,
+        );
+        row.remove();
     });
 });

@@ -4433,7 +4433,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageActionsMenu.edit": "Modifier",
     "messageActionsMenu.unpin": "Désépingler",
     "messageActionsMenu.pin": "Épingler",
-    "messageActionsMenu.copyLink": "Copier le lien",
+    "messageActionsMenu.copyLink": "Copier le lien du message",
+    "messageActionsMenu.copyLinkAddress": "Copier l'adresse du lien",
+    "messageActionsMenu.couldnTCopyLinkAddress":
+        "Impossible de copier l'adresse du lien",
     "messageActionsMenu.viewReactions": "Voir les réactions",
     "messageActionsMenu.markUnread": "Marquer comme non lu",
     "messageActionsMenu.couldNotMarkUnread":
@@ -5688,6 +5691,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "stickerAttachment.stuckBy": "Collé par {name}",
     "stickerAttachment.remove": "Retirer l'autocollant",
     "stickerAttachment.hideOnMessage": "Masquer les autocollants",
+    "stickerAttachment.hideSender": "Masquer tous les autocollants de {name}",
+    "stickerAttachment.senderHidden": "Les autocollants de {name} sont masqués",
+    "stickerAttachment.undo": "Annuler",
     "stickerAttachment.showCount":
         "{count, plural, one {Afficher # autocollant} other {Afficher # autocollants}}",
     "stickerAttachment.couldNotStick": "Impossible de coller l'autocollant",

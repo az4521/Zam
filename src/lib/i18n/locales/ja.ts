@@ -3926,7 +3926,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageActionsMenu.edit": "編集",
     "messageActionsMenu.unpin": "ピン留めを解除",
     "messageActionsMenu.pin": "ピン留め",
-    "messageActionsMenu.copyLink": "リンクをコピー",
+    "messageActionsMenu.copyLink": "メッセージのリンクをコピー",
+    "messageActionsMenu.copyLinkAddress": "リンクのアドレスをコピー",
+    "messageActionsMenu.couldnTCopyLinkAddress":
+        "リンクのアドレスをコピーできませんでした",
     "messageActionsMenu.viewReactions": "リアクションを表示",
     "messageActionsMenu.markUnread": "未読にする",
     "messageActionsMenu.couldNotMarkUnread": "未読にできませんでした",
@@ -5113,6 +5116,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "stickerAttachment.stuckBy": "{name} が貼り付け",
     "stickerAttachment.remove": "スタンプを削除",
     "stickerAttachment.hideOnMessage": "スタンプを非表示",
+    "stickerAttachment.hideSender": "{name} のスタンプをすべて非表示",
+    "stickerAttachment.senderHidden": "{name} のスタンプを非表示にしました",
+    "stickerAttachment.undo": "元に戻す",
     "stickerAttachment.showCount":
         "{count, plural, other {#件のスタンプを表示}}",
     "stickerAttachment.couldNotStick": "スタンプを貼り付けられませんでした",

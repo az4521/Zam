@@ -4441,7 +4441,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageActionsMenu.edit": "Изменить",
     "messageActionsMenu.unpin": "Открепить",
     "messageActionsMenu.pin": "Закрепить",
-    "messageActionsMenu.copyLink": "Копировать ссылку",
+    "messageActionsMenu.copyLink": "Копировать ссылку на сообщение",
+    "messageActionsMenu.copyLinkAddress": "Копировать адрес ссылки",
+    "messageActionsMenu.couldnTCopyLinkAddress":
+        "Не удалось скопировать адрес ссылки",
     "messageActionsMenu.viewReactions": "Посмотреть реакции",
     "messageActionsMenu.markUnread": "Отметить как непрочитанное",
     "messageActionsMenu.couldNotMarkUnread":
@@ -5596,6 +5599,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "stickerAttachment.stuckBy": "Наклеено: {name}",
     "stickerAttachment.remove": "Удалить стикер",
     "stickerAttachment.hideOnMessage": "Скрыть стикеры",
+    "stickerAttachment.hideSender": "Скрыть все стикеры от {name}",
+    "stickerAttachment.senderHidden": "Стикеры от {name} скрыты",
+    "stickerAttachment.undo": "Отменить",
     "stickerAttachment.showCount":
         "{count, plural, one {Показать # стикер} few {Показать # стикера} many {Показать # стикеров} other {Показать # стикера}}",
     "stickerAttachment.couldNotStick": "Не удалось прикрепить стикер",

@@ -4488,7 +4488,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageActionsMenu.edit": "Editar",
     "messageActionsMenu.unpin": "Desfijar",
     "messageActionsMenu.pin": "Fijar",
-    "messageActionsMenu.copyLink": "Copiar el enlace",
+    "messageActionsMenu.copyLink": "Copiar el enlace del mensaje",
+    "messageActionsMenu.copyLinkAddress": "Copiar la dirección del enlace",
+    "messageActionsMenu.couldnTCopyLinkAddress":
+        "No se pudo copiar la dirección del enlace",
     "messageActionsMenu.viewReactions": "Ver reacciones",
     "messageActionsMenu.markUnread": "Marcar como no leído",
     "messageActionsMenu.couldNotMarkUnread": "No se pudo marcar como no leído",
@@ -5667,6 +5670,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "stickerAttachment.stuckBy": "Pegado por {name}",
     "stickerAttachment.remove": "Quitar sticker",
     "stickerAttachment.hideOnMessage": "Ocultar stickers",
+    "stickerAttachment.hideSender": "Ocultar todos los stickers de {name}",
+    "stickerAttachment.senderHidden": "Los stickers de {name} están ocultos",
+    "stickerAttachment.undo": "Deshacer",
     "stickerAttachment.showCount":
         "{count, plural, one {Mostrar # sticker} other {Mostrar # stickers}}",
     "stickerAttachment.couldNotStick": "No se pudo pegar el sticker",

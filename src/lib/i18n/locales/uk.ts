@@ -4435,7 +4435,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageActionsMenu.edit": "Редагувати",
     "messageActionsMenu.unpin": "Відкріпити",
     "messageActionsMenu.pin": "Закріпити",
-    "messageActionsMenu.copyLink": "Копіювати посилання",
+    "messageActionsMenu.copyLink": "Копіювати посилання на повідомлення",
+    "messageActionsMenu.copyLinkAddress": "Копіювати адресу посилання",
+    "messageActionsMenu.couldnTCopyLinkAddress":
+        "Не вдалося скопіювати адресу посилання",
     "messageActionsMenu.viewReactions": "Переглянути реакції",
     "messageActionsMenu.markUnread": "Позначити як непрочитане",
     "messageActionsMenu.couldNotMarkUnread":
@@ -5592,6 +5595,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "stickerAttachment.stuckBy": "Наклеїла/наклеїв {name}",
     "stickerAttachment.remove": "Видалити стікер",
     "stickerAttachment.hideOnMessage": "Сховати стікери",
+    "stickerAttachment.hideSender": "Сховати всі стікери від {name}",
+    "stickerAttachment.senderHidden": "Стікери від {name} приховано",
+    "stickerAttachment.undo": "Скасувати",
     "stickerAttachment.showCount":
         "{count, plural, one {Показати # стікер} few {Показати # стікери} many {Показати # стікерів} other {Показати # стікера}}",
     "stickerAttachment.couldNotStick": "Не вдалося прикріпити стікер",

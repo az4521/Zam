@@ -4467,7 +4467,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageActionsMenu.edit": "Editar",
     "messageActionsMenu.unpin": "Desafixar",
     "messageActionsMenu.pin": "Fixar",
-    "messageActionsMenu.copyLink": "Copiar link",
+    "messageActionsMenu.copyLink": "Copiar link da mensagem",
+    "messageActionsMenu.copyLinkAddress": "Copiar endereço do link",
+    "messageActionsMenu.couldnTCopyLinkAddress":
+        "Não foi possível copiar o endereço do link",
     "messageActionsMenu.viewReactions": "Ver reações",
     "messageActionsMenu.markUnread": "Marcar como não lida",
     "messageActionsMenu.couldNotMarkUnread":
@@ -5638,6 +5641,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "stickerAttachment.stuckBy": "Colado por {name}",
     "stickerAttachment.remove": "Remover figurinha",
     "stickerAttachment.hideOnMessage": "Ocultar figurinhas",
+    "stickerAttachment.hideSender": "Ocultar todas as figurinhas de {name}",
+    "stickerAttachment.senderHidden": "As figurinhas de {name} estão ocultas",
+    "stickerAttachment.undo": "Desfazer",
     "stickerAttachment.showCount":
         "{count, plural, one {Mostrar # figurinha} other {Mostrar # figurinhas}}",
     "stickerAttachment.couldNotStick": "Não foi possível colar a figurinha",
