@@ -502,16 +502,14 @@
     <!-- svelte-ignore a11y_media_has_caption -->
     <!-- The played box is drawn identically to the poster: same
      `aspect-ratio` and `max-height`, plus object-contain and
-     a black backdrop. Without an explicit box the <video>
+     a black backdrop. The wrapper takes the box (boxStyle) and
+     shrink-wraps the video, so the download and favourite
+     overlays sit on the video itself, not on the full column
+     width of a thin clip. Without an explicit box the <video>
      sizes to its intrinsic dimensions, which (a) jumps the
      box vs the poster on play and (b) lets a wide clip's
      min-content width push past the column and overflow. -->
-    <div
-        class="relative group/vid max-w-lg {gifCandidate
-            ? ''
-            : 'w-full'} {extraClass}"
-        style={gifCandidate ? boxStyle : undefined}
-    >
+    <div class="relative group/vid max-w-lg {extraClass}" style={boxStyle}>
         {#if useGifCanvas}
             <!-- The same GIF drawn by the canvas player (see webmCanvasPlayer.ts).
              The poster holds the box until the first frame is on the canvas. -->
@@ -587,8 +585,8 @@
                 autoplay
                 playsinline
                 preload="auto"
-                class="w-full rounded-lg block object-contain bg-black"
-                style={boxStyle}
+                class="w-full h-full rounded-lg block object-contain bg-black"
+                style={`aspect-ratio: ${effectiveVideoAspect};`}
                 onloadedmetadata={onVideoMetadata}
                 oncanplay={() => (videoStreamReady = true)}
                 onerror={onVideoError}
@@ -730,10 +728,8 @@
     {#key videoAttempt}
         {#if encryptedStreamUrl}
             <div
-                class="relative max-w-lg mt-1 rounded-lg {gifCandidate
-                    ? ''
-                    : 'w-full'}"
-                style={gifCandidate ? boxStyle : undefined}
+                class="relative max-w-lg mt-1 rounded-lg"
+                style={boxStyle}
                 aria-busy={!videoStreamReady}
             >
                 {@render player("")}
