@@ -144,3 +144,25 @@ describe("parseMidi", () => {
         ]);
     });
 });
+
+describe("parseMidi note order", () => {
+    it("ends a repeated note before restarting it when written on-then-off", () => {
+        // Note 60 at 0, again at 96: the file writes the second note-on
+        // before the first note-off at tick 96, then ends it at 192.
+        const song = parseMidi(
+            smf([
+                0x00, 0x90, 60, 100, 0x60, 0x90, 60, 100, 0x00, 0x80, 60, 0,
+                0x60, 0x80, 60, 0, 0x00, 0xff, 0x2f, 0x00,
+            ]),
+        );
+        const notes = song.events
+            .filter((e) => e.kind === "noteOn" || e.kind === "noteOff")
+            .map((e) => `${e.kind}@${e.time}`);
+        expect(notes).toEqual([
+            "noteOn@0",
+            "noteOff@0.5",
+            "noteOn@0.5",
+            "noteOff@1",
+        ]);
+    });
+});

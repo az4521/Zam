@@ -25,6 +25,7 @@ import {
     type WorkletIn,
     type WorkletOut,
 } from "./midiPlayer.messages";
+import { fixMidiTrackNoteOrder } from "../utils/midiNoteOrder";
 
 /** The worklet global scope's own names, typed here since DOM lib omits them. */
 const scope = globalThis as unknown as {
@@ -187,6 +188,7 @@ class MidiPlayerProcessor extends scope.AudioWorkletProcessor {
         if (!synth || !seq) return;
         try {
             const song = BasicMIDI.fromArrayBuffer(msg.midi);
+            fixMidiTrackNoteOrder(song.tracks);
             // A song with no length would leave the sequencer on the old one.
             if (!(song.duration > 0)) throw new Error("MIDI has no duration");
             this.songId = 0;
