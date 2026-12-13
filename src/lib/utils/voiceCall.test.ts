@@ -22,6 +22,7 @@ import {
     mutedIdentities,
     memberPublishTransport,
     audibleSpeakerIds,
+    shownSpeakingUserIds,
 } from "./voiceCall";
 
 describe("mutedIdentities", () => {
@@ -555,6 +556,50 @@ describe("audibleSpeakerIds", () => {
 
     it("keeps everything when our user id is unknown", () => {
         expect(audibleSpeakerIds(ids, null, true)).toEqual(ids);
+    });
+});
+
+describe("shownSpeakingUserIds", () => {
+    const base = {
+        identities: ["@me:x:D1", "@bob:x:B1", "@bob:x:B2"],
+        soundUserIds: [] as string[],
+        ownUserId: "@me:x",
+        micMuted: false,
+        deafened: false,
+    };
+
+    it("lights remote speakers and our own voice while listening with an open mic", () => {
+        expect([...shownSpeakingUserIds(base)].sort()).toEqual([
+            "@bob:x",
+            "@me:x",
+        ]);
+    });
+
+    it("lights nothing while deafened, even with remote voices and soundboard plays", () => {
+        expect(
+            shownSpeakingUserIds({
+                ...base,
+                soundUserIds: ["@carol:x"],
+                micMuted: true,
+                deafened: true,
+            }).size,
+        ).toBe(0);
+    });
+
+    it("drops our own tile while our mic is muted but we can still hear", () => {
+        expect([...shownSpeakingUserIds({ ...base, micMuted: true })]).toEqual([
+            "@bob:x",
+        ]);
+    });
+
+    it("keeps soundboard plays while listening with a closed mic", () => {
+        const set = shownSpeakingUserIds({
+            ...base,
+            micMuted: true,
+            soundUserIds: ["@carol:x"],
+        });
+        expect(set.has("@carol:x")).toBe(true);
+        expect(set.has("@me:x")).toBe(false);
     });
 });
 

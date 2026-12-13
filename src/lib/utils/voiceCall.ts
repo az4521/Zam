@@ -466,3 +466,23 @@ export function audibleSpeakerIds(
     if (!micClosed || !ownUserId) return identities;
     return identities.filter((id) => identityToUserId(id) !== ownUserId);
 }
+
+/** User ids whose speaking indicator the call lights (tile rings, roster
+ *  rows, banner, PiP). Deafened means we hear nothing, so nothing lights at
+ *  all: not remote voices, not soundboard plays, not ourselves. Otherwise the
+ *  closed-mic rule of audibleSpeakerIds applies (our own mic closed or deafened
+ *  drops our own identity). */
+export function shownSpeakingUserIds(input: {
+    identities: string[];
+    soundUserIds: string[];
+    ownUserId: string | null;
+    micMuted: boolean;
+    deafened: boolean;
+}): Set<string> {
+    if (input.deafened) return new Set();
+    const voices = usersFromIdentities(
+        audibleSpeakerIds(input.identities, input.ownUserId, input.micMuted),
+    );
+    for (const id of input.soundUserIds) voices.add(id);
+    return voices;
+}

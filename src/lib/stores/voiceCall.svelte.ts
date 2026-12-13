@@ -86,7 +86,7 @@ import {
     toggleMute,
     toggleDeafen,
     usersFromIdentities,
-    audibleSpeakerIds,
+    shownSpeakingUserIds,
     RECENTLY_LEFT_WINDOW_MS,
     type MuteState,
     type VoiceConnState,
@@ -203,7 +203,6 @@ class VoiceCallState {
     /** Speaking users, aggregated across all their devices — the roster is
      *  per-user (earliest device) but LiveKit speaking/mute is per user:device,
      *  so a second-device speak/mute must still light the single row. */
-    // Our own mic closed (muted or deafened) never lights our own tile.
     /** Users playing a soundboard sound right now, with the latest sound's
      *  emoji (null when it has none) and a counter that changes on every play.
      *  Cleared when the call ends. */
@@ -211,19 +210,17 @@ class VoiceCallState {
     /** Active confetti bursts per user; each play stacks a new burst that
      *  runs to completion without cutting off earlier bursts. */
     soundConfetti = $state<Record<string, SoundPlayMark[]>>({});
-    // A soundboard play lights the indicator too, even with the mic closed:
-    // everyone hears it.
+    // Single source for every speaking indicator. Deafened lights nothing;
+    // a soundboard play lights its user even with the mic closed (everyone
+    // else hears it). Our own mic closed never lights our own tile.
     speakingUserIds = $derived(
-        new Set([
-            ...usersFromIdentities(
-                audibleSpeakerIds(
-                    this.speakingMemberIds,
-                    getOwnUserId(),
-                    this.micMuted || this.deafened,
-                ),
-            ),
-            ...Object.keys(this.soundPlays),
-        ]),
+        shownSpeakingUserIds({
+            identities: this.speakingMemberIds,
+            soundUserIds: Object.keys(this.soundPlays),
+            ownUserId: getOwnUserId(),
+            micMuted: this.micMuted,
+            deafened: this.deafened,
+        }),
     );
     /** Who watches which screen share (see utils/shareWatchers). */
     shareWatchers = $state<WatchingMap>({});
