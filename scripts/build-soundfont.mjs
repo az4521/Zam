@@ -26,17 +26,17 @@
  *    (Ukulele, Mandolin, Sine Wave, the sound effects, ...) are copied from
  *    GeneralUser GS. The GS drum kits are already in GM layout and are left
  *    alone.
- * 4. Normalizes every sample to a -1 dBFS peak, so no sample clips on its
- *    own (some source samples peak above full scale), then re-encodes every
- *    sample as Opus (ffmpeg with libopus must be on PATH), packed as
- *    src/lib/utils/opusSample.ts describes. Plain SF3 would use Vorbis, but
- *    its per-sample headers alone came to ~1.4 MB here; Opus is 0.8 MB for
- *    the whole bank. Opus only runs at 48 kHz, so each sample is first
- *    resampled by the ratio that makes its loop a whole number of 48 kHz
- *    samples, and the header gets the matching (non-48000) rate: plain
- *    rounding of loop lengths detuned short loops by up to 46 cents.
- *    Normalizing each sample keeps the instruments' relative levels as the
- *    source banks set them.
+ * 4. Re-encodes every sample as Opus (ffmpeg with libopus must be on PATH),
+ *    packed as src/lib/utils/opusSample.ts describes. Plain SF3 would use
+ *    Vorbis, but its per-sample headers alone came to ~1.4 MB here; Opus is
+ *    0.8 MB for the whole bank. Opus only runs at 48 kHz, so each sample is
+ *    first resampled by the ratio that makes its loop a whole number of
+ *    48 kHz samples, and the header gets the matching (non-48000) rate:
+ *    plain rounding of loop lengths detuned short loops by up to 46 cents.
+ *
+ * 5. Then run scripts/level-soundfont.mjs on the output: the three source
+ *    banks are mastered at different levels, and it evens out the presets'
+ *    loudness (preset attenuation only; the samples are untouched).
  *
  * Needs a one-off run whenever the source or the mapping changes; the output
  * is committed. CC BY requires indicating changes: the list above is written
@@ -161,11 +161,6 @@ const OPUS_BITRATE = "64k";
 const OPUS_RATE = 48000;
 /** Resampler kernel half-width, in output-rate zero crossings. */
 const SINC_TAPS = 32;
-/** Every sample peaks at this level after normalization. */
-const SAMPLE_PEAK_DB = -1;
-/** Gain limits, so a near-silent sample is not blown up into noise. */
-const MIN_SAMPLE_GAIN = 0.25;
-const MAX_SAMPLE_GAIN = 4;
 
 if (GM_TO_MT32.length !== 128 || GM_NAMES.length !== 128) {
     throw new Error("GM mapping tables must have 128 entries");
@@ -286,10 +281,10 @@ bank.soundBankInfo.comment =
     'Zam build of "Phoenix MT-32" by W.D. Tharinda Perera (based on Phoenix ' +
     "by Jexu), CC BY, https://musical-artifacts.com/artifacts/1481. Changes: " +
     "MT-32 presets moved to bank 127; General MIDI presets added in bank 0 " +
-    "mapped to the closest MT-32 instruments; samples normalized to a -1 dBFS " +
-    "peak and re-encoded as Ogg Opus. GM instruments the MT-32 lacks are from " +
-    "microgm (by michael, WTFPL); GS variation tones are from GeneralUser GS " +
-    "v2.0.3 by S. Christian Collins. Built by scripts/build-soundfont.mjs.";
+    "mapped to the closest MT-32 instruments; samples re-encoded as Ogg " +
+    "Opus. GM instruments the MT-32 lacks are from microgm (by michael, " +
+    "WTFPL); GS variation tones are from GeneralUser GS v2.0.3 by S. " +
+    "Christian Collins. Built by scripts/build-soundfont.mjs.";
 
 // 4. Opus-compress every sample.
 
@@ -339,28 +334,6 @@ function resample(input, ratio) {
     return out;
 }
 
-/**
- * Scale `pcm` so its loudest sample peaks at SAMPLE_PEAK_DB, within the gain
- * limits. Silence is left alone.
- */
-function normalizePcm(pcm) {
-    let peak = 0;
-    for (let i = 0; i < pcm.length; i++) {
-        const value = Math.abs(pcm[i]);
-        if (value > peak) peak = value;
-    }
-    if (peak === 0) return pcm;
-    const target = Math.pow(10, SAMPLE_PEAK_DB / 20);
-    const gain = Math.min(
-        MAX_SAMPLE_GAIN,
-        Math.max(MIN_SAMPLE_GAIN, target / peak),
-    );
-    if (gain === 1) return pcm;
-    const out = new Float32Array(pcm.length);
-    for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] * gain;
-    return out;
-}
-
 function opus(pcm48) {
     const pcm = Buffer.from(pcm48.buffer, pcm48.byteOffset, pcm48.byteLength);
     const ogg = execFileSync(
@@ -377,16 +350,11 @@ function opus(pcm48) {
     return packOpusSample(new Uint8Array(ogg));
 }
 
-// Every sample is normalized, in both builds: an .sf2 output is the same
-// mapping for comparison, so it must be at the same levels. An .sf2 output
-// skips compression while still writing the normalized PCM.
+// An .sf2 output skips compression: an uncompressed reference build of the
+// same GM mapping, for comparing against the Opus one.
 const compress = !output.toLowerCase().endsWith(".sf2");
-for (const sample of bank.samples) {
-    const pcm = normalizePcm(sample.getAudioData());
-    if (!compress) {
-        sample.setAudioData(pcm, sample.sampleRate);
-        continue;
-    }
+for (const sample of compress ? bank.samples : []) {
+    const pcm = sample.getAudioData();
     const loopLength = sample.loopEnd - sample.loopStart;
     const ratio =
         loopLength > 0

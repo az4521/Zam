@@ -13,7 +13,8 @@ doesn't have come from two other free banks:
 
 All three are credited in the app under Settings > About > Credits.
 
-Changes from the original, made by `scripts/build-soundfont.mjs`:
+Changes from the original, made by `scripts/build-soundfont.mjs` and
+`scripts/level-soundfont.mjs`:
 
 - The MT-32 presets moved to bank 127.
 - General MIDI presets added in bank 0, each mapped to the closest MT-32
@@ -24,15 +25,18 @@ Changes from the original, made by `scripts/build-soundfont.mjs`:
   synth (`gm.dls`) knows has its own sound here too: 52 reuse an MT-32
   preset, as Roland's originals did, and the other 46 (Ukulele, Mandolin,
   Sine Wave, the sound effects, ...) are GeneralUser GS's.
-- Samples normalized to a -1 dBFS peak, then re-encoded as Opus (64 kbps) in
-  a custom packing, taking the file from 6.3 MB to about 1.8 MB. This is not
-  a standard SF3: only this app's worker
-  (`src/lib/workers/midiRender.worker.ts`) can decode it.
+- Samples re-encoded as Opus (64 kbps) in a custom packing, taking the file
+  from 6.3 MB to about 1.8 MB. This is not a standard SF3: only this app's
+  worker (`src/lib/workers/midiRender.worker.ts`) can decode it.
+- Melodic presets leveled: the three banks are mastered at different levels,
+  so presets louder than the typical microgm/GeneralUser one are turned down
+  to it with preset attenuation (the samples themselves are unchanged).
 
-To rebuild (needs ffmpeg with libopus on PATH):
+To rebuild (needs ffmpeg with libopus on PATH), then level the result:
 
     node scripts/build-soundfont.mjs path/to/Phoenix_MT-32.sf2 \
         path/to/microgm-opt.sf2 path/to/GeneralUser-GS.sf2
+    node scripts/level-soundfont.mjs
 
 ## How it's used
 
