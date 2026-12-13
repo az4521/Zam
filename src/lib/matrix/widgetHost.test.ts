@@ -1288,8 +1288,28 @@ describe("ZamWidgetDriver timeline backfill", () => {
         expect(requested[0].slice(0, 4)).toEqual([
             ROOM,
             "tok1",
-            200,
+            500,
             Direction.Backward,
+        ]);
+    });
+
+    it("does not fetch encrypted events for a redaction read, which never needs them", async () => {
+        encrypted = true;
+        await driver().readRoomTimeline(
+            ROOM,
+            "m.room.redaction",
+            undefined,
+            undefined,
+            5,
+            undefined,
+        );
+        const filter = requested[0][4] as unknown as {
+            getRoomTimelineFilterComponent(): {
+                toJSON(): { types?: string[] };
+            };
+        };
+        expect(filter.getRoomTimelineFilterComponent().toJSON().types).toEqual([
+            "m.room.redaction",
         ]);
     });
 

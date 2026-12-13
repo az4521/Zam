@@ -603,8 +603,12 @@ interface TimelineQuery {
     since?: string;
 }
 
-/** Events per server page when a timeline read goes past the loaded events. */
-const BACKFILL_PAGE_SIZE = 200;
+/**
+ * Events per server page when a timeline read goes past the loaded events.
+ * Pages are type-filtered on the server, so a bigger page means fewer round
+ * trips for the same scan (the page budget below stays the same).
+ */
+const BACKFILL_PAGE_SIZE = 500;
 /** Server pages one timeline read of one room may fetch, so a widget cannot make the client scan forever. */
 const BACKFILL_MAX_PAGES = 25;
 /**
@@ -686,8 +690,14 @@ async function backfillTimeline(
     const seen = new Set(local.matched.map((e) => e.getId()));
     const types = [q.eventType];
     // Encrypted events keep the type m.room.encrypted on the server, so they
-    // are fetched too and matched after decryption.
-    if (client.isRoomEncrypted(room.roomId)) types.push("m.room.encrypted");
+    // are fetched too and matched after decryption. Redactions are never
+    // encrypted, and decrypting a whole room's history to find the few
+    // redactions in it was most of the cost of a redaction read.
+    if (
+        q.eventType !== "m.room.redaction" &&
+        client.isRoomEncrypted(room.roomId)
+    )
+        types.push("m.room.encrypted");
     const filter = new Filter(client.getUserId());
     filter.setDefinition({ room: { timeline: { types } } });
 
