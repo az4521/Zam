@@ -281,6 +281,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "blockedUsersSettings.youHavenTBlockedAnyone":
         "Вы никого не заблокировали.",
     "blockedUsersSettings.failed": "Не удалось",
+    "hiddenStickerSendersSettings.stickersAreHiddenOnThisDevice":
+        "Стикеры этих пользователей скрыты на этом устройстве. Их сообщения остаются видимыми.",
+    "hiddenStickerSendersSettings.noneHidden":
+        "Вы не скрыли стикеры ни от кого.",
+    "hiddenStickerSendersSettings.unhide": "Показать",
 
     // src/lib/components/layout/CallParticipantMenu.svelte
     "callParticipantMenu.profile": "Профиль",
@@ -2242,6 +2247,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.previewImagesAndVideosUsuallyCome":
         "Изображения и видео в обычных предпросмотрах ссылок проходят через ваш домашний сервер. «Все» также загружает плееры YouTube, карточки X/Twitter и GIF из Tenor, GIPHY и KLIPY прямо с этих сайтов, поэтому они узнают ваш IP-адрес и когда вы прочитали сообщение. «Только домашний сервер» удерживает их; «Выкл.» удерживает и то, что отдаёт ваш сервер. В любом случае у каждого затронутого предпросмотра остаётся кнопка загрузки его медиа. Переключатель предпросмотра ссылок находится в разделе «Сообщения и медиа».",
     "privacySafetySettings.blockedUsers": "Заблокированные пользователи",
+    "privacySafetySettings.hiddenStickerSenders":
+        "Скрытые отправители стикеров",
     "privacySafetySettings.all": "Все",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
         "Также загружать вставки YouTube, X/Twitter и GIF прямо с этих сайтов",
@@ -4784,6 +4791,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.ringForIncomingDmCalls":
         "Звонить при входящих звонках в личных чатах",
     "settingsSearch.blockedUsers": "Заблокированные пользователи",
+    "settingsSearch.hiddenStickerSenders": "Скрытые отправители стикеров",
     "settingsSearch.serverCapabilities": "Возможности сервера",
     "settingsSearch.plugins": "Плагины",
     "settingsSearch.pluginRepositories": "Репозитории плагинов",

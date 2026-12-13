@@ -3,6 +3,7 @@
     import OptionSelector from "$lib/components/ui/OptionSelector.svelte";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import BlockedUsersSettings from "$lib/components/settings/BlockedUsersSettings.svelte";
+    import HiddenStickerSendersSettings from "$lib/components/settings/HiddenStickerSendersSettings.svelte";
     import {
         setPrivateReadReceipts,
         setSendTypingIndicators,
@@ -390,4 +391,11 @@
         {t("privacySafetySettings.blockedUsers")}
     </h3>
     <BlockedUsersSettings />
+
+    <h3
+        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+    >
+        {t("privacySafetySettings.hiddenStickerSenders")}
+    </h3>
+    <HiddenStickerSendersSettings />
 </div>

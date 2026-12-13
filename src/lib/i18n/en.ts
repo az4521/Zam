@@ -297,6 +297,13 @@ export const en = {
         "You haven't blocked anyone.",
     "blockedUsersSettings.failed": "Failed",
 
+    // src/lib/components/settings/HiddenStickerSendersSettings.svelte
+    "hiddenStickerSendersSettings.stickersAreHiddenOnThisDevice":
+        "Stickers from these people are hidden on this device. Their messages stay visible.",
+    "hiddenStickerSendersSettings.noneHidden":
+        "You haven't hidden stickers from anyone.",
+    "hiddenStickerSendersSettings.unhide": "Unhide",
+
     // src/lib/components/layout/CallParticipantMenu.svelte
     "callParticipantMenu.profile": "Profile",
     "callParticipantMenu.input": "Input",
@@ -2238,6 +2245,7 @@ export const en = {
     "privacySafetySettings.previewImagesAndVideosUsuallyCome":
         'Images and videos on ordinary link previews come through your homeserver. "All" also loads YouTube players, X/Twitter cards, and Tenor, GIPHY and KLIPY GIFs straight from those sites, so they learn your IP address and when you read the message. "Homeserver only" holds those back; "Off" also holds back what your server serves. Either way, each affected preview keeps a button to load its media. The link-preview on/off switch lives in Messages & Media.',
     "privacySafetySettings.blockedUsers": "Blocked users",
+    "privacySafetySettings.hiddenStickerSenders": "Hidden sticker senders",
     "privacySafetySettings.all": "All",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
         "Also load YouTube, X/Twitter and GIF embeds straight from those sites",
@@ -4725,6 +4733,7 @@ export const en = {
     "settingsSearch.playCallSounds": "Play call sounds",
     "settingsSearch.ringForIncomingDmCalls": "Ring for incoming DM calls",
     "settingsSearch.blockedUsers": "Blocked users",
+    "settingsSearch.hiddenStickerSenders": "Hidden sticker senders",
     "settingsSearch.serverCapabilities": "Server capabilities",
     "settingsSearch.plugins": "Plugins",
     "settingsSearch.pluginRepositories": "Plugin repositories",

@@ -277,6 +277,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "blockedUsersSettings.youHavenTBlockedAnyone":
         "Du hast niemanden blockiert.",
     "blockedUsersSettings.failed": "Fehlgeschlagen",
+    "hiddenStickerSendersSettings.stickersAreHiddenOnThisDevice":
+        "Sticker von diesen Personen sind auf diesem Gerät ausgeblendet. Ihre Nachrichten bleiben sichtbar.",
+    "hiddenStickerSendersSettings.noneHidden":
+        "Du hast von niemandem Sticker ausgeblendet.",
+    "hiddenStickerSendersSettings.unhide": "Einblenden",
 
     // src/lib/components/layout/CallParticipantMenu.svelte
     "callParticipantMenu.profile": "Profil",
@@ -2087,6 +2092,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.previewImagesAndVideosUsuallyCome":
         "Bilder und Videos in normalen Linkvorschauen kommen über deinen Heimserver. „Alle“ lädt zusätzlich YouTube-Player, X/Twitter-Karten und GIFs von Tenor, GIPHY und KLIPY direkt von diesen Seiten, die dadurch deine IP-Adresse und den Zeitpunkt des Lesens erfahren. „Nur Heimserver“ hält diese zurück; „Aus“ hält auch zurück, was dein Server bereitstellt. In jedem Fall behält jede betroffene Vorschau eine Schaltfläche zum Laden ihrer Medien. Der Schalter für Linkvorschauen befindet sich unter Nachrichten und Medien.",
     "privacySafetySettings.blockedUsers": "Blockierte Benutzer",
+    "privacySafetySettings.hiddenStickerSenders":
+        "Ausgeblendete Sticker-Absender",
     "privacySafetySettings.all": "Alle",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
         "YouTube-, X/Twitter- und GIF-Einbettungen zusätzlich direkt von diesen Seiten laden",
@@ -4813,6 +4820,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.ringForIncomingDmCalls":
         "Bei Anrufen in Direktnachrichten klingeln",
     "settingsSearch.blockedUsers": "Blockierte Benutzer",
+    "settingsSearch.hiddenStickerSenders": "Ausgeblendete Sticker-Absender",
     "settingsSearch.serverCapabilities": "Serverfähigkeiten",
     "settingsSearch.plugins": "Plugins",
     "settingsSearch.pluginRepositories": "Plugin-Repositories",

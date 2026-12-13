@@ -250,6 +250,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "blockedUsersSettings.youHavenTBlockedAnyone":
         "ブロックしているユーザーはいません。",
     "blockedUsersSettings.failed": "失敗しました",
+    "hiddenStickerSendersSettings.stickersAreHiddenOnThisDevice":
+        "これらのユーザーのスタンプはこの端末で非表示になります。メッセージは引き続き表示されます。",
+    "hiddenStickerSendersSettings.noneHidden":
+        "スタンプを非表示にしているユーザーはいません。",
+    "hiddenStickerSendersSettings.unhide": "再表示",
     "callParticipantMenu.profile": "プロフィール",
     "callParticipantMenu.input": "入力",
     "callParticipantMenu.output": "出力",
@@ -1953,6 +1958,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.previewImagesAndVideosUsuallyCome":
         "通常のリンクプレビューの画像や動画はホームサーバーを経由します。「すべて」ではYouTubeプレーヤー、X/Twitterカード、Tenor・GIPHY・KLIPYのGIFもそれらのサイトから直接読み込むため、そのサイトにあなたのIPアドレスとメッセージを読んだ時刻が伝わります。「ホームサーバーのみ」ではそれらを読み込まず、「オフ」ではサーバーが配信するものも読み込みません。いずれの場合も、影響を受ける各プレビューにはメディアを読み込むボタンが残ります。リンクプレビューのオン/オフはメッセージとメディアにあります。",
     "privacySafetySettings.blockedUsers": "ブロックしたユーザー",
+    "privacySafetySettings.hiddenStickerSenders":
+        "スタンプを非表示にしたユーザー",
     "privacySafetySettings.all": "すべて",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
         "プレビューのメディアをホスト元から読み込む",
@@ -4201,6 +4208,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.playCallSounds": "通話音を再生",
     "settingsSearch.ringForIncomingDmCalls": "DMの着信通話で呼び出し音を鳴らす",
     "settingsSearch.blockedUsers": "ブロックしたユーザー",
+    "settingsSearch.hiddenStickerSenders": "スタンプを非表示にしたユーザー",
     "settingsSearch.serverCapabilities": "サーバーの機能",
     "settingsSearch.plugins": "プラグイン",
     "settingsSearch.pluginRepositories": "プラグインリポジトリ",

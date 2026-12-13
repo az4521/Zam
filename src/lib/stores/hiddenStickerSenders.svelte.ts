@@ -46,6 +46,12 @@ function write(userId: string | null, ids: string[]): void {
     hiddenState.tick++;
 }
 
+/** Shows the dropped stickers from `senderId` again for the active account. */
+export function unhideStickerSender(senderId: string): void {
+    const owner = auth.userId ?? null;
+    write(owner, removeHiddenStickerSender(entryFor(owner).ids, senderId));
+}
+
 /** Hides every dropped sticker from `senderId`, with an undo toast. */
 export function hideStickerSenderWithUndo(
     senderId: string,

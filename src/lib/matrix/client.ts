@@ -6574,6 +6574,11 @@ export function getMemberAvatar(room: Room, userId: string): string | null {
     return mxcToHttp(mxc);
 }
 
+/** A user's avatar from any room the SDK has seen them in, or null. */
+export function getKnownUserAvatarUrl(userId: string): string | null {
+    return mxcToHttp(matrixClient?.getUser(userId)?.avatarUrl ?? null);
+}
+
 /** A user's display name from any room the SDK has seen them in, or null. */
 export function getKnownUserDisplayName(userId: string): string | null {
     return matrixClient?.getUser(userId)?.displayName ?? null;

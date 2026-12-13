@@ -275,6 +275,11 @@ const messages: Partial<Record<MessageKey, string>> = {
         "As mensagens de usuários bloqueados ficam ocultas em todas as salas. A lista é armazenada na sua conta e vale para todas as suas sessões.",
     "blockedUsersSettings.youHavenTBlockedAnyone": "Você não bloqueou ninguém.",
     "blockedUsersSettings.failed": "Falhou",
+    "hiddenStickerSendersSettings.stickersAreHiddenOnThisDevice":
+        "As figurinhas dessas pessoas estão ocultas neste dispositivo. As mensagens continuam visíveis.",
+    "hiddenStickerSendersSettings.noneHidden":
+        "Você não ocultou as figurinhas de ninguém.",
+    "hiddenStickerSendersSettings.unhide": "Mostrar",
 
     // src/lib/components/layout/CallParticipantMenu.svelte
     "callParticipantMenu.profile": "Perfil",
@@ -2234,6 +2239,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.previewImagesAndVideosUsuallyCome":
         "As imagens e os vídeos das prévias de links comuns passam pelo seu servidor doméstico. “Tudo” também carrega players do YouTube, cartões do X/Twitter e GIFs do Tenor, GIPHY e KLIPY diretamente desses sites, que então descobrem seu endereço IP e quando você leu a mensagem. “Somente servidor doméstico” segura esses itens; “Desativado” também segura o que seu servidor fornece. De qualquer forma, cada prévia afetada mantém um botão para carregar a mídia. O interruptor de ativar/desativar prévias de links fica em Mensagens e mídia.",
     "privacySafetySettings.blockedUsers": "Usuários bloqueados",
+    "privacySafetySettings.hiddenStickerSenders":
+        "Remetentes com figurinhas ocultas",
     "privacySafetySettings.all": "Tudo",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
         "Também carregar incorporações do YouTube, X/Twitter e GIFs diretamente desses sites",
@@ -4813,6 +4820,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.ringForIncomingDmCalls":
         "Tocar para chamadas recebidas em mensagens diretas",
     "settingsSearch.blockedUsers": "Usuários bloqueados",
+    "settingsSearch.hiddenStickerSenders": "Remetentes com figurinhas ocultas",
     "settingsSearch.serverCapabilities": "Recursos do servidor",
     "settingsSearch.plugins": "Plugins",
     "settingsSearch.pluginRepositories": "Repositórios de plugins",

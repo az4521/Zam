@@ -728,6 +728,11 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         label: t("settingsSearch.blockedUsers"),
         keywords: ["ignore", "unblock", "block a user"],
     },
+    {
+        tab: "privacy",
+        label: t("settingsSearch.hiddenStickerSenders"),
+        keywords: ["sticker", "hide", "unhide", "show stickers"],
+    },
     // server
     {
         tab: "server",

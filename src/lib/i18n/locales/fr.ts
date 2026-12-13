@@ -270,6 +270,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "blockedUsersSettings.youHavenTBlockedAnyone":
         "Vous n'avez bloqué personne.",
     "blockedUsersSettings.failed": "Échec",
+    "hiddenStickerSendersSettings.stickersAreHiddenOnThisDevice":
+        "Les autocollants de ces personnes sont masqués sur cet appareil. Leurs messages restent visibles.",
+    "hiddenStickerSendersSettings.noneHidden":
+        "Vous n'avez masqué les autocollants de personne.",
+    "hiddenStickerSendersSettings.unhide": "Afficher",
 
     // src/lib/components/layout/CallParticipantMenu.svelte
     "callParticipantMenu.profile": "Profil",
@@ -2065,6 +2070,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.previewImagesAndVideosUsuallyCome":
         "Les images et vidéos des aperçus de liens ordinaires passent par votre serveur d'accueil. « Tous » charge aussi les lecteurs YouTube, les cartes X/Twitter et les GIF de Tenor, GIPHY et KLIPY directement depuis ces sites, qui apprennent donc votre adresse IP et le moment où vous lisez le message. « Serveur d'accueil uniquement » les bloque ; « Désactivé » bloque aussi ce que sert votre serveur. Dans tous les cas, chaque aperçu concerné garde un bouton pour charger ses médias. L'interrupteur des aperçus de liens se trouve dans Messages et médias.",
     "privacySafetySettings.blockedUsers": "Utilisateurs bloqués",
+    "privacySafetySettings.hiddenStickerSenders":
+        "Expéditeurs d'autocollants masqués",
     "privacySafetySettings.all": "Tous",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
         "Charger aussi les intégrations YouTube, X/Twitter et GIF directement depuis ces sites",
@@ -4783,6 +4790,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.ringForIncomingDmCalls":
         "Sonner pour les appels en message direct",
     "settingsSearch.blockedUsers": "Utilisateurs bloqués",
+    "settingsSearch.hiddenStickerSenders": "Expéditeurs d'autocollants masqués",
     "settingsSearch.serverCapabilities": "Capacités du serveur",
     "settingsSearch.plugins": "Plugins",
     "settingsSearch.pluginRepositories": "Dépôts de plugins",

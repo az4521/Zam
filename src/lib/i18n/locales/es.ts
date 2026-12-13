@@ -272,6 +272,11 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Los mensajes de los usuarios bloqueados se ocultan en todas las salas. La lista se guarda en tu cuenta y se aplica a todas tus sesiones.",
     "blockedUsersSettings.youHavenTBlockedAnyone": "No has bloqueado a nadie.",
     "blockedUsersSettings.failed": "Error",
+    "hiddenStickerSendersSettings.stickersAreHiddenOnThisDevice":
+        "Los stickers de estas personas están ocultos en este dispositivo. Sus mensajes siguen visibles.",
+    "hiddenStickerSendersSettings.noneHidden":
+        "No has ocultado los stickers de nadie.",
+    "hiddenStickerSendersSettings.unhide": "Mostrar",
 
     // src/lib/components/layout/CallParticipantMenu.svelte
     "callParticipantMenu.profile": "Perfil",
@@ -2125,6 +2130,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.previewImagesAndVideosUsuallyCome":
         'Las imágenes y los vídeos de las vistas previas de enlaces normales pasan por tu servidor base. "Todo" también carga reproductores de YouTube, tarjetas de X/Twitter y los GIF de Tenor, GIPHY y KLIPY directamente desde esos sitios, que así conocen tu dirección IP y cuándo lees el mensaje. "Solo el servidor base" los retiene; "Desactivado" retiene además lo que sirve tu servidor. En cualquier caso, cada vista previa afectada conserva un botón para cargar su contenido. El interruptor para activar o desactivar las vistas previas de enlaces está en Mensajes y multimedia.',
     "privacySafetySettings.blockedUsers": "Usuarios bloqueados",
+    "privacySafetySettings.hiddenStickerSenders":
+        "Remitentes de stickers ocultos",
     "privacySafetySettings.all": "Todo",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
         "Cargar también los contenidos insertados de YouTube, X/Twitter y GIF directamente desde esos sitios",
@@ -4837,6 +4844,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.ringForIncomingDmCalls":
         "Sonar con las llamadas entrantes de MD",
     "settingsSearch.blockedUsers": "Usuarios bloqueados",
+    "settingsSearch.hiddenStickerSenders": "Remitentes de stickers ocultos",
     "settingsSearch.serverCapabilities": "Capacidades del servidor",
     "settingsSearch.plugins": "Plugins",
     "settingsSearch.pluginRepositories": "Repositorios de plugins",

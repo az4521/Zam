@@ -276,6 +276,11 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Повідомлення від заблокованих користувачів приховано в усіх кімнатах. Список зберігається у вашому обліковому записі та застосовується до всіх ваших сеансів.",
     "blockedUsersSettings.youHavenTBlockedAnyone": "Ви нікого не заблокували.",
     "blockedUsersSettings.failed": "Не вдалося",
+    "hiddenStickerSendersSettings.stickersAreHiddenOnThisDevice":
+        "Стікери цих користувачів приховано на цьому пристрої. Їхні повідомлення лишаються видимими.",
+    "hiddenStickerSendersSettings.noneHidden":
+        "Ви не приховали стікери ні від кого.",
+    "hiddenStickerSendersSettings.unhide": "Показати",
 
     // src/lib/components/layout/CallParticipantMenu.svelte
     "callParticipantMenu.profile": "Профіль",
@@ -2266,6 +2271,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.previewImagesAndVideosUsuallyCome":
         "Зображення й відео у звичайних попередніх переглядах посилань надходять через ваш домашній сервер. «Усі» також завантажує програвачі YouTube, картки X/Twitter і GIF із Tenor, GIPHY та KLIPY безпосередньо з тих сайтів, тож вони дізнаються вашу IP-адресу й коли ви прочитали повідомлення. «Лише домашній сервер» стримує їх; «Вимкнено» стримує також те, що віддає ваш сервер. В обох випадках кожен зачеплений попередній перегляд зберігає кнопку для завантаження свого медіа. Перемикач попереднього перегляду посилань міститься в розділі «Повідомлення та медіа».",
     "privacySafetySettings.blockedUsers": "Заблоковані користувачі",
+    "privacySafetySettings.hiddenStickerSenders":
+        "Приховані відправники стікерів",
     "privacySafetySettings.all": "Усі",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
         "Також завантажувати вбудовування YouTube, X/Twitter і GIF безпосередньо з тих сайтів",
@@ -4776,6 +4783,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.ringForIncomingDmCalls":
         "Дзвонити під час вхідних викликів в особистих чатах",
     "settingsSearch.blockedUsers": "Заблоковані користувачі",
+    "settingsSearch.hiddenStickerSenders": "Приховані відправники стікерів",
     "settingsSearch.serverCapabilities": "Можливості сервера",
     "settingsSearch.plugins": "Плагіни",
     "settingsSearch.pluginRepositories": "Репозиторії плагінів",

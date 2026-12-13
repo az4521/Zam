@@ -261,6 +261,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "被屏蔽用户的消息在所有房间中都会被隐藏。此列表存储在你的账户中，适用于你的所有会话。",
     "blockedUsersSettings.youHavenTBlockedAnyone": "你还没有屏蔽任何人。",
     "blockedUsersSettings.failed": "失败",
+    "hiddenStickerSendersSettings.stickersAreHiddenOnThisDevice":
+        "来自这些用户的贴纸已在此设备上隐藏，其消息仍然可见。",
+    "hiddenStickerSendersSettings.noneHidden": "你没有隐藏任何人的贴纸。",
+    "hiddenStickerSendersSettings.unhide": "取消隐藏",
 
     // src/lib/components/layout/CallParticipantMenu.svelte
     "callParticipantMenu.profile": "个人资料",
@@ -2084,6 +2088,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.previewImagesAndVideosUsuallyCome":
         "普通链接预览中的图片和视频经由你的主服务器获取。“全部”还会直接从这些网站加载 YouTube 播放器、X/Twitter 卡片以及 Tenor、GIPHY 和 KLIPY 的 GIF，因此它们会获知你的 IP 地址和你阅读消息的时间。“仅主服务器”会阻止这些加载；“关闭”还会阻止加载你的服务器提供的内容。无论哪种方式，每个受影响的预览都保留一个加载其媒体的按钮。链接预览的开关位于“消息和媒体”。",
     "privacySafetySettings.blockedUsers": "被屏蔽的用户",
+    "privacySafetySettings.hiddenStickerSenders": "已隐藏贴纸的发送者",
     "privacySafetySettings.all": "全部",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
         "同时直接从 YouTube、X/Twitter 和 GIF 网站加载嵌入内容",
@@ -4367,6 +4372,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.playCallSounds": "播放通话提示音",
     "settingsSearch.ringForIncomingDmCalls": "私信来电时响铃",
     "settingsSearch.blockedUsers": "被屏蔽的用户",
+    "settingsSearch.hiddenStickerSenders": "已隐藏贴纸的发送者",
     "settingsSearch.serverCapabilities": "服务器功能",
     "settingsSearch.plugins": "插件",
     "settingsSearch.pluginRepositories": "插件仓库",
