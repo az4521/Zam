@@ -8,7 +8,6 @@
  * oscillators/noise. The timbres are deliberately simple: the goal is "sounds
  * like the tune", not General MIDI fidelity.
  */
-import { moveSameTickNoteOffs } from "./midiNoteOrder";
 import { renderMidiWithSoundBank } from "./midiSoundBank";
 
 const MIDI_MIME_TYPES = new Set([
@@ -125,15 +124,6 @@ export function parseMidi(data: ArrayBuffer | Uint8Array): MidiSong {
 
     // Stable sort keeps same-tick events in track/file order.
     raw.sort((a, b) => a.tick - b.tick);
-    // A repeated note's on written before the previous note's off.
-    moveSameTickNoteOffs(
-        raw,
-        (e) => e.tick,
-        (e) =>
-            e.kind === "noteOn" || e.kind === "noteOff"
-                ? { on: e.kind === "noteOn", key: e.channel * 128 + e.note }
-                : null,
-    );
 
     const events: MidiEvent[] = [];
     let secondsPerTick: number;

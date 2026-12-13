@@ -14,7 +14,6 @@ import {
     audioToWav,
     type BasicSoundBank,
 } from "spessasynth_core";
-import { fixMidiTrackNoteOrder } from "$lib/utils/midiNoteOrder";
 import { decodeBankOpusSamples } from "$lib/utils/opusSample";
 
 export interface MidiRenderRequest {
@@ -74,7 +73,6 @@ async function render(req: MidiRenderRequest): Promise<ArrayBuffer> {
         const seq = new SpessaSynthSequencer(synth);
         seq.loopCount = 0;
         const song = BasicMIDI.fromArrayBuffer(req.midi);
-        fixMidiTrackNoteOrder(song.tracks);
         seq.loadNewSongList([song]);
         seq.play();
 
