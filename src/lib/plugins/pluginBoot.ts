@@ -71,6 +71,7 @@ import { removePluginNative } from "./pluginNative";
 import { APP_VERSION } from "$lib/update";
 import { hostBridge } from "./hostBridge";
 import { openPluginPopover } from "./pluginPopover.svelte";
+import { showPluginNotify } from "./pluginNotify";
 import { dispatchPluginEvent } from "./pluginDispatch";
 import type { PluginIndexEntry } from "./repo";
 import {
@@ -481,6 +482,8 @@ export function initPlugins(): () => void {
     // Wire the imperative UI seam item 8 owns: zam.ui.openPopover routes
     // through hostBridge.openPopover (hostApi.ts). Set once at boot.
     hostBridge.openPopover = openPluginPopover;
+    // zam.ui.notify: a neutral toast.
+    hostBridge.notify = showPluginNotify;
 
     // Custom event types a plugin renders join the timeline. Memoized on the
     // registry tick: the timeline filter asks once per event.

@@ -634,6 +634,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.category.chat": "聊天",
     "keybinds.category.voice": "语音和通话",
     "keybinds.category.app": "应用",
+    "keybinds.category.plugins": "插件",
     "keybinds.action.quickSwitcher": "快速切换",
     "keybinds.action.prevChannel": "上一个频道",
     "keybinds.action.nextChannel": "下一个频道",

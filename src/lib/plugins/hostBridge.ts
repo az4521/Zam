@@ -16,7 +16,7 @@ export const hostBridge = {
               render(el: HTMLElement): void | (() => void);
               label?: string;
           }) => Disposable),
-    /** Set by the UI shell — routes to the existing notification/toast path. */
+    /** Set at plugin boot (pluginNotify.ts): a neutral toast. */
     notify: null as null | ((opts: { title?: string; body: string }) => void),
     /** Set by item 9 (startReply) — sets the composer's reply target. */
     startReply: null as

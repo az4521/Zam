@@ -5,6 +5,7 @@ import {
     chordsEqual,
     chordConflict,
     resolveShortcut,
+    activeShortcuts,
     CORE_SHORTCUT_CHORDS,
     type Chord,
 } from "./pluginShortcuts";
@@ -111,5 +112,38 @@ describe("resolveShortcut", () => {
         expect(resolveShortcut(parseChord("Ctrl+Shift+Alt+D")!, regs)?.id).toBe(
             "variant",
         );
+    });
+});
+
+describe("activeShortcuts", () => {
+    it("lists usable shortcuts with their description", () => {
+        const list = activeShortcuts([
+            { keys: "Ctrl+Shift+J", description: "Jump" },
+            { keys: "j", description: "No modifier" },
+            { keys: "nonsense+++", description: "Invalid" },
+            { keys: "ctrl+shift+j", description: "Shadowed" },
+            { keys: "Alt+M", description: " " },
+        ]);
+        expect(list).toEqual([
+            {
+                chord: chord({ ctrl: true, shift: true, key: "j" }),
+                description: "Jump",
+            },
+            { chord: chord({ alt: true, key: "m" }), description: "Alt+M" },
+        ]);
+    });
+
+    it("leaves out chords the core shortcuts own", () => {
+        const core = CORE_SHORTCUT_CHORDS[0];
+        const keys = [
+            core.ctrl && "Ctrl",
+            core.shift && "Shift",
+            core.alt && "Alt",
+            core.meta && "Meta",
+            core.key,
+        ]
+            .filter(Boolean)
+            .join("+");
+        expect(activeShortcuts([{ keys, description: "x" }])).toEqual([]);
     });
 });

@@ -153,3 +153,23 @@ export function resolveShortcut<T extends { keys: string }>(
     }
     return null;
 }
+
+/**
+ * The plugin shortcuts that can fire, for the shortcuts help dialog: the
+ * ones resolveShortcut would match (valid, has a modifier, not reserved),
+ * first registration per chord, in registration order.
+ */
+export function activeShortcuts<
+    T extends { keys: string; description?: unknown },
+>(registrations: T[]): Array<{ chord: Chord; description: string }> {
+    const out: Array<{ chord: Chord; description: string }> = [];
+    for (const reg of registrations) {
+        const chord = parseChord(reg.keys);
+        if (chordConflict(chord) !== null) continue;
+        if (out.some((o) => chordsEqual(o.chord, chord!))) continue;
+        const description =
+            typeof reg.description === "string" ? reg.description.trim() : "";
+        out.push({ chord: chord!, description: description || reg.keys });
+    }
+    return out;
+}

@@ -666,6 +666,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.category.chat": "Чат",
     "keybinds.category.voice": "Голос і виклики",
     "keybinds.category.app": "Застосунок",
+    "keybinds.category.plugins": "Плагіни",
     "keybinds.action.quickSwitcher": "Швидке перемикання",
     "keybinds.action.prevChannel": "Попередній канал",
     "keybinds.action.nextChannel": "Наступний канал",

@@ -6,6 +6,8 @@
     import { bindingFor, keybindsState } from "$lib/stores/keybinds.svelte";
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
     import KeyCaps from "./KeyCaps.svelte";
+    import { pluginRegistry } from "$lib/stores/plugins.svelte";
+    import { activeShortcuts } from "$lib/plugins/pluginShortcuts";
 
     interface Props {
         onClose: () => void;
@@ -22,6 +24,13 @@
                 .map((d) => ({ id: d.id, binding: bindingFor(d.id) }))
                 .filter((r) => r.binding !== null),
         })).filter((g) => g.rows.length > 0);
+    });
+
+    // Shortcuts plugins registered (zam.shortcuts.register), the ones that
+    // can fire, labelled with their description.
+    const pluginRows = $derived.by(() => {
+        void pluginRegistry.tick;
+        return activeShortcuts(pluginRegistry.shortcuts.map((e) => e.value));
     });
 </script>
 
@@ -79,5 +88,24 @@
                 {/each}
             </section>
         {/each}
+        {#if pluginRows.length > 0}
+            <section>
+                <h3
+                    class="mb-2 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                >
+                    {t("keybinds.category.plugins")}
+                </h3>
+                {#each pluginRows as row, i (i)}
+                    <div
+                        class="flex items-center gap-3 py-1.5 border-b border-zam-divider"
+                    >
+                        <span class="flex-1 text-sm text-zam-textPrimary"
+                            >{row.description}</span
+                        >
+                        <KeyCaps binding={row.chord} />
+                    </div>
+                {/each}
+            </section>
+        {/if}
     </div>
 </ModalDialog>

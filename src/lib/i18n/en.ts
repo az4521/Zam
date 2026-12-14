@@ -657,6 +657,7 @@ export const en = {
     "keybinds.category.chat": "Chat",
     "keybinds.category.voice": "Voice and calls",
     "keybinds.category.app": "App",
+    "keybinds.category.plugins": "Plugins",
     "keybinds.action.quickSwitcher": "Quick switcher",
     "keybinds.action.prevChannel": "Previous channel",
     "keybinds.action.nextChannel": "Next channel",

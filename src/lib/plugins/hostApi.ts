@@ -427,9 +427,7 @@ export function buildHostApi(opts: BuildHostApiOptions): PluginHost {
                 if (hostBridge.notify) {
                     hostBridge.notify(o);
                 } else {
-                    console.warn(
-                        "[zam] ui.notify is not wired yet (pending a later build item)",
-                    );
+                    console.warn("[zam] ui.notify called before plugin boot");
                 }
             },
         },

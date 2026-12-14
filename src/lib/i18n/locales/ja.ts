@@ -575,6 +575,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.category.chat": "チャット",
     "keybinds.category.voice": "音声と通話",
     "keybinds.category.app": "アプリ",
+    "keybinds.category.plugins": "プラグイン",
     "keybinds.action.quickSwitcher": "クイック切り替え",
     "keybinds.action.prevChannel": "前のチャンネル",
     "keybinds.action.nextChannel": "次のチャンネル",

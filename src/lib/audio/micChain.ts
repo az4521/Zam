@@ -432,7 +432,7 @@ export function createMicChain(
                     inst.node.connect(gain, 0);
                 }
                 engine = key;
-                // Stopped coping: DeepFilterNet3 takes over; the filter
+                // Stopped coping: FastEnhancer takes over; the filter
                 // carries on until it is in.
                 inst.onFailure = (reason) => {
                     console.warn(
