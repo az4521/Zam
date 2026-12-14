@@ -13,6 +13,7 @@ import { onSessionTeardown } from "$lib/utils/sessionCleanup";
 import { interfaceState, openSidebar } from "$lib/stores/interface.svelte";
 import { navigateToRoom, roomsState } from "$lib/stores/rooms.svelte";
 import { setActiveWidget } from "$lib/stores/widgets.svelte";
+import { widgetSurfaceSupported } from "$lib/stores/widgetSurfaces.svelte";
 import type { RoomWidget } from "$lib/utils/widgets";
 import {
     cloneIntoRealm,
@@ -36,6 +37,11 @@ import {
 // posts to its parent, the widget window. A forwarder on that window re-posts
 // each message to the main window with its source kept, so the API and the
 // bundle runner handshake (which compare ev.source) work unchanged.
+//
+// In the desktop app the widget is not loaded again in the window: its
+// surface (widgetSurfaces.svelte.ts), a view holding the running widget,
+// moves from the panel into the window and back, so it keeps its state. The
+// window then only draws the header and the slot the view sits over.
 
 export type { WidgetWindowKind };
 
@@ -105,6 +111,7 @@ async function openHost(
     room: Room,
     widget: RoomWidget,
     kind: WidgetWindowKind,
+    name: string,
 ): Promise<void> {
     const doc = win.document;
     doc.title = widget.name;
@@ -120,24 +127,33 @@ async function openHost(
     );
     h.cleanup.push(mirrorAttributes(document.body, doc.body));
 
-    // The frame posts to this window. The widget API and the bundle runner
-    // listen on the main window, so re-post there with the source kept.
-    // Relay requests from the main window are for the relay script, not back.
-    const forward = (ev: MessageEvent) => {
-        if (ev.source === window && isRelayMessage(ev.data)) return;
-        // Re-created in the main window's realm: a File or Blob from the
-        // popup fails instanceof checks made here (widgetUpload.ts) otherwise.
-        window.dispatchEvent(
-            new MessageEvent("message", {
-                data: cloneIntoRealm(ev.data, window),
-                origin: ev.origin,
-                source: ev.source,
-                ports: [...ev.ports],
-            }),
-        );
-    };
-    win.addEventListener("message", forward);
-    h.cleanup.push(() => win.removeEventListener("message", forward));
+    // In the desktop app the widget's surface moves into this window. The
+    // surface document carries its own forwarder and relay, so this window
+    // needs neither.
+    const surfaceHost = widgetSurfaceSupported() ? name : null;
+
+    if (surfaceHost === null) {
+        // The frame posts to this window. The widget API and the bundle
+        // runner listen on the main window, so re-post there with the source
+        // kept. Relay requests from the main window are for the relay
+        // script, not back.
+        const forward = (ev: MessageEvent) => {
+            if (ev.source === window && isRelayMessage(ev.data)) return;
+            // Re-created in the main window's realm: a File or Blob from the
+            // popup fails instanceof checks made here (widgetUpload.ts)
+            // otherwise.
+            window.dispatchEvent(
+                new MessageEvent("message", {
+                    data: cloneIntoRealm(ev.data, window),
+                    origin: ev.origin,
+                    source: ev.source,
+                    ports: [...ev.ports],
+                }),
+            );
+        };
+        win.addEventListener("message", forward);
+        h.cleanup.push(() => win.removeEventListener("message", forward));
+    }
 
     // Closed by the user or by the app. A closed window is noticed on pagehide
     // and, for windows that skip it, by the poll.
@@ -153,8 +169,10 @@ async function openHost(
 
     // Messages to the widget go through this window (widgetFrameRelay.ts), so
     // the relay must be running before the frame exists.
-    await installFrameRelay(doc);
-    if (hosts.get(key) !== h) return;
+    if (surfaceHost === null) {
+        await installFrameRelay(doc);
+        if (hosts.get(key) !== h) return;
+    }
 
     // Loaded on first use, so the store does not pull in the widget UI.
     const { default: WidgetWindowView } =
@@ -166,6 +184,7 @@ async function openHost(
             room,
             widget,
             onReturn: () => returnToPanel(key, room.roomId, widget.id),
+            surfaceHost,
         },
     });
 }
@@ -189,11 +208,9 @@ export function openWidgetWindow(
         return;
 
     let requested: Window | Promise<Window> | null = null;
+    const name = widgetWindowFrameName(kind, ++frameSeq);
     try {
-        requested = requestWindow(
-            kind,
-            widgetWindowFrameName(kind, ++frameSeq),
-        );
+        requested = requestWindow(kind, name);
     } catch {
         requested = null;
     }
@@ -218,7 +235,7 @@ export function openWidgetWindow(
             win.close();
             return;
         }
-        await openHost(key, win, room, widget, kind);
+        await openHost(key, win, room, widget, kind, name);
     })();
 }
 

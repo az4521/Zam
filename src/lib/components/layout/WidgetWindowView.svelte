@@ -2,6 +2,7 @@
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
     import WidgetFrame from "$lib/components/layout/WidgetFrame.svelte";
+    import WidgetSurfaceSlot from "$lib/components/layout/WidgetSurfaceSlot.svelte";
     import type { RoomWidget } from "$lib/utils/widgets";
     import { ArrowLeft } from "lucide-svelte";
 
@@ -11,9 +12,13 @@
         room: Room;
         widget: RoomWidget;
         onReturn: () => void;
+        /** Set in the desktop app: this window's frame name. The widget's
+         *  surface (WidgetSurfaceSlot) moves here instead of a new frame
+         *  loading, so the widget keeps its state. */
+        surfaceHost?: string | null;
     }
 
-    let { room, widget, onReturn }: Props = $props();
+    let { room, widget, onReturn, surfaceHost = null }: Props = $props();
 </script>
 
 <div
@@ -35,6 +40,10 @@
         </button>
     </div>
     <div class="flex-1 min-h-0 flex flex-col">
-        <WidgetFrame {room} {widget} />
+        {#if surfaceHost}
+            <WidgetSurfaceSlot {room} {widget} hostName={surfaceHost} />
+        {:else}
+            <WidgetFrame {room} {widget} />
+        {/if}
     </div>
 </div>

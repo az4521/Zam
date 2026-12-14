@@ -244,6 +244,25 @@ declare global {
              *  its size, following the cursor during a drag, and docking
              *  back when it is dropped over the Zam window. Screen
              *  coordinates in DIPs. */
+            /** Room widget surfaces (electron/widgetSurfaces.cjs). */
+            widgetSurface?: {
+                /** Show the surface over `rect` (CSS px) in the main window
+                 *  (hostName null) or the widget window of that frame name.
+                 *  A null rect hides it. */
+                place: (
+                    name: string,
+                    hostName: string | null,
+                    rect: {
+                        x: number;
+                        y: number;
+                        width: number;
+                        height: number;
+                    } | null,
+                ) => void;
+                /** A JPEG data URL of the shown surface, or null. */
+                capture: (name: string) => Promise<string | null>;
+                focus: (name: string) => void;
+            };
             callPip?: {
                 spawnSize: (size: { width: number; height: number }) => void;
                 follow: (grab: { x: number; y: number } | null) => void;

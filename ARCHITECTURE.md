@@ -663,6 +663,20 @@ else the driver cannot do is refused.
 The iframe sandbox must not get same-origin with allow-scripts. `isUnsafeWidgetUrl` refuses any
 non-http(s) URL and any URL on the app's own origin, so a widget can never run as the app.
 
+**Widget windows and surfaces.** A widget can go full screen (the panel's wrapper element), pop
+out, or float in picture-in-picture (`stores/widgetWindows.svelte.ts`). On the web the window mounts
+a new `WidgetFrame`, so the widget reloads: a browser always reloads an iframe moved into another
+document. The desktop app keeps it running instead. There each panel or window widget is a
+_surface_ (`stores/widgetSurfaces.svelte.ts`, `electron/widgetSurfaces.cjs`): the page opens a blank
+child window named `zam-widget-surface-N`, which main creates as a `WebContentsView`, and mounts the
+whole `WidgetFrame` (consent cards, iframe, dialogs) into its document. `WidgetSurfaceSlot` lays the
+view over itself, in the panel or in the widget window, and moving the view between windows keeps
+its document. The widget API still runs in the main window: the surface forwards the frame's
+messages there and posts the app's messages through the relay script (`utils/widgetFrameRelay.ts`).
+The view is native, so it covers anything the page draws over the slot; the slot hit-tests a grid
+of points and, while something covers it, shows a captured still in place of the view. A surface
+lives while a slot claims it, plus a short grace for the move between slots.
+
 ### Plugin system
 
 A first-party plugin subsystem (`src/lib/plugins/`). Plugins are **full-trust JavaScript** — they

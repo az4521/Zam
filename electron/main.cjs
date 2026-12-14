@@ -39,6 +39,7 @@ const {
 const { createBundleUpdater } = require("./bundleUpdater.cjs");
 const { PACK_PATH, openTwemojiPack } = require("./twemojiPack.cjs");
 const { BUNDLE_PUBLIC_KEY } = require("./bundleKey.cjs");
+const { createWidgetSurfaces } = require("./widgetSurfaces.cjs");
 const { parseWindowState, fitToDisplays } = require("./windowState.cjs");
 const { registerPluginNative } = require("./pluginNative.cjs");
 const { registerPluginFrames } = require("./pluginFrames.cjs");
@@ -130,6 +131,8 @@ const callPopoutWindows = new Set();
 // the counter, so every window has its own name.
 const WIDGET_FRAME_RE = /^zam-widget-(popout|pip)-\d+$/;
 const widgetWindows = new Set();
+// The same windows by frame name, for placing widget surfaces in them.
+const widgetWindowsByName = new Map();
 // Size the page asked for before opening the pop-out (call-pip:spawn-size),
 // used once by the next open; null keeps the default.
 let pendingCallPipSize = null;
@@ -145,6 +148,13 @@ const ICON_PATH = path.join(
 );
 
 let mainWindow = null;
+// Widgets in the desktop app live in movable views (widgetSurfaces.cjs).
+const widgetSurfaces = createWidgetSurfaces({
+    getMainWindow: () => mainWindow,
+    findWidgetWindow: (name) => widgetWindowsByName.get(name) ?? null,
+    openExternal: (url) => openExternalSafely(url),
+    backgroundColor: "#313338",
+});
 let tray = null;
 let isQuitting = false;
 
@@ -2967,6 +2977,15 @@ async function createWindow() {
             // A room widget's own window (src/lib/stores/widgetWindows.svelte.ts):
             // a framed window the page fills. Picture-in-picture is small and sits
             // above other windows.
+            // A room widget's surface: a view the page places over a slot in
+            // this window or in a widget window (widgetSurfaces.cjs).
+            if (
+                url === "about:blank" &&
+                widgetSurfaces.isSurfaceFrame(frameName) &&
+                fromAppPage(referrer)
+            ) {
+                return widgetSurfaces.openHandlerResponse(frameName);
+            }
             const widgetFrame = WIDGET_FRAME_RE.exec(frameName ?? "");
             if (url === "about:blank" && widgetFrame && fromAppPage(referrer)) {
                 const pip = widgetFrame[1] === "pip";
@@ -3001,7 +3020,16 @@ async function createWindow() {
     mainWindow.webContents.on("did-create-window", (win, { frameName }) => {
         if (WIDGET_FRAME_RE.test(frameName ?? "")) {
             widgetWindows.add(win);
-            win.on("closed", () => widgetWindows.delete(win));
+            widgetWindowsByName.set(frameName, win);
+            win.on("closed", () => {
+                widgetWindows.delete(win);
+                if (widgetWindowsByName.get(frameName) === win) {
+                    widgetWindowsByName.delete(frameName);
+                }
+            });
+            // The widget's surface outlives this window: it goes back to the
+            // panel, or is closed by the page.
+            win.on("close", () => widgetSurfaces.detachFrom(win));
             win.removeMenu();
             if (/^zam-widget-pip-/.test(frameName)) {
                 // Above full-screen games and players too, like the call's PiP.

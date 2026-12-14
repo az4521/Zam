@@ -98,6 +98,27 @@ contextBridge.exposeInMainWorld("desktop", {
         fetch: (owner, repo) =>
             ipcRenderer.invoke("git-refs:fetch", String(owner), String(repo)),
     },
+    // Room widget surfaces (widgetSurfaces.cjs): views the page places over
+    // a slot in this window or in a widget pop-out / PiP window.
+    widgetSurface: {
+        place: (name, hostName, rect) =>
+            ipcRenderer.send(
+                "widget-surface:place",
+                String(name),
+                hostName == null ? null : String(hostName),
+                rect
+                    ? {
+                          x: Number(rect.x),
+                          y: Number(rect.y),
+                          width: Number(rect.width),
+                          height: Number(rect.height),
+                      }
+                    : null,
+            ),
+        capture: (name) =>
+            ipcRenderer.invoke("widget-surface:capture", String(name)),
+        focus: (name) => ipcRenderer.send("widget-surface:focus", String(name)),
+    },
     // The call's pop-out window (main.cjs, CALL_PIP_FRAME). Main moves it with
     // the cursor during a drag and reports a drop back over the app's window.
     callPip: {

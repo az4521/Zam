@@ -36,6 +36,8 @@
     import { widgetOrigin, type RoomWidget } from "$lib/utils/widgets";
     import { matrixErrorMessage } from "$lib/utils/knock";
     import WidgetFrame from "$lib/components/layout/WidgetFrame.svelte";
+    import WidgetSurfaceSlot from "$lib/components/layout/WidgetSurfaceSlot.svelte";
+    import { widgetSurfaceSupported } from "$lib/stores/widgetSurfaces.svelte";
     import { templatedWidgetUrl } from "$lib/stores/widgetBridge";
     import WidgetPermissionsDialog from "$lib/components/layout/WidgetPermissionsDialog.svelte";
     import { auth } from "$lib/stores/auth.svelte";
@@ -304,6 +306,10 @@
         openCallWidget(id);
         showCallView(room.roomId);
     }
+
+    // The desktop app shows the widget in a view of its own that can move to
+    // the widget's window and back without reloading (WidgetSurfaceSlot).
+    const surfaces = widgetSurfaceSupported();
 
     // The widget's own window, when it is out of the panel. While it is out
     // the panel shows a note instead of a second frame of the same widget.
@@ -631,7 +637,11 @@
                         bind:this={frameWrapEl}
                         class="flex-1 h-full w-full min-h-0 flex flex-col bg-zam-backgroundSecondary"
                     >
-                        <WidgetFrame {room} widget={activeWidget} />
+                        {#if surfaces}
+                            <WidgetSurfaceSlot {room} widget={activeWidget} />
+                        {:else}
+                            <WidgetFrame {room} widget={activeWidget} />
+                        {/if}
                     </div>
                 {/if}
             {/key}
