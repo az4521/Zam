@@ -4,6 +4,17 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.68.3
+
+✨ **New**
+
+- **Plugin shortcuts in the shortcuts list.** Ctrl+/ now has a Plugins section listing each plugin's keyboard shortcuts and what they do.
+
+🐛 **Fixed**
+
+- **GIFs from Tenor, Giphy and Klipy open full size.** Clicking one opens it in the lightbox as a looping silent GIF, and it shows the GIF badge and a download button. On uploaded GIF videos the badge and download button now appear on hover, like the favorite star.
+- **Plugin notices show up.** Messages plugins show (such as Double-tap reply's "failed to react") appear as a toast instead of going nowhere.
+
 ## v1.68.2
 
 🔧 **Changed**
