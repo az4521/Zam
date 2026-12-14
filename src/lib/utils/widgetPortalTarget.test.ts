@@ -42,10 +42,21 @@ describe("pickPortalTarget", () => {
         frame.remove();
     });
 
-    it("uses the frame's own document body in another window", () => {
+    it("uses the body child holding the frame in another window", () => {
+        const win = document.implementation.createHTMLDocument("popup");
+        const root = win.createElement("div");
+        const wrapper = win.createElement("div");
+        const frame = win.createElement("div");
+        wrapper.appendChild(frame);
+        root.appendChild(wrapper);
+        win.body.appendChild(root);
+        expect(pickPortalTarget(frame)).toBe(root);
+    });
+
+    it("uses the frame itself when it is a direct child of another window's body", () => {
         const win = document.implementation.createHTMLDocument("popup");
         const frame = win.createElement("div");
         win.body.appendChild(frame);
-        expect(pickPortalTarget(frame)).toBe(win.body);
+        expect(pickPortalTarget(frame)).toBe(frame);
     });
 });

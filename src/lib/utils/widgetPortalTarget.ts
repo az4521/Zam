@@ -7,12 +7,26 @@
  *
  * The rule: when the frame's document has a fullscreen element and that
  * element contains the frame, use it (the dialog stays inside the fullscreen
- * layer, which is the only thing the user can see). Otherwise use the frame's
- * own document body.
+ * layer, which is the only thing the user can see). In the main document, use
+ * its body.
+ *
+ * In another window's document (a pop-out or PiP), use the child of that body
+ * which contains the frame. Svelte 5 delegates events to the mount target and
+ * to the main document only, so a dialog appended straight to the other
+ * window's body sits outside the mount root and its buttons never receive
+ * clicks. The body child is that mount root (the surface root div), so the
+ * dialog stays inside it. If the frame is not under the body, use the body.
  */
 export function pickPortalTarget(frame: Element): HTMLElement {
     const doc = frame.ownerDocument;
     const full = doc.fullscreenElement;
-    if (full instanceof HTMLElement && full.contains(frame)) return full;
-    return doc.body;
+    // Not `instanceof HTMLElement` here or below: elements from another
+    // window come from a different realm, so that check would fail for them.
+    if (full && full.contains(frame)) return full as HTMLElement;
+    if (doc === document) return doc.body;
+    let node: Element = frame;
+    while (node.parentElement && node.parentElement !== doc.body) {
+        node = node.parentElement;
+    }
+    return node.parentElement === doc.body ? (node as HTMLElement) : doc.body;
 }

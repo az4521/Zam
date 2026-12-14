@@ -176,6 +176,9 @@ function createSurface(room: Room, widget: RoomWidget): Surface | null {
         root.className =
             "h-full w-full min-h-0 flex flex-col bg-zam-backgroundSecondary text-zam-textPrimary";
         doc.body.append(root);
+        // The frame's dialogs portal into this root (see pickPortalTarget):
+        // Svelte delegates events to the mount target and the main document
+        // only, so a dialog outside root would get no click handlers here.
         s.app = mount(WidgetFrame, { target: root, props: s.props });
     })();
     return s;
