@@ -4,6 +4,28 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.68.0
+
+✨ **New**
+
+- **Pop out widgets without restarting them (desktop app).** Moving a widget between the panel, a pop-out window and picture-in-picture keeps it running where it was.
+- **Hide all stickers from someone.** The dropped-sticker popover can hide every sticker a person drops, with undo. Privacy & Safety lists the people you hid, with an Unhide button.
+- **Copy a link's address.** Right-clicking a link on desktop offers "Copy link address".
+
+🔧 **Changed**
+
+- **Better-balanced instruments.** MIDI songs keep each instrument's own levels, and the instrument banks are matched in loudness instead of one playing louder.
+- **Faster history in widgets.** Games load older messages in bigger pages and read deleted messages more cheaply.
+
+🐛 **Fixed**
+
+- **Widgets keep running behind menus and dialogs** in the desktop app instead of freezing.
+- **Android notifications that said only "new message"** are retried and filled in once the message can be read.
+- **Close the widgets panel from its own header** on desktop.
+- **No speaking indicators while deafened.**
+- **Download and favorite buttons stay on narrow videos.**
+- **Images no longer flash sharp, blurry, then sharp** while their thumbnail is prepared.
+
 ## v1.67.70
 
 🐛 **Fixed**
