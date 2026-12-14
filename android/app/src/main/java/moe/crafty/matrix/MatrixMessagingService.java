@@ -123,6 +123,8 @@ public class MatrixMessagingService extends FirebaseMessagingService {
     private static final String LINE_PLACEHOLDER_IDS = "zam_placeholder_ids";
     /** Notification extra: the room a conversation notification is for. */
     private static final String NOTIF_ROOM_ID = "zam_room_id";
+    /** Notification extra: the account (user id) a conversation notification was posted for. */
+    private static final String NOTIF_ACCOUNT = "zam_account_id";
     // Push-rule id prefix for a room's "mentions only" override (the room id
     // is appended). Mirrors src/lib/utils/encryptedMentions.ts and
     // static/sw.js (region mirrored:mentions); keep the three in step.
@@ -182,12 +184,23 @@ public class MatrixMessagingService extends FirebaseMessagingService {
 
     static void handleMatrixPush(Context ctx, String roomId, String eventId, String unreadStr,
             String accountField) {
+        handleMatrixPush(ctx, roomId, eventId, unreadStr, accountField, false);
+    }
+
+    /**
+     * `backfill`: a second try at a push whose event could not be fetched
+     * the first time (PushBackfillWorker). It only ever upgrades the
+     * placeholder line in place, quietly: it posts nothing when the event is
+     * still unreadable, and never rings a call that is long over.
+     */
+    static void handleMatrixPush(Context ctx, String roomId, String eventId, String unreadStr,
+            String accountField, boolean backfill) {
         // From here on, a user id (or an unmatched tag, which resolves to no
         // session: generic text, never another account's).
         final String accountId = accountIdOf(ctx, accountField);
         final long startedAt = System.currentTimeMillis();
-        final String tag = "push room " + PushLog.shortId(roomId) + " event "
-            + PushLog.shortId(eventId) + ": ";
+        final String tag = (backfill ? "backfill room " : "push room ") + PushLog.shortId(roomId)
+            + " event " + PushLog.shortId(eventId) + ": ";
         PushLog.log(ctx, tag + "start, unread " + unreadStr
             + (accountId != null ? ", names an account" : ", no account named"));
         // unread == 0 is a "clear" push: the room was read somewhere, so take
@@ -356,6 +369,9 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             }
             if (Boolean.TRUE.equals(readElsewhere)) {
                 PushLog.log(ctx, tag + "skipped: room already read (server count 0)");
+                // A backfill finds the room read meanwhile: the placeholder
+                // it came to fix is stale, so take the notification down.
+                if (backfill) cancelRoomNotification(ctx, postedBy, roomId);
                 return;
             }
             // Device-global "hide message text in notifications" privacy setting,
@@ -616,6 +632,10 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             + (msgSenderId != null ? "" : " (event not fetched)")
             + (msgBody != null || msgImage != null ? "" : ", no message text"));
 
+        if (backfill && (isCall || msgSenderId == null)) {
+            PushLog.log(ctx, tag + (isCall ? "a call, not upgraded" : "still unreadable, left as is"));
+            return;
+        }
         if (isCall) {
             // App already in front: the in-app ringer shows the call (and
             // rings) itself — a second, notification ringtone would double up.
@@ -650,7 +670,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                 return;
             }
             showNotification(ctx, title, text, roomId, eventId, largeIcon, postedBy,
-                msgSenderId, msgSenderName, senderIcon, msgDm, msgTs, msgBody, msgImage);
+                msgSenderId, msgSenderName, senderIcon, msgDm, msgTs, msgBody, msgImage, backfill);
         }
     }
 
@@ -2148,6 +2168,44 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         return ids;
     }
 
+    /**
+     * Every event still showing as an unreadable placeholder, across the
+     * posted conversation notifications: {account user id, room id, event id}.
+     * Notifications posted before the account stamp existed are skipped.
+     * Never throws.
+     */
+    static java.util.List<String[]> pendingPlaceholders(Context ctx) {
+        java.util.List<String[]> out = new java.util.ArrayList<>();
+        try {
+            NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+            if (nm == null) return out;
+            for (StatusBarNotification sbn : nm.getActiveNotifications()) {
+                Bundle extras = sbn.getNotification().extras;
+                String roomId = extras != null ? extras.getString(NOTIF_ROOM_ID) : null;
+                String account = extras != null ? extras.getString(NOTIF_ACCOUNT) : null;
+                if (roomId == null || account == null || sbn.getTag() != null) continue;
+                NotificationCompat.MessagingStyle style = NotificationCompat.MessagingStyle
+                    .extractMessagingStyleFromNotification(sbn.getNotification());
+                if (style == null) continue;
+                for (NotificationCompat.MessagingStyle.Message m : style.getMessages()) {
+                    if (!lineIsPlaceholder(m)) continue;
+                    for (String id : placeholderIds(m)) {
+                        out.add(new String[] { account, roomId, id });
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    /** Whether this event is still a placeholder in the account's room notification. */
+    static boolean isPendingPlaceholder(Context ctx, String account, String roomId, String eventId) {
+        for (String[] p : pendingPlaceholders(ctx)) {
+            if (p[0].equals(account) && p[1].equals(roomId) && p[2].equals(eventId)) return true;
+        }
+        return false;
+    }
+
     /** The one collapsed placeholder line for these unread, unreadable messages. */
     private static NotificationCompat.MessagingStyle.Message placeholderLine(
             java.util.List<String> ids, long ts, Person author) {
@@ -2166,7 +2224,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
     private static void showNotification(Context ctx, String title, String body, String roomId,
             String eventId, Bitmap largeIcon, String postedBy, String senderId,
             String senderName, Bitmap senderIcon, boolean dm, long ts, String msgBody,
-            Bitmap msgImage) {
+            Bitmap msgImage, boolean quiet) {
         createChannel(ctx);
         // One channel per conversation (Android 11+): the system lists it under
         // Conversations, where the user sets sound, priority and bubbles for
@@ -2218,6 +2276,9 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setContentIntent(pending);
+        // A backfilled line replaces a "new message" the user was already
+        // alerted for: update it without buzzing again.
+        if (quiet) builder.setOnlyAlertOnce(true);
 
         // Quick-reply (RemoteInput) + mark-as-read actions, only when routable
         // (same guard as the content-intent stamp: an unattributable notification
@@ -2427,6 +2488,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                 // push can ask which rooms are read now (cancelReadRooms).
                 Bundle stamp = new Bundle();
                 stamp.putString(NOTIF_ROOM_ID, roomId);
+                stamp.putString(NOTIF_ACCOUNT, postedBy);
                 builder.addExtras(stamp);
                 // Lets the system treat it as a conversation: a per-person
                 // entry in the share sheet and in notification settings.
@@ -2442,6 +2504,14 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             NotificationManagerCompat.from(ctx).notify(notificationId, builder.build());
             PushLog.log(ctx, "posted room " + PushLog.shortId(roomId) + " event "
                 + PushLog.shortId(eventId) + describeDelivery(ctx, channelId));
+            // An unreadable event (a slow first request, a cold proxy
+            // circuit) gets a second try shortly; a readable one means the
+            // connection works now, so earlier unreadable ones are retried
+            // straight away. Backfill posts themselves schedule nothing.
+            if (!quiet && roomId != null && postedBy != null && !postedBy.isEmpty()) {
+                if (senderId == null) PushBackfillWorker.scheduleRetry(ctx);
+                else PushBackfillWorker.runNowIfPending(ctx);
+            }
         } catch (SecurityException e) {
             PushLog.log(ctx, "post refused (no notification permission) for room "
                 + PushLog.shortId(roomId));
