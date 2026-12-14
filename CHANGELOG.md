@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.68.2
+
+🔧 **Changed**
+
+- **Reply from Android notifications without opening the app.** The reply sends in the background, even when Zam is closed, and is now a real reply to the message you were notified about (kept in its thread). If it can't be sent, the notification says "Reply not sent" and opens the room with your text as a draft.
+
 ## v1.68.1
 
 🐛 **Fixed**
