@@ -674,7 +674,10 @@ view over itself, in the panel or in the widget window, and moving the view betw
 its document. The widget API still runs in the main window: the surface forwards the frame's
 messages there and posts the app's messages through the relay script (`utils/widgetFrameRelay.ts`).
 The view is native, so it covers anything the page draws over the slot; the slot hit-tests a grid
-of points and, while something covers it, shows a captured still in place of the view. A surface
+of points and, while something covers it, shows a still refreshed a few times a second in place of
+the view. The view is then _parked_, not removed: same size, only its top-left pixel inside the
+window's bottom-right corner. A removed, hidden or wholly off-window view gets no frames, so a game
+would freeze while its audio ran on, and `capturePage` on a removed view never settles. A surface
 lives while a slot claims it, plus a short grace for the move between slots.
 
 ### Plugin system

@@ -101,7 +101,7 @@ contextBridge.exposeInMainWorld("desktop", {
     // Room widget surfaces (widgetSurfaces.cjs): views the page places over
     // a slot in this window or in a widget pop-out / PiP window.
     widgetSurface: {
-        place: (name, hostName, rect) =>
+        place: (name, hostName, rect, parked) =>
             ipcRenderer.send(
                 "widget-surface:place",
                 String(name),
@@ -114,6 +114,7 @@ contextBridge.exposeInMainWorld("desktop", {
                           height: Number(rect.height),
                       }
                     : null,
+                parked === true,
             ),
         capture: (name) =>
             ipcRenderer.invoke("widget-surface:capture", String(name)),

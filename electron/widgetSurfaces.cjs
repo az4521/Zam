@@ -155,10 +155,19 @@ function createWidgetSurfaces(deps) {
 
     const finite = (n) => Number.isFinite(n);
 
-    // place(name, hostName, rect): show the surface in the main window
-    // (hostName null) or in the widget window with that frame name, at rect
-    // (CSS pixels of that window's page). A null rect hides it.
-    ipcMain.on("widget-surface:place", (e, name, hostName, rect) => {
+    // place(name, hostName, rect, parked): show the surface in the main
+    // window (hostName null) or in the widget window with that frame name, at
+    // rect (CSS pixels of that window's page). A null rect takes it away.
+    //
+    // parked: something of the page covers the slot, and the page shows a
+    // still there. The view keeps its size but moves so only its top-left
+    // pixel stays inside the window, in the bottom-right corner. A view taken
+    // out of the window, hidden, or moved wholly outside it gets no frames
+    // (measured on Electron 44: 0 fps removed, 1-5 fps hidden or outside), so
+    // a game would stop drawing while its audio and timers ran on. One pixel
+    // in the window keeps it drawing at the display's rate, and keeps
+    // capturePage current for the page's still.
+    ipcMain.on("widget-surface:place", (e, name, hostName, rect, parked) => {
         const main = deps.getMainWindow();
         if (!main || main.isDestroyed() || e.sender !== main.webContents) {
             return;
@@ -195,16 +204,35 @@ function createWidgetSurfaces(deps) {
         if (entry.view.webContents.getZoomFactor() !== zoom) {
             entry.view.webContents.setZoomFactor(zoom);
         }
+        const width = Math.max(1, Math.round(r.width * zoom));
+        const height = Math.max(1, Math.round(r.height * zoom));
+        if (parked === true) {
+            const [cw, ch] = host.getContentSize();
+            entry.view.setBounds({
+                x: Math.max(0, cw - 1),
+                y: Math.max(0, ch - 1),
+                width,
+                height,
+            });
+            // Keys would still reach the parked widget; the page covering
+            // it (a menu, a dialog) should get them.
+            const wc = entry.view.webContents;
+            if (wc.isFocused() && !host.webContents.isDestroyed()) {
+                host.webContents.focus();
+            }
+            return;
+        }
         entry.view.setBounds({
             x: Math.round(r.x * zoom),
             y: Math.round(r.y * zoom),
-            width: Math.max(1, Math.round(r.width * zoom)),
-            height: Math.max(1, Math.round(r.height * zoom)),
+            width,
+            height,
         });
     });
 
     // A still of the surface, shown by the page while something of its own
-    // (a menu, a dialog) covers the slot and the view is taken away.
+    // (a menu, a dialog) covers the slot and the view is parked. Only while
+    // the view is in a window: capturePage on a removed view never settles.
     ipcMain.handle("widget-surface:capture", async (e, name) => {
         const main = deps.getMainWindow();
         if (!main || main.isDestroyed() || e.sender !== main.webContents) {

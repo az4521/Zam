@@ -248,7 +248,8 @@ declare global {
             widgetSurface?: {
                 /** Show the surface over `rect` (CSS px) in the main window
                  *  (hostName null) or the widget window of that frame name.
-                 *  A null rect hides it. */
+                 *  A null rect takes it away; `parked` keeps it running in
+                 *  the window's corner while a still covers the slot. */
                 place: (
                     name: string,
                     hostName: string | null,
@@ -258,6 +259,7 @@ declare global {
                         width: number;
                         height: number;
                     } | null,
+                    parked?: boolean,
                 ) => void;
                 /** A JPEG data URL of the shown surface, or null. */
                 capture: (name: string) => Promise<string | null>;

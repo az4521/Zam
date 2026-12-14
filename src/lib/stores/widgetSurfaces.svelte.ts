@@ -39,9 +39,15 @@ const SURFACE_CSS = `html,body{margin:0;height:100%;overflow:hidden}`;
 export interface WidgetSurfaceClaim {
     /** Show the surface over `rect` (CSS px of that window's page) in the main
      *  window (hostName null) or in the widget window of that frame name, or
-     *  hide it (null rect). Ignored unless this is the newest claim. */
-    place(hostName: string | null, rect: SurfaceRect | null): void;
-    /** A still of the surface while it is shown, or null. */
+     *  hide it (null rect). `parked`: something of the page covers the
+     *  slot, so the view moves out of sight but keeps running (it would stop
+     *  drawing if taken away). Ignored unless this is the newest claim. */
+    place(
+        hostName: string | null,
+        rect: SurfaceRect | null,
+        parked?: boolean,
+    ): void;
+    /** A still of the surface while it is shown or parked, or null. */
     capture(): Promise<string | null>;
     /** The widget's room or state was re-delivered. */
     update(room: Room, widget: RoomWidget): void;
@@ -223,9 +229,9 @@ export function claimWidgetSurface(
         !surface.closed && surface.claims[surface.claims.length - 1] === entry;
     let released = false;
     return {
-        place(hostName, rect) {
+        place(hostName, rect, parked = false) {
             if (released || !isActive()) return;
-            api.place(surface.name, hostName, rect);
+            api.place(surface.name, hostName, rect, parked);
         },
         async capture() {
             if (released || !isActive()) return null;
