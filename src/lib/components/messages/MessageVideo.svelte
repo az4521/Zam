@@ -540,7 +540,7 @@
                 style={`aspect-ratio: ${effectiveVideoAspect};`}
             ></canvas>
             <span
-                class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none"
+                class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none opacity-0 group-hover/vid:opacity-100 transition-opacity"
                 >{t("messageItem.gifBadge")}</span
             >
         {:else if gifCandidate}
@@ -571,7 +571,7 @@
                 use:playWhenVisible={gifHeldByLightbox}
             ></video>
             <span
-                class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none"
+                class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none opacity-0 group-hover/vid:opacity-100 transition-opacity"
                 >{t("messageItem.gifBadge")}</span
             >
         {:else}
@@ -601,7 +601,10 @@
             onclick={downloadVideo}
             title={t("messageItem.download")}
             aria-label={t("messageItem.download")}
-            class="absolute top-2 right-2 p-1.5 rounded-full bg-black/50 text-white hover:bg-black/70 transition-colors"
+            class="absolute top-2 right-2 p-1.5 rounded-full bg-black/50 text-white hover:bg-black/70 transition {useGifCanvas ||
+            gifCandidate
+                ? 'opacity-0 group-hover/vid:opacity-100 focus-visible:opacity-100'
+                : ''}"
         >
             <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"
                 ><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z" /></svg

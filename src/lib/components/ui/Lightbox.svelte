@@ -24,6 +24,8 @@
         favourite?: {
             url: string;
             previewUrl: string;
+            /** A moving tile for the picker (a GIF site's video). */
+            previewVideoUrl?: string;
             /** Pointer to the message, for an encrypted gif (see favouriteFile.ts). */
             source?: { roomId: string; eventId: string };
             /** The image's media mxc: a favourite holding that media counts as
@@ -208,6 +210,9 @@
             addFavouriteGif({
                 url: favourite.url,
                 previewUrl: favourite.previewUrl,
+                ...(favourite.previewVideoUrl
+                    ? { previewVideoUrl: favourite.previewVideoUrl }
+                    : {}),
                 source: favourite.source,
                 // Only an encrypted gif is stored with its mxc: a plain one
                 // already matches through the media its URL names.

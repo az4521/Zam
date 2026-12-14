@@ -41,6 +41,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
     import { t } from "$lib/i18n";
+    import { saveBlob } from "$lib/utils/saveFile";
     import { getHomeserverBaseUrl, type UrlPreview } from "$lib/matrix/client";
     import LazyLightbox from "$lib/components/ui/LazyLightbox.svelte";
     import {
@@ -257,6 +258,36 @@
                     ? { url, previewUrl: directEmbed.imageUrl }
                     : null);
             if (entry) addFavouriteGif(entry);
+        }
+    }
+
+    /** Save a GIF site's media (its mp4 or image) as it is served. These
+     *  hosts send CORS headers; if one does not, open the file instead. */
+    async function downloadGifSiteMedia(e: MouseEvent, src: string) {
+        e.preventDefault();
+        e.stopPropagation();
+        const quiet = e.shiftKey;
+        try {
+            const res = await fetch(src, { referrerPolicy: "no-referrer" });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const blob = await res.blob();
+            let name = "gif";
+            try {
+                const last = new URL(src).pathname
+                    .split("/")
+                    .filter(Boolean)
+                    .pop();
+                if (last && /\.[a-z0-9]+$/i.test(last)) name = last;
+            } catch {
+                /* keep the fallback */
+            }
+            await saveBlob(blob, name, {
+                quiet,
+                mime: blob.type || undefined,
+            });
+        } catch (err) {
+            console.error("Failed to download GIF", err);
+            window.open(src, "_blank", "noopener,noreferrer");
         }
     }
 
@@ -1005,6 +1036,9 @@
                     )}
                 {/if}
             </a>
+            {#if isGifSite}
+                {@render gifSiteOverlays(preview.imageUrl)}
+            {/if}
             <button
                 onclick={toggleFavourite}
                 title={favourited
@@ -1212,6 +1246,18 @@
                     disablepictureinpicture
                     preload="metadata"
                 ></video>
+                <!-- The video takes no pointer events (see above), so this
+                     covers it to open the GIF full size, like an uploaded one. -->
+                <button
+                    type="button"
+                    aria-label={t("messageItem.gifOpen")}
+                    class="absolute inset-0 w-full h-full rounded-lg cursor-zoom-in bg-transparent p-0 border-0"
+                    onclick={(e) => {
+                        e.stopPropagation();
+                        lightboxOpen = true;
+                    }}
+                ></button>
+                {@render gifSiteOverlays(preview.videoUrl)}
             {:else if videoPlaying || (!posterUrl && videoFrameDone && !videoParked) || videoThumbError}
                 <!-- No usable thumbnail (or the user clicked play): show the video
                      itself rather than a placeholder card. -->
@@ -1324,7 +1370,41 @@
                 {/if}
             </button>
         </div>
+        {#if isGifSite && lightboxOpen}
+            <LazyLightbox
+                src={preview.videoUrl}
+                kind="video"
+                loop
+                silent
+                poster={posterUrl ?? null}
+                alt=""
+                favourite={{
+                    url,
+                    previewUrl: posterUrl ?? preview.videoUrl,
+                    previewVideoUrl: preview.videoUrl,
+                }}
+                onClose={() => (lightboxOpen = false)}
+            />
+        {/if}
     {/if}
+{/snippet}
+
+{#snippet gifSiteOverlays(src: string)}
+    <span
+        class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none opacity-0 group-hover/media:opacity-100 transition-opacity"
+        >{t("messageItem.gifBadge")}</span
+    >
+    <button
+        type="button"
+        onclick={(e) => downloadGifSiteMedia(e, src)}
+        title={t("messageItem.download")}
+        aria-label={t("messageItem.download")}
+        class="absolute top-1.5 end-9 p-1 rounded-full bg-black/50 text-white hover:bg-black/70 transition opacity-0 group-hover/media:opacity-100 focus-visible:opacity-100"
+    >
+        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"
+            ><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z" /></svg
+        >
+    </button>
 {/snippet}
 
 {#snippet previewImage(
