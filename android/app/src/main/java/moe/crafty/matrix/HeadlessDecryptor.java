@@ -116,6 +116,57 @@ final class HeadlessDecryptor {
     }
 
     /**
+     * Send a reply typed into a message notification through the page
+     * (replyHeadless in pushReplyHeadless.ts): encrypted with the account's
+     * keys when the room is encrypted. Only works while no app page holds
+     * that account's crypto store. The sent event's id, or null when it was
+     * not sent (or the page did not answer in time). Blocking: off the main
+     * thread only.
+     */
+    static String sendReply(Context ctx, String hs, String token, String userId,
+            String deviceId, String roomId, String eventId, String text, String txnId,
+            long timeoutMs) {
+        if (Looper.myLooper() == Looper.getMainLooper()) return null;
+        final String params;
+        try {
+            JSONObject p = new JSONObject();
+            p.put("mode", "reply");
+            p.put("homeserverUrl", hs);
+            p.put("accessToken", token);
+            p.put("userId", userId);
+            p.put("deviceId", deviceId != null ? deviceId : "");
+            p.put("roomId", roomId);
+            if (eventId != null && !eventId.isEmpty()) p.put("eventId", eventId);
+            p.put("text", text);
+            p.put("txnId", txnId);
+            params = p.toString();
+        } catch (Throwable t) {
+            return null;
+        }
+        final AtomicReference<String> lastStage = new AtomicReference<>("");
+        final long started;
+        final String json;
+        // One hidden page at a time: a push decrypt may be running.
+        synchronized (DECRYPT_LOCK) {
+            started = SystemClock.elapsedRealtime();
+            json = runPage(ctx, params, timeoutMs, started, 0L, lastStage);
+        }
+        long elapsed = SystemClock.elapsedRealtime() - started;
+        String stage = lastStage.get();
+        String stageSuffix = stage != null && !stage.isEmpty() ? " (" + stage + ")" : "";
+        String sent = null;
+        try {
+            if (json != null && !json.isEmpty()) {
+                Object id = new JSONObject(json).opt("eventId");
+                if (id instanceof String && !((String) id).isEmpty()) sent = (String) id;
+            }
+        } catch (Throwable ignored) {}
+        PushLog.log(ctx, "headless reply " + (sent != null ? "sent" : "failed") + " in "
+            + elapsed + "ms" + stageSuffix);
+        return sent;
+    }
+
+    /**
      * Load the page with these params and wait (up to timeoutMs) for its
      * answer. Null on timeout or when the WebView cannot start. Blocking.
      */

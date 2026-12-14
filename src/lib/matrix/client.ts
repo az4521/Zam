@@ -135,6 +135,11 @@ import {
     type ClientCustomization,
 } from "$lib/utils/customization";
 import { parseMarkdown } from "$lib/utils/markdown";
+import {
+    buildNotificationReplyContent,
+    threadRootOf,
+    type NotificationReplyTarget,
+} from "$lib/utils/notificationReply";
 import { withUrlPreviewHints } from "$lib/utils/urlPreviews";
 import { preloadEmojiPacks } from "$lib/utils/emojiPreload";
 import {
@@ -5131,44 +5136,52 @@ export async function resolveQuickReplyThreadRoot(
 }
 
 /**
- * Send a notification quick-reply (plain text only, from a background action).
- * If eventId is provided, routes the reply to the correct thread (if the event
- * is in one) or the main timeline. Event lookup errors are treated as main
- * timeline. Returns the thread root id if a thread reply was sent.
+ * Send a notification quick-reply (from a background action). With an
+ * eventId it is a real reply to that message (m.in_reply_to), kept in its
+ * thread when the message is in one; lookup errors fall back to a plain
+ * message in the main timeline. Returns the thread root id if a thread reply
+ * was sent.
  */
 export async function sendNotificationQuickReply(
     roomId: string,
     text: string,
     eventId?: string | null,
 ): Promise<{ threadRootId: string | null }> {
-    let threadRootId: string | null = null;
+    let replyTo: NotificationReplyTarget | null = null;
     if (eventId) {
-        threadRootId = await resolveQuickReplyThreadRoot(roomId, eventId);
+        try {
+            const room = matrixClient?.getRoom(roomId);
+            const ev =
+                (room ? findEventById(room, eventId) : null) ??
+                (await fetchSingleEvent(roomId, eventId));
+            replyTo = {
+                eventId,
+                senderId: ev?.getSender() ?? null,
+                relatesTo:
+                    ev?.getWireContent()?.["m.relates_to"] ??
+                    ev?.getContent()["m.relates_to"],
+            };
+        } catch {
+            replyTo = { eventId };
+        }
     }
+    const threadRootId = replyTo ? threadRootOf(replyTo.relatesTo) : null;
 
-    // Same content the composer paths build, but sent through
-    // sendOutboxMessage: on failure it cancels the NOT_SENT local echo this
-    // send created. A leftover echo would show a phantom failed message next
-    // to the restored draft and block every later send in the room ("Event
-    // blocked by other events not yet sent").
-    let content: Record<string, unknown>;
-    if (threadRootId) {
-        const room = matrixClient?.getRoom(roomId);
-        const latestEventId =
-            (room && getThreadSummary(room, threadRootId).latestEventId) ||
-            threadRootId;
-        const { formattedBody, hasFormatting } = parseMarkdown(text);
-        content = withUrlPreviewHints(
-            buildThreadReplyContent({
-                rootEventId: threadRootId,
-                latestEventId,
-                text,
-                formattedText: hasFormatting ? formattedBody : undefined,
-            }) as unknown as Record<string, unknown>,
-        );
-    } else {
-        content = { msgtype: "m.text", body: text, "m.mentions": {} };
-    }
+    // Same content the composer builds, but sent through sendOutboxMessage:
+    // on failure it cancels the NOT_SENT local echo this send created. A
+    // leftover echo would show a phantom failed message next to the restored
+    // draft and block every later send in the room ("Event blocked by other
+    // events not yet sent").
+    const { formattedBody, hasFormatting } = parseMarkdown(text);
+    const content = withUrlPreviewHints(
+        buildNotificationReplyContent({
+            text,
+            formattedText: hasFormatting ? formattedBody : undefined,
+            replyTo,
+            ownUserId: matrixClient?.getUserId() ?? null,
+            ping: settingsState.replyPingDefault,
+        }),
+    );
     await sendOutboxMessage(
         roomId,
         content,

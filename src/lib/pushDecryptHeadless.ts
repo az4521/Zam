@@ -17,17 +17,14 @@
 
 import {
     DecryptionSettings,
-    DeviceId,
     DeviceLists,
     OlmMachine,
     RoomId,
-    StoreHandle,
     TrustRequirement,
-    UserId,
     initAsync,
 } from "@matrix-org/matrix-sdk-crypto-wasm";
-import { getCryptoDbName, getCryptoLockName } from "./utils/cryptoStore";
-import { cryptoStoreExists } from "./utils/cryptoStoreExists";
+import { getCryptoLockName } from "./utils/cryptoStore";
+import { withHeadlessMachine } from "./headlessMachine";
 import { acquireExclusiveLock, hasSharedLock } from "./utils/pushDecryptLock";
 import {
     APP_PAGE_LOCK,
@@ -41,16 +38,12 @@ import {
     readRegistryBackup,
     writeRegistryBackup,
 } from "./utils/registryBackup";
-import { cryptoDbNames } from "./utils/pendingCryptoWipe";
-import {
-    flushMirror,
-    installIdbMirrorHook,
-    restoreMissingDatabases,
-    startMirroring,
-} from "./idbMirror";
 import { kvGet, kvSet, vaultAvailable } from "./nativeVault";
 // AbortSignal.timeout, below, is newer than some Android WebViews.
 import "./polyfills";
+
+// The page's "reply" mode (a reply typed into an Android notification).
+export { replyHeadless } from "./pushReplyHeadless";
 
 export interface HeadlessDecryptParams {
     homeserverUrl: string;
@@ -146,94 +139,49 @@ export async function decryptHeadless(
     }
 }
 
-/** Bound on the vault flush, so a slow vault never delays the notification. */
-const VAULT_FLUSH_TIMEOUT_MS = 3000;
-
-/** Flush pending store writes to the native vault, giving up after a bound. */
-async function flushVaultBounded(): Promise<void> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-        await Promise.race([
-            flushMirror(),
-            new Promise<void>((resolve) => {
-                timer = setTimeout(resolve, VAULT_FLUSH_TIMEOUT_MS);
-            }),
-        ]);
-    } finally {
-        if (timer !== undefined) clearTimeout(timer);
-    }
-}
-
 async function decryptWithStore(
     params: HeadlessDecryptParams,
 ): Promise<HeadlessDecryptResult | null> {
-    const prefix = getCryptoDbName(params.userId, params.deviceId);
-    const mirrorNames = cryptoDbNames(prefix);
-    // Restore BEFORE opening: opening a missing store creates an empty one,
-    // which the app could then never recover from. Never throws.
-    installIdbMirrorHook();
-    try {
-        await restoreMissingDatabases(mirrorNames);
-    } catch (e) {
-        trace("vault restore", e);
-    }
-    if (!(await cryptoStoreExists(prefix))) {
-        trace("crypto store missing, skipping");
-        return null;
-    }
-    const store = await StoreHandle.open(prefix, undefined);
-    startMirroring(mirrorNames, { verify: false });
-    let machine: OlmMachine | null = null;
-    try {
-        machine = await OlmMachine.initFromStore(
-            new UserId(params.userId),
-            new DeviceId(params.deviceId),
-            store,
-        );
-        trace("store open");
-        const first = await tryDecrypt(machine, params);
-        if (first) return first;
-        // Usually the room key is already in the store. It is not when this
-        // message started a new megolm session: its key came as a to-device
-        // message in a sync no client has run yet. Fetch the pending ones and
-        // try again. Nothing is acknowledged (no `since`), so the app's own
-        // next sync still receives every one of them.
-        await receivePendingToDevice(machine, params);
-        const second = await tryDecrypt(machine, params);
-        if (second) return second;
+    return withHeadlessMachine(
+        params.userId,
+        params.deviceId,
+        trace,
+        (machine) => decryptWithMachine(machine, params),
+    );
+}
 
-        // A federated room event can beat its m.room_key to-device message by
-        // ~1s. Wait briefly and poll pending to-device events once more.
-        await new Promise((resolve) =>
-            setTimeout(resolve, TO_DEVICE_RETRY_DELAY_MS),
-        );
-        await receivePendingToDevice(machine, params);
-        const third = await tryDecrypt(machine, params);
-        if (third) return third;
+async function decryptWithMachine(
+    machine: OlmMachine,
+    params: HeadlessDecryptParams,
+): Promise<HeadlessDecryptResult | null> {
+    const first = await tryDecrypt(machine, params);
+    if (first) return first;
+    // Usually the room key is already in the store. It is not when this
+    // message started a new megolm session: its key came as a to-device
+    // message in a sync no client has run yet. Fetch the pending ones and
+    // try again. Nothing is acknowledged (no `since`), so the app's own
+    // next sync still receives every one of them.
+    await receivePendingToDevice(machine, params);
+    const second = await tryDecrypt(machine, params);
+    if (second) return second;
 
-        // Last resort: fetch the single session from server-side key backup if
-        // this device already has the backup decryption key cached.
-        if (await tryImportFromBackup(machine, params)) {
-            const fourth = await tryDecrypt(machine, params);
-            if (fourth) return fourth;
-        }
-        trace("no room key after retries and backup");
-        return null;
-    } finally {
-        try {
-            machine?.close();
-        } catch {
-            /* already closed */
-        }
-        try {
-            store.free();
-        } catch {
-            /* already freed */
-        }
-        // Every exit after the open, errors included, writes what changed
-        // before the page reports its result.
-        if (vaultAvailable()) await flushVaultBounded();
+    // A federated room event can beat its m.room_key to-device message by
+    // ~1s. Wait briefly and poll pending to-device events once more.
+    await new Promise((resolve) =>
+        setTimeout(resolve, TO_DEVICE_RETRY_DELAY_MS),
+    );
+    await receivePendingToDevice(machine, params);
+    const third = await tryDecrypt(machine, params);
+    if (third) return third;
+
+    // Last resort: fetch the single session from server-side key backup if
+    // this device already has the backup decryption key cached.
+    if (await tryImportFromBackup(machine, params)) {
+        const fourth = await tryDecrypt(machine, params);
+        if (fourth) return fourth;
     }
+    trace("no room key after retries and backup");
+    return null;
 }
 
 async function tryDecrypt(

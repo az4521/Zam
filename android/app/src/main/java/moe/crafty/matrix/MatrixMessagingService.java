@@ -919,6 +919,45 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         } catch (Throwable ignored) {}
     }
 
+    /**
+     * A notification reply that could not be sent (MessageActionReceiver):
+     * replaces the room's notification, which also ends the reply spinner.
+     * Tapping it opens the room with the text back in the composer, unless
+     * the running page already put it there (draftKept).
+     */
+    static void showReplyNotSent(Context ctx, String userId, String roomId, String eventId,
+            String text, boolean draftKept) {
+        if (roomId == null || userId == null) return;
+        createChannel(ctx);
+        Intent intent = new Intent(ctx, MainActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        TrustedIntent.stamp(ctx, intent);
+        intent.putExtra("room_id", roomId);
+        intent.putExtra("user_id", userId);
+        if (eventId != null && !eventId.isEmpty()) intent.putExtra("event_id", eventId);
+        intent.putExtra("reply_draft", true);
+        if (!draftKept && text != null) intent.putExtra("reply_text", text);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent pending = PendingIntent.getActivity(ctx,
+            (notificationKey(userId, roomId) + ":unsent").hashCode(), intent, flags);
+        String body = "\u201c" + (text != null ? text : "") + "\u201d\nTap to open it in Zam.";
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_notify)
+            .setContentTitle("Reply not sent")
+            .setContentText("Tap to open it in Zam.")
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setContentIntent(pending);
+        try {
+            NotificationManagerCompat.from(ctx).notify(notificationId(userId, roomId),
+                builder.build());
+        } catch (SecurityException ignored) {
+            // Notifications turned off since: nothing to show it on.
+        }
+    }
+
     /** Whether event content is a reply in a thread (an m.thread relation). */
     static boolean isThreadReply(JSONObject content) {
         JSONObject rel = content != null ? content.optJSONObject("m.relates_to") : null;
@@ -2296,26 +2335,22 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                 replyFlags |= PendingIntent.FLAG_MUTABLE;
             }
 
-            // Reply goes STRAIGHT to MainActivity: the send needs the web
-            // layer's Matrix SDK (E2EE), and Android 12+ blocks an activity
-            // launched from a notification via a broadcast receiver (the
-            // "trampoline" this used to be — Reply silently did nothing).
-            // MainActivity reads the RemoteInput text itself.
-            Intent replyIntent = new Intent(ctx, MainActivity.class);
+            // Reply is sent in the background by MessageActionReceiver (the
+            // running page if it holds this account's keys, else the hidden
+            // push page), so the app does not open.
+            Intent replyIntent = new Intent(ctx, MessageActionReceiver.class);
             replyIntent.setAction(MessageActionReceiver.ACTION_REPLY);
-            replyIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             TrustedIntent.stamp(ctx, replyIntent);
             replyIntent.putExtra("room_id", roomId);
             replyIntent.putExtra("user_id", postedBy);
-            // One reply per posted notification: MainActivity remembers the
-            // nonces it has sent, so the same intent handed back on a later
-            // reopen cannot send the reply again.
+            // One reply per posted notification (and the send's transaction
+            // id): a repeated delivery of the same intent sends nothing twice.
             replyIntent.putExtra("reply_nonce",
                 java.util.UUID.randomUUID().toString());
             if (eventId != null && !eventId.isEmpty()) {
                 replyIntent.putExtra("event_id", eventId);
             }
-            PendingIntent replyPending = PendingIntent.getActivity(
+            PendingIntent replyPending = PendingIntent.getBroadcast(
                 ctx, (key + ":reply").hashCode(), replyIntent, replyFlags);
 
             NotificationCompat.Action replyAction = new NotificationCompat.Action.Builder(

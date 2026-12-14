@@ -5,7 +5,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 
+import android.os.Bundle;
+
 import androidx.core.app.NotificationManagerCompat;
+import androidx.core.app.RemoteInput;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -24,10 +27,11 @@ import java.nio.charset.StandardCharsets;
  * invite notification is the same kind of thing: one leave request.
  * (Accept opens the app instead: see ACTION_ACCEPT_INVITE.)
  *
- * (Reply is not handled here any more: it needs the web layer's SDK for E2EE,
- * and Android 12+ refuses to start an activity from a notification via a
- * receiver, so the Reply action targets MainActivity directly. The action
- * name lives here so both ends share it.)
+ * Reply is sent from here too, without opening the app: the running page
+ * sends it when it holds the account's keys (PushDecryptPlugin.requestReply),
+ * otherwise the hidden push page encrypts and sends it
+ * (HeadlessDecryptor.sendReply). If neither can, the notification turns into
+ * "Reply not sent", which opens the room with the text as a draft.
  */
 public class MessageActionReceiver extends BroadcastReceiver {
 
@@ -48,12 +52,19 @@ public class MessageActionReceiver extends BroadcastReceiver {
     static final String KEY_RECEIPT_PRIVACY = "matrix_receipt_privacy";
 
     private static final int TIMEOUT_MS = 8000;
+    // A notification broadcast may run about a minute; both waits fit in it.
+    private static final long PAGE_REPLY_TIMEOUT_MS = 15000L;
+    private static final long HEADLESS_REPLY_TIMEOUT_MS = 35000L;
 
     @Override
     public void onReceive(Context context, Intent intent) {
         if (intent == null) return;
         // Not exported, but cheap to keep the same rule: only Zam-built intents.
         if (!TrustedIntent.isTrusted(context, intent)) return;
+        if (ACTION_REPLY.equals(intent.getAction())) {
+            onReply(context, intent);
+            return;
+        }
         final boolean decline = ACTION_DECLINE_INVITE.equals(intent.getAction());
         if (!decline && !ACTION_MARK_READ.equals(intent.getAction())) return;
         final String roomId = intent.getStringExtra("room_id");
@@ -76,6 +87,85 @@ public class MessageActionReceiver extends BroadcastReceiver {
                 pending.finish();
             }
         }, decline ? "matrix-decline-invite" : "matrix-mark-read").start();
+    }
+
+    private void onReply(Context context, Intent intent) {
+        final String roomId = intent.getStringExtra("room_id");
+        final String userId = intent.getStringExtra("user_id");
+        final String eventId = intent.getStringExtra("event_id");
+        if (roomId == null || userId == null || userId.isEmpty()) return;
+        Bundle results = RemoteInput.getResultsFromIntent(intent);
+        CharSequence typed = results != null ? results.getCharSequence(KEY_TEXT_REPLY) : null;
+        final String text = typed != null ? typed.toString().trim() : "";
+        if (text.isEmpty()) return;
+        String nonce = intent.getStringExtra("reply_nonce");
+        if (nonce == null || nonce.isEmpty()) nonce = java.util.UUID.randomUUID().toString();
+        // The same intent delivered again sends nothing twice.
+        if (!claimReply(context, nonce)) return;
+        final String txnId = "zam-notif-" + nonce;
+
+        final Context app = context.getApplicationContext();
+        final PendingResult pending = goAsync();
+        new Thread(() -> {
+            String how = "none";
+            boolean sent = false;
+            boolean draftKept = false;
+            try {
+                String outcome = PushDecryptPlugin.requestReply(roomId, userId, eventId, text,
+                    PAGE_REPLY_TIMEOUT_MS);
+                if (PushDecryptPlugin.REPLY_SENT.equals(outcome)) {
+                    sent = true;
+                    how = "page";
+                } else if (PushDecryptPlugin.REPLY_FAILED.equals(outcome)) {
+                    // The page kept the text as a draft itself.
+                    draftKept = true;
+                    how = "page failed";
+                } else if (PushDecryptPlugin.REPLY_TIMEOUT.equals(outcome)) {
+                    // It may still send: the hidden page must not send it too.
+                    how = "page timeout";
+                } else {
+                    MatrixMessagingService.SessionRecord session = sessionFor(app, userId);
+                    if (session != null) {
+                        sent = HeadlessDecryptor.sendReply(app, session.homeserverUrl,
+                            session.accessToken, session.userId, session.deviceId, roomId,
+                            eventId, text, txnId, HEADLESS_REPLY_TIMEOUT_MS) != null;
+                        how = "headless";
+                    } else {
+                        how = "no session";
+                    }
+                }
+            } catch (Throwable t) {
+                how = how + " (" + t.getClass().getSimpleName() + ")";
+            } finally {
+                PushLog.log(app, "reply in room " + PushLog.shortId(roomId) + " "
+                    + (sent ? "sent" : "NOT sent") + " via " + how);
+                try {
+                    if (sent) {
+                        MatrixMessagingService.cancelRoomNotification(app, userId, roomId);
+                    } else {
+                        MatrixMessagingService.showReplyNotSent(app, userId, roomId, eventId,
+                            text, draftKept);
+                    }
+                } catch (Throwable ignored) {}
+                pending.finish();
+            }
+        }, "matrix-notif-reply").start();
+    }
+
+    /** True the first time a reply nonce is seen; remembers the last 30. */
+    static synchronized boolean claimReply(Context context, String nonce) {
+        SharedPreferences prefs =
+            context.getSharedPreferences("notif_reply_nonces", Context.MODE_PRIVATE);
+        String joined = prefs.getString("seen", "");
+        java.util.List<String> seen = new java.util.ArrayList<>();
+        if (!joined.isEmpty()) {
+            seen.addAll(java.util.Arrays.asList(joined.split(",")));
+        }
+        if (seen.contains(nonce)) return false;
+        seen.add(nonce);
+        while (seen.size() > 30) seen.remove(0);
+        prefs.edit().putString("seen", android.text.TextUtils.join(",", seen)).commit();
+        return true;
     }
 
     /** The signed-in account the notification was posted under, or null (PRIV-02). */

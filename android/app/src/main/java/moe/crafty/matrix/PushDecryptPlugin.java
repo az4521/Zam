@@ -29,6 +29,7 @@ import java.util.concurrent.TimeUnit;
 public class PushDecryptPlugin extends Plugin {
 
     private static final String EVENT = "decryptRequest";
+    private static final String REPLY_EVENT = "replyRequest";
     // Same tag as HeadlessDecryptor: one logcat filter shows the whole path.
     private static final String TAG = "PushDecrypt";
 
@@ -55,6 +56,59 @@ public class PushDecryptPlugin extends Plugin {
         final CountDownLatch latch = new CountDownLatch(1);
         final long askedAt = SystemClock.elapsedRealtime();
         volatile Result result;
+    }
+
+    /** A notification reply the page was asked to send; see requestReply. */
+    private static final class PendingReply {
+        final CountDownLatch latch = new CountDownLatch(1);
+        volatile String outcome;
+    }
+
+    private static final Map<String, PendingReply> pendingReplies = new ConcurrentHashMap<>();
+
+    /** The page sent the reply. */
+    static final String REPLY_SENT = "sent";
+    /** The page tried and failed (it kept the text as a draft). */
+    static final String REPLY_FAILED = "failed";
+    /** Not the page's to send (another account, no client): send it elsewhere. */
+    static final String REPLY_SKIPPED = "skipped";
+    /** The page did not answer in time: it may still send. */
+    static final String REPLY_TIMEOUT = "timeout";
+
+    /**
+     * Ask the running page to send a reply typed into a message notification,
+     * without bringing the app forward. Blocking (up to timeoutMs): off the
+     * main thread only. Null when there is no active page to ask.
+     */
+    static String requestReply(String roomId, String userId, String eventId, String text,
+            long timeoutMs) {
+        PushDecryptPlugin p = instance;
+        if (p == null || !pageActive || !p.hasListeners(REPLY_EVENT)) return null;
+        String requestId = UUID.randomUUID().toString();
+        PendingReply req = new PendingReply();
+        pendingReplies.put(requestId, req);
+        try {
+            JSObject data = new JSObject();
+            data.put("requestId", requestId);
+            data.put("roomId", roomId);
+            data.put("userId", userId);
+            if (eventId != null) data.put("eventId", eventId);
+            data.put("text", text);
+            p.notifyListeners(REPLY_EVENT, data);
+            if (!req.latch.await(timeoutMs, TimeUnit.MILLISECONDS)) return REPLY_TIMEOUT;
+            String outcome = req.outcome;
+            // Released while we waited (setActive(false) below): the page
+            // let go of its store without sending, so it is free for the
+            // hidden page.
+            return outcome != null ? outcome : REPLY_SKIPPED;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return REPLY_TIMEOUT;
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            pendingReplies.remove(requestId);
+        }
     }
 
     // Requests that ran out of time, kept briefly so a late answer can still
@@ -119,6 +173,12 @@ public class PushDecryptPlugin extends Plugin {
             for (Pending req : pending.values()) {
                 req.latch.countDown();
             }
+            // A release only happens with no send in flight
+            // (backgroundRelease.ts waits for hasSendsInFlight), so an
+            // unanswered reply was not started.
+            for (PendingReply req : pendingReplies.values()) {
+                req.latch.countDown();
+            }
         }
         call.resolve();
     }
@@ -148,6 +208,18 @@ public class PushDecryptPlugin extends Plugin {
                     && !"m.room.encrypted".equals(type) && content != null) {
                 req.result = new Result(type, content);
             }
+            req.latch.countDown();
+        }
+        call.resolve();
+    }
+
+    /** The web layer's answer to a reply request: { requestId, outcome }. */
+    @PluginMethod
+    public void respondReply(PluginCall call) {
+        String requestId = call.getString("requestId");
+        PendingReply req = requestId != null ? pendingReplies.get(requestId) : null;
+        if (req != null) {
+            req.outcome = call.getString("outcome", REPLY_FAILED);
             req.latch.countDown();
         }
         call.resolve();

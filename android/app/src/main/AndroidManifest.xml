@@ -106,10 +106,9 @@
             android:name=".CallActionReceiver"
             android:exported="false" />
 
-        <!-- Reply and Mark-read actions on a message notification: extract the
-             RemoteInput text (if any), launch MainActivity with the action data,
-             and cancel the notification. Not exported — only our own PendingIntent
-             fires it. -->
+        <!-- Reply, Mark-read and invite Decline on a notification, all done in
+             the background without opening the app. Not exported: only our
+             own PendingIntents fire it. -->
         <receiver
             android:name=".MessageActionReceiver"
             android:exported="false" />

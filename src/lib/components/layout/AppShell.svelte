@@ -424,7 +424,10 @@
         syncNativeRingEnabled,
     } from "$lib/nativeSession";
     import { onNativeCallEvent } from "$lib/nativeCall";
-    import { startPushDecryptResponder } from "$lib/pushDecrypt";
+    import {
+        startPushDecryptResponder,
+        type NotificationReplyOutcome,
+    } from "$lib/pushDecrypt";
     import { Capacitor } from "@capacitor/core";
     import { App } from "@capacitor/app";
 
@@ -2173,32 +2176,105 @@
                 // Success → delete the stash
                 if (stashId) await deleteQuickReplyStash(stashId);
             } catch (err) {
-                console.error("Quick reply failed", err);
-                // Failure → restore the text as a draft so nothing is lost.
-                try {
-                    const threadRootId = eventId
-                        ? await resolveQuickReplyThreadRoot(
-                              decision.roomId,
-                              eventId,
-                          )
-                        : null;
-                    restoreQuickReplyDraft(
-                        decision.roomId,
-                        threadRootId,
-                        text.trim(),
-                    );
-                } catch (restoreErr) {
-                    console.error(
-                        "Quick reply draft restore failed",
-                        restoreErr,
-                    );
-                }
-                showErrorToast(
-                    policyErrorText(err) ??
-                        t("appShell.couldnTSendYourReplyIt"),
+                await keepFailedQuickReply(
+                    decision.roomId,
+                    eventId,
+                    text.trim(),
+                    err,
                 );
                 // Always delete the stash on failure (already consumed)
                 if (stashId) await deleteQuickReplyStash(stashId);
+            }
+        };
+
+        // A quick reply that did not send: restore the text as a draft so
+        // nothing is lost, and say so.
+        const keepFailedQuickReply = async (
+            roomId: string,
+            eventId: string | null | undefined,
+            text: string,
+            err: unknown,
+        ) => {
+            console.error("Quick reply failed", err);
+            try {
+                const threadRootId = eventId
+                    ? await resolveQuickReplyThreadRoot(roomId, eventId)
+                    : null;
+                restoreQuickReplyDraft(roomId, threadRootId, text);
+            } catch (restoreErr) {
+                console.error("Quick reply draft restore failed", restoreErr);
+            }
+            showErrorToast(
+                policyErrorText(err) ?? t("appShell.couldnTSendYourReplyIt"),
+            );
+        };
+
+        // Android: a reply typed into a message notification while this page
+        // runs. Sent from here without bringing the app forward; "skipped"
+        // (another account, or no client yet) lets the hidden push page send
+        // it with that account's keys instead.
+        const replyFromNativeNotification = async (req: {
+            roomId: string;
+            userId: string;
+            eventId?: string;
+            text: string;
+        }): Promise<NotificationReplyOutcome> => {
+            const text = req.text?.trim();
+            if (!req.roomId || !text || !auth.userId || !getClient())
+                return "skipped";
+            const decision = decideNotificationRoute(
+                { roomId: req.roomId, userId: req.userId },
+                { userId: auth.userId },
+            );
+            if (decision.action !== "navigate") return "skipped";
+            try {
+                await sendNotificationQuickReply(
+                    decision.roomId,
+                    text,
+                    req.eventId,
+                );
+                return "sent";
+            } catch (err) {
+                await keepFailedQuickReply(
+                    decision.roomId,
+                    req.eventId,
+                    text,
+                    err,
+                );
+                return "failed";
+            }
+        };
+
+        // Android: the "reply not sent" notification was tapped. Open the
+        // room with the reply back in its composer (in the thread it was
+        // meant for); never send it from here, since it may have gone through
+        // after all.
+        const openUnsentReplyFromNotification = async (
+            roomId: string,
+            userId?: string | null,
+            text?: string,
+            eventId?: string | null,
+        ) => {
+            if (!roomId) return;
+            openRoomFromNotification(roomId, userId, false, eventId);
+            const trimmed = text?.trim();
+            if (!trimmed) return;
+            await waitForSignedInClient();
+            const decision = decideNotificationRoute(
+                { roomId, userId },
+                { userId: auth.userId },
+            );
+            if (decision.action !== "navigate") return;
+            try {
+                const threadRootId = eventId
+                    ? await resolveQuickReplyThreadRoot(
+                          decision.roomId,
+                          eventId,
+                      )
+                    : null;
+                restoreQuickReplyDraft(decision.roomId, threadRootId, trimmed);
+            } catch (err) {
+                console.error("Quick reply draft restore failed", err);
             }
         };
 
@@ -2360,7 +2436,11 @@
             eventId?: string,
             text?: string,
             userId?: string,
-        ) => quickReplyFromNotification(roomId, userId, text, eventId);
+            draftOnly?: boolean,
+        ) =>
+            draftOnly
+                ? openUnsentReplyFromNotification(roomId, userId, text, eventId)
+                : quickReplyFromNotification(roomId, userId, text, eventId);
 
         (window as any).__matrixMarkAsRead = (
             roomId: string,
@@ -2413,7 +2493,9 @@
         );
         // Let the service worker / Android push service ask this page to
         // decrypt an encrypted message for its notification.
-        const stopPushDecrypt = startPushDecryptResponder();
+        const stopPushDecrypt = startPushDecryptResponder({
+            onReply: replyFromNativeNotification,
+        });
         // Android's notifications are posted by native Java, so nothing the
         // page closes can reach them — this is the only path that can.
         const unregisterNativeSurface = registerNotificationSurface(

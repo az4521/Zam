@@ -134,20 +134,9 @@ public class MainActivity extends BridgeActivity {
         consumeIntent(intent);
     }
 
-    /** True the first time a reply nonce is seen; remembers the last 30. */
+    /** True the first time a reply nonce is seen (shared with the receiver). */
     private boolean claimReply(String nonce) {
-        android.content.SharedPreferences prefs =
-            getSharedPreferences("notif_reply_nonces", MODE_PRIVATE);
-        String joined = prefs.getString("seen", "");
-        java.util.List<String> seen = new java.util.ArrayList<>();
-        if (!joined.isEmpty()) {
-            seen.addAll(java.util.Arrays.asList(joined.split(",")));
-        }
-        if (seen.contains(nonce)) return false;
-        seen.add(nonce);
-        while (seen.size() > 30) seen.remove(0);
-        prefs.edit().putString("seen", android.text.TextUtils.join(",", seen)).commit();
-        return true;
+        return MessageActionReceiver.claimReply(this, nonce);
     }
 
     /** Strip the one-shot action extras once handled, so nothing that hands
@@ -237,11 +226,13 @@ public class MainActivity extends BridgeActivity {
         // The message this notification named, so the tap jumps to the exact
         // event, not just the room. Absent on a room-level or pre-stamp intent.
         final String eventId = intent.getStringExtra("event_id");
-        // Quick-reply action: MessageActionReceiver extracted the RemoteInput
-        // text and passed it here. The web bridge routes it through the Matrix
-        // SDK (crypto-correct, no cleartext leak).
-        // Reply action: the notification's RemoteInput text arrives on this
-        // intent directly (no receiver hop — Android 12+ blocks that).
+        // "Reply not sent" tapped (MatrixMessagingService.showReplyNotSent):
+        // the reply text, if any, goes back into the composer as a draft and
+        // is never sent from here (it may have gone through after all).
+        final boolean replyDraft = intent.getBooleanExtra("reply_draft", false);
+        // Reply action on a notification posted by an older build, which
+        // targeted this activity: the RemoteInput text arrives on this intent.
+        // (Current notifications send the reply in MessageActionReceiver.)
         String typedReply = intent.getStringExtra("reply_text");
         if (typedReply == null && MessageActionReceiver.ACTION_REPLY.equals(intent.getAction())) {
             Bundle results = RemoteInput.getResultsFromIntent(intent);
@@ -321,7 +312,9 @@ public class MainActivity extends BridgeActivity {
                                 JSONObject.quote(replyText) +
                                 ", '" +
                                 safeUser +
-                                "')";
+                                "', " +
+                                (replyDraft ? "true" : "false") +
+                                ")";
                         } else if (acceptInvite) {
                             js =
                                 "window.__matrixInviteFromNotification && " +

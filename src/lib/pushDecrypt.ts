@@ -20,6 +20,7 @@ import {
     waitForEventDecryption,
 } from "$lib/matrix/client";
 import { getClient } from "$lib/matrix/runtime";
+import { holdPageAlive } from "$lib/stores/pageKeepAlive";
 
 export interface DecryptedForPush {
     type: string;
@@ -95,6 +96,20 @@ interface PushDecryptPlugin {
         type?: string;
         content?: Record<string, unknown>;
     }): Promise<void>;
+    respondReply?(options: {
+        requestId: string;
+        outcome: NotificationReplyOutcome;
+    }): Promise<void>;
+    addListener(
+        eventName: "replyRequest",
+        listenerFunc: (e: {
+            requestId: string;
+            roomId: string;
+            userId: string;
+            eventId?: string;
+            text: string;
+        }) => void,
+    ): Promise<PluginListenerHandle>;
     addListener(
         eventName: "decryptRequest",
         listenerFunc: (e: {
@@ -130,11 +145,31 @@ export async function setPushDecryptPageActive(active: boolean): Promise<void> {
 }
 
 /**
+ * What the page did with a reply typed into an Android notification: "sent",
+ * "failed" (it tried; the native side tells the user), or "skipped" (not this
+ * page's to send: another account, or the client is not up), which lets the
+ * hidden push page send it instead.
+ */
+export type NotificationReplyOutcome = "sent" | "failed" | "skipped";
+
+export interface PushResponderOptions {
+    /** Send a notification reply without bringing the app forward. */
+    onReply?: (req: {
+        roomId: string;
+        userId: string;
+        eventId?: string;
+        text: string;
+    }) => Promise<NotificationReplyOutcome>;
+}
+
+/**
  * Answer decrypt requests from the service worker (a MessagePort reply to a
  * DECRYPT_FOR_PUSH message) and, on Android, from the native push service.
  * Returns the teardown.
  */
-export function startPushDecryptResponder(): () => void {
+export function startPushDecryptResponder(
+    options: PushResponderOptions = {},
+): () => void {
     const cleanups: (() => void)[] = [];
 
     if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
@@ -192,6 +227,40 @@ export function startPushDecryptResponder(): () => void {
             stopped = true;
             void handle?.remove();
         });
+
+        const onReply = options.onReply;
+        if (onReply) {
+            let replyHandle: PluginListenerHandle | null = null;
+            void PushDecrypt.addListener("replyRequest", (req) => {
+                const answer = (outcome: NotificationReplyOutcome) =>
+                    PushDecrypt.respondReply?.({
+                        requestId: req.requestId,
+                        outcome,
+                    }).catch(() => {});
+                if (isBackgroundReleased()) {
+                    void answer("skipped");
+                    return;
+                }
+                // The page must not let go of its store mid-send: the native
+                // side would hand the same reply to the hidden page.
+                const release = holdPageAlive();
+                void onReply({
+                    roomId: req.roomId,
+                    userId: req.userId,
+                    eventId: req.eventId || undefined,
+                    text: req.text,
+                })
+                    .catch((): NotificationReplyOutcome => "failed")
+                    .then(answer)
+                    .finally(release);
+            })
+                .then((h) => {
+                    if (stopped) void h.remove();
+                    else replyHandle = h;
+                })
+                .catch(() => {});
+            cleanups.push(() => void replyHandle?.remove());
+        }
     }
 
     return () => {
