@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.68.1
+
+🐛 **Fixed**
+
+- **Popped-out widgets can ask for permissions again** in the desktop app. Deny, the permission switches and clicking outside the prompt did nothing, so games like Pizza Panic were refused ("did not allow this widget to start rounds").
+
 ## v1.68.0
 
 ✨ **New**
