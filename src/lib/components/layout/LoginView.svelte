@@ -2,6 +2,7 @@
     import { LOCALES, getLocale, setLocale, t, type Locale } from "$lib/i18n";
     import { ChevronDown, ChevronRight } from "lucide-svelte";
     import { onMount } from "svelte";
+    import ProxySettings from "$lib/components/settings/ProxySettings.svelte";
     import { page } from "$app/state";
     import { replaceState } from "$app/navigation";
     import {
@@ -1390,8 +1391,8 @@
                     {/if}
                 </div>
 
-                <!-- Advanced: sliding sync. On by default and almost never worth
-                 changing, so it stays out of a first-time user's way. -->
+                <!-- Advanced: sliding sync and the proxy. Rarely needed, so they
+                 stay out of a first-time user's way. -->
                 <div class="mt-4">
                     <button
                         type="button"
@@ -1409,26 +1410,33 @@
                         {t("loginView.advancedOptions")}</button
                     >
                     {#if showAdvanced}
-                        <label
-                            id="login-advanced"
-                            class="mt-2 flex items-start gap-3 cursor-pointer"
-                        >
-                            <input
-                                id="sliding-sync"
-                                type="checkbox"
-                                bind:checked={useSlidingSync}
-                                disabled={isLoading}
-                                class="mt-0.5 w-4 h-4 accent-zam-accent"
-                            />
-                            <span class="text-sm text-zam-textSecondary">
-                                {t("loginView.useSlidingSync")}
-                                <span class="block text-xs text-zam-textMuted">
-                                    {t(
-                                        "loginView.fasterStartupOnServersThatSupport",
-                                    )}
+                        <div id="login-advanced" class="mt-2 space-y-4">
+                            <label
+                                class="flex items-start gap-3 cursor-pointer"
+                            >
+                                <input
+                                    id="sliding-sync"
+                                    type="checkbox"
+                                    bind:checked={useSlidingSync}
+                                    disabled={isLoading}
+                                    class="mt-0.5 w-4 h-4 accent-zam-accent"
+                                />
+                                <span class="text-sm text-zam-textSecondary">
+                                    {t("loginView.useSlidingSync")}
+                                    <span
+                                        class="block text-xs text-zam-textMuted"
+                                    >
+                                        {t(
+                                            "loginView.fasterStartupOnServersThatSupport",
+                                        )}
+                                    </span>
                                 </span>
-                            </span>
-                        </label>
+                            </label>
+                            <!-- The app-wide proxy (desktop and Android only; the
+                         browser owns it on the web), so a first launch
+                         behind a proxy can reach the homeserver at all. -->
+                            <ProxySettings />
+                        </div>
                     {/if}
                 </div>
 
