@@ -63,10 +63,13 @@ import {
     deleteRepoHandle,
     ensureReadable,
     getLocalHandle,
+    isAndroidFolderRef,
     listRepoHandles,
     saveLocalHandle,
     saveRepoHandle,
+    type LocalFolderRef,
 } from "./localHandles";
+import { readAndroidFolder } from "./androidFolder";
 import { removePluginNative } from "./pluginNative";
 import { APP_VERSION } from "$lib/update";
 import { hostBridge } from "./hostBridge";
@@ -756,7 +759,7 @@ export async function installRepoPlugin(
  *  refused. Never throws. */
 export async function loadLocalPlugin(
     files: Map<string, Blob>,
-    opts: { handle?: FileSystemDirectoryHandle; expectedId?: string } = {},
+    opts: { handle?: LocalFolderRef; expectedId?: string } = {},
 ): Promise<{ ok: boolean; id?: string; error?: string }> {
     try {
         const { manifest, code, assets } = await readLocalPlugin(files);
@@ -827,7 +830,12 @@ export async function loadLocalPlugin(
  *  loaded. Never throws; `error` joins what failed, `ids` is what loaded. */
 export async function loadLocalFolder(
     files: Map<string, Blob>,
-    opts: { handle?: FileSystemDirectoryHandle; expectedId?: string } = {},
+    opts: {
+        handle?: FileSystemDirectoryHandle;
+        /** Tree URI of a folder picked in the Android app. */
+        androidTree?: string;
+        expectedId?: string;
+    } = {},
 ): Promise<{ ok: boolean; ids: string[]; error?: string }> {
     const dirs = findPluginDirs(files);
     if (!dirs.length) {
@@ -840,7 +848,9 @@ export async function loadLocalFolder(
     const ids: string[] = [];
     const errors: string[] = [];
     for (const dir of dirs) {
-        let handle: FileSystemDirectoryHandle | undefined;
+        let handle: LocalFolderRef | undefined;
+        if (opts.androidTree)
+            handle = { androidTree: opts.androidTree, sub: dir };
         try {
             if (opts.handle) handle = await directoryUnder(opts.handle, dir);
         } catch {
@@ -965,6 +975,18 @@ export async function reloadLocalPlugin(
     pluginId: string,
 ): Promise<{ ok: boolean; error?: string; needsPick?: boolean }> {
     const handle = await getLocalHandle(pluginId);
+    if (handle && isAndroidFolderRef(handle)) {
+        let files: Map<string, Blob>;
+        try {
+            files = filesUnder(
+                await readAndroidFolder(handle.androidTree),
+                handle.sub,
+            );
+        } catch {
+            return { ok: false, needsPick: true }; // moved, deleted or revoked
+        }
+        return loadLocalPlugin(files, { handle, expectedId: pluginId });
+    }
     if (!handle || !(await ensureReadable(handle)))
         return { ok: false, needsPick: true };
     let files: Map<string, Blob>;

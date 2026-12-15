@@ -132,6 +132,14 @@ describe("filesFromList", () => {
             "manifest.json",
         ]);
     });
+
+    it("keys bare picked files (no folder support) by their name", () => {
+        const m = filesFromList([
+            new File(["{}"], "manifest.json"),
+            new File(["x"], "index.js"),
+        ]);
+        expect([...m.keys()].sort()).toEqual(["index.js", "manifest.json"]);
+    });
 });
 
 describe("persisted local plugins", () => {

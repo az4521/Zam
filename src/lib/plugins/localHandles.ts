@@ -48,9 +48,26 @@ export function pickDirectory(): Promise<FileSystemDirectoryHandle> {
     ).showDirectoryPicker({ id: "zam-plugin-dev" });
 }
 
+/** A folder picked in the Android app: the tree URI the picker granted, and the
+ *  plugin's folder inside it ("" for the top, else "sub/dir/"). */
+export interface AndroidFolderRef {
+    androidTree: string;
+    sub: string;
+}
+
+/** Where a local plugin was loaded from: a browser directory handle, or an
+ *  Android folder. */
+export type LocalFolderRef = FileSystemDirectoryHandle | AndroidFolderRef;
+
+export function isAndroidFolderRef(
+    ref: LocalFolderRef,
+): ref is AndroidFolderRef {
+    return typeof (ref as AndroidFolderRef).androidTree === "string";
+}
+
 export async function saveLocalHandle(
     pluginId: string,
-    handle: FileSystemDirectoryHandle,
+    handle: LocalFolderRef,
 ): Promise<void> {
     try {
         await run("readwrite", (s) => s.put(handle, pluginId));
@@ -61,11 +78,11 @@ export async function saveLocalHandle(
 
 export async function getLocalHandle(
     pluginId: string,
-): Promise<FileSystemDirectoryHandle | null> {
+): Promise<LocalFolderRef | null> {
     try {
         return (
             ((await run("readonly", (s) => s.get(pluginId))) as
-                FileSystemDirectoryHandle | undefined) ?? null
+                LocalFolderRef | undefined) ?? null
         );
     } catch {
         return null;

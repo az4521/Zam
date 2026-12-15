@@ -27,8 +27,12 @@ function skipped(path: string): boolean {
 export function filesFromList(list: ArrayLike<File>): Map<string, Blob> {
     const out = new Map<string, Blob>();
     for (const f of Array.from(list)) {
-        // webkitRelativePath is "<picked folder>/<path inside it>".
-        const rel = f.webkitRelativePath.split("/").slice(1).join("/");
+        // webkitRelativePath is "<picked folder>/<path inside it>". Browsers
+        // without folder picking (mobile) leave it empty and hand over the
+        // chosen files themselves, so those are taken as the folder's top.
+        const rel = f.webkitRelativePath
+            ? f.webkitRelativePath.split("/").slice(1).join("/")
+            : f.name;
         if (rel && !skipped(rel)) out.set(rel, f);
     }
     return out;

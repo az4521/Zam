@@ -114,6 +114,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LinkPagePlugin.class);
         registerPlugin(GitRefsPlugin.class);
         registerPlugin(NativeVaultPlugin.class);
+        registerPlugin(FolderPickerPlugin.class);
         bridgeStarted = true;
         super.onCreate(savedInstanceState);
         // After the bridge, which sets debugging from the build type.

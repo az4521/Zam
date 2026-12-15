@@ -55,6 +55,10 @@
         filesFromList,
     } from "$lib/plugins/localPlugin";
     import { canPickDirectory, pickDirectory } from "$lib/plugins/localHandles";
+    import {
+        canPickAndroidFolder,
+        pickAndroidFolder,
+    } from "$lib/plugins/androidFolder";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import {
         Settings,
@@ -304,9 +308,11 @@
     async function loadFolder(
         files: Map<string, Blob>,
         handle?: FileSystemDirectoryHandle,
+        androidTree?: string,
     ) {
         const res = await loadLocalFolder(files, {
             handle,
+            androidTree,
             expectedId: pickFor,
         });
         if (res.error) localError = res.error;
@@ -317,6 +323,19 @@
     async function chooseFolder(forId?: string) {
         localError = "";
         pickFor = forId;
+        if (canPickAndroidFolder()) {
+            localBusy = forId ?? "";
+            try {
+                const picked = await pickAndroidFolder();
+                if (picked)
+                    await loadFolder(picked.files, undefined, picked.uri);
+            } catch (e) {
+                localError = (e as Error).message;
+            } finally {
+                localBusy = null;
+            }
+            return;
+        }
         if (!canPickDirectory()) {
             folderInput?.click();
             return;
