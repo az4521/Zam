@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.68.4
+
+✨ **New**
+
+- **Proxy on the sign-in screen.** On desktop and Android, Advanced options on the sign-in screen now has the proxy settings (SOCKS5, HTTP or PAC), so you can set one up before signing in for the first time.
+
 ## v1.68.3
 
 ✨ **New**
