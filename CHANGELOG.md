@@ -10,6 +10,10 @@ commit list is appended below it.
 
 - **Proxy on the sign-in screen.** On desktop and Android, Advanced options on the sign-in screen now has the proxy settings (SOCKS5, HTTP or PAC), so you can set one up before signing in for the first time.
 
+🐛 **Fixed**
+
+- **Favorite star stays on the picture.** On GIF-site, X and other image embeds the star and download buttons no longer float off to the side of the media. The star is now always the rightmost button, on uploaded videos and in the lightbox too.
+
 ## v1.68.3
 
 ✨ **New**
