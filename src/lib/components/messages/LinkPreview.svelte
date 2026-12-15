@@ -855,8 +855,9 @@
         preload="metadata"
     ></video>
 {:else if directEmbed?.type === "image" && !imageError}
-    <!-- A direct X/Twitter CDN image: the same card as an image preview. -->
-    <div class="relative inline-block group/media mt-1">
+    <!-- A direct X/Twitter CDN image: the same card as an image preview.
+         The width cap is on this box so it hugs the image (see videoMedia). -->
+    <div class="relative inline-block group/media mt-1 max-w-[min(100%,32rem)]">
         <a
             href={directEmbed.imageUrl}
             target="_blank"
@@ -870,7 +871,7 @@
                 src={directEmbed.imageUrl}
                 use:cancelOffscreenImage={directEmbed.imageUrl}
                 alt=""
-                class="max-w-[min(100%,32rem)] max-h-96 rounded-lg object-contain cursor-pointer block"
+                class="max-w-full max-h-96 rounded-lg object-contain cursor-pointer block"
                 loading="lazy"
                 referrerpolicy="no-referrer"
                 onerror={() => (imageError = true)}
@@ -1005,7 +1006,9 @@
     {:else if preview.imageUrl && !imageError && canLoad(preview.imageUrl) && (!hasMeta || isGifSite)}
         <!-- Direct image embed — same style as uploaded images -->
         <div
-            class="relative inline-block group/media mt-1 rounded-lg"
+            class="relative inline-block group/media mt-1 rounded-lg {embedImageBox
+                ? ''
+                : 'max-w-[min(100%,32rem)]'}"
             aria-busy={imageFetching}
         >
             {#if imageFetching}
@@ -1030,8 +1033,8 @@
                     )}
                 {:else}
                     {@render previewImage(
-                        "block w-fit max-w-[min(100%,32rem)] max-h-96 rounded-lg",
-                        "max-w-[min(100%,32rem)] max-h-96 rounded-lg object-contain cursor-pointer",
+                        "block w-fit max-w-full max-h-96 rounded-lg",
+                        "max-w-full max-h-96 rounded-lg object-contain cursor-pointer",
                         "",
                     )}
                 {/if}
@@ -1222,7 +1225,15 @@
         {@const posterUrl = canLoad(preview.videoThumbnailUrl)
             ? preview.videoThumbnailUrl
             : (videoFrame ?? undefined)}
-        <div class="relative inline-block group/media mt-1">
+        <!-- The width cap sits on this box, not only the video: a percentage
+             max-width on the video cannot shrink a shrink-to-fit parent, which
+             then keeps the video's natural width and pushes the corner buttons
+             off the picture. -->
+        <div
+            class="relative inline-block group/media mt-1 {isGifSite
+                ? 'max-w-[min(100%,32rem)]'
+                : ''}"
+        >
             {#if isGifSite}
                 <!-- GIF-sharing sites: play the video like a GIF — muted, looped,
                      autoplaying, and with no controls so it can't be paused/seeked.
@@ -1238,7 +1249,7 @@
                 <video
                     use:unloadOffscreen={preview.videoUrl}
                     poster={posterUrl}
-                    class="max-w-[min(100%,32rem)] max-h-96 rounded-lg block pointer-events-none"
+                    class="max-w-full max-h-96 rounded-lg block pointer-events-none"
                     autoplay
                     muted
                     loop

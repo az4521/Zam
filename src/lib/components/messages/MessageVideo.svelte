@@ -601,7 +601,7 @@
             onclick={downloadVideo}
             title={t("messageItem.download")}
             aria-label={t("messageItem.download")}
-            class="absolute top-2 right-2 p-1.5 rounded-full bg-black/50 text-white hover:bg-black/70 transition {useGifCanvas ||
+            class="absolute top-1.5 end-9 p-1 rounded-full bg-black/50 text-white hover:bg-black/70 transition {useGifCanvas ||
             gifCandidate
                 ? 'opacity-0 group-hover/vid:opacity-100 focus-visible:opacity-100'
                 : ''}"

@@ -1366,48 +1366,11 @@
         <p class="sr-only" aria-live="polite" aria-atomic="true">
             {position ? `${MediaNoun} ${position}` : ""}
         </p>
-        <!-- Top-right action buttons -->
+        <!-- Top-right action buttons; the star is always the last one,
+             as on the timeline's media. -->
         <div
             class="absolute top-3 end-3 z-10 flex items-center gap-2 pointer-events-auto"
         >
-            {#if favourite}
-                <button
-                    onclick={toggleFavourite}
-                    title={favourited
-                        ? t("common.removeFromFavourites")
-                        : t("common.addToFavourites")}
-                    aria-label={favourited
-                        ? t("common.removeFromFavourites")
-                        : t("common.addToFavourites")}
-                    class="p-2 rounded-full bg-black/50 text-white hover:bg-black/70 transition-colors"
-                >
-                    {#if favourited}
-                        <svg
-                            class="w-5 h-5 text-zam-warning"
-                            fill="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
-                            />
-                        </svg>
-                    {:else}
-                        <svg
-                            class="w-5 h-5"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
-                            />
-                        </svg>
-                    {/if}
-                </button>
-            {/if}
             {#if onJumpToMessage}
                 <button
                     onclick={onJumpToMessage}
@@ -1450,6 +1413,44 @@
                     />
                 </svg>
             </button>
+            {#if favourite}
+                <button
+                    onclick={toggleFavourite}
+                    title={favourited
+                        ? t("common.removeFromFavourites")
+                        : t("common.addToFavourites")}
+                    aria-label={favourited
+                        ? t("common.removeFromFavourites")
+                        : t("common.addToFavourites")}
+                    class="p-2 rounded-full bg-black/50 text-white hover:bg-black/70 transition-colors"
+                >
+                    {#if favourited}
+                        <svg
+                            class="w-5 h-5 text-zam-warning"
+                            fill="currentColor"
+                            viewBox="0 0 24 24"
+                        >
+                            <path
+                                d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
+                            />
+                        </svg>
+                    {:else}
+                        <svg
+                            class="w-5 h-5"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            viewBox="0 0 24 24"
+                        >
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
+                            />
+                        </svg>
+                    {/if}
+                </button>
+            {/if}
         </div>
 
         {#if onPrev}
