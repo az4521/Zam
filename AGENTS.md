@@ -107,7 +107,9 @@ hardcode UI text. When adding a string, add translations to every catalogue in
 Conventional commit subjects (`feat(scope): ...`, `fix: ...`). A release is a separate
 `chore(release): X.Y.Z - <summary>` commit that bumps the version
 (`npm version X.Y.Z --no-git-tag-version`) and adds a `## vX.Y.Z` section at the top of
-`CHANGELOG.md` (emoji headings like `✨ **New**` / `🐛 **Fixed**`, user-facing bullets). Pushing
+`CHANGELOG.md` (emoji headings like `✨ **New**` / `🐛 **Fixed**`, user-facing bullets). The section must cover
+every user-facing commit since the previous release: run `git log --oneline <last release>..HEAD`
+and give each feat/fix a bullet, not just the latest commit. Pushing
 to `master` publishes when that version has no release yet; no tags needed.
 
 Never commit personal names, emails or home-directory paths; use placeholders.
