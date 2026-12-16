@@ -47,6 +47,7 @@
         setDisableGallerySend,
         setPreUploadAttachments,
         setMatrixUriRoomLinks,
+        setNativeMessageMenuOnDesktop,
         setImageMaxMegabytes,
         setImageMaxMegapixels,
         setStickyCallMembership,
@@ -698,6 +699,25 @@
                 label={t("debugSettings.matrixUriRoomLinks")}
             />
         </div>
+        {#if window.desktop?.contextMenu}
+            <div
+                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            >
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm text-zam-textPrimary">
+                        {t("debugSettings.nativeMessageMenuOnDesktop")}
+                    </p>
+                    <p class="text-xs text-zam-textMuted">
+                        {t("debugSettings.nativeMessageMenuOnDesktopHint")}
+                    </p>
+                </div>
+                <ToggleSwitch
+                    checked={settingsState.nativeMessageMenuOnDesktop}
+                    onChange={setNativeMessageMenuOnDesktop}
+                    label={t("debugSettings.nativeMessageMenuOnDesktop")}
+                />
+            </div>
+        {/if}
         {#each [{ id: "image-max-mb", label: t("debugSettings.imageMaxMegabytes"), hint: t("debugSettings.imageMaxMegabytesHint"), value: settingsState.imageMaxMegabytes, set: setImageMaxMegabytes }, { id: "image-max-mp", label: t("debugSettings.imageMaxMegapixels"), hint: t("debugSettings.imageMaxMegapixelsHint"), value: settingsState.imageMaxMegapixels, set: setImageMaxMegapixels }] as limit (limit.id)}
             <div
                 class="flex items-center gap-3 py-2 border-b border-zam-divider"

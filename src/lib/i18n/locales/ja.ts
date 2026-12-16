@@ -649,6 +649,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.matrixUriRoomLinks": "ルームリンクを matrix: URI にする",
     "debugSettings.matrixUriRoomLinksHint":
         "# で選んだルームを matrix.to リンクではなく matrix: リンクで送信します。他のクライアントによっては matrix: リンクを開けません。",
+    "debugSettings.nativeMessageMenuOnDesktop":
+        "デスクトップでシステムのメッセージメニューを使う",
+    "debugSettings.nativeMessageMenuOnDesktopHint":
+        "メッセージを右クリックすると Zam のメニューではなくシステムのメニューが開きます。オフの場合は、Zam のメニューが開いている間にもう一度右クリックするとシステムのメニューが出ます。",
     "debugSettings.imageMaxMegabytes": "画像の最大サイズ（MB）",
     "debugSettings.imageMaxMegabytesHint":
         "これより大きい画像は読み込まず、ダウンロードカードを表示します。0 = 制限なし。",

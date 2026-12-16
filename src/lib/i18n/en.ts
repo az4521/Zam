@@ -733,6 +733,10 @@ export const en = {
     "debugSettings.matrixUriRoomLinks": "Room links as matrix: URIs",
     "debugSettings.matrixUriRoomLinksHint":
         "Rooms picked with # are sent as matrix: links instead of matrix.to links. Some other clients can't open matrix: links.",
+    "debugSettings.nativeMessageMenuOnDesktop":
+        "Native message menu on desktop",
+    "debugSettings.nativeMessageMenuOnDesktopHint":
+        "Right-clicking a message opens the system menu instead of Zam's. Without this, right-click again while Zam's menu is open for the system menu.",
     "debugSettings.imageMaxMegabytes": "Max image size (MB)",
     "debugSettings.imageMaxMegabytesHint":
         "Larger images show a download card instead of loading. 0 = no limit.",

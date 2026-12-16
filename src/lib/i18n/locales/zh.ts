@@ -710,6 +710,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.matrixUriRoomLinks": "房间链接使用 matrix: URI",
     "debugSettings.matrixUriRoomLinksHint":
         "用 # 选择的房间以 matrix: 链接而不是 matrix.to 链接发送。部分其他客户端无法打开 matrix: 链接。",
+    "debugSettings.nativeMessageMenuOnDesktop": "桌面版使用系统消息菜单",
+    "debugSettings.nativeMessageMenuOnDesktopHint":
+        "右键点击消息会打开系统菜单，而不是 Zam 的菜单。关闭此项时，在 Zam 菜单打开时再次右键点击可显示系统菜单。",
     "debugSettings.imageMaxMegabytes": "图片大小上限（MB）",
     "debugSettings.imageMaxMegabytesHint":
         "更大的图片不会加载，而是显示下载卡片。0 = 不限制。",

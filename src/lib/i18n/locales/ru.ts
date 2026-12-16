@@ -725,6 +725,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.matrixUriRoomLinks": "Ссылки на комнаты как URI matrix:",
     "debugSettings.matrixUriRoomLinksHint":
         "Комнаты, выбранные через #, отправляются ссылками matrix: вместо ссылок matrix.to. Некоторые другие клиенты не умеют открывать ссылки matrix:.",
+    "debugSettings.nativeMessageMenuOnDesktop":
+        "Системное меню сообщений на компьютере",
+    "debugSettings.nativeMessageMenuOnDesktopHint":
+        "Правый клик по сообщению открывает системное меню вместо меню Zam. Без этого повторный правый клик при открытом меню Zam показывает системное меню.",
     "debugSettings.imageMaxMegabytes": "Максимальный размер изображения (МБ)",
     "debugSettings.imageMaxMegabytesHint":
         "Более крупные изображения не загружаются, вместо них показывается карточка для скачивания. 0 = без ограничения.",

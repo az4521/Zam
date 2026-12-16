@@ -699,6 +699,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.matrixUriRoomLinks": "Liens de salon en URI matrix:",
     "debugSettings.matrixUriRoomLinksHint":
         "Les salons choisis avec # sont envoyés en liens matrix: au lieu de liens matrix.to. Certains autres clients ne savent pas ouvrir les liens matrix:.",
+    "debugSettings.nativeMessageMenuOnDesktop":
+        "Menu de message système sur ordinateur",
+    "debugSettings.nativeMessageMenuOnDesktopHint":
+        "Un clic droit sur un message ouvre le menu système au lieu de celui de Zam. Sinon, refaites un clic droit pendant que le menu de Zam est ouvert pour le menu système.",
     "debugSettings.imageMaxMegabytes": "Taille maximale d'image (Mo)",
     "debugSettings.imageMaxMegabytesHint":
         "Les images plus grandes affichent une carte de téléchargement au lieu de se charger. 0 = aucune limite.",

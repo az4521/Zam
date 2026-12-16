@@ -538,6 +538,10 @@ export const settingsState = $state({
     /** Debug: room links from the # autocomplete use matrix: URIs instead of
      *  matrix.to links. */
     matrixUriRoomLinks: readBool("matrixUriRoomLinks", false),
+    /** Debug (desktop): right-clicking a message opens the native menu
+     *  instead of Zam's (the default, as on the web, where a second
+     *  right-click while it is open shows the native menu). */
+    nativeMessageMenuOnDesktop: readBool("nativeMessageMenuOnDesktop", false),
     /** Debug: images whose file is bigger than this many MB show a download
      *  card instead of loading (utils/oversizedImage). 0 = no limit.
      *  Local-only. */
@@ -1685,6 +1689,11 @@ export function currentImageLimits(): ImageLimits {
         settingsState.imageMaxMegabytes,
         settingsState.imageMaxMegapixels,
     );
+}
+
+export function setNativeMessageMenuOnDesktop(value: boolean): void {
+    settingsState.nativeMessageMenuOnDesktop = value;
+    writeBool("nativeMessageMenuOnDesktop", value);
 }
 
 export function setMatrixUriRoomLinks(value: boolean): void {

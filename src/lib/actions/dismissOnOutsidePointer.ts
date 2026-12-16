@@ -1,7 +1,7 @@
 /** Parameters for the {@link dismissOnOutsidePointer} action. */
 export interface DismissOnOutsidePointerParams {
-    /** Called when a pointerdown lands outside the node. */
-    onDismiss: () => void;
+    /** Called when a pointerdown lands outside the node, with that event. */
+    onDismiss: (e: PointerEvent) => void;
     /** A pointerdown inside this element does not dismiss either: the button
      *  that toggles the menu, so its own click can close it. */
     ignore?: HTMLElement | null;
@@ -34,7 +34,7 @@ export function dismissOnOutsidePointer(
         const target = e.target;
         if (target instanceof Node && node.contains(target)) return;
         if (target instanceof Node && p.ignore?.contains(target)) return;
-        p.onDismiss();
+        p.onDismiss(e);
     }
 
     window.addEventListener("pointerdown", onPointerDown, true);

@@ -16,6 +16,7 @@
         type ActionIcon,
     } from "./messageActionIcons";
     import type { PluginMessageActionView } from "$lib/utils/pluginMessageActions";
+    import { noteMenuRightDismiss } from "$lib/utils/messageContextMenu";
 
     interface Props {
         rows: MessageActionRow[];
@@ -29,6 +30,9 @@
         onChoose: (key: MessageActionKey) => void;
         onChoosePlugin?: (key: string) => void;
         onClose: () => void;
+        /** A right-click on the menu itself (desktop: hand over to the
+         *  native menu). Unset: the browser's own menu. */
+        onContextMenu?: (e: MouseEvent) => void;
     }
     let {
         rows,
@@ -38,6 +42,7 @@
         onChoose,
         onChoosePlugin,
         onClose,
+        onContextMenu,
     }: Props = $props();
 
     const safeRows = $derived(rows.filter((r) => !r.danger));
@@ -131,13 +136,18 @@
 <Portal>
     <div
         role="menu"
+        tabindex="-1"
         aria-label={t("messageActionsSheet.messageActions")}
         use:place
         use:focusTrap={{ onEscape: onClose }}
         use:dismissOnOutsidePointer={{
-            onDismiss: onClose,
+            onDismiss: (e) => {
+                if (e.button === 2) noteMenuRightDismiss();
+                onClose();
+            },
             ignore: anchor ?? undefined,
         }}
+        oncontextmenu={(e) => onContextMenu?.(e)}
         style:visibility="hidden"
         class="fixed z-50 bg-zam-backgroundTertiary border border-zam-divider rounded-lg shadow-xl py-1 min-w-48 max-w-64 overflow-y-auto"
     >

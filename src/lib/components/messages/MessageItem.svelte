@@ -174,6 +174,7 @@
         lastPointerWasMouse,
         linkHrefOf,
         shouldOpenWebMessageMenu,
+        takeMenuRightDismiss,
     } from "$lib/utils/messageContextMenu";
 
     installPointerTypeTracker();
@@ -1639,12 +1640,16 @@
         });
     }
 
-    // Desktop right-click: hand the native menu this row's actions (plugin
+    // Native right-click: hand the native menu this row's actions (plugin
     // actions before the destructive rows) and run whichever one is picked.
     // Web/PWA (no Electron bridge): Zam's options menu at the pointer, in
     // place of the browser's. Selection, links, media, fields and Shift keep
-    // the browser's menu (messageContextMenu.ts).
-    function openWebMessageMenu(e: MouseEvent) {
+    // the browser's menu (messageContextMenu.ts). Desktop opens Zam's menu
+    // too; right-clicking again while it is open (on it or outside it) shows
+    // the native one. The nativeMessageMenuOnDesktop debug setting skips
+    // Zam's menu there.
+    /** True when Zam's menu opened (and the browser's was suppressed). */
+    function openWebMessageMenu(e: MouseEvent): boolean {
         const target = classifyContextTarget(e.target);
         const hasSelection = hasTextSelection(window.getSelection());
         if (
@@ -1654,13 +1659,22 @@
                 ...target,
             })
         )
-            return;
+            return false;
         e.preventDefault();
         menuPoint = { x: e.clientX, y: e.clientY };
         slotToken = openModal("message-actions", () => {
             showMoreMenu = false;
         });
         showMoreMenu = true;
+        return true;
+    }
+
+    /** Right-click on Zam's open menu (desktop): close it and let the
+     *  native menu open with this message's actions. */
+    function onMenuContextMenu() {
+        if (!window.desktop?.contextMenu) return;
+        closeModal();
+        publishNativeMessageMenu(null);
     }
 
     let clearPublishedMenu: (() => void) | null = null;
@@ -1687,6 +1701,19 @@
             if (e.button === 2 || e.ctrlKey) openWebMessageMenu(e);
             return;
         }
+        if (
+            !settingsState.nativeMessageMenuOnDesktop &&
+            !takeMenuRightDismiss() &&
+            (e.button === 2 || e.ctrlKey) &&
+            openWebMessageMenu(e)
+        )
+            return;
+        publishNativeMessageMenu(e.target);
+    }
+
+    /** Offer this row's actions to the native menu the current right-click
+     *  opens. `target`: what was clicked, for a link's own address. */
+    function publishNativeMessageMenu(target: EventTarget | null) {
         // Taken now, so the indexes in the submenu's keys still point at the
         // same entries when the pick comes back.
         const recents = canQuickReact
@@ -1713,7 +1740,7 @@
         };
         // Right-clicking a link offers its address first, so "Copy link" is
         // never ambiguous between the link and this message's permalink.
-        const href = linkHrefOf(e.target);
+        const href = linkHrefOf(target);
         const linkRows: DesktopMenuItem[] = href
             ? [
                   {
@@ -5375,6 +5402,7 @@
         onChoose={handleActionChoose}
         onChoosePlugin={handlePluginAction}
         onClose={closeModal}
+        onContextMenu={menuPoint ? onMenuContextMenu : undefined}
     />
 {/if}
 

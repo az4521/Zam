@@ -94,3 +94,23 @@ export function installPointerTypeTracker(): void {
 export function lastPointerWasMouse(): boolean {
     return lastPointerType === "mouse";
 }
+
+// Desktop with Zam's message menu on (a debug setting): a right-click while
+// that menu is open shows the native menu instead. The menu closes on the
+// press (dismissOnOutsidePointer), before the click's `contextmenu`, so the
+// press is noted here and read by the row's handler.
+const RIGHT_DISMISS_WINDOW_MS = 1000;
+let rightDismissAt = -Infinity;
+
+/** Zam's message menu was just closed by a right-button press outside it. */
+export function noteMenuRightDismiss(now = performance.now()): void {
+    rightDismissAt = now;
+}
+
+/** Whether this right-click follows a right press that closed Zam's menu.
+ *  Clears the note, so only the one right-click counts. */
+export function takeMenuRightDismiss(now = performance.now()): boolean {
+    const hit = now - rightDismissAt < RIGHT_DISMISS_WINDOW_MS;
+    rightDismissAt = -Infinity;
+    return hit;
+}
