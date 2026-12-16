@@ -145,6 +145,15 @@ export function hasLoudInRoom(roomId: string): boolean {
     return (notificationsState.byRoom[roomId] ?? []).some(isLoud);
 }
 
+/**
+ * Number of loud (mention) notifications stored for a room. Reads the same
+ * per-room data and tick as hasLoudInRoom, so badges re-run when it changes.
+ */
+export function getLoudCount(roomId: string): number {
+    void notificationsState.tick;
+    return (notificationsState.byRoom[roomId] ?? []).filter(isLoud).length;
+}
+
 export function getLoudEventIds(roomId: string): Set<string> {
     void notificationsState.tick;
     return new Set(

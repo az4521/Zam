@@ -61,7 +61,7 @@
         getCachedRoom,
     } from "$lib/matrix/client";
     import SkeletonRows from "$lib/components/ui/SkeletonRows.svelte";
-    import { voiceCallState } from "$lib/stores/voiceCall.svelte";
+    import { joinCall, voiceCallState } from "$lib/stores/voiceCall.svelte";
     import {
         callDeviceLabelsFor,
         requestCallDeviceLabels,
@@ -120,7 +120,11 @@
         togglePinnedRoom,
     } from "$lib/stores/rooms.svelte";
     import { isRoomPinned } from "$lib/utils/pinnedRooms";
-    import { hasLoudInRoom } from "$lib/stores/notifications.svelte";
+    import {
+        getLoudCount,
+        hasLoudInRoom,
+    } from "$lib/stores/notifications.svelte";
+    import { formatMentionBadge, mentionCount } from "$lib/utils/mentionCounts";
     import {
         interfaceState,
         openModal,
@@ -965,8 +969,21 @@
             isActive,
             unread: unread || loud || threadUnread,
             highlight,
+            // Server highlights, or local loud notifications where the server
+            // cannot count mentions (encrypted rooms).
+            mentions: mentionCount(highlight, getLoudCount(room.roomId)),
             loud,
         };
+    }
+
+    /**
+     * Double-clicking a voice room joins its call. Already in that call: no-op.
+     * Joins through joinCall, the same path as the call view's join buttons.
+     */
+    function onVoiceRowDoubleClick(room: Room): void {
+        if (reorderMode || !isVideoRoom(room)) return;
+        if (voiceCallState.roomId === room.roomId) return;
+        void joinCall(room.roomId);
     }
 
     // ── Reorder mode (edit-mode drag + raw-order field) ─────────────────────
@@ -1520,7 +1537,8 @@
             section: Section | null,
             depth: number = 0,
         )}
-            {@const { isActive, unread, highlight, loud } = roomButton(room)}
+            {@const { isActive, unread, highlight, mentions, loud } =
+                roomButton(room)}
             {@const isVideo = (void roomsState.roomsTick, isVideoRoom(room))}
             {@const roomName =
                 (void roomsState.roomsTick, getRoomDisplayName(room))}
@@ -1541,6 +1559,7 @@
                 class:hover:bg-zam-messageHover={!isActive}
                 class:touch-none={draggable}
                 class:cursor-grab={draggable}
+                class:select-none={isVideo}
                 style={isActive
                     ? "border-inline-start: 3px solid var(--zam-accent); background: linear-gradient(to var(--end-side), var(--zam-bg-selected) 85%, var(--zam-bg-secondary));"
                     : ""}
@@ -1549,7 +1568,10 @@
                 data-list={draggable ? "main" : undefined}
                 data-nav-room={room.roomId}
                 data-nav-unread={unread ? "" : undefined}
-                data-nav-mention={highlight ? "" : undefined}
+                data-nav-mention={mentions > 0 ? "" : undefined}
+                ondblclick={isVideo
+                    ? () => onVoiceRowDoubleClick(room)
+                    : undefined}
                 use:roomPrefetchRow={room.roomId}
                 onpointerdown={draggable
                     ? (e) => onRowPointerDown(e, room, section!)
@@ -1615,11 +1637,11 @@
                     <span class="flex-1 text-sm truncate" title={roomName}
                         >{@html renderPlainTextWithTwemoji(roomName)}</span
                     >
-                    {#if highlight && !isActive}
+                    {#if mentions > 0 && !isActive}
                         <span
                             class="flex-shrink-0 bg-zam-danger text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
                         >
-                            {highlight > 99 ? "99+" : highlight}
+                            {formatMentionBadge(mentions)}
                         </span>
                     {/if}
                 </button>
@@ -2011,7 +2033,7 @@
                     {t("roomList.directMessages")}
                 </p>
                 {#each sortedDirectRooms as room (room.roomId)}
-                    {@const { isActive, unread, highlight, loud } =
+                    {@const { isActive, unread, highlight, mentions, loud } =
                         roomButton(room)}
                     {@const avatarSrc =
                         (void roomsState.roomsTick, getRoomAvatar(room))}
@@ -2040,7 +2062,7 @@
                         data-list={dmDraggable ? "dm" : undefined}
                         data-nav-room={room.roomId}
                         data-nav-unread={unread ? "" : undefined}
-                        data-nav-mention={highlight ? "" : undefined}
+                        data-nav-mention={mentions > 0 ? "" : undefined}
                         use:roomPrefetchRow={room.roomId}
                         onpointerdown={dmDraggable
                             ? (e) => onRowPointerDown(e, room, dmSection!)
@@ -2135,11 +2157,11 @@
                                         >
                                     {/if}
                                 </span>
-                                {#if highlight && !isActive}
+                                {#if mentions > 0 && !isActive}
                                     <span
                                         class="flex-shrink-0 bg-zam-danger text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
                                     >
-                                        {highlight > 99 ? "99+" : highlight}
+                                        {formatMentionBadge(mentions)}
                                     </span>
                                 {:else if unread && !isActive}
                                     <span
