@@ -31,6 +31,7 @@ const { detectInstallSource } = require("./installSource.cjs");
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const { execFileSync } = require("child_process");
 const {
     resolveStaticPath,
     isSafeExternalUrl,
@@ -1278,21 +1279,60 @@ ipcMain.on("updates:quit-and-install", () => {
         void restartIntoFlatpakUpdate();
         return;
     }
-    // Recorded before quitting, so a launch that still finds this version
-    // running knows the install did not take (updateGuard.cjs). The status is
-    // re-sent so the renderer stops offering to apply the same version again.
-    if (lastUpdateStatus?.version) {
-        updateGuard.beginInstall(lastUpdateStatus.version);
-        sendUpdateStatus(lastUpdateStatus);
+    const version = lastUpdateStatus?.version;
+    // A version that already failed to install once runs the installer with
+    // its window: whatever stops it (a file in use, a process it cannot close,
+    // a failed uninstall of the old version) is then on screen instead of
+    // silently leaving the old version in place again.
+    const silent = !updateGuard.isFailed(version);
+    // Recorded before the installer starts, so a launch that still finds this
+    // version running knows the install did not take (updateGuard.cjs).
+    if (version) {
+        let installer = null;
+        try {
+            installer = autoUpdater.installerPath
+                ? path.basename(autoUpdater.installerPath)
+                : null;
+        } catch {
+            installer = null;
+        }
+        updateGuard.beginInstall(version, {
+            installer,
+            exePath: process.execPath,
+        });
     }
     // The window's close handler hides to tray unless isQuitting is set, so
-    // set it first (mirrors the tray Quit item) or quitAndInstall would just
+    // set it first (mirrors the tray Quit item) or the quit below would just
     // minimise instead of restarting.
+    const wasQuitting = isQuitting;
     isQuitting = true;
-    // Silent + force-run: the NSIS installer otherwise opens its own UI and, for
-    // an update, does not relaunch the app, so a hidden or stalled installer
-    // looked like "restarted and still on the old version".
-    autoUpdater.quitAndInstall(true, true);
+    // Force-run: the installer starts the new version when it is done. This is
+    // quitAndInstall split in two, so a refused start (no installer file, a
+    // start already under way) neither leaves a marker that reads as a failed
+    // install next launch nor leaves the window set to quit on close.
+    let started = false;
+    try {
+        started = autoUpdater.install(silent, true);
+    } catch (err) {
+        updaterLog.error("could not start the installer:", err);
+    }
+    if (!started) {
+        updaterLog.warn(`installer for ${version} did not start`);
+        if (version) updateGuard.cancelInstall();
+        isQuitting = wasQuitting;
+        sendUpdateStatus({
+            phase: "error",
+            message: "The installer could not be started",
+        });
+        return;
+    }
+    // Re-sent so the renderer stops offering to apply the same version again.
+    if (lastUpdateStatus) sendUpdateStatus(lastUpdateStatus);
+    setImmediate(() => {
+        // What quitAndInstall emits; electron-updater listens for it.
+        require("electron").autoUpdater.emit("before-quit-for-update");
+        app.quit();
+    });
 });
 
 // --- Proxy (Settings > General > Network) ----------------------------------
@@ -3572,11 +3612,31 @@ const AFTER_UPDATE_WAIT_MS = 30 * 1000;
 const AFTER_UPDATE_RETRY_MS = 250;
 
 //
+// Zam opened again while the silent Windows installer it handed over to is
+// still running (nothing is on screen for that minute). Starting the old
+// version now would hold files the installer is replacing and read as a failed
+// install; step aside instead; the installer starts the new version when done.
+function windowsInstallerRunning(imageName) {
+    const out = execFileSync(
+        "tasklist",
+        ["/FI", `IMAGENAME eq ${imageName}`, "/FO", "CSV", "/NH"],
+        { encoding: "utf8", windowsHide: true, timeout: 5000 },
+    );
+    return out.toLowerCase().includes(`"${imageName.toLowerCase()}"`);
+}
+const STEP_ASIDE_FOR_INSTALLER =
+    process.platform === "win32" &&
+    app.isPackaged &&
+    !IS_PORTABLE &&
+    updateGuard.installInProgress(windowsInstallerRunning);
+
 // Asking for the lock is also how the old version learns this one started
 // (its second-instance handler), so ask only once ready: a start without a
 // display (flatpakShellUpdate restart) exits before that, and the old version
 // then stays instead of leaving the user with no Zam.
-if (process.argv.includes(AFTER_UPDATE_FLAG)) {
+if (STEP_ASIDE_FOR_INSTALLER) {
+    app.exit(0);
+} else if (process.argv.includes(AFTER_UPDATE_FLAG)) {
     app.whenReady().then(() => {
         const deadline = Date.now() + AFTER_UPDATE_WAIT_MS;
         const retry = () => {

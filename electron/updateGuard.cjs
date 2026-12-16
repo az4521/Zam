@@ -12,6 +12,10 @@ const fs = require("fs");
 const path = require("path");
 
 const PENDING_FILE = "pending-install.json";
+// A silent Windows install can take a minute (uninstall, unpack, antivirus
+// scans) with nothing on screen. A launch of the old version inside this window
+// while the installer still runs is the user reopening Zam, not a failed install.
+const INSTALL_WINDOW_MS = 10 * 60 * 1000;
 const STATE_FILE = "update-state.json";
 
 /** Numeric major.minor.patch comparison; >0 if a > b, <0 if a < b, 0 if equal. */
@@ -120,15 +124,72 @@ function createUpdateGuard({ userDataDir, currentVersion, log = () => {} }) {
         return { pendingFailed };
     }
 
-    /** Called right before an installer is started for `toVersion`. */
-    function beginInstall(toVersion) {
+    /**
+     * Called right before an installer is started for `toVersion`.
+     * `installer` is the installer's file name, so a later launch can tell
+     * whether it is still running (installInProgress); `exePath` is only logged.
+     */
+    function beginInstall(
+        toVersion,
+        { installer = null, exePath = null } = {},
+    ) {
         attemptedVersion = toVersion;
         writeJson(pendingFile, {
             toVersion,
             fromVersion: currentVersion,
+            installer,
             ts: Date.now(),
         });
-        log("info", `installing ${toVersion} over ${currentVersion}`);
+        log(
+            "info",
+            `installing ${toVersion} over ${currentVersion}` +
+                (installer ? ` with ${installer}` : "") +
+                (exePath ? ` (running ${exePath})` : ""),
+        );
+    }
+
+    /** The installer did not start after all: nothing is pending. */
+    function cancelInstall() {
+        attemptedVersion = null;
+        try {
+            fs.rmSync(pendingFile, { force: true });
+        } catch {
+            // A leftover marker would read as a failed install next launch;
+            // overwrite it with one no launch can match instead.
+            writeJson(pendingFile, {});
+        }
+    }
+
+    /**
+     * True when this launch is the old version started while the installer
+     * it handed over to is still running. The marker is left in place, so
+     * the launch after the installer is done still judges the install.
+     * `isRunning(name)` reports whether a process with that image name runs.
+     */
+    function installInProgress(isRunning, now = Date.now()) {
+        const pending = readJson(pendingFile);
+        if (
+            !pending ||
+            typeof pending.installer !== "string" ||
+            !pending.installer ||
+            pending.fromVersion !== currentVersion ||
+            !(now - Number(pending.ts) < INSTALL_WINDOW_MS)
+        ) {
+            return false;
+        }
+        let running = false;
+        try {
+            running = !!isRunning(pending.installer);
+        } catch {
+            running = false;
+        }
+        if (running) {
+            log(
+                "info",
+                `${pending.installer} still running; leaving it to finish the update to ${pending.toVersion}`,
+            );
+        }
+        return running;
     }
 
     function failedVersion() {
@@ -148,6 +209,8 @@ function createUpdateGuard({ userDataDir, currentVersion, log = () => {} }) {
     return {
         reconcile,
         beginInstall,
+        cancelInstall,
+        installInProgress,
         failedVersion,
         isFailed,
         isBlocked,
