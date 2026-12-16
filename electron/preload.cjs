@@ -65,6 +65,7 @@ ipcRenderer.on("native-share:port", (e, meta) => {
         height: Number(meta.height),
         encoder: typeof meta.encoder === "string" ? meta.encoder : "",
         hardware: meta.hardware === true,
+        standIn: meta.standIn === true,
     };
     window.postMessage(
         { tag: "zam:native-share-port", info },
@@ -224,6 +225,9 @@ contextBridge.exposeInMainWorld("desktop", {
         // Restart the running share's helper with the configuration just
         // sent; its new port comes as a grant's does. Resolves a boolean.
         relaunchNative: () => ipcRenderer.invoke("native-share:relaunch"),
+        // Main starts the helper before granting a window, so its port is
+        // posted before getDisplayMedia resolves (or never comes).
+        nativeBeforeGrant: true,
         // Whether the borderless window option is offered (Windows 10, helper present).
         borderlessSupported: () =>
             ipcRenderer.invoke("native-share:borderless-supported"),

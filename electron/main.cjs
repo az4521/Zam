@@ -2540,24 +2540,40 @@ function resolveShareRequest(requestId, sourceId, sourceName, audioChoice) {
           )
         : { kind: "none" };
     if (plan.kind === "loopback") streams.audio = "loopback";
-    try {
-        pending.callback(streams);
-        // Fire and forget: maybeStart resolves false (never throws) when
-        // native share does not apply, and the page keeps Chromium's capture.
-        if (mainWindow && !mainWindow.isDestroyed()) {
-            nativeShare
-                .maybeStart({
-                    requestId,
-                    sourceId,
-                    webContents: mainWindow.webContents,
-                })
-                .catch((err) =>
-                    console.error("native share start failed:", err),
-                );
+    // A window the native helper serves (nativeShare.cjs) is granted only
+    // once the helper has started (or failed). Chromium's window capture
+    // draws the yellow capture border for as long as it runs, and the
+    // helper's start can take seconds (the OBS hook waits 3 s for a frame
+    // from a non-game before falling back). With the helper running, Chromium
+    // gets Zam's own frame instead: tab capture draws no border, and its
+    // frames are never sent (the page's placeholder carries the helper's).
+    // Without it, the window itself is granted, as before.
+    const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+    const native = win
+        ? nativeShare
+              .maybeStart({ requestId, sourceId, webContents: win.webContents })
+              .catch((err) => {
+                  console.error("native share start failed:", err);
+                  return false;
+              })
+        : Promise.resolve(false);
+    void native.then((started) => {
+        try {
+            const frame =
+                started && mainWindow && !mainWindow.isDestroyed()
+                    ? mainWindow.webContents.mainFrame
+                    : null;
+            pending.callback(frame ? { ...streams, video: frame } : streams);
+        } catch (err) {
+            console.error("screen-share grant failed:", err);
         }
-    } catch (err) {
-        console.error("screen-share grant failed:", err);
-    }
+        startGrantedShareAudio(pending, plan, backend, requestId);
+    });
+}
+
+// The picked audio of a granted share: Zam's own capture, or a "none" or
+// "failed" notice so the page isn't left waiting.
+function startGrantedShareAudio(pending, plan, backend, requestId) {
     if (!pending.audio) return;
     if (plan.kind !== "capture" || !backend || !mainWindow) {
         sendShareAudioNone(requestId);

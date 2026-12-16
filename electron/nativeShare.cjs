@@ -313,6 +313,11 @@ function createNativeShare(app, options = {}) {
                     height: info.height,
                     encoder: info.encoder,
                     hardware: info.hardware,
+                    // A grant's helper (not a relaunch): main grants Chromium
+                    // Zam's own frame in place of the window (main.cjs
+                    // resolveShareRequest), so the page must not fall back
+                    // to that capture.
+                    standIn: !s.replacing,
                 },
                 [port2],
             );
@@ -403,6 +408,7 @@ function createNativeShare(app, options = {}) {
                 requestId,
                 webContents,
                 sourceId,
+                replacing,
                 settle: (ok) => {
                     if (settled) return;
                     settled = true;

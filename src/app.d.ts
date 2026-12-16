@@ -451,6 +451,9 @@ declare global {
                 /** Restart the running share's helper with the configuration
                  *  just sent; the new port comes as a grant's does. */
                 relaunchNative?: () => Promise<boolean>;
+                /** Main starts the helper before granting a window: its
+                 *  port, if any, is posted before getDisplayMedia resolves. */
+                nativeBeforeGrant?: boolean;
             };
             /** OBS Studio game-capture hook files for window shares
              *  (electron/obsHook.cjs). Windows x64 only. */

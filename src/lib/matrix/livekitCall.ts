@@ -284,6 +284,7 @@ import {
     discardNativeSharePort,
     nativeShareAvailable,
     takeNativeSharePort,
+    nativeStartsBeforeGrant,
     relaunchNativeShare,
     pickerOffersShareAudio,
     takeShareAudio,
@@ -4237,6 +4238,9 @@ const NATIVE_PORT_WAIT_MS = 1500;
  *  electron/nativeShare.cjs startTimeoutMs gives them time: the page waits
  *  past that, or the share falls back to Chromium's bordered capture. */
 function nativePortWaitMs(): number {
+    // The helper has already started or failed by the grant: wait only for
+    // the port's trip, which runs beside the grant's.
+    if (nativeStartsBeforeGrant()) return NATIVE_PORT_WAIT_MS;
     return nativeShareStartWaitMs({
         obs: settingsState.obsGameCapture,
         gdi: settingsState.borderlessWindowCapture,
@@ -4303,9 +4307,16 @@ async function startNativeShare(
         return false;
     }
     const giveUp = (why: string): boolean => {
-        console.warn(`[native share] ${why}; using the browser's capture`);
         picked.port.postMessage({ cmd: "stop" });
         picked.port.close();
+        return noFallback(why);
+    };
+    // Chromium was given Zam's own frame in place of the window (main.cjs
+    // resolveShareRequest): falling back would share Zam, so the share fails.
+    const noFallback = (why: string): boolean => {
+        if (picked.info.standIn)
+            throw new Error(`native share: ${why}, and no window capture`);
+        console.warn(`[native share] ${why}; using the browser's capture`);
         return false;
     };
     const lkRoom = call.lkRoom;
@@ -4339,23 +4350,20 @@ async function startNativeShare(
     // From here the port is ours to hand to a worker; no more messages to it.
     if (!processor) {
         picked.port.close();
-        return false;
+        return noFallback("this browser can't take the helper's frames");
     }
     try {
         await (track as LivekitClient.LocalVideoTrack).setProcessor(processor);
     } catch (err) {
         console.error("Native share processor failed:", err);
         await processor.destroy();
-        console.warn(
-            "[native share] the track wouldn't take the helper; using the browser's capture",
-        );
-        return false;
+        return noFallback("the track wouldn't take the helper");
     }
     const sub = processor.takeSubstitutionPort();
     const processed = processor.processedTrack;
     if (!sub || !processed) {
         await processor.destroy();
-        return false;
+        return noFallback("the helper's track has no substitution port");
     }
     // LiveKit publishes with the track's size: give it the helper's picture
     // size, not the placeholder's, once the helper has said (it usually has
