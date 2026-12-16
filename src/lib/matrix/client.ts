@@ -6,6 +6,7 @@ import {
     type ReactionDetailGroup,
 } from "$lib/utils/reactionDetails";
 import type { Sound, SoundPackContent } from "$lib/utils/soundboard";
+import type { GameEventInput } from "$lib/utils/liveGames";
 import { soundMessageContent } from "$lib/utils/soundMessage";
 import { AUDIT_EVENT_TYPES, type RawAuditEvent } from "$lib/utils/auditLog";
 import type { DelayedEventItem } from "$lib/utils/scheduledMessages";
@@ -6595,6 +6596,63 @@ export function getKnownUserAvatarUrl(userId: string): string | null {
 /** A user's display name from any room the SDK has seen them in, or null. */
 export function getKnownUserDisplayName(userId: string): string | null {
     return matrixClient?.getUser(userId)?.displayName ?? null;
+}
+
+/**
+ * The room's loaded live timeline as plain events for the live-games rules
+ * (utils/liveGames). Reads only what is already loaded: no network. Events that
+ * are still encrypted (not decrypted, or undecryptable) are skipped.
+ */
+export function getRoomGameEvents(roomId: string): GameEventInput[] {
+    const room = matrixClient?.getRoom(roomId);
+    if (!room) return [];
+    const out: GameEventInput[] = [];
+    for (const ev of room.getLiveTimeline().getEvents()) {
+        if (ev.isDecryptionFailure() || ev.getType() === "m.room.encrypted") {
+            continue;
+        }
+        const eventId = ev.getId();
+        const sender = ev.getSender();
+        if (!eventId || !sender) continue;
+        out.push({
+            eventId,
+            sender,
+            ts: ev.getTs(),
+            content: ev.getContent(),
+        });
+    }
+    return out;
+}
+
+/**
+ * Calls back when a room's live timeline gains, loses or decrypts an event, or
+ * when one of its events is redacted. Returns the unsubscribe function. Used to
+ * re-read getRoomGameEvents; the callback carries no event.
+ */
+export function onRoomTimelineActivity(
+    roomId: string,
+    callback: () => void,
+): () => void {
+    const client = matrixClient;
+    if (!client) return () => {};
+    const onTimeline = (_event: MatrixEvent, room?: Room) => {
+        if (room?.roomId === roomId) callback();
+    };
+    const onDecrypted = (event: MatrixEvent) => {
+        if (event.getRoomId() === roomId) callback();
+    };
+    const onRedaction = () => callback();
+    client.on(RoomEvent.Timeline as never, onTimeline as never);
+    client.on(RoomEvent.TimelineReset as never, onTimeline as never);
+    client.on(MatrixEventEvent.Decrypted as never, onDecrypted as never);
+    const room = client.getRoom(roomId);
+    room?.on(RoomEvent.Redaction as never, onRedaction as never);
+    return () => {
+        client.off(RoomEvent.Timeline as never, onTimeline as never);
+        client.off(RoomEvent.TimelineReset as never, onTimeline as never);
+        client.off(MatrixEventEvent.Decrypted as never, onDecrypted as never);
+        room?.off(RoomEvent.Redaction as never, onRedaction as never);
+    };
 }
 
 export function getRoomMembers(room: Room): RoomMember[] {

@@ -28,6 +28,8 @@ export interface RoomHeaderMenuInput {
      * unchanged.
      */
     hasWidgets?: boolean;
+    /** Live games in the room (their count badges the Widgets row). */
+    liveGames?: number;
 }
 
 export interface RoomHeaderMenuRow {
@@ -100,7 +102,7 @@ export function roomHeaderMenuRows(
             key: "widgets",
             label: t("roomHeaderMenu.widgets"),
             active: active("widgets"),
-            badge: null,
+            badge: badgeFor(input.liveGames ?? 0),
             dot: false,
         });
     }

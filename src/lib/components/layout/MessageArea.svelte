@@ -112,6 +112,10 @@
         onRoomWidgetsChange,
     } from "$lib/matrix/widgetHost";
     import { widgetsState, bumpWidgetsTick } from "$lib/stores/widgets.svelte";
+    import {
+        watchRoomGames,
+        readLiveGames,
+    } from "$lib/stores/liveGames.svelte";
     import { searchState } from "$lib/stores/search.svelte";
     import UserProfileCard from "$lib/components/ui/UserProfileCard.svelte";
     import {
@@ -508,6 +512,17 @@
             canManageWidgets(room.roomId)
         );
     });
+    // Live games in this room (their count shows on the Widgets button).
+    $effect(() => watchRoomGames(room.roomId));
+    const liveGameCount = $derived.by(() => {
+        void widgetsState.tick;
+        return readLiveGames(room.roomId, listRoomWidgets(room.roomId)).length;
+    });
+    const widgetsButtonLabel = $derived(
+        liveGameCount > 0
+            ? `${t("messageArea.widgets")}, ${t("widgets.liveGamesCount", { count: liveGameCount })}`
+            : t("messageArea.widgets"),
+    );
     $effect(() => {
         const rid = room.roomId;
         return onRoomWidgetsChange(rid, bumpWidgetsTick);
@@ -633,6 +648,17 @@
     );
     const headerHiddenKeys = $derived(new Set(headerKeys.slice(headerInline)));
     const showHeaderMore = $derived(headerHiddenKeys.size > 0);
+    // Live games behind the "⋯" button: its dot and label show them when the
+    // Widgets button is not in the header (phones always, and desktop when
+    // the header folds it away).
+    const moreLiveGames = $derived(
+        headerInlineKeys.has("widgets") ? 0 : liveGameCount,
+    );
+    const moreButtonLabel = $derived(
+        moreLiveGames > 0
+            ? `${t("messageArea.moreRoomOptions")}, ${t("widgets.liveGamesCount", { count: moreLiveGames })}`
+            : t("messageArea.moreRoomOptions"),
+    );
 
     // Each header button colours itself accent while its own panel is open.
     // The "⋯" trigger stands in for the folded ones, so it has to carry that
@@ -3672,13 +3698,19 @@
                     <!-- Room widgets (desktop only; mobile has a row in the "⋯" sheet) -->
                     <button
                         onclick={() => toggleSidebar("widgets")}
-                        class="p-1.5 rounded transition-colors {showWidgetsPanel
+                        class="relative p-1.5 rounded transition-colors {showWidgetsPanel
                             ? 'text-zam-accent bg-zam-messageHover'
                             : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
-                        title={t("messageArea.widgets")}
-                        aria-label={t("messageArea.widgets")}
+                        title={widgetsButtonLabel}
+                        aria-label={widgetsButtonLabel}
                     >
                         <LayoutGrid size={20} />
+                        {#if liveGameCount > 0}
+                            <span
+                                class="absolute -top-0.5 -end-0.5 min-w-[16px] h-4 px-1 rounded-full bg-zam-accent text-white text-[10px] font-semibold leading-4 text-center"
+                                >{liveGameCount}</span
+                            >
+                        {/if}
                     </button>
                 {/if}
                 {#each pluginHeaderBtns.filter( (b) => headerInlineKeys.has(b.key) ) as btn (btn.entryId)}
@@ -3713,11 +3745,16 @@
                         ? 'text-zam-accent bg-zam-messageHover'
                         : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
                     title={t("messageArea.more")}
-                    aria-label={t("messageArea.moreRoomOptions")}
+                    aria-label={moreButtonLabel}
                     aria-haspopup="menu"
                     aria-expanded={overflowOpen}
                 >
                     <MoreHorizontal size={20} />
+                    {#if moreLiveGames > 0}
+                        <span
+                            class="absolute bottom-0.5 end-0.5 w-2 h-2 rounded-full bg-zam-accent ring-2 ring-zam-backgroundSecondary"
+                        ></span>
+                    {/if}
                     <!-- Only while the threads button is folded away; otherwise
                          it badges itself. -->
                     {#if headerHiddenKeys.has("threads") && threadRollup.mentions > 0}
@@ -4377,6 +4414,7 @@
         threadAnyUnread={threadRollup.anyUnread}
         {pinnedCount}
         {hasWidgets}
+        liveGames={liveGameCount}
         pluginRows={pluginOverflowRows}
         onChoose={chooseOverflowItem}
         onChoosePlugin={choosePluginOverflow}

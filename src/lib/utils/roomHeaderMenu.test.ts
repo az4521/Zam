@@ -175,6 +175,17 @@ describe("roomHeaderMenuRows", () => {
         ).toBeGreaterThan(0);
     });
 
+    it("badges the widgets row with the live game count", () => {
+        const badge = (liveGames?: number) =>
+            roomHeaderMenuRows({ ...base, hasWidgets: true, liveGames }).find(
+                (r) => r.key === "widgets",
+            )!.badge;
+        expect(badge(2)).toBe("2");
+        expect(badge(0)).toBeNull();
+        expect(badge(undefined)).toBeNull();
+        expect(badge(150)).toBe("99+");
+    });
+
     it("marks the widgets row active when the widgets panel is open", () => {
         const rows = roomHeaderMenuRows({
             ...base,

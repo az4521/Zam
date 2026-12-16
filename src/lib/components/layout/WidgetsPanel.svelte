@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { t } from "$lib/i18n";
+    import { getLocale, t } from "$lib/i18n";
     import { untrack } from "svelte";
     import type { Room } from "matrix-js-sdk";
     import {
@@ -21,7 +21,12 @@
     import { roomsState } from "$lib/stores/rooms.svelte";
     import { showErrorToast, showToast } from "$lib/stores/toasts.svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
-    import { mxcToHttp } from "$lib/matrix/client";
+    import {
+        getMemberAvatar,
+        getMemberName,
+        getOwnUserId,
+        mxcToHttp,
+    } from "$lib/matrix/client";
     import {
         listRoomWidgets,
         onRoomWidgetsChange,
@@ -42,6 +47,12 @@
     import WidgetPermissionsDialog from "$lib/components/layout/WidgetPermissionsDialog.svelte";
     import { auth } from "$lib/stores/auth.svelte";
     import { readScoped, writeScoped } from "$lib/utils/scopedStorage";
+    import {
+        watchRoomGames,
+        readLiveGames,
+    } from "$lib/stores/liveGames.svelte";
+    import { openWidgetLaunch } from "$lib/stores/widgetLaunch.svelte";
+    import { relativeTimeParts } from "$lib/utils/inlineTimestamp";
     import {
         WIDGETS_PANEL_DEFAULT_W,
         WIDGETS_PANEL_MIN_W,
@@ -342,6 +353,24 @@
         void frameWrapEl?.requestFullscreen().catch(() => {});
     }
 
+    // In full screen an exit button floats over the widget, since the header
+    // is outside the full-screen element and mobile has no Escape key. It
+    // fades after a pause in pointer movement; touch keeps it visible (the
+    // `hover:none` class), so only the idle timer is needed here.
+    const EXIT_IDLE_MS = 2500;
+    let exitIdle = $state(false);
+    let exitIdleTimer: ReturnType<typeof setTimeout> | undefined;
+    function wakeExitButton() {
+        exitIdle = false;
+        clearTimeout(exitIdleTimer);
+        exitIdleTimer = setTimeout(() => (exitIdle = true), EXIT_IDLE_MS);
+    }
+    $effect(() => {
+        if (!fullscreenOn) return;
+        wakeExitButton();
+        return () => clearTimeout(exitIdleTimer);
+    });
+
     async function removeWidget(w: RoomWidget) {
         if (removing) return;
         removing = true;
@@ -360,6 +389,29 @@
     // The dialog itself is mounted by AppShell from the shared "add-widget" slot.
     function openAddDialog() {
         openAddWidgetDialog(room.roomId);
+    }
+
+    // Live games of this room, each with the room widget that plays it. Read
+    // from the loaded timeline; the watch keeps the list current.
+    $effect(() => watchRoomGames(room.roomId));
+    const liveGames = $derived(readLiveGames(room.roomId, widgets));
+    const liveRtf = new Intl.RelativeTimeFormat(getLocale(), {
+        numeric: "auto",
+    });
+    function ago(ts: number): string {
+        const { value, unit } = relativeTimeParts((ts - Date.now()) / 1000);
+        return liveRtf.format(value, unit);
+    }
+    function isGamePlayer(players: string[]): boolean {
+        const me = getOwnUserId();
+        return !!me && players.includes(me);
+    }
+    function openGame(widget: RoomWidget, gameId: string) {
+        void openWidgetLaunch(room.roomId, {
+            widgetId: widget.id,
+            bundle: widget.bundle?.source?.id ?? "",
+            data: { game: gameId },
+        });
     }
 </script>
 
@@ -635,12 +687,31 @@
                 {:else}
                     <div
                         bind:this={frameWrapEl}
-                        class="flex-1 h-full w-full min-h-0 flex flex-col bg-zam-backgroundSecondary"
+                        role="presentation"
+                        onpointermove={wakeExitButton}
+                        onpointerdown={wakeExitButton}
+                        class="relative flex-1 h-full w-full min-h-0 flex flex-col bg-zam-backgroundSecondary"
                     >
                         {#if surfaces}
                             <WidgetSurfaceSlot {room} widget={activeWidget} />
                         {:else}
                             <WidgetFrame {room} widget={activeWidget} />
+                        {/if}
+                        {#if fullscreenOn}
+                            <!-- z-40 keeps it above the widget and below the
+                                 widget's dialogs (ModalDialog, z-50), which
+                                 portal into this same element. -->
+                            <button
+                                type="button"
+                                onclick={toggleFullscreen}
+                                title={t("widgets.exitFullscreen")}
+                                aria-label={t("widgets.exitFullscreen")}
+                                class="absolute z-40 top-[calc(env(safe-area-inset-top,0px)+0.5rem)] end-[calc(env(safe-area-inset-right,0px)+0.5rem)] p-2 rounded-full bg-black/70 text-white shadow-lg transition-opacity duration-300 hover:opacity-100 focus-visible:opacity-100 {exitIdle
+                                    ? 'opacity-0'
+                                    : 'opacity-60'} [@media(hover:none)]:opacity-100"
+                            >
+                                <Minimize size={18} />
+                            </button>
                         {/if}
                     </div>
                 {/if}
@@ -650,6 +721,84 @@
                 {t("widgets.empty")}
             </p>
         {:else}
+            {#if liveGames.length > 0}
+                <section class="p-2 pb-1 border-b border-zam-divider">
+                    <h4
+                        class="px-2 pb-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                    >
+                        {t("widgets.liveGames")}
+                    </h4>
+                    <ul class="space-y-1">
+                        {#each liveGames as { game, widget } (game.gameId)}
+                            {@const mine = isGamePlayer(game.players)}
+                            <li
+                                class="flex items-center gap-2.5 p-2 rounded-lg"
+                            >
+                                <Avatar
+                                    src={mxcToHttp(widget.avatarUrl)}
+                                    name={widget.name}
+                                    id={widget.id}
+                                    size={32}
+                                    rounded="lg"
+                                    person={false}
+                                />
+                                <span class="min-w-0 flex-1">
+                                    <span
+                                        class="block text-sm font-semibold text-zam-textPrimary truncate"
+                                        >{widget.name}</span
+                                    >
+                                    <span
+                                        class="flex items-center gap-1 min-w-0"
+                                    >
+                                        {#each game.players.slice(0, 4) as player (player)}
+                                            <Avatar
+                                                src={getMemberAvatar(
+                                                    room,
+                                                    player,
+                                                )}
+                                                name={getMemberName(
+                                                    room,
+                                                    player,
+                                                )}
+                                                id={player}
+                                                size={16}
+                                                rounded="full"
+                                            />
+                                        {/each}
+                                        <span
+                                            class="text-xs text-zam-textMuted truncate"
+                                            >{game.players
+                                                .map((p) =>
+                                                    getMemberName(room, p),
+                                                )
+                                                .join(", ")}</span
+                                        >
+                                    </span>
+                                    <span
+                                        class="block text-xs text-zam-textMuted truncate"
+                                        title={t("widgets.gameStarted", {
+                                            time: ago(game.startTs),
+                                        })}
+                                        >{t("widgets.gameActive", {
+                                            time: ago(game.lastTs),
+                                        })}</span
+                                    >
+                                </span>
+                                <button
+                                    type="button"
+                                    onclick={() =>
+                                        openGame(widget, game.gameId)}
+                                    class="shrink-0 rounded px-2 py-1 text-xs font-medium text-zam-accent hover:underline whitespace-nowrap"
+                                >
+                                    {mine
+                                        ? t("widgets.openGame")
+                                        : t("widgets.watchGame")}
+                                </button>
+                            </li>
+                        {/each}
+                    </ul>
+                </section>
+            {/if}
             <ul class="p-2 space-y-1">
                 {#each widgets as w (w.id)}
                     <li class="flex items-center gap-1">

@@ -27,6 +27,8 @@
         pinnedCount: number;
         /** The room has widgets, or the user may add one (adds the row). */
         hasWidgets?: boolean;
+        /** Live games in the room: a count badge on the Widgets row. */
+        liveGames?: number;
         pluginRows?: PluginHeaderMenuRow[];
         onChoose: (key: RoomHeaderMenuKey) => void;
         onChoosePlugin?: (key: string) => void;
@@ -45,6 +47,7 @@
         threadAnyUnread,
         pinnedCount,
         hasWidgets = false,
+        liveGames = 0,
         pluginRows = [],
         onChoose,
         onChoosePlugin,
@@ -60,6 +63,7 @@
             threadAnyUnread,
             pinnedCount,
             hasWidgets,
+            liveGames,
         }).filter((r) => !keys || keys.has(r.key)),
     );
     const plugins = $derived(
@@ -98,7 +102,8 @@
 
     // What each row's badge is counting, for screen readers. The visible pill
     // is a bare number, which on its own announces as "Threads, 3".
-    // Partial: the widgets row never carries a badge, so it has no noun.
+    // Partial: the widgets row announces its live games from the real count
+    // (see badgeAnnouncement), so it has no noun here.
     const BADGE_NOUNS: Partial<Record<RoomHeaderMenuKey, MessageKey>> = {
         threads: "roomHeaderOverflowMenu.badgeThreads",
         pinned: "roomHeaderOverflowMenu.badgePinned",
@@ -112,6 +117,9 @@
     // keeps "99+" out of Number() (which would yield NaN) without needing to
     // parse anything.
     function badgeAnnouncement(key: RoomHeaderMenuKey, badge: string): string {
+        if (key === "widgets") {
+            return t("widgets.liveGamesCount", { count: liveGames });
+        }
         const noun = BADGE_NOUNS[key];
         if (!noun) return badge;
         // The plural form is picked from the count; `badge` is shown as-is so
@@ -134,7 +142,8 @@
         notifications: "bg-zam-divider text-zam-textPrimary",
         media: "bg-zam-divider text-zam-textPrimary",
         members: "bg-zam-divider text-zam-textPrimary",
-        widgets: "bg-zam-divider text-zam-textPrimary",
+        // Live games: the accent marks them as something happening now.
+        widgets: "bg-zam-accent text-white",
     };
 
     function choose(key: RoomHeaderMenuKey) {
