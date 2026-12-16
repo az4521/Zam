@@ -53,6 +53,20 @@ export function hasNativeJxl(): Promise<boolean> {
 }
 
 /**
+ * Whether an event's stated MIME type or file name says JPEG XL. Clients
+ * differ on casing and on whether the name is in `filename` or `body`.
+ */
+export function isJxlMedia(
+    mimetype: unknown,
+    ...names: (string | null | undefined)[]
+): boolean {
+    if (typeof mimetype === "string") {
+        if (mimetype.trim().toLowerCase() === "image/jxl") return true;
+    }
+    return names.some((n) => !!n && /\.jxl$/i.test(n.trim()));
+}
+
+/**
  * Whether `blob` is an animated JPEG XL, from the decoder's reading of its
  * header. False where the engine has no JXL ImageDecoder: then it can't be
  * shown animated anyway.

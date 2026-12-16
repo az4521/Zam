@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isAnimatedJxl, isJxlBytes } from "./jxl";
+import { isAnimatedJxl, isJxlBytes, isJxlMedia } from "./jxl";
 
 describe("isJxlBytes", () => {
     it("recognises a bare codestream", () => {
@@ -52,5 +52,22 @@ describe("isAnimatedJxl", () => {
         expect(close).toHaveBeenCalled();
         stubDecoder(true, false);
         expect(await isAnimatedJxl(blob())).toBe(false);
+    });
+});
+
+describe("isJxlMedia", () => {
+    it("trusts a JXL mimetype in any casing", () => {
+        expect(isJxlMedia(" Image/JXL ")).toBe(true);
+    });
+    it("falls back to any of the file names", () => {
+        expect(isJxlMedia("application/octet-stream", null, "cat.JXL")).toBe(
+            true,
+        );
+        expect(isJxlMedia(undefined, "a.png", "b.jxl")).toBe(true);
+    });
+    it("rejects other images", () => {
+        expect(isJxlMedia("image/png", "photo.png")).toBe(false);
+        expect(isJxlMedia(undefined, "notes.jxl.txt")).toBe(false);
+        expect(isJxlMedia(42)).toBe(false);
     });
 });

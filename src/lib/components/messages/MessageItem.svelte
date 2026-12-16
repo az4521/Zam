@@ -33,7 +33,12 @@
         PROGRESSIVE_IMAGE_MIN_BYTES,
     } from "$lib/matrix/progressiveImage";
     import { createFrameRelay, frameSink } from "$lib/utils/frameRelay";
-    import { createTileImage } from "$lib/utils/tileImage";
+    import {
+        createTileImage,
+        TILE_MAX_H,
+        TILE_MAX_W,
+    } from "$lib/utils/tileImage";
+    import { hasNativeJxl, isJxlMedia } from "$lib/utils/jxl";
     import { isAnimatedImageInfo } from "$lib/utils/imageThumbnail";
     import {
         cacheDecryptedImage,
@@ -232,7 +237,11 @@
     import { isGifVideoInfo } from "$lib/utils/gifVideo";
     import { formatMediaSize, videoPoster } from "$lib/utils/roomMedia";
     import { placeholderStyle } from "$lib/utils/imagePlaceholder";
-    import { createMediaRetry } from "$lib/stores/mediaAuth.svelte";
+    import {
+        createMediaRetry,
+        holdMediaUrl,
+        shrunkMediaUrl,
+    } from "$lib/stores/mediaAuth.svelte";
     import {
         DECRYPTING_MESSAGE_TEXT,
         isDecryptionPending,
@@ -2211,9 +2220,60 @@
     // re-fetches with the token and swaps to a blob URL so it heals without a
     // manual reload. A message is image XOR sticker, so one src is null and a
     // single instance covers both. See mediaAuth.svelte.
-    const mediaImgSrc = $derived(
-        encryptedImageThumbUrl ?? imageThumbUrl() ?? stickerHttpUrl(),
-    );
+    // An unencrypted JPEG XL tile loads the original (servers can't thumbnail
+    // it), and Chromium decodes every frame of an animated one at full canvas
+    // size on each loop: several times the CPU of the same animation as WebP.
+    // Show a tile-sized copy instead (animated WebP for an animation, see
+    // utils/tileImage), as encrypted tiles get. The tile waits for it rather
+    // than download the original twice; where the engine has no JXL decoder
+    // nothing could be shrunk, so the original goes straight to the <img>.
+    const jxlTileSource = $derived.by(() => {
+        if (msgtype !== "m.image" || content?.file || oversizedTile)
+            return null;
+        const full = imageFullUrl();
+        if (!full || imageThumbUrl() !== full) return null;
+        const info = content?.info as { mimetype?: unknown } | undefined;
+        return isJxlMedia(
+            info?.mimetype,
+            mediaFilename,
+            content?.body as string | undefined,
+        )
+            ? full
+            : null;
+    });
+    let jxlTileUrl = $state<string | null>(null);
+    let jxlTilePending = $state(false);
+    $effect(() => {
+        const src = jxlTileSource;
+        jxlTileUrl = null;
+        jxlTilePending = !!src;
+        if (!src) return;
+        let live = true;
+        let release = () => {};
+        void (async () => {
+            const url = (await hasNativeJxl())
+                ? await shrunkMediaUrl(src, TILE_MAX_W, TILE_MAX_H)
+                : null;
+            if (!live) return;
+            if (url) {
+                release = holdMediaUrl(url);
+                jxlTileUrl = url;
+            }
+            jxlTilePending = false;
+        })();
+        return () => {
+            live = false;
+            release();
+        };
+    });
+
+    const mediaImgSrc = $derived.by(() => {
+        if (encryptedImageThumbUrl) return encryptedImageThumbUrl;
+        if (jxlTileSource) {
+            return jxlTilePending ? null : (jxlTileUrl ?? jxlTileSource);
+        }
+        return imageThumbUrl() ?? stickerHttpUrl();
+    });
     const mediaImgRetry = createMediaRetry(
         () => mediaImgSrc,
         () => imageMime,
