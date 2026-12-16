@@ -4,6 +4,15 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.68.7
+
+🐛 **Fixed**
+
+- **Windows updates survive reopening Zam.** Opening Zam again while an update installs no longer breaks the update, and retrying a failed update shows the installer.
+- **Animated JPEG XL images play smoothly.** They are shrunk to the size they are shown at, like other animations.
+- **Lighter JPEG XL images.** Unencrypted JPEG XL images show a tile-sized copy instead of the full image.
+- **Desktop app updated to Electron 45.7.0** (Chromium 156).
+
 ## v1.68.6
 
 ✨ **New**
