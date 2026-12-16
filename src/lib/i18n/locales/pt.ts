@@ -3223,6 +3223,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Os arquivos de fonte devem ter no máximo 2 MB.",
     "themeColorEditor.fontUnavailable":
         "Não foi possível carregar esta fonte neste dispositivo: {reason}",
+    "themeColorEditor.fontLoadTimedOut":
+        "O navegador nunca terminou de carregar esta fonte. O Modo Bloqueio no iPhone e no iPad bloqueia fontes personalizadas.",
     "themeColorEditor.fontNotAFont": "Esse arquivo não é uma fonte utilizável.",
     "themeColorEditor.fontUnsupportedType":
         "Escolha uma fonte .woff2, .woff, .ttf ou .otf.",

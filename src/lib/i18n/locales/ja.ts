@@ -2854,6 +2854,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "フォントファイルは 2 MB 以下にしてください。",
     "themeColorEditor.fontUnavailable":
         "この端末ではこのフォントを読み込めませんでした: {reason}",
+    "themeColorEditor.fontLoadTimedOut":
+        "ブラウザーがこのフォントの読み込みを完了しませんでした。iPhone と iPad のロックダウンモードはカスタムフォントをブロックします。",
     "themeColorEditor.fontNotAFont":
         "このファイルは使用できるフォントではありません。",
     "themeColorEditor.fontUnsupportedType":

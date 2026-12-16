@@ -2958,6 +2958,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.fontTooLarge": "字体文件不能超过 2 MB。",
     "themeColorEditor.fontUnavailable": "无法在此设备上加载该字体：{reason}",
     "themeColorEditor.fontNotAFont": "该文件不是可用的字体。",
+    "themeColorEditor.fontLoadTimedOut":
+        "浏览器始终未能完成加载此字体。iPhone 和 iPad 上的锁定模式会阻止自定义字体。",
     "themeColorEditor.fontUnsupportedType":
         "请选择 .woff2、.woff、.ttf 或 .otf 字体。",
     "themeColorEditor.fontUploadFailed": "无法上传字体，请重试。",

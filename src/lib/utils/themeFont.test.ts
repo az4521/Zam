@@ -1,6 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import {
     ACCEPTED_FONT_MIMETYPES,
+    loadFontFace,
+    setFontLoadTimeoutForTests,
     THEME_FONT_MAX_BYTES,
     bytesToBase64,
     fontDataUrlSource,
@@ -423,5 +425,85 @@ describe("presetFontMxcs / droppedThemeFonts", () => {
 
     it("never drops a font that only `after` carries", () => {
         expect(droppedThemeFonts(new Set(), new Set([MXC]))).toEqual([]);
+    });
+});
+
+describe("loadFontFace timeouts", () => {
+    type Behaviour = "never" | "loaded" | "error";
+    const created: { source: unknown; face: FakeFace }[] = [];
+    const realFontFace = (globalThis as { FontFace?: unknown }).FontFace;
+
+    class FakeFace {
+        status = "unloaded";
+        constructor(
+            public family: string,
+            public source: unknown,
+        ) {
+            created.push({ source: this.source, face: this });
+        }
+        behaviour: Behaviour = "never";
+        load(): Promise<FakeFace> {
+            if (this.behaviour === "never") {
+                this.status = "loading";
+                return new Promise(() => {});
+            }
+            if (this.behaviour === "error") {
+                this.status = "error";
+                return Promise.resolve(this);
+            }
+            this.status = "loaded";
+            return Promise.resolve(this);
+        }
+    }
+
+    /** Behaviour per source kind: ArrayBuffer first, data: URL second. */
+    function setup(buffer: Behaviour, dataUrl: Behaviour) {
+        created.length = 0;
+        (globalThis as { FontFace?: unknown }).FontFace = class extends (
+            FakeFace
+        ) {
+            constructor(family: string, source: unknown) {
+                super(family, source);
+                this.behaviour = typeof source === "string" ? dataUrl : buffer;
+            }
+        };
+        setFontLoadTimeoutForTests(10);
+    }
+
+    const WOFF = () =>
+        new Uint8Array([0x77, 0x4f, 0x46, 0x46, 1, 2, 3, 4]).buffer;
+
+    afterEach(() => {
+        setFontLoadTimeoutForTests(null);
+        (globalThis as { FontFace?: unknown }).FontFace = realFontFace;
+    });
+
+    it("falls back to the data: URL when the ArrayBuffer load never settles", async () => {
+        setup("never", "loaded");
+        const face = await loadFontFace("ZamTest", WOFF());
+        expect(face.status).toBe("loaded");
+        expect(created).toHaveLength(2);
+        expect(typeof created[1].source).toBe("string");
+        expect(String(created[1].source)).toContain("data:font/woff;base64,");
+    });
+
+    it("rejects with the timeout message when neither load settles", async () => {
+        setup("never", "never");
+        await expect(loadFontFace("ZamTest", WOFF())).rejects.toThrow(
+            /never finished loading.*status: loading\)/,
+        );
+    });
+
+    it("treats a load that resolves without status loaded as a failure", async () => {
+        setup("error", "error");
+        await expect(loadFontFace("ZamTest", WOFF())).rejects.toThrow(
+            "font status error",
+        );
+    });
+
+    it("uses the data: URL when the ArrayBuffer load ends in error", async () => {
+        setup("error", "loaded");
+        const face = await loadFontFace("ZamTest", WOFF());
+        expect(face.status).toBe("loaded");
     });
 });

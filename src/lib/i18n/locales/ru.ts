@@ -3218,6 +3218,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Файлы шрифтов должны быть не больше 2 МБ.",
     "themeColorEditor.fontUnavailable":
         "Не удалось загрузить этот шрифт на этом устройстве: {reason}",
+    "themeColorEditor.fontLoadTimedOut":
+        "Браузер так и не завершил загрузку этого шрифта. Режим блокировки на iPhone и iPad блокирует пользовательские шрифты.",
     "themeColorEditor.fontNotAFont": "Этот файл не является пригодным шрифтом.",
     "themeColorEditor.fontUnsupportedType":
         "Выберите шрифт .woff2, .woff, .ttf или .otf.",

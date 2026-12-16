@@ -3146,6 +3146,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Les fichiers de police doivent faire 2 Mo maximum.",
     "themeColorEditor.fontUnavailable":
         "Cette police n'a pas pu être chargée sur cet appareil : {reason}",
+    "themeColorEditor.fontLoadTimedOut":
+        "Le navigateur n'a jamais fini de charger cette police. Le mode Isolement sur iPhone et iPad bloque les polices personnalisées.",
     "themeColorEditor.fontNotAFont":
         "Ce fichier n'est pas une police utilisable.",
     "themeColorEditor.fontUnsupportedType":

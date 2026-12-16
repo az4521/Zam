@@ -9,6 +9,7 @@
 // The font is registered from an ArrayBuffer (the FontFace binary constructor),
 // never from a URL, so the production CSP `font-src` does not apply to it.
 
+import { t } from "$lib/i18n";
 import { parseMxc } from "./mxcUri";
 import { setThemeFontFamily } from "./messageDisplay";
 import { themeFontStatus } from "./themeFontStatus.svelte";
@@ -19,6 +20,17 @@ export const THEME_FONT_MAX_BYTES = 2 * 1024 * 1024;
 export const THEME_FONT_NAME_MAX = 80;
 /** Longest mxc URI accepted. */
 const MXC_MAX = 255;
+/** How long a FontFace may take to reach a settled state before it is
+ *  treated as failed. WebKit can leave load() pending forever (for example a
+ *  font its Lockdown Mode policy denies), so an unbounded await hangs. */
+export const FONT_LOAD_TIMEOUT_MS = 8000;
+let fontLoadTimeoutMs = FONT_LOAD_TIMEOUT_MS;
+
+/** Tests only: shorten the load timeout. Pass null to restore the default. */
+export function setFontLoadTimeoutForTests(ms: number | null): void {
+    fontLoadTimeoutMs = ms ?? FONT_LOAD_TIMEOUT_MS;
+}
+
 /** Family name used by the preview line in the editor. */
 export const THEME_FONT_PREVIEW_FAMILY = "ZamThemeFontPreview";
 
@@ -322,13 +334,38 @@ export function themeFontFailureReason(err: unknown): string {
 }
 
 /**
+ * Wait for face.load(), but no longer than the load timeout. On timeout the
+ * rejection says the browser never finished loading the font, with the
+ * face's status for diagnosis. The timer is cleared once load settles.
+ */
+async function loadWithTimeout(face: FontFace): Promise<FontFace> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+            reject(
+                new Error(
+                    `${t("themeColorEditor.fontLoadTimedOut")} (status: ${face.status})`,
+                ),
+            );
+        }, fontLoadTimeoutMs);
+    });
+    try {
+        await Promise.race([face.load(), timeout]);
+    } finally {
+        clearTimeout(timer);
+    }
+    return face;
+}
+
+/**
  * Build a FontFace from bytes and wait until it parses. Rejects for bytes
  * that are not a usable font. The face is NOT added to the document.
  *
  * The first attempt gets a copy of the buffer, since WebKit may detach or
  * consume what it is given. If that fails (throws, or does not reach
- * "loaded"), one retry uses a data: URL source built from a sniffed copy of
- * the same bytes. The error of the last attempt is what gets thrown.
+ * "loaded", or does not settle within FONT_LOAD_TIMEOUT_MS), one retry uses a
+ * data: URL source built from a sniffed copy of the same bytes, with its own
+ * timeout. The error of the last attempt is what gets thrown.
  */
 export async function loadFontFace(
     family: string,
@@ -337,7 +374,7 @@ export async function loadFontFace(
     let firstError: unknown;
     try {
         const face = new FontFace(family, bytes.slice(0));
-        await face.load();
+        await loadWithTimeout(face);
         if (face.status === "loaded") return face;
         firstError = new Error(`font status ${face.status}`);
     } catch (err) {
@@ -346,7 +383,7 @@ export async function loadFontFace(
     const source = fontDataUrlSource(bytes);
     if (source === null) throw firstError;
     const face = new FontFace(family, source);
-    await face.load();
+    await loadWithTimeout(face);
     if (face.status !== "loaded") {
         throw new Error(`font status ${face.status}`);
     }

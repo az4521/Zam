@@ -3171,6 +3171,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Schriftdateien dürfen höchstens 2 MB groß sein.",
     "themeColorEditor.fontUnavailable":
         "Diese Schriftart konnte auf diesem Gerät nicht geladen werden: {reason}",
+    "themeColorEditor.fontLoadTimedOut":
+        "Der Browser hat das Laden dieser Schriftart nie abgeschlossen. Der Lockdown-Modus auf iPhone und iPad blockiert eigene Schriftarten.",
     "themeColorEditor.fontNotAFont":
         "Diese Datei ist keine verwendbare Schriftart.",
     "themeColorEditor.fontUnsupportedType":

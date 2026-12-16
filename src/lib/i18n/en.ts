@@ -3185,6 +3185,8 @@ export const en = {
     "themeColorEditor.fontTooLarge": "Font files must be 2 MB or smaller.",
     "themeColorEditor.fontUnavailable":
         "This font could not be loaded on this device: {reason}",
+    "themeColorEditor.fontLoadTimedOut":
+        "The browser never finished loading this font. Lockdown Mode on iPhone and iPad blocks custom fonts.",
     "themeColorEditor.fontNotAFont": "That file is not a usable font.",
     "themeColorEditor.fontUnsupportedType":
         "Choose a .woff2, .woff, .ttf or .otf font.",
