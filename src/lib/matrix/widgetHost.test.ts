@@ -24,7 +24,9 @@ vi.mock("$lib/matrix/runtime", () => ({
     captureClient: () => ({ client: fakeClient, generation: 1 }),
     getClient: () => fakeClient,
     ownedClient: () => fakeClient,
-    ownedClientOrThrow: () => fakeClient,
+    // A test can pass another client as the owner (see the backfill cache tests).
+    ownedClientOrThrow: (owner?: { client?: unknown }) =>
+        owner?.client ?? fakeClient,
 }));
 vi.mock("$lib/matrix/livekitCall", () => ({
     configuredRtcFoci: vi.fn(async () => []),
@@ -38,6 +40,7 @@ vi.mock("$lib/matrix/media", () => ({
 
 import {
     ZamWidgetDriver,
+    clearWidgetHistoryCache,
     coalescedFetch,
     filterStateEvents,
     isSupportedCapability,
@@ -1225,6 +1228,7 @@ describe("ZamWidgetDriver timeline backfill", () => {
     }
 
     beforeEach(() => {
+        clearWidgetHistoryCache();
         liveEvents = [msg(ROOM, "$m2", 2000)];
         token = "tok1";
         encrypted = false;
@@ -1498,5 +1502,253 @@ describe("ZamWidgetDriver timeline backfill", () => {
         expect(createMessages).toHaveBeenCalledTimes(2);
         const pagedRooms = createMessages.mock.calls.map((call) => call[0]);
         expect(new Set(pagedRooms)).toEqual(new Set([ROOM]));
+    });
+
+    describe("history cache", () => {
+        const LIMIT3 = [
+            ROOM,
+            "m.room.message",
+            undefined,
+            undefined,
+            3,
+            undefined,
+        ] as const;
+
+        /** Two server pages: one match, then the second match on page two. */
+        function twoPages() {
+            pages.set("tok1", {
+                chunk: [
+                    serverMsg("$m1", 1500),
+                    serverMsg("$topic", 1400, "m.room.topic"),
+                ],
+                end: "tok2",
+            });
+            pages.set("tok2", { chunk: [serverMsg("$m0", 1000)], end: "tok3" });
+        }
+
+        function read(d = driver(), args: readonly unknown[] = LIMIT3) {
+            return d.readRoomTimeline(
+                ...(args as Parameters<ZamWidgetDriver["readRoomTimeline"]>),
+            );
+        }
+
+        const ids = (events: { event_id?: string }[]) =>
+            events.map((e) => e.event_id);
+
+        it("a second read of the same history stops at the first cached event", async () => {
+            twoPages();
+            const first = await read();
+            expect(ids(first)).toEqual(["$m0", "$m1", "$m2"]);
+            expect(requested).toHaveLength(2);
+
+            const second = await read();
+            expect(ids(second)).toEqual(["$m0", "$m1", "$m2"]);
+            // Only the page at the loaded timeline's token, which overlaps at once.
+            expect(requested).toHaveLength(3);
+        });
+
+        it("picks up a message posted after the first read", async () => {
+            twoPages();
+            await read();
+            liveEvents = [msg(ROOM, "$m2", 2000), msg(ROOM, "$m3", 2500)];
+            const again = await read();
+            expect(ids(again)).toEqual(["$m1", "$m2", "$m3"]);
+            expect(requested).toHaveLength(3);
+        });
+
+        it("does not reuse the history of another user", async () => {
+            twoPages();
+            await read();
+            fake.getUserId = () => "@other:example.org";
+            await read();
+            // A full scan again: two pages.
+            expect(requested).toHaveLength(4);
+        });
+
+        it("does not reuse the history of another client", async () => {
+            twoPages();
+            await read();
+            // A copy of the fake client stands for a second client object.
+            const otherClient = { ...fakeClient };
+            const other = new ZamWidgetDriver({
+                roomId: ROOM,
+                owner: { client: otherClient, generation: 2 } as never,
+                canUseRoom: () => false,
+                hasExplicitTimeline: () => false,
+                requestCapabilities: async (r) => r,
+                requestOpenId: async () => false,
+            });
+            const events = await read(other);
+            expect(ids(events)).toEqual(["$m0", "$m1", "$m2"]);
+            expect(requested).toHaveLength(4);
+        });
+
+        it("retries decryption of cached events that were undecryptable", async () => {
+            encrypted = true;
+            const decrypt = fake.decryptEventIfNeeded as ReturnType<
+                typeof vi.fn
+            >;
+            pages.set("tok1", {
+                chunk: [
+                    {
+                        type: "m.room.encrypted",
+                        event_id: "$enc",
+                        room_id: ROOM,
+                        sender: "@me:example.org",
+                        origin_server_ts: 1500,
+                        content: {
+                            algorithm: "m.megolm.v1.aes-sha2",
+                            ciphertext: "x",
+                        },
+                    },
+                ],
+                end: "tok2",
+            });
+            pages.set("tok2", { chunk: [serverMsg("$m0", 1000)] });
+            const first = await read();
+            expect(ids(first)).toEqual(["$m0", "$m2"]);
+
+            const before = decrypt.mock.calls.length;
+            const second = await read();
+            expect(ids(second)).toEqual(["$m0", "$m2"]);
+            const retried = decrypt.mock.calls
+                .slice(before)
+                .map((call) => (call[0] as MatrixEvent).getId());
+            expect(retried).toContain("$enc");
+            expect(requested).toHaveLength(3);
+        });
+
+        it("keeps the cached history when a read finds a smaller, unconnected scan", async () => {
+            twoPages();
+            await read();
+            token = "tokX";
+            pages.set("tokX", { chunk: [serverMsg("$x", 1800)] });
+            await read();
+            token = "tok1";
+            const again = await read();
+            expect(ids(again)).toEqual(["$m0", "$m1", "$m2"]);
+            // The unconnected scan, then the overlap page: no full rescan.
+            expect(requested).toHaveLength(4);
+        });
+
+        it("a failed request leaves the cache usable by the next read", async () => {
+            twoPages();
+            await read();
+            const base = fake.createMessagesRequest as (
+                ...args: unknown[]
+            ) => Promise<unknown>;
+            fake.createMessagesRequest = vi.fn(async () => {
+                throw new Error("boom");
+            });
+            vi.spyOn(console, "warn").mockImplementation(() => {});
+            expect(ids(await read())).toEqual(["$m2"]);
+            fake.createMessagesRequest = vi.fn(base);
+            expect(ids(await read())).toEqual(["$m0", "$m1", "$m2"]);
+        });
+    });
+});
+
+describe("moe.crafty.read_event through mountWidget", () => {
+    const fake = fakeClient as unknown as Record<string, unknown>;
+    const rawEvent = {
+        type: "moe.crafty.fourinarow",
+        event_id: "$game",
+        room_id: ROOM,
+        sender: "@me:example.org",
+        origin_server_ts: 1000,
+        content: { move: 3 },
+    };
+
+    beforeEach(() => {
+        fakeClient.removeAllListeners();
+        clearWidgetHistoryCache();
+        fake.fetchRoomEvent = vi.fn(async () => rawEvent);
+        fake.getEventMapper = () => (raw: object) =>
+            new MatrixEvent(raw as never);
+        fake.decryptEventIfNeeded = vi.fn(async () => undefined);
+        fake.getUserId = () => "@me:example.org";
+    });
+
+    afterEach(() => {
+        for (const k of [
+            "fetchRoomEvent",
+            "getEventMapper",
+            "decryptEventIfNeeded",
+            "getUserId",
+        ])
+            delete fake[k];
+        vi.restoreAllMocks();
+    });
+
+    /** Mounts a widget and sends it one read_event request; resolves with the reply. */
+    async function readEvent(data: Record<string, unknown>) {
+        let api: ClientWidgetApi | null = null;
+        const orig = ClientWidgetApi.prototype.setViewedRoomId;
+        vi.spyOn(
+            ClientWidgetApi.prototype,
+            "setViewedRoomId",
+        ).mockImplementation(function (this: ClientWidgetApi, id) {
+            api = this;
+            return orig.call(this, id);
+        });
+        const m = mount();
+        const reply = vi
+            .spyOn(api!.transport, "reply")
+            .mockResolvedValue(undefined);
+        api!.transport.emit(
+            "message",
+            new CustomEvent("message", {
+                detail: {
+                    api: "fromWidget",
+                    widgetId: "w1",
+                    requestId: "req-read",
+                    action: "moe.crafty.read_event",
+                    data,
+                },
+            }),
+        );
+        await vi.waitFor(() => expect(reply).toHaveBeenCalled());
+        m.dispose();
+        return reply.mock.calls[0][1] as Record<string, unknown>;
+    }
+
+    it("returns an event the widget may receive", async () => {
+        vi.spyOn(
+            ClientWidgetApi.prototype,
+            "canReceiveRoomEvent",
+        ).mockImplementation((type) => type === "moe.crafty.fourinarow");
+        const reply = await readEvent({ event_id: "$game" });
+        expect(fake.fetchRoomEvent).toHaveBeenCalledWith(ROOM, "$game");
+        expect(reply).toMatchObject({
+            event: {
+                event_id: "$game",
+                room_id: ROOM,
+                type: "moe.crafty.fourinarow",
+            },
+        });
+        expect(reply).not.toHaveProperty("error");
+    });
+
+    it("refuses an event type the widget may not receive", async () => {
+        vi.spyOn(
+            ClientWidgetApi.prototype,
+            "canReceiveRoomEvent",
+        ).mockImplementation(() => false);
+        const reply = await readEvent({ event_id: "$game" });
+        expect(reply).toEqual({
+            error: { message: "Cannot read this event" },
+        });
+    });
+
+    it("refuses a room the widget has no timeline capability for", async () => {
+        vi.spyOn(
+            ClientWidgetApi.prototype,
+            "canUseRoomTimeline",
+        ).mockImplementation(() => false);
+        const reply = await readEvent({ event_id: "$game", room_id: OTHER });
+        expect(reply).toEqual({
+            error: { message: "Cannot read this event" },
+        });
+        expect(fake.fetchRoomEvent).not.toHaveBeenCalled();
     });
 });

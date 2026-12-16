@@ -101,6 +101,12 @@ import {
     activeStickyEvents,
     emulateStickyMarker,
 } from "$lib/utils/stickyEmulation";
+import {
+    WidgetHistoryCache,
+    historyCacheKey,
+    joinNewestFirst,
+    sliceFromId,
+} from "$lib/utils/widgetHistoryCache";
 
 export type {
     IModalWidgetOpenRequestData,
@@ -660,13 +666,219 @@ function capTimeline(events: MatrixEvent[], q: TimelineQuery): MatrixEvent[] {
 }
 
 /**
+ * One event the backfill holds: its id, and the mapped event (decryption
+ * attempted). The history cache stores these.
+ */
+interface CachedTimelineEvent {
+    id: string;
+    event: MatrixEvent;
+}
+
+/**
+ * Server history that backfill reads have fetched, per room, user and type
+ * filter. A repeated read fetches only what is newer than the cached history
+ * and then continues older from where the cached scan stopped. Entries belong
+ * to the client that fetched them (the cache drops any other client's).
+ */
+const widgetHistory = new WidgetHistoryCache<
+    CachedTimelineEvent,
+    MatrixClient
+>();
+
+/** Drops every cached history (tests, and when the client changes). */
+export function clearWidgetHistoryCache(): void {
+    widgetHistory.clear();
+}
+
+/** One backfill read: the scan so far, and what it has taken. */
+interface BackfillScan {
+    /** Matches found so far, newest first. */
+    matches: MatrixEvent[];
+    /** Every event fetched from the server by this read, newest first. */
+    fetched: CachedTimelineEvent[];
+    /** Match ids taken, loaded events included, so none is taken twice. */
+    seen: Set<string>;
+    reachedSince: boolean;
+}
+
+interface BackfillCtx {
+    client: MatrixClient;
+    room: Room;
+    q: TimelineQuery;
+    /** Matches still wanted (Infinity with `since`). */
+    need: number;
+    deadline: number;
+    filter: Filter;
+    mapper: ReturnType<MatrixClient["getEventMapper"]>;
+    /** Server pages fetched by this read, across every phase. */
+    pages: number;
+}
+
+function newBackfillScan(local: LocalTimelineRead): BackfillScan {
+    return {
+        matches: [],
+        fetched: [],
+        seen: new Set(local.matched.map((e) => e.getId() ?? "")),
+        reachedSince: false,
+    };
+}
+
+function takeBackfillMatch(
+    ctx: BackfillCtx,
+    scan: BackfillScan,
+    ev: MatrixEvent,
+): void {
+    const id = ev.getId() ?? "";
+    if (scan.seen.has(id) || !matchesTimelineQuery(ev, ctx.q)) return;
+    scan.seen.add(id);
+    scan.matches.push(ev);
+}
+
+interface BackfillPageStep {
+    /** The walk stops after this page: `since`, the room start, or no more events. */
+    stop: boolean;
+    /** Set when the page reached an event the cache already holds. */
+    overlapId?: string;
+    /** Where the next older page starts; null at the start of the room. */
+    next: string | null;
+}
+
+/**
+ * Fetches one older page of the filtered history into `scan`. Stops at `since`
+ * and, when `cachedIds` is given, at the first event the cache holds.
+ */
+async function fetchBackfillPage(
+    ctx: BackfillCtx,
+    scan: BackfillScan,
+    from: string,
+    cachedIds: ReadonlySet<string> | undefined,
+): Promise<BackfillPageStep> {
+    const res = await ctx.client.createMessagesRequest(
+        ctx.room.roomId,
+        from,
+        BACKFILL_PAGE_SIZE,
+        Direction.Backward,
+        ctx.filter,
+    );
+    ctx.pages++;
+    const batch: MatrixEvent[] = [];
+    let stop: BackfillPageStep | null = null;
+    for (const raw of res.chunk) {
+        if (ctx.q.since && raw.event_id === ctx.q.since) {
+            scan.reachedSince = true;
+            // The page holding `since` is the next one a later read starts from,
+            // so its older half is read again then (duplicates drop out).
+            stop = { stop: true, next: from };
+            break;
+        }
+        if (cachedIds?.has(raw.event_id)) {
+            stop = { stop: true, overlapId: raw.event_id, next: null };
+            break;
+        }
+        batch.push(ctx.mapper({ ...raw, room_id: ctx.room.roomId }));
+    }
+    // Once the budget has passed, no more decryption starts: encrypted events
+    // then stay undecrypted and match nothing. Plain matches on the page still
+    // count. The page's encrypted events decrypt together, not one by one.
+    if (Date.now() < ctx.deadline) {
+        await Promise.all(
+            batch
+                .filter((ev) => ev.isEncrypted())
+                .map((ev) => ctx.client.decryptEventIfNeeded(ev)),
+        );
+    }
+    for (const ev of batch) {
+        scan.fetched.push({ id: ev.getId() ?? "", event: ev });
+        takeBackfillMatch(ctx, scan, ev);
+    }
+    if (stop) return stop;
+    // A page with no events, or with no end token, is the start of the room.
+    const next = res.chunk.length === 0 ? null : (res.end ?? null);
+    return { stop: next === null, next };
+}
+
+/**
+ * Pages the server from `from` until the scan holds `need` matches, the
+ * budget or page limit is spent, `since` or the room start is reached, or
+ * (with `cachedIds`) a cached event turns up. Returns where the walk stopped.
+ */
+async function walkBackfillServer(
+    ctx: BackfillCtx,
+    scan: BackfillScan,
+    from: string | null,
+    cachedIds?: ReadonlySet<string>,
+): Promise<{ next: string | null; overlapId?: string }> {
+    let next = from;
+    while (
+        next !== null &&
+        ctx.pages < BACKFILL_MAX_PAGES &&
+        scan.matches.length < ctx.need &&
+        Date.now() < ctx.deadline
+    ) {
+        const step = await fetchBackfillPage(ctx, scan, next, cachedIds);
+        if (step.overlapId !== undefined)
+            return { next, overlapId: step.overlapId };
+        next = step.next;
+        if (step.stop) break;
+    }
+    return { next };
+}
+
+/**
+ * Walks cached history (newest first, from the overlap) for matches. Returns
+ * true when the walk reached the bottom of the cached tail with matches still
+ * wanted, so older history has to come from the server.
+ */
+async function walkCachedTail(
+    ctx: BackfillCtx,
+    scan: BackfillScan,
+    tail: readonly CachedTimelineEvent[],
+): Promise<boolean> {
+    for (
+        let i = 0;
+        i < tail.length && scan.matches.length < ctx.need;
+        i += BACKFILL_PAGE_SIZE
+    ) {
+        const chunk = tail.slice(i, i + BACKFILL_PAGE_SIZE);
+        // Events that failed to decrypt earlier get another try (a no-op when
+        // they are decrypted). Same budget rule as a server page.
+        if (Date.now() < ctx.deadline) {
+            await Promise.all(
+                chunk
+                    .filter((it) => it.event.isEncrypted())
+                    .map((it) => ctx.client.decryptEventIfNeeded(it.event)),
+            );
+        }
+        for (const it of chunk) {
+            if (ctx.q.since && it.id === ctx.q.since) {
+                scan.reachedSince = true;
+                return false;
+            }
+            takeBackfillMatch(ctx, scan, it.event);
+        }
+    }
+    return !scan.reachedSince && scan.matches.length < ctx.need;
+}
+
+/** The nearest `need` matches of a newest-first scan, oldest first. */
+function nearestMatches(matches: MatrixEvent[], need: number): MatrixEvent[] {
+    return matches.slice(0, need).reverse();
+}
+
+/**
  * The matching events older than the loaded timeline of `room`, oldest first,
- * read from the server with a type filter (so they are cheap even far back).
- * Read-only: nothing is added to the room's timeline. Empty when the start of
- * the room is loaded, when the loaded events already hold `limit` matches
- * (without `since`), when `since` is loaded, or when the request fails (logged).
+ * read from the server with a type filter (so they are cheap even far back),
+ * and from the history cache where it holds them. Read-only: nothing is added
+ * to the room's timeline. Empty when the start of the room is loaded, when the
+ * loaded events already hold `limit` matches (without `since`), when `since` is
+ * loaded, or when the request fails (logged; the cache is left as it was).
  * No page starts after `deadline` (a `Date.now()` value); the matches found
  * by then are returned.
+ *
+ * With a cache entry the server scan runs only until it meets an event the
+ * cache holds (the overlap). The cached events from there on are walked, and
+ * older pages are fetched from the entry's `olderToken` when more are needed.
+ * A scan that finds no overlap replaces the entry only if it covers more.
  */
 async function backfillTimeline(
     client: MatrixClient,
@@ -680,14 +892,13 @@ async function backfillTimeline(
     const cap = q.limit > 0 ? q.limit : Number.POSITIVE_INFINITY;
     if (!q.since && local.matched.length >= cap) return [];
     // A null token means the start of the room is already loaded.
-    let from = room.getLiveTimeline().getPaginationToken(Direction.Backward);
-    if (!from) return [];
+    const start = room.getLiveTimeline().getPaginationToken(Direction.Backward);
+    if (!start) return [];
     // With `since` every match back to it is wanted, so the scan runs to it.
     const need = q.since
         ? Number.POSITIVE_INFINITY
         : cap - local.matched.length;
 
-    const seen = new Set(local.matched.map((e) => e.getId()));
     const types = [q.eventType];
     // Encrypted events keep the type m.room.encrypted on the server, so they
     // are fetched too and matched after decryption. Redactions are never
@@ -698,59 +909,74 @@ async function backfillTimeline(
         client.isRoomEncrypted(room.roomId)
     )
         types.push("m.room.encrypted");
+    const userId = client.getUserId() ?? "";
+    const key = historyCacheKey(userId, room.roomId, types);
     const filter = new Filter(client.getUserId());
     filter.setDefinition({ room: { timeline: { types } } });
 
-    // Pages run newest first; `found` is in that order.
-    const found: MatrixEvent[] = [];
     try {
         // Not re-emitted: these old events must not reach the app's own
         // decryption listeners (unread counts and the like).
-        const mapper = client.getEventMapper({ preventReEmit: true });
-        for (
-            let page = 0;
-            page < BACKFILL_MAX_PAGES && found.length < need;
-            page++
-        ) {
-            if (Date.now() >= deadline) break;
-            const res = await client.createMessagesRequest(
-                room.roomId,
-                from,
-                BACKFILL_PAGE_SIZE,
-                Direction.Backward,
-                filter,
-            );
-            const batch: MatrixEvent[] = [];
-            let reachedSince = false;
-            for (const raw of res.chunk) {
-                if (q.since && raw.event_id === q.since) {
-                    reachedSince = true;
-                    break;
-                }
-                batch.push(mapper({ ...raw, room_id: room.roomId }));
-            }
-            // Once the budget has passed, no more decryption starts: encrypted
-            // events then stay undecrypted and match nothing. Plain matches on
-            // the page still count. The page's encrypted events decrypt
-            // together, not one after another.
-            const expired = Date.now() >= deadline;
-            if (!expired) {
-                await Promise.all(
-                    batch
-                        .filter((ev) => ev.isEncrypted())
-                        .map((ev) => client.decryptEventIfNeeded(ev)),
-                );
-            }
-            for (const ev of batch) {
-                const id = ev.getId();
-                if (seen.has(id) || !matchesTimelineQuery(ev, q)) continue;
-                seen.add(id);
-                found.push(ev);
-            }
-            if (expired || reachedSince || !res.end || res.chunk.length === 0)
-                break;
-            from = res.end;
+        const ctx: BackfillCtx = {
+            client,
+            room,
+            q,
+            need,
+            deadline,
+            filter,
+            mapper: client.getEventMapper({ preventReEmit: true }),
+            pages: 0,
+        };
+        const cached = widgetHistory.get(key, client);
+        const scan = newBackfillScan(local);
+        const walk = await walkBackfillServer(ctx, scan, start, cached?.idSet);
+
+        if (!cached || walk.overlapId === undefined) {
+            // No overlap: this scan covers the events from the loaded timeline
+            // down to `walk.next`. It replaces the cached history only if larger.
+            widgetHistory.putIfLarger(key, client, {
+                events: scan.fetched,
+                olderToken: walk.next,
+            });
+            return nearestMatches(scan.matches, need);
         }
+
+        // Overlap: the scan's events are newer than the cached `tail`, which
+        // holds everything from the overlap down to the cache's bottom.
+        const splitAt = scan.fetched.length;
+        const tail = sliceFromId(cached.events, walk.overlapId) ?? [];
+        const exhausted = await walkCachedTail(ctx, scan, tail);
+        let olderToken = cached.olderToken;
+        if (exhausted) {
+            if (cached.truncated) {
+                // The cache lost the events below its tail, so it cannot say
+                // where older history continues. Scan the server without it.
+                const fresh = newBackfillScan(local);
+                const full = await walkBackfillServer(ctx, fresh, start);
+                widgetHistory.putIfLarger(key, client, {
+                    events: fresh.fetched,
+                    olderToken: full.next,
+                });
+                return nearestMatches(fresh.matches, need);
+            }
+            // Older history: continue from the entry's token (null when the
+            // start of the room is cached).
+            olderToken =
+                cached.olderToken === null
+                    ? null
+                    : (await walkBackfillServer(ctx, scan, cached.olderToken))
+                          .next;
+        }
+        widgetHistory.put(key, client, {
+            events: joinNewestFirst(
+                scan.fetched.slice(0, splitAt),
+                tail,
+                scan.fetched.slice(splitAt),
+            ),
+            olderToken,
+            truncated: cached.truncated,
+        });
+        return nearestMatches(scan.matches, need);
     } catch (e) {
         console.warn(
             "[zam] widget timeline backfill failed; using the loaded timeline",
@@ -758,8 +984,6 @@ async function backfillTimeline(
         );
         return [];
     }
-    // The nearest `need` matches, oldest first.
-    return found.slice(0, need).reverse();
 }
 
 // ---------------------------------------------------------------------------
@@ -1427,6 +1651,28 @@ export class ZamWidgetDriver extends WidgetDriver {
     }
 
     /**
+     * The event `eventId` of `roomId` when a backfill read already holds it
+     * (decrypted now if needed), else undefined. Events still encrypted after
+     * the try are not returned, so the caller asks the server for them.
+     */
+    async readCachedEvent(
+        roomId: string,
+        eventId: string,
+    ): Promise<MatrixEvent | undefined> {
+        const client = this.client();
+        const item = widgetHistory.find(
+            `${client.getUserId() ?? ""}|${roomId}|`,
+            eventId,
+            client,
+        );
+        if (!item) return undefined;
+        if (item.event.isEncrypted())
+            await client.decryptEventIfNeeded(item.event);
+        if (item.event.getType() === "m.room.encrypted") return undefined;
+        return item.event;
+    }
+
+    /**
      * Pages the server's relations of `eventId`. The library default answers
      * with an empty list, which widgets that keep their data as related events
      * (NeoBoard's snapshots and chunks) read as "nothing saved yet": NeoBoard
@@ -1993,6 +2239,81 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
             }
         })();
     });
+
+    // One event by id, for widgets that keep their games as a DAG of events.
+    // The viewed room by default; another room only when a timeline capability
+    // covers it. The history cache answers first, then the server. Only events
+    // the widget may receive (the same rules as its live feed) are returned.
+    api.on(
+        "action:moe.crafty.read_event",
+        (ev: CustomEvent<IWidgetApiRequest>) => {
+            ev.preventDefault();
+            const data = ev.detail.data as {
+                event_id?: unknown;
+                room_id?: unknown;
+            };
+            const eventId =
+                typeof data.event_id === "string" ? data.event_id : "";
+            const roomId =
+                typeof data.room_id === "string" ? data.room_id : opts.roomId;
+            if (!eventId) {
+                api.transport.reply(ev.detail, {
+                    error: { message: "an event id is needed" },
+                });
+                return;
+            }
+            if (roomId !== opts.roomId && !api.canUseRoomTimeline(roomId)) {
+                api.transport.reply(ev.detail, {
+                    error: { message: "Cannot read this event" },
+                });
+                return;
+            }
+            void (async () => {
+                try {
+                    let mev = await driver.readCachedEvent(roomId, eventId);
+                    if (!mev) {
+                        const client = ownedClientOrThrow(owner);
+                        const raw = await client.fetchRoomEvent(
+                            roomId,
+                            eventId,
+                        );
+                        const mapper = client.getEventMapper({
+                            preventReEmit: true,
+                        });
+                        mev = mapper({ ...raw, room_id: roomId } as never);
+                        if (mev.isEncrypted())
+                            await client.decryptEventIfNeeded(mev);
+                        ownedClientOrThrow(owner);
+                    }
+                    const stateKey = mev.getStateKey();
+                    const allowed =
+                        stateKey !== undefined
+                            ? api.canReceiveStateEvent(mev.getType(), stateKey)
+                            : api.canReceiveRoomEvent(
+                                  mev.getType(),
+                                  mev.getContent().msgtype,
+                              );
+                    if (!allowed) {
+                        api.transport.reply(ev.detail, {
+                            error: { message: "Cannot read this event" },
+                        });
+                        return;
+                    }
+                    api.transport.reply(ev.detail, { event: toRaw(mev) });
+                } catch (e) {
+                    api.transport.reply(ev.detail, {
+                        error: {
+                            message:
+                                e instanceof Error
+                                    ? e.message
+                                    : "event not read",
+                            ...driver.processError(e),
+                        },
+                    });
+                }
+            })();
+        },
+    );
 
     // Always on screen: widgets stay mounted while open, so this is acknowledged.
     api.on(
