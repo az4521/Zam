@@ -121,7 +121,7 @@
         "core-js": "^3.50.0",
         "date-fns": "^4.1.0",
         "dompurify": "^3.4.11",
-        "electron": "^44.5.1",
+        "electron": "^45.7.0",
         "electron-builder": "^26.8.1",
         "emojibase-data": "^17.0.0",
         "fake-indexeddb": "^6.2.8",
