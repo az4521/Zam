@@ -4,6 +4,19 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.68.5
+
+✨ **New**
+
+- **Zam's message menu on right-click in the desktop app.** Right-clicking a message opens Zam's own menu; right-click again while it is open to get the system menu. A debug setting switches back to the system menu by default.
+
+🐛 **Fixed**
+
+- **Load a plugin from a folder on Android.** Choosing a folder in the plugin developer options did nothing; it now uses the system folder picker and remembers the folder, so Reload picks up your changes.
+- **Borderless screen share of Steam and other non-game windows.** With OBS game capture on, these shares fell back to the bordered capture because the helper was stopped too early. Turning on borderless capture during a share now also applies straight away.
+- **Share settings stay on screen.** The screen share quality popover no longer spills off the edge of the window while its options load.
+- **Plugins work in "Viewing message context".** Emoji Stealer and other plugins can now find messages you jumped to, such as stealing a sticker from a search result.
+
 ## v1.68.4
 
 ✨ **New**
