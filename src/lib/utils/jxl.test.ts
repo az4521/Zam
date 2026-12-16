@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { isJxlBytes } from "./jxl";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { isAnimatedJxl, isJxlBytes } from "./jxl";
 
 describe("isJxlBytes", () => {
     it("recognises a bare codestream", () => {
@@ -18,5 +18,39 @@ describe("isJxlBytes", () => {
             false,
         ); // PNG
         expect(isJxlBytes(new Uint8Array([0xff]))).toBe(false);
+    });
+});
+
+describe("isAnimatedJxl", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    function stubDecoder(supported: boolean, animated: boolean) {
+        const close = vi.fn();
+        class FakeDecoder {
+            static isTypeSupported = async () => supported;
+            tracks = {
+                ready: Promise.resolve(),
+                selectedTrack: { animated },
+            };
+            close = close;
+        }
+        vi.stubGlobal("ImageDecoder", FakeDecoder);
+        return close;
+    }
+    // jsdom's Blob has no stream(); the decoder is fake anyway.
+    const blob = () =>
+        ({ stream: () => new ReadableStream() }) as unknown as Blob;
+
+    it("is false without a JXL-capable ImageDecoder", async () => {
+        expect(await isAnimatedJxl(blob())).toBe(false);
+        stubDecoder(false, true);
+        expect(await isAnimatedJxl(blob())).toBe(false);
+    });
+    it("reads the decoder's animation flag and closes it", async () => {
+        const close = stubDecoder(true, true);
+        expect(await isAnimatedJxl(blob())).toBe(true);
+        expect(close).toHaveBeenCalled();
+        stubDecoder(true, false);
+        expect(await isAnimatedJxl(blob())).toBe(false);
     });
 });

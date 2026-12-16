@@ -52,6 +52,32 @@ export function hasNativeJxl(): Promise<boolean> {
     return nativeSupport;
 }
 
+/**
+ * Whether `blob` is an animated JPEG XL, from the decoder's reading of its
+ * header. False where the engine has no JXL ImageDecoder: then it can't be
+ * shown animated anyway.
+ */
+export async function isAnimatedJxl(blob: Blob): Promise<boolean> {
+    if (
+        typeof ImageDecoder === "undefined" ||
+        !(await ImageDecoder.isTypeSupported("image/jxl"))
+    ) {
+        return false;
+    }
+    const decoder = new ImageDecoder({
+        type: "image/jxl",
+        data: blob.stream(),
+    });
+    try {
+        await decoder.tracks.ready;
+        return decoder.tracks.selectedTrack?.animated === true;
+    } catch {
+        return false;
+    } finally {
+        decoder.close();
+    }
+}
+
 let worker: Worker | null = null;
 let nextId = 0;
 const waiting = new Map<

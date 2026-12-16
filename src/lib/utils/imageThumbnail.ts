@@ -20,6 +20,7 @@
  */
 import { shrinkAnimatedImage } from "./gifToWebp";
 import { maybeDecodeHeif } from "./heif";
+import { isAnimatedJxl } from "./jxl";
 import { animatedMime, fitSize, isAnimatedImage } from "./tileImage";
 
 /** Size budget for a thumbnail. */
@@ -80,7 +81,11 @@ async function sniffAnimation(file: Blob): Promise<string | null> {
         const head = new Uint8Array(
             await file.slice(0, SNIFF_BYTES).arrayBuffer(),
         );
-        return isAnimatedImage(head) ? animatedMime(head) : null;
+        const type = isAnimatedImage(head) ? animatedMime(head) : null;
+        // The JXL sniff can't tell a still from an animation (see tileImage),
+        // and a still claimed animated makes receivers skip the thumbnail.
+        if (type === "image/jxl" && !(await isAnimatedJxl(file))) return null;
+        return type;
     } catch {
         return null;
     }

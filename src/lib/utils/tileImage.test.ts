@@ -82,8 +82,14 @@ describe("animatedMime", () => {
         );
         expect(animatedMime(bytes(be32(20), "ftypavis"))).toBe("image/avif");
     });
+    it("names JPEG XL, bare codestream or container", () => {
+        expect(animatedMime(bytes([0xff, 0x0a, 0x08]))).toBe("image/jxl");
+        expect(
+            animatedMime(bytes(be32(12), "JXL ", [0x0d, 0x0a, 0x87, 0x0a])),
+        ).toBe("image/jxl");
+    });
     it("gives null for anything else", () => {
         expect(animatedMime(bytes([0xff, 0xd8, 0xff]))).toBeNull();
-        expect(animatedMime(bytes([0xff, 0x0a]))).toBeNull();
+        expect(animatedMime(bytes("BM"))).toBeNull();
     });
 });

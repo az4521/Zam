@@ -16,7 +16,10 @@
  * An animation is decoded to full-size frames for as long as it is mounted, so
  * a 1080p GIF in a 400 px tile costs ~8 MB per cached frame. shrinkAnimatedImage
  * runs the same pipeline with each frame drawn smaller; any format ImageDecoder
- * reads (GIF, animated WebP, APNG, AVIF) goes in, an animated WebP comes out.
+ * reads (GIF, animated WebP, APNG, AVIF, JPEG XL) goes in, an animated WebP
+ * comes out. JPEG XL matters most here: Chromium decodes every frame of an
+ * animated JXL at full canvas size on each loop, several times the CPU of the
+ * same animation as WebP, however small it is drawn.
  */
 
 /** Past this many frames or pixels of work the GIF is sent as it is. */
@@ -177,7 +180,13 @@ async function transcodeAnimated(
     }
 }
 
-const ANIMATED_TYPES = ["image/gif", "image/webp", "image/png", "image/avif"];
+const ANIMATED_TYPES = [
+    "image/gif",
+    "image/webp",
+    "image/png",
+    "image/avif",
+    "image/jxl",
+];
 
 /**
  * A copy of the animation `blob` (of MIME `type`) with every frame drawn at `fit(w, h)`, as an
