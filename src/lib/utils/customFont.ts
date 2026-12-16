@@ -14,6 +14,7 @@
 import { t } from "$lib/i18n";
 import { CUSTOM_FONT_FAMILY } from "./messageDisplay";
 import { openSharedDb } from "./sharedIdb";
+import { loadFontFace } from "./themeFont";
 
 export const CUSTOM_FONT_MAX_BYTES = 10 * 1024 * 1024; // 10 MB
 const ALLOWED_EXTS = ["woff2", "ttf", "otf"] as const;
@@ -155,8 +156,8 @@ export async function registerCustomFontFace(
     if (!set) return false;
     try {
         unregisterCustomFontFace();
-        const face = new FontFace(CUSTOM_FONT_FAMILY, data);
-        await face.load();
+        // Same ArrayBuffer-then-data-URL load as the theme font path.
+        const face = await loadFontFace(CUSTOM_FONT_FAMILY, data);
         set.add(face);
         return true;
     } catch {

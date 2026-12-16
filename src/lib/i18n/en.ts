@@ -3183,6 +3183,8 @@ export const en = {
         "{name} is ready. It uploads when you save.",
     "themeColorEditor.fontInUse": "Current font: {name}",
     "themeColorEditor.fontTooLarge": "Font files must be 2 MB or smaller.",
+    "themeColorEditor.fontUnavailable":
+        "This font could not be loaded on this device: {reason}",
     "themeColorEditor.fontNotAFont": "That file is not a usable font.",
     "themeColorEditor.fontUnsupportedType":
         "Choose a .woff2, .woff, .ttf or .otf font.",
@@ -5272,6 +5274,13 @@ export const en = {
     "widgets.panelTitle": "Widgets",
     "widgets.add": "Add widget",
     "widgets.empty": "No widgets in this room.",
+    "widgets.liveGames": "Live games",
+    "widgets.liveGamesCount":
+        "{count, plural, one {# live game} other {# live games}}",
+    "widgets.watchGame": "Watch",
+    "widgets.openGame": "Open",
+    "widgets.gameActive": "Active {time}",
+    "widgets.gameStarted": "Started {time}",
     "widgets.back": "Back to widgets",
     "widgets.resizePanel": "Resize widgets panel",
     "widgets.close": "Close widgets",

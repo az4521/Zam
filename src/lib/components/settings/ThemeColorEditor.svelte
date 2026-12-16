@@ -20,6 +20,7 @@
     import { applyThemeColors } from "$lib/utils/theme";
     import { activateSharedPreset } from "$lib/utils/themeCodeApply";
     import { uploadThemeFont } from "$lib/matrix/themeFont";
+    import { themeFontStatus } from "$lib/utils/themeFontStatus.svelte";
     import {
         THEME_FONT_PREVIEW_FAMILY,
         removeFontFace,
@@ -870,6 +871,13 @@
         {:else if activeFont}
             <p class="mt-1 text-xs text-zam-textMuted">
                 {t("themeColorEditor.fontInUse", { name: activeFont.name })}
+            </p>
+        {/if}
+        {#if activeFont && themeFontStatus.error}
+            <p class="mt-1 text-xs text-zam-danger">
+                {t("themeColorEditor.fontUnavailable", {
+                    reason: themeFontStatus.error,
+                })}
             </p>
         {/if}
         {#if themeFontError}

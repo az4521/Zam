@@ -3216,6 +3216,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.fontInUse": "Текущий шрифт: {name}",
     "themeColorEditor.fontTooLarge":
         "Файлы шрифтов должны быть не больше 2 МБ.",
+    "themeColorEditor.fontUnavailable":
+        "Не удалось загрузить этот шрифт на этом устройстве: {reason}",
     "themeColorEditor.fontNotAFont": "Этот файл не является пригодным шрифтом.",
     "themeColorEditor.fontUnsupportedType":
         "Выберите шрифт .woff2, .woff, .ttf или .otf.",
@@ -5365,6 +5367,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.panelTitle": "Виджеты",
     "widgets.add": "Добавить виджет",
     "widgets.empty": "В этой комнате нет виджетов.",
+    "widgets.liveGames": "Игры в процессе",
+    "widgets.liveGamesCount":
+        "{count, plural, one {# игра в процессе} few {# игры в процессе} many {# игр в процессе} other {# игры в процессе}}",
+    "widgets.watchGame": "Смотреть",
+    "widgets.openGame": "Открыть",
+    "widgets.gameActive": "Активна {time}",
+    "widgets.gameStarted": "Начата {time}",
     "widgets.back": "Назад к виджетам",
     "widgets.resizePanel": "Изменить ширину панели виджетов",
     "widgets.close": "Закрыть виджеты",

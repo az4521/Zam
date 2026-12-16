@@ -23,7 +23,8 @@ import {
 async function isUsableFont(bytes: ArrayBuffer): Promise<boolean> {
     if (typeof FontFace === "undefined") return false;
     try {
-        const face = await loadFontFace("ZamThemeFontProbe", bytes);
+        // A copy: the probe must not consume the bytes the caller keeps.
+        const face = await loadFontFace("ZamThemeFontProbe", bytes.slice(0));
         return face.status === "loaded";
     } catch {
         return false;

@@ -3221,6 +3221,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.fontInUse": "Fonte atual: {name}",
     "themeColorEditor.fontTooLarge":
         "Os arquivos de fonte devem ter no máximo 2 MB.",
+    "themeColorEditor.fontUnavailable":
+        "Não foi possível carregar esta fonte neste dispositivo: {reason}",
     "themeColorEditor.fontNotAFont": "Esse arquivo não é uma fonte utilizável.",
     "themeColorEditor.fontUnsupportedType":
         "Escolha uma fonte .woff2, .woff, .ttf ou .otf.",
@@ -5401,6 +5403,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.panelTitle": "Widgets",
     "widgets.add": "Adicionar widget",
     "widgets.empty": "Não há widgets nesta sala.",
+    "widgets.liveGames": "Jogos em andamento",
+    "widgets.liveGamesCount":
+        "{count, plural, one {# jogo em andamento} other {# jogos em andamento}}",
+    "widgets.watchGame": "Assistir",
+    "widgets.openGame": "Abrir",
+    "widgets.gameActive": "Ativo {time}",
+    "widgets.gameStarted": "Iniciado {time}",
     "widgets.back": "Voltar aos widgets",
     "widgets.resizePanel": "Redimensionar painel de widgets",
     "widgets.close": "Fechar widgets",

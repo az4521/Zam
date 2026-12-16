@@ -3213,6 +3213,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "{name} готовий. Він завантажиться під час збереження.",
     "themeColorEditor.fontInUse": "Поточний шрифт: {name}",
     "themeColorEditor.fontTooLarge": "Файли шрифтів мають бути не більше 2 МБ.",
+    "themeColorEditor.fontUnavailable":
+        "Не вдалося завантажити цей шрифт на цьому пристрої: {reason}",
     "themeColorEditor.fontNotAFont": "Цей файл не є придатним шрифтом.",
     "themeColorEditor.fontUnsupportedType":
         "Виберіть шрифт .woff2, .woff, .ttf або .otf.",
@@ -5357,6 +5359,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.panelTitle": "Віджети",
     "widgets.add": "Додати віджет",
     "widgets.empty": "У цій кімнаті немає віджетів.",
+    "widgets.liveGames": "Ігри в процесі",
+    "widgets.liveGamesCount":
+        "{count, plural, one {# гра в процесі} few {# гри в процесі} many {# ігор в процесі} other {# гри в процесі}}",
+    "widgets.watchGame": "Дивитися",
+    "widgets.openGame": "Відкрити",
+    "widgets.gameActive": "Активна {time}",
+    "widgets.gameStarted": "Почата {time}",
     "widgets.back": "Назад до віджетів",
     "widgets.resizePanel": "Змінити розмір панелі віджетів",
     "widgets.close": "Закрити віджети",

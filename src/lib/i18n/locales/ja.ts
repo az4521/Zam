@@ -2852,6 +2852,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.fontInUse": "現在のフォント: {name}",
     "themeColorEditor.fontTooLarge":
         "フォントファイルは 2 MB 以下にしてください。",
+    "themeColorEditor.fontUnavailable":
+        "この端末ではこのフォントを読み込めませんでした: {reason}",
     "themeColorEditor.fontNotAFont":
         "このファイルは使用できるフォントではありません。",
     "themeColorEditor.fontUnsupportedType":
@@ -4883,6 +4885,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.panelTitle": "ウィジェット",
     "widgets.add": "ウィジェットを追加",
     "widgets.empty": "このルームにウィジェットはありません。",
+    "widgets.liveGames": "進行中のゲーム",
+    "widgets.liveGamesCount": "{count, plural, other {# 件の進行中のゲーム}}",
+    "widgets.watchGame": "観戦",
+    "widgets.openGame": "開く",
+    "widgets.gameActive": "{time}に活動中",
+    "widgets.gameStarted": "{time}に開始",
     "widgets.back": "ウィジェット一覧に戻る",
     "widgets.resizePanel": "ウィジェットパネルのサイズを変更",
     "widgets.close": "ウィジェットを閉じる",

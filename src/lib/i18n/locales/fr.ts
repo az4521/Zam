@@ -3144,6 +3144,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.fontInUse": "Police actuelle : {name}",
     "themeColorEditor.fontTooLarge":
         "Les fichiers de police doivent faire 2 Mo maximum.",
+    "themeColorEditor.fontUnavailable":
+        "Cette police n'a pas pu être chargée sur cet appareil : {reason}",
     "themeColorEditor.fontNotAFont":
         "Ce fichier n'est pas une police utilisable.",
     "themeColorEditor.fontUnsupportedType":
@@ -5452,6 +5454,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.panelTitle": "Widgets",
     "widgets.add": "Ajouter un widget",
     "widgets.empty": "Aucun widget dans ce salon.",
+    "widgets.liveGames": "Parties en cours",
+    "widgets.liveGamesCount":
+        "{count, plural, one {# partie en cours} other {# parties en cours}}",
+    "widgets.watchGame": "Regarder",
+    "widgets.openGame": "Ouvrir",
+    "widgets.gameActive": "Active {time}",
+    "widgets.gameStarted": "Commencée {time}",
     "widgets.back": "Retour aux widgets",
     "widgets.resizePanel": "Redimensionner le panneau des widgets",
     "widgets.close": "Fermer les widgets",

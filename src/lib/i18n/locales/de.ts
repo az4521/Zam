@@ -3169,6 +3169,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.fontInUse": "Aktuelle Schriftart: {name}",
     "themeColorEditor.fontTooLarge":
         "Schriftdateien dürfen höchstens 2 MB groß sein.",
+    "themeColorEditor.fontUnavailable":
+        "Diese Schriftart konnte auf diesem Gerät nicht geladen werden: {reason}",
     "themeColorEditor.fontNotAFont":
         "Diese Datei ist keine verwendbare Schriftart.",
     "themeColorEditor.fontUnsupportedType":
@@ -5481,6 +5483,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.panelTitle": "Widgets",
     "widgets.add": "Widget hinzufügen",
     "widgets.empty": "Keine Widgets in diesem Raum.",
+    "widgets.liveGames": "Laufende Spiele",
+    "widgets.liveGamesCount":
+        "{count, plural, one {# laufendes Spiel} other {# laufende Spiele}}",
+    "widgets.watchGame": "Zusehen",
+    "widgets.openGame": "Öffnen",
+    "widgets.gameActive": "Aktiv {time}",
+    "widgets.gameStarted": "Gestartet {time}",
     "widgets.back": "Zurück zu den Widgets",
     "widgets.resizePanel": "Größe des Widget-Bereichs ändern",
     "widgets.close": "Widgets schließen",
