@@ -192,7 +192,7 @@
 {/each}
 
 <div
-    class="w-full h-14 px-2 flex items-center gap-2 bg-zam-backgroundTertiary flex-shrink-0"
+    class="isolate w-full h-14 px-2 flex items-center gap-2 bg-zam-backgroundTertiary flex-shrink-0"
 >
     <div class="flex-1 flex items-center gap-2 min-w-0">
         <!-- The profile card needs a room for power levels, and is mounted
@@ -225,7 +225,7 @@
         </button>
         <button
             onclick={openAccountSwitcher}
-            class="flex-1 min-w-0 rounded p-1 -m-1 hover:bg-zam-messageHover transition-colors text-start"
+            class="relative flex-1 min-w-0 rounded p-1 -m-1 hover:bg-zam-messageHover transition-colors text-start"
             title={t("profileFooter.switchAccounts")}
         >
             <p
@@ -246,7 +246,7 @@
     </div>
     <button
         onclick={onSettings}
-        class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+        class="relative p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
         title={t("common.settings")}
         aria-label={t("common.settings")}
     >

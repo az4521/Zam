@@ -44,6 +44,7 @@ import {
     sendPluginMedia,
     redactOwnEvent,
     getPluginMedia,
+    getPluginImageUrl,
     sendPluginEvent,
     getPluginEvent,
     getPluginEventImages,
@@ -464,6 +465,7 @@ export function buildHostApi(opts: BuildHostApiOptions): PluginHost {
             react: (roomId, eventId, key) => sendReaction(roomId, eventId, key),
             getCurrentUserId: () => getOwnUserId(),
             getMedia: (roomId, eventId) => getPluginMedia(roomId, eventId),
+            getImageUrl: (mxc) => getPluginImageUrl(mxc),
             getRecentMessages: (roomId, limit) =>
                 getPluginRecentMessages(roomId, limit),
             uploadMedia: async (file, opts) => ({

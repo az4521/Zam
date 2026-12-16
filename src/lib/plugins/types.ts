@@ -1086,6 +1086,17 @@ export interface ZamPluginApi {
             roomId: string,
             eventId: string,
         ): Promise<{ blob: Blob; mimetype: string }>;
+        /**
+         * A `blob:` URL of a full-size `mxc://` image, for `<img src>` and CSS
+         * `url()` (the img-src CSP allows blob:). Fetched with the session token,
+         * and JPEG XL / HEIF are transcoded to PNG where the engine can't show
+         * them, which a plain authed download URL cannot do. An animated JXL
+         * comes out as its first frame only. Cached per mxc; a URL is revoked
+         * when evicted (least recently used, 128 kept) or on sign-out, so call
+         * again instead of keeping one. Rejects when the image is missing or
+         * cannot be loaded. Needs no capability.
+         */
+        getImageUrl(mxc: string): Promise<string>;
         /** Last `limit` renderable messages in the room (default 20, max 100),
          *  chronological, as plain summaries — never live MatrixEvents. */
         getRecentMessages(

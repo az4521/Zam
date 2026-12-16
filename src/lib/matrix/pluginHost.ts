@@ -34,6 +34,13 @@ import {
     mxcUrlsInContent,
 } from "$lib/utils/mediaOwnership";
 import { captureClient, matrixClient, ownedClientOrThrow } from "./runtime";
+import { authedMediaBlobUrl } from "$lib/stores/mediaAuth.svelte";
+import { onSessionTeardown } from "$lib/utils/sessionCleanup";
+import {
+    PLUGIN_IMAGE_CACHE_MAX,
+    PluginImageUrlCache,
+    isPluginImageMxc,
+} from "$lib/utils/pluginImageUrls";
 import {
     fetchAttachmentBlob,
     fetchDecryptedAttachmentBlob,
@@ -525,6 +532,22 @@ export async function sendPluginSticker(
 
 /** The attachment of a media event as a Blob (decrypted when the room is
  *  encrypted), for host API `zam.matrix.getMedia`. */
+// Full-size image URLs for plugins (zam.matrix.getImageUrl), one per mxc. The
+// authed fetch runs the JPEG XL / HEIF decode where the engine needs it, so
+// the URL is a PNG-or-original blob: that is why plugins can't build their
+// own http URL for a JXL. Revoked on account switch and sign-out.
+const pluginImageUrls = new PluginImageUrlCache(PLUGIN_IMAGE_CACHE_MAX);
+onSessionTeardown(() => pluginImageUrls.clear());
+
+export async function getPluginImageUrl(mxc: string): Promise<string> {
+    if (!isPluginImageMxc(mxc)) throw new Error("getImageUrl: not an mxc URI");
+    const src = mxcToHttp(mxc);
+    if (!src) throw new Error("getImageUrl: not logged in");
+    const url = await pluginImageUrls.get(mxc, () => authedMediaBlobUrl(src));
+    if (!url) throw new Error("getImageUrl: the image could not be loaded");
+    return url;
+}
+
 export async function getPluginMedia(
     roomId: string,
     eventId: string,
