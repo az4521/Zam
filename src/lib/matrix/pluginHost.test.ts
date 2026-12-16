@@ -24,11 +24,21 @@ vi.mock("./runtime", () => ({
         return owner.client;
     },
 }));
+const clientMock = vi.hoisted(() => ({
+    getRoom: vi.fn(),
+    findEventById: vi.fn(),
+}));
 vi.mock("./client", () => ({
     threadRelationParams: vi.fn(),
+    getRoom: clientMock.getRoom,
+    findEventById: clientMock.findEventById,
+    getReactions: () => [],
+    getStickerAttachments: () => [],
 }));
 
 import {
+    getPluginEvent,
+    getPluginEventImages,
     sendEventContent,
     sendPluginSticker,
     uploadPluginMedia,
@@ -122,5 +132,38 @@ describe("plugin upload→send owner guard", () => {
             url: "mxc://pack/sticker",
         });
         expect(b.sendMessage).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("plugin event lookups", () => {
+    // room.findEventById misses the jump-view ("Viewing message context")
+    // timeline; the host must use client.ts findEventById, which covers it.
+    const room = {
+        findEventById: vi.fn(() => undefined),
+    };
+    const sticker = {
+        getType: () => "m.sticker",
+        getContent: () => ({ body: "cat", url: "mxc://s/cat", info: {} }),
+        getSender: () => "@a:s",
+        getTs: () => 1,
+        isRedacted: () => false,
+    };
+
+    beforeEach(() => {
+        clientMock.getRoom.mockReturnValue(room);
+        clientMock.findEventById.mockImplementation((_r, id) =>
+            id === "$ctx" ? sticker : null,
+        );
+    });
+
+    it("finds an event that only the context timeline holds", () => {
+        expect(getPluginEvent("!r", "$ctx")?.type).toBe("m.sticker");
+        expect(getPluginEventImages("!r", "$ctx")).toHaveLength(1);
+        expect(clientMock.findEventById).toHaveBeenCalledWith(room, "$ctx");
+    });
+
+    it("returns nothing for an event no timeline holds", () => {
+        expect(getPluginEvent("!r", "$gone")).toBeNull();
+        expect(getPluginEventImages("!r", "$gone")).toEqual([]);
     });
 });

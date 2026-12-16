@@ -42,6 +42,7 @@ import {
 } from "./media";
 import {
     deleteMessage,
+    findEventById,
     getJoinRule,
     getRoom,
     getRoomAvatar,
@@ -172,12 +173,19 @@ export async function sendPluginEvent(
     return res.event_id;
 }
 
+/** A loaded event from any timeline the room holds: the live one, threads,
+ *  and the "Viewing message context" window after a jump. */
+function findLoadedEvent(roomId: string, eventId: string) {
+    const room = getRoom(roomId);
+    return room ? findEventById(room, eventId) : null;
+}
+
 /** One loaded event as a plain summary. */
 export function getPluginEvent(
     roomId: string,
     eventId: string,
 ): PluginEventSummary | null {
-    const ev = getRoom(roomId)?.findEventById(eventId);
+    const ev = findLoadedEvent(roomId, eventId);
     if (!ev) return null;
     return {
         eventId,
@@ -200,7 +208,7 @@ export function getPluginEventImages(
     eventId: string,
 ): PluginEventImage[] {
     const room = getRoom(roomId);
-    const ev = room?.findEventById(eventId);
+    const ev = room ? findEventById(room, eventId) : null;
     if (!room || !ev) return [];
     const type = ev.getType();
     const content = { ...(ev.getContent() ?? {}) } as Record<string, unknown>;
@@ -475,8 +483,7 @@ export async function redactOwnEvent(
     reason?: string,
 ): Promise<void> {
     if (!matrixClient) throw new Error(t("pluginHost.notLoggedIn"));
-    const room = getRoom(roomId);
-    const ev = room?.findEventById(eventId);
+    const ev = findLoadedEvent(roomId, eventId);
     const sender = ev?.getSender();
     const me = matrixClient.getUserId();
     if (!sender || sender !== me) {
@@ -522,7 +529,7 @@ export async function getPluginMedia(
     roomId: string,
     eventId: string,
 ): Promise<{ blob: Blob; mimetype: string }> {
-    const ev = getRoom(roomId)?.findEventById(eventId);
+    const ev = findLoadedEvent(roomId, eventId);
     if (!ev) throw new Error("getMedia: event not found");
     const content = ev.getContent() ?? {};
     const info = content.info as { mimetype?: string } | undefined;

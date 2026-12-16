@@ -14691,9 +14691,11 @@ export function onTimelineReset(room: Room, callback: () => void): () => void {
     return () => room.off(RoomEvent.TimelineReset as never, callback as never);
 }
 
+/** An event from any timeline the room holds: the SDK's own sets (live and
+ *  threads) and, unlike `room.findEventById`, the jump-view context set. */
 export function findEventById(room: Room, eventId: string): MatrixEvent | null {
     return (
-        room.getUnfilteredTimelineSet().findEventById(eventId) ??
+        room.findEventById(eventId) ??
         contextTimelineSets.get(room.roomId)?.findEventById(eventId) ??
         null
     );
