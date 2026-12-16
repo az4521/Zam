@@ -4,6 +4,25 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.68.6
+
+✨ **New**
+
+- **See games in progress.** The widgets panel lists the room's live games with Watch or Open, and the widgets button shows how many are running (on phones, a dot on the room menu button).
+- **Mention counters.** Rooms, DMs, spaces and Home show how many times you were mentioned, including in encrypted rooms.
+- **Double-click a voice channel to join it.**
+- **Exit button in full screen widgets.** A corner button leaves full screen, so phones are no longer stuck without Escape.
+- **JPEG XL decorations.** Plugins can ask Zam to decode images, so profile decorations in JPEG XL show on every device.
+
+🐛 **Fixed**
+
+- **Faster widget games.** Reopening a game widget no longer rereads the room's whole history; only what is new is fetched.
+- **Embedded videos download as videos.** Downloading a video from a link preview (such as an Instagram reel) saved a JSON file; it now saves the video, and a failed download shows an error instead.
+- **Video download button fades out** when the pointer is not over the video.
+- **Custom theme fonts on iPhone and iPad.** Fonts get a second way to load, and the theme editor says why a font could not be used (Lockdown Mode blocks custom fonts).
+- **Settings button above video nameplates.** A video nameplate no longer covers the buttons in the bottom-left panel.
+- **No yellow border while a window share starts.** The share border no longer flashes while the capture helper starts.
+
 ## v1.68.5
 
 ✨ **New**
