@@ -363,3 +363,19 @@ export async function safeMediaBlob(
     // slice() re-types without copying the bytes.
     return type === blob.type ? blob : blob.slice(0, blob.size, type);
 }
+
+/**
+ * True for a MIME type that marks a body as text rather than media: JSON
+ * (including `+json` types) and `text/*`. A homeserver or CDN error response
+ * arrives as one of these with a 200-ish or 4xx status, so a media download
+ * must refuse to save it instead of writing the error to disk as a file.
+ */
+export function isTextOrJsonMime(mimetype: string | null | undefined): boolean {
+    const base = bareMime(mimetype);
+    if (!base) return false;
+    return (
+        base.startsWith("text/") ||
+        base === "application/json" ||
+        base.endsWith("+json")
+    );
+}

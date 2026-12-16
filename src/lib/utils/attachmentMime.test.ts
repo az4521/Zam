@@ -9,6 +9,7 @@ import {
     isJxl,
     isSvg,
     isSvgMimeType,
+    isTextOrJsonMime,
     safeAttachmentMimeType,
     safeMediaBlob,
     sanitizedSvgBlob,
@@ -577,5 +578,24 @@ describe("sanitizedSvgBlob <use>", () => {
         const out = await blob!.text();
         expect(out).not.toContain("evil.example");
         expect(out).not.toContain("data:");
+    });
+});
+
+describe("isTextOrJsonMime", () => {
+    it("flags JSON, +json and text types", () => {
+        expect(isTextOrJsonMime("application/json")).toBe(true);
+        expect(
+            isTextOrJsonMime("application/problem+json; charset=utf-8"),
+        ).toBe(true);
+        expect(isTextOrJsonMime("text/html")).toBe(true);
+        expect(isTextOrJsonMime("TEXT/plain")).toBe(true);
+    });
+
+    it("does not flag media or empty types", () => {
+        expect(isTextOrJsonMime("video/mp4")).toBe(false);
+        expect(isTextOrJsonMime("image/jpeg")).toBe(false);
+        expect(isTextOrJsonMime("application/octet-stream")).toBe(false);
+        expect(isTextOrJsonMime("")).toBe(false);
+        expect(isTextOrJsonMime(null)).toBe(false);
     });
 });

@@ -42,6 +42,11 @@
     import { untrack } from "svelte";
     import { t } from "$lib/i18n";
     import { saveBlob } from "$lib/utils/saveFile";
+    import { fetchRawAttachment } from "$lib/matrix/media";
+    import { isSameOrigin } from "$lib/utils/mxcUri";
+    import { isTextOrJsonMime } from "$lib/utils/attachmentMime";
+    import { showErrorToast } from "$lib/stores/toasts.svelte";
+    import { authedVideoSrc } from "$lib/actions/authedVideoSrc";
     import { getHomeserverBaseUrl, type UrlPreview } from "$lib/matrix/client";
     import LazyLightbox from "$lib/components/ui/LazyLightbox.svelte";
     import {
@@ -258,6 +263,64 @@
                     ? { url, previewUrl: directEmbed.imageUrl }
                     : null);
             if (entry) addFavouriteGif(entry);
+        }
+    }
+
+    // An embedded video on our homeserver is authenticated: a bare src only
+    // works through the service worker, so without one it streams through
+    // MediaSource with the token (same fallback as MessageVideo).
+    let videoUseStream = $state(false);
+    const videoOnHomeserver = $derived(
+        !!preview?.videoUrl &&
+            !!hsBaseUrl &&
+            isSameOrigin(preview.videoUrl, hsBaseUrl),
+    );
+    const videoAuthedParams = $derived({
+        url:
+            videoUseStream && videoOnHomeserver
+                ? (preview?.videoUrl ?? null)
+                : null,
+    });
+
+    /** Save an embedded link-preview video. The native menu would request it
+     *  without auth and save the error JSON, so the bytes are fetched here. */
+    async function downloadLinkVideo(e: MouseEvent) {
+        e.preventDefault();
+        e.stopPropagation();
+        const src = preview?.videoUrl;
+        if (!src) return;
+        const quiet = e.shiftKey;
+        try {
+            let blob: Blob;
+            let mime: string;
+            if (videoOnHomeserver) {
+                ({ blob, mimetype: mime } = await fetchRawAttachment(src));
+            } else {
+                const res = await fetch(src, {
+                    referrerPolicy: "no-referrer",
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                blob = await res.blob();
+                mime = res.headers.get("content-type") ?? blob.type;
+            }
+            // An error body (JSON or text) is not a video: never save it.
+            if (isTextOrJsonMime(mime)) {
+                throw new Error(`Refusing to save a ${mime} body as a video`);
+            }
+            let name = "video";
+            try {
+                const last = new URL(src).pathname
+                    .split("/")
+                    .filter(Boolean)
+                    .pop();
+                if (last && /\.[a-z0-9]+$/i.test(last)) name = last;
+            } catch {
+                /* keep the fallback */
+            }
+            await saveBlob(blob, name, { quiet, mime: mime || undefined });
+        } catch (err) {
+            console.error("Failed to download link video", err);
+            showErrorToast(t("roomMediaPanel.failedToDownloadAttachment"));
         }
     }
 
@@ -1274,13 +1337,18 @@
                      itself rather than a placeholder card. -->
                 <!-- svelte-ignore a11y_media_has_caption -->
                 <video
-                    src={preview.videoUrl}
+                    src={videoAuthedParams.url ? undefined : preview.videoUrl}
+                    use:authedVideoSrc={videoAuthedParams}
+                    onerror={() => {
+                        if (videoOnHomeserver) videoUseStream = true;
+                    }}
                     poster={posterUrl}
                     class="max-w-lg w-full max-h-96 rounded-lg block"
                     style={`aspect-ratio: ${videoAspect}; max-height: 24rem;`}
                     use:releaseDecoder
                     use:rememberVolume
                     controls
+                    controlsList="nodownload"
                     autoplay={videoPlaying}
                     preload={videoPlaying ? "auto" : "metadata"}
                     use:pauseOffscreen={{
@@ -1345,6 +1413,21 @@
                             >
                         </div>
                     </div>
+                </button>
+            {/if}
+            {#if preview?.videoUrl && !isGifSite}
+                <button
+                    type="button"
+                    onclick={downloadLinkVideo}
+                    title={t("messageItem.download")}
+                    aria-label={t("messageItem.download")}
+                    class="absolute top-1.5 end-9 p-1 rounded-full bg-black/50 text-white hover:bg-black/70 transition-opacity duration-200 opacity-0 group-hover/media:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                >
+                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"
+                        ><path
+                            d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"
+                        /></svg
+                    >
                 </button>
             {/if}
             <button

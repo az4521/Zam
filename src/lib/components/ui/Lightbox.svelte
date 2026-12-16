@@ -129,6 +129,8 @@
     import { STREAM_ENCRYPTED_MIN_BYTES } from "$lib/utils/streamThresholds";
     import type { EncryptedFileInfo } from "$lib/utils/decryptAttachment";
     import { saveBlob, saveObjectUrl } from "$lib/utils/saveFile";
+    import { showErrorToast } from "$lib/stores/toasts.svelte";
+    import { isTextOrJsonMime } from "$lib/utils/attachmentMime";
     import { placeholderStyle } from "$lib/utils/imagePlaceholder";
     import { frameSink, type FrameRelay } from "$lib/utils/frameRelay";
     import { safeDimension } from "$lib/utils/mediaDimensions";
@@ -287,6 +289,13 @@
                 // token must be attached, and fetchRawAttachment refuses to
                 // send it anywhere but the homeserver (throws on foreign URLs).
                 const { blob, mimetype: mime } = await fetchRawAttachment(src);
+                if (isTextOrJsonMime(mime)) {
+                    console.error("Refusing to save a text error body", mime);
+                    showErrorToast(
+                        t("roomMediaPanel.failedToDownloadAttachment"),
+                    );
+                    return;
+                }
                 await saveBlob(blob, name, {
                     quiet,
                     mime: mime || mimetype || undefined,
@@ -294,7 +303,22 @@
             } catch {
                 // Non-homeserver media (e.g. an embedded tweet photo or an
                 // already-decrypted non-SVG blob URL): fetch it directly.
-                const raw = await (await fetch(src)).blob();
+                // A failed response or an error body is not the media: say
+                // so rather than saving the error.
+                const res = await fetch(src);
+                const resMime = res.headers.get("content-type") ?? "";
+                if (!res.ok || isTextOrJsonMime(resMime)) {
+                    console.error(
+                        "Refusing to save a failed media response",
+                        res.status,
+                        resMime,
+                    );
+                    showErrorToast(
+                        t("roomMediaPanel.failedToDownloadAttachment"),
+                    );
+                    return;
+                }
+                const raw = await res.blob();
                 await saveBlob(raw, name, {
                     quiet,
                     mime: raw.type || mimetype || undefined,
