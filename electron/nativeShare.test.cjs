@@ -8,6 +8,7 @@ const {
     helperArgs,
     sanitizeConfig,
     clampInt,
+    startTimeoutMs,
 } = require("./nativeShare.cjs");
 
 function auFrame({ key = false, ts = 1234567, w = 1920, h = 1080, data }) {
@@ -270,4 +271,18 @@ test("passes --obs-hook-dir only for a window with a verified hook folder", () =
     assert.deepEqual(withHook.slice(0, 2), ["--obs-hook-dir", "C:\hook"]);
     assert.equal(withHook.includes("--window"), true);
     assert.equal(helperArgs(win, cfg).includes("--obs-hook-dir"), false);
+});
+
+test("start timeout leaves room for the OBS and GDI fallbacks", () => {
+    // src/lib/utils/nativeShareWait.ts mirrors these (plus a margin).
+    assert.equal(startTimeoutMs(["--window", "1"]), 3000);
+    assert.equal(
+        startTimeoutMs(["--obs-hook-dir", "x", "--window", "1"]),
+        9000,
+    );
+    assert.equal(startTimeoutMs(["--gdi-capture", "1", "--window", "1"]), 7500);
+    assert.equal(
+        startTimeoutMs(["--obs-hook-dir", "x", "--gdi-capture", "1"]),
+        13500,
+    );
 });

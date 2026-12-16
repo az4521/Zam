@@ -15331,6 +15331,7 @@ export {
     setScreenShareEnabled,
     changeScreenShareSource,
     setScreenShareQuality,
+    applyScreenShareCaptureSettings,
     startFileShare,
     stopFileShare,
     setCameraEnabled,

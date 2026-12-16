@@ -2445,6 +2445,12 @@ ipcMain.on("native-share:configure", (e, cfg) => {
     if (!mainWindow || e.sender !== mainWindow.webContents) return;
     nativeShare.configure(cfg);
 });
+// A capture setting changed mid-share: a new helper for the same window, with
+// the configuration the page just sent.
+ipcMain.handle("native-share:relaunch", (e) => {
+    if (!mainWindow || e.sender !== mainWindow.webContents) return false;
+    return nativeShare.relaunch({ webContents: e.sender });
+});
 // A reload or a crashed page can't stop its share or call any more.
 app.on("web-contents-created", (_e, contents) => {
     const end = () => {

@@ -448,6 +448,9 @@ declare global {
                 /** Whether the borderless window option applies here (Windows 10,
                  *  helper present). */
                 borderlessSupported?: () => Promise<boolean>;
+                /** Restart the running share's helper with the configuration
+                 *  just sent; the new port comes as a grant's does. */
+                relaunchNative?: () => Promise<boolean>;
             };
             /** OBS Studio game-capture hook files for window shares
              *  (electron/obsHook.cjs). Windows x64 only. */

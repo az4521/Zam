@@ -297,6 +297,18 @@ export async function borderlessWindowSupported(): Promise<boolean> {
     }
 }
 
+/** Restart the running share's helper with the configuration just sent
+ *  (configureNativeShare), for a capture setting changed mid-share. True
+ *  once main has posted the new helper's port (takeNativeSharePort). The
+ *  running helper is untouched when this fails. */
+export async function relaunchNativeShare(): Promise<boolean> {
+    try {
+        return (await bridge()?.relaunchNative?.()) === true;
+    } catch {
+        return false;
+    }
+}
+
 /** Set up the native capture helper for the next share. Any port from an
  *  earlier share that nobody took is stopped. No-op without the bridge. */
 export function configureNativeShare(cfg: NativeShareSetup): void {

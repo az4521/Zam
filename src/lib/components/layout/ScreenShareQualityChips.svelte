@@ -26,7 +26,10 @@
     } from "$lib/utils/obsHookLinks";
     import { uploadEstimate } from "$lib/stores/uploadEstimate.svelte";
     import { voiceCallState } from "$lib/stores/voiceCall.svelte";
-    import { switchCallVideoCodec } from "$lib/matrix/client";
+    import {
+        switchCallVideoCodec,
+        applyScreenShareCaptureSettings,
+    } from "$lib/matrix/client";
     import {
         VIDEO_CODEC_LABELS,
         type VideoCodec,
@@ -472,7 +475,11 @@
             </div>
             <ToggleSwitch
                 checked={settingsState.borderlessWindowCapture}
-                onChange={(v) => setBorderlessWindowCapture(v)}
+                onChange={(v) => {
+                    setBorderlessWindowCapture(v);
+                    // A running share switches capture in place.
+                    if (isLive) void applyScreenShareCaptureSettings();
+                }}
                 label={t("screenShareQualityChips.borderlessCapture")}
             />
         </div>

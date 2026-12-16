@@ -1952,7 +1952,8 @@ int wmain(int argc, wchar_t** argv) {
                 } else if (g_shareEnding) {
                     logf_("share: OBS game capture stopped");
                 } else {
-                    logf_("share: OBS game capture ended (%s), starting window capture", reason.c_str());
+                    logf_("share: OBS game capture ended (%s), starting %s capture", reason.c_str(),
+                          g_opt.gdiCapture ? "GDI" : "window");
                     // Fallback order: OBS hook, then GDI (when asked for), then WGC.
                     if (g_opt.gdiCapture) startGdiThread();
                     else g_wgcWanted = true;

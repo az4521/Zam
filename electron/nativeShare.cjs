@@ -5,7 +5,7 @@
 //
 // Only window sources are served (`window:<HWND>:<n>`). Screens fall back to
 // Chromium's capture, as does any failure: the helper must report "started"
-// within START_TIMEOUT_MS or nothing is sent to the page.
+// within its start time (startTimeoutMs) or nothing is sent to the page.
 //
 // Protocol (fixed by the helper): stdout carries frames of `u32 LE length`,
 // then `u8 type` and a body of `length - 1` bytes. Type 1 is an access unit,
@@ -19,6 +19,26 @@ const { MessageChannelMain } = require("electron");
 const { windowSourceHwnd } = require("./shareAudio.cjs");
 
 const START_TIMEOUT_MS = 3000;
+// Extra start time for the helper's own fallbacks, which run before its first
+// frame. OBS hook: a window whose process the hook can't capture gives no
+// frame for 3 s (obs-hook.cpp kFirstFrameMs) after the hook loads, then the
+// share falls back to window capture. GDI (--gdi-capture): a window that
+// reads black is retried for up to 2 s per GDI mode before WGC. A start cut
+// short by this timeout leaves the share on Chromium's bordered capture.
+// The page waits a little longer (livekitCall nativePortWaitMs): keep the two
+// in step.
+const OBS_START_EXTRA_MS = 6000;
+const GDI_START_EXTRA_MS = 4500;
+
+// How long a helper started with these arguments may take to report
+// "started".
+function startTimeoutMs(args) {
+    return (
+        START_TIMEOUT_MS +
+        (args.includes("--obs-hook-dir") ? OBS_START_EXTRA_MS : 0) +
+        (args.includes("--gdi-capture") ? GDI_START_EXTRA_MS : 0)
+    );
+}
 const KILL_AFTER_MS = 2000;
 const MAX_FRAME_BYTES = 64 * 1024 * 1024;
 const TYPE_AU = 1;
@@ -199,6 +219,9 @@ function killHelper(proc) {
 function createNativeShare(app, options = {}) {
     let cfg = { ...DEFAULTS };
     let current = null;
+    // A helper being started by relaunch() for the running share, while that
+    // share's helper keeps streaming. It becomes `current` when it starts.
+    let pending = null;
 
     // Ends one session once: closes the page's port (with a final "ended"
     // when there is a reason), stops the helper and settles the start promise.
@@ -207,6 +230,7 @@ function createNativeShare(app, options = {}) {
         s.dead = true;
         clearTimeout(s.timer);
         if (current === s) current = null;
+        if (pending === s) pending = null;
         if (s.port) {
             if (reason) {
                 try {
@@ -299,6 +323,13 @@ function createNativeShare(app, options = {}) {
         }
         s.started = true;
         clearTimeout(s.timer);
+        // A relaunched helper takes over from the share's old one. The page
+        // swaps it in and stops the old one itself (its swap sends "stop"),
+        // so the old keeps streaming until the new one is attached.
+        if (pending === s) {
+            pending = null;
+            current = s;
+        }
         s.settle(true);
     }
 
@@ -348,7 +379,8 @@ function createNativeShare(app, options = {}) {
         }
     }
 
-    function launch(exe, args, requestId, webContents) {
+    // `replacing`: started for relaunch(), alongside the running helper.
+    function launch(exe, args, requestId, webContents, sourceId, replacing) {
         return new Promise((resolve) => {
             let proc;
             try {
@@ -370,18 +402,20 @@ function createNativeShare(app, options = {}) {
                 started: false,
                 requestId,
                 webContents,
+                sourceId,
                 settle: (ok) => {
                     if (settled) return;
                     settled = true;
                     resolve(ok);
                 },
             };
-            current = s;
+            if (replacing) pending = s;
+            else current = s;
             s.timer = setTimeout(() => {
                 if (s.started) return;
                 console.error("native share: helper did not start in time");
                 teardown(s, null, "kill");
-            }, START_TIMEOUT_MS);
+            }, startTimeoutMs(args));
 
             const parser = createFrameParser();
             proc.stdin.on("error", () => {});
@@ -451,16 +485,66 @@ function createNativeShare(app, options = {}) {
                 const exe = helperPath(app);
                 if (!fs.existsSync(exe)) return false;
                 // One native share at a time: a new grant replaces the last.
+                if (pending) teardown(pending, null, "kill");
                 if (current) teardown(current, "replaced");
-                return await launch(exe, args, requestId, webContents);
+                return await launch(
+                    exe,
+                    args,
+                    requestId,
+                    webContents,
+                    sourceId,
+                    false,
+                );
             } catch (err) {
                 console.error("native share: start failed:", err);
                 return false;
             }
         },
 
+        // Starts a new helper for the running share's window with the
+        // current configuration (a capture setting changed mid-share). Its
+        // port goes to the page as a grant's does, and the page swaps it in.
+        // The running helper keeps going until then, and is untouched when
+        // this fails. Resolves true once the page has the new port.
+        async relaunch({ webContents } = {}) {
+            try {
+                const old = current;
+                if (process.platform !== "win32" || !cfg.enabled) return false;
+                if (!old || old.dead || !old.started || pending) return false;
+                if (!webContents || old.webContents !== webContents)
+                    return false;
+                let obsDir = null;
+                if (cfg.obsGameCapture && options.obsHookDir) {
+                    try {
+                        obsDir = options.obsHookDir();
+                    } catch (err) {
+                        console.error(
+                            "native share: OBS hook check failed:",
+                            err,
+                        );
+                    }
+                }
+                const args = helperArgs(old.sourceId, cfg, obsDir);
+                if (!args) return false;
+                const exe = helperPath(app);
+                if (!fs.existsSync(exe)) return false;
+                return await launch(
+                    exe,
+                    args,
+                    old.requestId,
+                    webContents,
+                    old.sourceId,
+                    true,
+                );
+            } catch (err) {
+                console.error("native share: relaunch failed:", err);
+                return false;
+            }
+        },
+
         stop() {
             try {
+                if (pending) teardown(pending, null, "kill");
                 if (current) teardown(current, "stop");
             } catch (err) {
                 console.error("native share: stop failed:", err);
@@ -476,4 +560,5 @@ module.exports = {
     sanitizeConfig,
     clampInt,
     isWindows10,
+    startTimeoutMs,
 };

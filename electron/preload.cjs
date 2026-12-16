@@ -221,6 +221,9 @@ contextBridge.exposeInMainWorld("desktop", {
         // before a share; main validates and applies them at the next grant.
         configureNative: (cfg) =>
             ipcRenderer.send("native-share:configure", cfg),
+        // Restart the running share's helper with the configuration just
+        // sent; its new port comes as a grant's does. Resolves a boolean.
+        relaunchNative: () => ipcRenderer.invoke("native-share:relaunch"),
         // Whether the borderless window option is offered (Windows 10, helper present).
         borderlessSupported: () =>
             ipcRenderer.invoke("native-share:borderless-supported"),

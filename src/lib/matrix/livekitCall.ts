@@ -43,6 +43,7 @@ import {
     type NativeShareSource,
 } from "./call/nativeShare";
 import { nativeShareSize } from "$lib/utils/nativeShareSubstitute";
+import { nativeShareStartWaitMs } from "$lib/utils/nativeShareWait";
 import {
     startAndroidScreenShare,
     stopAndroidScreenShare,
@@ -283,6 +284,7 @@ import {
     discardNativeSharePort,
     nativeShareAvailable,
     takeNativeSharePort,
+    relaunchNativeShare,
     pickerOffersShareAudio,
     takeShareAudio,
     cancelShareAudioWait,
@@ -4230,11 +4232,16 @@ let nativeDisabled = false;
 /** Each SFU room's E2EE worker (the encoder of an encrypted room). */
 const roomWorkers = new WeakMap<LivekitRoom, Worker>();
 const NATIVE_PORT_WAIT_MS = 1500;
-/** With the OBS game-capture hook on, the helper's "started" waits for the
- *  hook's first frame (electron/nativeShare.cjs gives the helper 3 s), so the
- *  page waits that long too; otherwise the share falls back to Chromium's
- *  bordered window capture. */
-const NATIVE_OBS_PORT_WAIT_MS = 4000;
+/** How long a share waits for its helper's port. The helper's own fallbacks
+ *  (OBS hook to window capture, GDI to WGC) run before its first frame, and
+ *  electron/nativeShare.cjs startTimeoutMs gives them time: the page waits
+ *  past that, or the share falls back to Chromium's bordered capture. */
+function nativePortWaitMs(): number {
+    return nativeShareStartWaitMs({
+        obs: settingsState.obsGameCapture,
+        gdi: settingsState.borderlessWindowCapture,
+    });
+}
 /** How often the helper's bitrate follows WebRTC's uplink estimate. Fast
  *  enough to keep up with the estimate's own swings on a jittery link (2 s
  *  left the helper sending far over it, and the share stuttering). */
@@ -4288,11 +4295,7 @@ async function startNativeShare(
     const picked =
         known !== undefined
             ? known
-            : await takeNativeSharePort(
-                  settingsState.obsGameCapture
-                      ? NATIVE_OBS_PORT_WAIT_MS
-                      : NATIVE_PORT_WAIT_MS,
-              );
+            : await takeNativeSharePort(nativePortWaitMs());
     if (!picked) {
         console.warn(
             "[native share] no helper port; using the browser's capture",
@@ -5009,11 +5012,7 @@ async function runChangeScreenShareSource(): Promise<void> {
     const appAudio = await takeShareAudio();
     // The helper port for the new grant, when the native helper is wanted.
     const nativePick = nativeRequested
-        ? await takeNativeSharePort(
-              settingsState.obsGameCapture
-                  ? NATIVE_OBS_PORT_WAIT_MS
-                  : NATIVE_PORT_WAIT_MS,
-          )
+        ? await takeNativeSharePort(nativePortWaitMs())
         : null;
     if (
         !newVideo ||
@@ -5524,6 +5523,52 @@ export function setScreenShareQuality(
         applyScreenShareQualityNow(resKey, fps),
     );
     return screenShareQualityChain;
+}
+
+/** Apply the capture settings (borderless window capture) to the running
+ *  native share: a new helper is started for the same window and swapped in
+ *  under the same track, as a source change does, so viewers keep the tile.
+ *  No-op without a native window share; the share is untouched on failure. */
+async function applyNativeCaptureNow(): Promise<void> {
+    const call = activeVoice;
+    const n = nativeShare;
+    if (!call || n?.call !== call || !call.lkRoom) return;
+    const track = call.local.getTrack(call.lk.Track.Source.ScreenShare);
+    if (!track || !isNativeShareTrack(track)) return;
+    if (!(track instanceof call.lk.LocalVideoTrack)) return;
+    if ((track.getProcessor() as unknown) !== n.handle) return;
+    configureShareNative(call);
+    if (!(await relaunchNativeShare())) return;
+    const picked = await takeNativeSharePort(NATIVE_PORT_WAIT_MS);
+    if (!picked) return;
+    if (
+        activeVoice !== call ||
+        nativeShare !== n ||
+        call.local.getTrack(call.lk.Track.Source.ScreenShare) !== track ||
+        !n.handle.swapHelper?.(picked.port)
+    ) {
+        stopPickedHelper(picked);
+        return;
+    }
+    n.bitrate = null;
+    n.lowBitrate = null;
+    n.helper.info = null;
+    n.helper.size = null;
+    n.reportedSize = null;
+    void logNativeShareStartedOnceInfo(n);
+}
+
+/** Re-apply the native capture settings to a running share (see
+ *  applyNativeCaptureNow). Queued behind source changes, so the two never
+ *  swap helpers at once. */
+export function applyScreenShareCaptureSettings(): Promise<void> {
+    const run = (sourceChange ?? Promise.resolve())
+        .catch(() => {})
+        .then(() => applyNativeCaptureNow())
+        .catch((err) =>
+            console.error("Native share capture change failed:", err),
+        );
+    return run;
 }
 
 /** Start/stop publishing the camera, using the configured input device. The

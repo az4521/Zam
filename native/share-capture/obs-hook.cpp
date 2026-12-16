@@ -129,6 +129,9 @@ const wchar_t* const kBlockedExes[] = {
     L"systemsettings.exe", L"applicationframehost.exe", L"cmd.exe",   L"shellexperiencehost.exe",
     L"winstore.app.exe", L"searchui.exe",       L"lockapp.exe",      L"dwm.exe",
     L"windowsinternal.composableshell.experiences.textinput.inputapp.exe",
+    // Steam's window belongs to its CEF browser process; the GPU process draws it, so a hook here
+    // never gets a frame and the share would wait out kFirstFrameMs before falling back.
+    L"steamwebhelper.exe",
 };
 
 // ---------------------------------------------------------------- state
