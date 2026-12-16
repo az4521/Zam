@@ -26,41 +26,62 @@
         };
     });
 
-    // Copied verbatim from CallParticipantMenu.svelte:83-121 — clamps into the
-    // viewport and flips up when the anchor (a share button near the bottom
-    // edge) would push the popover off-screen.
+    // Clamps into the viewport and flips up when the anchor (a share button
+    // near the bottom edge) would push the popover off-screen. The content
+    // grows after the first layout (the codec list and the OBS section load
+    // async), so the height is always capped to the space on the chosen side,
+    // a flipped popover is anchored by its bottom edge so growth goes upward,
+    // and a content resize re-places it.
     function positionMenu(node: HTMLElement, pos: { x: number; y: number }) {
+        const M = 4;
         let raf = 0;
-        function place(p: { x: number; y: number }) {
-            node.style.visibility = "hidden";
-            node.style.left = "0px";
-            node.style.top = "0px";
+        let current = pos;
+        function measure() {
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
             node.style.maxHeight = "";
+            const w = node.offsetWidth;
+            const h = node.offsetHeight;
+            const p = current;
+            let left = Math.min(p.x, vw - w - M);
+            if (left < M) left = M;
+            const below = vh - p.y - M;
+            const above = p.y - M;
+            node.style.left = left + "px";
+            if (h <= below || below >= above) {
+                node.style.top = Math.max(M, p.y) + "px";
+                node.style.bottom = "";
+                node.style.maxHeight = Math.max(below, 0) + "px";
+            } else {
+                node.style.top = "";
+                node.style.bottom = vh - p.y + "px";
+                node.style.maxHeight = above + "px";
+            }
+        }
+        function place(p: { x: number; y: number }, hide: boolean) {
+            current = p;
+            if (hide) node.style.visibility = "hidden";
             cancelAnimationFrame(raf);
             raf = requestAnimationFrame(() => {
-                const vw = window.innerWidth;
-                const vh = window.innerHeight;
-                const w = node.offsetWidth;
-                const h = node.offsetHeight;
-                let left = Math.min(p.x, vw - w - 4);
-                if (left < 4) left = 4;
-                let top = p.y;
-                if (top + h > vh - 4) top = p.y - h;
-                if (top < 4) top = 4;
-                const maxH = vh - top - 4;
-                if (h > maxH) node.style.maxHeight = maxH + "px";
-                node.style.left = left + "px";
-                node.style.top = top + "px";
+                measure();
                 node.style.visibility = "";
             });
         }
-        place(pos);
+        place(pos, true);
+        // Observe the content, not the node: capping the node's own height
+        // would otherwise feed back into the observer.
+        const ro = new ResizeObserver(() => place(current, false));
+        for (const child of Array.from(node.children)) ro.observe(child);
+        const onResize = () => place(current, false);
+        window.addEventListener("resize", onResize);
         return {
             update(next: { x: number; y: number }) {
-                place(next);
+                place(next, true);
             },
             destroy() {
                 cancelAnimationFrame(raf);
+                ro.disconnect();
+                window.removeEventListener("resize", onResize);
             },
         };
     }
