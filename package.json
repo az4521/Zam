@@ -106,6 +106,7 @@
     "devDependencies": {
         "@capacitor/cli": "^8.3.0",
         "@lofcz/deepfilternet-web": "0.1.0",
+        "@matrix-org/matrix-sdk-crypto-wasm": "^19.3.1",
         "@ruffle-rs/ruffle": "^0.7.1",
         "@sveltejs/adapter-auto": "^5.0.0",
         "@sveltejs/adapter-static": "^3.0.10",
@@ -136,7 +137,7 @@
         "livekit-client": "^2.20.1",
         "lucide-svelte": "^0.509.0",
         "marked": "^15.0.7",
-        "matrix-js-sdk": "^45.1.0",
+        "matrix-js-sdk": "^45.4.0",
         "mp4box": "^2.4.1",
         "postcss": "^8.5.3",
         "prettier": "^3.5.3",

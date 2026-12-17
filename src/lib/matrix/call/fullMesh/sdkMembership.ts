@@ -1,5 +1,5 @@
 /**
- * The js-sdk builds our m.rtc.member content with `can_subscribe: ["livekit"]`
+ * The js-sdk builds our m.rtc.member content with `can_subscribe: ["m.livekit"]`
  * and no way to change it. MSC4575 has members that can receive over the mesh
  * list it there, so other clients know they may publish to us that way. This
  * wraps the SDK's builder to add it. Only the m.rtc.member (sticky) manager

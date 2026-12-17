@@ -26,7 +26,7 @@ describe("advertiseMeshSubscribe", () => {
         ).makeMyMembership();
         expect(content.transports).toEqual({
             published: [{ type: FULL_MESH_TRANSPORT_TYPE, device_id: "D" }],
-            can_subscribe: ["livekit", FULL_MESH_TRANSPORT_TYPE],
+            can_subscribe: ["m.livekit", FULL_MESH_TRANSPORT_TYPE],
         });
     });
 });
