@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { tokenSafeSrc } from "$lib/stores/mediaAuth.svelte";
     // The `:shortcode` suggestion list, shared by the composer and the inline
     // message editor. Keyboard navigation lives with the owning input.
     import { t } from "$lib/i18n";
@@ -64,14 +65,16 @@
                     ></span>
                 {:else}
                     <img
-                        src={candidate.mxcUrl
-                            ? (mxcToHttp(
-                                  candidate.mxcUrl,
-                                  EMOJI_THUMB_SIZE,
-                                  EMOJI_THUMB_SIZE,
-                                  "scale",
-                              ) ?? candidate.url)
-                            : candidate.url}
+                        src={tokenSafeSrc(
+                            candidate.mxcUrl
+                                ? (mxcToHttp(
+                                      candidate.mxcUrl,
+                                      EMOJI_THUMB_SIZE,
+                                      EMOJI_THUMB_SIZE,
+                                      "scale",
+                                  ) ?? candidate.url)
+                                : candidate.url,
+                        )}
                         alt={candidate.shortcode}
                         class="w-6 h-6 object-contain flex-shrink-0"
                     />

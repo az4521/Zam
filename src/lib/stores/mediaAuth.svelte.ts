@@ -9,6 +9,7 @@ import { BlobUrlCache } from "$lib/utils/blobUrlCache";
 import { fetchLaneBlob } from "$lib/matrix/mediaLane";
 import { onSessionTeardown } from "$lib/utils/sessionCleanup";
 import { parseRetryAfter } from "$lib/utils/usageLimits";
+import { DEFERRED_SRC_ATTR } from "$lib/utils/sanitizeHtml";
 
 class SessionBlobUrlCache extends BlobUrlCache {
     private inner: BlobUrlCache;
@@ -1015,6 +1016,37 @@ export function installMediaHealer(): void {
         },
         true,
     );
+    // An image the sanitizer deferred (sanitizeMatrixHtml's deferSrc) loads
+    // its blank placeholder first; fetch the real one with the token then.
+    document.addEventListener(
+        "load",
+        (e) => {
+            const img = e.target;
+            if (!(img instanceof HTMLImageElement)) return;
+            const url = img.getAttribute(DEFERRED_SRC_ATTR);
+            if (!url) return;
+            img.removeAttribute(DEFERRED_SRC_ATTR);
+            if (!isAuthedMediaUrl(url)) {
+                img.src = url;
+                return;
+            }
+            // If every retry fails, show the URL itself: its alt text beats
+            // an invisible 1x1, and the error healer won't loop on it.
+            img.dataset.mediaHealed = url;
+            healImage(img, url, img.src, () => {
+                img.src = url;
+            });
+        },
+        true,
+    );
+}
+
+/**
+ * For sanitizeMatrixHtml's deferSrc: an image the `<img>` must not request
+ * itself, because no service worker will add the token and it would 401.
+ */
+export function deferForToken(url: string): boolean {
+    return !swMediaAuth.ready && isAuthedMediaUrl(url);
 }
 
 /**
@@ -1029,6 +1061,7 @@ function healImage(
     img: HTMLImageElement,
     src: string,
     failedSrc: string,
+    onGiveUp?: () => void,
 ): void {
     let attempt = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1061,6 +1094,7 @@ function healImage(
             const delay = mediaRetryDelayMs(attempt++, res);
             if (delay === null) {
                 finish();
+                onGiveUp?.();
                 return;
             }
             timer = setTimeout(run, delay);

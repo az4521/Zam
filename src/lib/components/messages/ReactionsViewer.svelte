@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { tokenSafeSrc } from "$lib/stores/mediaAuth.svelte";
     import { policyErrorText } from "$lib/utils/policyRejection";
     // Who reacted to a message, by reaction: a tab per reaction, and for the
     // selected one each reactor with when they reacted (and a remove button on
@@ -107,7 +108,7 @@
     {@const imgSrc = key.startsWith("mxc://") ? mxcToHttp(key) : null}
     {#if imgSrc}
         <img
-            src={imgSrc}
+            src={tokenSafeSrc(imgSrc)}
             alt=""
             class="{size === 'hero' ? 'w-16 h-16' : 'w-6 h-6'} object-contain"
         />

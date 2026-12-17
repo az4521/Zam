@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { sanitizeMatrixHtml } from "./sanitizeHtml";
+import {
+    BLANK_GIF,
+    DEFERRED_SRC_ATTR,
+    sanitizeMatrixHtml,
+} from "./sanitizeHtml";
 
 describe("sanitizeMatrixHtml — blocks XSS vectors", () => {
     it("strips onerror handlers from img", () => {
@@ -300,5 +304,52 @@ describe("emoticonSprite (pack sprite sheets)", () => {
         expect(out).toContain('src="https://hs/media/abc"');
         expect(out).not.toContain("style=");
         expect(out).not.toContain("evil.example");
+    });
+});
+
+describe("deferSrc (no service worker to add the token)", () => {
+    const resolveMxc = (mxc: string) =>
+        `https://hs.example/_matrix/client/v1/media/download/${mxc.slice(6)}`;
+    function img(html: string): HTMLImageElement {
+        const div = document.createElement("div");
+        div.innerHTML = html;
+        return div.querySelector("img")!;
+    }
+
+    it("parks a deferred image's URL behind a blank placeholder", () => {
+        const out = img(
+            sanitizeMatrixHtml(
+                '<img data-mx-emoticon src="mxc://hs/a" alt=":a:">',
+                {
+                    resolveMxc,
+                    deferSrc: () => true,
+                },
+            ),
+        );
+        expect(out.getAttribute("src")).toBe(BLANK_GIF);
+        expect(out.getAttribute(DEFERRED_SRC_ATTR)).toBe(
+            resolveMxc("mxc://hs/a"),
+        );
+    });
+
+    it("leaves images alone when deferSrc says no", () => {
+        const out = img(
+            sanitizeMatrixHtml('<img src="mxc://hs/b">', {
+                resolveMxc,
+                deferSrc: () => false,
+            }),
+        );
+        expect(out.getAttribute("src")).toBe(resolveMxc("mxc://hs/b"));
+        expect(out.hasAttribute(DEFERRED_SRC_ATTR)).toBe(false);
+    });
+
+    it("never lets remote HTML set the deferred attribute itself", () => {
+        const out = img(
+            sanitizeMatrixHtml(
+                `<img src="mxc://hs/c" ${DEFERRED_SRC_ATTR}="https://evil.example/x">`,
+                { resolveMxc },
+            ),
+        );
+        expect(out.hasAttribute(DEFERRED_SRC_ATTR)).toBe(false);
     });
 });

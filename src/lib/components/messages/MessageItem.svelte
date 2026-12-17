@@ -265,6 +265,7 @@
     import { placeholderStyle } from "$lib/utils/imagePlaceholder";
     import {
         createMediaRetry,
+        deferForToken,
         holdMediaUrl,
         shrunkMediaUrl,
     } from "$lib/stores/mediaAuth.svelte";
@@ -3316,7 +3317,11 @@
     }
 
     function sanitize(html: string): string {
-        if (!html) return sanitizeMatrixHtml(html, { resolveMxc: mxcToHttp });
+        if (!html)
+            return sanitizeMatrixHtml(html, {
+                resolveMxc: mxcToHttp,
+                deferSrc: deferForToken,
+            });
         // Key on (homeserver base URL, raw html): sanitize rewrites mxc:// URIs to
         // absolute homeserver media URLs via mxcToHttp, so the SAME body resolves
         // differently across an account switch. A NUL (U+0000) is a safe
@@ -3343,6 +3348,7 @@
                             sanitizeCache.get(key, () =>
                                 sanitizeMatrixHtml(html, {
                                     resolveMxc: mxcToHttp,
+                                    deferSrc: deferForToken,
                                     emoticonSprite: hasEmoticons
                                         ? (mxc) => spriteFor("emoji", mxc)
                                         : undefined,

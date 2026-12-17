@@ -17,6 +17,7 @@ vi.mock("$lib/stores/accounts.svelte", () => ({
 
 import { flushSync } from "svelte";
 import { runSessionTeardown } from "$lib/utils/sessionCleanup";
+import { BLANK_GIF, DEFERRED_SRC_ATTR } from "$lib/utils/sanitizeHtml";
 import {
     accountMediaBlobUrl,
     authedMediaBlobResult,
@@ -171,6 +172,70 @@ describe("installMediaHealer retries", () => {
         img.remove();
         await vi.advanceTimersByTimeAsync(120_000);
         expect(fetch).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("deferred images (sanitizeMatrixHtml deferSrc)", () => {
+    beforeAll(() => {
+        URL.createObjectURL = () => `blob:healed-${++blobN}`;
+        installMediaHealer();
+    });
+    beforeEach(() => {
+        document.body.innerHTML = "";
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    function deferred(url: string): HTMLImageElement {
+        const img = document.createElement("img");
+        img.src = BLANK_GIF;
+        img.setAttribute(DEFERRED_SRC_ATTR, url);
+        document.body.appendChild(img);
+        img.dispatchEvent(new Event("load"));
+        return img;
+    }
+
+    it("fetches the parked URL with the token once the placeholder loads", async () => {
+        const fetch = vi.fn(async () => ({
+            ok: true,
+            status: 200,
+            blob: async () => new Blob(["x"], { type: "image/png" }),
+        }));
+        vi.stubGlobal("fetch", fetch);
+        const img = deferred(MEDIA + "emote");
+        await flush();
+        await flush();
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(fetch.mock.calls[0]).toEqual([
+            MEDIA + "emote",
+            { headers: { Authorization: "Bearer tok" }, priority: "low" },
+        ]);
+        expect(img.src).toMatch(/^blob:healed-/);
+        expect(img.hasAttribute(DEFERRED_SRC_ATTR)).toBe(false);
+    });
+
+    it("falls back to the URL itself when the fetch fails for good", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => ({
+                ok: false,
+                status: 404,
+                headers: { get: () => null },
+                blob: async () => new Blob([]),
+            })),
+        );
+        const img = deferred(MEDIA + "missing");
+        await flush();
+        await flush();
+        expect(img.src).toBe(MEDIA + "missing");
+    });
+
+    it("never sends the token to another host", async () => {
+        const fetch = vi.fn();
+        vi.stubGlobal("fetch", fetch);
+        const img = deferred("https://evil.example/x.png");
+        await flush();
+        expect(fetch).not.toHaveBeenCalled();
+        expect(img.src).toBe("https://evil.example/x.png");
     });
 });
 

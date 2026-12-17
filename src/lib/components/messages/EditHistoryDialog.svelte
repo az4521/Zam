@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { deferForToken } from "$lib/stores/mediaAuth.svelte";
     import { t } from "$lib/i18n";
     import { fetchEditHistory } from "$lib/matrix/client";
     import { mxcToHttp } from "$lib/matrix/media";
@@ -129,7 +130,10 @@
                                 >
                                     {@html sanitizeMatrixHtml(
                                         version.content.formatted_body,
-                                        { resolveMxc: mxcToHttp },
+                                        {
+                                            resolveMxc: mxcToHttp,
+                                            deferSrc: deferForToken,
+                                        },
                                     )}
                                 </div>
                             {:else if version.content?.body}

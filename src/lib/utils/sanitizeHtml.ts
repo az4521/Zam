@@ -21,7 +21,17 @@ export interface SanitizeOptions {
      * animated sprite, or a missing option keeps the plain <img>.
      */
     emoticonSprite?: (mxc: string) => EmoticonSprite | null;
+    /**
+     * Whether an image's resolved URL must not be requested by the <img>
+     * itself (no service worker will add the token, so it would 401). Such an
+     * image gets a blank placeholder src and the URL in DEFERRED_SRC_ATTR;
+     * stores/mediaAuth fetches it with the token and swaps it in.
+     */
+    deferSrc?: (url: string) => boolean;
 }
+
+/** Where a deferred image's real URL waits (see SanitizeOptions.deferSrc). */
+export const DEFERRED_SRC_ATTR = "data-zam-src";
 
 export interface EmoticonSprite {
     /** CSS declarations from spriteFor; only blob: backgrounds are accepted. */
@@ -33,7 +43,7 @@ export interface EmoticonSprite {
 }
 
 /** 1x1 transparent GIF, so a sprite-painted emoticon loads no remote bytes. */
-const BLANK_GIF =
+export const BLANK_GIF =
     "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 /** Only the shape spriteFor emits: a blob: background and nothing else. */
 const SPRITE_STYLE = /^background-image:url\("blob:[^"'()\\;<>\s]+"\);/;
@@ -140,6 +150,7 @@ const ALLOWED_URI_REGEXP =
 
 let currentResolveMxc: SanitizeOptions["resolveMxc"];
 let currentEmoticonSprite: SanitizeOptions["emoticonSprite"];
+let currentDeferSrc: SanitizeOptions["deferSrc"];
 let hookRegistered = false;
 
 /** The inline style for an emoticon <img> whose src is still its mxc URI, or
@@ -226,7 +237,15 @@ function registerHook(): void {
                     continue;
                 }
                 const http = currentResolveMxc?.(val) ?? null;
-                if (http) el.setAttribute(attr, http);
+                if (
+                    http &&
+                    attr === "src" &&
+                    el.tagName === "IMG" &&
+                    currentDeferSrc?.(http)
+                ) {
+                    el.setAttribute("src", BLANK_GIF);
+                    el.setAttribute(DEFERRED_SRC_ATTR, http);
+                } else if (http) el.setAttribute(attr, http);
                 else el.removeAttribute(attr);
             }
         }
@@ -255,6 +274,7 @@ export function sanitizeMatrixHtml(
     registerHook();
     currentResolveMxc = opts?.resolveMxc;
     currentEmoticonSprite = opts?.emoticonSprite;
+    currentDeferSrc = opts?.deferSrc;
     try {
         return DOMPurify.sanitize(html, {
             ALLOWED_TAGS,
@@ -267,5 +287,6 @@ export function sanitizeMatrixHtml(
     } finally {
         currentResolveMxc = undefined;
         currentEmoticonSprite = undefined;
+        currentDeferSrc = undefined;
     }
 }
