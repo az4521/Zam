@@ -443,4 +443,28 @@ describe("native account map", () => {
         });
         expect(parseNativeAccount(raw, BOB.userId)).toBeNull();
     });
+
+    it("round-trips slidingSync when true and omits false or non-booleans", () => {
+        const raw = serializeNativeSession({ ...GOOD, slidingSync: true })!;
+        expect(JSON.parse(raw).slidingSync).toBe(true);
+        expect(parseNativeSession(raw)?.slidingSync).toBe(true);
+
+        for (const bad of [false, null, undefined, "true", 1]) {
+            const r = serializeNativeSession({
+                ...GOOD,
+                slidingSync: bad as never,
+            })!;
+            expect(JSON.parse(r)).not.toHaveProperty("slidingSync");
+            expect(parseNativeSession(r)?.slidingSync).toBeUndefined();
+        }
+
+        const mapRaw = serializeNativeAccounts([
+            { ...GOOD, slidingSync: true },
+            { ...BOB, slidingSync: false },
+        ]);
+        expect(parseNativeAccount(mapRaw, GOOD.userId)?.slidingSync).toBe(true);
+        expect(
+            parseNativeAccount(mapRaw, BOB.userId)?.slidingSync,
+        ).toBeUndefined();
+    });
 });

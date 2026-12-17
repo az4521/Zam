@@ -287,6 +287,9 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         long msgTs = System.currentTimeMillis();
         String msgBody = null;
         Bitmap msgImage = null;
+        long eventOriginTs = 0L;
+        boolean eventFetched = false;
+        String eventThreadRoot = null;
 
         try {
             SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -341,11 +344,13 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                 // isRoomReadElsewhere). Runs before the event is known, so it also
                 // applies to m.call.notify; see the note there.
                 boolean checkRead = session != null && roomId != null;
-                readElsewhere = checkRead ? isRoomReadElsewhere(hs, token, roomId, eventId) : Boolean.FALSE;
+                readElsewhere = checkRead
+                    ? isRoomReadElsewhere(session, roomId, eventId, 0L, false, null)
+                    : Boolean.FALSE;
                 if (checkRead && readElsewhere == null && !lastRequestAuthFailed()) {
                     // The request itself failed (no answer at all): one retry.
                     pauseQuietly(RETRY_DELAY_MS);
-                    readElsewhere = isRoomReadElsewhere(hs, token, roomId, eventId);
+                    readElsewhere = isRoomReadElsewhere(session, roomId, eventId, 0L, false, null);
                 }
                 // The token was refused (an expiry the record did not state,
                 // or a token revoked meanwhile): refresh once and check again.
@@ -368,7 +373,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                 break;
             }
             if (Boolean.TRUE.equals(readElsewhere)) {
-                PushLog.log(ctx, tag + "skipped: room already read (server count 0, receipt past it)");
+                PushLog.log(ctx, tag + "skipped: room already read");
                 // A backfill finds the room read meanwhile: the placeholder
                 // it came to fix is stale, so take the notification down.
                 if (backfill) cancelRoomNotification(ctx, postedBy, roomId);
@@ -428,12 +433,17 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                     }
                 }
                 if (event != null) {
+                    eventFetched = true;
                     sender = event.optString("sender", "");
                     long originTs = event.optLong("origin_server_ts", 0L);
-                    if (originTs > 0) msgTs = originTs;
+                    if (originTs > 0) {
+                        msgTs = originTs;
+                        eventOriginTs = originTs;
+                    }
                     // Read before decryption replaces the content: a thread
                     // relation stays outside the encryption.
-                    threadReply = isThreadReply(event.optJSONObject("content"));
+                    eventThreadRoot = PushReadCheck.threadRootOf(event.optJSONObject("content"));
+                    threadReply = eventThreadRoot != null;
                     // This service holds no E2EE keys, so an encrypted
                     // message is still m.room.encrypted here. Ask the web
                     // layer to decrypt it when the app is running (see
@@ -663,10 +673,10 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             }
             // Read once more: enrichment (headless decryption above all) can
             // take seconds, and a message pushed while the user is reading on
-            // another device is usually read by then. Only a definite 0 skips.
+            // another device is usually read by then. Only a definite read skips.
             if (session != null && Boolean.TRUE.equals(
-                    isRoomReadElsewhere(session.homeserverUrl, session.accessToken, roomId,
-                        eventId))) {
+                    isRoomReadElsewhere(session, roomId, eventId, eventOriginTs, eventFetched,
+                        eventThreadRoot))) {
                 PushLog.log(ctx, tag + "skipped: room read during enrichment");
                 return;
             }
@@ -703,23 +713,32 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         final boolean oauth;
         // Epoch ms the access token stops working; 0 when unknown.
         final long accessTokenExpiresAt;
+        // Whether this account uses MSC4186 sliding sync.
+        final boolean slidingSync;
 
         SessionRecord(String hs, String token, String user, String device) {
-            this(hs, token, user, device, false, 0L);
+            this(hs, token, user, device, false, 0L, false);
         }
 
         SessionRecord(String hs, String token, String user, String device,
                 boolean oauth, long accessTokenExpiresAt) {
+            this(hs, token, user, device, oauth, accessTokenExpiresAt, false);
+        }
+
+        SessionRecord(String hs, String token, String user, String device,
+                boolean oauth, long accessTokenExpiresAt, boolean slidingSync) {
             this.homeserverUrl = hs;
             this.accessToken = token;
             this.userId = user;
             this.deviceId = device;
             this.oauth = oauth;
             this.accessTokenExpiresAt = accessTokenExpiresAt;
+            this.slidingSync = slidingSync;
         }
 
         SessionRecord withToken(String token, long expiresAt) {
-            return new SessionRecord(homeserverUrl, token, userId, deviceId, oauth, expiresAt);
+            return new SessionRecord(homeserverUrl, token, userId, deviceId, oauth, expiresAt,
+                slidingSync);
         }
     }
 
@@ -1016,8 +1035,9 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                     && Double.isFinite(((Number) rawExpiry).doubleValue())
                     && ((Number) rawExpiry).doubleValue() > 0
                 ? ((Number) rawExpiry).longValue() : 0L;
+            boolean slidingSync = Boolean.TRUE.equals(o.opt("slidingSync"));
             return new SessionRecord(hs.replaceAll("/+$", ""), token, user, deviceId,
-                oauth, expiresAt);
+                oauth, expiresAt, slidingSync);
         } catch (Exception e) {
             return null; // not JSON, not an object, or anything unexpected
         }
@@ -1272,86 +1292,44 @@ public class MatrixMessagingService extends FirebaseMessagingService {
     private static final String PUSH_CHECK_CONN_ID = "zam-push-check";
 
     /**
-     * Whether the server reports nothing unread for this room. One simplified
-     * sliding sync request (MSC4186): timeout=0, the room as the only
-     * subscription, no lists.
+     * Whether the server reports this event/room already read elsewhere,
+     * respecting the account's sync transport (classic /v3/sync vs sliding sync
+     * receipts + timeline).
      *
      * Three outcomes, so the caller can retry a failed request:
-     *   TRUE  - the server reports 0 unread: the room is read elsewhere.
-     *   FALSE - the request answered, but the count is not 0 (or unreadable).
+     *   TRUE  - confirmed read elsewhere.
+     *   FALSE - answered, but unread or unknown.
      *   null  - the request itself failed (error, timeout, no body).
-     * Callers treat FALSE and null as "not known to be read": the notification
-     * still posts.
-     *
-     * Applied before the event is fetched, so call rings go through it too.
-     * That is safe: the server only pushes an event whose push actions
-     * notify, and those same actions count it in notification_count, so an
-     * unread ring is never 0. A ring the user already saw elsewhere is dropped.
-     *
-     * A 0 alone is not enough: Synapse (matrix.org) always sends 0 there. So
-     * a 0 is confirmed against GET /notifications, whose `read` flag both
-     * Synapse and tuwunel compute from receipts (see PushReadCheck). Only
-     * both agreeing skips the push; a failed confirmation is null (retry),
-     * an unconfirmed one FALSE.
      */
-    private static Boolean isRoomReadElsewhere(String hs, String token, String roomId,
-            String eventId) {
-        String json = fetchRoomCounts(hs, token, java.util.Collections.singleton(roomId));
+    private static Boolean isRoomReadElsewhere(SessionRecord session, String roomId,
+            String eventId, long eventTs, boolean threadKnown, String threadRoot) {
+        String json = fetchReadCheck(session, java.util.Collections.singleton(roomId));
         if (json == null) return null;
-        Integer unread = parseRoomUnread(json, roomId);
-        if (unread == null || unread != 0) return Boolean.FALSE;
-        String page = httpGet(hs + "/_matrix/client/v3/notifications?limit="
-            + PushReadCheck.NOTIFICATIONS_LIMIT, token);
-        if (page == null) return null;
-        return Boolean.TRUE.equals(PushReadCheck.notificationsSayRead(page, roomId, eventId));
+        if (!session.slidingSync) {
+            Integer unread = PushReadCheck.syncV3RoomUnread(json, roomId);
+            return unread != null && unread == 0;
+        }
+        return Boolean.TRUE.equals(PushReadCheck.slidingSyncEventRead(
+            json, roomId, session.userId, eventId, eventTs, threadKnown, threadRoot));
     }
 
     /**
-     * The raw simplified sliding sync response for these rooms (one request,
-     * each room a subscription with a one-event timeline and no state), for
-     * parseRoomUnread. No `pos`, so the server starts the connection afresh.
-     * Null when the request fails.
+     * One-shot read check over the account's sync transport. Null when the
+     * HTTP request itself failed.
      */
-    private static String fetchRoomCounts(String hs, String token,
+    private static String fetchReadCheck(SessionRecord session,
             java.util.Collection<String> roomIds) {
-        try {
-            JSONObject subscriptions = new JSONObject();
-            for (String roomId : roomIds) {
-                subscriptions.put(roomId, new JSONObject()
-                    .put("timeline_limit", 1)
-                    .put("required_state", new JSONArray()));
-            }
-            JSONObject request = new JSONObject()
-                .put("conn_id", PUSH_CHECK_CONN_ID)
-                .put("room_subscriptions", subscriptions);
-            return httpPostJson(hs + "/_matrix/client/unstable/org.matrix.simplified_msc3575"
-                + "/sync?timeout=0", token, request.toString());
-        } catch (Exception e) {
-            return null;
+        if (session == null || roomIds == null || roomIds.isEmpty()) return null;
+        if (!session.slidingSync) {
+            String filter = PushReadCheck.syncV3FilterJson(roomIds);
+            return httpGet(session.homeserverUrl
+                + "/_matrix/client/v3/sync?timeout=0&set_presence=offline&filter="
+                + enc(filter), session.accessToken);
         }
-    }
-
-    /**
-     * The room's unread count from a simplified sliding sync response: the
-     * larger of notification_count and highlight_count. Highlights are counted
-     * within notifications, so the result is 0 only when both are 0. Null (the
-     * unknown case) when the body is not JSON, the room is absent, or either
-     * field is missing or not a number.
-     */
-    static Integer parseRoomUnread(String json, String roomId) {
-        if (json == null || roomId == null) return null;
-        try {
-            JSONObject rooms = new JSONObject(json).optJSONObject("rooms");
-            JSONObject room = rooms != null ? rooms.optJSONObject(roomId) : null;
-            if (room == null) return null;
-            Object notifications = room.opt("notification_count");
-            Object highlights = room.opt("highlight_count");
-            if (!(notifications instanceof Number) || !(highlights instanceof Number)) return null;
-            return Math.max(((Number) notifications).intValue(),
-                ((Number) highlights).intValue());
-        } catch (Exception e) {
-            return null;
-        }
+        String body = PushReadCheck.slidingSyncRequestJson(PUSH_CHECK_CONN_ID, roomIds);
+        return httpPostJson(session.homeserverUrl
+            + "/_matrix/client/unstable/org.matrix.simplified_msc3575/sync?timeout=0",
+            session.accessToken, body);
     }
 
     private static JSONObject fetchEvent(String hs, String token, String roomId, String eventId) {
@@ -2094,11 +2072,9 @@ public class MatrixMessagingService extends FirebaseMessagingService {
 
     /**
      * After a badge push with a non-zero count: cancels this account's
-     * conversation notifications whose room the server now reports read (0
-     * unread). One request covers every room still showing. A room whose
-     * count is missing or non-zero, or a failed request, leaves its
-     * notification up. Same notification filter as cancelReadAccountMessages.
-     * Returns the count cancelled.
+     * conversation notifications whose room the server now reports read.
+     * One request covers every room still showing, respecting the account's
+     * sync transport. Returns the count cancelled.
      */
     private static int cancelReadRooms(Context ctx, String accountId) {
         SessionRecord session = sessionForAccount(ctx, accountId);
@@ -2108,21 +2084,52 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             NotificationManager nm = ctx.getSystemService(NotificationManager.class);
             if (nm == null) return 0;
             java.util.Map<String, Integer> idByRoom = new java.util.HashMap<>();
+            java.util.Map<String, java.util.List<String>> eventsByRoom = new java.util.HashMap<>();
+            java.util.Map<String, Long> latestTsByRoom = new java.util.HashMap<>();
             for (StatusBarNotification sbn : nm.getActiveNotifications()) {
                 if (!isAccountMessage(sbn, session.userId)) continue;
                 String room = notificationRoomId(sbn.getNotification());
-                if (room != null && (notificationId(session.userId, room) == sbn.getId()
-                        || room.hashCode() == sbn.getId())) idByRoom.put(room, sbn.getId());
+                if (room == null || (notificationId(session.userId, room) != sbn.getId()
+                        && room.hashCode() != sbn.getId())) continue;
+                idByRoom.put(room, sbn.getId());
+                java.util.List<String> ids = new java.util.ArrayList<>();
+                long latestTs = 0L;
+                NotificationCompat.MessagingStyle style = NotificationCompat.MessagingStyle
+                    .extractMessagingStyleFromNotification(sbn.getNotification());
+                if (style != null) {
+                    for (NotificationCompat.MessagingStyle.Message m : style.getMessages()) {
+                        if (m.getTimestamp() > latestTs) latestTs = m.getTimestamp();
+                        if (lineIsPlaceholder(m)) {
+                            for (String pid : placeholderIds(m)) {
+                                if (pid != null && !pid.isEmpty()) ids.add(pid);
+                            }
+                        } else {
+                            String eid = lineEventId(m);
+                            if (eid != null && !eid.isEmpty()) ids.add(eid);
+                        }
+                    }
+                }
+                eventsByRoom.put(room, ids);
+                latestTsByRoom.put(room, latestTs);
             }
             if (idByRoom.isEmpty()) return 0;
             session = withUsableToken(ctx, "badge push: ", session);
-            String json = fetchRoomCounts(session.homeserverUrl, session.accessToken,
-                idByRoom.keySet());
+            String json = fetchReadCheck(session, idByRoom.keySet());
             if (json == null) return 0;
             NotificationManagerCompat compat = NotificationManagerCompat.from(ctx);
             for (java.util.Map.Entry<String, Integer> e : idByRoom.entrySet()) {
-                Integer unread = parseRoomUnread(json, e.getKey());
-                if (unread == null || unread != 0) continue;
+                String roomId = e.getKey();
+                if (!session.slidingSync) {
+                    Integer unread = PushReadCheck.syncV3RoomUnread(json, roomId);
+                    if (unread == null || unread != 0) continue;
+                } else {
+                    long latestTs = latestTsByRoom.containsKey(roomId)
+                        ? latestTsByRoom.get(roomId) : 0L;
+                    if (!PushReadCheck.slidingSyncNotificationRead(
+                            json, roomId, session.userId, eventsByRoom.get(roomId), latestTs)) {
+                        continue;
+                    }
+                }
                 compat.cancel(e.getValue());
                 cancelled++;
             }

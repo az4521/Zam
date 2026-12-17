@@ -27,6 +27,7 @@ import {
     serializeNativeSession,
 } from "$lib/utils/nativeSessionRecord";
 import type { StoredAccount } from "$lib/utils/accounts";
+import { isSlidingSyncEnabled } from "$lib/matrix/slidingSyncPref";
 
 const KEY_HIDE_BODY = "matrix_hide_notification_body";
 // Read by MatrixMessagingService.java (KEY_RING_ENABLED): "false" → a DM call
@@ -68,6 +69,7 @@ export async function syncNativeSession(session: {
     /** Native OAuth sessions: client + issuer the token belongs to. */
     oauth?: { clientId: string; issuer: string } | null;
     accessTokenExpiresAt?: number | null;
+    slidingSync?: boolean | null;
 }): Promise<void> {
     if (!Capacitor.isNativePlatform()) return;
     const record = serializeNativeSession(session);
@@ -121,7 +123,12 @@ export function syncNativeAccounts(
     accounts: readonly StoredAccount[],
 ): Promise<void> {
     if (!Capacitor.isNativePlatform()) return Promise.resolve();
-    pendingAccounts = serializeNativeAccounts(accounts);
+    pendingAccounts = serializeNativeAccounts(
+        accounts.map((a) => ({
+            ...a,
+            slidingSync: isSlidingSyncEnabled(a.userId),
+        })),
+    );
     accountsWrite = accountsWrite.then(async () => {
         const value = pendingAccounts;
         if (value === null) return;

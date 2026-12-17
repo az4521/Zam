@@ -84,10 +84,22 @@ export interface NativeSessionRecord {
      * account has none yet; a malformed one is dropped, not the record.
      */
     pushTag?: string;
+    /**
+     * Whether this account uses MSC4186 sliding sync (`isSlidingSyncEnabled`).
+     * Absent when false/unset so older records and non-sliding sessions stay
+     * unchanged; push read checks follow the account's chosen sync transport.
+     */
+    slidingSync?: boolean;
 }
 
 function pushTagField(value: unknown): Pick<NativeSessionRecord, "pushTag"> {
     return isValidPushTag(value) ? { pushTag: value } : {};
+}
+
+function slidingSyncField(
+    value: unknown,
+): Pick<NativeSessionRecord, "slidingSync"> {
+    return value === true ? { slidingSync: true } : {};
 }
 
 function nonBlankString(value: unknown): string | null {
@@ -157,6 +169,7 @@ export function serializeNativeSession(input: {
     oauth?: { clientId: string; issuer: string } | null;
     accessTokenExpiresAt?: number | null;
     pushTag?: string | null;
+    slidingSync?: boolean | null;
 }): string | null {
     const homeserverUrl = validHomeserverUrl(input.homeserverUrl);
     const accessToken = nonBlankString(input.accessToken);
@@ -174,6 +187,7 @@ export function serializeNativeSession(input: {
         deviceId: nonBlankString(input.deviceId),
         ...oauthFields(input.oauth, input.accessTokenExpiresAt),
         ...pushTagField(input.pushTag),
+        ...slidingSyncField(input.slidingSync),
     };
     return JSON.stringify(record);
 }
@@ -219,6 +233,7 @@ export function parseNativeSession(raw: unknown): NativeSessionRecord | null {
         deviceId: nonBlankString(rawDevice),
         ...oauthFields(record.oauth, record.accessTokenExpiresAt),
         ...pushTagField(record.pushTag),
+        ...slidingSyncField(record.slidingSync),
     };
 }
 
@@ -247,6 +262,7 @@ export function serializeNativeAccounts(
         oauth?: { clientId: string; issuer: string } | null;
         accessTokenExpiresAt?: number | null;
         pushTag?: string | null;
+        slidingSync?: boolean | null;
     }[],
 ): string {
     const map: Record<string, string> = {};

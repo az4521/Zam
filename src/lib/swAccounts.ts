@@ -5,6 +5,7 @@
 
 import { serializeNativeAccounts } from "$lib/utils/nativeSessionRecord";
 import type { StoredAccount } from "$lib/utils/accounts";
+import { isSlidingSyncEnabled } from "$lib/matrix/slidingSyncPref";
 
 export function syncServiceWorkerAccounts(
     accounts: readonly StoredAccount[],
@@ -12,7 +13,14 @@ export function syncServiceWorkerAccounts(
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator))
         return;
     // The same { userId: record string } map the native side stores.
-    const records = JSON.parse(serializeNativeAccounts(accounts));
+    const records = JSON.parse(
+        serializeNativeAccounts(
+            accounts.map((a) => ({
+                ...a,
+                slidingSync: isSlidingSyncEnabled(a.userId),
+            })),
+        ),
+    );
     // `ready` waits for a worker that is not active yet; postMessage order is
     // preserved, so the newest snapshot is the one the worker ends up with.
     navigator.serviceWorker.ready

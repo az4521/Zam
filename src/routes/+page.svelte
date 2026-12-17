@@ -24,6 +24,7 @@
         noteSyncStateForMedia,
     } from "$lib/stores/mediaAuth.svelte";
     import { clearNativeSession, syncNativeSession } from "$lib/nativeSession";
+    import { isSlidingSyncEnabled } from "$lib/matrix/slidingSyncPref";
     // The crypto-store delete helper is deliberately NOT imported here: session
     // expiry must never wipe the crypto store (user decision, 2026-07-30 — only
     // an explicit logout does), and sessionTeardown.test.ts asserts on this
@@ -150,6 +151,7 @@
                 deviceId: auth.deviceId,
                 oauth: account?.oauth ?? null,
                 accessTokenExpiresAt: tokens.expiresAt ?? null,
+                slidingSync: isSlidingSyncEnabled(auth.userId),
             }).catch(() => {});
         }
     });

@@ -13,6 +13,7 @@ enum MatrixSession {
         let accessToken: String
         let userId: String
         let deviceId: String?
+        let slidingSync: Bool
     }
 
     static let recordKey = "matrix_session_record"
@@ -140,10 +141,12 @@ enum MatrixSession {
         } else if rawDevice != nil, !(rawDevice is NSNull) {
             return nil
         }
+        let slidingSync = (obj["slidingSync"] as? Bool) == true
         return Record(homeserverUrl: stripTrailingSlashes(hs),
                       accessToken: token,
                       userId: user,
-                      deviceId: device)
+                      deviceId: device,
+                      slidingSync: slidingSync)
     }
 
     private static func objectFromString(_ raw: String?) -> [String: Any]? {

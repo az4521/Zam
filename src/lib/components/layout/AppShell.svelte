@@ -442,6 +442,7 @@
     } from "$lib/pushDecrypt";
     import { Capacitor } from "@capacitor/core";
     import { App } from "@capacitor/app";
+    import { isSlidingSyncEnabled } from "$lib/matrix/slidingSyncPref";
 
     // Room shown in the RoomSettings modal (covers both room and space settings).
     let settingsRoom = $state<Room | null>(null);
@@ -2018,6 +2019,7 @@
                 oauth: loadStoredSession()?.oauth ?? null,
                 accessTokenExpiresAt:
                     loadStoredSession()?.accessTokenExpiresAt ?? null,
+                slidingSync: isSlidingSyncEnabled(auth.userId),
             }).catch(() => {});
         }
 

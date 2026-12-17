@@ -108,6 +108,9 @@ final class NotificationService: UNNotificationServiceExtension {
         var senderName: String? = nil
         var senderAvatar: Data? = nil
         var imageData: Data? = nil
+        var eventFetched = false
+        var originTs: Int64 = 0
+        var threadRoot: String? = nil
     }
 
     private enum Outcome {
@@ -174,16 +177,18 @@ final class NotificationService: UNNotificationServiceExtension {
         }
 
         if let s = session {
-            var readState = await isRoomReadElsewhere(s, room: room, eventId: eventId)
+            var readState = await isRoomReadElsewhere(s, room: room, eventId: eventId,
+                                                      eventTs: 0, threadKnown: false, threadRoot: nil)
             if readState == nil {
                 try? await Task.sleep(nanoseconds: Self.retryDelayNanos)
-                readState = await isRoomReadElsewhere(s, room: room, eventId: eventId)
+                readState = await isRoomReadElsewhere(s, room: room, eventId: eventId,
+                                                      eventTs: 0, threadKnown: false, threadRoot: nil)
                 if readState == nil {
                     PushLog.append(lp + "read check failed twice, notifying")
                 }
             }
             if readState == true {
-                PushLog.append(lp + "skipped: room already read (server count 0)")
+                PushLog.append(lp + "skipped: room already read")
                 setBest(UNMutableNotificationContent())
                 return
             }
@@ -222,7 +227,10 @@ final class NotificationService: UNNotificationServiceExtension {
 
         case .message(let m):
             if let s = session {
-                let again = await isRoomReadElsewhere(s, room: room, eventId: eventId)
+                let again = await isRoomReadElsewhere(s, room: room, eventId: eventId,
+                                                      eventTs: m.originTs,
+                                                      threadKnown: m.eventFetched,
+                                                      threadRoot: m.threadRoot)
                 if again == true {
                     PushLog.append(lp + "skipped: room read during enrichment")
                     setBest(UNMutableNotificationContent())
@@ -247,7 +255,8 @@ final class NotificationService: UNNotificationServiceExtension {
                 final = communication
             }
             Self.decorate(final, category: "zam.message", roomId: room, eventId: eventId,
-                          userId: session?.userId, unread: unread, timeSensitive: m.mention)
+                          userId: session?.userId, unread: unread, timeSensitive: m.mention,
+                          eventTs: m.originTs)
             setBest(final)
             PushLog.append(lp + "posted message")
         }
@@ -288,6 +297,11 @@ final class NotificationService: UNNotificationServiceExtension {
         let sender = Self.text(ev["sender"]) ?? ""
         let type = (ev["type"] as? String) ?? ""
         let content = (ev["content"] as? [String: Any]) ?? [:]
+        msg.eventFetched = true
+        if let ts = Self.int64Number(ev["origin_server_ts"]), ts > 0 {
+            msg.originTs = ts
+        }
+        msg.threadRoot = Self.threadRootOf(content)
 
         if type == "com.zam.call.kick" {
             return .suppress("moderator disconnect command")
@@ -491,73 +505,244 @@ final class NotificationService: UNNotificationServiceExtension {
         return (obj["enabled"] as? Bool) != false
     }
 
-    /// Unread count for these rooms from one simplified sliding sync request.
-    private func roomCounts(_ s: MatrixSession.Record, _ rooms: [String]) async -> [String: Int]? {
+    private static let slidingTimelineLimit = 30
+
+    private struct OwnReceipt {
+        let eventId: String
+        let scope: String?
+    }
+
+    /// One-shot read check over the account's chosen sync transport. Nil when
+    /// the request fails.
+    private func fetchReadCheck(_ s: MatrixSession.Record, _ rooms: [String]) async -> [String: Any]? {
+        guard !rooms.isEmpty else { return nil }
+        if !s.slidingSync {
+            let none: [String: Any] = ["not_types": ["*"]]
+            let state: [String: Any] = ["not_types": ["*"], "lazy_load_members": true]
+            let roomFilter: [String: Any] = [
+                "rooms": rooms,
+                "timeline": ["limit": 1],
+                "state": state,
+                "ephemeral": none,
+                "account_data": none,
+                "include_leave": false,
+            ]
+            let filter: [String: Any] = [
+                "room": roomFilter,
+                "presence": none,
+                "account_data": none,
+            ]
+            guard let filterData = try? JSONSerialization.data(withJSONObject: filter),
+                  let filterJson = String(data: filterData, encoding: .utf8) else {
+                return nil
+            }
+            return await getJSON(s, "/_matrix/client/v3/sync?timeout=0&set_presence=offline&filter="
+                + MatrixSession.enc(filterJson))
+        }
         var subscriptions: [String: Any] = [:]
         for room in rooms {
-            subscriptions[room] = ["timeline_limit": 1, "required_state": [Any]()] as [String: Any]
+            subscriptions[room] = [
+                "timeline_limit": Self.slidingTimelineLimit,
+                "required_state": [Any](),
+            ] as [String: Any]
         }
-        let body: [String: Any] = ["conn_id": "zam-push-check", "room_subscriptions": subscriptions]
+        let body: [String: Any] = [
+            "conn_id": "zam-push-check",
+            "room_subscriptions": subscriptions,
+            "extensions": [
+                "receipts": [
+                    "enabled": true,
+                    "rooms": rooms,
+                ] as [String: Any],
+            ],
+        ]
         guard let payload = try? JSONSerialization.data(withJSONObject: body),
               let url = URL(string: s.homeserverUrl + "/_matrix/client/unstable/org.matrix.simplified_msc3575/sync?timeout=0"),
-              let data = await MatrixSession.request("POST", url, token: s.accessToken, body: payload, timeout: 6),
-              let obj = MatrixSession.jsonObject(data),
-              let roomsObj = obj["rooms"] as? [String: Any] else {
+              let data = await MatrixSession.request("POST", url, token: s.accessToken, body: payload, timeout: 6) else {
             return nil
         }
-        var out: [String: Int] = [:]
-        for room in rooms {
-            guard let entry = roomsObj[room] as? [String: Any],
-                  let notifications = Self.number(entry["notification_count"]),
-                  let highlights = Self.number(entry["highlight_count"]) else {
+        return MatrixSession.jsonObject(data)
+    }
+
+    /// Whether the server reports this event/room already read elsewhere,
+    /// respecting the account's sync transport. Nil when the request failed.
+    private func isRoomReadElsewhere(_ s: MatrixSession.Record, room: String, eventId: String?,
+                                     eventTs: Int64, threadKnown: Bool,
+                                     threadRoot: String?) async -> Bool? {
+        guard let obj = await fetchReadCheck(s, [room]) else { return nil }
+        if !s.slidingSync {
+            guard let unread = Self.syncV3RoomUnread(obj, room: room) else { return false }
+            return unread == 0
+        }
+        return Self.slidingSyncEventRead(obj, room: room, selfUserId: s.userId,
+                                         eventId: eventId, eventTs: eventTs,
+                                         threadKnown: threadKnown, threadRoot: threadRoot) == true
+    }
+
+    private static func syncV3RoomUnread(_ obj: [String: Any], room: String) -> Int? {
+        guard let rooms = obj["rooms"] as? [String: Any],
+              let joined = rooms["join"] as? [String: Any],
+              let entry = joined[room] as? [String: Any],
+              let unread = entry["unread_notifications"] as? [String: Any],
+              let notifications = intNumber(unread["notification_count"]),
+              let highlights = intNumber(unread["highlight_count"]) else {
+            return nil
+        }
+        return max(notifications, highlights)
+    }
+
+    private static func threadRootOf(_ content: [String: Any]?) -> String? {
+        guard let content = content,
+              let rel = content["m.relates_to"] as? [String: Any],
+              (rel["rel_type"] as? String) == "m.thread",
+              let id = rel["event_id"] as? String, !id.isEmpty else {
+            return nil
+        }
+        return id
+    }
+
+    private static func receiptCovers(_ scope: String?, targetThread: String?) -> Bool {
+        guard let scope = scope else { return true }
+        guard let target = targetThread else { return scope == "main" }
+        return scope == target
+    }
+
+    private static func extractOwnReceipts(_ obj: [String: Any], room: String,
+                                           selfUserId: String) -> [OwnReceipt] {
+        guard let ext = obj["extensions"] as? [String: Any],
+              let receipts = ext["receipts"] as? [String: Any],
+              let rooms = receipts["rooms"] as? [String: Any],
+              let roomReceipt = rooms[room] as? [String: Any],
+              let content = roomReceipt["content"] as? [String: Any] else {
+            return []
+        }
+        var out: [OwnReceipt] = []
+        for (receiptEventId, rawByType) in content {
+            guard !receiptEventId.isEmpty, let byType = rawByType as? [String: Any] else {
                 continue
             }
-            out[room] = Int(max(notifications, highlights))
+            for type in ["m.read", "m.read.private"] {
+                guard let byUser = byType[type] as? [String: Any],
+                      let userEntry = byUser[selfUserId] as? [String: Any] else {
+                    continue
+                }
+                let rawThread = userEntry["thread_id"] as? String
+                let scope = (rawThread != nil && !rawThread!.isEmpty) ? rawThread : nil
+                out.append(OwnReceipt(eventId: receiptEventId, scope: scope))
+            }
         }
         return out
     }
 
-    /// Whether the room reads as read on the server: sliding sync says 0 AND
-    /// GET /notifications agrees. Synapse (matrix.org) sends dummy zeros for
-    /// notification_count in sliding sync, so a 0 alone proves nothing; the
-    /// /notifications `read` flag comes from receipts on Synapse and tuwunel.
-    /// Nil when a request failed. Mirrors PushReadCheck.java (Android).
-    private func isRoomReadElsewhere(_ s: MatrixSession.Record, room: String,
-                                     eventId: String?) async -> Bool? {
-        guard let counts = await roomCounts(s, [room]), let unread = counts[room] else {
-            return nil
-        }
-        if unread != 0 { return false }
-        guard let page = await getJSON(s, "/_matrix/client/v3/notifications?limit=50") else {
-            return nil
-        }
-        return Self.notificationsSayRead(page, room: room, eventId: eventId) == true
+    private static func hasPositiveCount(_ room: [String: Any]) -> Bool {
+        if let n = intNumber(room["notification_count"]), n > 0 { return true }
+        if let h = intNumber(room["highlight_count"]), h > 0 { return true }
+        return false
     }
 
-    /// Whether a /notifications page shows the room read. With an event id: that
-    /// entry's `read` flag, or nil when the page does not list it. Without one:
-    /// false when any room entry is unread, true when all are read. Nil when
-    /// nothing in the page belongs to the room.
-    private static func notificationsSayRead(_ page: [String: Any], room: String,
-                                             eventId: String?) -> Bool? {
-        guard let list = page["notifications"] as? [[String: Any]] else { return nil }
-        var sawRoom = false
-        var allRead = true
-        for entry in list {
-            guard (entry["room_id"] as? String) == room, let read = entry["read"] as? Bool else {
-                continue
-            }
-            if let eventId = eventId {
-                if let event = entry["event"] as? [String: Any],
-                   (event["event_id"] as? String) == eventId {
-                    return read
-                }
-                continue
-            }
-            sawRoom = true
-            if !read { allRead = false }
+    /// Mirrors PushReadCheck.slidingSyncEventRead() (Android).
+    private static func slidingSyncEventRead(_ obj: [String: Any], room roomId: String,
+                                             selfUserId: String, eventId: String?,
+                                             eventTs: Int64, threadKnown: Bool,
+                                             threadRoot: String?) -> Bool? {
+        guard let rooms = obj["rooms"] as? [String: Any],
+              let room = rooms[roomId] as? [String: Any] else {
+            return nil
         }
-        return sawRoom ? allRead : nil
+        if hasPositiveCount(room) { return false }
+        guard !selfUserId.isEmpty, let eventId = eventId, !eventId.isEmpty else {
+            return false
+        }
+        let ownReceipts = extractOwnReceipts(obj, room: roomId, selfUserId: selfUserId)
+        let timeline = (room["timeline"] as? [[String: Any]]) ?? []
+        var indexById: [String: Int] = [:]
+        var threadRoots: [String?] = Array(repeating: nil, count: timeline.count)
+        var senders: [String?] = Array(repeating: nil, count: timeline.count)
+        var types: [String?] = Array(repeating: nil, count: timeline.count)
+        var oldestTs: Int64 = 0
+        for (i, ev) in timeline.enumerated() {
+            if i == 0, let ts = int64Number(ev["origin_server_ts"]), ts > 0 {
+                oldestTs = ts
+            }
+            if let id = ev["event_id"] as? String, !id.isEmpty {
+                indexById[id] = i
+            }
+            threadRoots[i] = threadRootOf(ev["content"] as? [String: Any])
+            senders[i] = ev["sender"] as? String
+            types[i] = ev["type"] as? String
+        }
+
+        let idx = indexById[eventId]
+        let effectiveThreadKnown = threadKnown || idx != nil
+        let effectiveThread: String? = threadKnown ? threadRoot : (idx != nil ? threadRoots[idx!] : nil)
+
+        for r in ownReceipts where r.eventId == eventId {
+            if !effectiveThreadKnown || receiptCovers(r.scope, targetThread: effectiveThread) {
+                return true
+            }
+        }
+
+        if let idx = idx {
+            for r in ownReceipts {
+                guard receiptCovers(r.scope, targetThread: effectiveThread),
+                      let rIdx = indexById[r.eventId], rIdx >= idx else {
+                    continue
+                }
+                return true
+            }
+            if idx + 1 < timeline.count {
+                for j in (idx + 1)..<timeline.count {
+                    if senders[j] == selfUserId && types[j] != "m.reaction"
+                        && threadRoots[j] == effectiveThread {
+                        return true
+                    }
+                }
+            }
+            return false
+        }
+
+        if eventTs > 0 && oldestTs > 0 && eventTs < oldestTs {
+            for r in ownReceipts where indexById[r.eventId] != nil {
+                if threadKnown {
+                    if receiptCovers(r.scope, targetThread: threadRoot) { return true }
+                } else if r.scope == nil {
+                    return true
+                }
+            }
+        }
+
+        return false
+    }
+
+    private static func slidingSyncNotificationRead(_ obj: [String: Any], room roomId: String,
+                                                    selfUserId: String, eventIds: [String],
+                                                    latestTs: Int64) -> Bool {
+        guard !selfUserId.isEmpty else { return false }
+        var checked = false
+        for id in eventIds where !id.isEmpty {
+            checked = true
+            if slidingSyncEventRead(obj, room: roomId, selfUserId: selfUserId, eventId: id,
+                                    eventTs: latestTs, threadKnown: false, threadRoot: nil) != true {
+                return false
+            }
+        }
+        if checked { return true }
+
+        guard let rooms = obj["rooms"] as? [String: Any],
+              let room = rooms[roomId] as? [String: Any],
+              !hasPositiveCount(room),
+              let timeline = room["timeline"] as? [[String: Any]],
+              let last = timeline.last,
+              let lastId = last["event_id"] as? String, !lastId.isEmpty else {
+            return false
+        }
+        let lastThread = threadRootOf(last["content"] as? [String: Any])
+        for r in extractOwnReceipts(obj, room: roomId, selfUserId: selfUserId) where r.eventId == lastId {
+            if r.scope == nil || (lastThread == nil && r.scope == "main") {
+                return true
+            }
+        }
+        return false
     }
 
     /// Mirror of the active-session check: stay quiet while another device of
@@ -706,20 +891,37 @@ final class NotificationService: UNNotificationServiceExtension {
         guard let s = session else { return 0 }
         let items = await delivered()
         var rooms: [String] = []
+        var eventsByRoom: [String: [String]] = [:]
+        var latestTsByRoom: [String: Int64] = [:]
         for n in items {
             let info = n.request.content.userInfo
             guard Self.text(info["user_id"]) == s.userId,
-                  let room = Self.text(info["room_id"]),
-                  !rooms.contains(room) else {
+                  let room = Self.text(info["room_id"]) else {
                 continue
             }
-            rooms.append(room)
+            if !rooms.contains(room) { rooms.append(room) }
+            if let eid = Self.text(info["event_id"]) {
+                eventsByRoom[room, default: []].append(eid)
+            }
+            if let ts = Self.int64Number(info["event_ts"]), ts > (latestTsByRoom[room] ?? 0) {
+                latestTsByRoom[room] = ts
+            }
         }
-        guard !rooms.isEmpty, let counts = await roomCounts(s, rooms) else { return 0 }
-        let zero = rooms.filter { counts[$0] == 0 }
-        guard !zero.isEmpty,
-              let page = await getJSON(s, "/_matrix/client/v3/notifications?limit=50") else { return 0 }
-        let read = Set(zero.filter { Self.notificationsSayRead(page, room: $0, eventId: nil) == true })
+        guard !rooms.isEmpty, let obj = await fetchReadCheck(s, rooms) else { return 0 }
+        var read = Set<String>()
+        for room in rooms {
+            if !s.slidingSync {
+                if Self.syncV3RoomUnread(obj, room: room) == 0 {
+                    read.insert(room)
+                }
+            } else if Self.slidingSyncNotificationRead(
+                obj, room: room, selfUserId: s.userId,
+                eventIds: eventsByRoom[room] ?? [],
+                latestTs: latestTsByRoom[room] ?? 0
+            ) {
+                read.insert(room)
+            }
+        }
         var ids: [String] = []
         for n in items {
             let info = n.request.content.userInfo
@@ -740,7 +942,8 @@ final class NotificationService: UNNotificationServiceExtension {
     /// Thread id, category, userInfo (room_id, event_id, user_id), badge and
     /// interruption level, shared by every notification this service posts.
     private static func decorate(_ c: UNMutableNotificationContent, category: String, roomId: String,
-                                 eventId: String?, userId: String?, unread: Int?, timeSensitive: Bool) {
+                                 eventId: String?, userId: String?, unread: Int?, timeSensitive: Bool,
+                                 eventTs: Int64 = 0) {
         c.categoryIdentifier = category
         c.threadIdentifier = "\(userId ?? "none")|\(roomId)"
         var info: [AnyHashable: Any] = ["room_id": roomId]
@@ -749,6 +952,9 @@ final class NotificationService: UNNotificationServiceExtension {
         }
         if let user = userId {
             info["user_id"] = user
+        }
+        if eventTs > 0 {
+            info["event_ts"] = NSNumber(value: eventTs)
         }
         c.userInfo = info
         if let count = unread {
@@ -908,8 +1114,22 @@ final class NotificationService: UNNotificationServiceExtension {
     }
 
     private static func number(_ value: Any?) -> Double? {
-        if let n = value as? NSNumber {
+        if !(value is Bool), let n = value as? NSNumber {
             return n.doubleValue
+        }
+        return nil
+    }
+
+    private static func intNumber(_ value: Any?) -> Int? {
+        if !(value is Bool), let n = value as? NSNumber {
+            return n.intValue
+        }
+        return nil
+    }
+
+    private static func int64Number(_ value: Any?) -> Int64? {
+        if !(value is Bool), let n = value as? NSNumber {
+            return n.int64Value
         }
         return nil
     }

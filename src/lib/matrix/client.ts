@@ -5468,6 +5468,7 @@ export async function initServiceWorker(): Promise<void> {
         deviceId: devId,
         oauth: plainOauth(sameAccount?.oauth),
         accessTokenExpiresAt: plainExpiresAt(sameAccount?.accessTokenExpiresAt),
+        slidingSync: uid ? isSlidingSyncEnabled(uid) : false,
     };
     const notifMsg = {
         type: "SET_NOTIF_PRIVACY",
@@ -5538,6 +5539,7 @@ export function updateServiceWorkerAuth(accessToken?: string): void {
         deviceId: matrixClient?.getDeviceId() ?? undefined,
         oauth: plainOauth(sameAccount?.oauth),
         accessTokenExpiresAt: plainExpiresAt(sameAccount?.accessTokenExpiresAt),
+        slidingSync: uid ? isSlidingSyncEnabled(uid) : false,
     };
     // Keep the controllerchange re-post on the new account's token.
     latestSwAuthMessage = authMsg;
