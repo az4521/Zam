@@ -4,6 +4,7 @@ import {
     serverSupports,
     labelUnstableFeature,
     hasUnstableFeature,
+    isUrlPreviewDisabled,
 } from "./serverCapabilities";
 
 describe("specAtLeast", () => {
@@ -84,5 +85,19 @@ describe("hasUnstableFeature", () => {
             ),
         ).toBe(false);
         expect(hasUnstableFeature(undefined, "org.matrix.msc4140")).toBe(false);
+    });
+});
+
+describe("isUrlPreviewDisabled", () => {
+    it("is true only for an explicit enabled: false", () => {
+        expect(
+            isUrlPreviewDisabled({ "m.preview_url": { enabled: false } }),
+        ).toBe(true);
+        expect(
+            isUrlPreviewDisabled({ "m.preview_url": { enabled: true } }),
+        ).toBe(false);
+        expect(isUrlPreviewDisabled({})).toBe(false);
+        expect(isUrlPreviewDisabled({ "m.preview_url": null })).toBe(false);
+        expect(isUrlPreviewDisabled({ "m.preview_url": {} })).toBe(false);
     });
 });

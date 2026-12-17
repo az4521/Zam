@@ -121,7 +121,10 @@ const SLIDING_ROOM_STATE: string[][] = [
     ["org.matrix.msc4284.policy", ""],
     ["m.space.child", "*"],
     ["m.call.member", "*"],
-    ["m.rtc.member", "*"],
+    // MatrixRTC slots are state (v1.20 stable name, plus the MSC4143 unstable
+    // name). Members are sticky messages, so they are not listed here.
+    ["m.rtc.slot", "*"],
+    ["org.matrix.msc4143.rtc.slot", "*"],
     // Room widgets (the open room only): the app bar and widget panel list them.
     ["im.vector.modular.widgets", "*"],
     ["m.widget", "*"],

@@ -1,5 +1,5 @@
 import { escapeHtml, parseMarkdown } from "./markdown";
-import { parseMatrixLink } from "./matrixLinks";
+import { matrixToUrl, parseMatrixLink } from "./matrixLinks";
 
 /**
  * A composer map entry for a room link: a "#Room" token whose value is a
@@ -158,7 +158,7 @@ export function buildFormattedBody(
         for (const shortcode of shortcodes) {
             const mxcUrl = lookup.get(shortcode);
             if (mxcUrl) {
-                const tag = `<img data-mx-emoticon src="${mxcUrl}" alt="${shortcode}" title="${shortcode}" height="32" />`;
+                const tag = `<img data-mx-emoticon src="${escapeHtml(mxcUrl)}" alt="${shortcode}" title="${shortcode}" height="32" />`;
                 html = html.replaceAll(`:${shortcode}:`, tag);
                 changed = true;
             }
@@ -218,8 +218,13 @@ export function buildFormattedBody(
             continue;
         }
         if (new RegExp(pattern).test(plain)) {
-            const link = `<a href="https://matrix.to/#/${userId}">${token}</a>`;
-            html = html.replace(new RegExp(pattern, "g"), link);
+            // The token and the id are escaped like the room-link branch above:
+            // html holds the escaped form. The id is percent-encoded (spec v1.20
+            // requires matrix.to identifiers to be).
+            const htmlToken = escapeHtml(token);
+            const htmlPattern = `${htmlToken.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w:.-])`;
+            const link = `<a href="${escapeHtml(matrixToUrl(userId))}">${htmlToken}</a>`;
+            html = html.replace(new RegExp(htmlPattern, "g"), () => link);
             if (!mentionedUserIds.includes(userId))
                 mentionedUserIds.push(userId);
             changed = true;

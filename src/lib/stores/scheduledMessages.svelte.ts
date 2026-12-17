@@ -1,7 +1,9 @@
-// Scheduled send (MSC4140): the account's messages the server is holding to
-// send later. The server is the source of truth; this store mirrors its list
-// and keeps a per-device plain-text preview of what this device scheduled
-// (encrypted rooms' copies on the server are ciphertext).
+// Scheduled send (MSC4140 delayed events): the account's messages the server
+// is holding to send later. The server is the source of truth; this store
+// mirrors its list and keeps a per-device plain-text preview of what this
+// device scheduled (encrypted rooms' copies on the server are ciphertext).
+// On a server with only the stable API there is no list endpoint, so the list
+// shows the messages scheduled from this device (the ones with a record here).
 //
 // Refreshes are imperative (on first use, after every action, and when the
 // soonest message falls due), never from a tracked `$effect`.
@@ -9,11 +11,13 @@ import { t } from "$lib/i18n";
 import {
     cancelScheduledEvent,
     delayedEventsAdvertised,
+    delayedEventsMaxDelay,
     listScheduledEvents,
     scheduleRoomMessage,
     sendScheduledEventNow,
 } from "$lib/matrix/client";
 import { auth } from "$lib/stores/auth.svelte";
+import { isDelayTooLarge } from "$lib/utils/delayedEvents";
 import { readScoped, writeScoped } from "$lib/utils/scopedStorage";
 import { onSessionTeardown } from "$lib/utils/sessionCleanup";
 import {
@@ -70,7 +74,10 @@ export async function refreshScheduled(): Promise<void> {
     let items: ScheduledMessage[];
     try {
         const previews = readPreviews();
-        items = toScheduledMessages(await listScheduledEvents(), previews);
+        items = toScheduledMessages(
+            await listScheduledEvents(Object.keys(previews)),
+            previews,
+        );
         if (seq !== refreshSeq) return;
         writePreviews(prunePreviews(previews, items));
     } catch (e) {
@@ -123,9 +130,14 @@ export async function scheduleMessage(
             delayUntil(sendAt, Date.now()),
         );
     } catch (e) {
-        const err = e as { errcode?: string; data?: { max_delay?: number } };
-        if (err.errcode === "M_MAX_DELAY_EXCEEDED") {
-            const days = Math.floor((err.data?.max_delay ?? 0) / 86_400_000);
+        if (isDelayTooLarge(e)) {
+            const data = (e as { data?: Record<string, unknown> }).data;
+            const reported = data?.max_delay ?? data?.max_delay_ms;
+            const max =
+                typeof reported === "number"
+                    ? reported
+                    : await delayedEventsMaxDelay();
+            const days = Math.floor((max ?? 0) / 86_400_000);
             throw new Error(
                 days >= 1
                     ? t("scheduledMessages.tooFarAheadDays", { days })

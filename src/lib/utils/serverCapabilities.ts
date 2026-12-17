@@ -107,3 +107,17 @@ export function hasUnstableFeature(
 ): boolean {
     return features?.[key] === true;
 }
+
+/**
+ * Whether the homeserver has turned URL previews off with the spec v1.20
+ * `m.preview_url` capability. Only an explicit `enabled: false` counts; an
+ * absent capability (older servers) leaves previews on.
+ */
+export function isUrlPreviewDisabled(caps: Record<string, unknown>): boolean {
+    const cap = caps["m.preview_url"];
+    return (
+        typeof cap === "object" &&
+        cap !== null &&
+        (cap as { enabled?: unknown }).enabled === false
+    );
+}

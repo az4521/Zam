@@ -54,7 +54,12 @@ import {
     type IWidgetApiRequest,
 } from "matrix-widget-api";
 import { parseMatrixLink } from "$lib/utils/matrixLinks";
-import { getRoomDisplayName, holdSlidingSyncRoom } from "$lib/matrix/client";
+import {
+    getRoomDisplayName,
+    holdSlidingSyncRoom,
+    sendDelayedRoomEvent,
+    updateDelayedEvent,
+} from "$lib/matrix/client";
 import {
     captureClient,
     getClient,
@@ -951,24 +956,15 @@ export class ZamWidgetDriver extends WidgetDriver {
         roomId: string | null = null,
     ): Promise<ISendDelayedEventDetails> {
         const target = this.resolveRoom(roomId);
-        const client = this.client();
-        const res =
-            stateKey === null
-                ? await client._unstable_sendDelayedEvent(
-                      target,
-                      delay,
-                      null,
-                      eventType as never,
-                      content as never,
-                  )
-                : await client._unstable_sendDelayedStateEvent(
-                      target,
-                      delay,
-                      eventType as never,
-                      content as never,
-                      stateKey,
-                  );
-        return { roomId: target, delayId: res.delay_id };
+        const delayId = await sendDelayedRoomEvent(
+            target,
+            delay,
+            eventType,
+            content as Record<string, unknown>,
+            stateKey === null ? {} : { stateKey },
+            this.deps.owner,
+        );
+        return { roomId: target, delayId };
     }
 
     /** Delayed and sticky; a plain delayed event without sticky support. */
@@ -980,17 +976,16 @@ export class ZamWidgetDriver extends WidgetDriver {
         roomId: string | null = null,
     ): Promise<ISendDelayedEventDetails> {
         const target = this.resolveRoom(roomId);
-        const client = this.client();
         try {
-            const res = await client._unstable_sendStickyDelayedEvent(
+            const delayId = await sendDelayedRoomEvent(
                 target,
-                stickyDurationMs,
                 delay,
-                null,
-                eventType as never,
-                content as never,
+                eventType,
+                content as Record<string, unknown>,
+                { stickyDurationMs },
+                this.deps.owner,
             );
-            return { roomId: target, delayId: res.delay_id };
+            return { roomId: target, delayId };
         } catch (e) {
             if (!(e instanceof UnsupportedStickyEventsEndpointError)) throw e;
             return this.sendDelayedEvent(
@@ -1004,17 +999,17 @@ export class ZamWidgetDriver extends WidgetDriver {
     }
 
     override async cancelScheduledDelayedEvent(delayId: string): Promise<void> {
-        await this.client()._unstable_cancelScheduledDelayedEvent(delayId);
+        await updateDelayedEvent(delayId, "cancel", this.deps.owner);
     }
 
     override async restartScheduledDelayedEvent(
         delayId: string,
     ): Promise<void> {
-        await this.client()._unstable_restartScheduledDelayedEvent(delayId);
+        await updateDelayedEvent(delayId, "restart", this.deps.owner);
     }
 
     override async sendScheduledDelayedEvent(delayId: string): Promise<void> {
-        await this.client()._unstable_sendScheduledDelayedEvent(delayId);
+        await updateDelayedEvent(delayId, "send", this.deps.owner);
     }
 
     /**

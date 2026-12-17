@@ -32,7 +32,7 @@ describe("buildFormattedBody", () => {
             customEmojis: [],
         });
         expect(r.html).toContain(
-            '<a href="https://matrix.to/#/@alice:hs">@alice</a>',
+            '<a href="https://matrix.to/#/%40alice%3Ahs">@alice</a>',
         );
         expect(r.mentionedUserIds).toEqual(["@alice:hs"]);
     });
@@ -93,7 +93,7 @@ describe("buildFormattedBody", () => {
         });
         expect(r.html).toContain("<strong>hi</strong>");
         expect(r.html).toContain(
-            '<a href="https://matrix.to/#/@a:hs">@alice</a>',
+            '<a href="https://matrix.to/#/%40a%3Ahs">@alice</a>',
         );
         expect(r.html).toContain('<img data-mx-emoticon src="mxc://h/x"');
         expect(r.mentionedUserIds).toEqual(["@a:hs"]);
@@ -109,7 +109,7 @@ describe("buildFormattedBody — typed @user:server mentions (memberIds)", () =>
         });
         expect(r.mentionedUserIds).toEqual(["@_ooye_mystravil:matrix.hs"]);
         expect(r.html).toContain(
-            '<a href="https://matrix.to/#/@_ooye_mystravil:matrix.hs">@_ooye_mystravil:matrix.hs</a>',
+            '<a href="https://matrix.to/#/%40_ooye_mystravil%3Amatrix.hs">@_ooye_mystravil:matrix.hs</a>',
         );
     });
 
@@ -140,7 +140,7 @@ describe("buildFormattedBody — typed @user:server mentions (memberIds)", () =>
         });
         expect(r.mentionedUserIds).toEqual(["@alice:hs.tld"]);
         expect(r.html).toContain(
-            '<a href="https://matrix.to/#/@alice:hs.tld">@alice:hs.tld</a>,',
+            '<a href="https://matrix.to/#/%40alice%3Ahs.tld">@alice:hs.tld</a>,',
         );
     });
 
@@ -206,7 +206,7 @@ describe("mentionsFromHtml", () => {
     it("reads a plain pill into token → userId", () => {
         expect(
             mentionsFromHtml(
-                'hi <a href="https://matrix.to/#/@alice:hs">@Alice</a>',
+                'hi <a href="https://matrix.to/#/%40alice%3Ahs">@Alice</a>',
             ),
         ).toEqual(new Map([["@Alice", "@alice:hs"]]));
     });
@@ -253,7 +253,7 @@ describe("mentionsFromHtml", () => {
 
     it("skips empty link text and handles absent html", () => {
         expect(
-            mentionsFromHtml('<a href="https://matrix.to/#/@a:hs"> </a>'),
+            mentionsFromHtml('<a href="https://matrix.to/#/%40a%3Ahs"> </a>'),
         ).toEqual(new Map());
         expect(mentionsFromHtml(undefined)).toEqual(new Map());
         expect(mentionsFromHtml(null)).toEqual(new Map());
@@ -297,10 +297,42 @@ describe("room links from the # autocomplete", () => {
     });
 
     it("round-trips room links through mentionsFromHtml for edits", () => {
-        const html = `<a href="${link}">#general</a> and <a href="${uri.replace("&", "&amp;")}">#Q&amp;A</a> and <a href="https://matrix.to/#/@a:hs">@a</a>`;
+        const html = `<a href="${link}">#general</a> and <a href="${uri.replace("&", "&amp;")}">#Q&amp;A</a> and <a href="https://matrix.to/#/%40a%3Ahs">@a</a>`;
         const map = mentionsFromHtml(html);
         expect(map.get("#general")).toBe(link);
         expect(map.get("#Q&A")).toBe(uri);
         expect(map.get("@a")).toBe("@a:hs");
+    });
+});
+
+describe("buildFormattedBody — escaping of links and emoji", () => {
+    it("percent-encodes the user id in a mention matrix.to href", () => {
+        const r = buildFormattedBody("hi @alice", {
+            mentions: new Map([["@alice", "@alice:example.org"]]),
+            customEmojis: [],
+        });
+        expect(r.html).toContain(
+            '<a href="https://matrix.to/#/%40alice%3Aexample.org">@alice</a>',
+        );
+    });
+
+    it("escapes a quote in a custom emoji mxc url", () => {
+        const r = buildFormattedBody(":party:", {
+            mentions: new Map(),
+            customEmojis: [
+                { shortcode: "party", mxcUrl: 'mxc://h/x" onerror="x' },
+            ],
+        });
+        expect(r.html).not.toContain('onerror="x"');
+        expect(r.html).toContain("mxc://h/x&quot; onerror=&quot;x");
+    });
+
+    it("encodes a quote in a mentioned user id so it cannot break the href", () => {
+        const r = buildFormattedBody("hi @evil", {
+            mentions: new Map([["@evil", '@e"x:hs']]),
+            customEmojis: [],
+        });
+        expect(r.html).toContain('href="https://matrix.to/#/%40e%22x%3Ahs"');
+        expect(r.html).not.toContain('@e"x:hs"');
     });
 });
