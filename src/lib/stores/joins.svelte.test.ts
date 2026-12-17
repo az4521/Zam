@@ -22,6 +22,12 @@ const h = vi.hoisted(() => ({
             ) => Promise<void>
         >(),
     isJoinedOnServer: vi.fn<(roomId: string) => Promise<boolean>>(),
+    getRoomPreview:
+        vi.fn<
+            (
+                roomIdOrAlias: string,
+            ) => Promise<{ isSpace: boolean; name: string | null } | null>
+        >(),
     getRoomIdForAlias:
         vi.fn<
             (alias: string) => Promise<{ roomId: string; servers: string[] }>
@@ -47,6 +53,7 @@ vi.mock("$lib/matrix/client", () => ({
     joinRoomByAlias: h.joinRoomByAlias,
     joinRoom: h.joinRoom,
     isJoinedOnServer: h.isJoinedOnServer,
+    getRoomPreview: h.getRoomPreview,
     getRoomIdForAlias: h.getRoomIdForAlias,
     getOwnUserId: h.getOwnUserId,
     getRoom: h.getRoom,
@@ -101,6 +108,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     h.getOwnUserId.mockReturnValue("@me:server");
     h.getRoom.mockReturnValue(null);
+    h.getRoomPreview.mockResolvedValue(null);
     h.showToast.mockReturnValue(7);
 });
 
@@ -173,6 +181,33 @@ describe("joins store", () => {
         expect(opts?.action?.label).toBe("Open");
         opts?.action?.run();
         expect(h.navigateToRoom).toHaveBeenCalledWith(HQ_ID);
+    });
+
+    it("asks the summary after a join started without a preview", async () => {
+        // /join (or a dialog submit before the preview loaded) knows neither
+        // the type nor the name; right after /join the SDK Room may still
+        // lack its create event and call a space a room.
+        h.joinRoomByAlias.mockResolvedValue("!space:matrix.org");
+        h.getRoomPreview.mockResolvedValue({
+            isSpace: true,
+            name: "Matrix Community",
+        });
+        h.getRoom.mockReturnValue({ isSpaceRoom: () => false });
+
+        const outcome = startJoin({
+            address: "#community:matrix.org",
+            attached: false,
+        });
+        await expect(outcome).resolves.toMatchObject({
+            status: "joined",
+            isSpace: true,
+        });
+        expect(h.getRoomPreview).toHaveBeenCalledWith("!space:matrix.org");
+        const [message, opts] = h.showToast.mock.calls[0];
+        expect(message).toBe("Joined Matrix Community");
+        opts?.action?.run();
+        expect(h.setActiveSpace).toHaveBeenCalledWith("!space:matrix.org");
+        expect(h.navigateToRoom).not.toHaveBeenCalled();
     });
 
     it("keeps a detached failure, and Retry runs it again from a fresh start", async () => {

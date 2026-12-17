@@ -17,6 +17,7 @@ import {
     getOwnUserId,
     getRoom,
     getRoomIdForAlias,
+    getRoomPreview,
     isJoinedOnServer,
     joinRoom,
     joinRoomByAlias,
@@ -187,7 +188,29 @@ async function runJoin(
         roomId = joined;
     }
     if (!owned()) return ABANDONED;
+    await describeJoinedRoom(key, roomId);
+    if (!owned()) return ABANDONED;
     return succeed(key, roomId);
+}
+
+/**
+ * A join started without a preview (submitted before it loaded, or `/join`)
+ * knows neither whether the room is a space nor its name. Ask the summary
+ * now: right after `/join` the SDK's Room can still lack its create event,
+ * so `isSpaceRoom()` would read a space as a room and land it in Home.
+ */
+async function describeJoinedRoom(key: string, roomId: string): Promise<void> {
+    const live = findEntry(key);
+    if (!live || live.isSpace !== null) return;
+    try {
+        const preview = await getRoomPreview(roomId);
+        const now = findEntry(key);
+        if (!preview || !now) return;
+        now.isSpace = preview.isSpace;
+        if (now.label === key && preview.name) now.label = preview.name;
+    } catch {
+        // No summary: landing falls back to the joined room itself.
+    }
 }
 
 /**
