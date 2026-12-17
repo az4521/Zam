@@ -4,6 +4,23 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.69.0
+
+✨ **New**
+
+- **See a room before you join it, and watch the join happen.** The Join dialog now previews the room (name, avatar, topic, member count, whether it's a space) and shows each step while joining, with a heads-up when a large room may take several minutes.
+- **Joins keep going in the background.** You can close the Join dialog or use `/join`, and the join carries on in a new Joining section at the top of the room list, where it can be opened, retried or dismissed. Rows started from `/join` or the directory are named from the room summary, and a join your server gave up on says how long it ran.
+- **Media preview setting.** Choose whether images, videos, stickers and link preview images load on their own: always, only in private rooms, or never, with a per-room override and a Show media button on anything hidden. You can also hide avatars on room invites. The setting follows your account to other Matrix clients that support it (Matrix v1.20).
+- **Self-host Zam on your own domain.** The web build reads an optional `config.json` at startup for the default homeserver, a locked homeserver, your own push gateway and web push key, and other service settings, and a Docker image is published to GHCR with each release. See `SELF_HOSTING.md`.
+
+🐛 **Fixed**
+
+- **Security update for encryption.** Updated matrix-js-sdk and its crypto library, which include fixes for critical encryption vulnerabilities.
+- **Scheduled messages work on servers with stable delayed events.** Homeservers that follow Matrix v1.20 are now detected and used for scheduled sends and widget delayed events. Before, Zam didn't recognise these servers and hid scheduled send.
+- **No link preview requests when your server has turned them off.**
+- **Mention links follow the Matrix spec.** User IDs in mention links are now encoded, so other clients and matrix.to read them correctly.
+- **Join progress text is translated** into every supported language.
+
 ## v1.68.11
 
 🐛 **Fixed**
