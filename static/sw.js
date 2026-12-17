@@ -2028,6 +2028,75 @@ async function fetchRoomUnreadCounts(roomIds, session) {
 	}
 }
 
+// Page size of the /notifications confirmation: the pushed event is near the top.
+const NOTIFICATIONS_LIMIT = 50;
+
+/**
+ * Whether a GET /notifications page shows the room read. With an event id:
+ * that entry's `read` flag, or null when the page does not list it. Without
+ * one: false when any of the room's entries is unread, true when all are read.
+ * Null when the body is unreadable or nothing belongs to the room.
+ * Hand-mirrors PushReadCheck.notificationsSayRead() (Android).
+ */
+function notificationsSayRead(json, roomId, eventId) {
+	const list = json && Array.isArray(json.notifications) ? json.notifications : null;
+	if (!list) return null;
+	let sawRoom = false;
+	let allRead = true;
+	for (const entry of list) {
+		if (!entry || entry.room_id !== roomId) continue;
+		if (typeof entry.read !== "boolean") continue;
+		if (eventId) {
+			if (entry.event && entry.event.event_id === eventId) return entry.read;
+			continue;
+		}
+		sawRoom = true;
+		if (!entry.read) allRead = false;
+	}
+	return sawRoom ? allRead : null;
+}
+
+/**
+ * Rooms the server reports read: sliding sync says 0 AND GET /notifications
+ * agrees. Synapse (matrix.org) sends dummy zeros for notification_count in
+ * sliding sync, so a 0 alone proves nothing there; the /notifications `read`
+ * flag comes from receipts on both Synapse and tuwunel. eventIds maps a room
+ * to the pushed event, when known. Returns a Set; empty on any failure.
+ */
+async function fetchReadRooms(roomIds, session, eventIds = {}) {
+	const read = new Set();
+	await authReady;
+	if (!session || !roomIds.length) return read;
+	// Refresh here so both requests below carry the same live token.
+	if (sessionNeedsRefresh(session, Date.now())) {
+		const refreshed = await refreshSwSession(session);
+		if (refreshed) session = refreshed;
+	}
+	const counts = await fetchRoomUnreadCounts(roomIds, session);
+	if (!counts) return read;
+	const zero = roomIds.filter((roomId) => counts[roomId] === 0);
+	if (!zero.length) return read;
+	try {
+		const base = session.homeserverUrl.endsWith("/")
+			? session.homeserverUrl.slice(0, -1)
+			: session.homeserverUrl;
+		const res = await fetch(
+			`${base}/_matrix/client/v3/notifications?limit=${NOTIFICATIONS_LIMIT}`,
+			{ headers: { Authorization: `Bearer ${session.accessToken}` } },
+		);
+		if (!res.ok) return read;
+		const json = await res.json();
+		for (const roomId of zero) {
+			if (notificationsSayRead(json, roomId, eventIds[roomId]) === true) {
+				read.add(roomId);
+			}
+		}
+	} catch {
+		// Unconfirmed: nothing counts as read.
+	}
+	return read;
+}
+
 /**
  * After a badge push (no room): close this account's message notifications
  * whose room the server now reports read. Calls and invites are left alone.
@@ -2050,10 +2119,9 @@ async function closeReadRoomNotifications(session) {
 		byRoom.get(d.roomId).push(n);
 	}
 	if (byRoom.size === 0) return;
-	const counts = await fetchRoomUnreadCounts([...byRoom.keys()], session);
-	if (!counts) return;
+	const read = await fetchReadRooms([...byRoom.keys()], session);
 	for (const [roomId, notifications] of byRoom) {
-		if (counts[roomId] !== 0) continue;
+		if (!read.has(roomId)) continue;
 		for (const n of notifications) n.close();
 	}
 }
@@ -2891,11 +2959,14 @@ self.addEventListener("push", (event) => {
 			}
 			// Already read elsewhere: a push queued while this device slept, or
 			// one the user read on another device while it was being built
-			// (decryption can take seconds). Only a definite 0 skips. Invites
-			// are exempt: an invited room's count says nothing about the invite.
+			// (decryption can take seconds). Only a confirmed read skips (see
+			// fetchReadRooms). Invites are exempt: an invited room's count says
+			// nothing about the invite.
 			if (session && data.room_id && !n.isInvite) {
-				const counts = await fetchRoomUnreadCounts([data.room_id], session);
-				if (counts && counts[data.room_id] === 0) {
+				const read = await fetchReadRooms([data.room_id], session, {
+					[data.room_id]: data.event_id,
+				});
+				if (read.has(data.room_id)) {
 					await showAndCloseSilently();
 					return;
 				}

@@ -174,10 +174,10 @@ final class NotificationService: UNNotificationServiceExtension {
         }
 
         if let s = session {
-            var readState = await isRoomReadElsewhere(s, room: room)
+            var readState = await isRoomReadElsewhere(s, room: room, eventId: eventId)
             if readState == nil {
                 try? await Task.sleep(nanoseconds: Self.retryDelayNanos)
-                readState = await isRoomReadElsewhere(s, room: room)
+                readState = await isRoomReadElsewhere(s, room: room, eventId: eventId)
                 if readState == nil {
                     PushLog.append(lp + "read check failed twice, notifying")
                 }
@@ -222,7 +222,7 @@ final class NotificationService: UNNotificationServiceExtension {
 
         case .message(let m):
             if let s = session {
-                let again = await isRoomReadElsewhere(s, room: room)
+                let again = await isRoomReadElsewhere(s, room: room, eventId: eventId)
                 if again == true {
                     PushLog.append(lp + "skipped: room read during enrichment")
                     setBest(UNMutableNotificationContent())
@@ -517,12 +517,47 @@ final class NotificationService: UNNotificationServiceExtension {
         return out
     }
 
-    /// Whether the room reads as 0 unread on the server. Nil when the request failed.
-    private func isRoomReadElsewhere(_ s: MatrixSession.Record, room: String) async -> Bool? {
+    /// Whether the room reads as read on the server: sliding sync says 0 AND
+    /// GET /notifications agrees. Synapse (matrix.org) sends dummy zeros for
+    /// notification_count in sliding sync, so a 0 alone proves nothing; the
+    /// /notifications `read` flag comes from receipts on Synapse and tuwunel.
+    /// Nil when a request failed. Mirrors PushReadCheck.java (Android).
+    private func isRoomReadElsewhere(_ s: MatrixSession.Record, room: String,
+                                     eventId: String?) async -> Bool? {
         guard let counts = await roomCounts(s, [room]), let unread = counts[room] else {
             return nil
         }
-        return unread == 0
+        if unread != 0 { return false }
+        guard let page = await getJSON(s, "/_matrix/client/v3/notifications?limit=50") else {
+            return nil
+        }
+        return Self.notificationsSayRead(page, room: room, eventId: eventId) == true
+    }
+
+    /// Whether a /notifications page shows the room read. With an event id: that
+    /// entry's `read` flag, or nil when the page does not list it. Without one:
+    /// false when any room entry is unread, true when all are read. Nil when
+    /// nothing in the page belongs to the room.
+    private static func notificationsSayRead(_ page: [String: Any], room: String,
+                                             eventId: String?) -> Bool? {
+        guard let list = page["notifications"] as? [[String: Any]] else { return nil }
+        var sawRoom = false
+        var allRead = true
+        for entry in list {
+            guard (entry["room_id"] as? String) == room, let read = entry["read"] as? Bool else {
+                continue
+            }
+            if let eventId = eventId {
+                if let event = entry["event"] as? [String: Any],
+                   (event["event_id"] as? String) == eventId {
+                    return read
+                }
+                continue
+            }
+            sawRoom = true
+            if !read { allRead = false }
+        }
+        return sawRoom ? allRead : nil
     }
 
     /// Mirror of the active-session check: stay quiet while another device of
@@ -681,7 +716,10 @@ final class NotificationService: UNNotificationServiceExtension {
             rooms.append(room)
         }
         guard !rooms.isEmpty, let counts = await roomCounts(s, rooms) else { return 0 }
-        let read = Set(rooms.filter { counts[$0] == 0 })
+        let zero = rooms.filter { counts[$0] == 0 }
+        guard !zero.isEmpty,
+              let page = await getJSON(s, "/_matrix/client/v3/notifications?limit=50") else { return 0 }
+        let read = Set(zero.filter { Self.notificationsSayRead(page, room: $0, eventId: nil) == true })
         var ids: [String] = []
         for n in items {
             let info = n.request.content.userInfo

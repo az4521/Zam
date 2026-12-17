@@ -341,11 +341,11 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                 // isRoomReadElsewhere). Runs before the event is known, so it also
                 // applies to m.call.notify; see the note there.
                 boolean checkRead = session != null && roomId != null;
-                readElsewhere = checkRead ? isRoomReadElsewhere(hs, token, roomId) : Boolean.FALSE;
+                readElsewhere = checkRead ? isRoomReadElsewhere(hs, token, roomId, eventId) : Boolean.FALSE;
                 if (checkRead && readElsewhere == null && !lastRequestAuthFailed()) {
                     // The request itself failed (no answer at all): one retry.
                     pauseQuietly(RETRY_DELAY_MS);
-                    readElsewhere = isRoomReadElsewhere(hs, token, roomId);
+                    readElsewhere = isRoomReadElsewhere(hs, token, roomId, eventId);
                 }
                 // The token was refused (an expiry the record did not state,
                 // or a token revoked meanwhile): refresh once and check again.
@@ -368,7 +368,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                 break;
             }
             if (Boolean.TRUE.equals(readElsewhere)) {
-                PushLog.log(ctx, tag + "skipped: room already read (server count 0)");
+                PushLog.log(ctx, tag + "skipped: room already read (server count 0, receipt past it)");
                 // A backfill finds the room read meanwhile: the placeholder
                 // it came to fix is stale, so take the notification down.
                 if (backfill) cancelRoomNotification(ctx, postedBy, roomId);
@@ -665,7 +665,8 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             // take seconds, and a message pushed while the user is reading on
             // another device is usually read by then. Only a definite 0 skips.
             if (session != null && Boolean.TRUE.equals(
-                    isRoomReadElsewhere(session.homeserverUrl, session.accessToken, roomId))) {
+                    isRoomReadElsewhere(session.homeserverUrl, session.accessToken, roomId,
+                        eventId))) {
                 PushLog.log(ctx, tag + "skipped: room read during enrichment");
                 return;
             }
@@ -1286,12 +1287,23 @@ public class MatrixMessagingService extends FirebaseMessagingService {
      * That is safe: the server only pushes an event whose push actions
      * notify, and those same actions count it in notification_count, so an
      * unread ring is never 0. A ring the user already saw elsewhere is dropped.
+     *
+     * A 0 alone is not enough: Synapse (matrix.org) always sends 0 there. So
+     * a 0 is confirmed against GET /notifications, whose `read` flag both
+     * Synapse and tuwunel compute from receipts (see PushReadCheck). Only
+     * both agreeing skips the push; a failed confirmation is null (retry),
+     * an unconfirmed one FALSE.
      */
-    private static Boolean isRoomReadElsewhere(String hs, String token, String roomId) {
+    private static Boolean isRoomReadElsewhere(String hs, String token, String roomId,
+            String eventId) {
         String json = fetchRoomCounts(hs, token, java.util.Collections.singleton(roomId));
         if (json == null) return null;
         Integer unread = parseRoomUnread(json, roomId);
-        return unread != null && unread == 0;
+        if (unread == null || unread != 0) return Boolean.FALSE;
+        String page = httpGet(hs + "/_matrix/client/v3/notifications?limit="
+            + PushReadCheck.NOTIFICATIONS_LIMIT, token);
+        if (page == null) return null;
+        return Boolean.TRUE.equals(PushReadCheck.notificationsSayRead(page, roomId, eventId));
     }
 
     /**
