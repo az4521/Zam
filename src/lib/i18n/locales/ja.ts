@@ -6,6 +6,25 @@ import type { MessageKey } from "../en";
 import type { LocaleCatalogue } from "../index";
 
 const messages: Partial<Record<MessageKey, string>> = {
+    // Media preview configuration (MSC4278).
+    "messagesMediaSettings.mediaPreviews": "メディアプレビューを表示",
+    "messagesMediaSettings.mediaPreviewsDescription":
+        "メッセージ内の画像、動画、リンクプレビューを表示します。",
+    "messagesMediaSettings.mediaPreviewsAlways": "常に",
+    "messagesMediaSettings.mediaPreviewsPrivate": "プライベートなルームのみ",
+    "messagesMediaSettings.mediaPreviewsNever": "表示しない",
+    "messagesMediaSettings.inviteAvatars": "招待でアバターを表示",
+    "messagesMediaSettings.inviteAvatarsDescription":
+        "招待されたルームのアバターを表示します。",
+    "settingsSearch.mediaPreviews": "メディアプレビューを表示",
+    "settingsSearch.inviteAvatars": "招待でアバターを表示",
+    "roomSettings.mediaPreviews": "メディアプレビュー",
+    "roomSettings.mediaPreviewsDefault": "デフォルトを使用（{label}）",
+    "mediaPreview.saveFailed": "メディアプレビューの設定を保存できませんでした",
+    "mediaPreview.hidden": "メディアを非表示",
+    "mediaPreview.show": "メディアを表示",
+    "mediaPreview.hiddenInvite": "招待のアバターを非表示",
+
     "common.turnOffCamera": "カメラをオフにする",
     "common.turnOnCamera": "カメラをオンにする",
     "common.stopSharing": "共有を停止",

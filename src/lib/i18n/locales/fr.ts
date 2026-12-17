@@ -6,6 +6,29 @@ import type { MessageKey } from "../en";
 import type { LocaleCatalogue } from "../index";
 
 const messages: Partial<Record<MessageKey, string>> = {
+    // Media preview configuration (MSC4278).
+    "messagesMediaSettings.mediaPreviews": "Afficher les aperçus multimédias",
+    "messagesMediaSettings.mediaPreviewsDescription":
+        "Affiche les images, vidéos et aperçus de liens dans les messages.",
+    "messagesMediaSettings.mediaPreviewsAlways": "Toujours",
+    "messagesMediaSettings.mediaPreviewsPrivate":
+        "Uniquement dans les salons privés",
+    "messagesMediaSettings.mediaPreviewsNever": "Jamais",
+    "messagesMediaSettings.inviteAvatars":
+        "Afficher les avatars dans les invitations",
+    "messagesMediaSettings.inviteAvatarsDescription":
+        "Affiche l'avatar d'un salon auquel vous êtes invité.",
+    "settingsSearch.mediaPreviews": "Afficher les aperçus multimédias",
+    "settingsSearch.inviteAvatars": "Afficher les avatars dans les invitations",
+    "roomSettings.mediaPreviews": "Aperçus multimédias",
+    "roomSettings.mediaPreviewsDefault":
+        "Utiliser la valeur par défaut ({label})",
+    "mediaPreview.saveFailed":
+        "Impossible d'enregistrer le paramètre d'aperçu multimédia",
+    "mediaPreview.hidden": "Médias masqués",
+    "mediaPreview.show": "Afficher les médias",
+    "mediaPreview.hiddenInvite": "Avatar d'invitation masqué",
+
     // Shared
     "common.turnOffCamera": "Désactiver la caméra",
     "common.turnOnCamera": "Activer la caméra",

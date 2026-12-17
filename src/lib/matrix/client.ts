@@ -640,8 +640,23 @@ declare module "matrix-js-sdk" {
         "moe.crafty.matrix.active_session": ActiveSessionHeartbeat;
         "moe.crafty.matrix.plugins": PluginSyncAccountData;
         "moe.crafty.pinned_rooms": { rooms: string[] };
+        "m.media_preview_config": MediaPreviewConfigContent;
+    }
+    interface RoomAccountDataEvents {
+        "m.media_preview_config": MediaPreviewConfigContent;
     }
 }
+
+/** Content of `m.media_preview_config` (MSC4278), global or per room. Values
+ *  are kept as raw strings; utils/mediaPreviewConfig does the parsing. */
+export interface MediaPreviewConfigContent {
+    media_previews?: string;
+    invite_avatars?: string;
+    [key: string]: unknown;
+}
+
+const MEDIA_PREVIEW_CONFIG_TYPE = "m.media_preview_config";
+const JOIN_RULES_TYPE = "m.room.join_rules";
 
 export { getClient };
 
@@ -2536,6 +2551,86 @@ export function onAccountData(callback: (type: string) => void): () => void {
     const handler = (event: MatrixEvent) => callback(event.getType());
     matrixClient.on(ClientEvent.AccountData, handler as never);
     return () => matrixClient?.off(ClientEvent.AccountData, handler as never);
+}
+
+// ── Media preview configuration (MSC4278, m.media_preview_config) ─────────
+
+/** The global `m.media_preview_config` content, or null when absent. */
+export function getGlobalMediaPreviewConfig(): unknown {
+    if (!matrixClient) return null;
+    return (
+        matrixClient.getAccountData(MEDIA_PREVIEW_CONFIG_TYPE)?.getContent() ??
+        null
+    );
+}
+
+/** The room's `m.media_preview_config` content, or null when absent. Invites
+ *  have none; callers fall back to the global value for them. */
+export function getRoomMediaPreviewConfig(roomId: string): unknown {
+    const room = matrixClient?.getRoom(roomId);
+    if (!room) return null;
+    return room.getAccountData(MEDIA_PREVIEW_CONFIG_TYPE)?.getContent() ?? null;
+}
+
+/** The room's `m.room.join_rules` value, or null when the room or the state
+ *  event is missing. Unlike getJoinRule this does not default to "invite", so
+ *  the caller can treat a missing rule as public. */
+export function getRoomJoinRuleForMediaPreview(roomId: string): string | null {
+    const room = matrixClient?.getRoom(roomId);
+    if (!room) return null;
+    const rule = room
+        .getLiveTimeline()
+        .getState(EventTimeline.FORWARDS)
+        ?.getStateEvents(JOIN_RULES_TYPE, "")
+        ?.getContent()?.join_rule;
+    return typeof rule === "string" ? rule : null;
+}
+
+/** Whether our membership in the room is an invite. */
+export function isInvitedRoom(roomId: string): boolean {
+    return matrixClient?.getRoom(roomId)?.getMyMembership() === "invite";
+}
+
+export async function setGlobalMediaPreviewConfig(
+    content: MediaPreviewConfigContent,
+): Promise<void> {
+    if (!matrixClient) return;
+    await matrixClient.setAccountData(MEDIA_PREVIEW_CONFIG_TYPE, content);
+}
+
+export async function setRoomMediaPreviewConfig(
+    roomId: string,
+    content: MediaPreviewConfigContent,
+): Promise<void> {
+    if (!matrixClient) return;
+    await matrixClient.setRoomAccountData(
+        roomId,
+        MEDIA_PREVIEW_CONFIG_TYPE,
+        content,
+    );
+}
+
+/** Calls back when the media preview config changes (global or any room) or
+ *  when a room's join rules change, since "private" depends on them. */
+export function onMediaPreviewConfigChange(cb: () => void): () => void {
+    if (!matrixClient) return () => {};
+    const onGlobal = (event: MatrixEvent) => {
+        if (event.getType() === MEDIA_PREVIEW_CONFIG_TYPE) cb();
+    };
+    const onRoom = (event: MatrixEvent) => {
+        if (event.getType() === MEDIA_PREVIEW_CONFIG_TYPE) cb();
+    };
+    const onState = (event: MatrixEvent) => {
+        if (event.getType() === JOIN_RULES_TYPE) cb();
+    };
+    matrixClient.on(ClientEvent.AccountData, onGlobal as never);
+    matrixClient.on(RoomEvent.AccountData as never, onRoom as never);
+    matrixClient.on(RoomStateEvent.Events as never, onState as never);
+    return () => {
+        matrixClient?.off(ClientEvent.AccountData, onGlobal as never);
+        matrixClient?.off(RoomEvent.AccountData as never, onRoom as never);
+        matrixClient?.off(RoomStateEvent.Events as never, onState as never);
+    };
 }
 
 /** The account's current active-session heartbeat, or null when absent or

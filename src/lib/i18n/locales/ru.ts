@@ -6,6 +6,25 @@ import type { MessageKey } from "../en";
 import type { LocaleCatalogue } from "../index";
 
 const messages: Partial<Record<MessageKey, string>> = {
+    // Media preview configuration (MSC4278).
+    "messagesMediaSettings.mediaPreviews": "Показывать превью медиа",
+    "messagesMediaSettings.mediaPreviewsDescription":
+        "Показывать изображения, видео и превью ссылок в сообщениях.",
+    "messagesMediaSettings.mediaPreviewsAlways": "Всегда",
+    "messagesMediaSettings.mediaPreviewsPrivate": "Только в приватных комнатах",
+    "messagesMediaSettings.mediaPreviewsNever": "Никогда",
+    "messagesMediaSettings.inviteAvatars": "Показывать аватары в приглашениях",
+    "messagesMediaSettings.inviteAvatarsDescription":
+        "Показывать аватар комнаты, в которую вас пригласили.",
+    "settingsSearch.mediaPreviews": "Показывать превью медиа",
+    "settingsSearch.inviteAvatars": "Показывать аватары в приглашениях",
+    "roomSettings.mediaPreviews": "Превью медиа",
+    "roomSettings.mediaPreviewsDefault": "По умолчанию ({label})",
+    "mediaPreview.saveFailed": "Не удалось сохранить настройку превью медиа",
+    "mediaPreview.hidden": "Медиа скрыто",
+    "mediaPreview.show": "Показать медиа",
+    "mediaPreview.hiddenInvite": "Аватар приглашения скрыт",
+
     // Shared
     "common.turnOffCamera": "Выключить камеру",
     "common.turnOnCamera": "Включить камеру",

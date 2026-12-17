@@ -202,6 +202,7 @@
     import { initPresence } from "$lib/stores/presence.svelte";
     import { initLiveLocation } from "$lib/stores/liveLocation.svelte";
     import { initOutbox } from "$lib/stores/outbox.svelte";
+    import { registerMediaPreviewSubscribers } from "$lib/stores/mediaPreview.svelte";
     import { initBackgroundRelease } from "$lib/backgroundRelease";
     import { initHistoryTrim, noteOpenRoom } from "$lib/historyTrim";
     import {
@@ -3039,6 +3040,7 @@
         const unsubIncoming = initIncomingCalls();
         const unsubLiveLocation = initLiveLocation();
         const unsubOutbox = initOutbox();
+        const unsubMediaPreview = registerMediaPreviewSubscribers();
         const unsubEventIndex = settingsState.indexEncryptedRooms
             ? startEventIndex()
             : () => {};
@@ -3186,6 +3188,7 @@
             unsubIncoming();
             unsubLiveLocation();
             unsubOutbox();
+            unsubMediaPreview();
             unsubEventIndex();
             unsubPeerSearch();
             unsubRoomPrefetch();

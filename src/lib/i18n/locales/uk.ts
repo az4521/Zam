@@ -6,6 +6,27 @@ import type { MessageKey } from "../en";
 import type { LocaleCatalogue } from "../index";
 
 const messages: Partial<Record<MessageKey, string>> = {
+    // Media preview configuration (MSC4278).
+    "messagesMediaSettings.mediaPreviews":
+        "Показувати попередній перегляд медіа",
+    "messagesMediaSettings.mediaPreviewsDescription":
+        "Показувати зображення, відео та попередній перегляд посилань у повідомленнях.",
+    "messagesMediaSettings.mediaPreviewsAlways": "Завжди",
+    "messagesMediaSettings.mediaPreviewsPrivate": "Лише в приватних кімнатах",
+    "messagesMediaSettings.mediaPreviewsNever": "Ніколи",
+    "messagesMediaSettings.inviteAvatars": "Показувати аватари в запрошеннях",
+    "messagesMediaSettings.inviteAvatarsDescription":
+        "Показувати аватар кімнати, до якої вас запрошено.",
+    "settingsSearch.mediaPreviews": "Показувати попередній перегляд медіа",
+    "settingsSearch.inviteAvatars": "Показувати аватари в запрошеннях",
+    "roomSettings.mediaPreviews": "Попередній перегляд медіа",
+    "roomSettings.mediaPreviewsDefault": "Типово ({label})",
+    "mediaPreview.saveFailed":
+        "Не вдалося зберегти налаштування попереднього перегляду медіа",
+    "mediaPreview.hidden": "Медіа приховано",
+    "mediaPreview.show": "Показати медіа",
+    "mediaPreview.hiddenInvite": "Аватар запрошення приховано",
+
     // Shared
     "common.turnOffCamera": "Вимкнути камеру",
     "common.turnOnCamera": "Увімкнути камеру",

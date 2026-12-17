@@ -4,6 +4,25 @@
 // Other languages (see ./aii.ts) must use the same keys and placeholders.
 
 export const en = {
+    // Media preview configuration (MSC4278).
+    "messagesMediaSettings.mediaPreviews": "Show media previews",
+    "messagesMediaSettings.mediaPreviewsDescription":
+        "Show images, videos and link previews in messages.",
+    "messagesMediaSettings.mediaPreviewsAlways": "Always",
+    "messagesMediaSettings.mediaPreviewsPrivate": "Only in private rooms",
+    "messagesMediaSettings.mediaPreviewsNever": "Never",
+    "messagesMediaSettings.inviteAvatars": "Show avatars on invites",
+    "messagesMediaSettings.inviteAvatarsDescription":
+        "Show the avatar of a room you have been invited to.",
+    "settingsSearch.mediaPreviews": "Show media previews",
+    "settingsSearch.inviteAvatars": "Show avatars on invites",
+    "roomSettings.mediaPreviews": "Media previews",
+    "roomSettings.mediaPreviewsDefault": "Use default ({label})",
+    "mediaPreview.saveFailed": "Could not save the media preview setting",
+    "mediaPreview.hidden": "Media hidden",
+    "mediaPreview.show": "Show media",
+    "mediaPreview.hiddenInvite": "Invite avatar hidden",
+
     // Scheduled send (stores/scheduledMessages, matrix/client)
     "scheduledMessages.cannotEncrypt":
         "Couldn't encrypt this message for scheduling.",

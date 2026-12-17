@@ -18,6 +18,7 @@
         setShowAnyway,
     } from "$lib/stores/inviteBlocking.svelte";
     import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
+    import { shouldShowInviteAvatars } from "$lib/stores/mediaPreview.svelte";
 
     interface Props {
         isMobile?: boolean;
@@ -161,7 +162,9 @@
                         class="flex items-center gap-4 p-4 rounded-lg bg-zam-backgroundSecondary border border-zam-divider"
                     >
                         <Avatar
-                            src={getRoomAvatar(room)}
+                            src={shouldShowInviteAvatars()
+                                ? getRoomAvatar(room)
+                                : null}
                             name={getRoomDisplayName(room)}
                             size={48}
                         />

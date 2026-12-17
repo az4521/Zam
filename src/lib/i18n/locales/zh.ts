@@ -6,6 +6,25 @@ import type { MessageKey } from "../en";
 import type { LocaleCatalogue } from "../index";
 
 const messages: Partial<Record<MessageKey, string>> = {
+    // Media preview configuration (MSC4278).
+    "messagesMediaSettings.mediaPreviews": "显示媒体预览",
+    "messagesMediaSettings.mediaPreviewsDescription":
+        "在消息中显示图片、视频和链接预览。",
+    "messagesMediaSettings.mediaPreviewsAlways": "始终",
+    "messagesMediaSettings.mediaPreviewsPrivate": "仅在私密房间中",
+    "messagesMediaSettings.mediaPreviewsNever": "从不",
+    "messagesMediaSettings.inviteAvatars": "在邀请中显示头像",
+    "messagesMediaSettings.inviteAvatarsDescription":
+        "显示你被邀请加入的房间的头像。",
+    "settingsSearch.mediaPreviews": "显示媒体预览",
+    "settingsSearch.inviteAvatars": "在邀请中显示头像",
+    "roomSettings.mediaPreviews": "媒体预览",
+    "roomSettings.mediaPreviewsDefault": "使用默认值（{label}）",
+    "mediaPreview.saveFailed": "无法保存媒体预览设置",
+    "mediaPreview.hidden": "媒体已隐藏",
+    "mediaPreview.show": "显示媒体",
+    "mediaPreview.hiddenInvite": "邀请头像已隐藏",
+
     // Shared
     "common.turnOffCamera": "关闭摄像头",
     "common.turnOnCamera": "开启摄像头",

@@ -210,6 +210,26 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "messages-media",
+        label: t("settingsSearch.mediaPreviews"),
+        keywords: [
+            "preview",
+            "media",
+            "image",
+            "video",
+            "link",
+            "private",
+            "hide",
+        ],
+        anchor: "cust-messages",
+    },
+    {
+        tab: "messages-media",
+        label: t("settingsSearch.inviteAvatars"),
+        keywords: ["invite", "avatar", "room", "preview"],
+        anchor: "cust-messages",
+    },
+    {
+        tab: "messages-media",
         label: t("settingsSearch.sendVideosThatStreamFaster"),
         keywords: ["faststart", "moov", "mp4", "upload", "optimize", "video"],
         anchor: "cust-messages",

@@ -156,6 +156,12 @@
         setReceiptOverride,
     } from "$lib/stores/settings.svelte";
     import {
+        globalMediaPreviews,
+        roomMediaPreviewsOverride,
+        setRoomMediaPreviews,
+    } from "$lib/stores/mediaPreview.svelte";
+    import type { MediaPreviewsValue } from "$lib/utils/mediaPreviewConfig";
+    import {
         isRoomReceiptPrivate,
         type ReceiptOverride,
     } from "$lib/utils/receiptPrivacy";
@@ -254,6 +260,24 @@
         getRoomNotificationSetting(room.roomId),
     );
     let notifSaving = $state(false);
+
+    // Media previews: this room's override, or null to follow the account value.
+    const mediaPreviewOverride = $derived<MediaPreviewsValue | null>(
+        roomMediaPreviewsOverride(room.roomId),
+    );
+    function mediaPreviewLabel(value: MediaPreviewsValue): string {
+        if (value === "private")
+            return t("messagesMediaSettings.mediaPreviewsPrivate");
+        if (value === "off")
+            return t("messagesMediaSettings.mediaPreviewsNever");
+        return t("messagesMediaSettings.mediaPreviewsAlways");
+    }
+    function onRoomMediaPreviewsChange(event: Event) {
+        const raw = (event.currentTarget as HTMLSelectElement).value;
+        const value =
+            raw === "on" || raw === "private" || raw === "off" ? raw : null;
+        void setRoomMediaPreviews(room.roomId, value);
+    }
 
     // Read receipts: this room's (or space's) override of the account default.
     const receiptChoice = $derived<ReceiptOverride | null>(
@@ -2778,6 +2802,39 @@
                                         </button>
                                     {/each}
                                 </div>
+                            </div>
+                            <div>
+                                <p
+                                    class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
+                                >
+                                    {t("roomSettings.mediaPreviews")}
+                                </p>
+                                <select
+                                    value={mediaPreviewOverride ?? "default"}
+                                    onchange={onRoomMediaPreviewsChange}
+                                    aria-label={t("roomSettings.mediaPreviews")}
+                                    class="w-full px-2 py-1.5 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded border border-zam-divider"
+                                >
+                                    <option value="default"
+                                        >{t(
+                                            "roomSettings.mediaPreviewsDefault",
+                                            {
+                                                label: mediaPreviewLabel(
+                                                    globalMediaPreviews(),
+                                                ),
+                                            },
+                                        )}</option
+                                    >
+                                    <option value="on"
+                                        >{mediaPreviewLabel("on")}</option
+                                    >
+                                    <option value="private"
+                                        >{mediaPreviewLabel("private")}</option
+                                    >
+                                    <option value="off"
+                                        >{mediaPreviewLabel("off")}</option
+                                    >
+                                </select>
                             </div>
                         </div>
 

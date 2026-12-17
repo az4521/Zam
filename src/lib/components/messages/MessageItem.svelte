@@ -134,6 +134,12 @@
     import ReactorPopover from "./ReactorPopover.svelte";
     import LinkPreview from "$lib/components/messages/LinkPreview.svelte";
     import MessageEmbed from "$lib/components/messages/MessageEmbed.svelte";
+    import HiddenMediaPlaceholder from "$lib/components/messages/HiddenMediaPlaceholder.svelte";
+    import {
+        isMediaRevealed,
+        revealMedia,
+        shouldShowMediaInRoom,
+    } from "$lib/stores/mediaPreview.svelte";
     import { orderReadReceipts } from "$lib/utils/readReceipts";
     import {
         receiptGlide,
@@ -1034,6 +1040,21 @@
     );
 
     const isOwnMessage = $derived(event.getSender() === auth.userId);
+    // Media preview setting (MSC4278): in a room that holds media back, the
+    // timeline neither shows nor fetches this event's media until it is
+    // revealed. Own media always shows.
+    const mediaHidden = $derived(
+        !isOwnMessage &&
+            !shouldShowMediaInRoom(room.roomId) &&
+            !isMediaRevealed(eventId),
+    );
+    // The media's natural size, for the placeholder's box.
+    const hiddenMediaDims = $derived.by(() => {
+        const info = content?.info as { w?: unknown; h?: unknown } | undefined;
+        return typeof info?.w === "number" && typeof info?.h === "number"
+            ? { width: info.w, height: info.h }
+            : null;
+    });
     const bubble = $derived(
         resolveBubbleLayout({
             isOwn: isOwnMessage,
@@ -2088,7 +2109,7 @@
 
     // Sticker URL
     const stickerHttpUrl = $derived(() => {
-        if (eventType !== "m.sticker") return null;
+        if (eventType !== "m.sticker" || mediaHidden) return null;
         return mxcToHttp(content?.url as string);
     });
 
@@ -2174,7 +2195,7 @@
         return mxcToHttp(content?.url as string);
     });
     const imageThumbUrl = $derived(() => {
-        if (msgtype !== "m.image") return null;
+        if (msgtype !== "m.image" || mediaHidden) return null;
         // An original too big to decode for a tile is not loaded until the
         // viewer is opened (utils/oversizedImage); the tile shows a stand-in.
         if (oversizedTile) return null;
@@ -2203,7 +2224,7 @@
     // server for it, and swap in the download card if it is over the limit.
     // The <img> starts loading meanwhile; dropping it cancels that.
     $effect(() => {
-        if (content?.file || oversizedTile) return;
+        if (content?.file || oversizedTile || mediaHidden) return;
         const full = imageFullUrl();
         if (!full || imageThumbUrl() !== full) return;
         const size = (content?.info as { size?: unknown } | undefined)?.size;
@@ -2314,7 +2335,12 @@
     // than download the original twice; where the engine has no JXL decoder
     // nothing could be shrunk, so the original goes straight to the <img>.
     const jxlTileSource = $derived.by(() => {
-        if (msgtype !== "m.image" || content?.file || oversizedTile)
+        if (
+            msgtype !== "m.image" ||
+            content?.file ||
+            oversizedTile ||
+            mediaHidden
+        )
             return null;
         const full = imageFullUrl();
         if (!full || imageThumbUrl() !== full) return null;
@@ -2354,6 +2380,7 @@
     });
 
     const mediaImgSrc = $derived.by(() => {
+        if (mediaHidden) return null;
         if (encryptedImageThumbUrl) return encryptedImageThumbUrl;
         if (jxlTileSource) {
             return jxlTilePending ? null : (jxlTileUrl ?? jxlTileSource);
@@ -2385,7 +2412,7 @@
     // (where displayContent allocates a fresh object on every timelineTick)
     // do not tear down and re-decrypt the image or churn ObjectURLs.
     const encryptedImageKey = $derived.by(() => {
-        if (msgtype !== "m.image") return null;
+        if (msgtype !== "m.image" || mediaHidden) return null;
         const file = content?.file as EncryptedFile | undefined;
         return file?.url ? `${file.url}\0${file.iv ?? ""}` : null;
     });
@@ -2665,7 +2692,9 @@
             thumbnailPrefixLength(content?.info) !== null,
     );
     const senderThumbSrc = $derived(
-        msgtype === "m.image" && !prefixedImage ? videoPoster(content) : null,
+        msgtype === "m.image" && !prefixedImage && !mediaHidden
+            ? videoPoster(content)
+            : null,
     );
     let encryptedSenderThumbUrl = $state<string | null>(null);
     const senderThumbUrl = $derived(
@@ -4048,6 +4077,9 @@
                             <LinkPreview
                                 {url}
                                 bundled={readBundledPreview(content, url)}
+                                roomId={room.roomId}
+                                {eventId}
+                                own={isOwnMessage}
                             />
                         {/each}
                     {/if}
@@ -4153,6 +4185,13 @@
                                 >
                             {/if}
                         </div>
+                    {:else if eventType === "m.sticker" && mediaHidden}
+                        <HiddenMediaPlaceholder
+                            kind="sticker"
+                            width={hiddenMediaDims?.width}
+                            height={hiddenMediaDims?.height}
+                            onreveal={() => revealMedia(eventId)}
+                        />
                     {:else if eventType === "m.sticker"}
                         {#if mediaImgRetry.src && !mediaImgRetry.failed}
                             {#if stickerBox}
@@ -4182,6 +4221,12 @@
                         {:else if mediaImgRetry.failed}
                             {@render mediaLoadFailed()}
                         {/if}
+                    {:else if isGallery && mediaHidden}
+                        {@render mediaCaption()}
+                        <HiddenMediaPlaceholder
+                            kind="image"
+                            onreveal={() => revealMedia(eventId)}
+                        />
                     {:else if isGallery}
                         {@render mediaCaption()}
                         <GalleryBody
@@ -4189,6 +4234,14 @@
                             {eventId}
                             sender={senderId}
                             ts={timestamp}
+                        />
+                    {:else if msgtype === "m.image" && mediaHidden}
+                        {@render mediaCaption()}
+                        <HiddenMediaPlaceholder
+                            kind="image"
+                            width={hiddenMediaDims?.width}
+                            height={hiddenMediaDims?.height}
+                            onreveal={() => revealMedia(eventId)}
                         />
                     {:else if msgtype === "m.image"}
                         {@render mediaCaption()}
@@ -4482,6 +4535,14 @@
                                 onClose={() => (imageLightboxOpen = false)}
                             />
                         {/if}
+                    {:else if msgtype === "m.video" && mediaHidden}
+                        {@render mediaCaption()}
+                        <HiddenMediaPlaceholder
+                            kind="video"
+                            width={hiddenMediaDims?.width}
+                            height={hiddenMediaDims?.height}
+                            onreveal={() => revealMedia(eventId)}
+                        />
                     {:else if msgtype === "m.video"}
                         {@render mediaCaption()}
                         <MessageVideo
@@ -4722,6 +4783,9 @@
                                 <LinkPreview
                                     {url}
                                     bundled={readBundledPreview(content, url)}
+                                    roomId={room.roomId}
+                                    {eventId}
+                                    own={isOwnMessage}
                                 />
                             {/each}
                         {/if}

@@ -15,6 +15,7 @@
     import { messagesState } from "$lib/stores/messages.svelte";
     import { roomsState } from "$lib/stores/rooms.svelte";
     import { settingsState } from "$lib/stores/settings.svelte";
+    import { auth } from "$lib/stores/auth.svelte";
     import { eventPreviewText } from "$lib/utils/eventPreviewText";
     import { readBundledPreview } from "$lib/utils/bundledPreview";
     import {
@@ -168,6 +169,9 @@
                     <LinkPreview
                         url={previewUrl}
                         bundled={readBundledPreview(targetContent, previewUrl)}
+                        roomId={roomId ?? currentRoomId}
+                        eventId={link.eventId}
+                        own={sender === auth.userId}
                     />
                 </div>
             {/if}

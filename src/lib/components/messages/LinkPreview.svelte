@@ -97,6 +97,12 @@
         type TweetEmbed,
     } from "$lib/utils/tweetEmbed";
     import TweetCard from "./TweetCard.svelte";
+    import HiddenMediaPlaceholder from "./HiddenMediaPlaceholder.svelte";
+    import {
+        isMediaRevealed,
+        revealMedia,
+        shouldShowMediaInRoom,
+    } from "$lib/stores/mediaPreview.svelte";
     import { isInstagramUrl } from "$lib/utils/instagramUrl";
     import { linkPreviewFavourite } from "$lib/utils/linkPreviewFavourite";
     import { pluginRegistry } from "$lib/stores/plugins.svelte";
@@ -126,9 +132,21 @@
         url: string;
         /** The preview the sender bundled for this link (MSC4095), if any. */
         bundled?: BundledPreview | null;
+        /** The message this link is in, for the media preview setting
+         *  (MSC4278). Without an eventId the media is not held. */
+        roomId?: string | null;
+        eventId?: string | null;
+        /** The sender is the user: their own media always shows. */
+        own?: boolean;
     }
 
-    let { url, bundled = null }: Props = $props();
+    let {
+        url,
+        bundled = null,
+        roomId = null,
+        eventId = null,
+        own = false,
+    }: Props = $props();
     // The bundled preview is rebuilt from the event on every timeline tick;
     // the preview reloads only when what it says changes.
     const bundledKey = $derived(bundled ? JSON.stringify(bundled) : "");
@@ -144,9 +162,25 @@
     // anyway. Deriving it makes a URL change reset the reveal with no effect
     // at all.
     let revealedFor = $state<string | null>(null);
-    const revealed = $derived(revealedFor === url);
+    // The media preview key (MSC4278): one message can hold several links.
+    const mediaKey = $derived(`${eventId ?? ""}|${url}`);
+    // The room holds this link's media back until it is revealed. Derived,
+    // so a reveal (or a setting change) re-derives the policy below.
+    const roomHeld = $derived(
+        !!eventId &&
+            !own &&
+            !shouldShowMediaInRoom(roomId) &&
+            !isMediaRevealed(mediaKey),
+    );
+    const revealed = $derived(
+        revealedFor === url || (!!eventId && isMediaRevealed(mediaKey)),
+    );
     const policy = $derived(
-        revealed ? ("all" as const) : settingsState.linkPreviewMedia,
+        revealed
+            ? ("all" as const)
+            : roomHeld
+              ? ("none" as const)
+              : settingsState.linkPreviewMedia,
     );
     const embedsAllowed = $derived(allowsThirdPartyEmbed(policy));
 
@@ -178,6 +212,10 @@
     }
 
     let preview = $state<UrlPreview | null>(null);
+    // The held placeholder replaces the "load media" button for this link.
+    const roomPlaceholder = $derived(
+        roomHeld && !!preview && (!!preview.imageUrl || !!preview.videoUrl),
+    );
     // A request for this link is in flight: a placeholder the shape the
     // preview most likely takes holds its space meanwhile.
     let pending = $state(true);
@@ -723,6 +761,7 @@
         imageFetched &&
             !!previewImageSrc &&
             rowNear &&
+            !roomHeld &&
             !imageError &&
             imageBlob?.src !== previewImageSrc &&
             imageBlobFailedSrc !== previewImageSrc,
@@ -733,7 +772,7 @@
     const imageRimFraction = $derived(rimFraction(imageFetchProgress));
     $effect(() => {
         const src = previewImageSrc;
-        if (!src || !imageFetched || !rowNear) return;
+        if (!src || !imageFetched || !rowNear || roomHeld) return;
         if (untrack(() => imageBlobFailedSrc === src)) return;
         const fullSrc = untrack(() => preview?.imageUrl ?? null);
         const ac = new AbortController();
@@ -883,7 +922,9 @@
                 (!!preview.imageUrl && !canLoad(preview.imageUrl))),
     );
     const showReveal = $derived(
-        !revealed && (blockedEmbed || blockedMedia || gifHostHeld),
+        !revealed &&
+            !roomPlaceholder &&
+            (blockedEmbed || blockedMedia || gifHostHeld),
     );
 </script>
 
@@ -1253,10 +1294,21 @@
     {/if}
 {/if}
 
-{#if showReveal}
+{#if roomPlaceholder}
+    <HiddenMediaPlaceholder
+        kind="link"
+        onreveal={() => {
+            revealedFor = url;
+            revealMedia(mediaKey);
+        }}
+    />
+{:else if showReveal}
     <button
         type="button"
-        onclick={() => (revealedFor = url)}
+        onclick={() => {
+            revealedFor = url;
+            if (eventId) revealMedia(mediaKey);
+        }}
         class="mt-1 inline-flex items-center gap-1.5 rounded border border-zam-divider bg-zam-backgroundSecondary px-2 py-1 text-xs text-zam-textSecondary transition-colors hover:text-zam-textPrimary hover:border-zam-accent/50"
         title={t("linkPreview.loadingItContactsTheSiteHosting")}
     >
