@@ -4419,6 +4419,10 @@ export const en = {
     "messageActionsMenu.pin": "Pin",
     "messageActionsMenu.copyLink": "Copy message link",
     "messageActionsMenu.copyLinkAddress": "Copy link address",
+    "messageActionsMenu.openLink": "Open link",
+    "messageActionsMenu.copyImage": "Copy image",
+    "messageActionsMenu.saveImage": "Save image",
+    "messageActionsMenu.couldnTCopyImage": "Couldn't copy the image",
     "messageActionsMenu.couldnTCopyLinkAddress":
         "Couldn't copy the link address",
     "messageActionsMenu.viewReactions": "View reactions",

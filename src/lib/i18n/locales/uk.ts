@@ -4453,6 +4453,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageActionsMenu.pin": "Закріпити",
     "messageActionsMenu.copyLink": "Копіювати посилання на повідомлення",
     "messageActionsMenu.copyLinkAddress": "Копіювати адресу посилання",
+    "messageActionsMenu.openLink": "Відкрити посилання",
+    "messageActionsMenu.copyImage": "Копіювати зображення",
+    "messageActionsMenu.saveImage": "Зберегти зображення",
+    "messageActionsMenu.couldnTCopyImage": "Не вдалося скопіювати зображення",
     "messageActionsMenu.couldnTCopyLinkAddress":
         "Не вдалося скопіювати адресу посилання",
     "messageActionsMenu.viewReactions": "Переглянути реакції",

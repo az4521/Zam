@@ -4451,6 +4451,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageActionsMenu.pin": "Épingler",
     "messageActionsMenu.copyLink": "Copier le lien du message",
     "messageActionsMenu.copyLinkAddress": "Copier l'adresse du lien",
+    "messageActionsMenu.openLink": "Ouvrir le lien",
+    "messageActionsMenu.copyImage": "Copier l'image",
+    "messageActionsMenu.saveImage": "Enregistrer l'image",
+    "messageActionsMenu.couldnTCopyImage": "Impossible de copier l'image",
     "messageActionsMenu.couldnTCopyLinkAddress":
         "Impossible de copier l'adresse du lien",
     "messageActionsMenu.viewReactions": "Voir les réactions",

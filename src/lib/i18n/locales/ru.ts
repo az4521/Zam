@@ -4459,6 +4459,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageActionsMenu.pin": "Закрепить",
     "messageActionsMenu.copyLink": "Копировать ссылку на сообщение",
     "messageActionsMenu.copyLinkAddress": "Копировать адрес ссылки",
+    "messageActionsMenu.openLink": "Открыть ссылку",
+    "messageActionsMenu.copyImage": "Копировать изображение",
+    "messageActionsMenu.saveImage": "Сохранить изображение",
+    "messageActionsMenu.couldnTCopyImage": "Не удалось скопировать изображение",
     "messageActionsMenu.couldnTCopyLinkAddress":
         "Не удалось скопировать адрес ссылки",
     "messageActionsMenu.viewReactions": "Посмотреть реакции",

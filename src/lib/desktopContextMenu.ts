@@ -189,6 +189,37 @@ async function originalPng(srcUrl: string): Promise<ArrayBuffer | null> {
     }
 }
 
+/** Zam's message menu "Save image" for an image right-clicked in the page
+ *  (the same save the native menu's "Save image as" runs). */
+export function saveContextImage(img: HTMLImageElement): void {
+    lastContextImg = new WeakRef(img);
+    saveImage(img.currentSrc || img.src).catch((err) => {
+        console.error("Failed to save image", err);
+        showErrorToast(t("desktopContextMenu.failedToSaveImage"));
+    });
+}
+
+/** Zam's message menu "Copy image": the original (or the image as shown
+ *  when that is the original) as PNG on the clipboard. */
+export async function copyContextImage(img: HTMLImageElement): Promise<void> {
+    lastContextImg = new WeakRef(img);
+    const shown = img.currentSrc || img.src;
+    let png = await originalPng(shown);
+    if (!png) {
+        const { url, owned } = await fetchOriginal({ kind: "url", url: shown });
+        try {
+            png = await toPng(url);
+        } finally {
+            if (owned) URL.revokeObjectURL(url);
+        }
+    }
+    await navigator.clipboard.write([
+        new ClipboardItem({
+            "image/png": new Blob([png], { type: "image/png" }),
+        }),
+    ]);
+}
+
 /** Subscribe to the desktop context menu's image requests. Returns an
  *  unsubscribe function (a no-op off Electron). */
 export function installDesktopSaveImage(): () => void {

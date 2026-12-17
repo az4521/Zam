@@ -1,3 +1,16 @@
+<script lang="ts" module>
+    import type { ActionIcon as TargetIcon } from "./messageActionIcons";
+
+    /** A row for what was right-clicked (a link, an image), above the
+     *  message's own actions. */
+    export interface ContextTargetRow {
+        key: string;
+        label: string;
+        icon: TargetIcon;
+        run: () => void;
+    }
+</script>
+
 <script lang="ts">
     // Desktop "⋯" menu on the message hover bar: a small popup under the
     // button listing the actions the bar leaves out (the full list, as the
@@ -20,6 +33,7 @@
 
     interface Props {
         rows: MessageActionRow[];
+        targetRows?: ContextTargetRow[];
         pluginRows?: PluginMessageActionView[];
         /** The ⋯ button: the menu hangs under it, and clicking it again
          *  closes the menu rather than reopening it. Omitted when the menu
@@ -36,6 +50,7 @@
     }
     let {
         rows,
+        targetRows = [],
         pluginRows = [],
         anchor = null,
         point = null,
@@ -151,6 +166,15 @@
         style:visibility="hidden"
         class="fixed z-50 bg-zam-backgroundTertiary border border-zam-divider rounded-lg shadow-xl py-1 min-w-48 max-w-64 overflow-y-auto"
     >
+        {#if targetRows.length > 0}
+            {#each targetRows as row (row.key)}
+                {@render item(row.label, row.icon, false, () => {
+                    onClose();
+                    row.run();
+                })}
+            {/each}
+            <div class="h-px bg-zam-divider my-1"></div>
+        {/if}
         {#each safeRows as row (row.key)}
             {@render item(row.label, MESSAGE_ACTION_ICONS[row.key], false, () =>
                 run(row.key),

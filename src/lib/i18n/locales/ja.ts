@@ -3944,6 +3944,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageActionsMenu.pin": "ピン留め",
     "messageActionsMenu.copyLink": "メッセージのリンクをコピー",
     "messageActionsMenu.copyLinkAddress": "リンクのアドレスをコピー",
+    "messageActionsMenu.openLink": "リンクを開く",
+    "messageActionsMenu.copyImage": "画像をコピー",
+    "messageActionsMenu.saveImage": "画像を保存",
+    "messageActionsMenu.couldnTCopyImage": "画像をコピーできませんでした",
     "messageActionsMenu.couldnTCopyLinkAddress":
         "リンクのアドレスをコピーできませんでした",
     "messageActionsMenu.viewReactions": "リアクションを表示",

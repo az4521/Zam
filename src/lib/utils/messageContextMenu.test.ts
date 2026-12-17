@@ -39,6 +39,28 @@ describe("shouldOpenWebMessageMenu", () => {
     });
 });
 
+describe("shouldOpenWebMessageMenu on desktop", () => {
+    const desktop = { ...plain, desktop: true };
+    it.each([
+        ["link", { inLink: true }],
+        ["media", { inMedia: true }],
+    ])("opens Zam's menu on a %s", (_name, override) => {
+        expect(shouldOpenWebMessageMenu({ ...desktop, ...override })).toBe(
+            true,
+        );
+    });
+
+    it.each([
+        ["shift held", { shiftKey: true }],
+        ["text selected", { hasSelection: true }],
+        ["editable", { inEditable: true }],
+    ])("keeps the native menu for %s", (_name, override) => {
+        expect(shouldOpenWebMessageMenu({ ...desktop, ...override })).toBe(
+            false,
+        );
+    });
+});
+
 describe("hasTextSelection", () => {
     it("is false for null and collapsed selections", () => {
         expect(hasTextSelection(null)).toBe(false);

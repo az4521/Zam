@@ -70,7 +70,13 @@
     import MessageReportAction from "$lib/components/messages/MessageReportAction.svelte";
     import MessageRedactAction from "$lib/components/messages/MessageRedactAction.svelte";
     import MessageActionsSheet from "$lib/components/messages/MessageActionsSheet.svelte";
-    import MessageActionsPopover from "$lib/components/messages/MessageActionsPopover.svelte";
+    import MessageActionsPopover, {
+        type ContextTargetRow,
+    } from "$lib/components/messages/MessageActionsPopover.svelte";
+    import {
+        copyContextImage,
+        saveContextImage,
+    } from "$lib/desktopContextMenu";
     import QuickReactionGlyph from "$lib/components/messages/QuickReactionGlyph.svelte";
     import ViewSourceDialog from "$lib/components/messages/ViewSourceDialog.svelte";
     import {
@@ -96,6 +102,10 @@
         ImageOff,
         Image as ImageIcon,
         RotateCw,
+        ExternalLink,
+        Link as LinkIcon,
+        Copy as CopyIcon,
+        Download,
     } from "lucide-svelte";
     import {
         bridgedThreadForEvent,
@@ -980,6 +990,8 @@
     // Set when the menu was opened by a right-click (web): it opens at this
     // viewport point rather than under the ⋯ button.
     let menuPoint = $state<{ x: number; y: number } | null>(null);
+    // Desktop right-click on a link or image: its own actions, atop the menu.
+    let menuTargetRows = $state.raw<ContextTargetRow[]>([]);
     let moreBtnEl = $state<HTMLButtonElement | undefined>(undefined);
     let rowHovered = $state(false);
     let rowFocused = $state(false);
@@ -1477,6 +1489,7 @@
             return;
         }
         menuPoint = null;
+        menuTargetRows = [];
         slotToken = openModal("message-actions", () => {
             showMoreMenu = false;
         });
@@ -1661,21 +1674,77 @@
     function openWebMessageMenu(e: MouseEvent): boolean {
         const target = classifyContextTarget(e.target);
         const hasSelection = hasTextSelection(window.getSelection());
+        const desktop = !!window.desktop?.contextMenu;
         if (
             !shouldOpenWebMessageMenu({
                 shiftKey: e.shiftKey,
                 hasSelection,
+                desktop,
                 ...target,
             })
         )
             return false;
         e.preventDefault();
+        menuTargetRows = desktop ? contextTargetRows(e.target) : [];
         menuPoint = { x: e.clientX, y: e.clientY };
         slotToken = openModal("message-actions", () => {
             showMoreMenu = false;
         });
         showMoreMenu = true;
         return true;
+    }
+
+    /** Link and image actions for what a desktop right-click landed on. */
+    function contextTargetRows(target: EventTarget | null): ContextTargetRow[] {
+        const rows: ContextTargetRow[] = [];
+        const href = linkHrefOf(target);
+        const anchor =
+            target instanceof Element
+                ? target.closest<HTMLElement>("a[href]")
+                : null;
+        if (href && anchor) {
+            rows.push(
+                {
+                    key: "open-link",
+                    label: t("messageActionsMenu.openLink"),
+                    icon: ExternalLink,
+                    // As a left-click would: in-app links route here, the
+                    // rest open in the browser.
+                    run: () => anchor.click(),
+                },
+                {
+                    key: "copy-link-address",
+                    label: t("messageActionsMenu.copyLinkAddress"),
+                    icon: LinkIcon,
+                    run: () => void copyLinkAddress(href),
+                },
+            );
+        }
+        if (target instanceof HTMLImageElement) {
+            const img = target;
+            rows.push(
+                {
+                    key: "copy-image",
+                    label: t("messageActionsMenu.copyImage"),
+                    icon: CopyIcon,
+                    run: () => {
+                        copyContextImage(img).catch((err) => {
+                            console.error("Failed to copy image", err);
+                            showErrorToast(
+                                t("messageActionsMenu.couldnTCopyImage"),
+                            );
+                        });
+                    },
+                },
+                {
+                    key: "save-image",
+                    label: t("messageActionsMenu.saveImage"),
+                    icon: Download,
+                    run: () => saveContextImage(img),
+                },
+            );
+        }
+        return rows;
     }
 
     /** Right-click on Zam's open menu (desktop): close it and let the
@@ -5456,6 +5525,7 @@
 {#if showMoreMenu && (menuPoint || (moreBtnEl && !interfaceState.isTouchscreen))}
     <MessageActionsPopover
         rows={overflowRows}
+        targetRows={menuPoint ? menuTargetRows : []}
         pluginRows={pluginActionViews}
         anchor={menuPoint ? null : moreBtnEl}
         point={menuPoint}

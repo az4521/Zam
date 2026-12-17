@@ -4482,6 +4482,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageActionsMenu.pin": "Anheften",
     "messageActionsMenu.copyLink": "Nachrichtenlink kopieren",
     "messageActionsMenu.copyLinkAddress": "Linkadresse kopieren",
+    "messageActionsMenu.openLink": "Link öffnen",
+    "messageActionsMenu.copyImage": "Bild kopieren",
+    "messageActionsMenu.saveImage": "Bild speichern",
+    "messageActionsMenu.couldnTCopyImage":
+        "Das Bild konnte nicht kopiert werden",
     "messageActionsMenu.couldnTCopyLinkAddress":
         "Linkadresse konnte nicht kopiert werden",
     "messageActionsMenu.viewReactions": "Reaktionen ansehen",
