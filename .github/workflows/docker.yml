@@ -1,0 +1,79 @@
+name: Docker image
+
+# Self-hosting image (SELF_HOSTING.md): the web client served by nginx, pushed
+# to GHCR as :<version> (and :latest). Its own build, not the official one: no
+# secrets, and the official Telegram proxy and Discord refresh service (which
+# need the private key) off, as in the Dockerfile. Called by release.yml after
+# a release; run it by hand to (re)publish the image of an existing release.
+
+on:
+    workflow_call:
+        inputs:
+            version:
+                type: string
+                required: true
+            latest:
+                type: boolean
+                default: true
+    workflow_dispatch:
+        inputs:
+            version:
+                description: Release version to build (its v<version> tag), e.g. 1.69.0
+                type: string
+                required: true
+            latest:
+                description: Also move the :latest tag to this image
+                type: boolean
+                default: true
+
+permissions:
+    contents: read
+
+jobs:
+    docker:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            packages: write
+        env:
+            VERSION: ${{ inputs.version }}
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              with:
+                  # By hand: the release tag. From release.yml: the pushed commit.
+                  ref: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || '' }}
+            - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+              with:
+                  node-version: 22
+                  cache: npm
+            - run: npm ci
+              env:
+                  ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+            - run: npm run build
+              env:
+                  NODE_OPTIONS: --max-old-space-size=4096
+                  VITE_TG_PROXY_URL: "off"
+                  VITE_DISCORD_REFRESH_URL: "off"
+            - name: Emulate arm64 for the multi-arch build
+              run: docker run --privileged --rm tonistiigi/binfmt --install arm64
+            - name: Build and push
+              shell: bash
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  LATEST: ${{ inputs.latest }}
+              run: |
+                  set -euo pipefail
+                  IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+                  echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+                  TAG_LATEST=""
+                  if [ "$LATEST" = "true" ]; then TAG_LATEST="--tag $IMAGE:latest"; fi
+                  docker buildx create --use --name zam-builder
+                  docker buildx build \
+                    --target prebuilt \
+                    --platform linux/amd64,linux/arm64 \
+                    --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+                    --label "org.opencontainers.image.version=$VERSION" \
+                    --label "org.opencontainers.image.description=Zam Matrix web client" \
+                    --tag "$IMAGE:$VERSION" \
+                    $TAG_LATEST \
+                    --push .
