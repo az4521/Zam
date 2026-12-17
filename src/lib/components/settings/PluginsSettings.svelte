@@ -532,6 +532,12 @@
             if (!res.ok) {
                 installError = res.error ?? t("pluginsSettings.installFailed");
                 failedInstall = { ref, entry };
+            } else {
+                // Clicking Install is the consent to run it: users kept
+                // expecting an installed plugin to be on. Sync pulls install
+                // through installRepoPlugin directly and keep their own flag.
+                // A failed start shows on the row, as with the toggle.
+                await enablePlugin(entry.id);
             }
         } finally {
             installBusy = null;

@@ -9,13 +9,17 @@
     import { Smile, X } from "lucide-svelte";
     import EmojiPicker from "$lib/components/ui/EmojiPicker.svelte";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
+    import ProfileCardPreview from "$lib/components/ui/ProfileCardPreview.svelte";
     import { auth } from "$lib/stores/auth.svelte";
     import { changeOwnStatusMessage } from "$lib/stores/presence.svelte";
     import {
         setShareCallStatus,
         settingsState,
     } from "$lib/stores/settings.svelte";
-    import { setCachedProfile } from "$lib/stores/profileFields.svelte";
+    import {
+        colourForPreference,
+        setCachedProfile,
+    } from "$lib/stores/profileFields.svelte";
     import {
         DEFAULT_COLOUR_ON_DARK,
         DEFAULT_COLOUR_ON_LIGHT,
@@ -42,6 +46,7 @@
         splitTimezone,
         timezoneCityLabel,
         planFieldWrite,
+        formatLocalTime,
         formatStatusMessage,
         planLegacyStatusMirror,
         pronounsToText,
@@ -62,8 +67,10 @@
     interface Props {
         capabilities: Capabilities | null;
         displayName: string;
+        /** The avatar as it stands, for the card preview. */
+        avatarSrc: string | null;
     }
-    let { capabilities, displayName }: Props = $props();
+    let { capabilities, displayName, avatarSrc }: Props = $props();
 
     // `extProfile` is the last server copy; the draft values are what the
     // inputs edit. Each field is dirty when its draft differs from the copy.
@@ -174,6 +181,25 @@
         const px = bannerThumbSize(384, 80, globalThis.devicePixelRatio);
         return mxcToHttp(bannerMxc, px.width, px.height, "scale");
     });
+
+    // The card preview shows the drafts, so edits show before Save. Fields the
+    // server refuses are left out, as they would never reach the card.
+    const previewBannerSrc = $derived.by(() => {
+        if (!allowed(PROFILE_FIELDS.banner)) return null;
+        const px = bannerThumbSize(288, 64, globalThis.devicePixelRatio);
+        return mxcToHttp(bannerMxc, px.width, px.height, "scale");
+    });
+    const previewTimezone = $derived(
+        allowed(PROFILE_FIELDS.timezone) ? parseTimezone(timezoneText) : null,
+    );
+    const previewColour = $derived(
+        allowed(PROFILE_FIELDS.usernameColour) && colourDark && colourLight
+            ? colourForPreference({
+                  on_dark: colourDark,
+                  on_light: colourLight,
+              })
+            : undefined,
+    );
 
     function resetDrafts() {
         pronounsText = pronounsToText(savedPronouns);
@@ -339,6 +365,39 @@
         >
             {t("profileFieldsEditor.moreAboutYou")}
         </p>
+
+        <div>
+            <span class="text-sm text-zam-textPrimary"
+                >{t("profileFieldsEditor.cardPreview")}</span
+            >
+            <div class="mt-1">
+                <ProfileCardPreview
+                    userId={auth.userId ?? ""}
+                    {displayName}
+                    {avatarSrc}
+                    bannerSrc={previewBannerSrc}
+                    nameColour={previewColour}
+                    pronouns={allowed(PROFILE_FIELDS.pronouns)
+                        ? pronounsText.trim()
+                        : ""}
+                    statusLine={allowed(PROFILE_FIELDS.status)
+                        ? formatStatusMessage(
+                              buildStatus(statusText, statusEmoji),
+                          )
+                        : ""}
+                    bio={allowed(PROFILE_FIELDS.biography)
+                        ? bioText.trim()
+                        : ""}
+                    localTime={previewTimezone
+                        ? formatLocalTime(previewTimezone, new Date())
+                        : null}
+                    timezone={previewTimezone}
+                    connections={allowed(PROFILE_FIELDS.connections)
+                        ? (buildConnections(connectionRows) ?? [])
+                        : []}
+                />
+            </div>
+        </div>
 
         {#if allowed(PROFILE_FIELDS.banner)}
             <div>

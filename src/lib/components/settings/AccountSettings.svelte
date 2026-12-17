@@ -434,7 +434,11 @@
             </p>{/if}
     </section>
 
-    <ProfileFieldsEditor {capabilities} {displayName} />
+    <ProfileFieldsEditor
+        {capabilities}
+        {displayName}
+        avatarSrc={avatarUrl ?? null}
+    />
 
     <section class="space-y-2 text-sm">
         <p

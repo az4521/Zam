@@ -91,7 +91,17 @@ function resolveNameColour(userId: string): string | undefined {
     const preference = parseColourPreference(
         readField(getCachedProfile(userId), PROFILE_FIELDS.usernameColour),
     );
-    if (!preference) return undefined;
+    return colourForPreference(preference);
+}
+
+/**
+ * The name colour a preference shows in the current theme, or undefined when
+ * name colours are off. For previews of an unsaved preference. Reactive.
+ */
+export function colourForPreference(
+    preference: ReturnType<typeof parseColourPreference>,
+): string | undefined {
+    if (!preference || !settingsState.showNameColours) return undefined;
     const { background } = resolveEffectiveColors(
         activeBase(),
         getPresetColors(settingsState.activePreset),

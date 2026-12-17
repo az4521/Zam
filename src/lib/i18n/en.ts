@@ -2263,6 +2263,7 @@ export const en = {
 
     // src/lib/components/settings/ProfileFieldsEditor.svelte
     "profileFieldsEditor.moreAboutYou": "More about you",
+    "profileFieldsEditor.cardPreview": "Card preview",
     "profileFieldsEditor.banner": "Banner",
     "profileFieldsEditor.yourBanner": "Your banner",
     "profileFieldsEditor.changeBanner": "Change banner",

@@ -1975,6 +1975,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.neverLoadPreviewMediaAutomatically":
         "プレビューのメディアを自動で読み込まない",
     "profileFieldsEditor.moreAboutYou": "あなたについて",
+    "profileFieldsEditor.cardPreview": "カードのプレビュー",
     "profileFieldsEditor.banner": "バナー",
     "profileFieldsEditor.yourBanner": "あなたのバナー",
     "profileFieldsEditor.changeBanner": "バナーを変更",

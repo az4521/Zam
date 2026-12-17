@@ -2149,6 +2149,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/settings/ProfileFieldsEditor.svelte
     "profileFieldsEditor.moreAboutYou": "Más sobre ti",
+    "profileFieldsEditor.cardPreview": "Vista previa de la tarjeta",
     "profileFieldsEditor.banner": "Banner",
     "profileFieldsEditor.yourBanner": "Tu banner",
     "profileFieldsEditor.changeBanner": "Cambiar el banner",

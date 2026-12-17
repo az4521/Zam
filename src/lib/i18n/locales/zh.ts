@@ -2105,6 +2105,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/settings/ProfileFieldsEditor.svelte
     "profileFieldsEditor.moreAboutYou": "更多关于你的信息",
+    "profileFieldsEditor.cardPreview": "卡片预览",
     "profileFieldsEditor.banner": "横幅",
     "profileFieldsEditor.yourBanner": "你的横幅",
     "profileFieldsEditor.changeBanner": "更换横幅",
