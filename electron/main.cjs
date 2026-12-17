@@ -69,6 +69,7 @@ const {
 } = require("./flatpakShellUpdate.cjs");
 const {
     encodeCrashCounts,
+    recordEncodeCrashAttempt,
     gpuDriverKey,
     encodeCrashApplies,
 } = require("./encodeCrash.cjs");
@@ -1942,7 +1943,10 @@ function repaintGpu() {
 ipcMain.handle("gpu:repaint", () => repaintGpu());
 
 ipcMain.handle("gpu:set-hardware-acceleration", (_e, enabled) => {
-    writeGpuPrefs({ hardwareAcceleration: !!enabled });
+    writeGpuPrefs({
+        hardwareAcceleration: !!enabled,
+        ...(enabled ? { videoEncodeCrashAttempts: undefined } : {}),
+    });
 });
 
 // Read by zam.sh, which only takes "true".
@@ -1954,7 +1958,11 @@ ipcMain.handle("gpu:set-nvidia-encode", (_e, enabled) => {
 ipcMain.handle("gpu:set-video-encode", (_e, enabled) => {
     writeGpuPrefs(
         enabled
-            ? { videoEncode: undefined, videoEncodeCrashed: undefined }
+            ? {
+                  videoEncode: undefined,
+                  videoEncodeCrashed: undefined,
+                  videoEncodeCrashAttempts: undefined,
+              }
             : { videoEncode: false },
     );
 });
@@ -2039,8 +2047,8 @@ ipcMain.on("gpu:hardware-encoding", (_e, encoding) => {
     }
 });
 
-/** A crash recorded for another GPU or driver than this run's: forget it, so
- *  the next launch tries hardware encoding again. */
+/** A crash recorded for another GPU, driver, or Chromium build than this run's:
+ *  forget it, so hardware encoding is retried on the next launch. */
 async function forgetStaleEncodeCrash() {
     const record = readGpuPrefs().videoEncodeCrashed;
     if (!record) return;
@@ -2048,14 +2056,17 @@ async function forgetStaleEncodeCrash() {
     try {
         key = gpuDriverKey(await app.getGPUInfo("basic"));
     } catch {
-        return;
+        key = "";
     }
-    if (encodeCrashApplies(record, key)) return;
+    if (encodeCrashApplies(record, key, process.versions.chrome)) return;
     mainLog.info(
         "encodeCrash",
-        `GPU or driver changed (${record.driver} -> ${key}); hardware video encoding comes back on the next launch`,
+        `GPU/driver/Chromium changed (${record.driver} / ${record.chrome || "?"} -> ${key} / ${process.versions.chrome}); hardware video encoding re-enabled`,
     );
-    writeGpuPrefs({ videoEncodeCrashed: undefined });
+    writeGpuPrefs({
+        videoEncodeCrashed: undefined,
+        videoEncodeCrashAttempts: undefined,
+    });
 }
 
 // The GPU process never gives back what it has used: the video stack the
@@ -2360,17 +2371,31 @@ app.on("child-process-gone", (_e, details) => {
 // this run's calls off the GPU, later launches start without it.
 app.on("child-process-gone", (_e, details) => {
     if (details.type !== "GPU") return;
+    const now = Date.now();
     const counts = encodeCrashCounts({
         reason: details.reason,
         encoding: hardwareEncoding,
         stoppedAt: hardwareEncodingStoppedAt,
-        now: Date.now(),
+        now,
         repaint: isRepaintExit(),
+        isQuitting,
     });
     if (!counts || !hardwareAccelerationAtLaunch) return;
     hardwareEncoding = false;
     if (callActive && mainWindow && !mainWindow.isDestroyed()) {
         callPriority.set(true, mainWindow.webContents, { includeGpu: false });
+    }
+    const { attempts, tripped } = recordEncodeCrashAttempt(
+        readGpuPrefs().videoEncodeCrashAttempts,
+        now,
+    );
+    if (!tripped) {
+        writeGpuPrefs({ videoEncodeCrashAttempts: attempts });
+        mainLog.warn(
+            "encodeCrash",
+            `GPU process ${details.reason} while encoding video (${attempts.length}/2 before persistent software fallback)`,
+        );
+        return;
     }
     void app
         .getGPUInfo("basic")
@@ -2378,9 +2403,16 @@ app.on("child-process-gone", (_e, details) => {
         .then((driver) => {
             mainLog.warn(
                 "encodeCrash",
-                `GPU process ${details.reason} while encoding video on the GPU (${driver || "unknown GPU"}); hardware video encoding off`,
+                `GPU process ${details.reason} repeatedly while encoding video on the GPU (${driver || "unknown GPU"}); hardware video encoding off`,
             );
-            writeGpuPrefs({ videoEncodeCrashed: { driver, at: Date.now() } });
+            writeGpuPrefs({
+                videoEncodeCrashed: {
+                    driver,
+                    chrome: process.versions.chrome,
+                    at: now,
+                },
+                videoEncodeCrashAttempts: undefined,
+            });
             if (mainWindow && !mainWindow.isDestroyed())
                 mainWindow.webContents.send("gpu:encode-crashed");
         });
@@ -3500,8 +3532,19 @@ if (nvidiaVulkanVideo) {
 // fall back to software for the rest. Settings > Debug can turn it off for
 // drivers that produce broken streams.
 // Also off after the GPU encoder crashed the GPU process (encodeCrash.cjs).
+const rawEncodeCrash = readGpuPrefs().videoEncodeCrashed;
+const encodeCrashChromeStale =
+    !!rawEncodeCrash?.chrome &&
+    rawEncodeCrash.chrome !== process.versions.chrome;
+if (encodeCrashChromeStale) {
+    writeGpuPrefs({
+        videoEncodeCrashed: undefined,
+        videoEncodeCrashAttempts: undefined,
+    });
+}
 const videoEncodeOffAtLaunch =
-    readGpuPrefs().videoEncode === false || !!readGpuPrefs().videoEncodeCrashed;
+    readGpuPrefs().videoEncode === false ||
+    (!!rawEncodeCrash && !encodeCrashChromeStale);
 const hardwareVideoEncode =
     process.platform === "linux" &&
     hardwareAccelerationAtLaunch &&
@@ -3637,11 +3680,17 @@ const STEP_ASIDE_FOR_INSTALLER =
     !IS_PORTABLE &&
     updateGuard.installInProgress(windowsInstallerRunning);
 
+const QUIT_FOR_UPDATE_FLAG = "--quit-for-update";
+const QUIT_FOR_UPDATE = process.argv.includes(QUIT_FOR_UPDATE_FLAG);
+
 // Asking for the lock is also how the old version learns this one started
 // (its second-instance handler), so ask only once ready: a start without a
 // display (flatpakShellUpdate restart) exits before that, and the old version
 // then stays instead of leaving the user with no Zam.
-if (STEP_ASIDE_FOR_INSTALLER) {
+if (QUIT_FOR_UPDATE) {
+    if (app.requestSingleInstanceLock()) app.exit(0);
+    else app.quit();
+} else if (STEP_ASIDE_FOR_INSTALLER) {
     app.exit(0);
 } else if (process.argv.includes(AFTER_UPDATE_FLAG)) {
     app.whenReady().then(() => {
@@ -3658,6 +3707,13 @@ else app.quit();
 
 function startApp() {
     app.on("second-instance", (_e, argv) => {
+        if (argv.includes(QUIT_FOR_UPDATE_FLAG)) {
+            isQuitting = true;
+            appAudio.stop();
+            nativeShare.stop();
+            app.quit();
+            return;
+        }
         // The update we just started, up and waiting for this process to quit.
         if (argv.includes(AFTER_UPDATE_FLAG)) flatpakShell?.newVersionStarted();
         else showWindow();

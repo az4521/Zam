@@ -164,4 +164,20 @@ describe("applyScreenShareEncoding", () => {
         expect(params.encodings![1].maxBitrate).toBe(1_000_000);
         expect(params.encodings![1].maxFramerate).toBe(15);
     });
+
+    it("supports custom lowMaxFramerate headroom for two-layer native shares", () => {
+        const params = {
+            encodings: [{ rid: "q", scaleResolutionDownBy: 2 }, { rid: "h" }],
+        } as RTCRtpSendParameters;
+        applyScreenShareEncoding(
+            params,
+            { maxBitrate: 8_000_000, maxFramerate: 120 },
+            900_000,
+            60,
+        );
+        expect(params.encodings![0].maxBitrate).toBe(900_000);
+        expect(params.encodings![0].maxFramerate).toBe(60);
+        expect(params.encodings![1].maxBitrate).toBe(8_000_000);
+        expect(params.encodings![1].maxFramerate).toBe(120);
+    });
 });

@@ -11,16 +11,47 @@
  *  its report runs once a second and the crash may beat the next one. */
 const ENCODE_GRACE_MS = 5000;
 
+/** Require consecutive/repeated encode crashes within this window before
+ *  permanently turning off hardware video encoding: a single transient TDR or
+ *  killed GPU process must not permanently degrade a healthy GPU. */
+const ENCODE_CRASH_THRESHOLD = 2;
+const ENCODE_CRASH_WINDOW_MS = 10 * 60 * 1000;
+
 /** Exit reasons that aren't a crash (Electron's child-process-gone). An
  *  out-of-memory exit is a game holding the video memory, not the encoder. */
 const NOT_A_CRASH = new Set(["clean-exit", "killed", "oom"]);
 
 /** Whether a GPU exit with `reason` counts against the hardware encoder.
  *  `encoding` is the page's last report, `stoppedAt` when it last went
- *  from true to false. */
-function encodeCrashCounts({ reason, encoding, stoppedAt, now, repaint }) {
-    if (repaint || NOT_A_CRASH.has(reason)) return false;
+ *  from true to false. App shutdown exits are never blamed on the encoder. */
+function encodeCrashCounts({
+    reason,
+    encoding,
+    stoppedAt,
+    now,
+    repaint,
+    isQuitting,
+}) {
+    if (isQuitting || repaint || NOT_A_CRASH.has(reason)) return false;
     return encoding || now - stoppedAt < ENCODE_GRACE_MS;
+}
+
+/** Record an encode-crash timestamp and report whether enough recent crashes
+ *  have accumulated to disable hardware encoding persistently. */
+function recordEncodeCrashAttempt(attempts, now) {
+    const cutoff = now - ENCODE_CRASH_WINDOW_MS;
+    const recent = (Array.isArray(attempts) ? attempts : []).filter(
+        (t) =>
+            typeof t === "number" &&
+            Number.isFinite(t) &&
+            t >= cutoff &&
+            t <= now,
+    );
+    recent.push(now);
+    return {
+        attempts: recent,
+        tripped: recent.length >= ENCODE_CRASH_THRESHOLD,
+    };
 }
 
 /** The GPU and driver from app.getGPUInfo("basic"), as a key that changes
@@ -33,18 +64,22 @@ function gpuDriverKey(info) {
     return `${hex(d.vendorId)}:${hex(d.deviceId)}:${d.driverVersion ?? ""}`;
 }
 
-/** Whether a recorded crash still applies to the GPU this run found: not
- *  once the driver or GPU changed. A record without a key always applies
- *  (it can only be cleared by hand). */
-function encodeCrashApplies(record, currentKey) {
+/** Whether a recorded crash still applies to the GPU/driver/runtime this run
+ *  found: cleared once the driver, GPU, or Chromium version changes. */
+function encodeCrashApplies(record, currentKey, currentChrome) {
     if (!record) return false;
+    if (currentChrome && record.chrome && record.chrome !== currentChrome)
+        return false;
     if (!record.driver || !currentKey) return true;
     return record.driver === currentKey;
 }
 
 module.exports = {
     ENCODE_GRACE_MS,
+    ENCODE_CRASH_THRESHOLD,
+    ENCODE_CRASH_WINDOW_MS,
     encodeCrashCounts,
+    recordEncodeCrashAttempt,
     gpuDriverKey,
     encodeCrashApplies,
 };

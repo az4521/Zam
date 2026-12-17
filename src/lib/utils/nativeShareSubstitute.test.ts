@@ -58,7 +58,7 @@ describe("NativeSubstitute", () => {
         expect(sub.stats.fifoEmpty).toBe(1);
     });
 
-    it("waits for a key when a keyframe placeholder meets a delta AU", () => {
+    it("fast-forwards to an already-queued keyframe when a key placeholder meets a delta AU", () => {
         const { sub, requests } = make();
         sub.push(au(1, true));
         sub.push(au(2, false));
@@ -66,17 +66,33 @@ describe("NativeSubstitute", () => {
         sub.push(au(4, true));
         sub.push(au(5, false));
         expect(sub.substitute(frame("delta"))).toBe(true);
-        expect(sub.substitute(frame("key"))).toBe(false);
-        expect(requests).toHaveLength(1);
-        expect(sub.substitute(frame("delta"))).toBe(false);
-        expect(sub.stats.keyMismatch).toBe(1);
-        expect(sub.stats.waitKeyDropped).toBe(2);
-        const k = frame("delta", 9);
+        const k = frame("key", 9);
         expect(sub.substitute(k)).toBe(true);
         expect(tagOf(k)).toBe(4);
+        expect(requests).toHaveLength(0);
+        expect(sub.stats.keyMismatch).toBe(1);
+        expect(sub.stats.waitKeyDropped).toBe(2);
         const d = frame("delta", 9);
         expect(sub.substitute(d)).toBe(true);
         expect(tagOf(d)).toBe(5);
+    });
+
+    it("waits for a key and requests immediately after a mismatch when no keyframe is queued", () => {
+        const { sub, requests, now } = make();
+        now.t = 1000;
+        for (let i = 0; i < 10; i++) sub.push(au(i, false)); // triggers backlog key request at t=1000
+        expect(requests).toHaveLength(1);
+        now.t = 1250; // 250ms later (< 1000ms KEY_REQUEST_GAP_MS, >= 200ms KEY_MISMATCH_GAP_MS)
+        expect(sub.substitute(frame("key"))).toBe(false);
+        expect(requests).toHaveLength(2);
+        expect(sub.stats.waitKeyDropped).toBe(1);
+        // Drain rest of deltas while waiting.
+        for (let i = 0; i < 9; i++)
+            expect(sub.substitute(frame("delta"))).toBe(false);
+        sub.push(au(99, true));
+        const k = frame("delta", 9);
+        expect(sub.substitute(k)).toBe(true);
+        expect(tagOf(k)).toBe(99);
     });
 
     it("leaves a key placeholder alone when the AU is a key", () => {
@@ -360,5 +376,51 @@ describe("simulcast placeholders", () => {
         // The low layer's encoder made a keyframe; the queued AU is a delta.
         expect(sub.substitute(sized(352, "key"))).toBe(false);
         expect(asked).toEqual([1]);
+    });
+
+    it("clears stale AUs on reset and drops pre-key deltas until a keyframe arrives", () => {
+        const requests: number[] = [];
+        const sub = new NativeSubstitute({
+            requestKey: () => requests.push(1),
+        });
+        sub.push(au(1, true));
+        sub.push(au(2, false));
+        expect(sub.pending).toBe(2);
+
+        sub.reset();
+        expect(sub.pending).toBe(0);
+        expect(requests).toHaveLength(1);
+
+        // Deltas from before the new keyframe are dropped immediately.
+        sub.push(au(3, false));
+        sub.push(au(4, false));
+        expect(sub.pending).toBe(0);
+        expect(sub.stats.waitKeyDropped).toBe(2);
+
+        // Keyframe + subsequent delta are preserved in order.
+        sub.push(au(5, true));
+        sub.push(au(6, false));
+        expect(sub.pending).toBe(2);
+        const f1 = frame("delta", 9);
+        const f2 = frame("delta", 9);
+        expect(sub.substitute(f1)).toBe(true);
+        expect(sub.substitute(f2)).toBe(true);
+        expect(tagOf(f1)).toBe(5);
+        expect(tagOf(f2)).toBe(6);
+    });
+
+    it("resets both layers of LayeredSubstitute", () => {
+        const asked: number[] = [];
+        const sub = new LayeredSubstitute({ requestKey: (l) => asked.push(l) });
+        sub.push({ key: true, data: new Uint8Array([1]).buffer, layer: 0 });
+        sub.push({ key: true, data: new Uint8Array([2]).buffer, layer: 1 });
+        sub.reset();
+        expect(asked).toEqual([0, 1]);
+        expect(sub.pending).toBe(0);
+        // Pre-key deltas on either layer are ignored after reset.
+        sub.push({ key: false, data: new Uint8Array([3]).buffer, layer: 0 });
+        sub.push({ key: false, data: new Uint8Array([4]).buffer, layer: 1 });
+        expect(sub.substitute(sized(64, "delta"))).toBe(false);
+        expect(sub.substitute(sized(352, "delta"))).toBe(false);
     });
 });

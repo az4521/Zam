@@ -84,6 +84,7 @@ self.onmessage = (
     policy = sub;
     port.onmessage = (
         ev: MessageEvent<{
+            cmd?: string;
             key?: boolean;
             data?: ArrayBuffer;
             ts?: number;
@@ -91,7 +92,12 @@ self.onmessage = (
         } | null>,
     ) => {
         const au = ev.data;
-        if (au?.data && typeof au.key === "boolean" && policy === sub)
+        if (!au || policy !== sub) return;
+        if (au.cmd === "reset") {
+            sub.reset();
+            return;
+        }
+        if (au.data && typeof au.key === "boolean")
             sub.push({
                 key: au.key,
                 data: au.data,

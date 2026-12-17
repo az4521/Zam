@@ -317,7 +317,7 @@ function createNativeShare(app, options = {}) {
                     // Zam's own frame in place of the window (main.cjs
                     // resolveShareRequest), so the page must not fall back
                     // to that capture.
-                    standIn: !s.replacing,
+                    standIn: s.standIn,
                 },
                 [port2],
             );
@@ -328,11 +328,15 @@ function createNativeShare(app, options = {}) {
         }
         s.started = true;
         clearTimeout(s.timer);
-        // A relaunched helper takes over from the share's old one. The page
-        // swaps it in and stops the old one itself (its swap sends "stop"),
-        // so the old keeps streaming until the new one is attached.
+        // A relaunched helper (relaunch) or source-change helper (maybeStart with
+        // an active share) starts in `pending` while the old helper stays alive.
+        // Source-change tears down the replaced helper once the new port opens;
+        // relaunch lets the page's swap() stop the old one after attaching.
         if (pending === s) {
             pending = null;
+            if (s.replaceCurrentOnStart && current && current !== s) {
+                teardown(current, "replaced");
+            }
             current = s;
         }
         s.settle(true);
@@ -384,8 +388,18 @@ function createNativeShare(app, options = {}) {
         }
     }
 
-    // `replacing`: started for relaunch(), alongside the running helper.
-    function launch(exe, args, requestId, webContents, sourceId, replacing) {
+    function launch(
+        exe,
+        args,
+        requestId,
+        webContents,
+        sourceId,
+        {
+            replacing = false,
+            standIn = true,
+            replaceCurrentOnStart = false,
+        } = {},
+    ) {
         return new Promise((resolve) => {
             let proc;
             try {
@@ -409,6 +423,8 @@ function createNativeShare(app, options = {}) {
                 webContents,
                 sourceId,
                 replacing,
+                standIn,
+                replaceCurrentOnStart,
                 settle: (ok) => {
                     if (settled) return;
                     settled = true;
@@ -490,16 +506,27 @@ function createNativeShare(app, options = {}) {
                 if (!args) return false;
                 const exe = helperPath(app);
                 if (!fs.existsSync(exe)) return false;
-                // One native share at a time: a new grant replaces the last.
+                // One active native share at a time: keep an already-started helper
+                // running in `current` while the new one starts in `pending`, so
+                // a failed or timed-out source switch never kills the live share.
                 if (pending) teardown(pending, null, "kill");
-                if (current) teardown(current, "replaced");
+                if (current && !current.started) teardown(current, "replaced");
+                const hasCurrent = !!(
+                    current &&
+                    !current.dead &&
+                    current.started
+                );
                 return await launch(
                     exe,
                     args,
                     requestId,
                     webContents,
                     sourceId,
-                    false,
+                    {
+                        replacing: hasCurrent,
+                        standIn: true,
+                        replaceCurrentOnStart: hasCurrent,
+                    },
                 );
             } catch (err) {
                 console.error("native share: start failed:", err);
@@ -540,7 +567,11 @@ function createNativeShare(app, options = {}) {
                     old.requestId,
                     webContents,
                     old.sourceId,
-                    true,
+                    {
+                        replacing: true,
+                        standIn: false,
+                        replaceCurrentOnStart: false,
+                    },
                 );
             } catch (err) {
                 console.error("native share: relaunch failed:", err);

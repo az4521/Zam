@@ -40,6 +40,8 @@ export function applyScreenShareEncoding(
     /** A cap for the lower layers only (a viewer on the low layer can't take
      *  more), leaving the top layer at `encoding.maxBitrate`. */
     lowLayerCap: number | null = null,
+    /** Frame-rate cap for lower layers (2-layer native shares pass 2x headroom). */
+    lowMaxFramerate: number = SHARE_LOW_LAYER_MAX_FPS,
 ): boolean {
     if (!params.encodings || params.encodings.length === 0) return false;
     for (const enc of params.encodings) {
@@ -57,7 +59,7 @@ export function applyScreenShareEncoding(
         );
         enc.maxFramerate =
             scale > 1
-                ? Math.min(encoding.maxFramerate, SHARE_LOW_LAYER_MAX_FPS)
+                ? Math.min(encoding.maxFramerate, lowMaxFramerate)
                 : encoding.maxFramerate;
     }
     return true;

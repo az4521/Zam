@@ -88,4 +88,12 @@ describe("ShareLayerMemory", () => {
         expect(m.recall("k0", 1)).toBeNull();
         expect(m.recall("k39", 1)).toBe("low");
     });
+
+    it("forgets a remembered layer when cleared explicitly", () => {
+        const m = new ShareLayerMemory();
+        m.remember("a\0screen", "low", 0);
+        expect(m.recall("a\0screen", 1)).toBe("low");
+        m.forget("a\0screen");
+        expect(m.recall("a\0screen", 1)).toBeNull();
+    });
 });

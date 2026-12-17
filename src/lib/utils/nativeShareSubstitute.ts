@@ -193,6 +193,9 @@ export class PlaceholderClock {
 
 /** Seconds (in ms) before a repeated key request is sent again. */
 const KEY_REQUEST_GAP_MS = 1000;
+/** Shorter gap on a fresh keyframe mismatch so an earlier request never
+ *  stalls recovery for a full second. */
+const KEY_MISMATCH_GAP_MS = 200;
 /** AUs still queued after a substitution that mean the placeholders fell
  *  behind (one is a placeholder still in the encoder; normal is none). */
 const CATCH_UP_DEPTH = 2;
@@ -276,9 +279,30 @@ export class NativeSubstitute {
         this.now = opts.now ?? (() => Date.now());
     }
 
+    /** Clear queued AUs from a previous helper and wait for a fresh keyframe
+     *  before substituting again (e.g. across a source swap). */
+    reset(): void {
+        this.queue = [];
+        this.waitingForKey = true;
+        this.lastKeyRequest = Number.NEGATIVE_INFINITY;
+        this.requestKey();
+    }
+
     /** Queue an AU from the helper. */
     push(au: NativeAu): void {
-        this.queue.push({ ...au, at: au.at ?? this.now() });
+        const entry: NativeAu = { ...au, at: au.at ?? this.now() };
+        if (this.waitingForKey) {
+            if (!entry.key) {
+                this.stats.waitKeyDropped++;
+                return;
+            }
+            this.queue = [entry];
+            this.waitingForKey = false;
+            if (this.queue.length > this.stats.maxDepth)
+                this.stats.maxDepth = this.queue.length;
+            return;
+        }
+        this.queue.push(entry);
         if (this.queue.length > MAX_BACKLOG_AUS) {
             if (au.key) {
                 // Skip the backlog: the keyframe starts a new stream.
@@ -311,18 +335,29 @@ export class NativeSubstitute {
      *  frame should go on to the encoder's output, false when it is dropped. */
     substitute(frame: EncodedFrameLike): boolean {
         this.stats.placeholders++;
-        const au = this.queue.shift();
+        let au = this.queue.shift();
         if (!au) {
             this.stats.fifoEmpty++;
             return !dropsEmptyPlaceholder(frame);
         }
         if (frame.type === "key" && !au.key) {
             this.stats.keyMismatch++;
-            this.waitingForKey = true;
-            const t = this.now();
-            if (t - this.lastKeyRequest >= KEY_REQUEST_GAP_MS) {
-                this.lastKeyRequest = t;
-                this.requestKey();
+            // If a keyframe AU is already queued behind stale deltas, jump
+            // straight to it so this key placeholder renders with zero pause.
+            const keyIdx = this.queue.findIndex((x) => x.key);
+            if (keyIdx >= 0) {
+                this.stats.waitKeyDropped += keyIdx + 1;
+                const [keyAu] = this.queue.splice(keyIdx, 1);
+                this.queue.splice(0, keyIdx);
+                au = keyAu;
+                this.waitingForKey = false;
+            } else {
+                this.waitingForKey = true;
+                const t = this.now();
+                if (t - this.lastKeyRequest >= KEY_MISMATCH_GAP_MS) {
+                    this.lastKeyRequest = t;
+                    this.requestKey();
+                }
             }
         }
         if (this.waitingForKey) {
@@ -400,6 +435,12 @@ export class LayeredSubstitute {
 
     push(au: NativeAu): void {
         this.layers[au.layer === 1 ? 1 : 0].push(au);
+    }
+
+    /** Reset both layers across a source swap. */
+    reset(): void {
+        this.layers[0].reset();
+        this.layers[1].reset();
     }
 
     /** As NativeSubstitute.substitute, on the frame's own layer. */

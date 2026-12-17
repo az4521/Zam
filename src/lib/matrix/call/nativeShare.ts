@@ -378,6 +378,11 @@ export function attachToE2EEWorker(worker: Worker, port: MessagePort): void {
     worker.postMessage({ kind: ZAM_NATIVE_SHARE, data: { port } }, [port]);
 }
 
+/** Detach an ended native share from an E2EE worker and release its port. */
+export function detachFromE2EEWorker(worker: Worker): void {
+    worker.postMessage({ kind: ZAM_NATIVE_SHARE, data: { port: null } });
+}
+
 /** The worker that runs a plain call's share transform. */
 export function createSubstitutionWorker(port: MessagePort): Worker {
     const worker = new Worker(

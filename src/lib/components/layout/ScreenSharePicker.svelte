@@ -23,6 +23,7 @@
         type ShareAudioOption,
     } from "$lib/utils/displaySources";
     import { settingsState } from "$lib/stores/settings.svelte";
+    import { syncNativeShareConfig } from "$lib/matrix/livekitCall";
     import ScreenShareQualityChips from "./ScreenShareQualityChips.svelte";
     import { SCREEN_RESOLUTIONS } from "$lib/utils/voiceCall";
 
@@ -69,6 +70,7 @@
 
     function pick(source: DisplaySource) {
         if (requestId === null) return;
+        syncNativeShareConfig();
         respondToScreenShare(
             requestId,
             source.id,

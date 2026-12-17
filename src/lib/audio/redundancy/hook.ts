@@ -24,6 +24,16 @@ import { clearIdrPpsId } from "$lib/utils/h264ClearPps";
 /** The native screen share's substitution, once a port is attached
  *  (matrix/call/nativeShare.ts). Null otherwise: frames pass untouched. */
 let nativeShare: LayeredSubstitute | null = null;
+let nativeSharePort: MessagePort | null = null;
+
+function detachNativeShare(): void {
+    if (nativeSharePort) {
+        nativeSharePort.onmessage = null;
+        nativeSharePort.close();
+        nativeSharePort = null;
+    }
+    nativeShare = null;
+}
 
 /** Replaces each native-share placeholder frame's data with the helper's next
  *  access unit (utils/nativeShareSubstitute). Frames that are not
@@ -72,6 +82,8 @@ function h264KeyStage(): TransformStream<
 }
 
 function attachNativeShare(port: MessagePort): void {
+    detachNativeShare();
+    nativeSharePort = port;
     const sub = new LayeredSubstitute({
         requestKey: (layer) => port.postMessage({ req: "key", layer }),
         requestCatchUp: () => port.postMessage({ req: "catchup" }),
@@ -82,6 +94,7 @@ function attachNativeShare(port: MessagePort): void {
     // wrapped `{ au }` matched nothing, so every placeholder was dropped.
     port.onmessage = (
         ev: MessageEvent<{
+            cmd?: string;
             key?: boolean;
             data?: ArrayBuffer;
             ts?: number;
@@ -89,7 +102,12 @@ function attachNativeShare(port: MessagePort): void {
         } | null>,
     ) => {
         const au = ev.data;
-        if (au?.data && typeof au.key === "boolean" && nativeShare === sub)
+        if (!au || nativeShare !== sub) return;
+        if (au.cmd === "reset") {
+            sub.reset();
+            return;
+        }
+        if (au.data && typeof au.key === "boolean")
             sub.push({
                 key: au.key,
                 data: au.data,
@@ -138,8 +156,8 @@ interface StreamMessage {
         codec?: string;
         readableStream?: ReadableStream<AudioFrameLike>;
         writableStream?: WritableStream<AudioFrameLike>;
-        /** Set with ZAM_NATIVE_SHARE. */
-        port?: MessagePort;
+        /** Set with ZAM_NATIVE_SHARE (null detaches an ended share). */
+        port?: MessagePort | null;
     };
 }
 
@@ -152,6 +170,7 @@ self.addEventListener("message", (ev) => {
         config.depth = Number.isFinite(depth) ? Math.max(0, depth | 0) : 0;
     } else if (msg.kind === ZAM_NATIVE_SHARE) {
         if (data.port) attachNativeShare(data.port);
+        else detachNativeShare();
     } else if (msg.kind === "encode" && data.readableStream) {
         // Every outgoing stream goes through the native-share stage first
         // (a pass-through unless a share's port is attached), then the

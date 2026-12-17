@@ -28,6 +28,7 @@ import {
     createNativeShareProcessor,
     createNativeShareSource,
     createSubstitutionWorker,
+    detachFromE2EEWorker,
     dropQueuedTransform,
     NATIVE_SHARE_PROCESSOR,
     nativeShareSupported,
@@ -119,6 +120,7 @@ import {
     screenShareEncodingFor,
     applyScreenShareEncoding,
     SHARE_LOW_LAYER_MAX_BPS,
+    SHARE_LOW_LAYER_MAX_FPS,
 } from "$lib/utils/screenShareEncoding";
 import { baselineH264Answer } from "$lib/utils/h264Profile";
 import {
@@ -751,6 +753,18 @@ export function setShareWatched(identity: string, watched: boolean): void {
         if (p.identity !== identity) continue;
         for (const track of p.tracks)
             if (track.source === "screen_share") track.setEnabled(watched);
+    }
+    for (const lkRoom of callLkRooms(call)) {
+        const p = lkRoom.remoteParticipants.get(identity);
+        if (!p) continue;
+        for (const pub of p.videoTrackPublications.values()) {
+            if (pub.source !== call.lk.Track.Source.ScreenShare) continue;
+            layerHolds.delete(pub);
+            shareLayerMemories
+                .get(call)
+                ?.forget(`${p.identity}\u0000${String(pub.source)}`);
+            if (watched) pub.setVideoQuality(call.lk.VideoQuality.HIGH);
+        }
     }
     for (const el of call.elsByIdentity.get(identity) ?? [])
         applyElementVolume(el, identity);
@@ -1872,13 +1886,15 @@ function callListener(
     transport: () => CallTransport,
 ): CallTransportListener {
     return {
-        audioSubscribed: (track, source, identity) =>
+        audioSubscribed: (track, source, identity) => {
+            if (source === "screen_share_audio") applyShareSmoothing(track);
             attachRemoteAudio(
                 call,
                 track,
                 source === "screen_share_audio" ? "share" : "voice",
                 identity,
-            ),
+            );
+        },
         audioUnsubscribed: (track) => detachRemoteAudio(call, track),
         videoSubscribed: (view, identity) => {
             if (
@@ -1935,25 +1951,41 @@ async function meshConnectionFailed(
     );
 }
 
-/** Ask for a remote screen share's layer by the size it is drawn at in
- *  device pixels. LiveKit's adaptive stream measures tiles in CSS pixels
- *  unless told otherwise (pixel density 1 below a devicePixelRatio of 2),
- *  and the server serves the smallest layer at least 90% of the asked
- *  height. So on a 1.25-2x display a share drawn 600-800 CSS pixels tall
- *  got its half-size layer (540p of a 1080p share, 720p of 1440p), which
- *  is what "shares arrive at low resolution" looked like: blurred text on
- *  a link that carried the full layer fine. Cameras keep the default: for
- *  faces CSS size is plenty and the bandwidth matters more. The setting is
- *  private in LiveKit's types but read on every resize. */
-function sizeShareAtDevicePixels(track: object): void {
+/** Keep a remote screen share at its full resolution instead of letting
+ *  adaptiveStream size-cap it by the CSS/device size of the viewer's tile
+ *  (on a cramped or high-DPI layout it dropped one viewer to the blurry
+ *  half-size layer while another viewer saw crisp 1080p). Visibility changes
+ *  remain active so off-screen/background shares still pause. */
+function keepShareAtFullResolution(
+    track: object,
+    pub: object,
+    lk: typeof LivekitClient,
+): void {
     const t = track as {
         adaptiveStreamSettings?: { pixelDensity?: number | "screen" };
+        off?: (event: string, listener: (...args: unknown[]) => void) => void;
     };
-    if (!t.adaptiveStreamSettings) return;
-    t.adaptiveStreamSettings = {
-        ...t.adaptiveStreamSettings,
-        pixelDensity: "screen",
+    if (t.adaptiveStreamSettings) {
+        t.adaptiveStreamSettings = {
+            ...t.adaptiveStreamSettings,
+            pixelDensity: "screen",
+        };
+    }
+    const p = pub as {
+        handleVideoDimensionsChange?: (...args: unknown[]) => void;
+        videoDimensionsAdaptiveStream?: unknown;
+        emitTrackUpdate?: () => void;
     };
+    if (typeof t.off === "function" && p.handleVideoDimensionsChange) {
+        t.off(
+            lk.TrackEvent.VideoDimensionsChanged,
+            p.handleVideoDimensionsChange,
+        );
+        if (p.videoDimensionsAdaptiveStream !== undefined) {
+            p.videoDimensionsAdaptiveStream = undefined;
+            p.emitTrackUpdate?.();
+        }
+    }
 }
 
 /** One LiveKit connection of `call` (publishing or listen-only): its media
@@ -2000,6 +2032,10 @@ function wireCallMedia(call: ActiveVoiceCall, lkRoom: LivekitRoom): void {
         lkRoom.on(
             lk.RoomEvent.LocalTrackPublished,
             (pub: { source: unknown }) => {
+                reapGenerations.set(
+                    lkRoom,
+                    (reapGenerations.get(lkRoom) ?? 0) + 1,
+                );
                 if (pub.source === lk.Track.Source.ScreenShare)
                     retargetShareEncodings(call);
             },
@@ -2077,7 +2113,7 @@ function wireCallMedia(call: ActiveVoiceCall, lkRoom: LivekitRoom): void {
         lk.RoomEvent.TrackSubscribed,
         (track: object, pub: { source: unknown }) => {
             if (pub.source === lk.Track.Source.ScreenShare)
-                sizeShareAtDevicePixels(track);
+                keepShareAtFullResolution(track, pub, lk);
         },
     );
     lkRoom.on(lk.RoomEvent.Disconnected, () => {
@@ -4202,6 +4238,8 @@ interface NativeShareState {
     published: LivekitClient.LocalTrack | null;
     /** A plain call's substitution worker (its sender transform). */
     worker: Worker | null;
+    /** Encrypted room's E2EE worker holding the substitution port, if any. */
+    e2eeWorker?: Worker | null;
     /** The bitrate last sent to the helper. */
     bitrate: number | null;
     /** The low simulcast layer's bitrate last sent (Windows helper). */
@@ -4267,12 +4305,17 @@ function nativeWanted(call: ActiveVoiceCall): boolean {
     );
 }
 
-/** Publish options of a native share: H.264 (the helper's codec), one layer,
+/** Shared MediaStream name for ScreenShare + ScreenShareAudio so Chromium's
+ *  RtpStreamsSynchronizer keeps A/V lip-sync aligned on both CPU and GPU shares. */
+const SCREEN_SHARE_STREAM = "screen_share";
+
+/** Publish options of a native share: H.264 (the helper's codec), two layers,
  *  and a frame-rate cap of twice the helper's, so the encoder never drops a
  *  placeholder frame (each one carries an AU). */
 function nativeSharePublishOptions() {
     const fps = Number(settingsState.screenShareFps);
     return {
+        stream: SCREEN_SHARE_STREAM,
         screenShareEncoding: {
             maxBitrate: nativeSenderBitrate(screenShareStartBitrate()),
             maxFramerate: fps * 2,
@@ -4328,7 +4371,17 @@ async function startNativeShare(
         return giveUp("this room has no way to substitute frames");
 
     let processor: NativeShareProcessor | null = null;
-    const helper: NativeShareHelperInfo = { info: null, size: null };
+    // Seed immediately from picked.info (opened by nativeShare.cjs before opening
+    // the port) so reportSizeFrom & LiveKit's waitForDimensions resolve without
+    // stalling 1.5s + 5.0s waiting for a duplicate started event.
+    const helper: NativeShareHelperInfo = {
+        info: picked.info.encoder ? (picked.info as NativeShareInfo) : null,
+        size: nativeShareSize({
+            event: "started",
+            width: picked.info.width,
+            height: picked.info.height,
+        }),
+    };
     processor = createNativeShareProcessor(picked.port, {
         fps: Number(settingsState.screenShareFps),
         layered: true,
@@ -4373,8 +4426,11 @@ async function startNativeShare(
     while (!helper.size && Date.now() < sizeBy && activeVoice === call)
         await new Promise((resolve) => setTimeout(resolve, 50));
     let transformWorker: Worker | null = null;
-    if (call.e2ee && worker) attachToE2EEWorker(worker, sub);
-    else if (pc) {
+    let e2eeWorker: Worker | null = null;
+    if (call.e2ee && worker) {
+        attachToE2EEWorker(worker, sub);
+        e2eeWorker = worker;
+    } else if (pc) {
         transformWorker = createSubstitutionWorker(sub);
         queueSenderTransform(pc, processed, transformWorker);
     }
@@ -4384,6 +4440,7 @@ async function startNativeShare(
         track: processed,
         published: null,
         worker: transformWorker,
+        e2eeWorker,
         bitrate: null,
         timer: setInterval(() => void tuneNativeBitrate(state), NATIVE_TUNE_MS),
         helper,
@@ -4485,6 +4542,7 @@ function endNativeShare(handle: NativeShareHandle): void {
     nativeShare = null;
     if (n.timer) clearInterval(n.timer);
     dropQueuedTransform(n.track);
+    if (n.e2eeWorker) detachFromE2EEWorker(n.e2eeWorker);
     n.worker?.terminate();
 }
 
@@ -4613,6 +4671,14 @@ function configureShareNative(call: ActiveVoiceCall): void {
     });
 }
 
+/** Re-send current native capture / quality settings to Electron main before
+ *  answering the desktop ScreenSharePicker so picker toggles apply to the
+ *  helper about to launch. */
+export function syncNativeShareConfig(): void {
+    const call = activeVoice;
+    if (call) configureShareNative(call);
+}
+
 /** Publish options for one captured track of a screen share: a native
  *  share's H.264 placeholder (starting the helper, with `known` its port or
  *  null when none came; undefined waits for it), else the encoding and codec
@@ -4628,6 +4694,7 @@ async function sharePublishOptions(
     }
     if (track.kind === "video") await trimShareForGpu(track);
     return {
+        stream: SCREEN_SHARE_STREAM,
         screenShareEncoding: screenShareEncodingFor(
             screenShareStartBitrate(),
             Number(settingsState.screenShareFps),
@@ -4639,10 +4706,22 @@ async function sharePublishOptions(
     };
 }
 
+let screenShareToggleChain: Promise<boolean> = Promise.resolve(false);
+
 /** Start/stop publishing a screen share (with system audio per settings).
- *  Returns whether a share is now being published. The store drives its UI
- *  state from LocalTrackPublished/Unpublished, so this return is advisory. */
-export async function setScreenShareEnabled(on: boolean): Promise<boolean> {
+ *  Serialized so overlapping toggles during helper startup never race on
+ *  nativeRequested / ports or publish a fallback stand-in track. Returns
+ *  whether a share is now being published. */
+export function setScreenShareEnabled(on: boolean): Promise<boolean> {
+    const run = screenShareToggleChain.then(
+        () => runSetScreenShareEnabled(on),
+        () => runSetScreenShareEnabled(on),
+    );
+    screenShareToggleChain = run;
+    return run;
+}
+
+async function runSetScreenShareEnabled(on: boolean): Promise<boolean> {
     const call = activeVoice;
     if (!call) return false;
     // A file share is a share too: a new screen share replaces it, and
@@ -4657,8 +4736,17 @@ export async function setScreenShareEnabled(on: boolean): Promise<boolean> {
     // (which offers the quality settings too) answers later: a change made
     // there is applied once the share is up.
     const startedWith = screenShareQualityKey();
-    if (!on && nativeShare?.call === call)
-        console.info("[native share] stopping: the share was turned off");
+    if (!on) {
+        if (nativeShare?.call === call)
+            console.info("[native share] stopping: the share was turned off");
+        shareCapMemories.delete(call);
+        shareRateCaps.get(call)?.reset();
+    } else if (call.lkRoom) {
+        reapGenerations.set(
+            call.lkRoom,
+            (reapGenerations.get(call.lkRoom) ?? 0) + 1,
+        );
+    }
     nativeRequested = on && nativeWanted(call);
     if (on) configureShareNative(call);
     else discardNativeSharePort();
@@ -4678,7 +4766,7 @@ export async function setScreenShareEnabled(on: boolean): Promise<boolean> {
                     "[native share] the sender didn't take the substitution transform; using the browser's capture from now on",
                 );
                 nativeDisabled = true;
-                await setScreenShareEnabled(false);
+                await runSetScreenShareEnabled(false);
                 notifyVoiceNotice(t("client.couldNotStartScreenShare"));
                 return false;
             }
@@ -4832,6 +4920,7 @@ async function startAndroidShare(call: ActiveVoiceCall): Promise<boolean> {
         track: source.track,
         published: track,
         worker: transformWorker,
+        e2eeWorker: call.e2ee ? (worker ?? null) : null,
         bitrate: null,
         timer: null,
         helper,
@@ -4843,6 +4932,7 @@ async function startAndroidShare(call: ActiveVoiceCall): Promise<boolean> {
     try {
         await call.local.publishTrack(track, {
             source: call.lk.Track.Source.ScreenShare,
+            stream: SCREEN_SHARE_STREAM,
             // Same encoding as the Windows share (see nativeSharePublishOptions).
             screenShareEncoding: {
                 maxBitrate: nativeSenderBitrate(screenShareStartBitrate()),
@@ -4886,6 +4976,7 @@ async function stopAndroidShare(): Promise<void> {
     nativeShare = null;
     if (n.timer) clearInterval(n.timer);
     dropQueuedTransform(n.track);
+    if (n.e2eeWorker) detachFromE2EEWorker(n.e2eeWorker);
     n.worker?.terminate();
     if (n.published && activeVoice === n.call)
         await n.call.local.unpublishTrack(n.published).catch(() => {});
@@ -4934,6 +5025,7 @@ async function publishTakenShareAudio(
     try {
         await local.publishTrack(track, {
             source: call.lk.Track.Source.ScreenShareAudio,
+            stream: SCREEN_SHARE_STREAM,
             audioPreset: call.lk.AudioPresets.musicHighQualityStereo,
             forceStereo: true,
             dtx: false,
@@ -5038,6 +5130,13 @@ async function runChangeScreenShareSource(): Promise<void> {
     const curNative = isNativeShareTrack(cur);
     const newNative = !!nativePick;
     const n = nativeShare?.call === call ? nativeShare : null;
+    const hasBackup =
+        ((cur as unknown as { simulcastCodecs?: Map<unknown, unknown> })
+            .simulcastCodecs?.size ?? 0) > 0;
+    const trackHealthy =
+        cur.mediaStreamTrack.readyState === "live" &&
+        !!cur.sender &&
+        cur.sender.transport?.state !== "closed";
     const progress: SourceChangeProgress = {
         videoDone: false,
         oldGone: false,
@@ -5050,6 +5149,8 @@ async function runChangeScreenShareSource(): Promise<void> {
             curNative &&
             nativePick &&
             n &&
+            n.track.readyState === "live" &&
+            cur.sender?.transport?.state !== "closed" &&
             (cur.getProcessor() as unknown) === n.handle &&
             n.handle.swapHelper?.(nativePick.port)
         ) {
@@ -5058,15 +5159,24 @@ async function runChangeScreenShareSource(): Promise<void> {
             progress.pickUsed = true;
             n.bitrate = null;
             n.lowBitrate = null;
-            n.helper.info = null;
-            n.helper.size = null;
+            n.uplink = undefined;
+            n.helper.info = nativePick.info.encoder
+                ? (nativePick.info as NativeShareInfo)
+                : null;
+            n.helper.size = nativeShareSize({
+                event: "started",
+                width: nativePick.info.width,
+                height: nativePick.info.height,
+            });
             n.reportedSize = null;
             // The browser capture is only the fallback: stop it, so it
             // doesn't draw its border.
             newVideo.mediaStreamTrack.stop();
             progress.videoDone = true;
+            void tuneNativeBitrate(n);
             void logNativeShareStartedOnceInfo(n);
-        } else if (!curNative && !newNative) {
+            void reportNativeShareSize(n);
+        } else if (!curNative && !newNative && trackHealthy && !hasBackup) {
             // (a) browser to browser: LiveKit moves the sender to the new
             // capture (through the crop processor, when there is one).
             newVideo.mediaStreamTrack.contentHint = "detail";
@@ -5304,6 +5414,7 @@ export async function startFileShare(file: File): Promise<boolean> {
     try {
         await call.local.publishTrack(videoTrack, {
             source: call.lk.Track.Source.ScreenShare,
+            stream: SCREEN_SHARE_STREAM,
             screenShareEncoding: screenShareEncodingFor(
                 bitrate,
                 Number(settingsState.screenShareFps),
@@ -5327,6 +5438,7 @@ export async function startFileShare(file: File): Promise<boolean> {
         try {
             await call.local.publishTrack(audioTrack, {
                 source: call.lk.Track.Source.ScreenShareAudio,
+                stream: SCREEN_SHARE_STREAM,
                 audioPreset: call.lk.AudioPresets.musicHighQualityStereo,
                 forceStereo: true,
                 dtx: false,
@@ -5380,6 +5492,10 @@ function stopShareAudio(): void {
     }
 }
 
+/** Generation per room so delayed transceiver cleanup never negotiates concurrently
+ *  with a freshly published share. */
+const reapGenerations = new WeakMap<LivekitRoom, number>();
+
 /** Stop the publisher's transceivers that an unpublish left empty
  *  (utils/deadTransceivers): LiveKit never does, so every share, camera
  *  toggle and codec republish kept its encoder's memory for the rest of the
@@ -5388,9 +5504,11 @@ function reapDeadTransceivers(
     call: ActiveVoiceCall,
     lkRoom: LivekitRoom,
 ): void {
+    const gen = reapGenerations.get(lkRoom) ?? 0;
     let tries = 0;
     const tick = () => {
         if (activeVoice !== call) return;
+        if ((reapGenerations.get(lkRoom) ?? 0) !== gen) return;
         const pc = publisherConnection(lkRoom);
         if (!pc || pc.connectionState === "closed") return;
         const dead =
@@ -5560,10 +5678,17 @@ async function applyNativeCaptureNow(): Promise<void> {
     }
     n.bitrate = null;
     n.lowBitrate = null;
-    n.helper.info = null;
-    n.helper.size = null;
+    n.helper.info = picked.info.encoder
+        ? (picked.info as NativeShareInfo)
+        : null;
+    n.helper.size = nativeShareSize({
+        event: "started",
+        width: picked.info.width,
+        height: picked.info.height,
+    });
     n.reportedSize = null;
     void logNativeShareStartedOnceInfo(n);
+    void reportNativeShareSize(n);
 }
 
 /** Re-apply the native capture settings to a running share (see
@@ -6468,15 +6593,20 @@ function applyShareSmoothing(track: unknown): void {
     }
 }
 
-/** Re-apply the smoothing delay to the shares already arriving. */
+/** Re-apply the smoothing delay to the shares (video and share audio) already arriving. */
 export function refreshShareSmoothing(): void {
     const call = activeVoice;
     if (!call) return;
     const share = call.lk.Track.Source.ScreenShare;
+    const shareAudioSource = call.lk.Track.Source.ScreenShareAudio;
     for (const lkRoom of callLkRooms(call))
-        for (const p of lkRoom.remoteParticipants.values())
+        for (const p of lkRoom.remoteParticipants.values()) {
             for (const pub of p.videoTrackPublications.values())
                 if (pub.source === share) applyShareSmoothing(pub.track);
+            for (const pub of p.audioTrackPublications.values())
+                if (pub.source === shareAudioSource)
+                    applyShareSmoothing(pub.track);
+        }
 }
 
 /** Drop and re-take video subscriptions so the server offers them again
@@ -6961,14 +7091,28 @@ function retargetShareEncodings(call: ActiveVoiceCall): void {
         const params = sender?.getParameters();
         if (!sender || !params) return;
         if (isNativeShareTrack(track)) {
-            // Published at the start bitrate (see screenShareStartBitrate);
-            // the sender's cap now goes to the full one, so WebRTC's
-            // estimate, which the helper follows, isn't held under it.
+            const fps = Number(settingsState.screenShareFps);
+            const layered = (params.encodings?.length ?? 0) > 1;
+            const cap = layered
+                ? (shareRateCaps.get(call)?.current() ?? null)
+                : null;
+            // On a 2-layer native share, the top layer stays at the user's
+            // picked bitrate while only the lower layer takes the viewer cap;
+            // clamping top to screenShareBitrateNow() previously crushed the
+            // full layer to <=1.2 Mbps whenever any viewer struggled.
+            const topBitrate = layered
+                ? screenShareBitratePicked()
+                : screenShareBitrateNow();
             if (
-                !applyScreenShareEncoding(params, {
-                    maxBitrate: nativeSenderBitrate(screenShareBitrateNow()),
-                    maxFramerate: Number(settingsState.screenShareFps) * 2,
-                })
+                !applyScreenShareEncoding(
+                    params,
+                    {
+                        maxBitrate: nativeSenderBitrate(topBitrate),
+                        maxFramerate: fps * 2,
+                    },
+                    cap !== null ? nativeSenderBitrate(cap) : null,
+                    Math.min(fps * 2, SHARE_LOW_LAYER_MAX_FPS * 2),
+                )
             )
                 return;
         } else if (!applyShareLayers(params)) return;
@@ -7202,6 +7346,7 @@ function applyShareRateCap(call: ActiveVoiceCall): void {
         native.bitrate = null;
         native.lowBitrate = null;
         void tuneNativeBitrate(native);
+        if (layered) retargetShareEncodings(call);
         return;
     }
     screenShareQualityChain = screenShareQualityChain.then(async () => {

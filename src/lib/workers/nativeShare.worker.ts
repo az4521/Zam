@@ -52,6 +52,7 @@ let previewWriter: WritableStreamDefaultWriter<VideoFrame> | null = null;
 let helper: MessagePort | null = null;
 let sub: MessagePort | null = null;
 let fps = 60;
+const awaitSwapKey: [boolean, boolean] = [false, false];
 const clock = new PlaceholderClock();
 
 /** Diagnostic: AUs received, placeholders written, per 2 s window. */
@@ -218,6 +219,10 @@ function onAu(au: {
 }): void {
     if (!sub) return;
     const layer = au.layer === 1 ? 1 : 0;
+    if (awaitSwapKey[layer]) {
+        if (!au.key) return;
+        awaitSwapKey[layer] = false;
+    }
     if (layer === 1) {
         // The half-size simulcast layer: only substituted. Its placeholder
         // frames come from the same placeholders as the full layer's (the
@@ -293,6 +298,9 @@ function swap(port: MessagePort): void {
     // The new helper's stream starts with its own SPS and keyframe, which may
     // differ in size or codec from the old one's: decode it from scratch.
     resetDecoder();
+    awaitSwapKey[0] = true;
+    awaitSwapKey[1] = true;
+    sub.postMessage({ cmd: "reset" });
     // The PlaceholderClock is kept: both helpers capture on the same QPC
     // clock, so capture times stay monotonic across the swap (a reset would
     // leave the clock at -Infinity until the first fresh AU, and a catch-up
@@ -309,6 +317,8 @@ function swap(port: MessagePort): void {
 
 function stop(reason: string): void {
     clearInterval(statsTimer);
+    awaitSwapKey[0] = false;
+    awaitSwapKey[1] = false;
     resetDecoder();
     helper?.postMessage({ cmd: "stop" });
     helper?.close();

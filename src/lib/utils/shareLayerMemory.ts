@@ -7,8 +7,11 @@
 
 import type { ShareLayer } from "./shareLayerHold";
 
-/** How long a held layer is remembered after it was last seen. */
-export const SHARE_LAYER_MEMORY_MS = 10 * 60_000;
+/** How long a held layer is remembered after it was last seen: long enough
+ *  to cover a resolution or codec republish mid-share, short enough that
+ *  stopping a share and starting a new one (e.g. after switching to GPU
+ *  encoding) starts fresh on the top layer. */
+export const SHARE_LAYER_MEMORY_MS = 15_000;
 /** Shares remembered at once (a call has a handful at most). */
 const SHARE_LAYER_MEMORY_MAX = 16;
 
@@ -36,5 +39,10 @@ export class ShareLayerMemory {
             return null;
         }
         return r.layer;
+    }
+
+    /** Clear any remembered low layer (e.g. when a viewer toggles Watch on). */
+    forget(key: string): void {
+        this.last.delete(key);
     }
 }

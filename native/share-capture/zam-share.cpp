@@ -230,6 +230,12 @@ static ComPtr<ID3D11VideoContext> g_vctx;
 static ComPtr<IMFDXGIDeviceManager> g_devMgr;
 static WD11::IDirect3DDevice g_winDevice{nullptr};
 static uint32_t g_poolW = 0, g_poolH = 0;
+static HANDLE g_targetProc = nullptr;
+static bool g_endedSent = false;
+
+static bool targetProcessExited() {
+    return g_targetProc && WaitForSingleObject(g_targetProc, 0) == WAIT_OBJECT_0;
+}
 
 static void stopNow(const std::string& reason) {
     std::lock_guard<std::mutex> lk(g_sh.m);
@@ -324,6 +330,13 @@ static void onFrameArrived(WGC::Direct3D11CaptureFramePool const& pool) {
     if (!frame) return;
     try {
         auto content = frame.ContentSize();
+        if (content.Width <= 0 || content.Height <= 0) {
+            try {
+                frame.Close();
+            } catch (...) {
+            }
+            return;
+        }
         if ((uint32_t)content.Width != g_poolW || (uint32_t)content.Height != g_poolH) {
             // Window or monitor changed size: recreate the pool at the new size.
             g_poolW = (uint32_t)content.Width;
@@ -1041,7 +1054,13 @@ struct Encoder {
         mft->ProcessMessage(MFT_MESSAGE_COMMAND_DRAIN, 0);
         if (async) {
             // The event thread exits on METransformDrainComplete (or on an error).
-            if (evThread.joinable()) evThread.join();
+            std::unique_lock<std::mutex> lk(em);
+            const bool drained = ecv.wait_for(lk, std::chrono::milliseconds(1000), [&] { return drainDone || failed; });
+            lk.unlock();
+            if (evThread.joinable()) {
+                if (drained) evThread.join();
+                else evThread.detach();
+            }
         } else {
             drainOutputs();
         }
@@ -1186,6 +1205,7 @@ static int runPacer() {
     uint64_t lastCap = 0;
     uint32_t encW = 0, encH = 0;
     int64_t windowCheckUs = 0;
+    int hiddenChecks = 0;
 
     for (;;) {
         int64_t now = nowUs();
@@ -1194,7 +1214,13 @@ static int runPacer() {
         // frozen on the last frame. Look for the window ourselves.
         if (g_opt.useWindow && now - windowCheckUs >= 250000) {
             windowCheckUs = now;
-            if (!IsWindow(g_opt.hwnd)) stopNow("closed");
+            if (!IsWindow(g_opt.hwnd) || targetProcessExited()) {
+                stopNow("closed");
+            } else if (!IsWindowVisible(g_opt.hwnd) && !IsIconic(g_opt.hwnd)) {
+                if (++hiddenChecks >= 12) stopNow("closed");
+            } else {
+                hiddenChecks = 0;
+            }
         }
         bool stop = false, keyReq = false, keyReqLow = false, bitrateDirty = false;
         uint32_t fps = 60, bitrate = 0, lowBitrateSet = 0, cw = 0, ch = 0;
@@ -1347,6 +1373,14 @@ static int runPacer() {
         }
         waitUntil(timer, deadline);
     }
+
+    std::string stopReason;
+    {
+        std::lock_guard<std::mutex> lk(g_sh.m);
+        stopReason = g_sh.stopReason.empty() ? "stop" : g_sh.stopReason;
+    }
+    sendInfo("{\"event\":\"ended\",\"reason\":" + jsonStr(stopReason) + "}");
+    g_endedSent = true;
 
     enc.close();
     encLow.close();
@@ -1796,8 +1830,16 @@ static GdiMode probeGdi(HWND hwnd, GdiTarget& t) {
     const GdiMode modes[2] = {GdiMode::PrintWindow, GdiMode::BitBlt};
     for (GdiMode mode : modes) {
         for (int attempt = 0; attempt < 20; attempt++) {
+            {
+                std::lock_guard<std::mutex> lk(g_sh.m);
+                if (g_sh.stop) return GdiMode::None;
+            }
+            if (!IsWindow(hwnd) || targetProcessExited()) {
+                stopNow("closed");
+                return GdiMode::None;
+            }
             GdiGeom g;
-            if (IsWindow(hwnd) && gdiGeometry(hwnd, g) && t.ensure(g) &&
+            if (gdiGeometry(hwnd, g) && t.ensure(g) &&
                 gdiCaptureInto(mode, hwnd, t, g, false) && gdiHasColour(t, g)) {
                 return mode;
             }
@@ -1857,6 +1899,10 @@ static void gdiLoop() {
             fps = g_sh.fps ? g_sh.fps : 60;
         }
         if (stop) break;
+        if (!IsWindow(hwnd) || targetProcessExited()) {
+            stopNow("closed");
+            break;
+        }
         const int64_t interval = 1000000 / fps;
 
         GdiGeom g;
@@ -1929,6 +1975,11 @@ int wmain(int argc, wchar_t** argv) {
             g_sh.fps = g_opt.fps;
             g_sh.bitrate = g_opt.bitrate;
         }
+        if (g_opt.useWindow) {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(g_opt.hwnd, &pid);
+            if (pid) g_targetProc = OpenProcess(SYNCHRONIZE, FALSE, pid);
+        }
 
         // OBS game capture first, for a window share with --obs-hook-dir. While it carries the share
         // no WGC session exists (so no capture border). If it cannot start, WGC starts now; if it
@@ -1951,12 +2002,18 @@ int wmain(int argc, wchar_t** argv) {
                     logf_("share: OBS game capture live (no WGC session)");
                 } else if (g_shareEnding) {
                     logf_("share: OBS game capture stopped");
+                } else if (reason == "target process exited" || !IsWindow(g_opt.hwnd) || targetProcessExited()) {
+                    logf_("share: OBS game capture ended (%s), target closed", reason.c_str());
+                    stopNow("closed");
                 } else {
                     logf_("share: OBS game capture ended (%s), starting %s capture", reason.c_str(),
                           g_opt.gdiCapture ? "GDI" : "window");
                     // Fallback order: OBS hook, then GDI (when asked for), then WGC.
                     if (g_opt.gdiCapture) startGdiThread();
-                    else g_wgcWanted = true;
+                    else {
+                        g_wgcWanted = true;
+                        SetEvent(g_sh.wake);
+                    }
                 }
             };
             hc.log = [](const std::string& line) { logf_("%s", line.c_str()); };
@@ -1993,13 +2050,17 @@ int wmain(int argc, wchar_t** argv) {
             std::lock_guard<std::mutex> lk(g_sh.m);
             reason = g_sh.stopReason.empty() ? "stop" : g_sh.stopReason;
         }
-        if (code == 0) sendInfo("{\"event\":\"ended\",\"reason\":" + jsonStr(reason) + "}");
+        if (code == 0 && !g_endedSent) sendInfo("{\"event\":\"ended\",\"reason\":" + jsonStr(reason) + "}");
     } catch (const winrt::hresult_error& e) {
         sendError("capture failed: " + toUtf8(e.message().c_str()));
         code = 1;
     } catch (...) {
         sendError("unexpected failure");
         code = 1;
+    }
+    if (g_targetProc) {
+        CloseHandle(g_targetProc);
+        g_targetProc = nullptr;
     }
     fflush(stdout);
     ExitProcess((UINT)code);  // skip global destructors: the WinRT apartment is gone by now
