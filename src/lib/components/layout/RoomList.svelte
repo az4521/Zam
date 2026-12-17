@@ -136,6 +136,7 @@
     import { auth } from "$lib/stores/auth.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import QuickActions from "$lib/components/layout/QuickActions.svelte";
+    import PendingJoins from "$lib/components/layout/PendingJoins.svelte";
     import VoiceCallPanel from "$lib/components/layout/VoiceCallPanel.svelte";
     import CallParticipantMenu from "$lib/components/layout/CallParticipantMenu.svelte";
     import { longPress } from "$lib/actions/longPress";
@@ -1354,6 +1355,10 @@
 
     <!-- Room list -->
     <div class="flex-1 overflow-y-auto">
+        <!-- Joins still running (or failed) after their dialog closed, shown
+             in every view. -->
+        <PendingJoins />
+
         <!-- Inbox button (home view only) -->
         {#if !roomsState.activeSpaceId}
             <button
