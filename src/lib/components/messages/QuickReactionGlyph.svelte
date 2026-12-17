@@ -1,5 +1,4 @@
 <script lang="ts">
-    import { tokenSafeSrc } from "$lib/stores/mediaAuth.svelte";
     // One recently used emoji, drawn the way reactions are: a custom emoji as
     // its image, a standard one as twemoji. Used by the quick-reaction buttons
     // in the desktop hover bar and the touch actions sheet.
@@ -25,7 +24,7 @@
 
 {#if imgSrc}
     <img
-        src={tokenSafeSrc(imgSrc)}
+        src={imgSrc}
         alt=""
         class="object-contain"
         style:width="{size}px"

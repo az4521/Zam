@@ -9,7 +9,7 @@ import { BlobUrlCache } from "$lib/utils/blobUrlCache";
 import { fetchLaneBlob } from "$lib/matrix/mediaLane";
 import { onSessionTeardown } from "$lib/utils/sessionCleanup";
 import { parseRetryAfter } from "$lib/utils/usageLimits";
-import { DEFERRED_SRC_ATTR } from "$lib/utils/sanitizeHtml";
+import { BLANK_GIF, DEFERRED_SRC_ATTR } from "$lib/utils/sanitizeHtml";
 
 class SessionBlobUrlCache extends BlobUrlCache {
     private inner: BlobUrlCache;
@@ -949,7 +949,6 @@ onSessionTeardown(() => {
     avatarBlobsCache.clear();
     frames.clear();
     healCache.clear();
-    directFailed.clear();
     activeImageSrcs = null;
 });
 
@@ -1016,37 +1015,7 @@ export function installMediaHealer(): void {
         },
         true,
     );
-    // An image the sanitizer deferred (sanitizeMatrixHtml's deferSrc) loads
-    // its blank placeholder first; fetch the real one with the token then.
-    document.addEventListener(
-        "load",
-        (e) => {
-            const img = e.target;
-            if (!(img instanceof HTMLImageElement)) return;
-            const url = img.getAttribute(DEFERRED_SRC_ATTR);
-            if (!url) return;
-            img.removeAttribute(DEFERRED_SRC_ATTR);
-            if (!isAuthedMediaUrl(url)) {
-                img.src = url;
-                return;
-            }
-            // If every retry fails, show the URL itself: its alt text beats
-            // an invisible 1x1, and the error healer won't loop on it.
-            img.dataset.mediaHealed = url;
-            healImage(img, url, img.src, () => {
-                img.src = url;
-            });
-        },
-        true,
-    );
-}
-
-/**
- * For sanitizeMatrixHtml's deferSrc: an image the `<img>` must not request
- * itself, because no service worker will add the token and it would 401.
- */
-export function deferForToken(url: string): boolean {
-    return !swMediaAuth.ready && isAuthedMediaUrl(url);
+    installMediaTokenGuard();
 }
 
 /**
@@ -1061,7 +1030,6 @@ function healImage(
     img: HTMLImageElement,
     src: string,
     failedSrc: string,
-    onGiveUp?: () => void,
 ): void {
     let attempt = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1094,7 +1062,6 @@ function healImage(
             const delay = mediaRetryDelayMs(attempt++, res);
             if (delay === null) {
                 finish();
-                onGiveUp?.();
                 return;
             }
             timer = setTimeout(run, delay);
@@ -1108,58 +1075,238 @@ function healImage(
     run();
 }
 
-// ── Token-first src for plain <img>s ────────────────────────────────────────
+// ── Token guard ─────────────────────────────────────────────────────────────
 // Without a service worker that adds the token (Tor Browser, Brave with
-// workers off, a page that is not controlled), every authed <img> request
-// 401s and the healer then fetches it again with the token: two requests
-// apiece, and an emoji picker opens with a grid of broken images until the
-// second ones land. Grids that render many such images bind tokenSafeSrc
-// instead, which fetches with the token first and leaves the <img> empty
-// (its placeholder showing) until the blob is ready.
-const direct = $state({ tick: 0 });
-const directPending = new Set<string>();
-const directFailed = new Set<string>();
+// workers off, a page the worker doesn't control yet), any element that
+// requests our authed media by itself gets a 401. The healer above recovers
+// an <img> after that, but costs a second request and shows a broken image
+// meanwhile. So, while the worker can't add the token, every way such a URL
+// reaches an element is intercepted: the `src` / `poster` properties,
+// setAttribute, and (through sanitizeMatrixHtml's deferSrc and
+// guardInertImages) parsed HTML. The element gets a placeholder, the media is
+// fetched with the token (with the healer's retries) and the blob swapped in.
+// Reading `src` back still gives the URL the page set.
 
-function fetchDirect(src: string): void {
-    if (directPending.has(src)) return;
-    directPending.add(src);
+/**
+ * What the guard did to an element's attribute: the URL the page set, what
+ * the attribute really holds for it (placeholder, blob, or null for none),
+ * and whether the token fetch is still running.
+ */
+interface GuardEntry {
+    url: string;
+    raw: string | null;
+    pending: boolean;
+}
+const guardState = new WeakMap<Element, Map<string, GuardEntry>>();
+let rawImgSrc: PropertyDescriptor | undefined;
+
+function guardedAttr(el: Element, name: string): string | null {
+    const n = name.toLowerCase();
+    if (el instanceof HTMLImageElement) return n === "src" ? "src" : null;
+    if (el instanceof HTMLVideoElement && n === "poster") return "poster";
+    if (el instanceof HTMLMediaElement) return n === "src" ? "src" : null;
+    return null;
+}
+
+/** Whether the element must not request this URL itself. */
+function needsTokenFetch(value: unknown): value is string {
+    if (typeof value !== "string" || !value) return false;
+    // Not a dependency of whatever effect is setting the attribute.
+    return untrack(() => !swMediaAuth.ready) && isAuthedMediaUrl(value);
+}
+
+let rawSetAttribute: typeof Element.prototype.setAttribute =
+    Element.prototype.setAttribute;
+let rawRemoveAttribute: typeof Element.prototype.removeAttribute =
+    Element.prototype.removeAttribute;
+let rawGetAttribute: typeof Element.prototype.getAttribute =
+    Element.prototype.getAttribute;
+
+function setRaw(el: Element, attr: string, value: string | null): void {
+    if (value === null) rawRemoveAttribute.call(el, attr);
+    else rawSetAttribute.call(el, attr, value);
+}
+
+/** The guard's entry for `attr` if the attribute still holds what it set. */
+function liveEntry(el: Element, attr: string): GuardEntry | undefined {
+    const entry = guardState.get(el)?.get(attr);
+    if (!entry) return undefined;
+    return rawGetAttribute.call(el, attr) === entry.raw ? entry : undefined;
+}
+
+/**
+ * Take over `value` for `el`'s `attr` if the element can't load it itself.
+ * Returns false when the caller should set it as usual.
+ */
+function guardAssign(el: Element, attr: string, value: unknown): boolean {
+    const state = guardState.get(el);
+    // createMediaRetry's elements fetch with the token themselves.
+    if (el.hasAttribute("data-own-retry") || !needsTokenFetch(value)) {
+        state?.delete(attr);
+        return false;
+    }
+    const url = new URL(value, location.href).href;
+    // Already showing (or fetching) this URL: setting it again changes nothing.
+    if (liveEntry(el, attr)?.url === url) return true;
+    const map = state ?? new Map<string, GuardEntry>();
+    if (!state) guardState.set(el, map);
+    if (el instanceof HTMLImageElement) el.dataset.mediaHealed = url;
+    const ready = healCache.peek(url);
+    if (ready) {
+        map.set(attr, { url, raw: ready, pending: false });
+        setRaw(el, attr, ready);
+        return true;
+    }
+    // A transparent pixel keeps an <img> laid out (and any poster painted
+    // behind it); its load event is hidden, see installMediaTokenGuard.
+    const entry: GuardEntry = {
+        url,
+        raw: el instanceof HTMLImageElement ? BLANK_GIF : null,
+        pending: true,
+    };
+    map.set(attr, entry);
+    setRaw(el, attr, entry.raw);
+    fetchForGuard(el, attr, entry);
+    return true;
+}
+
+function fetchForGuard(el: Element, attr: string, entry: GuardEntry): void {
     let attempt = 0;
+    let wasConnected = el.isConnected;
+    let stopOnline: (() => void) | null = null;
+    const stillWanted = () => {
+        if (el.isConnected) wasConnected = true;
+        else if (wasConnected) return false;
+        return guardState.get(el)?.get(attr) === entry && entry.pending;
+    };
+    const settle = (value: string) => {
+        stopOnline?.();
+        stopOnline = null;
+        entry.raw = value;
+        entry.pending = false;
+        setRaw(el, attr, value);
+    };
     const run = () => {
-        healedBlobResult(src).then((res) => {
+        stopOnline?.();
+        stopOnline = null;
+        if (!stillWanted()) return;
+        healedBlobResult(entry.url).then((res) => {
+            if (!stillWanted()) return;
             if (res.url !== null) {
-                directPending.delete(src);
-                direct.tick++;
+                settle(res.url);
                 return;
             }
             const delay = mediaRetryDelayMs(attempt++, res);
             if (delay === null) {
-                directPending.delete(src);
-                // Hand the <img> the URL itself: the healer gets one more go.
-                directFailed.add(src);
-                direct.tick++;
+                // Out of tries: the URL itself, so an <img> shows its alt
+                // text. mediaHealed keeps the error healer off it.
+                settle(entry.url);
                 return;
             }
-            setTimeout(run, delay);
+            const timer = setTimeout(run, delay);
+            stopOnline = addOnlineRetryListener(() => {
+                clearTimeout(timer);
+                run();
+            });
         });
     };
     run();
 }
 
 /**
- * The src to bind to an `<img>` showing `src`: `src` itself while the service
- * worker adds the token (or for anything that isn't our authed media), else a
- * blob fetched with the token, or undefined while that is on its way.
- * Reactive: read it in the template.
+ * For sanitizeMatrixHtml's deferSrc: an image the `<img>` must not request
+ * itself, because no service worker will add the token and it would 401.
  */
-export function tokenSafeSrc(
-    src: string | null | undefined,
-): string | null | undefined {
-    if (!src || swMediaAuth.ready || !isAuthedMediaUrl(src)) return src;
-    void direct.tick;
-    const hit = healCache.peek(src);
-    if (hit) return hit;
-    if (directFailed.has(src)) return src;
-    // Started outside the render: it writes state when it settles.
-    queueMicrotask(() => fetchDirect(src));
-    return undefined;
+export function deferForToken(url: string): boolean {
+    return needsTokenFetch(url);
+}
+
+/**
+ * Run the guard over `<img>`s parsed into an inert fragment (a <template>'s
+ * content) before it is put in the page, so none of them requests a URL that
+ * would 401. For HTML that is not sanitized with deferSrc.
+ */
+export function guardInertImages(root: ParentNode): void {
+    for (const img of Array.from(root.querySelectorAll("img"))) {
+        const src = img.getAttribute("src");
+        if (src) guardAssign(img, "src", src);
+    }
+}
+
+function patchProperty(
+    proto: object | undefined,
+    prop: string,
+    attr: string,
+): void {
+    if (!proto) return;
+    const desc = Object.getOwnPropertyDescriptor(proto, prop);
+    if (!desc?.get || !desc.set) return;
+    if (proto === HTMLImageElement.prototype) rawImgSrc = desc;
+    Object.defineProperty(proto, prop, {
+        ...desc,
+        get(this: Element) {
+            return liveEntry(this, attr)?.url ?? desc.get!.call(this);
+        },
+        set(this: Element, value: unknown) {
+            if (!guardAssign(this, attr, value)) desc.set!.call(this, value);
+        },
+    });
+}
+
+let guardInstalled = false;
+export function installMediaTokenGuard(): void {
+    if (guardInstalled || typeof document === "undefined") return;
+    guardInstalled = true;
+    patchProperty(globalThis.HTMLImageElement?.prototype, "src", "src");
+    patchProperty(globalThis.HTMLMediaElement?.prototype, "src", "src");
+    patchProperty(globalThis.HTMLVideoElement?.prototype, "poster", "poster");
+    const originalSetAttribute = Element.prototype.setAttribute;
+    rawSetAttribute = originalSetAttribute;
+    Element.prototype.setAttribute = function (
+        this: Element,
+        name: string,
+        value: string,
+    ) {
+        const attr = guardedAttr(this, name);
+        if (attr && guardAssign(this, attr, value)) return;
+        originalSetAttribute.call(this, name, value);
+    };
+    const originalRemoveAttribute = Element.prototype.removeAttribute;
+    rawRemoveAttribute = originalRemoveAttribute;
+    Element.prototype.removeAttribute = function (this: Element, name: string) {
+        const attr = guardedAttr(this, name);
+        if (attr) guardState.get(this)?.delete(attr);
+        originalRemoveAttribute.call(this, name);
+    };
+    // Reads give back the URL the page set, as they would with the worker.
+    const originalGetAttribute = Element.prototype.getAttribute;
+    rawGetAttribute = originalGetAttribute;
+    Element.prototype.getAttribute = function (this: Element, name: string) {
+        const attr = guardedAttr(this, name);
+        const entry = attr ? liveEntry(this, attr) : undefined;
+        return entry ? entry.url : originalGetAttribute.call(this, name);
+    };
+    // The placeholder's load is not the image's: keep it from the page's own
+    // load handlers (a picker would drop its poster for a blank pixel). On
+    // the document: a load event never propagates up to the window.
+    document.addEventListener(
+        "load",
+        (e) => {
+            const img = e.target;
+            if (!(img instanceof HTMLImageElement)) return;
+            // An image the sanitizer deferred: start on its real URL now.
+            const deferred = rawGetAttribute.call(img, DEFERRED_SRC_ATTR);
+            if (deferred) {
+                rawRemoveAttribute.call(img, DEFERRED_SRC_ATTR);
+                if (!guardAssign(img, "src", deferred)) {
+                    // The worker can add the token by now: load it directly.
+                    rawImgSrc?.set?.call(img, deferred);
+                }
+                e.stopImmediatePropagation();
+                return;
+            }
+            if (liveEntry(img, "src")?.pending) e.stopImmediatePropagation();
+        },
+        true,
+    );
 }

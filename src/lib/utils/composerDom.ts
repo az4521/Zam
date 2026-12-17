@@ -187,7 +187,12 @@ export function pastedPlainText(data: DataTransfer | null): string {
  * Images carry no model text, so the text content (and the caret math) is
  * unchanged.
  */
-export function replaceKeepingImages(root: HTMLElement, html: string): void {
+export function replaceKeepingImages(
+    root: HTMLElement,
+    html: string,
+    /** Runs on the parsed, still inert markup before it enters the page. */
+    prepare?: (fragment: DocumentFragment) => void,
+): void {
     const old = new Map<string, HTMLImageElement[]>();
     for (const img of Array.from(root.querySelectorAll("img"))) {
         // A healed image's src is now its blob URL; the markup still names
@@ -198,10 +203,20 @@ export function replaceKeepingImages(root: HTMLElement, html: string): void {
         if (list) list.push(img);
         else old.set(src, [img]);
     }
-    root.innerHTML = html;
+    if (prepare) {
+        // A <template>'s content has no browsing context: nothing in it
+        // loads until it is moved into the page.
+        const tpl = root.ownerDocument.createElement("template");
+        tpl.innerHTML = html;
+        prepare(tpl.content);
+        root.replaceChildren(tpl.content);
+    } else {
+        root.innerHTML = html;
+    }
     if (old.size === 0) return;
     for (const img of Array.from(root.querySelectorAll("img"))) {
-        const kept = img.src ? old.get(img.src)?.shift() : undefined;
+        const src = img.dataset.mediaHealed || img.src;
+        const kept = src ? old.get(src)?.shift() : undefined;
         if (!kept) continue;
         // Same markup otherwise, so take the new element's other attributes;
         // src stays as it is (it may be the healed blob URL).

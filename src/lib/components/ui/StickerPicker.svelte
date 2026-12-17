@@ -34,7 +34,7 @@
         indexRange,
         type GridSection,
     } from "$lib/utils/virtualGrid";
-    import { isImageHealing, tokenSafeSrc } from "$lib/stores/mediaAuth.svelte";
+    import { isImageHealing } from "$lib/stores/mediaAuth.svelte";
     import { pickerThumbUrl } from "$lib/matrix/media";
     import { EMOJI_THUMB_SIZE } from "$lib/utils/pickerThumbCache";
     import {
@@ -743,7 +743,7 @@
                                         >
                                             {#if !sprite && lqip && !loadedThumbs.has(thumb)}
                                                 <img
-                                                    src={tokenSafeSrc(lqip)}
+                                                    src={lqip}
                                                     alt=""
                                                     draggable={false}
                                                     aria-hidden="true"
@@ -753,7 +753,7 @@
                                             {/if}
                                             <!-- An animated sprite is a poster under the live image. -->
                                             <img
-                                                src={tokenSafeSrc(thumb)}
+                                                src={thumb}
                                                 alt={s.shortcode}
                                                 draggable={false}
                                                 onload={() =>

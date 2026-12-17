@@ -29,6 +29,21 @@ describe("pastedPlainText", () => {
 });
 
 describe("replaceKeepingImages", () => {
+    it("lets prepare rewrite the markup before it enters the page", () => {
+        const root = document.createElement("div");
+        document.body.appendChild(root);
+        let sawConnected: boolean | null = null;
+        replaceKeepingImages(root, '<img src="https://x/a.png">hi', (frag) => {
+            const img = frag.querySelector("img")!;
+            sawConnected = img.isConnected;
+            img.setAttribute("alt", "prepared");
+        });
+        expect(sawConnected).toBe(false);
+        expect(root.querySelector("img")!.getAttribute("alt")).toBe("prepared");
+        expect(root.textContent).toBe("hi");
+        root.remove();
+    });
+
     const emote = (src: string, token: string) =>
         `<span class="composer-custom-emoji"><img src="${src}" alt="">${token}</span>`;
 

@@ -19,7 +19,10 @@
     import { isPendingOAuthCallback } from "$lib/matrix/oauth";
     import { unregisterPush } from "$lib/push";
     import { showToast } from "$lib/stores/toasts.svelte";
-    import { noteSyncStateForMedia } from "$lib/stores/mediaAuth.svelte";
+    import {
+        installMediaHealer,
+        noteSyncStateForMedia,
+    } from "$lib/stores/mediaAuth.svelte";
     import { clearNativeSession, syncNativeSession } from "$lib/nativeSession";
     // The crypto-store delete helper is deliberately NOT imported here: session
     // expiry must never wipe the crypto store (user decision, 2026-07-30 — only
@@ -65,6 +68,10 @@
     import { markFreshSignIn } from "$lib/stores/onboarding.svelte";
     import { reloadPresetCache } from "$lib/stores/settings.svelte";
     import HealthBanners from "$lib/components/layout/HealthBanners.svelte";
+
+    // Before anything renders: images that need the token are fetched with it
+    // wherever the service worker can't add it (see mediaAuth's token guard).
+    installMediaHealer();
     // Modal-only components are fetched on first open. The promise is cached
     // so reopening does not re-enter the loader; a failed load is retried.
     function lazy<T>(load: () => Promise<T>): () => Promise<T> {

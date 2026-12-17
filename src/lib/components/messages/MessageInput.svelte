@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { guardInertImages } from "$lib/stores/mediaAuth.svelte";
     import { t } from "$lib/i18n";
     import { keybindsState, pickerForKey } from "$lib/stores/keybinds.svelte";
     import { onMount, tick, untrack } from "svelte";
@@ -1366,7 +1367,11 @@
     function renderComposer(caretOffset = getCaretOffset()): void {
         if (!textareaEl) return;
         renderingComposer = true;
-        replaceKeepingImages(textareaEl, decorateInline(text));
+        replaceKeepingImages(
+            textareaEl,
+            decorateInline(text),
+            guardInertImages,
+        );
         renderingComposer = false;
         setCaretOffset(caretOffset);
     }

@@ -1,5 +1,4 @@
 <script lang="ts">
-    import { tokenSafeSrc } from "$lib/stores/mediaAuth.svelte";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
     import {
@@ -248,7 +247,7 @@
                         ></span>
                     {:else}
                         <img
-                            src={tokenSafeSrc(imgSrc)}
+                            src={imgSrc}
                             alt={name}
                             class="w-4 h-4 object-contain"
                         />
