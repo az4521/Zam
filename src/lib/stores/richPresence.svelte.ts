@@ -1,6 +1,7 @@
 import { t } from "$lib/i18n";
 import {
     fetchOwnExtendedProfile,
+    isActivityHidden,
     prepareOwnProfileFieldDeleteOnUnload,
     setOwnProfileField,
     uploadContent,
@@ -230,6 +231,7 @@ let renewTimer: ReturnType<typeof setInterval> | null = null;
 // Writes are strictly one at a time: a new PUT waits for the previous one.
 let chain: Promise<void> = Promise.resolve();
 let published = false;
+let lastHidden = false;
 /** Sends the field's DELETE as the page goes away (see onPageHide). */
 let deleteOnUnload: (() => void) | null = null;
 let deleteOnUnloadJob: Promise<void> | null = null;
@@ -304,14 +306,14 @@ function scheduleStaleSweep(delay: number): void {
  */
 async function sweepStale(): Promise<void> {
     // Publishing replaces the whole field, stale entries included.
-    if (published || held.size > 0) return;
+    if (published || (!isActivityHidden() && held.size > 0)) return;
     let profile: Record<string, unknown> | null;
     try {
         profile = await fetchOwnExtendedProfile();
     } catch {
         return;
     }
-    if (!profile || published || held.size > 0) return;
+    if (!profile || published || (!isActivityHidden() && held.size > 0)) return;
     const now = Date.now();
     const action = staleRpcAction(profile[PROFILE_FIELDS.rpc.unstable], now);
     if (action.clear) {
@@ -1257,15 +1259,56 @@ function schedulePublish(): void {
     }, PUBLISH_DEBOUNCE_MS);
 }
 
+/** Reconcile rich presence immediately when invisible/visibility changes so
+ *  switching invisible clears `m.rpc` right away and returning online restores
+ *  held renewable activities without waiting for the debounce timer. */
+export function syncRichPresenceVisibility(): void {
+    const hidden = isActivityHidden();
+    if (hidden === lastHidden && !(hidden && published)) return;
+    if (publishTimer) {
+        clearTimeout(publishTimer);
+        publishTimer = null;
+    }
+    chain = chain.then(publish, publish);
+}
+
 async function publish(): Promise<void> {
     const now = Date.now();
-    // Drop whatever has run out.
+    const hidden = isActivityHidden();
+    // Drop whatever has run out. Keep renewable entries while hidden so active
+    // games/media/widgets stay tracked for when the user returns online.
     for (const [k, h] of held)
-        if (h.entry.expiry <= now) {
+        if (h.entry.expiry <= now && !(hidden && h.renewable)) {
             held.delete(k);
             clientWanted.delete(k);
         }
     richPresenceState.heldCount = held.size;
+
+    if (hidden) {
+        lastHidden = true;
+        armTimers([], true);
+        richPresenceState.active = [];
+        if (!published) return;
+        try {
+            await writeField(null);
+            published = false;
+            richPresenceState.error = null;
+            if (auth.userId) requestProfile(auth.userId, 0);
+        } catch (e) {
+            richPresenceState.error =
+                e instanceof Error && e.message
+                    ? e.message
+                    : t("richPresence.publishFailed");
+        }
+        return;
+    }
+
+    if (lastHidden) {
+        lastHidden = false;
+        for (const h of held.values()) {
+            if (h.renewable) h.entry.expiry = now + RENEWABLE_TTL_MS;
+        }
+    }
 
     const entries = pickPublishable(
         [...held.values()].map((h) => ({ entry: h.entry, updated: h.updated })),
@@ -1298,9 +1341,16 @@ async function writeField(value: unknown[] | null): Promise<void> {
     await setOwnProfileField(PROFILE_FIELDS.rpc.unstable, value);
 }
 
-function armTimers(entries: RpcEntry[]): void {
+function armTimers(entries: RpcEntry[], hidden = false): void {
     if (expiryTimer) clearTimeout(expiryTimer);
     expiryTimer = null;
+    if (hidden) {
+        if (renewTimer) {
+            clearInterval(renewTimer);
+            renewTimer = null;
+        }
+        return;
+    }
     const soonest = entries.reduce<number | null>(
         (m, e) => (m === null || e.expiry < m ? e.expiry : m),
         null,
@@ -1344,6 +1394,7 @@ export function resetRichPresenceForTests(): void {
     openWidgets.clear();
     dropInvites(() => true);
     published = false;
+    lastHidden = false;
     deleteOnUnload = null;
     deleteOnUnloadJob = null;
     chain = Promise.resolve();

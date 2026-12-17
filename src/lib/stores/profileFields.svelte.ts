@@ -145,9 +145,12 @@ function pump(): void {
                 });
             })
             .catch(() => {
-                // Not found, forbidden or offline: try again later, quietly.
+                // Not found, forbidden or offline: preserve any previously
+                // loaded profile so transient errors do not wipe presence or
+                // fields to empty, and retry after FAILURE_TTL_MS.
+                const prev = cache.get(key);
                 putCache(key, {
-                    profile: {},
+                    profile: prev?.profile ?? {},
                     expires: Date.now() + FAILURE_TTL_MS,
                     fetched: Date.now(),
                 });

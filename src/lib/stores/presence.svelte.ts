@@ -7,6 +7,7 @@ import {
     isUsingSlidingSync,
     onPresenceEvent,
     onSlidingSyncActiveChange,
+    prepareOwnProfileFieldDeleteOnUnload,
     refreshUserPresence,
     setAccountNotificationsDisabled,
     setOwnPresence,
@@ -17,10 +18,14 @@ import {
     getCachedProfile,
     requestProfile,
 } from "$lib/stores/profileFields.svelte";
+import { syncRichPresenceVisibility } from "$lib/stores/richPresence.svelte";
 import {
     PROFILE_PRESENCE_HEARTBEAT_MS,
     PROFILE_PRESENCE_KEY,
     buildProfilePresence,
+    extractRetryAfterMs,
+    homeserverOf,
+    isPermanentProfilePresenceError,
     parseProfilePresence,
 } from "$lib/utils/profilePresence";
 import {
@@ -32,6 +37,7 @@ import {
 import {
     advertisedPresence,
     chosenPresence as presenceToSend,
+    dndInEffect,
     normalizePresence,
     ownIndicatorPresence as indicatorFor,
     presenceProbeVerdict,
@@ -85,7 +91,8 @@ function watcherFor(userId: string): PresenceWatcher {
             // member list flashes hundreds of rows past, and each would
             // otherwise cost a request.
             const settle = setTimeout(() => {
-                refreshUserPresence(userId);
+                if (!settingsState.presenceUnsupported)
+                    refreshUserPresence(userId);
                 requestProfilePresence(userId);
             }, PRESENCE_SETTLE_MS);
             return () => {
@@ -135,12 +142,21 @@ export function presenceFor(userId: string): UserPresenceView | null {
     };
 }
 
-/** Load a user's profile to look for published presence, only where the
- *  server's own presence cannot be relied on: ours has none, or it has never
- *  told us about this user. */
+/** Load a user's profile to look for published presence when our server has
+ *  none, hasn't finished probing yet, has nothing for this user, or shows
+ *  offline for a user on another homeserver (e.g. a remote matrix.org user
+ *  seen from a presence-enabled homeserver). */
 function requestProfilePresence(userId: string): void {
-    if (settingsState.presenceUnsupported || getUserPresence(userId) === null)
+    const raw = getUserPresence(userId);
+    if (
+        settingsState.presenceUnsupported ||
+        !presenceProbed ||
+        raw === null ||
+        (normalizePresence(raw.presence) === "offline" &&
+            homeserverOf(userId) !== homeserverOf(auth.userId))
+    ) {
         requestProfile(userId, PROFILE_PRESENCE_HEARTBEAT_MS / 2);
+    }
 }
 
 // Our own presence in the profile field. Writes are chained so a slow one
@@ -151,6 +167,36 @@ let profileFieldLive = false;
 let profileFieldSent: SeenPresence | null = null;
 let profileFieldSentAt = 0;
 let profilePresenceBroken = false;
+let profileRetryAfter = 0;
+let presenceProbed = false;
+let pendingProbe: (() => void) | null = null;
+let profileUnloadDelete: (() => void) | null = null;
+let profileUnloadJob: Promise<void> | null = null;
+
+function prepareProfileUnloadDelete(): void {
+    if (profileUnloadDelete || profileUnloadJob) return;
+    profileUnloadJob = prepareOwnProfileFieldDeleteOnUnload(
+        PROFILE_PRESENCE_KEY,
+    )
+        .then((send) => {
+            profileUnloadDelete = send;
+        })
+        .catch(() => {})
+        .finally(() => {
+            profileUnloadJob = null;
+        });
+}
+
+function desiredProfileState(): SeenPresence {
+    const active =
+        settingsState.presenceUnsupported && settingsState.shareProfilePresence;
+    if (!active) return "offline";
+    // Extended profile presence always supports "busy", even on servers like
+    // matrix.org that advertise org.matrix.msc3026.busy_presence = false.
+    if (dndInEffect(settingsState.ownPresence, settingsState.doNotDisturb))
+        return "busy";
+    return advertised;
+}
 
 /** Bring the profile field in line with what we advertise: publish it while
  *  sharing is on and the server has no presence, delete it otherwise. Called
@@ -158,10 +204,9 @@ let profilePresenceBroken = false;
  *  is skipped until it is due for a refresh. */
 function syncProfilePresence(): void {
     if (profilePresenceBroken) return;
-    const active =
-        settingsState.presenceUnsupported && settingsState.shareProfilePresence;
     const now = Date.now();
-    const value = buildProfilePresence(active ? advertised : "offline", now);
+    if (now < profileRetryAfter) return;
+    const value = buildProfilePresence(desiredProfileState(), now);
     if (value === null && !profileFieldLive) return;
     if (
         value !== null &&
@@ -169,16 +214,43 @@ function syncProfilePresence(): void {
         now - profileFieldSentAt < PROFILE_PRESENCE_HEARTBEAT_MS - 5_000
     )
         return;
-    profileFieldLive = value !== null;
-    profileFieldSent = value?.presence ?? null;
-    profileFieldSentAt = now;
     profileWrites = profileWrites
-        .then(() => setOwnProfileField(PROFILE_PRESENCE_KEY, value))
+        .then(async () => {
+            if (profilePresenceBroken) return;
+            const writeNow = Date.now();
+            if (writeNow < profileRetryAfter) return;
+            const nextValue = buildProfilePresence(
+                desiredProfileState(),
+                writeNow,
+            );
+            if (nextValue === null && !profileFieldLive) return;
+            if (
+                nextValue !== null &&
+                profileFieldSent === nextValue.presence &&
+                writeNow - profileFieldSentAt <
+                    PROFILE_PRESENCE_HEARTBEAT_MS - 5_000
+            )
+                return;
+            await setOwnProfileField(PROFILE_PRESENCE_KEY, nextValue);
+            profileFieldLive = nextValue !== null;
+            profileFieldSent = nextValue?.presence ?? null;
+            profileFieldSentAt = writeNow;
+            profileRetryAfter = 0;
+            if (profileFieldLive) prepareProfileUnloadDelete();
+            if (auth.userId) requestProfile(auth.userId, 0);
+        })
         .catch((err) => {
-            // No extended profiles here (or the write was refused): stop
-            // trying until the next sign-in rather than fail every heartbeat.
-            profilePresenceBroken = true;
-            console.warn("[presence] could not publish profile presence", err);
+            if (isPermanentProfilePresenceError(err)) {
+                profilePresenceBroken = true;
+                console.warn("[presence] profile presence unsupported", err);
+                return;
+            }
+            const waitMs = Math.max(extractRetryAfterMs(err), 15_000);
+            profileRetryAfter = Date.now() + waitMs;
+            console.warn(
+                "[presence] could not publish profile presence, will retry",
+                err,
+            );
         });
 }
 
@@ -187,7 +259,9 @@ function syncProfilePresence(): void {
 export function changeShareProfilePresence(on: boolean): void {
     setShareProfilePresenceSetting(on);
     profilePresenceBroken = false;
+    profileRetryAfter = 0;
     syncProfilePresence();
+    syncRichPresenceVisibility();
 }
 
 /** The state the user picked, as the server should see it (see
@@ -216,6 +290,7 @@ export function ownIndicatorPresence(): SeenPresence {
  *  applies idle instead; remember that, so Do Not Disturb stops asking for
  *  busy (chosenPresence then sends idle) instead of failing silently. */
 async function sendAdvertised(presence: SeenPresence): Promise<void> {
+    if (settingsState.presenceUnsupported) return;
     const applied = await setOwnPresence(
         presence,
         settingsState.ownStatusMessage || undefined,
@@ -224,6 +299,7 @@ async function sendAdvertised(presence: SeenPresence): Promise<void> {
         busySupported = false;
         advertised = applied;
     }
+    if (!presenceProbed && presence !== "offline") pendingProbe?.();
 }
 
 /** Advertise what the choice now says (after a change of choice). Rethrows
@@ -231,6 +307,7 @@ async function sendAdvertised(presence: SeenPresence): Promise<void> {
 async function applyChosenPresence(): Promise<void> {
     advertised = advertisedPresence(chosenPresence(), 0);
     syncProfilePresence();
+    syncRichPresenceVisibility();
     await sendAdvertised(advertised);
 }
 
@@ -265,7 +342,8 @@ export async function changeOwnPresence(value: PresenceState): Promise<void> {
 /** Mirror our profile status into the presence status_msg ("" clears it). */
 export async function changeOwnStatusMessage(message: string): Promise<void> {
     setOwnStatusMessageSetting(message);
-    await setOwnPresence(advertised, message);
+    if (!settingsState.presenceUnsupported)
+        await setOwnPresence(advertised, message);
 }
 
 // What this device currently tells the server: the chosen presence, except
@@ -316,6 +394,8 @@ async function reconcileStatusMessage(): Promise<void> {
 
 const SLIDING_PRESENCE_HEARTBEAT_MS = 25_000;
 const PRESENCE_PROBE_MS = 4_000;
+const PRESENCE_PROBE_BACKOFF_MS = [10_000, 30_000, 60_000, 60_000] as const;
+const PROFILE_HEARTBEAT_CHECK_MS = 30_000;
 
 /** Call once on app mount (after login). Returns a cleanup function. */
 export function initPresence(): () => void {
@@ -332,7 +412,12 @@ export function initPresence(): () => void {
     profileFieldLive = false;
     profileFieldSent = null;
     profileFieldSentAt = 0;
-    if (advertised !== "online") {
+    profileRetryAfter = 0;
+    presenceProbed = false;
+    profileUnloadDelete = null;
+    profileUnloadJob = null;
+    syncRichPresenceVisibility();
+    if (advertised !== "online" && !settingsState.presenceUnsupported) {
         setOwnPresence(
             advertised,
             settingsState.ownStatusMessage || undefined,
@@ -359,41 +444,23 @@ export function initPresence(): () => void {
         console.warn("[presence] could not reconcile status message", err);
     });
 
-    // Find out whether the server has presence at all (matrix.org turns it
-    // off), so the options that would do nothing can hide. Re-assert our state
-    // first: over sliding sync nothing has marked us online yet, and a plain
-    // offline answer would then read as "unsupported".
-    const probeTimer = setTimeout(() => {
-        const ownId = auth.userId;
-        if (disposed || !ownId || advertised === "offline") return;
-        const sent = advertised;
-        setOwnPresence(sent, settingsState.ownStatusMessage || undefined)
-            .then(() => getPresence(ownId))
-            .then((seen) => {
-                if (disposed) return;
-                const supported = presenceProbeVerdict(
-                    sent,
-                    seen?.presence ?? null,
-                );
-                if (supported !== null) {
-                    settingsState.presenceUnsupported = !supported;
-                    syncProfilePresence();
-                }
-            })
-            .catch(() => {});
-    }, PRESENCE_PROBE_MS);
-
     // Sliding sync never marks us as syncing, so the server times an online or
     // away presence out to offline about 30s after the last PUT (Synapse's
     // sync_online_timeout). Keep re-asserting it while sliding sync is on,
-    // and only then: classic /sync needs no timer at all.
+    // and only then: classic /sync needs no timer at all, and servers without
+    // presence skip it too.
     let heartbeat: ReturnType<typeof setInterval> | undefined;
     const armHeartbeat = () => {
-        if (isUsingSlidingSync() === (heartbeat !== undefined)) return;
+        const want = isUsingSlidingSync() && !settingsState.presenceUnsupported;
+        if (want === (heartbeat !== undefined)) return;
         clearInterval(heartbeat);
-        heartbeat = isUsingSlidingSync()
+        heartbeat = want
             ? setInterval(() => {
-                  if (advertised === "offline") return;
+                  if (
+                      advertised === "offline" ||
+                      settingsState.presenceUnsupported
+                  )
+                      return;
                   setOwnPresence(
                       advertised,
                       settingsState.ownStatusMessage || undefined,
@@ -404,13 +471,71 @@ export function initPresence(): () => void {
     armHeartbeat();
     const unsubSliding = onSlidingSyncActiveChange(armHeartbeat);
 
+    // Find out whether the server has presence at all (matrix.org turns it
+    // off), so the options that would do nothing can hide. Re-assert our state
+    // first: over sliding sync nothing has marked us online yet, and a plain
+    // offline answer would then read as "unsupported". Retries on transient
+    // failures and defers cleanly if the session starts invisible.
+    let probeTimer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleProbe = (delayMs: number, retry = 0) => {
+        if (disposed || presenceProbed) return;
+        clearTimeout(probeTimer);
+        probeTimer = setTimeout(() => {
+            if (disposed || presenceProbed) return;
+            const ownId = auth.userId;
+            if (!ownId || advertised === "offline") return;
+            const sent = advertised;
+            setOwnPresence(sent, settingsState.ownStatusMessage || undefined)
+                .then(() => getPresence(ownId))
+                .then((seen) => {
+                    if (disposed || presenceProbed) return;
+                    const supported = presenceProbeVerdict(
+                        sent,
+                        seen?.presence ?? null,
+                    );
+                    if (supported !== null) {
+                        presenceProbed = true;
+                        settingsState.presenceUnsupported = !supported;
+                        armHeartbeat();
+                        syncProfilePresence();
+                        syncRichPresenceVisibility();
+                    } else if (retry < PRESENCE_PROBE_BACKOFF_MS.length) {
+                        scheduleProbe(
+                            PRESENCE_PROBE_BACKOFF_MS[retry],
+                            retry + 1,
+                        );
+                    }
+                })
+                .catch((err) => {
+                    if (disposed || presenceProbed) return;
+                    if (isPermanentProfilePresenceError(err)) {
+                        presenceProbed = true;
+                        settingsState.presenceUnsupported = true;
+                        armHeartbeat();
+                        syncProfilePresence();
+                        syncRichPresenceVisibility();
+                        return;
+                    }
+                    if (retry < PRESENCE_PROBE_BACKOFF_MS.length) {
+                        scheduleProbe(
+                            PRESENCE_PROBE_BACKOFF_MS[retry],
+                            retry + 1,
+                        );
+                    }
+                });
+        }, delayMs);
+    };
+    pendingProbe = () => scheduleProbe(0);
+    scheduleProbe(PRESENCE_PROBE_MS);
+
     const idleCheck = setInterval(() => {
         updateAdvertisedPresence().catch(() => {});
     }, IDLE_CHECK_MS);
-    // The profile field goes stale for readers unless it is rewritten.
+    // Check often enough that a write just after startup never causes the 2-min
+    // check interval to skip a full cycle and let the field approach 6-min expiry.
     const profileHeartbeat = setInterval(
         syncProfilePresence,
-        PROFILE_PRESENCE_HEARTBEAT_MS,
+        PROFILE_HEARTBEAT_CHECK_MS,
     );
     // Passive: they only stamp a number. Coming back from away should not
     // wait for the next check, so input while away re-checks at once.
@@ -423,6 +548,11 @@ export function initPresence(): () => void {
     for (const type of inputEvents)
         window.addEventListener(type, onUserInput, { passive: true });
 
+    const onPageHide = () => {
+        if (profileFieldLive) profileUnloadDelete?.();
+    };
+    window.addEventListener("pagehide", onPageHide);
+
     const unsubPresence = onPresenceEvent((userId) => {
         watchers.get(userId)?.update?.();
     });
@@ -434,22 +564,29 @@ export function initPresence(): () => void {
     const refreshWatched = () => {
         if (document.visibilityState !== "visible") return;
         for (const id of watched) {
-            refreshUserPresence(id);
+            if (!settingsState.presenceUnsupported) refreshUserPresence(id);
             requestProfilePresence(id);
         }
     };
+    const onVisibilityChange = () => {
+        if (document.visibilityState !== "visible") return;
+        syncProfilePresence();
+        refreshWatched();
+    };
     const presencePoll = setInterval(refreshWatched, 30_000);
-    document.addEventListener("visibilitychange", refreshWatched);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
         disposed = true;
+        pendingProbe = null;
         clearTimeout(probeTimer);
         unsubSliding();
         clearInterval(heartbeat);
         clearInterval(idleCheck);
         clearInterval(profileHeartbeat);
         clearInterval(presencePoll);
-        document.removeEventListener("visibilitychange", refreshWatched);
+        window.removeEventListener("pagehide", onPageHide);
+        document.removeEventListener("visibilitychange", onVisibilityChange);
         for (const type of inputEvents)
             window.removeEventListener(type, onUserInput);
         unsubPresence();

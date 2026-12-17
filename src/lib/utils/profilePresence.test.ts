@@ -3,6 +3,9 @@ import {
     PROFILE_PRESENCE_KEY,
     PROFILE_PRESENCE_STALE_MS,
     buildProfilePresence,
+    extractRetryAfterMs,
+    homeserverOf,
+    isPermanentProfilePresenceError,
     parseProfilePresence,
     presenceControlsShown,
 } from "./profilePresence";
@@ -81,5 +84,73 @@ describe("presenceControlsShown", () => {
         expect(presenceControlsShown(false, false)).toBe(true);
         expect(presenceControlsShown(true, false)).toBe(false);
         expect(presenceControlsShown(true, true)).toBe(true);
+    });
+});
+
+describe("isPermanentProfilePresenceError", () => {
+    it("treats unsupported extended profiles and 404/405/501/M_UNRECOGNIZED as permanent", () => {
+        expect(
+            isPermanentProfilePresenceError(
+                new Error("Server does not support extended profiles"),
+            ),
+        ).toBe(true);
+        expect(
+            isPermanentProfilePresenceError({
+                errcode: "M_UNRECOGNIZED",
+                httpStatus: 400,
+            }),
+        ).toBe(true);
+        expect(
+            isPermanentProfilePresenceError({
+                data: { errcode: "M_UNRECOGNIZED" },
+            }),
+        ).toBe(true);
+        expect(isPermanentProfilePresenceError({ httpStatus: 404 })).toBe(true);
+        expect(isPermanentProfilePresenceError({ status: 405 })).toBe(true);
+        expect(isPermanentProfilePresenceError({ httpStatus: 501 })).toBe(true);
+    });
+
+    it("treats 429, 5xx, and network errors as transient", () => {
+        expect(
+            isPermanentProfilePresenceError({
+                errcode: "M_LIMIT_EXCEEDED",
+                httpStatus: 429,
+                data: { retry_after_ms: 4000 },
+            }),
+        ).toBe(false);
+        expect(isPermanentProfilePresenceError({ httpStatus: 502 })).toBe(
+            false,
+        );
+        expect(isPermanentProfilePresenceError({ httpStatus: 503 })).toBe(
+            false,
+        );
+        expect(
+            isPermanentProfilePresenceError(new TypeError("Failed to fetch")),
+        ).toBe(false);
+        expect(isPermanentProfilePresenceError(null)).toBe(false);
+    });
+});
+
+describe("extractRetryAfterMs", () => {
+    it("reads retry_after_ms from top-level or data and clamps to 60s", () => {
+        expect(extractRetryAfterMs({ retry_after_ms: 3500 })).toBe(3500);
+        expect(extractRetryAfterMs({ data: { retry_after_ms: 12_000 } })).toBe(
+            12_000,
+        );
+        expect(extractRetryAfterMs({ data: { retry_after_ms: 120_000 } })).toBe(
+            60_000,
+        );
+        expect(extractRetryAfterMs({ retry_after_ms: -5 })).toBe(0);
+        expect(extractRetryAfterMs(new Error("boom"))).toBe(0);
+    });
+});
+
+describe("homeserverOf", () => {
+    it("extracts the server name after the first colon", () => {
+        expect(homeserverOf("@alice:matrix.org")).toBe("matrix.org");
+        expect(homeserverOf("@bob:example.com:8448")).toBe("example.com:8448");
+        expect(homeserverOf("@broken")).toBeNull();
+        expect(homeserverOf("@broken:")).toBeNull();
+        expect(homeserverOf(null)).toBeNull();
     });
 });

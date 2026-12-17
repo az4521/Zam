@@ -18,11 +18,14 @@ const sendUnloadDelete = vi.fn();
 const prepareOwnProfileFieldDeleteOnUnload = vi.fn(
     async (..._a: unknown[]) => sendUnloadDelete,
 );
+let activityHidden = false;
+const isActivityHidden = vi.fn(() => activityHidden);
 vi.mock("$lib/matrix/client", () => ({
     setOwnProfileField,
     uploadContent,
     fetchOwnExtendedProfile,
     prepareOwnProfileFieldDeleteOnUnload,
+    isActivityHidden,
 }));
 vi.mock("$lib/stores/profileFields.svelte", () => ({
     requestProfile: vi.fn(),
@@ -93,6 +96,8 @@ beforeEach(() => {
     setSteamDebugging.mockImplementation(async () => ({ ok: true }));
     statusFn.mockClear();
     handler = null;
+    activityHidden = false;
+    isActivityHidden.mockClear();
     (window as unknown as { desktop: unknown }).desktop = {
         richPresence: {
             configure,
@@ -103,6 +108,8 @@ beforeEach(() => {
                 handler = cb;
                 return () => {
                     handler = null;
+                    activityHidden = false;
+                    isActivityHidden.mockClear();
                 };
             },
         },
@@ -1292,6 +1299,109 @@ describe("rich presence store", () => {
             handler!(steamGame());
             rp.forgetApp("arrpc:steam-440");
             expect(rp.invitableGames()).toEqual([]);
+        });
+    });
+
+    describe("invisible presence", () => {
+        it("does not publish rich presence while invisible and retains renewable entries", async () => {
+            activityHidden = true;
+            const { settings, rp } = await load();
+            settings.setRichPresenceEnabled(true);
+            settings.setRichPresenceArrpc(true);
+            await rp.syncRichPresence();
+
+            handler!(
+                ev({
+                    source: "arrpc",
+                    app: { id: "321", name: "Invisible Game" },
+                    presenceId: "rpc-1",
+                    presence: { name: "Invisible Game" },
+                }),
+            );
+            await vi.advanceTimersByTimeAsync(2000);
+
+            expect(setOwnProfileField).not.toHaveBeenCalled();
+            expect(rp.richPresenceState.active).toEqual([]);
+            expect(rp.richPresenceState.heldCount).toBe(1);
+
+            // Returning online restores the held renewable activity without waiting for another arRPC tick.
+            activityHidden = false;
+            rp.syncRichPresenceVisibility();
+            await Promise.resolve();
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(setOwnProfileField).toHaveBeenCalledTimes(1);
+            expect(rp.richPresenceState.active).toHaveLength(1);
+            expect(rp.richPresenceState.active[0]).toMatchObject({
+                name: "Invisible Game",
+            });
+        });
+
+        it("clears published rich presence immediately when going invisible", async () => {
+            const { settings, rp } = await load();
+            settings.setRichPresenceEnabled(true);
+            settings.setRichPresenceArrpc(true);
+            await rp.syncRichPresence();
+
+            handler!(
+                ev({
+                    source: "arrpc",
+                    app: { id: "654", name: "Playing Live" },
+                    presenceId: "rpc-2",
+                    presence: { name: "Playing Live" },
+                }),
+            );
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(setOwnProfileField).toHaveBeenCalledTimes(1);
+            expect(rp.richPresenceState.active).toHaveLength(1);
+
+            setOwnProfileField.mockClear();
+            activityHidden = true;
+            rp.syncRichPresenceVisibility();
+            await Promise.resolve();
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(setOwnProfileField).toHaveBeenCalledWith(
+                expect.any(String),
+                null,
+            );
+            expect(rp.richPresenceState.active).toEqual([]);
+        });
+
+        it("sweeps stale server m.rpc while invisible even with held renewable entries", async () => {
+            activityHidden = true;
+            const past = Date.now() - 10_000;
+            fetchOwnExtendedProfile.mockResolvedValue({
+                "xyz.extera.msc4544.rpc": [
+                    {
+                        id: "old",
+                        type: "xyz.extera.msc4544.rpc.activity",
+                        name: "Old",
+                        expiry: past,
+                    },
+                ],
+            });
+            const { settings, rp } = await load();
+            settings.setRichPresenceEnabled(true);
+            settings.setRichPresenceArrpc(true);
+            const stop = rp.startRichPresence();
+            await rp.syncRichPresence();
+
+            handler!(
+                ev({
+                    source: "arrpc",
+                    app: { id: "789", name: "Still Open" },
+                    presenceId: "rpc-3",
+                    presence: { name: "Still Open" },
+                }),
+            );
+            await vi.advanceTimersByTimeAsync(16_000);
+
+            expect(setOwnProfileField).toHaveBeenCalledWith(
+                expect.any(String),
+                null,
+            );
+            stop();
         });
     });
 });

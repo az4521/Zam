@@ -55,3 +55,47 @@ export function presenceControlsShown(
 ): boolean {
     return !presenceUnsupported || shareProfilePresence;
 }
+
+/** Whether a failed extended-profile write means the server cannot store
+ *  profile fields at all (as opposed to a transient 429/5xx/network blip). */
+export function isPermanentProfilePresenceError(err: unknown): boolean {
+    if (!err || typeof err !== "object") return false;
+    const e = err as {
+        message?: unknown;
+        errcode?: unknown;
+        httpStatus?: unknown;
+        status?: unknown;
+        data?: { errcode?: unknown };
+    };
+    if (
+        typeof e.message === "string" &&
+        e.message.includes("Server does not support extended profiles")
+    ) {
+        return true;
+    }
+    const errcode = e.errcode ?? e.data?.errcode;
+    if (errcode === "M_UNRECOGNIZED") return true;
+    const status = typeof e.httpStatus === "number" ? e.httpStatus : e.status;
+    return status === 404 || status === 405 || status === 501;
+}
+
+/** Rate-limit retry delay (ms) carried by a Matrix M_LIMIT_EXCEEDED error,
+ *  clamped to [0, 60_000]. Returns 0 when absent or invalid. */
+export function extractRetryAfterMs(err: unknown): number {
+    if (!err || typeof err !== "object") return 0;
+    const e = err as {
+        retry_after_ms?: unknown;
+        data?: { retry_after_ms?: unknown };
+    };
+    const raw = e.data?.retry_after_ms ?? e.retry_after_ms;
+    if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0) return 0;
+    return Math.min(60_000, Math.round(raw));
+}
+
+/** Server name from a Matrix user ID (`@user:server`), or null if malformed. */
+export function homeserverOf(userId: string | null | undefined): string | null {
+    if (!userId) return null;
+    const idx = userId.indexOf(":");
+    if (idx < 0 || idx === userId.length - 1) return null;
+    return userId.slice(idx + 1);
+}

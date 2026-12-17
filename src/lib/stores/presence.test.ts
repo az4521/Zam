@@ -30,21 +30,33 @@ vi.mock("$lib/matrix/client", async (importOriginal) => ({
     },
     isUsingSlidingSync: () => true,
     onSlidingSyncActiveChange: () => () => {},
-    setOwnPresence: vi.fn(() => Promise.resolve()),
+    setOwnPresence: vi.fn(() => Promise.resolve("online" as const)),
+    setOwnProfileField: vi.fn(() => Promise.resolve()),
+    getPresence: vi.fn(() => Promise.resolve(null)),
     supportsBusyPresence: () => Promise.resolve(false),
     fetchOwnExtendedProfile: () => Promise.resolve(null),
     setAccountNotificationsDisabled: vi.fn(),
 }));
 
-import { refreshUserPresence } from "$lib/matrix/client";
 import {
+    getPresence,
+    refreshUserPresence,
+    setOwnProfileField,
+} from "$lib/matrix/client";
+import { auth } from "$lib/stores/auth.svelte";
+import { settingsState } from "$lib/stores/settings.svelte";
+import {
+    changeShareProfilePresence,
     initPresence,
     presenceFor,
     watchedPresenceUsers,
 } from "$lib/stores/presence.svelte";
+import { setCachedProfile } from "$lib/stores/profileFields.svelte";
 import PresenceProbe from "./__fixtures__/PresenceProbe.svelte";
 
 const refreshMock = vi.mocked(refreshUserPresence);
+const getPresenceMock = vi.mocked(getPresence);
+const setProfileFieldMock = vi.mocked(setOwnProfileField);
 
 let instance: Record<string, unknown> | null = null;
 let host: HTMLElement | null = null;
@@ -159,5 +171,80 @@ describe("presence watching", () => {
     it("does not watch a user read outside a reactive context", () => {
         presenceFor("@outside:x");
         expect(watchedPresenceUsers()).not.toContain("@outside:x");
+    });
+
+    it("falls back to profile presence when a remote user reports offline", () => {
+        h.presence.set("@remote:matrix.org", {
+            presence: "offline",
+            currentlyActive: false,
+        });
+        setCachedProfile("@remote:matrix.org", {
+            "moe.crafty.zam.presence": {
+                presence: "online",
+                ts: Date.now() - 5000,
+            },
+        });
+        expect(presenceFor("@remote:matrix.org")).toMatchObject({
+            state: "online",
+            currentlyActive: true,
+        });
+    });
+});
+
+describe("profile presence resilience", () => {
+    afterEach(() => {
+        vi.useRealTimers();
+        auth.userId = null;
+        settingsState.presenceUnsupported = false;
+        settingsState.shareProfilePresence = true;
+        setProfileFieldMock.mockReset();
+        setProfileFieldMock.mockImplementation(() => Promise.resolve());
+        getPresenceMock.mockReset();
+        getPresenceMock.mockImplementation(() => Promise.resolve(null));
+    });
+
+    it("retries presence probe after a transient failure and publishes once confirmed", async () => {
+        vi.useFakeTimers();
+        auth.userId = "@alice:matrix.org";
+        settingsState.presenceUnsupported = false;
+        settingsState.shareProfilePresence = true;
+        getPresenceMock.mockResolvedValueOnce(null).mockResolvedValueOnce({
+            presence: "offline",
+            currentlyActive: false,
+        });
+        const stop = initPresence();
+
+        // First probe at 4s returns null (transient failure); must retry at 4s + 10s.
+        await vi.advanceTimersByTimeAsync(4_000);
+        expect(settingsState.presenceUnsupported).toBe(false);
+
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(settingsState.presenceUnsupported).toBe(true);
+        expect(setProfileFieldMock).toHaveBeenCalledTimes(1);
+        stop();
+    });
+
+    it("keeps retrying profile presence after transient 429 errors without locking out the session", async () => {
+        vi.useFakeTimers();
+        auth.userId = "@alice:matrix.org";
+        settingsState.presenceUnsupported = true;
+        settingsState.shareProfilePresence = true;
+        setProfileFieldMock
+            .mockRejectedValueOnce({
+                errcode: "M_LIMIT_EXCEEDED",
+                httpStatus: 429,
+                data: { retry_after_ms: 5_000 },
+            })
+            .mockResolvedValueOnce(undefined);
+
+        const stop = initPresence();
+        changeShareProfilePresence(true);
+        await Promise.resolve();
+        expect(setProfileFieldMock).toHaveBeenCalledTimes(1);
+
+        // Next 30s check runs after the 15s min retry backoff and succeeds.
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(setProfileFieldMock).toHaveBeenCalledTimes(2);
+        stop();
     });
 });
