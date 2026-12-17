@@ -767,7 +767,11 @@ jobs:
     # refresh service (which need the private key) off, as in the Dockerfile.
     docker:
         needs: [check, verify, release]
-        if: needs.check.outputs.release == 'true'
+        # !cancelled(): release itself waits on the (usually skipped) ios job,
+        # and the implicit success() skips every job downstream of a skip.
+        if: >-
+            !cancelled() && needs.check.outputs.release == 'true' &&
+            needs.verify.result == 'success' && needs.release.result == 'success'
         runs-on: ubuntu-latest
         permissions:
             contents: read
