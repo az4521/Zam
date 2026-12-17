@@ -96,6 +96,12 @@ import {
     type KeywordRuleView,
 } from "$lib/utils/keywordRules";
 import { pickViaServers } from "$lib/utils/roomVia";
+import {
+    isSummaryEndpointMissing,
+    parseRoomSummary,
+    type JoinPhase,
+    type JoinRoomPreview,
+} from "$lib/utils/joinProgress";
 import { ANCHOR_WINDOW_TTL_MS } from "$lib/utils/roomPrefetch";
 import {
     BUSY_PRESENCE_FEATURE,
@@ -9743,7 +9749,15 @@ export function getTombstone(room: Room): RoomTombstone | null {
     };
 }
 
-export async function joinRoom(roomId: string, via?: string[]): Promise<void> {
+/**
+ * Join a room by id. `onPhase("loading")` fires once `/join` returned, while
+ * the room's state is fetched (see utils/joinProgress).
+ */
+export async function joinRoom(
+    roomId: string,
+    via?: string[],
+    onPhase?: (phase: JoinPhase) => void,
+): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
     // Claim the room as landable up front: `/sync` won't confirm the join for
     // a few hundred ms, and any refresh in that window would otherwise decide
@@ -9774,17 +9788,76 @@ export async function joinRoom(roomId: string, via?: string[]): Promise<void> {
             throw err;
         }
     }
+    onPhase?.("loading");
     await seedRoomStateIfMissing(roomId);
     scheduleJoinedRoomsReconcile();
 }
 
-export async function joinRoomByAlias(alias: string): Promise<string> {
+/**
+ * Join a room by alias or id and load its first messages. `onPhase("loading")`
+ * fires once `/join` returned (see utils/joinProgress).
+ */
+export async function joinRoomByAlias(
+    alias: string,
+    opts: { via?: string[]; onPhase?: (phase: JoinPhase) => void } = {},
+): Promise<string> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    const result = await matrixClient.joinRoom(alias);
+    const result = await matrixClient.joinRoom(
+        alias,
+        opts.via?.length ? { viaServers: opts.via } : undefined,
+    );
+    opts.onPhase?.("loading");
     await seedRoomStateIfMissing(result.roomId);
     const room = matrixClient.getRoom(result.roomId);
     if (room) await matrixClient.scrollback(room, 30).catch(() => {});
     return result.roomId;
+}
+
+/**
+ * The room summary (MSC3266) of a room the account may not be in, for the
+ * Join dialog's preview. Null when the server names no room.
+ *
+ * Not the SDK's getRoomSummary: that picks its path from /versions and lands
+ * on `unstable/im.nheko.summary/summary/{id}` for any server that does not
+ * list exactly "v1.15", a path continuwuity answers 404. The stable path is
+ * tried first, then the other unstable path servers implement.
+ */
+export async function getRoomPreview(
+    roomIdOrAlias: string,
+): Promise<JoinRoomPreview | null> {
+    if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    const client = matrixClient;
+    const id = encodeURIComponent(roomIdOrAlias);
+    let raw: unknown;
+    try {
+        raw = await client.http.authedRequest<unknown>(
+            Method.Get,
+            `/room_summary/${id}`,
+            undefined,
+            undefined,
+            { prefix: ClientPrefix.V1 },
+        );
+    } catch (err) {
+        if (!isSummaryEndpointMissing(err)) throw err;
+        raw = await client.http.authedRequest<unknown>(
+            Method.Get,
+            `/rooms/${id}/summary`,
+            undefined,
+            undefined,
+            { prefix: "/_matrix/client/unstable/im.nheko.summary" },
+        );
+    }
+    return parseRoomSummary(raw);
+}
+
+/**
+ * Whether the server lists the account as joined to `roomId`. A join the
+ * server finished after the client's request was cut off shows up here.
+ */
+export async function isJoinedOnServer(roomId: string): Promise<boolean> {
+    if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    const { joined_rooms } = await matrixClient.getJoinedRooms();
+    return joined_rooms.includes(roomId);
 }
 
 /**

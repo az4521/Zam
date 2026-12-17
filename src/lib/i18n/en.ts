@@ -2382,6 +2382,32 @@ export const en = {
     "quickActions.couldNotSendTheJoinRequest":
         "Could not send the join request",
 
+    // src/lib/stores/joins.svelte.ts, PendingJoins.svelte and the Join dialog
+    "joins.lookingUp": "Looking up address…",
+    "joins.notFound": "No room found at this address",
+    "joins.space": "Space",
+    "joins.memberCount":
+        "{count, plural, one {{formatted} member} other {{formatted} members}}",
+    "joins.alreadyJoined": "You're already in this room",
+    "joins.open": "Open",
+    "joins.hintSlow":
+        "{name} has {count} members and your server isn't in it yet. Joining can take several minutes.",
+    "joins.hintMaybe":
+        "Large room. If your server isn't in it yet, joining can take several minutes.",
+    "joins.phaseJoining": "Joining…",
+    "joins.phaseLoading": "Loading room…",
+    "joins.closeHint":
+        "You can close this. The join keeps going and shows in your room list.",
+    "joins.continueInBackground": "Continue in background",
+    "joins.tryAgain": "Try again",
+    "joins.joined": "Joined {name}",
+    "joins.timedOut":
+        "Your server stopped the join after {elapsed}. Large rooms can take longer than your server allows. Try again.",
+    "joins.timedOutShort": "Stopped by your server after {elapsed}",
+    "joins.failed": "Couldn't join this room",
+    "joins.section": "Joining",
+    "joins.dismiss": "Dismiss",
+
     // src/lib/components/messages/ReactionsViewer.svelte
     "reactionsViewer.title": "Reactions",
     "reactionsViewer.count":

@@ -14,11 +14,8 @@
         normalizeServerInput,
         type DirectoryRoom,
     } from "$lib/utils/roomDirectory";
-    import {
-        roomsState,
-        setActiveRoom,
-        setActiveSpace,
-    } from "$lib/stores/rooms.svelte";
+    import { roomsState } from "$lib/stores/rooms.svelte";
+    import { landInJoinedRoom } from "$lib/stores/joins.svelte";
     import { closeModal } from "$lib/stores/interface.svelte";
 
     let searchInput = $state("");
@@ -96,8 +93,7 @@
 
     function openJoined(entry: DirectoryRoom) {
         closeModal();
-        if (entry.isSpace) setActiveSpace(entry.roomId);
-        else setActiveRoom(entry.roomId);
+        landInJoinedRoom(entry.roomId, entry.isSpace);
     }
 
     async function join(entry: DirectoryRoom) {
