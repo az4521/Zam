@@ -67,6 +67,8 @@ const RETRY_MS = [5_000, 30_000, 120_000];
 /** Bounds per mirrorApply call: the native bridge carries whole JSON strings. */
 const OP_LIMIT = 300;
 const BYTE_LIMIT = 1024 * 1024;
+/** Cap per-store dirty keys so write bursts or flush retries promote to full. */
+const MAX_DIRTY_KEYS = 2_000;
 const DUMP_PAGE = 500;
 const RESTORE_PAGE = 500;
 
@@ -266,7 +268,13 @@ function dirtyStore(db: string, store: string): StoreDirty {
 
 function markKey(db: string, store: string, key: Key): void {
     const s = dirtyStore(db, store);
-    if (!s.full) s.keys.set(encodeIdbValue(key), key);
+    if (!s.full) {
+        s.keys.set(encodeIdbValue(key), key);
+        if (s.keys.size > MAX_DIRTY_KEYS) {
+            s.full = true;
+            s.keys.clear();
+        }
+    }
     touch();
 }
 
@@ -374,7 +382,14 @@ function requeue(db: string, d: DbDirty): void {
             }
             if (!target.full) {
                 for (const [enc, key] of sd.keys) {
-                    if (!target.keys.has(enc)) target.keys.set(enc, key);
+                    if (!target.keys.has(enc)) {
+                        target.keys.set(enc, key);
+                        if (target.keys.size > MAX_DIRTY_KEYS) {
+                            target.full = true;
+                            target.keys.clear();
+                            break;
+                        }
+                    }
                 }
             }
         }

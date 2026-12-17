@@ -17,7 +17,7 @@ import { voiceCallState } from "$lib/stores/voiceCall.svelte";
 import { navigateToRoom, roomsState } from "$lib/stores/rooms.svelte";
 import { pluginRepos } from "$lib/stores/plugins.svelte";
 import { showToast } from "$lib/stores/toasts.svelte";
-import { canManageWidgets, listRoomWidgets } from "$lib/matrix/widgetHost";
+import { canManageWidgets, listRoomWidgets } from "$lib/matrix/widgetState";
 import { mergeRepoList } from "$lib/plugins/repoList";
 import { fetchRepoIndex } from "$lib/plugins/repoIndex";
 import type { WidgetIndexEntry } from "$lib/plugins/repo";

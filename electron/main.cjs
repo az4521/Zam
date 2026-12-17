@@ -50,7 +50,6 @@ const { createUpdateSchedule } = require("./updateSchedule.cjs");
 const { createCallPriority } = require("./callPriority.cjs");
 const { createGameGpuPause } = require("./gameGpuPause.cjs");
 const { createProxyManager } = require("./proxy.cjs");
-const { recordMemoryReport } = require("./memoryReport.cjs");
 const { createAutostart } = require("./autostart.cjs");
 const { createRichPresence } = require("./richPresence.cjs");
 const { createPresenceImages } = require("./presenceImages.cjs");
@@ -61,24 +60,13 @@ const { createObsHook } = require("./obsHook.cjs");
 const { resolveShareAudio } = require("./shareAudio.cjs");
 const { createFileLog } = require("./fileLog.cjs");
 const { createVault } = require("./vault.cjs");
-const {
-    readDiscordFavouriteGifs,
-    discordFavouriteDirs,
-} = require("./discordFavourites.cjs");
-const {
-    refreshAttachmentUrls,
-    downloadAttachment,
-} = require("./discordAttachments.cjs");
 const { fetchLinkPage, netRequestFetch } = require("./linkPage.cjs");
-const { fetchGitRefs } = require("./gitRefs.cjs");
 const dns = require("dns");
 const { createUpdateGuard } = require("./updateGuard.cjs");
 const {
     createFlatpakShellUpdate,
     AFTER_UPDATE_FLAG,
 } = require("./flatpakShellUpdate.cjs");
-const { launchOnHost } = require("./flatpakHostLaunch.cjs");
-const { createFlatpakUpdateMonitor } = require("./portalFlatpakUpdate.cjs");
 const {
     encodeCrashCounts,
     gpuDriverKey,
@@ -249,6 +237,19 @@ function startServer() {
                 res.end(SSO_DONE_PAGE);
                 return;
             }
+            const urlPath = (req.url || "/").split("?")[0];
+            if (urlPath.startsWith("/twemoji/svg/")) {
+                // The desktop app ships Twemoji packed, not as loose files.
+                const svg = packedTwemoji(urlPath);
+                if (svg) {
+                    res.writeHead(200, {
+                        "Content-Type": MIME[".svg"],
+                        "Cache-Control": "public, max-age=3600",
+                    });
+                    res.end(svg);
+                    return;
+                }
+            }
             // Safely resolve and validate the requested path.
             let filePath = resolveStaticPath(webRoot, req.url || "/");
             if (!filePath) {
@@ -267,16 +268,8 @@ function startServer() {
                 filePath = path.join(filePath, "index.html");
                 stat = fs.existsSync(filePath) ? fs.statSync(filePath) : null;
             }
-            if (!stat) {
-                // The desktop app ships Twemoji packed, not as loose files.
-                const svg = packedTwemoji((req.url || "").split("?")[0]);
-                if (svg) {
-                    res.writeHead(200, { "Content-Type": MIME[".svg"] });
-                    res.end(svg);
-                    return;
-                }
-            }
-            if (!stat) {
+            const isFallback = !stat;
+            if (isFallback) {
                 // SPA fallback — the static adapter writes the fallback to index.html.
                 filePath = path.join(webRoot, "index.html");
             }
@@ -287,9 +280,14 @@ function startServer() {
                     return;
                 }
                 const ext = path.extname(filePath).toLowerCase();
-                res.writeHead(200, {
+                const headers = {
                     "Content-Type": MIME[ext] || "application/octet-stream",
-                });
+                };
+                if (!isFallback && urlPath.startsWith("/_app/immutable/")) {
+                    headers["Cache-Control"] =
+                        "public, max-age=31536000, immutable";
+                }
+                res.writeHead(200, headers);
                 res.end(data);
             });
         });
@@ -761,6 +759,8 @@ let flatpakShell = null;
 const FLATPAK_REPO_VERSION_URL = "https://az4521.github.io/Zam/version.json";
 
 function setupFlatpakUpdater() {
+    const { launchOnHost } = require("./flatpakHostLaunch.cjs");
+    const { createFlatpakUpdateMonitor } = require("./portalFlatpakUpdate.cjs");
     const log = (...a) =>
         updaterLog.info(
             `[flatpak] ${a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ")}`,
@@ -1510,17 +1510,22 @@ app.on("will-quit", () => richPresence.stop());
 
 // Read-only read of Discord's synced favourite GIFs (discordFavourites.cjs).
 // The read itself makes no network requests; refresh and download below do.
-ipcMain.handle("discord-favourites:read", () =>
-    readDiscordFavouriteGifs({
+ipcMain.handle("discord-favourites:read", () => {
+    const {
+        readDiscordFavouriteGifs,
+        discordFavouriteDirs,
+    } = require("./discordFavourites.cjs");
+    return readDiscordFavouriteGifs({
         dirs: discordFavouriteDirs(app.getPath("appData")),
-    }),
-);
+    });
+});
 // Uploaded GIFs: refresh expiring links through the user's proxy and download
 // the bytes here, over net.fetch so the network proxy setting applies.
 ipcMain.handle("discord-favourites:refresh", (_e, proxyBase, urls, key) => {
     if (typeof proxyBase !== "string") {
         return { ok: false, error: "bad-proxy-url" };
     }
+    const { refreshAttachmentUrls } = require("./discordAttachments.cjs");
     return refreshAttachmentUrls(
         proxyBase,
         Array.isArray(urls) ? urls.filter((u) => typeof u === "string") : [],
@@ -1528,11 +1533,11 @@ ipcMain.handle("discord-favourites:refresh", (_e, proxyBase, urls, key) => {
         typeof key === "string" ? key : "",
     );
 });
-ipcMain.handle("discord-favourites:download", (_e, url) =>
-    typeof url === "string"
-        ? downloadAttachment(url, (u, o) => net.fetch(u, o))
-        : { ok: false, error: "bad-url" },
-);
+ipcMain.handle("discord-favourites:download", (_e, url) => {
+    if (typeof url !== "string") return { ok: false, error: "bad-url" };
+    const { downloadAttachment } = require("./discordAttachments.cjs");
+    return downloadAttachment(url, (u, o) => net.fetch(u, o));
+});
 
 // Link previews (linkPage.cjs): fetched here with a bot-style User-Agent and
 // the user's proxy applied. Never throws; any failure is null.
@@ -1547,9 +1552,10 @@ ipcMain.handle("link-page:fetch", (_e, url, mode) =>
 // Plugin branch -> SHA lookups (gitRefs.cjs): the git ref advertisement, read
 // with the git User-Agent through the same proxy-aware net fetch. Null on failure.
 const gitRefsFetch = netRequestFetch(net);
-ipcMain.handle("git-refs:fetch", (_e, owner, repo) =>
-    fetchGitRefs(owner, repo, { fetch: gitRefsFetch }),
-);
+ipcMain.handle("git-refs:fetch", (_e, owner, repo) => {
+    const { fetchGitRefs } = require("./gitRefs.cjs");
+    return fetchGitRefs(owner, repo, { fetch: gitRefsFetch });
+});
 
 // --- Call priority -------------------------------------------------------
 
@@ -1819,6 +1825,7 @@ let memoryReportRunning = null;
 function takeMemoryReport() {
     memoryReportRunning ??= (async () => {
         try {
+            const { recordMemoryReport } = require("./memoryReport.cjs");
             const processes = await recordMemoryReport(
                 contentTracing,
                 app.getPath("temp"),

@@ -37,8 +37,12 @@ export class SoundPlayer {
                 this.loading = true;
                 const http = mxcToHttp(this.#mxcUrl);
                 if (!http) throw new Error("no http url");
-                this.#blobUrl = await fetchAttachmentBlob(http);
-                if (this.#destroyed) return;
+                const blobUrl = await fetchAttachmentBlob(http);
+                if (this.#destroyed) {
+                    URL.revokeObjectURL(blobUrl);
+                    return;
+                }
+                this.#blobUrl = blobUrl;
             }
         } catch {
             showErrorToast(t("soundboard.previewFailed"));

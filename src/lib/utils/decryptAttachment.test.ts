@@ -252,4 +252,42 @@ describe("createStreamDecryptor", () => {
             ),
         ).rejects.toThrow(/256 bits/i);
     });
+
+    it("supports StreamResume for valid and tampered prefix/tail", async () => {
+        const plaintext = webcrypto.getRandomValues(new Uint8Array(512));
+        const { ciphertext, info } = await encryptFixture(plaintext);
+        const offset = 64;
+
+        const dec = await createStreamDecryptor(info, subtle, {
+            offset,
+            plaintext: plaintext.slice(0, offset),
+        });
+        const tail1 = await dec.push(new Uint8Array(ciphertext).slice(offset));
+        const tail2 = await dec.finish();
+        const combined = new Uint8Array(offset + tail1.length + tail2.length);
+        combined.set(plaintext.slice(0, offset), 0);
+        combined.set(tail1, offset);
+        combined.set(tail2, offset + tail1.length);
+        expect(Array.from(combined)).toEqual(Array.from(plaintext));
+
+        // Tampered prefix fails hash check in finish().
+        const badPrefix = plaintext.slice(0, offset);
+        badPrefix[0] ^= 0xff;
+        const decBadPrefix = await createStreamDecryptor(info, subtle, {
+            offset,
+            plaintext: badPrefix,
+        });
+        await decBadPrefix.push(new Uint8Array(ciphertext).slice(offset));
+        await expect(decBadPrefix.finish()).rejects.toThrow(/integrity/i);
+
+        // Tampered tail fails hash check in finish().
+        const badTail = new Uint8Array(ciphertext).slice(offset);
+        badTail[badTail.length - 1] ^= 0xff;
+        const decBadTail = await createStreamDecryptor(info, subtle, {
+            offset,
+            plaintext: plaintext.slice(0, offset),
+        });
+        await decBadTail.push(badTail);
+        await expect(decBadTail.finish()).rejects.toThrow(/integrity/i);
+    });
 });

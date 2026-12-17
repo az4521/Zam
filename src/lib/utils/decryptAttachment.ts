@@ -10,6 +10,8 @@
  * some engines — the raw 32-byte key sidesteps that entirely.
  */
 
+import { createSha256 } from "./sha256";
+
 /** The `content.file.key` JWK, narrowed to the fields we need. */
 export interface EncryptedFileKey {
     /** base64url key material (32 bytes for A256CTR). */
@@ -197,8 +199,9 @@ export async function createStreamDecryptor(
         resume ? ["encrypt", "decrypt"] : ["decrypt"],
     );
 
-    // Retained for the final digest: WebCrypto has no incremental SHA-256.
-    const seen: Uint8Array[] = [];
+    // Incremental SHA-256 over the ciphertext in O(1) memory (WebCrypto has no
+    // streaming digest, so retaining chunks used to hold 2x the file in RAM).
+    const hasher = createSha256();
     let carry: Uint8Array<ArrayBuffer> = new Uint8Array(0);
     let blocks = 0n;
     let finished = false;
@@ -211,7 +214,7 @@ export async function createStreamDecryptor(
             key,
             resume.plaintext.slice(0, resume.offset),
         );
-        seen.push(new Uint8Array(prefixCipher));
+        hasher.update(new Uint8Array(prefixCipher));
         blocks = BigInt(resume.offset / AES_BLOCK);
     }
 
@@ -231,7 +234,7 @@ export async function createStreamDecryptor(
     return {
         async push(chunk) {
             if (finished) throw new Error("Stream decryptor already finished");
-            seen.push(chunk);
+            hasher.update(chunk);
             // Joining copies the whole chunk, so only do it when a partial
             // block is actually held back from the previous push. Otherwise
             // the caller's bytes are decrypted in place.
@@ -248,16 +251,8 @@ export async function createStreamDecryptor(
         async finish() {
             if (finished) throw new Error("Stream decryptor already finished");
             finished = true;
-            const total = seen.reduce((n, c) => n + c.length, 0);
-            const all = new Uint8Array(total);
-            let at = 0;
-            for (const c of seen) {
-                all.set(c, at);
-                at += c.length;
-            }
-            seen.length = 0;
-            const digest = await subtle.digest("SHA-256", all);
-            if (!bytesEqual(new Uint8Array(digest), expected)) {
+            const digest = hasher.digest();
+            if (!bytesEqual(digest, expected)) {
                 throw new Error(
                     "Attachment integrity check failed (hash mismatch)",
                 );

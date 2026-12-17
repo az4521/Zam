@@ -13,6 +13,8 @@
  * acknowledgement is the flow control, the retransmission and the resume.
  */
 
+import { createSha256 } from "$lib/utils/sha256";
+
 export const FILE_OFFER_EVENT = "moe.crafty.matrix.file_offer";
 
 const TO_DEVICE_PREFIX = "moe.crafty.matrix.file_transfer";
@@ -431,15 +433,22 @@ export async function blockLeaf(
     return blockLeafInPlace(hashKey, index, buf, plain.length);
 }
 
-async function parentNode(
+function parentNode(
     left: Uint8Array,
     right: Uint8Array,
-): Promise<Uint8Array<ArrayBuffer>> {
-    const input = new Uint8Array(1 + left.length + right.length);
+    scratch?: Uint8Array<ArrayBuffer>,
+): Uint8Array<ArrayBuffer> {
+    const needed = 1 + left.length + right.length;
+    const input =
+        scratch && scratch.length >= needed
+            ? scratch.subarray(0, needed)
+            : new Uint8Array(needed);
     input[0] = 0x01;
     input.set(left, 1);
     input.set(right, 1 + left.length);
-    return new Uint8Array(await crypto.subtle.digest("SHA-256", input));
+    const hasher = createSha256();
+    hasher.update(input);
+    return hasher.digest();
 }
 
 /**
@@ -450,13 +459,14 @@ export async function treeRoot(
     leaves: Uint8Array[],
 ): Promise<Uint8Array<ArrayBuffer>> {
     if (leaves.length === 0) throw new Error("no leaves");
+    const scratch = new Uint8Array(1 + LEAF_BYTES * 2);
     let level: Uint8Array[] = leaves;
     while (level.length > 1) {
         const next: Uint8Array[] = [];
         for (let i = 0; i < level.length; i += 2)
             next.push(
                 i + 1 < level.length
-                    ? await parentNode(level[i], level[i + 1])
+                    ? parentNode(level[i], level[i + 1], scratch)
                     : level[i],
             );
         level = next;

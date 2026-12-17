@@ -1,7 +1,7 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
     import { Smile } from "lucide-svelte";
-    import EmojiPicker from "$lib/components/ui/EmojiPicker.svelte";
+    import EmojiPicker from "$lib/components/ui/LazyEmojiPicker.svelte";
     import { fetchOwnExtendedProfile } from "$lib/matrix/client";
     import { saveOwnStatus } from "$lib/matrix/ownStatus";
     import { interfaceState } from "$lib/stores/interface.svelte";

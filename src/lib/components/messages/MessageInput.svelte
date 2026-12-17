@@ -54,7 +54,7 @@
         filePlayAsGif,
         reusableMediaOfFile,
     } from "$lib/matrix/favouriteFile";
-    import { addRoomWidget, canManageWidgets } from "$lib/matrix/widgetHost";
+    import { addRoomWidget, canManageWidgets } from "$lib/matrix/widgetState";
     import { parseAddWidgetArg } from "$lib/utils/widgetAdd";
     import { composerThreadKey } from "$lib/utils/threadContent";
     import {
@@ -106,7 +106,7 @@
         convertTrailingShortcode,
         replaceEmojiShortcodes,
     } from "$lib/data/emojiShortcodes";
-    import EmojiPicker from "$lib/components/ui/EmojiPicker.svelte";
+    import EmojiPicker from "$lib/components/ui/LazyEmojiPicker.svelte";
     import { recordRecentEmoji } from "$lib/stores/recentEmoji.svelte";
     import EmojiSuggestions from "$lib/components/messages/EmojiSuggestions.svelte";
     import { SUGGESTION_LIST_CLASS } from "$lib/components/messages/suggestionList";

@@ -9,8 +9,38 @@
     import MembershipLine from "$lib/components/messages/MembershipLine.svelte";
     import MessageInput from "$lib/components/messages/MessageInput.svelte";
     import MemberList from "$lib/components/layout/MemberList.svelte";
-    import DebugPanel from "$lib/components/debug/DebugPanel.svelte";
     import DebugEventItem from "$lib/components/debug/DebugEventItem.svelte";
+
+    function lazy<T>(load: () => Promise<T>): () => Promise<T> {
+        let pending: Promise<T> | null = null;
+        return () =>
+            (pending ??= load().catch((e) => {
+                pending = null;
+                throw e;
+            }));
+    }
+
+    const loadDebugPanel = lazy(
+        () => import("$lib/components/debug/DebugPanel.svelte"),
+    );
+    const loadPinnedMessagesPanel = lazy(
+        () => import("$lib/components/layout/PinnedMessagesPanel.svelte"),
+    );
+    const loadNotificationsPanel = lazy(
+        () => import("$lib/components/layout/NotificationsPanel.svelte"),
+    );
+    const loadMessageSearchPanel = lazy(
+        () => import("$lib/components/layout/MessageSearchPanel.svelte"),
+    );
+    const loadThreadsListPanel = lazy(
+        () => import("$lib/components/layout/ThreadsListPanel.svelte"),
+    );
+    const loadRoomMediaPanel = lazy(
+        () => import("$lib/components/layout/RoomMediaPanel.svelte"),
+    );
+    const loadWidgetsPanel = lazy(
+        () => import("$lib/components/layout/WidgetsPanel.svelte"),
+    );
     import { settingsState } from "$lib/stores/settings.svelte";
     import {
         getTimelineMessages,
@@ -99,18 +129,12 @@
         lastEditableOwnMessage,
     } from "$lib/utils/editableMessage";
     import { sedEditLastMessage } from "$lib/matrix/editMessage";
-    import PinnedMessagesPanel from "$lib/components/layout/PinnedMessagesPanel.svelte";
-    import NotificationsPanel from "$lib/components/layout/NotificationsPanel.svelte";
     import ThreadPanel from "$lib/components/layout/ThreadPanel.svelte";
-    import MessageSearchPanel from "$lib/components/layout/MessageSearchPanel.svelte";
-    import ThreadsListPanel from "$lib/components/layout/ThreadsListPanel.svelte";
-    import RoomMediaPanel from "$lib/components/layout/RoomMediaPanel.svelte";
-    import WidgetsPanel from "$lib/components/layout/WidgetsPanel.svelte";
     import {
         canManageWidgets,
         listRoomWidgets,
         onRoomWidgetsChange,
-    } from "$lib/matrix/widgetHost";
+    } from "$lib/matrix/widgetState";
     import { widgetsState, bumpWidgetsTick } from "$lib/stores/widgets.svelte";
     import {
         watchRoomGames,
@@ -4165,7 +4189,11 @@
 
     <!-- Debug panel (toggleDebug keybind, Ctrl+Alt+Shift+D by default) -->
     <div class="contents" dir={uiDir}>
-        <DebugPanel {room} />
+        {#if interfaceState.debugOpen}
+            {#await loadDebugPanel() then { default: DebugPanel }}
+                <DebugPanel {room} />
+            {/await}
+        {/if}
 
         <!-- User profile card (opened from the member list or a message header) -->
         <UserProfileCard {room} />
@@ -4178,7 +4206,9 @@
                 class="absolute inset-0 z-40 flex flex-col bg-zam-backgroundSecondary"
                 style="padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);"
             >
-                <WidgetsPanel {room} onClose={closeSidebar} />
+                {#await loadWidgetsPanel() then { default: WidgetsPanel }}
+                    <WidgetsPanel {room} onClose={closeSidebar} />
+                {/await}
             </div>
         {:else if isMobile}
             <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
@@ -4205,67 +4235,89 @@
                 aria-hidden={rightPanelClosed ? "true" : undefined}
             >
                 {#if showNotificationsPanel}
-                    <NotificationsPanel
-                        onClose={closeSidebar}
-                        onJumpTo={(_rid, eid) => scrollToMessage(eid)}
-                    />
+                    {#await loadNotificationsPanel() then { default: NotificationsPanel }}
+                        <NotificationsPanel
+                            onClose={closeSidebar}
+                            onJumpTo={(_rid, eid) => scrollToMessage(eid)}
+                        />
+                    {/await}
                 {:else if showSearchPanel}
-                    <MessageSearchPanel
-                        {room}
-                        onClose={closeSidebar}
-                        onJumpTo={scrollToMessage}
-                    />
+                    {#await loadMessageSearchPanel() then { default: MessageSearchPanel }}
+                        <MessageSearchPanel
+                            {room}
+                            onClose={closeSidebar}
+                            onJumpTo={scrollToMessage}
+                        />
+                    {/await}
                 {:else if showThreadsPanel}
-                    <ThreadsListPanel
-                        {room}
-                        onClose={closeSidebar}
-                        onOpenThread={openThread}
-                    />
+                    {#await loadThreadsListPanel() then { default: ThreadsListPanel }}
+                        <ThreadsListPanel
+                            {room}
+                            onClose={closeSidebar}
+                            onOpenThread={openThread}
+                        />
+                    {/await}
                 {:else if showMediaPanel}
-                    <RoomMediaPanel
-                        {room}
-                        onClose={closeSidebar}
-                        onJumpTo={scrollToMessage}
-                    />
-                {:else}
-                    <PinnedMessagesPanel
-                        {room}
-                        onClose={closeSidebar}
-                        onJumpTo={scrollToMessage}
-                    />
+                    {#await loadRoomMediaPanel() then { default: RoomMediaPanel }}
+                        <RoomMediaPanel
+                            {room}
+                            onClose={closeSidebar}
+                            onJumpTo={scrollToMessage}
+                        />
+                    {/await}
+                {:else if showPinnedPanel || !rightPanelClosed}
+                    {#await loadPinnedMessagesPanel() then { default: PinnedMessagesPanel }}
+                        <PinnedMessagesPanel
+                            {room}
+                            onClose={closeSidebar}
+                            onJumpTo={scrollToMessage}
+                        />
+                    {/await}
                 {/if}
             </div>
         {:else if showNotificationsPanel}
-            <NotificationsPanel
-                onClose={closeSidebar}
-                onJumpTo={(_rid, eid) => scrollToMessage(eid)}
-            />
+            {#await loadNotificationsPanel() then { default: NotificationsPanel }}
+                <NotificationsPanel
+                    onClose={closeSidebar}
+                    onJumpTo={(_rid, eid) => scrollToMessage(eid)}
+                />
+            {/await}
         {:else if showSearchPanel}
-            <MessageSearchPanel
-                {room}
-                onClose={closeSidebar}
-                onJumpTo={scrollToMessage}
-            />
+            {#await loadMessageSearchPanel() then { default: MessageSearchPanel }}
+                <MessageSearchPanel
+                    {room}
+                    onClose={closeSidebar}
+                    onJumpTo={scrollToMessage}
+                />
+            {/await}
         {:else if showThreadsPanel}
-            <ThreadsListPanel
-                {room}
-                onClose={closeSidebar}
-                onOpenThread={openThread}
-            />
+            {#await loadThreadsListPanel() then { default: ThreadsListPanel }}
+                <ThreadsListPanel
+                    {room}
+                    onClose={closeSidebar}
+                    onOpenThread={openThread}
+                />
+            {/await}
         {:else if showMediaPanel}
-            <RoomMediaPanel
-                {room}
-                onClose={closeSidebar}
-                onJumpTo={scrollToMessage}
-            />
+            {#await loadRoomMediaPanel() then { default: RoomMediaPanel }}
+                <RoomMediaPanel
+                    {room}
+                    onClose={closeSidebar}
+                    onJumpTo={scrollToMessage}
+                />
+            {/await}
         {:else if showWidgetsPanel}
-            <WidgetsPanel {room} onClose={closeSidebar} />
+            {#await loadWidgetsPanel() then { default: WidgetsPanel }}
+                <WidgetsPanel {room} onClose={closeSidebar} />
+            {/await}
         {:else if showPinnedPanel}
-            <PinnedMessagesPanel
-                {room}
-                onClose={closeSidebar}
-                onJumpTo={scrollToMessage}
-            />
+            {#await loadPinnedMessagesPanel() then { default: PinnedMessagesPanel }}
+                <PinnedMessagesPanel
+                    {room}
+                    onClose={closeSidebar}
+                    onJumpTo={scrollToMessage}
+                />
+            {/await}
         {/if}
 
         <!-- Member list sidebar (animated overlay on mobile, inline on desktop) -->

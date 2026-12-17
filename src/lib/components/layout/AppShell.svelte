@@ -60,6 +60,18 @@
     const loadWhatsNewModal = lazy(
         () => import("$lib/components/layout/WhatsNewModal.svelte"),
     );
+    const loadDraftDmView = lazy(
+        () => import("$lib/components/layout/DraftDmView.svelte"),
+    );
+    const loadCallView = lazy(
+        () => import("$lib/components/layout/CallView.svelte"),
+    );
+    const loadInboxPanel = lazy(
+        () => import("$lib/components/layout/InboxPanel.svelte"),
+    );
+    const loadSpaceLandingPanel = lazy(
+        () => import("./SpaceLandingPanel.svelte"),
+    );
     const loadQuickSwitcher = lazy(
         () => import("$lib/components/layout/QuickSwitcher.svelte"),
     );
@@ -69,18 +81,16 @@
     const loadPluginPopoverHost = lazy(
         () => import("$lib/components/plugins/PluginPopoverHost.svelte"),
     );
+    const loadCallPipOverlay = lazy(
+        () => import("$lib/components/layout/CallPipOverlay.svelte"),
+    );
 
     import SpaceSidebar from "$lib/components/layout/SpaceSidebar.svelte";
     import RoomList from "$lib/components/layout/RoomList.svelte";
     import ProfileFooter from "$lib/components/layout/ProfileFooter.svelte";
     import ReconnectPill from "$lib/components/layout/ReconnectPill.svelte";
     import MessageArea from "$lib/components/layout/MessageArea.svelte";
-    import DraftDmView from "$lib/components/layout/DraftDmView.svelte";
-    import CallView from "$lib/components/layout/CallView.svelte";
-    import InboxPanel from "$lib/components/layout/InboxPanel.svelte";
-    import SpaceLandingPanel from "./SpaceLandingPanel.svelte";
     import IncomingCallCard from "$lib/components/layout/IncomingCallCard.svelte";
-    import CallPipOverlay from "$lib/components/layout/CallPipOverlay.svelte";
     import CallPoppedOutNotice from "$lib/components/layout/CallPoppedOutNotice.svelte";
     import {
         callPopoutState,
@@ -204,10 +214,12 @@
         eventToChord,
     } from "$lib/plugins/pluginShortcuts";
     import {
+        voiceCallState,
         initVoiceCall,
         leaveCall,
         joinCall,
     } from "$lib/stores/voiceCall.svelte";
+    import { callPipState } from "$lib/stores/callPip.svelte";
     import {
         incomingCallsState,
         initIncomingCalls,
@@ -3468,17 +3480,21 @@
             class="flex flex-1 min-w-0 overflow-hidden bg-zam-background"
         >
             {#if roomsState.showInbox}
-                <InboxPanel
-                    isMobile={interfaceState.isMobile}
-                    onMenuOpen={() => (interfaceState.leftOpen = true)}
-                />
+                {#await loadInboxPanel() then { default: InboxPanel }}
+                    <InboxPanel
+                        isMobile={interfaceState.isMobile}
+                        onMenuOpen={() => (interfaceState.leftOpen = true)}
+                    />
+                {/await}
             {:else if roomsState.draftDm}
-                <DraftDmView
-                    userId={roomsState.draftDm.userId}
-                    encrypt={roomsState.draftDm.encrypt}
-                    isMobile={interfaceState.isMobile}
-                    onMenuOpen={() => (interfaceState.leftOpen = true)}
-                />
+                {#await loadDraftDmView() then { default: DraftDmView }}
+                    <DraftDmView
+                        userId={roomsState.draftDm.userId}
+                        encrypt={roomsState.draftDm.encrypt}
+                        isMobile={interfaceState.isMobile}
+                        onMenuOpen={() => (interfaceState.leftOpen = true)}
+                    />
+                {/await}
             {:else if activeRoom}
                 <div
                     bind:this={roomPaneEl}
@@ -3487,11 +3503,14 @@
                     {#if callPopoutState.open && callPopoutState.roomId === activeRoom.roomId}
                         <CallPoppedOutNotice />
                     {:else if interfaceState.callViewRoomId === activeRoom.roomId}
-                        <CallView
-                            room={activeRoom}
-                            isMobile={interfaceState.isMobile}
-                            onMenuOpen={() => (interfaceState.leftOpen = true)}
-                        />
+                        {#await loadCallView() then { default: CallView }}
+                            <CallView
+                                room={activeRoom}
+                                isMobile={interfaceState.isMobile}
+                                onMenuOpen={() =>
+                                    (interfaceState.leftOpen = true)}
+                            />
+                        {/await}
                     {:else}
                         <MessageArea
                             room={activeRoom}
@@ -3501,10 +3520,12 @@
                     {/if}
                 </div>
             {:else if roomsState.activeSpaceId !== null}
-                <SpaceLandingPanel
-                    isMobile={interfaceState.isMobile}
-                    onMenuOpen={() => (interfaceState.leftOpen = true)}
-                />
+                {#await loadSpaceLandingPanel() then { default: SpaceLandingPanel }}
+                    <SpaceLandingPanel
+                        isMobile={interfaceState.isMobile}
+                        onMenuOpen={() => (interfaceState.leftOpen = true)}
+                    />
+                {/await}
             {:else}
                 <div
                     class="flex-1 flex flex-col items-center justify-center text-center p-8"
@@ -3614,9 +3635,11 @@
 {/if}
 
 <!-- The pop-out window already shows the whole call: no floating video too. -->
-{#if !callPopoutState.open}
+{#if !callPopoutState.open && (voiceCallState.videoTiles.length > 0 || callPipState.windowOpen)}
     <div class="contents" dir={uiDir}>
-        <CallPipOverlay />
+        {#await loadCallPipOverlay() then { default: CallPipOverlay }}
+            <CallPipOverlay />
+        {/await}
     </div>
 {/if}
 

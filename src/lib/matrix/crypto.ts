@@ -2410,7 +2410,12 @@ export function getEventShield(
     if (!eventId) return Promise.resolve(null);
 
     const cached = eventShieldCache.get(eventId);
-    if (cached) return Promise.resolve(cached);
+    if (cached) {
+        // Promote to most-recently-used so scrollback keeps visible rows warm.
+        eventShieldCache.delete(eventId);
+        eventShieldCache.set(eventId, cached);
+        return Promise.resolve(cached);
+    }
 
     const key = `${shieldCacheEpoch}:${event.status ?? ""}:${eventId}`;
     const pending = shieldInFlight.get(key);
@@ -2428,7 +2433,11 @@ async function fetchEventShield(
 ): Promise<EventShieldInfo | null> {
     // A verdict may have landed while this one waited for a slot.
     const cached = eventShieldCache.get(eventId);
-    if (cached) return cached;
+    if (cached) {
+        eventShieldCache.delete(eventId);
+        eventShieldCache.set(eventId, cached);
+        return cached;
+    }
 
     const crypto = getClient()?.getCrypto();
     if (!crypto) return null;

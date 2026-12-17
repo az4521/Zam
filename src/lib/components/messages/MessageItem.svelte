@@ -1,6 +1,29 @@
 <script module lang="ts">
     import { createLruMemo } from "$lib/utils/lruMemo";
     import { isPendingSendStatus } from "$lib/utils/pendingSend";
+    import { lazyOnce } from "$lib/utils/lazyOnce";
+
+    const loadMidiPlayer = lazyOnce(
+        () => import("$lib/components/ui/MidiPlayer.svelte"),
+    );
+    const loadLocationBody = lazyOnce(
+        () => import("$lib/components/messages/LocationBody.svelte"),
+    );
+    const loadSwfEmbed = lazyOnce(
+        () => import("$lib/components/ui/SwfEmbed.svelte"),
+    );
+    const loadForwardMessageDialog = lazyOnce(
+        () => import("$lib/components/messages/ForwardMessageDialog.svelte"),
+    );
+    const loadReactionsViewer = lazyOnce(
+        () => import("./ReactionsViewer.svelte"),
+    );
+    const loadViewSourceDialog = lazyOnce(
+        () => import("$lib/components/messages/ViewSourceDialog.svelte"),
+    );
+    const loadEditHistoryDialog = lazyOnce(
+        () => import("$lib/components/messages/EditHistoryDialog.svelte"),
+    );
 
     // Module scope is deliberate: a room switch unmounts every MessageItem and
     // re-mounts them, so an instance-scoped cache would die before it could
@@ -15,7 +38,7 @@
     import { t, getLocale } from "$lib/i18n";
     import type { MatrixEvent, Room } from "matrix-js-sdk";
     import Avatar from "$lib/components/ui/Avatar.svelte";
-    import EmojiPicker from "$lib/components/ui/EmojiPicker.svelte";
+    import EmojiPicker from "$lib/components/ui/LazyEmojiPicker.svelte";
     import PollBody from "$lib/components/messages/PollBody.svelte";
     import FileOfferCard from "$lib/components/messages/FileOfferCard.svelte";
     import GameInviteCard from "$lib/components/messages/GameInviteCard.svelte";
@@ -59,14 +82,10 @@
         DownloadSizeError,
         type DownloadProgress,
     } from "$lib/utils/downloadProgress";
-    import LocationBody from "$lib/components/messages/LocationBody.svelte";
     import VerificationRequestMessage from "$lib/components/messages/VerificationRequestMessage.svelte";
     import CallEventCard from "$lib/components/messages/CallEventCard.svelte";
     import VoiceMessagePlayer from "$lib/components/messages/VoiceMessagePlayer.svelte";
     import SoundMessageChip from "$lib/components/messages/SoundMessageChip.svelte";
-    import MidiPlayer from "$lib/components/ui/MidiPlayer.svelte";
-    import ForwardMessageDialog from "$lib/components/messages/ForwardMessageDialog.svelte";
-    import EditHistoryDialog from "$lib/components/messages/EditHistoryDialog.svelte";
     import MessageReportAction from "$lib/components/messages/MessageReportAction.svelte";
     import MessageRedactAction from "$lib/components/messages/MessageRedactAction.svelte";
     import MessageActionsSheet from "$lib/components/messages/MessageActionsSheet.svelte";
@@ -78,7 +97,6 @@
         saveContextImage,
     } from "$lib/desktopContextMenu";
     import QuickReactionGlyph from "$lib/components/messages/QuickReactionGlyph.svelte";
-    import ViewSourceDialog from "$lib/components/messages/ViewSourceDialog.svelte";
     import {
         messageActionsMenu,
         type MessageActionKey,
@@ -114,7 +132,6 @@
     import Reactions from "$lib/components/messages/Reactions.svelte";
     import MessageStickerLayer from "$lib/components/messages/MessageStickerLayer.svelte";
     import ReactorPopover from "./ReactorPopover.svelte";
-    import ReactionsViewer from "./ReactionsViewer.svelte";
     import LinkPreview from "$lib/components/messages/LinkPreview.svelte";
     import MessageEmbed from "$lib/components/messages/MessageEmbed.svelte";
     import { orderReadReceipts } from "$lib/utils/readReceipts";
@@ -125,7 +142,6 @@
     } from "$lib/actions/receiptGlide";
     import { eventFavouriteKey } from "$lib/matrix/favouriteFile";
     import LazyLightbox from "$lib/components/ui/LazyLightbox.svelte";
-    import SwfEmbed from "$lib/components/ui/SwfEmbed.svelte";
     import {
         getMemberName,
         getKnownUserDisplayName,
@@ -348,7 +364,7 @@
     import {
         addBundleWidgetFromFileContent,
         canManageWidgets,
-    } from "$lib/matrix/widgetHost";
+    } from "$lib/matrix/widgetState";
     import { isWidgetHtmlFile } from "$lib/utils/widgetBundle";
     import type { EncryptedFileInfo } from "$lib/utils/decryptAttachment";
     import {
@@ -3926,13 +3942,15 @@
                             ></audio>
                             {#if !audioStreamReady}{@render audioBar()}{/if}
                         {:else if audioIsMidi && audioBlobUrl}
-                            <MidiPlayer
-                                midiUrl={audioBlobUrl}
-                                onfail={() => {
-                                    audioBlobUrl = null;
-                                    audioFailed = true;
-                                }}
-                            />
+                            {#await loadMidiPlayer() then { default: MidiPlayer }}
+                                <MidiPlayer
+                                    midiUrl={audioBlobUrl}
+                                    onfail={() => {
+                                        audioBlobUrl = null;
+                                        audioFailed = true;
+                                    }}
+                                />
+                            {/await}
                         {:else if audioBlobUrl}
                             <!-- For trackers, this <audio>'s own
                              download saves the rendered WAV; the button
@@ -4510,12 +4528,14 @@
                             isOwn={isOwnMessage}
                         />
                     {:else if msgtype === "m.location"}
-                        <LocationBody
-                            {content}
-                            senderName={displayName}
-                            senderAvatarUrl={avatarSrc}
-                            isSelf={isOwnMessage}
-                        />
+                        {#await loadLocationBody() then { default: LocationBody }}
+                            <LocationBody
+                                {content}
+                                senderName={displayName}
+                                senderAvatarUrl={avatarSrc}
+                                isSelf={isOwnMessage}
+                            />
+                        {/await}
                     {:else if msgtype === "m.file"}
                         {@const file = content?.file as
                             EncryptedFile | undefined}
@@ -4527,19 +4547,23 @@
                         {@const isSwf = fileName.toLowerCase().endsWith(".swf")}
                         {@render mediaCaption()}
                         {#if isSwf && (file || fileUrl)}
-                            <SwfEmbed
-                                getSrc={() =>
-                                    file
-                                        ? fetchDecryptedAttachmentBlob(
-                                              file,
-                                              (
-                                                  content?.info as
-                                                      | { mimetype?: string }
-                                                      | undefined
-                                              )?.mimetype,
-                                          )
-                                        : fetchAttachmentBlob(fileUrl!)}
-                            />
+                            {#await loadSwfEmbed() then { default: SwfEmbed }}
+                                <SwfEmbed
+                                    getSrc={() =>
+                                        file
+                                            ? fetchDecryptedAttachmentBlob(
+                                                  file,
+                                                  (
+                                                      content?.info as
+                                                          | {
+                                                                mimetype?: string;
+                                                            }
+                                                          | undefined
+                                                  )?.mimetype,
+                                              )
+                                            : fetchAttachmentBlob(fileUrl!)}
+                                />
+                            {/await}
                         {/if}
                         {#if audioIsTracker || audioIsMidi}
                             {@render audioCard()}
@@ -5537,19 +5561,27 @@
 {/if}
 
 {#if showForwardDialog}
-    <ForwardMessageDialog {event} />
+    {#await loadForwardMessageDialog() then { default: ForwardMessageDialog }}
+        <ForwardMessageDialog {event} />
+    {/await}
 {/if}
 
 {#if showReactionsViewer}
-    <ReactionsViewer {room} {eventId} onClose={closeModal} />
+    {#await loadReactionsViewer() then { default: ReactionsViewer }}
+        <ReactionsViewer {room} {eventId} onClose={closeModal} />
+    {/await}
 {/if}
 
 {#if showViewSourceDialog}
-    <ViewSourceDialog {event} />
+    {#await loadViewSourceDialog() then { default: ViewSourceDialog }}
+        <ViewSourceDialog {event} />
+    {/await}
 {/if}
 
 {#if showEditHistory}
-    <EditHistoryDialog roomId={room.roomId} {eventId} />
+    {#await loadEditHistoryDialog() then { default: EditHistoryDialog }}
+        <EditHistoryDialog roomId={room.roomId} {eventId} />
+    {/await}
 {/if}
 
 <style>
