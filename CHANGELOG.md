@@ -4,6 +4,13 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.68.11
+
+🐛 **Fixed**
+
+- **Matrix.org push notifications are no longer skipped as already read.** Push read checks now follow each account's chosen sync mode, using receipts and the recent room timeline under sliding sync and room unread counts under regular sync, so unread pushes on Synapse are delivered and already-read messages stay suppressed across Android and the web/iOS PWA.
+- **Android badge pushes no longer clear unread notifications on matrix.org.** Background notification cleanup now uses the same transport-aware read check instead of relying on Synapse's dummy sliding-sync zeros.
+
 ## v1.68.10
 
 ✨ **New**
