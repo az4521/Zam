@@ -4,6 +4,17 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.68.10
+
+✨ **New**
+
+- **Profile card preview.** Account settings now shows a live preview of your profile card as others will see it, including unsaved changes to your name, avatar, banner, colour, pronouns, status, bio, timezone and links.
+- **Installed plugins are switched on.** Installing a plugin from Browse now enables it right away.
+
+🐛 **Fixed**
+
+- **Images and emotes load without a service worker.** In Tor Browser, Brave with workers off, or before the worker takes over, avatars, emotes, reactions, stickers and message images are fetched with your token straight away instead of failing first, and failed fetches are retried (also as soon as the connection returns) instead of staying broken.
+
 ## v1.68.9
 
 ✨ **New**
