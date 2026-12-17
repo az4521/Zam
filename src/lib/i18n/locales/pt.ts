@@ -2266,7 +2266,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "profileFieldsEditor.addsInACallToYour":
         "Adiciona “Em uma chamada” ao seu perfil enquanto você está conectado a uma chamada de voz e o remove quando você sai.",
     "profileFieldsEditor.pronouns": "Pronomes",
-    "profileFieldsEditor.sheHerTheyThem": "ela/dela, elu/delu",
+    "profileFieldsEditor.pronounsPlaceholder": "ele/dele, ela/dela, elu/delu",
     "profileFieldsEditor.separateWithCommasMostPreferredFirst":
         "Separe com vírgulas, o preferido primeiro.",
     "profileFieldsEditor.status": "Status",

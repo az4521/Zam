@@ -465,7 +465,7 @@
                 >
                 <input
                     bind:value={pronounsText}
-                    placeholder={t("profileFieldsEditor.sheHerTheyThem")}
+                    placeholder={t("profileFieldsEditor.pronounsPlaceholder")}
                     class="mt-1 {inputClass}"
                 />
                 <span class="text-xs text-zam-textMuted"

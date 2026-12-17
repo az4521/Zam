@@ -2120,7 +2120,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "profileFieldsEditor.addsInACallToYour":
         "Fügt „Im Anruf“ zu deinem Profil hinzu, solange du mit einem Sprachanruf verbunden bist, und entfernt es, wenn du ihn verlässt.",
     "profileFieldsEditor.pronouns": "Pronomen",
-    "profileFieldsEditor.sheHerTheyThem": "sie/ihr, they/them",
+    "profileFieldsEditor.pronounsPlaceholder": "er/ihm, sie/ihr, they/them",
     "profileFieldsEditor.separateWithCommasMostPreferredFirst":
         "Mit Kommas trennen, bevorzugtes zuerst.",
     "profileFieldsEditor.status": "Status",

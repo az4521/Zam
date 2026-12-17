@@ -2113,7 +2113,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "profileFieldsEditor.addsInACallToYour":
         "在你连接到语音通话期间，在个人资料中加上“通话中”，离开后移除。",
     "profileFieldsEditor.pronouns": "代词",
-    "profileFieldsEditor.sheHerTheyThem": "she/her, they/them",
+    "profileFieldsEditor.pronounsPlaceholder": "he/him, she/her, they/them",
     "profileFieldsEditor.separateWithCommasMostPreferredFirst":
         "用逗号分隔，最常用的放在前面。",
     "profileFieldsEditor.status": "状态",

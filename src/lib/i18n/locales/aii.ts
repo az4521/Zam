@@ -1544,7 +1544,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "profileFieldsEditor.addsInACallToYour":
         'ܡܘܣܦ "ܓܘ ܩܪܝܬܐ" ܠܦܪܨܘܦܐ ܕܝܘܟ ܐܡܬܝ ܕܐܚܝܕܐ ܝܘܬ ܠܩܪܝܬܐ ܕܩܠܐ، ܘܫܩܠܐ ܠܗ ܐܡܬܝ ܕܫܒܩܬ.',
     "profileFieldsEditor.pronouns": "ܦܢܝ̈ܬܐ ܕܫܡܐ",
-    "profileFieldsEditor.sheHerTheyThem": "ܗܝ/ܕܝܗ̇، ܐܢܝ/ܕܝܗܘܢ",
+    "profileFieldsEditor.pronounsPlaceholder": "ܗܝ/ܕܝܗ̇، ܐܢܝ/ܕܝܗܘܢ",
     "profileFieldsEditor.separateWithCommasMostPreferredFirst":
         "ܦܪܘܫ ܒܦܘܣܩ̈ܐ، ܚܒܝܒܐ ܝܬܝܪ ܩܕܡܝܐ.",
     "profileFieldsEditor.status": "ܐܝܟܢܝܘܬܐ",

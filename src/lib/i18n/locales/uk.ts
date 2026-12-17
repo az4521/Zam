@@ -2298,7 +2298,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "profileFieldsEditor.addsInACallToYour":
         "Додає «У виклику» до вашого профілю, поки ви підключені до голосового виклику, і прибирає, коли ви виходите.",
     "profileFieldsEditor.pronouns": "Займенники",
-    "profileFieldsEditor.sheHerTheyThem": "вона/її, вони/їх",
+    "profileFieldsEditor.pronounsPlaceholder": "він/його, вона/її, вони/їх",
     "profileFieldsEditor.separateWithCommasMostPreferredFirst":
         "Розділяйте комами, найбажаніші спершу.",
     "profileFieldsEditor.status": "Статус",

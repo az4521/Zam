@@ -1983,7 +1983,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "profileFieldsEditor.addsInACallToYour":
         "音声通話に接続している間、プロフィールに「通話中」を追加し、退出すると削除します。",
     "profileFieldsEditor.pronouns": "代名詞",
-    "profileFieldsEditor.sheHerTheyThem": "she/her, they/them",
+    "profileFieldsEditor.pronounsPlaceholder": "he/him, she/her, they/them",
     "profileFieldsEditor.separateWithCommasMostPreferredFirst":
         "カンマで区切ってください。最も希望するものを先に。",
     "profileFieldsEditor.status": "ステータス",

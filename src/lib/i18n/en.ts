@@ -2271,7 +2271,7 @@ export const en = {
     "profileFieldsEditor.addsInACallToYour":
         'Adds "In a call" to your profile while you are connected to a voice call, and removes it when you leave.',
     "profileFieldsEditor.pronouns": "Pronouns",
-    "profileFieldsEditor.sheHerTheyThem": "she/her, they/them",
+    "profileFieldsEditor.pronounsPlaceholder": "he/him, she/her, they/them",
     "profileFieldsEditor.separateWithCommasMostPreferredFirst":
         "Separate with commas, most preferred first.",
     "profileFieldsEditor.status": "Status",

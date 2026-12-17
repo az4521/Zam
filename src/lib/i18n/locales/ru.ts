@@ -2274,7 +2274,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "profileFieldsEditor.addsInACallToYour":
         "Добавляет «В звонке» в ваш профиль, пока вы подключены к голосовому звонку, и убирает, когда вы выходите.",
     "profileFieldsEditor.pronouns": "Местоимения",
-    "profileFieldsEditor.sheHerTheyThem": "она/её, они/их",
+    "profileFieldsEditor.pronounsPlaceholder": "он/его, она/её, они/их",
     "profileFieldsEditor.separateWithCommasMostPreferredFirst":
         "Разделяйте запятыми, самые предпочтительные - первыми.",
     "profileFieldsEditor.status": "Статус",
