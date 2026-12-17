@@ -96,6 +96,8 @@
         interfaceState,
         openModal,
         clearModalIfOwner,
+        openSubPage,
+        clearSubPageIfOwner,
     } from "$lib/stores/interface.svelte";
     import { settingsState } from "$lib/stores/settings.svelte";
     import {
@@ -129,12 +131,21 @@
     import { STREAM_ENCRYPTED_MIN_BYTES } from "$lib/utils/streamThresholds";
     import type { EncryptedFileInfo } from "$lib/utils/decryptAttachment";
     import { saveBlob, saveObjectUrl } from "$lib/utils/saveFile";
-    import { showErrorToast } from "$lib/stores/toasts.svelte";
+    import { showErrorToast, showToast } from "$lib/stores/toasts.svelte";
+    import { copyContextImage } from "$lib/desktopContextMenu";
+    import {
+        hasTextSelection,
+        lastPointerWasMouse,
+        noteMenuRightDismiss,
+        takeMenuRightDismiss,
+    } from "$lib/utils/messageContextMenu";
     import { isTextOrJsonMime } from "$lib/utils/attachmentMime";
     import { placeholderStyle } from "$lib/utils/imagePlaceholder";
     import { frameSink, type FrameRelay } from "$lib/utils/frameRelay";
     import { safeDimension } from "$lib/utils/mediaDimensions";
     import { focusTrap } from "$lib/actions/focusTrap";
+    import { dismissOnOutsidePointer } from "$lib/actions/dismissOnOutsidePointer";
+    import Portal from "$lib/components/ui/Portal.svelte";
     import MediaProgress from "$lib/components/ui/MediaProgress.svelte";
     import type { DownloadProgress } from "$lib/utils/downloadProgress";
     import { fade, scale as scaleTransition } from "svelte/transition";
@@ -142,6 +153,17 @@
     import { panLimit } from "$lib/utils/lightboxPan";
     import { swipeCommits, swipeSettleMs } from "$lib/utils/lightboxSwipe";
     import { onMount, untrack } from "svelte";
+    import {
+        Copy,
+        Download,
+        ExternalLink,
+        Link,
+        Maximize2,
+        MessageSquare,
+        Minimize2,
+        RotateCcw,
+        Star,
+    } from "lucide-svelte";
 
     // Dynamic viewport units (dvw/dvh) are Safari 15.4+; before that a style
     // using them is dropped whole, so fall back to plain vw/vh there.
@@ -391,6 +413,10 @@
         webmCanvasFailed = true;
     }
     function toggleGifPlayback() {
+        if (swallowDismissClick) {
+            swallowDismissClick = false;
+            return;
+        }
         // The click that ends a pan or pinch on the GIF is not a toggle.
         if (performance.now() - gestureEndedAt < 400) return;
         if (webmCanvas) {
@@ -519,6 +545,7 @@
     $effect(() => {
         void src;
         untrack(() => {
+            closeContextMenu();
             scale = 1;
             tx = 0;
             ty = 0;
@@ -1071,11 +1098,17 @@
     // and close the viewer.
     let gestureEndedAt = -Infinity;
     function onBackdropClick() {
+        if (swallowDismissClick) {
+            swallowDismissClick = false;
+            return;
+        }
         if (performance.now() - gestureEndedAt < 400) return;
         onClose();
     }
 
     function onPointerDown(e: PointerEvent) {
+        if (e.pointerId === menuDismissPointerId) return;
+        if (e.pointerType === "mouse" && e.button !== 0) return;
         // A video's own controls take its gestures; only a swipe on the
         // backdrop around it is handled.
         if (!zoomable && e.pointerType === "mouse") return;
@@ -1166,6 +1199,7 @@
     }
 
     function onPointerUp(e: PointerEvent) {
+        if (!pointers.has(e.pointerId)) return;
         const wasPinch = pointers.size >= 2;
         pointers.delete(e.pointerId);
         if (pointers.size === 1) {
@@ -1264,6 +1298,127 @@
         e.stopPropagation();
     }
 
+    // Non-native HTML context menu (matches MessageActionsPopover / RoomList).
+    let contextMenu = $state<{ x: number; y: number } | null>(null);
+    let menuDismissPointerId: number | null = null;
+    let swallowDismissClick = false;
+
+    const externalUrl = $derived(
+        !encryptedFile && /^https?:\/\//i.test(src) ? src : null,
+    );
+    const canOpenInBrowser = $derived.by(() => {
+        if (!externalUrl) return false;
+        const hs = getHomeserverBaseUrl();
+        return !hs || !isSameOrigin(externalUrl, hs);
+    });
+
+    function closeContextMenu() {
+        contextMenu = null;
+        clearSubPageIfOwner(closeContextMenu);
+    }
+
+    function onViewerContextMenu(e: MouseEvent) {
+        // Lightbox mounts inside MessageItem's DOM subtree; always contain
+        // contextmenu so parent rows never steal the right-click or close us.
+        e.stopPropagation();
+        const desktopBridge = !!window.desktop?.contextMenu;
+        if (
+            interfaceState.isTouchscreen &&
+            (desktopBridge || !lastPointerWasMouse())
+        ) {
+            e.preventDefault();
+            return;
+        }
+        if (e.shiftKey || hasTextSelection(window.getSelection())) return;
+        if (
+            desktopBridge &&
+            (settingsState.nativeMessageMenuOnDesktop || takeMenuRightDismiss())
+        ) {
+            return;
+        }
+        if (e.button !== 2 && !e.ctrlKey) return;
+        e.preventDefault();
+        contextMenu = { x: e.clientX, y: e.clientY };
+        openSubPage(closeContextMenu);
+    }
+
+    function onMenuOutsidePointer(e: PointerEvent) {
+        if (e.button === 2) noteMenuRightDismiss();
+        if (e.button === 0) {
+            menuDismissPointerId = e.pointerId;
+            swallowDismissClick = true;
+            window.addEventListener(
+                "pointerup",
+                () => {
+                    menuDismissPointerId = null;
+                    setTimeout(() => (swallowDismissClick = false), 0);
+                },
+                { once: true, capture: true },
+            );
+        }
+        closeContextMenu();
+    }
+
+    function onMenuContextMenu(e: MouseEvent) {
+        e.stopPropagation();
+        closeContextMenu();
+    }
+
+    function positionMenu(node: HTMLElement, pos: { x: number; y: number }) {
+        let raf = 0;
+        function place(p: { x: number; y: number }) {
+            node.style.visibility = "hidden";
+            node.style.left = "0px";
+            node.style.top = "0px";
+            node.style.maxHeight = "";
+            cancelAnimationFrame(raf);
+            raf = requestAnimationFrame(() => {
+                const vw = window.innerWidth;
+                const vh = window.innerHeight;
+                const w = node.offsetWidth;
+                const h = node.offsetHeight;
+                const rtl = getComputedStyle(node).direction === "rtl";
+                let left = Math.min(rtl ? p.x - w : p.x, vw - w - 4);
+                if (left < 4) left = 4;
+                let top = p.y;
+                if (top + h > vh - 4) top = p.y - h;
+                if (top < 4) top = 4;
+                const maxH = vh - top - 4;
+                if (h > maxH) node.style.maxHeight = maxH + "px";
+                node.style.left = left + "px";
+                node.style.top = top + "px";
+                node.style.visibility = "";
+            });
+        }
+        place(pos);
+        return {
+            update(next: { x: number; y: number }) {
+                place(next);
+            },
+            destroy() {
+                cancelAnimationFrame(raf);
+            },
+        };
+    }
+
+    async function copyExternalLink() {
+        if (!externalUrl) return;
+        try {
+            await navigator.clipboard.writeText(externalUrl);
+            showToast(t("messageItem.linkCopied2"), { tone: "accent" });
+        } catch {
+            showErrorToast(t("messageActionsMenu.couldnTCopyLinkAddress"));
+        }
+    }
+
+    function copyMenuImage() {
+        if (!imgEl) return;
+        copyContextImage(imgEl).catch((err) => {
+            console.error("Failed to copy image", err);
+            showErrorToast(t("messageActionsMenu.couldnTCopyImage"));
+        });
+    }
+
     onMount(() => {
         // Register in the shared modal slot so Escape/back close it centrally.
         // The store mirrors `interfaceState.lightboxOpen` off this claim, and
@@ -1271,6 +1426,7 @@
         // back from the viewer that replaced it.
         const token = openModal("lightbox", onClose);
         return () => {
+            clearSubPageIfOwner(closeContextMenu);
             clearModalIfOwner(token);
         };
     });
@@ -1280,6 +1436,7 @@
     // here — `use:focusTrap={{ onEscape: onClose }}` owns it.
     onMount(() => {
         const onKey = (e: KeyboardEvent) => {
+            if (contextMenu !== null) return;
             // Alt+ArrowLeft is the browser-back chord; hijacking (and
             // preventDefault-ing) it would swallow the popstate the app's back
             // guard depends on. Leave every modified arrow to the browser.
@@ -1321,6 +1478,7 @@
     class="group fixed inset-0 z-[9998] overflow-hidden"
     style="touch-action: none;"
     onclick={containClicks}
+    oncontextmenu={onViewerContextMenu}
     ondblclick={containClicks}
     ontouchend={containClicks}
 >
@@ -1895,3 +2053,191 @@
         {/if}
     </div>
 </div>
+
+{#if contextMenu}
+    {@const cm = contextMenu}
+    <Portal>
+        <div
+            role="menu"
+            tabindex="-1"
+            aria-label={MediaNoun}
+            use:positionMenu={cm}
+            use:focusTrap={{ onEscape: closeContextMenu }}
+            use:dismissOnOutsidePointer={{ onDismiss: onMenuOutsidePointer }}
+            oncontextmenu={onMenuContextMenu}
+            style:visibility="hidden"
+            class="fixed z-[9999] bg-zam-backgroundTertiary border border-zam-divider rounded-lg shadow-xl py-1 min-w-48 max-w-64 overflow-y-auto"
+        >
+            {#if !isVideo && imgEl && (shownSrc || encryptedFile)}
+                <button
+                    type="button"
+                    role="menuitem"
+                    onclick={() => {
+                        closeContextMenu();
+                        copyMenuImage();
+                    }}
+                    class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-zam-messageHover text-zam-textSecondary hover:text-zam-textPrimary"
+                >
+                    <Copy size={16} class="flex-shrink-0 text-zam-textMuted" />
+                    <span class="flex-1 truncate"
+                        >{t("messageActionsMenu.copyImage")}</span
+                    >
+                </button>
+            {/if}
+            {#if src || encryptedFile}
+                <button
+                    type="button"
+                    role="menuitem"
+                    onclick={(e) => {
+                        closeContextMenu();
+                        void download(e);
+                    }}
+                    class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-zam-messageHover text-zam-textSecondary hover:text-zam-textPrimary"
+                >
+                    <Download
+                        size={16}
+                        class="flex-shrink-0 text-zam-textMuted"
+                    />
+                    <span class="flex-1 truncate"
+                        >{isVideo
+                            ? t("lightbox.download")
+                            : t("messageActionsMenu.saveImage")}</span
+                    >
+                </button>
+            {/if}
+            {#if externalUrl}
+                <button
+                    type="button"
+                    role="menuitem"
+                    onclick={() => {
+                        closeContextMenu();
+                        void copyExternalLink();
+                    }}
+                    class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-zam-messageHover text-zam-textSecondary hover:text-zam-textPrimary"
+                >
+                    <Link size={16} class="flex-shrink-0 text-zam-textMuted" />
+                    <span class="flex-1 truncate"
+                        >{t("messageActionsMenu.copyLinkAddress")}</span
+                    >
+                </button>
+            {/if}
+            {#if canOpenInBrowser && externalUrl}
+                <button
+                    type="button"
+                    role="menuitem"
+                    onclick={() => {
+                        closeContextMenu();
+                        window.open(
+                            externalUrl,
+                            "_blank",
+                            "noopener,noreferrer",
+                        );
+                    }}
+                    class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-zam-messageHover text-zam-textSecondary hover:text-zam-textPrimary"
+                >
+                    <ExternalLink
+                        size={16}
+                        class="flex-shrink-0 text-zam-textMuted"
+                    />
+                    <span class="flex-1 truncate"
+                        >{t("widgets.openInBrowser")}</span
+                    >
+                </button>
+            {/if}
+            {#if favourite}
+                <button
+                    type="button"
+                    role="menuitem"
+                    onclick={(e) => {
+                        closeContextMenu();
+                        toggleFavourite(e);
+                    }}
+                    class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-zam-messageHover text-zam-textSecondary hover:text-zam-textPrimary"
+                >
+                    <Star
+                        size={16}
+                        class="flex-shrink-0 {favourited
+                            ? 'text-zam-warning fill-current'
+                            : 'text-zam-textMuted'}"
+                    />
+                    <span class="flex-1 truncate"
+                        >{favourited
+                            ? t("common.removeFromFavourites")
+                            : t("common.addToFavourites")}</span
+                    >
+                </button>
+            {/if}
+            {#if zoomable && (!isVideo || scale !== 1)}
+                <div class="h-px bg-zam-divider my-1"></div>
+                {#if !isVideo}
+                    <button
+                        type="button"
+                        role="menuitem"
+                        onclick={() => {
+                            closeContextMenu();
+                            toggleFit();
+                        }}
+                        class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-zam-messageHover text-zam-textSecondary hover:text-zam-textPrimary"
+                    >
+                        {#if fitToScreen}
+                            <Minimize2
+                                size={16}
+                                class="flex-shrink-0 text-zam-textMuted"
+                            />
+                            <span class="flex-1 truncate"
+                                >{t("lightbox.actualSize")}</span
+                            >
+                        {:else}
+                            <Maximize2
+                                size={16}
+                                class="flex-shrink-0 text-zam-textMuted"
+                            />
+                            <span class="flex-1 truncate"
+                                >{t("lightbox.fitToScreen")}</span
+                            >
+                        {/if}
+                    </button>
+                {/if}
+                {#if scale !== 1}
+                    <button
+                        type="button"
+                        role="menuitem"
+                        onclick={() => {
+                            closeContextMenu();
+                            resetZoom();
+                        }}
+                        class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-zam-messageHover text-zam-textSecondary hover:text-zam-textPrimary"
+                    >
+                        <RotateCcw
+                            size={16}
+                            class="flex-shrink-0 text-zam-textMuted"
+                        />
+                        <span class="flex-1 truncate"
+                            >{t("lightbox.zoomReset")}</span
+                        >
+                    </button>
+                {/if}
+            {/if}
+            {#if onJumpToMessage}
+                <div class="h-px bg-zam-divider my-1"></div>
+                <button
+                    type="button"
+                    role="menuitem"
+                    onclick={() => {
+                        closeContextMenu();
+                        onJumpToMessage();
+                    }}
+                    class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-zam-messageHover text-zam-textSecondary hover:text-zam-textPrimary"
+                >
+                    <MessageSquare
+                        size={16}
+                        class="flex-shrink-0 text-zam-textMuted"
+                    />
+                    <span class="flex-1 truncate"
+                        >{t("lightbox.jumpToMessage")}</span
+                    >
+                </button>
+            {/if}
+        </div>
+    </Portal>
+{/if}

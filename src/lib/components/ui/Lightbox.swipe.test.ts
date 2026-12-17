@@ -297,4 +297,133 @@ describe("Lightbox swipe", () => {
         flushSync();
         expect(host!.querySelector(`img[src="${NEXT.src}"]`)).toBeNull();
     });
+
+    it("opens the HTML context menu on right-click without closing or bubbling to parent rows", () => {
+        const onClose = vi.fn<() => void>();
+        const onParentContextMenu = vi.fn<(e: Event) => void>();
+        const outer = document.createElement("div");
+        outer.addEventListener("contextmenu", onParentContextMenu);
+        document.body.appendChild(outer);
+        const img = render({ onClose });
+        outer.appendChild(host!);
+
+        // Right-click pointer events and contextmenu inside the lightbox.
+        const down = new MouseEvent("pointerdown", {
+            bubbles: true,
+            cancelable: true,
+            button: 2,
+        });
+        Object.defineProperty(down, "pointerId", { value: 1 });
+        Object.defineProperty(down, "pointerType", { value: "mouse" });
+        img.dispatchEvent(down);
+
+        const up = new MouseEvent("pointerup", {
+            bubbles: true,
+            cancelable: true,
+            button: 2,
+        });
+        Object.defineProperty(up, "pointerId", { value: 1 });
+        Object.defineProperty(up, "pointerType", { value: "mouse" });
+        img.dispatchEvent(up);
+
+        const ctx = new MouseEvent("contextmenu", {
+            bubbles: true,
+            cancelable: true,
+            button: 2,
+            clientX: 120,
+            clientY: 160,
+        });
+        img.dispatchEvent(ctx);
+        flushSync();
+
+        expect(onClose).not.toHaveBeenCalled();
+        expect(onParentContextMenu).not.toHaveBeenCalled();
+        expect(ctx.defaultPrevented).toBe(true);
+        const menu = document.body.querySelector('[role="menu"]');
+        expect(menu).not.toBeNull();
+
+        outer.remove();
+    });
+
+    it("lets Shift+right-click fall through to the browser menu without bubbling", () => {
+        const onClose = vi.fn<() => void>();
+        const onParentContextMenu = vi.fn<(e: Event) => void>();
+        const outer = document.createElement("div");
+        outer.addEventListener("contextmenu", onParentContextMenu);
+        document.body.appendChild(outer);
+        const img = render({ onClose });
+        outer.appendChild(host!);
+
+        const ctx = new MouseEvent("contextmenu", {
+            bubbles: true,
+            cancelable: true,
+            button: 2,
+            shiftKey: true,
+        });
+        img.dispatchEvent(ctx);
+        flushSync();
+
+        expect(onClose).not.toHaveBeenCalled();
+        expect(onParentContextMenu).not.toHaveBeenCalled();
+        expect(ctx.defaultPrevented).toBe(false);
+        expect(document.body.querySelector('[role="menu"]')).toBeNull();
+
+        outer.remove();
+    });
+
+    it("closes only the HTML context menu on Escape, leaving the lightbox open", () => {
+        const onClose = vi.fn<() => void>();
+        const img = render({ onClose });
+
+        img.dispatchEvent(
+            new MouseEvent("contextmenu", {
+                bubbles: true,
+                cancelable: true,
+                button: 2,
+            }),
+        );
+        flushSync();
+        const menu = document.body.querySelector('[role="menu"]');
+        expect(menu).not.toBeNull();
+
+        menu!.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        );
+        flushSync();
+
+        expect(document.body.querySelector('[role="menu"]')).toBeNull();
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("dismisses only the HTML context menu when left-clicking the backdrop, then closes on the next click", () => {
+        const onClose = vi.fn<() => void>();
+        const img = render({ onClose });
+
+        img.dispatchEvent(
+            new MouseEvent("contextmenu", {
+                bubbles: true,
+                cancelable: true,
+                button: 2,
+            }),
+        );
+        flushSync();
+        expect(document.body.querySelector('[role="menu"]')).not.toBeNull();
+
+        const backdrop = host!.querySelector("button")!;
+        pointer(backdrop, "pointerdown", 20, 20, "mouse");
+        expect(document.body.querySelector('[role="menu"]')).toBeNull();
+        pointer(backdrop, "pointerup", 20, 20, "mouse");
+        backdrop.dispatchEvent(
+            new MouseEvent("click", { bubbles: true, cancelable: true }),
+        );
+        flushSync();
+        expect(onClose).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(10);
+        backdrop.dispatchEvent(
+            new MouseEvent("click", { bubbles: true, cancelable: true }),
+        );
+        flushSync();
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
 });
