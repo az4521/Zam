@@ -44,6 +44,7 @@
         indexRange,
         type GridSection,
     } from "$lib/utils/virtualGrid";
+    import { isImageHealing, tokenSafeSrc } from "$lib/stores/mediaAuth.svelte";
     import { mxcToHttp, pickerThumbUrl } from "$lib/matrix/media";
     import { EMOJI_THUMB_SIZE } from "$lib/utils/pickerThumbCache";
     import {
@@ -905,7 +906,7 @@
                                         >
                                             {#if !sprite && lqip && !loadedThumbs.has(thumb)}
                                                 <img
-                                                    src={lqip}
+                                                    src={tokenSafeSrc(lqip)}
                                                     alt=""
                                                     aria-hidden="true"
                                                     class="absolute inset-0 w-full h-full object-cover blur-md scale-110"
@@ -914,12 +915,19 @@
                                             {/if}
                                             <!-- An animated sprite is a poster under the live image. -->
                                             <img
-                                                src={thumb}
+                                                src={tokenSafeSrc(thumb)}
                                                 alt={item.data.shortcode}
                                                 onload={() =>
                                                     settleThumb(thumb)}
-                                                onerror={() =>
-                                                    settleThumb(thumb)}
+                                                onerror={(e) => {
+                                                    // Still being re-fetched with the token: keep the poster, not a broken glyph.
+                                                    if (
+                                                        !isImageHealing(
+                                                            e.currentTarget,
+                                                        )
+                                                    )
+                                                        settleThumb(thumb);
+                                                }}
                                                 class="relative w-full h-full object-contain transition-opacity duration-200"
                                                 style={loadedThumbs.has(thumb)
                                                     ? undefined

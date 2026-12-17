@@ -948,20 +948,48 @@ onSessionTeardown(() => {
     avatarBlobsCache.clear();
     frames.clear();
     healCache.clear();
+    directFailed.clear();
     activeImageSrcs = null;
 });
 
-function healedBlobUrl(src: string): Promise<string | null> {
-    return healCache
+// Why the last heal of a URL failed, read by the healer to decide on a retry.
+// Set inside the cache loader, which can only throw.
+const healFailures = new Map<string, MediaFailure>();
+
+async function healedBlobResult(src: string): Promise<MediaBlobResult> {
+    healFailures.delete(src);
+    const url = await healCache
         .get(src, async () => {
-            const url = await (isLocalUrl(src)
-                ? fallbackDecodedUrl(src)
-                : authedMediaBlobUrl(src));
+            if (isLocalUrl(src)) {
+                const local = await fallbackDecodedUrl(src);
+                if (!local) {
+                    healFailures.set(src, { transient: false });
+                    throw new Error("not healable");
+                }
+                return local;
+            }
+            const res = await authedMediaBlobResult(src);
+            if (res.url !== null) return res.url;
+            const { url: _url, ...failure } = res;
+            healFailures.set(src, failure);
             // Not remembered, so a later error can try again.
-            if (!url) throw new Error("not healable");
-            return url;
+            throw new Error("not healable");
         })
         .catch(() => null);
+    if (url) return { url };
+    const failure = healFailures.get(src) ?? { transient: true };
+    healFailures.delete(src);
+    return { url: null, ...failure };
+}
+
+/**
+ * Whether the healer is still working on this `<img>` (fetching, or waiting to
+ * retry). A component's own `onerror` runs after the healer's capture-phase
+ * listener, so it can check this and keep its placeholder up instead of
+ * showing a broken image.
+ */
+export function isImageHealing(img: Element): boolean {
+    return img instanceof HTMLElement && img.dataset.mediaHealing === "1";
 }
 
 let healerInstalled = false;
@@ -983,12 +1011,121 @@ export function installMediaHealer(): void {
             if (!isAuthedMediaUrl(src) && !isLocalUrl(src)) return;
             img.dataset.mediaHealed = src;
             if (!isLocalUrl(src)) logHeal();
-            const failedSrc = img.src;
-            healedBlobUrl(src).then((url) => {
-                // Skip if the element moved on to another src meanwhile.
-                if (url && img.src === failedSrc) img.src = url;
-            });
+            healImage(img, src, img.src);
         },
         true,
     );
+}
+
+/**
+ * Fetch `src` with the token and swap the `<img>` to the blob. A transient
+ * failure (network, 5xx, 408, 429: common over Tor or a slow proxy) is retried
+ * on the createMediaRetry backoff, and at once when the window comes back
+ * online or sync recovers, for as long as the element is still on the page
+ * and still shows the URL that failed. Without the retry, one dropped request
+ * left the image broken until it was rendered again.
+ */
+function healImage(
+    img: HTMLImageElement,
+    src: string,
+    failedSrc: string,
+): void {
+    let attempt = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopOnline: (() => void) | null = null;
+    const stillWanted = () => img.isConnected && img.src === failedSrc;
+    const finish = () => {
+        clearTimeout(timer);
+        stopOnline?.();
+        stopOnline = null;
+        delete img.dataset.mediaHealing;
+    };
+    const run = () => {
+        clearTimeout(timer);
+        stopOnline?.();
+        stopOnline = null;
+        if (attempt > 0 && !stillWanted()) {
+            finish();
+            return;
+        }
+        healedBlobResult(src).then((res) => {
+            if (!stillWanted()) {
+                finish();
+                return;
+            }
+            if (res.url !== null) {
+                finish();
+                img.src = res.url;
+                return;
+            }
+            const delay = mediaRetryDelayMs(attempt++, res);
+            if (delay === null) {
+                finish();
+                return;
+            }
+            timer = setTimeout(run, delay);
+            stopOnline = addOnlineRetryListener(() => {
+                if (stillWanted()) run();
+                else finish();
+            });
+        });
+    };
+    img.dataset.mediaHealing = "1";
+    run();
+}
+
+// ── Token-first src for plain <img>s ────────────────────────────────────────
+// Without a service worker that adds the token (Tor Browser, Brave with
+// workers off, a page that is not controlled), every authed <img> request
+// 401s and the healer then fetches it again with the token: two requests
+// apiece, and an emoji picker opens with a grid of broken images until the
+// second ones land. Grids that render many such images bind tokenSafeSrc
+// instead, which fetches with the token first and leaves the <img> empty
+// (its placeholder showing) until the blob is ready.
+const direct = $state({ tick: 0 });
+const directPending = new Set<string>();
+const directFailed = new Set<string>();
+
+function fetchDirect(src: string): void {
+    if (directPending.has(src)) return;
+    directPending.add(src);
+    let attempt = 0;
+    const run = () => {
+        healedBlobResult(src).then((res) => {
+            if (res.url !== null) {
+                directPending.delete(src);
+                direct.tick++;
+                return;
+            }
+            const delay = mediaRetryDelayMs(attempt++, res);
+            if (delay === null) {
+                directPending.delete(src);
+                // Hand the <img> the URL itself: the healer gets one more go.
+                directFailed.add(src);
+                direct.tick++;
+                return;
+            }
+            setTimeout(run, delay);
+        });
+    };
+    run();
+}
+
+/**
+ * The src to bind to an `<img>` showing `src`: `src` itself while the service
+ * worker adds the token (or for anything that isn't our authed media), else a
+ * blob fetched with the token, or undefined while that is on its way.
+ * Reactive: read it in the template.
+ */
+export function tokenSafeSrc(
+    src: string | null | undefined,
+): string | null | undefined {
+    if (!src || swMediaAuth.ready || !isAuthedMediaUrl(src)) return src;
+    void direct.tick;
+    const hit = healCache.peek(src);
+    if (hit) return hit;
+    if (directFailed.has(src)) return src;
+    // Started outside the render: it writes state when it settles.
+    queueMicrotask(() => fetchDirect(src));
+    return undefined;
 }

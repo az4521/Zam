@@ -24,11 +24,13 @@ import {
     createMediaRetry,
     downloadUrlForThumbnail,
     installMediaHealer,
+    isImageHealing,
     isTransientMediaStatus,
     markSwMediaReady,
     mediaRetryDelayMs,
     noteSyncStateForMedia,
     swMediaAuth,
+    tokenSafeSrc,
     type MediaRetry,
 } from "./mediaAuth.svelte";
 
@@ -110,6 +112,68 @@ describe("installMediaHealer", () => {
     });
 });
 
+describe("installMediaHealer retries", () => {
+    const ok = () => ({
+        ok: true,
+        status: 200,
+        blob: async () => new Blob(["x"], { type: "image/png" }),
+    });
+    const status = (code: number) => ({
+        ok: false,
+        status: code,
+        headers: { get: () => null },
+        blob: async () => new Blob([]),
+    });
+    beforeAll(() => {
+        URL.createObjectURL = () => `blob:healed-${++blobN}`;
+        installMediaHealer();
+    });
+    beforeEach(() => {
+        document.body.innerHTML = "";
+        vi.useFakeTimers();
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+    });
+
+    it("retries a heal that failed transiently, then shows the image", async () => {
+        const fetch = vi
+            .fn()
+            .mockRejectedValueOnce(new TypeError("network"))
+            .mockResolvedValueOnce(status(502))
+            .mockResolvedValue(ok());
+        vi.stubGlobal("fetch", fetch);
+        const img = failingImg(MEDIA + "flaky");
+        expect(isImageHealing(img)).toBe(true);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(img.src).toBe(MEDIA + "flaky");
+        await vi.advanceTimersByTimeAsync(20_000);
+        expect(img.src).toMatch(/^blob:healed-/);
+        expect(isImageHealing(img)).toBe(false);
+    });
+
+    it("does not retry a permanent failure", async () => {
+        const fetch = vi.fn().mockResolvedValue(status(403));
+        vi.stubGlobal("fetch", fetch);
+        const img = failingImg(MEDIA + "gone");
+        await vi.advanceTimersByTimeAsync(120_000);
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(isImageHealing(img)).toBe(false);
+        expect(img.src).toBe(MEDIA + "gone");
+    });
+
+    it("stops retrying once the <img> leaves the page", async () => {
+        const fetch = vi.fn().mockRejectedValue(new TypeError("network"));
+        vi.stubGlobal("fetch", fetch);
+        const img = failingImg(MEDIA + "removed");
+        await vi.advanceTimersByTimeAsync(0);
+        img.remove();
+        await vi.advanceTimersByTimeAsync(120_000);
+        expect(fetch).toHaveBeenCalledTimes(1);
+    });
+});
+
 // Module state (swMediaAuth.ready) only ever goes false -> true, so these run
 // in order: not-ready behaviour first, then markSwMediaReady.
 describe("media auth without a ready service worker", () => {
@@ -131,6 +195,23 @@ describe("media auth without a ready service worker", () => {
         flushSync();
         return { retry, stop };
     }
+
+    it("tokenSafeSrc fetches with the token rather than binding a URL that would 401", async () => {
+        expect(swMediaAuth.ready).toBe(false);
+        const src = MEDIA + "picker";
+        expect(tokenSafeSrc(src)).toBeUndefined();
+        await flush();
+        await flush();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(fetchMock.mock.calls[0]).toEqual([
+            src,
+            { headers: { Authorization: "Bearer tok" }, priority: "low" },
+        ]);
+        expect(tokenSafeSrc(src)).toMatch(/^blob:healed-/);
+        // Other hosts' media passes through untouched.
+        const other = "https://cdn.example/a.png";
+        expect(tokenSafeSrc(other)).toBe(other);
+    });
 
     it("fetches authed media with the token instead of handing the <img> a URL that would 401", async () => {
         expect(swMediaAuth.ready).toBe(false);
