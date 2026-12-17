@@ -22,12 +22,15 @@ const h = vi.hoisted(() => ({
             ) => Promise<void>
         >(),
     isJoinedOnServer: vi.fn<(roomId: string) => Promise<boolean>>(),
-    getRoomPreview:
-        vi.fn<
-            (
-                roomIdOrAlias: string,
-            ) => Promise<{ isSpace: boolean; name: string | null } | null>
-        >(),
+    getRoomPreview: vi.fn<
+        (roomIdOrAlias: string) => Promise<{
+            isSpace: boolean;
+            name: string | null;
+            roomId?: string;
+            avatarMxc?: string | null;
+            memberCount?: number | null;
+        } | null>
+    >(),
     getRoomIdForAlias:
         vi.fn<
             (alias: string) => Promise<{ roomId: string; servers: string[] }>
@@ -183,15 +186,41 @@ describe("joins store", () => {
         expect(h.navigateToRoom).toHaveBeenCalledWith(HQ_ID);
     });
 
+    it("names a /join row from the room summary while it joins", async () => {
+        const join = Promise.withResolvers<string>();
+        h.joinRoomByAlias.mockReturnValue(join.promise);
+        h.getRoomPreview.mockResolvedValue({
+            roomId: HQ_ID,
+            name: "Matrix HQ",
+            avatarMxc: "mxc://matrix.org/hq",
+            memberCount: 8243,
+            isSpace: false,
+        });
+
+        const outcome = startJoin({ address: HQ, attached: false });
+        expect(entry()?.label).toBe(HQ);
+        await vi.waitFor(() => expect(entry()?.label).toBe("Matrix HQ"));
+        expect(entry()).toMatchObject({
+            avatarMxc: "mxc://matrix.org/hq",
+            memberCount: 8243,
+            roomId: HQ_ID,
+            isSpace: false,
+        });
+        join.resolve(HQ_ID);
+        await outcome;
+    });
+
     it("asks the summary after a join started without a preview", async () => {
         // /join (or a dialog submit before the preview loaded) knows neither
         // the type nor the name; right after /join the SDK Room may still
         // lack its create event and call a space a room.
+        // The summary only answers once the account is in (a private space).
         h.joinRoomByAlias.mockResolvedValue("!space:matrix.org");
-        h.getRoomPreview.mockResolvedValue({
-            isSpace: true,
-            name: "Matrix Community",
-        });
+        h.getRoomPreview.mockImplementation(async (id) =>
+            id === "!space:matrix.org"
+                ? { isSpace: true, name: "Matrix Community" }
+                : null,
+        );
         h.getRoom.mockReturnValue({ isSpaceRoom: () => false });
 
         const outcome = startJoin({

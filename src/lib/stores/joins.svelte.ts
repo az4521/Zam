@@ -155,6 +155,10 @@ export function startJoin(req: JoinRequest): Promise<JoinOutcome> {
         },
     ];
     syncTicker();
+    // `/join` starts without the dialog's preview: fetch it alongside the
+    // join so the room list row shows the room's name and avatar, not the
+    // bare address.
+    if (!req.label) void fillFromPreview(key, generation);
     const promise: Promise<JoinOutcome> = runJoin(
         key,
         userId,
@@ -191,6 +195,21 @@ async function runJoin(
     await describeJoinedRoom(key, roomId);
     if (!owned()) return ABANDONED;
     return succeed(key, roomId);
+}
+
+async function fillFromPreview(key: string, gen: number): Promise<void> {
+    try {
+        const preview = await getRoomPreview(key);
+        const live = findEntry(key);
+        if (!preview || !live || gen !== generation) return;
+        if (live.label === key && preview.name) live.label = preview.name;
+        live.avatarMxc ??= preview.avatarMxc;
+        live.memberCount ??= preview.memberCount;
+        live.roomId ??= preview.roomId;
+        live.isSpace ??= preview.isSpace;
+    } catch {
+        // No preview: the row keeps the address.
+    }
 }
 
 /**
