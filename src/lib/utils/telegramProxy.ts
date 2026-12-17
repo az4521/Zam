@@ -4,6 +4,8 @@
 // Neither the proxy key nor a bot token is ever placed in an error message
 // created here. Callers must not surface URLs either.
 
+import { runtimeConfig, type RuntimeConfig } from "$lib/runtimeConfig";
+
 export const DEFAULT_TG_PROXY_URL = "https://zam.crafty.moe/tg";
 
 export interface TelegramProxyConfig {
@@ -44,7 +46,16 @@ type EnvLike = Record<string, string | undefined>;
  */
 export function telegramProxyConfig(
     env: EnvLike = import.meta.env as EnvLike,
+    runtime: RuntimeConfig = runtimeConfig(),
 ): TelegramProxyConfig | null {
+    // A deployment's config.json replaces the build-time proxy and its key.
+    if (runtime.telegramProxyUrl === null) return null;
+    if (runtime.telegramProxyUrl !== undefined) {
+        return {
+            baseUrl: runtime.telegramProxyUrl.replace(/\/+$/, ""),
+            key: runtime.serviceKey ?? "",
+        };
+    }
     const raw = (env.VITE_TG_PROXY_URL ?? "").trim();
     if (raw.toLowerCase() === "off") return null;
     const baseUrl = (raw || DEFAULT_TG_PROXY_URL).replace(/\/+$/, "");
@@ -58,7 +69,15 @@ export function telegramProxyConfig(
  */
 export function sharedProxyKey(
     env: EnvLike = import.meta.env as EnvLike,
+    runtime: RuntimeConfig = runtimeConfig(),
 ): string {
+    // Never send the build's key to a deployment's own services.
+    if (
+        runtime.serviceKey !== undefined ||
+        runtime.telegramProxyUrl !== undefined ||
+        runtime.discordRefreshUrl !== undefined
+    )
+        return runtime.serviceKey ?? "";
     return (env.VITE_TG_PROXY_KEY ?? "").trim();
 }
 

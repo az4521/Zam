@@ -759,3 +759,52 @@ jobs:
               uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
               with:
                   artifact_name: ${{ env.PAGES_ARTIFACT }}
+
+    # Self-hosting image (SELF_HOSTING.md): the web client served by nginx,
+    # pushed to GHCR as :<version> and :latest once the release exists. A
+    # failed push never holds the release back. Its own build, not the
+    # official one: no secrets, and the official Telegram proxy and Discord
+    # refresh service (which need the private key) off, as in the Dockerfile.
+    docker:
+        needs: [check, verify, release]
+        if: needs.check.outputs.release == 'true'
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            packages: write
+        env:
+            VERSION: ${{ needs.check.outputs.version }}
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+            - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+              with:
+                  node-version: 22
+                  cache: npm
+            - run: npm ci
+              env:
+                  ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+            - run: npm run build
+              env:
+                  NODE_OPTIONS: --max-old-space-size=4096
+                  VITE_TG_PROXY_URL: "off"
+                  VITE_DISCORD_REFRESH_URL: "off"
+            - name: Emulate arm64 for the multi-arch build
+              run: docker run --privileged --rm tonistiigi/binfmt --install arm64
+            - name: Build and push
+              shell: bash
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  set -euo pipefail
+                  IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+                  echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+                  docker buildx create --use --name zam-builder
+                  docker buildx build \
+                    --target prebuilt \
+                    --platform linux/amd64,linux/arm64 \
+                    --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+                    --label "org.opencontainers.image.version=$VERSION" \
+                    --label "org.opencontainers.image.description=Zam Matrix web client" \
+                    --tag "$IMAGE:$VERSION" \
+                    --tag "$IMAGE:latest" \
+                    --push .

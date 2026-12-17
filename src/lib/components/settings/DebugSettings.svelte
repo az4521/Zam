@@ -33,7 +33,7 @@
     } from "$lib/nativeSession";
     import {
         readWebPushState,
-        WEBPUSH_APP_ID,
+        webPushAppId,
         type WebPushDebug,
     } from "$lib/webPush";
     import {
@@ -1265,7 +1265,7 @@
             <div>
                 {t("debugSettings.homeserverPusher", {
                     value: pushers?.some(
-                        (pusher) => pusher.app_id === WEBPUSH_APP_ID,
+                        (pusher) => pusher.app_id === webPushAppId(),
                     )
                         ? "registered"
                         : t("debugSettings.notFound"),
