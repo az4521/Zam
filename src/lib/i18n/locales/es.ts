@@ -2291,6 +2291,32 @@ const messages: Partial<Record<MessageKey, string>> = {
     "quickActions.couldNotSendTheJoinRequest":
         "No se pudo enviar la solicitud de acceso",
 
+    // src/lib/stores/joins.svelte.ts, PendingJoins.svelte and the Join dialog
+    "joins.lookingUp": "Buscando la dirección…",
+    "joins.notFound": "No se encontró ninguna sala en esta dirección",
+    "joins.space": "Espacio",
+    "joins.memberCount":
+        "{count, plural, one {{formatted} miembro} other {{formatted} miembros}}",
+    "joins.alreadyJoined": "Ya estás en esta sala",
+    "joins.open": "Abrir",
+    "joins.hintSlow":
+        "{name} tiene {count} miembros y tu servidor todavía no está en la sala. Unirse puede tardar varios minutos.",
+    "joins.hintMaybe":
+        "Sala grande. Si tu servidor todavía no está en ella, unirse puede tardar varios minutos.",
+    "joins.phaseJoining": "Uniéndose…",
+    "joins.phaseLoading": "Cargando sala…",
+    "joins.closeHint":
+        "Puedes cerrar esto. La unión sigue en curso y aparece en tu lista de salas.",
+    "joins.continueInBackground": "Continuar en segundo plano",
+    "joins.tryAgain": "Reintentar",
+    "joins.joined": "Te uniste a {name}",
+    "joins.timedOut":
+        "Tu servidor detuvo la unión después de {elapsed}. Las salas grandes pueden tardar más de lo que permite tu servidor. Inténtalo de nuevo.",
+    "joins.timedOutShort": "Detenido por tu servidor después de {elapsed}",
+    "joins.failed": "No se pudo unir a esta sala",
+    "joins.section": "Uniéndose",
+    "joins.dismiss": "Descartar",
+
     // src/lib/components/messages/ReactionsViewer.svelte
     "reactionsViewer.title": "Reacciones",
     "reactionsViewer.count":

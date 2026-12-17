@@ -2430,6 +2430,32 @@ const messages: Partial<Record<MessageKey, string>> = {
     "quickActions.couldNotSendTheJoinRequest":
         "Не вдалося надіслати запит на приєднання",
 
+    // src/lib/stores/joins.svelte.ts, PendingJoins.svelte and the Join dialog
+    "joins.lookingUp": "Пошук адреси…",
+    "joins.notFound": "За цією адресою кімнату не знайдено",
+    "joins.space": "Простір",
+    "joins.memberCount":
+        "{count, plural, one {{formatted} учасник} few {{formatted} учасники} many {{formatted} учасників} other {{formatted} учасника}}",
+    "joins.alreadyJoined": "Ви вже в цій кімнаті",
+    "joins.open": "Відкрити",
+    "joins.hintSlow":
+        "У {name} {count} учасників, і вашого сервера в ній поки немає. Приєднання може тривати кілька хвилин.",
+    "joins.hintMaybe":
+        "Велика кімната. Якщо вашого сервера в ній ще немає, приєднання може тривати кілька хвилин.",
+    "joins.phaseJoining": "Приєднання…",
+    "joins.phaseLoading": "Завантаження кімнати…",
+    "joins.closeHint":
+        "Це вікно можна закрити. Приєднання триватиме, і кімната з’явиться у вашому списку.",
+    "joins.continueInBackground": "Продовжити у фоновому режимі",
+    "joins.tryAgain": "Спробувати знову",
+    "joins.joined": "Ви приєдналися до {name}",
+    "joins.timedOut":
+        "Ваш сервер перервав приєднання після {elapsed}. Великі кімнати можуть приєднуватися довше, ніж дозволяє сервер. Спробуйте ще раз.",
+    "joins.timedOutShort": "Перервано сервером після {elapsed}",
+    "joins.failed": "Не вдалося приєднатися до цієї кімнати",
+    "joins.section": "Приєднання",
+    "joins.dismiss": "Закрити",
+
     // src/lib/components/messages/ReactionsViewer.svelte
     "reactionsViewer.title": "Реакції",
     "reactionsViewer.count":

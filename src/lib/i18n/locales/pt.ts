@@ -2400,6 +2400,32 @@ const messages: Partial<Record<MessageKey, string>> = {
     "quickActions.couldNotSendTheJoinRequest":
         "Não foi possível enviar o pedido de entrada",
 
+    // src/lib/stores/joins.svelte.ts, PendingJoins.svelte and the Join dialog
+    "joins.lookingUp": "Procurando o endereço…",
+    "joins.notFound": "Nenhuma sala encontrada neste endereço",
+    "joins.space": "Espaço",
+    "joins.memberCount":
+        "{count, plural, one {{formatted} membro} other {{formatted} membros}}",
+    "joins.alreadyJoined": "Você já está nesta sala",
+    "joins.open": "Abrir",
+    "joins.hintSlow":
+        "{name} tem {count} membros e seu servidor ainda não está nela. Entrar pode levar vários minutos.",
+    "joins.hintMaybe":
+        "Sala grande. Se seu servidor ainda não estiver nela, entrar pode levar vários minutos.",
+    "joins.phaseJoining": "Entrando…",
+    "joins.phaseLoading": "Carregando sala…",
+    "joins.closeHint":
+        "Você pode fechar isto. A entrada continua e aparece na sua lista de salas.",
+    "joins.continueInBackground": "Continuar em segundo plano",
+    "joins.tryAgain": "Tentar novamente",
+    "joins.joined": "Você entrou em {name}",
+    "joins.timedOut":
+        "Seu servidor interrompeu a entrada após {elapsed}. Salas grandes podem levar mais tempo do que o seu servidor permite. Tente novamente.",
+    "joins.timedOutShort": "Interrompido pelo seu servidor após {elapsed}",
+    "joins.failed": "Não foi possível entrar nesta sala",
+    "joins.section": "Entrando",
+    "joins.dismiss": "Dispensar",
+
     // src/lib/components/messages/ReactionsViewer.svelte
     "reactionsViewer.title": "Reações",
     "reactionsViewer.count":

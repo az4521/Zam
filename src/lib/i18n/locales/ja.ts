@@ -2104,6 +2104,32 @@ const messages: Partial<Record<MessageKey, string>> = {
         "ルームのアドレス（#room:server.com）またはルームID（!id:server.com）を入力してください",
     "quickActions.couldNotSendTheJoinRequest":
         "参加リクエストを送信できませんでした",
+
+    // src/lib/stores/joins.svelte.ts, PendingJoins.svelte and the Join dialog
+    "joins.lookingUp": "アドレスを検索中…",
+    "joins.notFound": "このアドレスにルームが見つかりません",
+    "joins.space": "スペース",
+    "joins.memberCount": "{count, plural, other {{formatted}人のメンバー}}",
+    "joins.alreadyJoined": "すでにこのルームに参加しています",
+    "joins.open": "開く",
+    "joins.hintSlow":
+        "{name}には{count}人のメンバーがいて、あなたのサーバーはまだ参加していません。参加には数分かかることがあります。",
+    "joins.hintMaybe":
+        "大規模なルームです。サーバーがまだ参加していない場合、参加には数分かかることがあります。",
+    "joins.phaseJoining": "参加中…",
+    "joins.phaseLoading": "ルームを読み込み中…",
+    "joins.closeHint":
+        "閉じても構いません。参加処理は続き、ルーム一覧に表示されます。",
+    "joins.continueInBackground": "バックグラウンドで続行",
+    "joins.tryAgain": "再試行",
+    "joins.joined": "{name}に参加しました",
+    "joins.timedOut":
+        "サーバーが{elapsed}後に参加を停止しました。大規模なルームは、サーバーの許容時間を超えることがあります。もう一度お試しください。",
+    "joins.timedOutShort": "{elapsed}後にサーバーが停止",
+    "joins.failed": "このルームに参加できませんでした",
+    "joins.section": "参加中",
+    "joins.dismiss": "閉じる",
+
     // src/lib/components/messages/ReactionsViewer.svelte
     "reactionsViewer.title": "リアクション",
     "reactionsViewer.count": "{count, plural, other {#件のリアクション}}",

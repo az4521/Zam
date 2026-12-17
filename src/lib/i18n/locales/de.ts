@@ -2253,6 +2253,32 @@ const messages: Partial<Record<MessageKey, string>> = {
     "quickActions.couldNotSendTheJoinRequest":
         "Beitrittsanfrage konnte nicht gesendet werden",
 
+    // src/lib/stores/joins.svelte.ts, PendingJoins.svelte and the Join dialog
+    "joins.lookingUp": "Adresse wird gesucht…",
+    "joins.notFound": "Unter dieser Adresse wurde kein Raum gefunden",
+    "joins.space": "Space",
+    "joins.memberCount":
+        "{count, plural, one {{formatted} Mitglied} other {{formatted} Mitglieder}}",
+    "joins.alreadyJoined": "Du bist bereits in diesem Raum",
+    "joins.open": "Öffnen",
+    "joins.hintSlow":
+        "{name} hat {count} Mitglieder und dein Server ist noch nicht darin. Der Beitritt kann mehrere Minuten dauern.",
+    "joins.hintMaybe":
+        "Großer Raum. Falls dein Server noch nicht darin ist, kann der Beitritt mehrere Minuten dauern.",
+    "joins.phaseJoining": "Beitreten…",
+    "joins.phaseLoading": "Raum wird geladen…",
+    "joins.closeHint":
+        "Du kannst dies schließen. Der Beitritt läuft weiter und wird in deiner Raumliste angezeigt.",
+    "joins.continueInBackground": "Im Hintergrund fortsetzen",
+    "joins.tryAgain": "Erneut versuchen",
+    "joins.joined": "{name} beigetreten",
+    "joins.timedOut":
+        "Dein Server hat den Beitritt nach {elapsed} abgebrochen. Große Räume können länger dauern, als dein Server erlaubt. Versuche es erneut.",
+    "joins.timedOutShort": "Von deinem Server nach {elapsed} abgebrochen",
+    "joins.failed": "Dieser Raum konnte nicht betreten werden",
+    "joins.section": "Beitritt",
+    "joins.dismiss": "Schließen",
+
     // src/lib/components/messages/ReactionsViewer.svelte
     "reactionsViewer.title": "Reaktionen",
     "reactionsViewer.count":

@@ -2236,6 +2236,31 @@ const messages: Partial<Record<MessageKey, string>> = {
         "请输入房间地址（#room:server.com）或房间 ID（!id:server.com）",
     "quickActions.couldNotSendTheJoinRequest": "无法发送加入申请",
 
+    // src/lib/stores/joins.svelte.ts, PendingJoins.svelte and the Join dialog
+    "joins.lookingUp": "正在查找地址…",
+    "joins.notFound": "此地址没有找到房间",
+    "joins.space": "空间",
+    "joins.memberCount": "{count, plural, other {{formatted} 位成员}}",
+    "joins.alreadyJoined": "你已经在这个房间里了",
+    "joins.open": "打开",
+    "joins.hintSlow":
+        "{name} 有 {count} 位成员，你的服务器尚未加入其中。加入可能需要几分钟。",
+    "joins.hintMaybe":
+        "大型房间。如果你的服务器尚未加入其中，加入可能需要几分钟。",
+    "joins.phaseJoining": "正在加入…",
+    "joins.phaseLoading": "正在加载房间…",
+    "joins.closeHint":
+        "你可以关闭此窗口。加入会继续进行，并显示在你的房间列表中。",
+    "joins.continueInBackground": "在后台继续",
+    "joins.tryAgain": "重试",
+    "joins.joined": "已加入 {name}",
+    "joins.timedOut":
+        "你的服务器在 {elapsed} 后停止了加入。大型房间可能需要的时间超过服务器允许的时长。请重试。",
+    "joins.timedOutShort": "{elapsed} 后被服务器停止",
+    "joins.failed": "无法加入此房间",
+    "joins.section": "正在加入",
+    "joins.dismiss": "忽略",
+
     // src/lib/components/messages/ReactionsViewer.svelte
     "reactionsViewer.title": "回应",
     "reactionsViewer.count": "{count, plural, other {# 个回应}}",

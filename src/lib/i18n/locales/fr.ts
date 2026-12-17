@@ -2232,6 +2232,32 @@ const messages: Partial<Record<MessageKey, string>> = {
     "quickActions.couldNotSendTheJoinRequest":
         "Impossible d'envoyer la demande d'accès",
 
+    // src/lib/stores/joins.svelte.ts, PendingJoins.svelte and the Join dialog
+    "joins.lookingUp": "Recherche de l'adresse…",
+    "joins.notFound": "Aucun salon trouvé à cette adresse",
+    "joins.space": "Espace",
+    "joins.memberCount":
+        "{count, plural, one {{formatted} membre} other {{formatted} membres}}",
+    "joins.alreadyJoined": "Vous êtes déjà dans ce salon",
+    "joins.open": "Ouvrir",
+    "joins.hintSlow":
+        "{name} compte {count} membres et votre serveur n'y est pas encore. Rejoindre peut prendre plusieurs minutes.",
+    "joins.hintMaybe":
+        "Salon volumineux. Si votre serveur n'y est pas encore, rejoindre peut prendre plusieurs minutes.",
+    "joins.phaseJoining": "Connexion…",
+    "joins.phaseLoading": "Chargement du salon…",
+    "joins.closeHint":
+        "Vous pouvez fermer cette fenêtre. L'adhésion se poursuit et apparaît dans votre liste de salons.",
+    "joins.continueInBackground": "Continuer en arrière-plan",
+    "joins.tryAgain": "Réessayer",
+    "joins.joined": "Vous avez rejoint {name}",
+    "joins.timedOut":
+        "Votre serveur a interrompu l'adhésion après {elapsed}. Les grands salons peuvent prendre plus de temps que ne l'autorise votre serveur. Réessayez.",
+    "joins.timedOutShort": "Interrompu par votre serveur après {elapsed}",
+    "joins.failed": "Impossible de rejoindre ce salon",
+    "joins.section": "Adhésions",
+    "joins.dismiss": "Ignorer",
+
     // src/lib/components/messages/ReactionsViewer.svelte
     "reactionsViewer.title": "Réactions",
     "reactionsViewer.count":

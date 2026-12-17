@@ -2404,6 +2404,32 @@ const messages: Partial<Record<MessageKey, string>> = {
     "quickActions.couldNotSendTheJoinRequest":
         "Не удалось отправить запрос на вступление",
 
+    // src/lib/stores/joins.svelte.ts, PendingJoins.svelte and the Join dialog
+    "joins.lookingUp": "Поиск адреса…",
+    "joins.notFound": "По этому адресу комната не найдена",
+    "joins.space": "Пространство",
+    "joins.memberCount":
+        "{count, plural, one {{formatted} участник} few {{formatted} участника} many {{formatted} участников} other {{formatted} участника}}",
+    "joins.alreadyJoined": "Вы уже в этой комнате",
+    "joins.open": "Открыть",
+    "joins.hintSlow":
+        "В {name} {count} участников, и вашего сервера в ней пока нет. Присоединение может занять несколько минут.",
+    "joins.hintMaybe":
+        "Большая комната. Если вашего сервера в ней пока нет, присоединение может занять несколько минут.",
+    "joins.phaseJoining": "Подключение…",
+    "joins.phaseLoading": "Загрузка комнаты…",
+    "joins.closeHint":
+        "Это окно можно закрыть. Присоединение продолжится, и комната появится в вашем списке.",
+    "joins.continueInBackground": "Продолжить в фоне",
+    "joins.tryAgain": "Повторить",
+    "joins.joined": "Вы присоединились к {name}",
+    "joins.timedOut":
+        "Ваш сервер прервал присоединение через {elapsed}. Большие комнаты могут подключаться дольше, чем позволяет сервер. Попробуйте ещё раз.",
+    "joins.timedOutShort": "Прервано сервером через {elapsed}",
+    "joins.failed": "Не удалось присоединиться к этой комнате",
+    "joins.section": "Присоединение",
+    "joins.dismiss": "Скрыть",
+
     // src/lib/components/messages/ReactionsViewer.svelte
     "reactionsViewer.title": "Реакции",
     "reactionsViewer.count":
