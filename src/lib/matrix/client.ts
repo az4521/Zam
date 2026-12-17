@@ -207,6 +207,7 @@ import {
 } from "$lib/matrix/registration";
 import { resolveDisplayName } from "$lib/utils/displayName";
 import { nestedSpaceIds, topLevelSpaceOf } from "$lib/utils/spaceTree";
+import { contextWindowCaughtUpToLive } from "$lib/utils/timelineWindow";
 import {
     CHANNEL_KEY,
     parseBridgedChannel,
@@ -8864,11 +8865,22 @@ export function contextWindowCanPaginate(
     if (forwards) {
         // The window lives in its own timeline set, so it never links up with
         // the live timeline the way a window in the room's set did. It has
-        // caught up once its newest event is one the live view holds.
+        // caught up only once its newest event reaches the live timeline's
+        // tail (not merely any earlier event inside live).
         const room = contextWindowRooms.get(window);
         const events = window.getEvents();
         const newestId = events[events.length - 1]?.getId();
-        if (room && newestId && isInLiveTimeline(room, newestId)) return false;
+        if (
+            room &&
+            contextWindowCaughtUpToLive(
+                newestId,
+                room
+                    .getLiveTimeline()
+                    .getEvents()
+                    .map((e) => e.getId()),
+            )
+        )
+            return false;
         return window.canPaginate(EventTimeline.FORWARDS);
     }
     return window.canPaginate(EventTimeline.BACKWARDS);

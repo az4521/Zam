@@ -55,7 +55,7 @@
         onJumped,
     }: Props = $props();
 
-    let scrollEl: HTMLDivElement | undefined = $state();
+    let scrollEl: HTMLDivElement | undefined = $state(undefined);
     let threadTick = $state(0);
     let loadingOlder = $state(false);
     let noMoreOlder = $state(false);

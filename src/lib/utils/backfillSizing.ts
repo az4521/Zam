@@ -83,3 +83,21 @@ export function countRowsAbove(
     }
     return lo;
 }
+
+/**
+ * How many of `rows` (top-to-bottom, in document order) start at or below `bottom`:
+ * symmetric mirror of `countRowsAbove` for forward-pagination lookahead.
+ */
+export function countRowsBelow(
+    rows: ArrayLike<{ getBoundingClientRect(): { top: number } }>,
+    bottom: number,
+): number {
+    let lo = 0;
+    let hi = rows.length;
+    while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (rows[mid].getBoundingClientRect().top < bottom) lo = mid + 1;
+        else hi = mid;
+    }
+    return rows.length - lo;
+}

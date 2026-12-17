@@ -121,3 +121,20 @@ export function windowAround(
     const start = Math.max(0, Math.min(index - (rows >> 1), n - rows));
     return { start, end: Math.min(n, start + rows) };
 }
+
+/** Whether a context window whose newest event is `newestId` has reached
+ *  the live timeline's tail (ignoring unsent `~...` local echoes). Matching
+ *  an earlier event inside `liveIds` does NOT count as caught up, so forward
+ *  pagination does not stop prematurely and discard newer messages. */
+export function contextWindowCaughtUpToLive(
+    newestId: string | undefined,
+    liveIds: readonly (string | undefined)[],
+): boolean {
+    if (!newestId) return false;
+    for (let i = liveIds.length - 1; i >= 0; i--) {
+        const id = liveIds[i];
+        if (!id || id.startsWith("~")) continue;
+        return id === newestId;
+    }
+    return false;
+}

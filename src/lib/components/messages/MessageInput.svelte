@@ -321,9 +321,21 @@
         autocompleteOpen = $bindable(false),
     }: Props = $props();
 
+    let destroyed = false;
+    onMount(() => () => {
+        destroyed = true;
+    });
+
     function snapTimelineToBottom() {
-        if (scrollEl && !keepScrollOnSend)
-            scrollEl.scrollTop = scrollEl.scrollHeight;
+        if (destroyed || keepScrollOnSend) return;
+        try {
+            const el = scrollEl;
+            if (!(el instanceof HTMLElement) || !el.isConnected) return;
+            el.scrollTop = el.scrollHeight;
+        } catch {
+            // A parent unmounted mid-send turns destructured props into Svelte's
+            // internal uninitialized symbol; ignore rather than failing the send.
+        }
     }
 
     const effComposerKey = $derived(composerKey ?? roomId);
@@ -1803,7 +1815,8 @@
             );
         } finally {
             isSending = false;
-            textareaEl?.focus();
+            if (!destroyed && textareaEl instanceof HTMLElement)
+                textareaEl.focus();
         }
     }
 
@@ -2423,7 +2436,8 @@
                 isSending = false;
                 await tick();
                 snapTimelineToBottom();
-                textareaEl?.focus();
+                if (!destroyed && textareaEl instanceof HTMLElement)
+                    textareaEl.focus();
                 return;
             }
         }
@@ -2668,7 +2682,8 @@
         if (
             (e.key === "PageUp" || e.key === "PageDown") &&
             !e.shiftKey &&
-            scrollEl
+            scrollEl instanceof HTMLElement &&
+            scrollEl.isConnected
         ) {
             e.preventDefault();
             scrollEl.scrollBy({
@@ -2859,7 +2874,8 @@
             console.error("Failed to send sticker:", err);
         } finally {
             isSending = false;
-            textareaEl?.focus();
+            if (!destroyed && textareaEl instanceof HTMLElement)
+                textareaEl.focus();
         }
     }
 
@@ -2880,7 +2896,8 @@
             showErrorToast(t("soundPicker.sendFailed"));
         } finally {
             isSending = false;
-            textareaEl?.focus();
+            if (!destroyed && textareaEl instanceof HTMLElement)
+                textareaEl.focus();
         }
     }
 

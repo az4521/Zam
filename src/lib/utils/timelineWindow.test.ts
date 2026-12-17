@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+    contextWindowCaughtUpToLive,
     nextWindow,
     rowOffsets,
     rowsInRange,
@@ -131,5 +132,30 @@ describe("windowAround", () => {
         expect(windowAround(3, 1000, 40)).toEqual({ start: 0, end: 40 });
         expect(windowAround(998, 1000, 40)).toEqual({ start: 960, end: 1000 });
         expect(windowAround(2, 5, 40)).toEqual({ start: 0, end: 5 });
+    });
+});
+
+describe("contextWindowCaughtUpToLive", () => {
+    it("returns false when newestId is only at an earlier event in live", () => {
+        expect(contextWindowCaughtUpToLive("$e1", ["$e1", "$e2", "$e3"])).toBe(
+            false,
+        );
+    });
+
+    it("returns true when newestId matches the tail server event", () => {
+        expect(contextWindowCaughtUpToLive("$e3", ["$e1", "$e2", "$e3"])).toBe(
+            true,
+        );
+    });
+
+    it("ignores trailing unsent local echoes", () => {
+        expect(
+            contextWindowCaughtUpToLive("$e3", ["$e1", "$e3", "~local1"]),
+        ).toBe(true);
+    });
+
+    it("handles empty inputs", () => {
+        expect(contextWindowCaughtUpToLive(undefined, ["$e1"])).toBe(false);
+        expect(contextWindowCaughtUpToLive("$e1", [])).toBe(false);
     });
 });

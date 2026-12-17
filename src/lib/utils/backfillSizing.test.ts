@@ -3,6 +3,7 @@ import {
     nextBackfillLimit,
     updateVisibleRatio,
     countRowsAbove,
+    countRowsBelow,
     shouldTryIndexJump,
     BACKFILL_MAX_EVENTS,
     BACKFILL_MIN_EVENTS,
@@ -92,5 +93,20 @@ describe("countRowsAbove", () => {
         expect(countRowsAbove(rows([10, 20, 30, 40]), 0)).toBe(0);
         expect(countRowsAbove(rows([10, 20, 30, 40]), 99)).toBe(4);
         expect(countRowsAbove(rows([]), 5)).toBe(0);
+    });
+});
+
+describe("countRowsBelow", () => {
+    const rows = (tops: number[]) =>
+        tops.map((top) => ({
+            getBoundingClientRect: () => ({ top }),
+        }));
+
+    it("counts rows starting at or below the line", () => {
+        expect(countRowsBelow(rows([10, 20, 30, 40]), 25)).toBe(2);
+        expect(countRowsBelow(rows([10, 20, 30, 40]), 20)).toBe(3);
+        expect(countRowsBelow(rows([10, 20, 30, 40]), 0)).toBe(4);
+        expect(countRowsBelow(rows([10, 20, 30, 40]), 99)).toBe(0);
+        expect(countRowsBelow(rows([]), 5)).toBe(0);
     });
 });
