@@ -19,7 +19,7 @@ import {
     mergeGatewayStatus,
     type PusherGatewayStatus,
 } from "$lib/utils/pusherVerification";
-import { WEBPUSH_APP_ID } from "$lib/webPush";
+import { webPushAppId } from "$lib/webPush";
 import { nativeNotificationIds } from "$lib/utils/nativeNotificationId";
 import { ensurePushTag } from "$lib/stores/accounts.svelte";
 import { pushTagPayload } from "$lib/utils/pushTag";
@@ -683,7 +683,7 @@ export async function verifyPushGateways(
         );
         const sygnal = checkPusherGateway(
             PUSH_GATEWAY_URL,
-            [APP_ID, WEBPUSH_APP_ID],
+            [APP_ID, webPushAppId()],
             pushers.filter((p) => !isUnifiedPush(p)),
         );
         // The pushers list is account-wide and each device keeps its own

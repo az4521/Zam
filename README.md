@@ -107,6 +107,8 @@ other clients still work with ZDMB, they just see plain rooms.
 
 run `npm run build` and copy the files in `build/` into a web directory. it's all static — there is no backend to serve. point your SPA fallback at `index.html` (e.g. nginx `try_files $uri $uri/ /index.html;`).
 
+to host it on your own domain (docker image, `config.json` for the default homeserver, your own push gateway and more, no rebuild needed), see [SELF_HOSTING.md](SELF_HOSTING.md).
+
 there are four _optional_ services the client talks to. none of them are needed to chat, but each one is a feature you don't get without it — and some of them have live defaults baked into the build, so read this before deploying a fork:
 
 | service                                                                      | what it powers                             | default in this repo                                                                                                                                                                                                                                                     |
@@ -116,7 +118,7 @@ there are four _optional_ services the client talks to. none of them are needed 
 | identity server                                                              | invite-by-email                            | none, and nothing in the app configures one                                                                                                                                                                                                                              |
 | Telegram sticker proxy (nginx)                                               | importing Telegram sticker packs           | **falls back to the project's own proxy** (`src/lib/utils/telegramProxy.ts`). a fork deployed unchanged will not have its key, so the proxy refuses it and the importer asks the user for their own bot token instead                                                    |
 
-to point push at your own gateway, set `VITE_PUSH_GATEWAY_URL` (and `VITE_VAPID_PUBLIC_KEY`) at build time — see [ANDROID_PUSH_SETUP.md](ANDROID_PUSH_SETUP.md), which also covers how to turn push off. leaving the vars unset does _not_ turn it off; that's what the fallbacks above are.
+to point web push at your own gateway, set `push_gateway_url` and `webpush_vapid_public_key` in `config.json` (see [SELF_HOSTING.md](SELF_HOSTING.md#push-notifications)), or `VITE_PUSH_GATEWAY_URL` (and `VITE_VAPID_PUBLIC_KEY`) at build time — see [ANDROID_PUSH_SETUP.md](ANDROID_PUSH_SETUP.md), which also covers how to turn push off. leaving the vars unset does _not_ turn it off; that's what the fallbacks above are.
 
 to host your own Telegram sticker proxy (a few nginx locations that hold one bot token server-side, so users never need their own), see [docs/telegram-proxy.md](docs/telegram-proxy.md). then set `VITE_TG_PROXY_URL` (and `VITE_TG_PROXY_KEY`, the shared key your proxy checks) at build time. set `VITE_TG_PROXY_URL` to `off` to turn the proxy off, so the importer only offers the paste-your-own-bot-token flow. the key ships inside the bundle, so it only deters casual abuse, it is not a secret.
 

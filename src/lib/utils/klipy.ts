@@ -8,8 +8,11 @@
 //   - the item.file.<size>.<format>.url rendition shape (field is `file`, singular)
 //
 // The app key defaults to KLIPY's public `web` key, so GIF search works with
-// zero config; override it with VITE_KLIPY_API_KEY to use your own registered
-// key (needed for memes/clips, which the public `web` key returns empty).
+// zero config; override it with VITE_KLIPY_API_KEY (build time) or config.json
+// `klipy_api_key` (runtime) to use your own registered key (needed for
+// memes/clips, which the public `web` key returns empty).
+
+import { runtimeConfig } from "$lib/runtimeConfig";
 
 export type GifKind = "gifs" | "memes";
 export type GifTab = "gifs" | "favourites";
@@ -40,16 +43,20 @@ const KLIPY_BASE = "https://api.klipy.com/api/v1";
 const PER_PAGE = 24;
 
 /** Build-time key; defaults to KLIPY's public `web` key when unset. */
-export const KLIPY_API_KEY: string =
-    import.meta.env.VITE_KLIPY_API_KEY || "web";
+const BUILD_KLIPY_API_KEY: string = import.meta.env.VITE_KLIPY_API_KEY || "web";
+
+/** The key in effect: config.json `klipy_api_key`, else the build-time one. */
+function klipyKey(): string {
+    return runtimeConfig().klipyApiKey ?? BUILD_KLIPY_API_KEY;
+}
 
 export function trendingUrl(kind: GifKind, page: number): string {
-    return `${KLIPY_BASE}/${KLIPY_API_KEY}/${kind}/trending?page=${page}&per_page=${PER_PAGE}`;
+    return `${KLIPY_BASE}/${klipyKey()}/${kind}/trending?page=${page}&per_page=${PER_PAGE}`;
 }
 
 export function searchUrl(kind: GifKind, query: string, page: number): string {
     const q = encodeURIComponent(query);
-    return `${KLIPY_BASE}/${KLIPY_API_KEY}/${kind}/search?q=${q}&page=${page}&per_page=${PER_PAGE}`;
+    return `${KLIPY_BASE}/${klipyKey()}/${kind}/search?q=${q}&page=${page}&per_page=${PER_PAGE}`;
 }
 
 type Rendition = { url?: string; width?: number; height?: number };
@@ -209,7 +216,7 @@ export function isKlipyLink(url: string): boolean {
 
 /** The API lookup for an item by slug. */
 export function klipyItemUrl(kind: GifKind, slug: string): string {
-    return `${KLIPY_BASE}/${KLIPY_API_KEY}/${kind}/items?slugs=${encodeURIComponent(slug)}`;
+    return `${KLIPY_BASE}/${klipyKey()}/${kind}/items?slugs=${encodeURIComponent(slug)}`;
 }
 
 // The response is third-party JSON feeding a zero-click <video>/<img>, so a

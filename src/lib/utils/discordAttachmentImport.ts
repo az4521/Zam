@@ -1,6 +1,7 @@
 import type { FavouriteGif } from "$lib/matrix/client";
 import { safeDimension } from "$lib/utils/mediaDimensions";
 import { readScoped, writeScoped } from "$lib/utils/scopedStorage";
+import { runtimeConfig, type RuntimeConfig } from "$lib/runtimeConfig";
 
 /**
  * Discord favourites that were uploaded to Discord itself. Their links expire,
@@ -43,7 +44,12 @@ type EnvLike = Record<string, string | undefined>;
  */
 export function builtInRefreshServiceUrl(
     env: EnvLike = import.meta.env as EnvLike,
+    runtime: RuntimeConfig = runtimeConfig(),
 ): string | null {
+    // A deployment's config.json replaces the build-time service.
+    if (runtime.discordRefreshUrl === null) return null;
+    if (runtime.discordRefreshUrl !== undefined)
+        return normaliseRefreshServiceUrl(runtime.discordRefreshUrl);
     const raw = (env.VITE_DISCORD_REFRESH_URL ?? "").trim();
     if (raw.toLowerCase() === "off") return null;
     return normaliseRefreshServiceUrl(raw || DEFAULT_DISCORD_REFRESH_URL);

@@ -123,11 +123,11 @@ There is no single "push: off" switch. What each knob actually does:
   building with `VITE_PUSH_GATEWAY_URL="https://sygnal.example.com/..."` is the
   supported way to disable Android push. Not setting the variable at all does
   the opposite of what you'd expect — it selects the project gateway.
-- **Web push:** there is currently **no build-time off switch**.
-  `webPushConfigured()` is `!!VAPID_PUBLIC_KEY`, and the key has a committed
-  fallback, so it is always true. Setting `VITE_VAPID_PUBLIC_KEY=""` falls back
-  to the committed key rather than clearing it. To disable it you must edit the
-  fallback in `src/lib/webPush.ts` to an empty string.
+- **Web push:** there is **no build-time off switch**: setting
+  `VITE_VAPID_PUBLIC_KEY=""` falls back to the committed key rather than
+  clearing it. A deployment turns it off at runtime with
+  `"webpush_vapid_public_key": ""` in `config.json` (see
+  [SELF_HOSTING.md](SELF_HOSTING.md)).
 - **Per user, at runtime:** both paths only ever run after the user grants the
   browser/OS notification permission, so a user who never grants it never gets a
   pusher registered. An **explicit logout** deletes both pushers
@@ -273,9 +273,11 @@ apps:
 
 (Add this alongside the `moe.crafty.matrix` gcm app — both can coexist.)
 
-## 3. Build the app with the public key
+## 3. Give the app the public key
 
-Set `VITE_VAPID_PUBLIC_KEY` (and `VITE_PUSH_GATEWAY_URL`) at build time:
+A deployment can set it at runtime instead of building: `push_gateway_url`,
+`webpush_vapid_public_key` and `webpush_app_id` in `config.json` (see
+[SELF_HOSTING.md](SELF_HOSTING.md#push-notifications)). Or at build time:
 
 ```bash
 VITE_VAPID_PUBLIC_KEY="<public key>" \

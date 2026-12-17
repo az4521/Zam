@@ -1,0 +1,24 @@
+# Keep build/ (the prebuilt target copies it); drop everything heavy or private.
+node_modules
+.svelte-kit
+dist
+dist-electron
+dist-bundle
+# android/ and ios/ stay: the build checks a constant mirrored there.
+android/app/build
+android/.gradle
+android/build
+android/app/src/main/assets/public
+ios/App/Pods
+ios/App/App/public
+flatpak
+fdroid
+altstore
+native
+electron/node_modules
+.claude
+.git
+.env
+.env.*
+!.env.example
+*.log

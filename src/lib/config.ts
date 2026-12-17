@@ -1,4 +1,5 @@
 import { Capacitor } from "@capacitor/core";
+import { runtimeConfig } from "$lib/runtimeConfig";
 
 /** Default homeserver shown in the login form. */
 export const DEFAULT_HOMESERVER = "https://matrix.org";
@@ -24,7 +25,17 @@ export function isInstalledApp(): boolean {
 
 /** Select the login-page default for the current runtime. */
 export function getDefaultHomeserver(): string {
+    const configured = runtimeConfig().defaultHomeserver;
+    if (configured) return configured;
     return isInstalledApp()
         ? INSTALLED_APP_DEFAULT_HOMESERVER
         : DEFAULT_HOMESERVER;
+}
+
+/**
+ * Whether the deployment pins sign-in to its own homeserver (config.json
+ * `disable_custom_homeserver`), so the server field cannot be changed.
+ */
+export function homeserverLocked(): boolean {
+    return runtimeConfig().disableCustomHomeserver === true;
 }

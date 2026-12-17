@@ -22,6 +22,7 @@ import {
 } from "$lib/utils/changelog";
 import { isIos } from "$lib/utils/mobileNative";
 import { rememberCallForUpdate } from "$lib/updateRejoin";
+import { runtimeConfig } from "$lib/runtimeConfig";
 
 /** Current build version (from package.json via the Vite `define`). */
 export const APP_VERSION: string =
@@ -162,6 +163,17 @@ function waitForWorkerActivation(
  * Throws on network / API errors (e.g. no releases yet → 404).
  */
 export async function checkForUpdate(): Promise<UpdateInfo> {
+    // A self-hosted web build updates when its operator redeploys, not when
+    // GitHub has a release, so config.json can turn the check off there.
+    if (!CAN_INSTALL_UPDATE && runtimeConfig().updateCheck === false) {
+        return {
+            current: APP_VERSION,
+            latest: APP_VERSION,
+            updateAvailable: false,
+            url: `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`,
+            assets: [],
+        };
+    }
     const res = await fetch(LATEST_RELEASE_API, {
         headers: { Accept: "application/vnd.github+json" },
     });

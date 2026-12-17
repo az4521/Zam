@@ -12,7 +12,8 @@
  *
  * Server side you need a Sygnal `apps` entry of type `webpush` with a matching
  * `vapid_private_key` / `vapid_contact_email`, and the public key exposed to
- * the build as VITE_VAPID_PUBLIC_KEY. See ANDROID_PUSH_SETUP.md / docs.
+ * the client: config.json `webpush_vapid_public_key` at runtime, or
+ * VITE_VAPID_PUBLIC_KEY at build time. See SELF_HOSTING.md.
  *
  * This is the browser/PWA counterpart to push.ts (Capacitor/FCM/Android).
  */
@@ -21,19 +22,36 @@ import { Capacitor } from "@capacitor/core";
 import { checkPusherGateway } from "$lib/utils/pusherVerification";
 import { ensurePushTag } from "$lib/stores/accounts.svelte";
 import { pushTagPayload } from "$lib/utils/pushTag";
+import { runtimeConfig } from "$lib/runtimeConfig";
+import { subscriptionUsesKey, vapidKeyBytes } from "$lib/utils/vapidKey";
 
-const PUSH_GATEWAY_URL =
+// Build-time defaults; config.json overrides each one at runtime.
+const BUILD_PUSH_GATEWAY_URL =
     (import.meta.env as Record<string, string | undefined>)
         .VITE_PUSH_GATEWAY_URL ||
     "https://sygnal.crafty.moe/_matrix/push/v1/notify";
 
-const VAPID_PUBLIC_KEY =
+const BUILD_VAPID_PUBLIC_KEY =
     (import.meta.env as Record<string, string | undefined>)
         .VITE_VAPID_PUBLIC_KEY ||
     "BHDunEhVBbl-lVD3ICUfxPlIavtUGZtlMQ5fGCgkstZ-bzyINux5N_SNpoO5apHAaPNf5NSBzBIcTBWdZY1trwI";
 
 // app_id for the Sygnal webpush app (distinct from the FCM/Android one).
-const APP_ID = "moe.crafty.matrix.webpush";
+const BUILD_APP_ID = "moe.crafty.matrix.webpush";
+
+function pushGatewayUrl(): string {
+    return runtimeConfig().pushGatewayUrl ?? BUILD_PUSH_GATEWAY_URL;
+}
+
+function vapidPublicKey(): string | null {
+    const configured = runtimeConfig().webPushVapidPublicKey;
+    return configured === undefined ? BUILD_VAPID_PUBLIC_KEY : configured;
+}
+
+/** The Sygnal app_id this deployment's web push pushers use. */
+export function webPushAppId(): string {
+    return runtimeConfig().webPushAppId ?? BUILD_APP_ID;
+}
 
 /** Web push only applies to the browser/PWA build, and needs the platform APIs. */
 export function webPushSupported(): boolean {
@@ -47,10 +65,8 @@ export function webPushSupported(): boolean {
 }
 
 export function webPushConfigured(): boolean {
-    return !!VAPID_PUBLIC_KEY;
+    return !!vapidPublicKey();
 }
-
-export const WEBPUSH_APP_ID = APP_ID;
 
 // Set once this page has registered its pusher, so the service worker is
 // posting this account's notifications.
@@ -109,18 +125,6 @@ export async function readWebPushState(): Promise<WebPushDebug> {
     return base;
 }
 
-function urlBase64ToUint8Array(base64String: string): ArrayBuffer {
-    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-    const base64 = (base64String + padding)
-        .replace(/-/g, "+")
-        .replace(/_/g, "/");
-    const raw = atob(base64);
-    const buf = new ArrayBuffer(raw.length);
-    const view = new Uint8Array(buf);
-    for (let i = 0; i < raw.length; i++) view[i] = raw.charCodeAt(i);
-    return buf;
-}
-
 function bufToBase64Url(buf: ArrayBuffer | null): string {
     if (!buf) return "";
     const bytes = new Uint8Array(buf);
@@ -154,11 +158,18 @@ export async function initWebPush(
 
     const reg = await navigator.serviceWorker.ready;
 
+    const key = vapidPublicKey()!;
     let sub = await reg.pushManager.getSubscription();
+    // The deployment changed its VAPID key: the old subscription can no longer
+    // be signed for, so replace it (the stale pusher is cleaned up below).
+    if (sub && !subscriptionUsesKey(sub.options?.applicationServerKey, key)) {
+        await sub.unsubscribe().catch(() => false);
+        sub = null;
+    }
     if (!sub) {
         sub = await reg.pushManager.subscribe({
             userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY!),
+            applicationServerKey: vapidKeyBytes(key).buffer as ArrayBuffer,
         });
     }
 
@@ -179,7 +190,7 @@ async function registerWebPusher(
     try {
         await (matrixClient as any).setPusher({
             kind: "http",
-            app_id: APP_ID,
+            app_id: webPushAppId(),
             app_display_name: "Zam (Web)",
             // Carries the Matrix device id so a later registration can find
             // this browser's superseded pushers (removeStaleWebPushers). The
@@ -190,7 +201,7 @@ async function registerWebPusher(
             pushkey: p256dh,
             lang: navigator.language || "en",
             data: {
-                url: PUSH_GATEWAY_URL,
+                url: pushGatewayUrl(),
                 format: "event_id_only",
                 // Sygnal's webpush pushkin reads endpoint/auth from data and
                 // the p256dh key from the Matrix pusher pushkey.
@@ -221,12 +232,16 @@ async function registerWebPusher(
                 format: p.data?.format as string | undefined,
                 default_payload: p.data?.default_payload as unknown,
             }));
-            const status = checkPusherGateway(PUSH_GATEWAY_URL, [APP_ID], list);
+            const status = checkPusherGateway(
+                pushGatewayUrl(),
+                [webPushAppId()],
+                list,
+            );
             if (status.status === "mismatch") {
                 console.warn(
                     `[webpush] Push gateway mismatch: the homeserver routes this device's pushes to ${status.mismatchedUrls.join(
                         ", ",
-                    )} instead of ${PUSH_GATEWAY_URL}`,
+                    )} instead of ${pushGatewayUrl()}`,
                 );
             }
         } catch {
@@ -264,7 +279,7 @@ async function removeStaleWebPushers(
         const res = await (matrixClient as any).getPushers();
         for (const p of (res?.pushers ?? []) as any[]) {
             if (
-                p.app_id === APP_ID &&
+                p.app_id === webPushAppId() &&
                 (p.device_display_name === webPusherDisplayName(deviceId) ||
                     p.data?.zam_device_id === deviceId) &&
                 typeof p.pushkey === "string" &&
@@ -275,7 +290,7 @@ async function removeStaleWebPushers(
                 await (matrixClient as any)
                     .setPusher({
                         kind: null,
-                        app_id: APP_ID,
+                        app_id: webPushAppId(),
                         pushkey: p.pushkey,
                         app_display_name: "",
                         device_display_name: "",
@@ -311,7 +326,7 @@ export async function teardownWebPush(
                         .map((pushkey) =>
                             (matrixClient as any).setPusher({
                                 kind: null,
-                                app_id: APP_ID,
+                                app_id: webPushAppId(),
                                 pushkey,
                                 app_display_name: "",
                                 device_display_name: "",
