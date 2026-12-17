@@ -32,7 +32,6 @@
         onTypingEvent,
         getOwnUserId,
         sendEmote,
-        joinRoomByAlias,
         leaveRoom,
         inviteUser,
         setRoomTopic,
@@ -251,6 +250,8 @@
     import { isFileTooLargeError } from "$lib/utils/uploadLimits";
     import { discardRoomSession } from "$lib/matrix/crypto";
     import { matrixErrorMessage } from "$lib/utils/knock";
+    import { parseJoinAddress } from "$lib/utils/joinProgress";
+    import { startJoin } from "$lib/stores/joins.svelte";
     import { policyErrorText } from "$lib/utils/policyRejection";
     import { isInviteBlockedError } from "$lib/utils/inviteBlocking";
     import { scrollBehavior } from "$lib/utils/motionPreference";
@@ -1550,9 +1551,17 @@
 
     async function runSlashAction(command: SlashCommand, arg: string) {
         switch (command.name) {
-            case "join":
-                await joinRoomByAlias(arg.trim());
+            case "join": {
+                const target = parseJoinAddress(arg);
+                if (!target)
+                    throw new Error(
+                        t("quickActions.enterARoomAddressRoomServer"),
+                    );
+                // Not awaited: the join runs on in the room list, and a
+                // toast offers to open the room once it is in.
+                void startJoin({ address: target.address, attached: false });
                 break;
+            }
             case "part":
                 await leaveRoom(roomId);
                 break;
