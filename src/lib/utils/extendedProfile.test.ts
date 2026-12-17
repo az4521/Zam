@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+    applyFieldOps,
     PROFILE_FIELDS,
     buildBiography,
     buildStatus,
@@ -376,5 +377,36 @@ describe("isSameStatus", () => {
         expect(isSameStatus("🏃 brb", null)).toBe(false);
         expect(isSameStatus("", status)).toBe(false);
         expect(isSameStatus(undefined, status)).toBe(false);
+    });
+});
+
+describe("applyFieldOps", () => {
+    it("sets and removes keys on a copy, leaving the original alone", () => {
+        const saved = { "m.pronouns": [{ summary: "she/her" }], keep: 1 };
+        const next = applyFieldOps(saved, [
+            { key: "m.pronouns", value: null },
+            { key: "m.biography", value: { "m.text": [{ body: "hi" }] } },
+        ]);
+        expect(next).toEqual({
+            keep: 1,
+            "m.biography": { "m.text": [{ body: "hi" }] },
+        });
+        expect(saved["m.pronouns"]).toBeDefined();
+    });
+
+    it("reads back what planFieldWrite plans", () => {
+        const saved = { "io.fsky.nyx.pronouns": [{ summary: "he/him" }] };
+        const value = [{ summary: "they/them" }];
+        const next = applyFieldOps(
+            saved,
+            planFieldWrite(saved, PROFILE_FIELDS.pronouns, value),
+        );
+        expect(readField(next, PROFILE_FIELDS.pronouns)).toEqual(value);
+    });
+
+    it("treats a missing profile as empty", () => {
+        expect(applyFieldOps(null, [{ key: "a", value: 1 }])).toEqual({
+            a: 1,
+        });
     });
 });

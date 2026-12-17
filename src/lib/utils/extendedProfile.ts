@@ -113,6 +113,22 @@ export function planFieldWrite(
     return [...keys].map((key) => ({ key, value }));
 }
 
+/**
+ * The profile as it will be once `ops` are written: a copy with each op set,
+ * or removed where its value is `null`. Lets a preview show unsaved edits.
+ */
+export function applyFieldOps(
+    profile: ExtendedProfile | null | undefined,
+    ops: readonly FieldOp[],
+): ExtendedProfile {
+    const out: ExtendedProfile = { ...profile };
+    for (const { key, value } of ops) {
+        if (value === null) delete out[key];
+        else out[key] = value;
+    }
+    return out;
+}
+
 // ── Pronouns (MSC4247) ─────────────────────────────────────────────────────
 
 export interface Pronoun {

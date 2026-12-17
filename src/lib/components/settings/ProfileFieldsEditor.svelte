@@ -9,17 +9,14 @@
     import { Smile, X } from "lucide-svelte";
     import EmojiPicker from "$lib/components/ui/EmojiPicker.svelte";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
-    import ProfileCardPreview from "$lib/components/ui/ProfileCardPreview.svelte";
+    import UserProfileCard from "$lib/components/ui/UserProfileCard.svelte";
     import { auth } from "$lib/stores/auth.svelte";
     import { changeOwnStatusMessage } from "$lib/stores/presence.svelte";
     import {
         setShareCallStatus,
         settingsState,
     } from "$lib/stores/settings.svelte";
-    import {
-        colourForPreference,
-        setCachedProfile,
-    } from "$lib/stores/profileFields.svelte";
+    import { setCachedProfile } from "$lib/stores/profileFields.svelte";
     import {
         DEFAULT_COLOUR_ON_DARK,
         DEFAULT_COLOUR_ON_LIGHT,
@@ -46,7 +43,7 @@
         splitTimezone,
         timezoneCityLabel,
         planFieldWrite,
-        formatLocalTime,
+        applyFieldOps,
         formatStatusMessage,
         planLegacyStatusMirror,
         pronounsToText,
@@ -182,25 +179,6 @@
         return mxcToHttp(bannerMxc, px.width, px.height, "scale");
     });
 
-    // The card preview shows the drafts, so edits show before Save. Fields the
-    // server refuses are left out, as they would never reach the card.
-    const previewBannerSrc = $derived.by(() => {
-        if (!allowed(PROFILE_FIELDS.banner)) return null;
-        const px = bannerThumbSize(288, 64, globalThis.devicePixelRatio);
-        return mxcToHttp(bannerMxc, px.width, px.height, "scale");
-    });
-    const previewTimezone = $derived(
-        allowed(PROFILE_FIELDS.timezone) ? parseTimezone(timezoneText) : null,
-    );
-    const previewColour = $derived(
-        allowed(PROFILE_FIELDS.usernameColour) && colourDark && colourLight
-            ? colourForPreference({
-                  on_dark: colourDark,
-                  on_light: colourLight,
-              })
-            : undefined,
-    );
-
     function resetDrafts() {
         pronounsText = pronounsToText(savedPronouns);
         statusText = savedStatus?.text ?? "";
@@ -270,10 +248,9 @@
         connectionRows = connectionRows.filter((_, i) => i !== index);
     }
 
-    async function save() {
-        if (busy || !dirty || problem) return;
-        busy = true;
-        error = "";
+    // The writes Save would make. The card preview applies them to the saved
+    // profile, so it shows exactly what others will see after saving.
+    const pendingOps = $derived.by(() => {
         const ops: FieldOp[] = [];
         const plan = (
             field: FieldKeys,
@@ -318,6 +295,16 @@
             connectionsDirty,
             buildConnections(connectionRows),
         );
+        return ops;
+    });
+    const previewProfile = $derived(applyFieldOps(extProfile, pendingOps));
+
+    async function save() {
+        if (busy || !dirty || problem) return;
+        busy = true;
+        error = "";
+        const ops = pendingOps;
+        const status = buildStatus(statusText, statusEmoji);
         try {
             for (const op of ops) await setOwnProfileField(op.key, op.value);
             if (statusDirty && allowed(PROFILE_FIELDS.status)) {
@@ -371,30 +358,12 @@
                 >{t("profileFieldsEditor.cardPreview")}</span
             >
             <div class="mt-1">
-                <ProfileCardPreview
-                    userId={auth.userId ?? ""}
-                    {displayName}
-                    {avatarSrc}
-                    bannerSrc={previewBannerSrc}
-                    nameColour={previewColour}
-                    pronouns={allowed(PROFILE_FIELDS.pronouns)
-                        ? pronounsText.trim()
-                        : ""}
-                    statusLine={allowed(PROFILE_FIELDS.status)
-                        ? formatStatusMessage(
-                              buildStatus(statusText, statusEmoji),
-                          )
-                        : ""}
-                    bio={allowed(PROFILE_FIELDS.biography)
-                        ? bioText.trim()
-                        : ""}
-                    localTime={previewTimezone
-                        ? formatLocalTime(previewTimezone, new Date())
-                        : null}
-                    timezone={previewTimezone}
-                    connections={allowed(PROFILE_FIELDS.connections)
-                        ? (buildConnections(connectionRows) ?? [])
-                        : []}
+                <UserProfileCard
+                    preview={{
+                        profile: previewProfile,
+                        displayName,
+                        avatarSrc,
+                    }}
                 />
             </div>
         </div>
