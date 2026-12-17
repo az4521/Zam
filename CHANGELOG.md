@@ -4,6 +4,18 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.68.8
+
+✨ **New**
+
+- **Right-click menu on links and images in the desktop app.** Right-clicking a link or image now opens Zam's menu with Open link, Copy link address, Copy image, and Save image at the top; right-click again while it is open for the system menu.
+
+🐛 **Fixed**
+
+- **Lower memory use when streaming encrypted videos and files.** Integrity verification now hashes chunks incrementally instead of keeping the whole encrypted file in memory.
+- **Faster startup and smaller initial bundle.** On-demand panels, call views, emoji picker, and optional desktop modules now load only when needed, and the desktop static server caches immutable assets and serves packed Twemoji directly.
+- **Faster large file-transfer hashing and fewer cache evictions.** File-transfer hash trees compute synchronously, message shield lookups use LRU eviction, IndexedDB mirror dirty-key tracking is bounded, and an audio preview blob URL leak on unmount is fixed.
+
 ## v1.68.7
 
 🐛 **Fixed**
