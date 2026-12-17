@@ -4,6 +4,25 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.68.9
+
+✨ **New**
+
+- **Right-click menu in the lightbox.** Right-clicking an image or video in the fullscreen viewer now opens Zam's own menu (Copy image, Save image/Download, Copy link address, Open in browser, favourite toggle, zoom/fit controls, and Jump to message) instead of closing the viewer; hold Shift or right-click again on desktop for the system menu.
+
+🐛 **Fixed**
+
+- **Closed games no longer stream a black screen.** Windows screen sharing now exits cleanly when the shared game closes or exits instead of continuing on a black frame.
+- **Switching shared windows updates the video too.** Changing the shared source now flushes old queued frames and swaps smoothly to the new window's video alongside its audio.
+- **Clear screen shares regardless of tile size.** A screen share no longer drops to the blurry half-size layer on cramped or high-DPI layouts while other viewers see it sharp, and toggling Watch resets any previous quality cap.
+- **Screen-share audio sync and smoothness.** Screen-share video and audio share a synchronized stream across both CPU and GPU encoding, and startup/keyframe stalls on Windows shares are cleaned up.
+- **Manual Windows installer updates work while Zam is in the tray.** The setup installer now asks a running Zam to quit cleanly before replacing files.
+- **Hardware video encoding auto-disable is less hair-trigger.** Only repeated encoder crashes within 10 minutes turn off GPU encoding, and driver or Chromium updates clear stale crash flags automatically.
+- **More reliable profile presence on matrix.org.** Profile-based presence survives rate limits and transient fetch errors without locking out for the session.
+- **Rich presence stays hidden while invisible.** Going invisible immediately clears published rich presence activity and keeps it off until you return online.
+- **Smoother forward pagination when scrolling down through history.** Timeline scrolling anchors cleanly without jumping, prefetches ahead, and rejoins live chat smoothly.
+- **No error toast after sending an image.** Fixed `"Cannot create property 'scrollTop' on symbol 'Symbol(uninitialized)'"` when the composer unmounts right after sending.
+
 ## v1.68.8
 
 ✨ **New**
