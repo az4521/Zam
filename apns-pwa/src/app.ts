@@ -23,7 +23,23 @@ const DEFAULT_VAPID_PUBLIC_KEY =
 const DEFAULT_PUSH_GATEWAY_URL =
     "https://sygnal.crafty.moe/_matrix/push/v1/notify";
 const DEFAULT_APP_ID = "moe.crafty.matrix.webpush";
-const SW_SCRIPT_URL = "./sw.js?v=7";
+const SW_SCRIPT_URL = "./sw.js?v=8";
+
+function clearAppBadgeSafe(): void {
+    try {
+        const nav = navigator as Navigator & {
+            clearAppBadge?: () => Promise<void>;
+            setAppBadge?: (count?: number) => Promise<void>;
+        };
+        if (typeof nav.clearAppBadge === "function") {
+            void nav.clearAppBadge().catch(() => {});
+        } else if (typeof nav.setAppBadge === "function") {
+            void nav.setAppBadge(0).catch(() => {});
+        }
+    } catch {
+        // ignore
+    }
+}
 
 const config = {
     pushGatewayUrl: DEFAULT_PUSH_GATEWAY_URL,
@@ -1963,6 +1979,7 @@ window.addEventListener("DOMContentLoaded", async () => {
 
     document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
+            clearAppBadgeSafe();
             void checkPendingHandoff();
         }
     });
@@ -1973,6 +1990,7 @@ window.addEventListener("DOMContentLoaded", async () => {
         void checkPendingHandoff();
     });
 
+    clearAppBadgeSafe();
     void checkPendingHandoff();
 
     await loadConfig();

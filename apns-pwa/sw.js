@@ -8,7 +8,7 @@ const HEADLESS_DECRYPT_TIMEOUT_MS = 12000;
 const METADATA_FETCH_TIMEOUT_MS = 4000;
 
 try {
-    importScripts("./sw-crypto.js?v=7");
+    importScripts("./sw-crypto.js?v=8");
 } catch {
     // Crypto bundle absent or failed to load; encrypted messages fall back to generic text.
 }
@@ -124,18 +124,15 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-    event.waitUntil(self.clients.claim());
+    event.waitUntil(Promise.all([self.clients.claim(), clearAppBadge()]));
 });
 
-function updateAppBadge(count) {
+function clearAppBadge() {
     try {
+        if (typeof self.navigator?.clearAppBadge === "function") {
+            return self.navigator.clearAppBadge().catch(() => {});
+        }
         if (typeof self.navigator?.setAppBadge === "function") {
-            if (typeof count === "number" && count > 0) {
-                return self.navigator.setAppBadge(count).catch(() => {});
-            }
-            if (typeof self.navigator?.clearAppBadge === "function") {
-                return self.navigator.clearAppBadge().catch(() => {});
-            }
             return self.navigator.setAppBadge(0).catch(() => {});
         }
     } catch {
@@ -402,12 +399,12 @@ self.addEventListener("push", (event) => {
                             }
                         }
                     }
-                    await updateAppBadge(0);
+                    await clearAppBadge();
                     return;
                 }
 
                 if (push.kind === "badge") {
-                    await updateAppBadge(push.unread);
+                    await clearAppBadge();
                     return;
                 }
 
@@ -600,9 +597,7 @@ self.addEventListener("push", (event) => {
                     body = push.message;
                 }
 
-                if (typeof push.unread === "number") {
-                    await updateAppBadge(push.unread);
-                }
+                await clearAppBadge();
 
                 const options = {
                     body,
@@ -635,6 +630,7 @@ self.addEventListener("notificationclick", (event) => {
     event.notification.close();
     event.waitUntil(
         (async () => {
+            await clearAppBadge();
             const data = event.notification.data || {};
             const roomId = data.roomId;
             const eventId = data.eventId;
