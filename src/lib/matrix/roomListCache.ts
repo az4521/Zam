@@ -157,11 +157,14 @@ function rawOf(ev: MatrixEvent): Partial<IEvent> {
     return { ...ev.event };
 }
 
+export type SnapshotUnreadVerdict =
+    boolean | { unread: boolean; highlight: number };
+
 /** Snapshot the joined rooms of a client whose room list is complete. */
 export function buildSnapshot(
     client: MatrixClient,
     accountDataTypes: readonly string[] = CACHED_ACCOUNT_DATA_TYPES,
-    unreadOf?: (room: Room) => boolean,
+    unreadOf?: (room: Room) => SnapshotUnreadVerdict,
 ): RoomListSnapshot {
     const accountData: Partial<IEvent>[] = [];
     for (const type of accountDataTypes) {
@@ -226,6 +229,21 @@ export function buildSnapshot(
             const member = current.getStateEvents("m.room.member", sender);
             if (member) state.push(rawOf(member));
         }
+        const rawUnread = unreadOf?.(room);
+        const unread =
+            typeof rawUnread === "object" && rawUnread !== null
+                ? rawUnread.unread
+                : rawUnread;
+        const highlight =
+            typeof rawUnread === "object" && rawUnread !== null
+                ? rawUnread.highlight
+                : room.getUnreadNotificationCount(
+                      NotificationCountType.Highlight,
+                  );
+        const total =
+            typeof rawUnread === "object" && rawUnread !== null && !unread
+                ? 0
+                : room.getUnreadNotificationCount(NotificationCountType.Total);
         rooms.push({
             roomId: room.roomId,
             state,
@@ -234,11 +252,9 @@ export function buildSnapshot(
             heroes: heroes?.length ? heroes.map((h) => ({ ...h })) : undefined,
             joined: room.getJoinedMemberCount(),
             invited: room.getInvitedMemberCount(),
-            total: room.getUnreadNotificationCount(NotificationCountType.Total),
-            highlight: room.getUnreadNotificationCount(
-                NotificationCountType.Highlight,
-            ),
-            unread: unreadOf?.(room),
+            total,
+            highlight,
+            unread,
         });
     }
     return { v: SNAPSHOT_VERSION, savedAt: Date.now(), accountData, rooms };

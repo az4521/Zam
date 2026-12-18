@@ -248,7 +248,7 @@ import {
     snapshotKey,
     type MaterializedCache,
 } from "./roomListCache";
-import { BootUnread } from "$lib/utils/bootUnread";
+import { BootUnread, type UnreadVerdict } from "$lib/utils/bootUnread";
 import { ReceiptsLoaded } from "$lib/utils/receiptsLoaded";
 import {
     bindLearnedMediaSizes,
@@ -455,6 +455,12 @@ import {
     joinedSpaceDescendants,
     type NicknameWalkNode,
 } from "$lib/utils/spaceDescendants";
+import {
+    selectSupersededMemberCandidates,
+    shouldRedactReplacedMember,
+    type OwnMemberSnapshot,
+    type ProfileChange,
+} from "$lib/utils/profileChangeRedaction";
 import { mapWithConcurrency } from "$lib/utils/async";
 import { createBoundedIdMap } from "$lib/utils/notifyDecrypted";
 import { isCustomNotifyType } from "$lib/utils/customEventNotify";
@@ -2881,6 +2887,8 @@ export function stopClient(): void {
     localReadMarks.clear();
     locallyClearedUnread.clear();
     bootUnread.releaseAll();
+    receiptsLoaded.reset();
+    receiptsLoadedClient = null;
 }
 
 const pendingLeaves = new Set<string>();
@@ -3016,7 +3024,30 @@ function markReceiptsApplied(client: MatrixClient, roomIds: string[]): void {
     if (matrixClient !== client) return;
     const added = receiptsLoaded.applied(roomIds);
     if (added.length === 0) return;
+    let clearedUnread = false;
+    for (const roomId of added) {
+        const room = client.getRoom(roomId);
+        if (room && clearStaleEncryptedUnread(room)) clearedUnread = true;
+    }
     for (const cb of receiptsLoadedSubscribers) cb(added);
+    for (const cb of roomUpdateSubscribers) cb();
+    notifyLocalUnreadChange(added[0]);
+    if (clearedUnread && added.length > 1) {
+        for (const roomId of added.slice(1)) notifyLocalUnreadChange(roomId);
+    }
+}
+
+/** Whether `roomId`'s read receipts have arrived in memory yet. */
+export function isRoomReceiptsLoaded(roomId: string): boolean {
+    return receiptsLoaded.isLoaded(roomId);
+}
+
+/** Fires with newly-loaded room ids once their read receipts have arrived. */
+export function onAnyReceiptsLoaded(
+    callback: (roomIds: string[]) => void,
+): () => void {
+    receiptsLoadedSubscribers.add(callback);
+    return () => receiptsLoadedSubscribers.delete(callback);
 }
 
 /** Fires once this room's read receipts have arrived (see receiptsLoaded.ts). */
@@ -3045,7 +3076,7 @@ const SNAPSHOT_SAVE_INTERVAL_MS = 2 * 60_000;
 const PREFERRED_DECRYPT_WAIT_MS = 500;
 
 // What each room was last saved as (restored at boot, updated on every save).
-const savedUnread = new Map<string, boolean>();
+const savedUnreadVerdicts = new Map<string, UnreadVerdict>();
 
 /**
  * The unread verdict to SAVE for a room. The room list completes before every
@@ -3055,23 +3086,29 @@ const savedUnread = new Map<string, boolean>();
  * receipt keeps what was saved before. The server's counts and "marked unread"
  * are always trusted, and so is the check once we know where we have read to.
  */
-function snapshotUnread(room: Room): boolean {
-    const unread = getRoomUnreadInfo(room).unread;
-    let verdict = unread;
+function snapshotUnreadVerdict(room: Room): UnreadVerdict {
+    const info = getRoomUnreadInfo(room);
+    let unread = info.unread;
+    let highlight = unread ? info.highlight : 0;
     if (unread && getUnreadCount(room) < 1 && !getMarkedUnread(room)) {
         const userId = matrixClient?.getUserId();
         const knowsReceipt =
             !!userId &&
             (room.getEventReadUpTo(userId) !== null ||
                 ownReceiptTs(room, userId) !== null);
-        if (!knowsReceipt) verdict = savedUnread.get(room.roomId) ?? false;
+        if (!knowsReceipt) {
+            const prev = savedUnreadVerdicts.get(room.roomId);
+            unread = prev?.unread ?? false;
+            highlight = unread ? (prev?.highlight ?? 0) : 0;
+        }
     }
-    savedUnread.set(room.roomId, verdict);
+    const verdict: UnreadVerdict = { unread, highlight };
+    savedUnreadVerdicts.set(room.roomId, verdict);
     return verdict;
 }
 
 function resetRoomListCache(): void {
-    savedUnread.clear();
+    savedUnreadVerdicts.clear();
     bootUnread.clearSaved();
     roomListCache = null;
     roomListComplete = false;
@@ -3195,14 +3232,23 @@ async function hydrateRoomListCache(
     for (const [spaceId, list] of Object.entries(snapshot.hierarchies ?? {}))
         if (!hierarchyCache.has(spaceId)) setHierarchyCache(spaceId, list);
     roomListCache = cache;
-    for (const r of snapshot.rooms)
-        if (r.unread !== undefined) savedUnread.set(r.roomId, r.unread);
+    for (const r of snapshot.rooms) {
+        if (r.unread !== undefined) {
+            savedUnreadVerdicts.set(r.roomId, {
+                unread: !!r.unread,
+                highlight: r.unread ? (r.highlight ?? 0) : 0,
+            });
+        }
+    }
     bootUnread.restore(
         snapshot.rooms
             .filter((r) => r.unread !== undefined)
             .map((r) => [
                 r.roomId,
-                { unread: !!r.unread, highlight: r.highlight ?? 0 },
+                {
+                    unread: !!r.unread,
+                    highlight: r.unread ? (r.highlight ?? 0) : 0,
+                },
             ]),
     );
     void decryptCachedEvents(client, cache, preferredRoomId);
@@ -3261,7 +3307,7 @@ async function saveRoomListSnapshot(
     // the old snapshot instead would bring left rooms back on the next
     // offline start.
     await saveSnapshot(snapshotKey(userId, deviceId), {
-        ...buildSnapshot(client, undefined, snapshotUnread),
+        ...buildSnapshot(client, undefined, snapshotUnreadVerdict),
         hierarchies: Object.fromEntries(hierarchyCache),
     });
 }
@@ -4518,6 +4564,12 @@ export function getThreadUnread(
 
 /** Whether the room has ANY unread thread notification (SDK aggregate). */
 export function roomHasThreadUnread(room: Room): boolean {
+    if (
+        roomListCache?.rooms.get(room.roomId) === room ||
+        (room.getMyMembership() === "join" &&
+            !receiptsLoaded.isLoaded(room.roomId))
+    )
+        return false;
     return room.hasThreadUnreadNotification();
 }
 
@@ -6097,22 +6149,197 @@ export async function fetchOwnProfile(): Promise<{
  * Anyone's global profile, for surfaces that have no room to read a member
  * from (a draft DM). Null fields when the server has none or refuses.
  */
-export async function fetchUserProfile(
-    userId: string,
-): Promise<{ displayName: string | null; avatarUrl: string | null }> {
-    if (!matrixClient) return { displayName: null, avatarUrl: null };
+export async function fetchUserProfile(userId: string): Promise<{
+    displayName: string | null;
+    avatarUrl: string | null;
+    avatarMxc: string | null;
+}> {
+    if (!matrixClient)
+        return { displayName: null, avatarUrl: null, avatarMxc: null };
     const profile = await matrixClient
         .getProfileInfo(userId)
         .catch(() => ({}) as { displayname?: string; avatar_url?: string });
+    const avatarMxc = profile.avatar_url ?? null;
     return {
         displayName: profile.displayname ?? null,
-        avatarUrl: mxcToHttp(profile.avatar_url ?? null, 96),
+        avatarUrl: mxcToHttp(avatarMxc, 96),
+        avatarMxc,
     };
+}
+
+const PROFILE_REDACTION_WINDOW_MS = 30_000;
+const PROFILE_REDACTION_CONCURRENCY = 4;
+
+function snapshotOwnMemberEvent(
+    room: Room,
+    userId: string,
+): OwnMemberSnapshot | null {
+    const ev = room.currentState.getStateEvents("m.room.member", userId);
+    const eventId = ev?.getId();
+    if (!ev || !eventId) return null;
+    const content = ev.getContent();
+    return {
+        roomId: room.roomId,
+        eventId,
+        sender: ev.getSender() ?? "",
+        membership:
+            typeof content?.membership === "string"
+                ? content.membership
+                : room.getMyMembership(),
+        avatarUrl:
+            typeof content?.avatar_url === "string" ? content.avatar_url : null,
+        displayName:
+            typeof content?.displayname === "string"
+                ? content.displayname
+                : null,
+        redacted: ev.isRedacted(),
+        canSendRedaction: room.currentState.maySendEvent(
+            "m.room.redaction",
+            userId,
+        ),
+    };
+}
+
+/**
+ * Redact superseded `m.room.member` events across joined rooms after a global
+ * display name or avatar change, waiting until each room's replacement member
+ * event is confirmed in place so the current state event is never redacted.
+ */
+async function redactOldMemberEventsAfterGlobalChange(
+    owner: ReturnType<typeof captureClient>,
+    change: ProfileChange,
+    applyChange: () => Promise<unknown>,
+): Promise<void> {
+    const client = ownedClientOrThrow(owner);
+    const userId = client.getUserId();
+    if (!userId) {
+        await applyChange();
+        return;
+    }
+    const snapshots = client
+        .getRooms()
+        .map((r) => snapshotOwnMemberEvent(r, userId))
+        .filter((s): s is OwnMemberSnapshot => s !== null);
+    const candidates = selectSupersededMemberCandidates(
+        snapshots,
+        userId,
+        change,
+    );
+    if (candidates.size === 0) {
+        await applyChange();
+        return;
+    }
+
+    const queue: Array<{ roomId: string; eventId: string }> = [];
+    let draining = false;
+    let applied = false;
+    let cleaned = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let offTeardown: (() => void) | null = null;
+
+    const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        if (timer !== null) {
+            clearTimeout(timer);
+            timer = null;
+        }
+        client.off(RoomStateEvent.Events, onState as never);
+        offTeardown?.();
+        offTeardown = null;
+    };
+
+    const drain = async () => {
+        if (draining) return;
+        draining = true;
+        try {
+            while (queue.length > 0) {
+                const batch = queue.splice(0, queue.length);
+                await mapWithConcurrency(
+                    batch,
+                    PROFILE_REDACTION_CONCURRENCY,
+                    async (item) => {
+                        const live = ownedClient(owner);
+                        if (!live) {
+                            cleanup();
+                            return;
+                        }
+                        await live
+                            .redactEvent(item.roomId, item.eventId)
+                            .catch(() => {});
+                    },
+                );
+            }
+        } finally {
+            draining = false;
+        }
+    };
+
+    const enqueueIfReplaced = (roomId: string, ev: MatrixEvent) => {
+        const oldEventId = shouldRedactReplacedMember(
+            candidates.get(roomId),
+            {
+                type: ev.getType(),
+                stateKey: ev.getStateKey(),
+                eventId: ev.getId(),
+                membership:
+                    typeof ev.getContent()?.membership === "string"
+                        ? ev.getContent().membership
+                        : null,
+            },
+            userId,
+        );
+        if (!oldEventId) return;
+        candidates.delete(roomId);
+        queue.push({ roomId, eventId: oldEventId });
+        if (applied) {
+            void drain();
+            if (candidates.size === 0) cleanup();
+        }
+    };
+
+    const onState = (ev: MatrixEvent) => {
+        const rid = ev.getRoomId();
+        if (rid && candidates.has(rid)) enqueueIfReplaced(rid, ev);
+    };
+
+    client.on(RoomStateEvent.Events, onState as never);
+    offTeardown = onSessionTeardown(cleanup);
+
+    try {
+        await applyChange();
+    } catch (err) {
+        cleanup();
+        throw err;
+    }
+
+    if (!ownedClient(owner)) {
+        cleanup();
+        return;
+    }
+    applied = true;
+    for (const roomId of [...candidates.keys()]) {
+        const room = client.getRoom(roomId);
+        const ev = room?.currentState.getStateEvents("m.room.member", userId);
+        if (ev) enqueueIfReplaced(roomId, ev);
+    }
+    if (queue.length > 0) void drain();
+    if (candidates.size === 0) {
+        cleanup();
+    } else {
+        timer = setTimeout(cleanup, PROFILE_REDACTION_WINDOW_MS);
+    }
 }
 
 export async function setOwnDisplayName(name: string): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    await matrixClient.setDisplayName(name);
+    const owner = captureClient();
+    const client = ownedClientOrThrow(owner);
+    await redactOldMemberEventsAfterGlobalChange(
+        owner,
+        { kind: "displayname", next: name || null },
+        () => client.setDisplayName(name),
+    );
 }
 
 // ── Per-room and per-space nicknames ──────────────────────────────────────
@@ -6175,13 +6402,23 @@ async function writeOwnRoomNickname(
     delete content.join_authorised_via_users_server;
     if (displayname) content.displayname = displayname;
     else delete content.displayname;
-    await (client as any).sendStateEvent(
+    const snap = snapshotOwnMemberEvent(room, userId);
+    const oldEventId = snap
+        ? selectSupersededMemberCandidates([snap], userId, {
+              kind: "displayname",
+              next: displayname,
+          }).get(roomId)
+        : undefined;
+    const res = (await (client as any).sendStateEvent(
         roomId,
         "m.room.member",
         content,
         userId,
-    );
+    )) as { event_id?: string } | undefined;
     ownedClientOrThrow(owner);
+    if (oldEventId && res?.event_id && res.event_id !== oldEventId) {
+        void client.redactEvent(roomId, oldEventId).catch(() => {});
+    }
 }
 
 /** Set (or with an empty name, reset) the user's nickname in one room. */
@@ -6231,7 +6468,13 @@ export async function setOwnSpaceNickname(
 /** Set (mxc URI) or clear (empty string) the logged-in user's avatar. */
 export async function setOwnAvatarMxc(mxc: string): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    await matrixClient.setAvatarUrl(mxc);
+    const owner = captureClient();
+    const client = ownedClientOrThrow(owner);
+    await redactOldMemberEventsAfterGlobalChange(
+        owner,
+        { kind: "avatar", next: mxc || null },
+        () => client.setAvatarUrl(mxc),
+    );
 }
 
 /**
@@ -7421,6 +7664,16 @@ export function getRoomUnreadInfo(room: Room): {
     // Still waiting on sync for this room: show what it was at the last run.
     const held = bootUnread.get(room.roomId);
     if (held) return held;
+    // Before sync delivers receipts for this room (cached rooms never have them,
+    // and sliding sync delivers receipts after room data), do not compute unread
+    // or mention indicators from an incomplete state.
+    if (
+        roomListCache?.rooms.get(room.roomId) === room ||
+        (room.getMyMembership() === "join" &&
+            !receiptsLoaded.isLoaded(room.roomId))
+    ) {
+        return { unread: false, highlight: 0 };
+    }
     let highlight = getHighlightCount(room);
     let total = getUnreadCount(room);
     const userId = matrixClient?.getUserId();
@@ -7487,7 +7740,8 @@ function clearStaleEncryptedUnread(room: Room): boolean {
         }
     }
     const newestNotificationRead = newest
-        ? receiptCoversRoomEvent(room, userId, newest)
+        ? newest.getSender() === userId ||
+          receiptCoversRoomEvent(room, userId, newest)
         : null;
     if (
         !isStaleLocalUnread({

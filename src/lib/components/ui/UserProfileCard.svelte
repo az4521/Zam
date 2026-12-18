@@ -35,6 +35,9 @@
         unblockUser,
     } from "$lib/stores/ignoredUsers.svelte";
     import {
+        fetchUserProfile,
+        getKnownUserAvatarUrl,
+        getKnownUserDisplayName,
         getMemberAvatar,
         getMutualRoomsWith,
         getMyPowerRank,
@@ -84,6 +87,7 @@
     } from "$lib/utils/presence";
     import {
         popoutPosition,
+        resolveProfileIdentity,
         summarizeMutualRooms,
     } from "$lib/utils/profileCard";
     import {
@@ -185,20 +189,40 @@
                 ?.tag ?? null
         );
     });
-    const displayName = $derived(
-        preview
-            ? preview.displayName.trim() || userId
-            : (void roomsState.roomsTick,
-              member ? memberDisplayName(member) : userId),
+    let fetchedProfile = $state<{
+        userId: string;
+        displayName: string | null;
+        avatarMxc: string | null;
+    } | null>(null);
+    $effect(() => {
+        if (!open || preview || !userId || member) {
+            untrack(() => {
+                if (fetchedProfile && fetchedProfile.userId !== userId)
+                    fetchedProfile = null;
+            });
+            return;
+        }
+        const target = userId;
+        let stale = false;
+        void fetchUserProfile(target).then((p) => {
+            if (!stale) {
+                fetchedProfile = {
+                    userId: target,
+                    displayName: p.displayName,
+                    avatarMxc: p.avatarMxc,
+                };
+            }
+        });
+        return () => {
+            stale = true;
+        };
+    });
+
+    const fetchedForUser = $derived(
+        fetchedProfile && fetchedProfile.userId === userId
+            ? fetchedProfile
+            : null,
     );
-    const avatarSrc = $derived(
-        preview
-            ? preview.avatarSrc
-            : (void roomsState.roomsTick,
-              room && userId ? getMemberAvatar(room, userId) : null),
-    );
-    const presence = $derived(userId ? presenceFor(userId) : null);
-    const dotState = $derived(presence?.state ?? "offline");
 
     // Extended profile (MSC4133 and friends). Hidden for banned users, as
     // MSC4440 recommends, so a ban also silences their self-description.
@@ -213,6 +237,43 @@
               ? undefined
               : getCachedProfile(userId),
     );
+    const identity = $derived(
+        resolveProfileIdentity({
+            userId,
+            memberDisplayName:
+                (void roomsState.roomsTick,
+                member ? memberDisplayName(member) : null),
+            memberAvatarSrc:
+                (void roomsState.roomsTick,
+                room && userId ? getMemberAvatar(room, userId) : null),
+            extendedDisplayName:
+                typeof extended?.displayname === "string"
+                    ? extended.displayname
+                    : null,
+            extendedAvatarSrc:
+                typeof extended?.avatar_url === "string" && extended.avatar_url
+                    ? mxcToHttp(extended.avatar_url)
+                    : null,
+            fetchedDisplayName: fetchedForUser?.displayName ?? null,
+            fetchedAvatarSrc: fetchedForUser?.avatarMxc
+                ? mxcToHttp(fetchedForUser.avatarMxc)
+                : null,
+            knownDisplayName:
+                (void roomsState.roomsTick,
+                userId ? getKnownUserDisplayName(userId) : null),
+            knownAvatarSrc:
+                (void roomsState.roomsTick,
+                userId ? getKnownUserAvatarUrl(userId) : null),
+        }),
+    );
+    const displayName = $derived(
+        preview ? preview.displayName.trim() || userId : identity.displayName,
+    );
+    const avatarSrc = $derived(
+        preview ? preview.avatarSrc : identity.avatarSrc,
+    );
+    const presence = $derived(userId ? presenceFor(userId) : null);
+    const dotState = $derived(presence?.state ?? "offline");
     const field = (key: keyof typeof PROFILE_FIELDS) =>
         readFieldWithLegacy(extended, PROFILE_FIELDS[key]);
     // Rendered 288 x 64 CSS px (h-16); sized by devicePixelRatio (issue #75).

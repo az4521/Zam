@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { createClient, EventType, MatrixEvent, Room } from "matrix-js-sdk";
+import {
+    createClient,
+    EventType,
+    MatrixEvent,
+    NotificationCountType,
+    Room,
+} from "matrix-js-sdk";
 import {
     buildSnapshot,
     dropRedactedFromSnapshot,
@@ -286,6 +292,24 @@ describe("roomListCache", () => {
             .map((e) => e.getContent().body)
             .filter(Boolean);
         expect(bodies).toEqual(["kept"]);
+    });
+
+    it("stores sanitized unread and highlight verdicts from unreadOf even when raw room counts are stale", () => {
+        const { client, add } = makeClient();
+        const room = add("!chan", [
+            stateEvent("!chan", "m.room.create", "", {}),
+            stateEvent("!chan", "m.room.member", ME, { membership: "join" }),
+        ]);
+        room.setUnreadNotificationCount(NotificationCountType.Total, 4);
+        room.setUnreadNotificationCount(NotificationCountType.Highlight, 2);
+
+        const snap = buildSnapshot(client, undefined, () => ({
+            unread: false,
+            highlight: 0,
+        }));
+        expect(snap.rooms[0].unread).toBe(false);
+        expect(snap.rooms[0].highlight).toBe(0);
+        expect(snap.rooms[0].total).toBe(0);
     });
 });
 

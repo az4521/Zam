@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { popoutPosition, summarizeMutualRooms } from "./profileCard";
+import {
+    popoutPosition,
+    resolveProfileIdentity,
+    summarizeMutualRooms,
+} from "./profileCard";
 
 describe("popoutPosition", () => {
     const card = { width: 288, height: 360 };
@@ -56,5 +60,91 @@ describe("summarizeMutualRooms", () => {
         const res = summarizeMutualRooms([], 3);
         expect(res.shown).toEqual([]);
         expect(res.moreCount).toBe(0);
+    });
+});
+
+describe("resolveProfileIdentity", () => {
+    const ME = "@alice:example.org";
+
+    it("prefers room member values over all fallbacks", () => {
+        expect(
+            resolveProfileIdentity({
+                userId: ME,
+                memberDisplayName: "Room Nick",
+                memberAvatarSrc: "https://hs/room.png",
+                extendedDisplayName: "Extended Name",
+                extendedAvatarSrc: "https://hs/ext.png",
+                fetchedDisplayName: "Fetched Name",
+                fetchedAvatarSrc: "https://hs/fetch.png",
+                knownDisplayName: "Known Name",
+                knownAvatarSrc: "https://hs/known.png",
+            }),
+        ).toEqual({
+            displayName: "Room Nick",
+            avatarSrc: "https://hs/room.png",
+        });
+    });
+
+    it("falls back through extended -> fetched -> known -> userId/null", () => {
+        expect(
+            resolveProfileIdentity({
+                userId: ME,
+                extendedDisplayName: "Extended Name",
+                extendedAvatarSrc: "https://hs/ext.png",
+                fetchedDisplayName: "Fetched Name",
+                fetchedAvatarSrc: "https://hs/fetch.png",
+                knownDisplayName: "Known Name",
+                knownAvatarSrc: "https://hs/known.png",
+            }),
+        ).toEqual({
+            displayName: "Extended Name",
+            avatarSrc: "https://hs/ext.png",
+        });
+
+        expect(
+            resolveProfileIdentity({
+                userId: ME,
+                fetchedDisplayName: "Fetched Name",
+                fetchedAvatarSrc: "https://hs/fetch.png",
+                knownDisplayName: "Known Name",
+                knownAvatarSrc: "https://hs/known.png",
+            }),
+        ).toEqual({
+            displayName: "Fetched Name",
+            avatarSrc: "https://hs/fetch.png",
+        });
+
+        expect(
+            resolveProfileIdentity({
+                userId: ME,
+                knownDisplayName: "Known Name",
+                knownAvatarSrc: "https://hs/known.png",
+            }),
+        ).toEqual({
+            displayName: "Known Name",
+            avatarSrc: "https://hs/known.png",
+        });
+
+        expect(resolveProfileIdentity({ userId: ME })).toEqual({
+            displayName: ME,
+            avatarSrc: null,
+        });
+    });
+
+    it("skips blank display names and empty avatar strings", () => {
+        expect(
+            resolveProfileIdentity({
+                userId: ME,
+                memberDisplayName: "   ",
+                memberAvatarSrc: "",
+                extendedDisplayName: "",
+                extendedAvatarSrc: "",
+                fetchedDisplayName: "  Alice  ",
+                fetchedAvatarSrc: "https://hs/fetch.png",
+            }),
+        ).toEqual({
+            displayName: "Alice",
+            avatarSrc: "https://hs/fetch.png",
+        });
     });
 });

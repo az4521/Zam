@@ -585,12 +585,15 @@ export async function buildSlidingSync(
         },
     );
 
-    // The SDK applies the receipts extension only after it has processed
-    // every room in the response, so a room is in the client for a while
-    // with no receipts. Note the rooms each response carries and report them
-    // once the post-process stage, receipts included, is done. Never sent:
+    // The SDK applies the receipts and account-data extensions only after it has
+    // processed every room in the response and fired SlidingSyncState.Complete,
+    // so a room is in the client for a while with no receipts. Collect the rooms
+    // and list-complete signal from this response, then release them only once
+    // the post-process stage (receipts + account data) has finished. Never sent:
     // onRequest's undefined drops out of the request JSON.
     let receiptRooms: string[] = [];
+    let pendingUpdatedRooms: string[] = [];
+    let pendingListComplete = false;
     sliding.on(SlidingSyncEvent.RoomData, (roomId: string) => {
         receiptRooms.push(roomId);
     });
@@ -601,12 +604,32 @@ export async function buildSlidingSync(
         onResponse: async () => {},
         onResponseComplete: async () => {
             const roomIds = receiptRooms;
+            const updated = pendingUpdatedRooms;
+            const listDone = pendingListComplete;
             receiptRooms = [];
-            if (roomIds.length === 0 || activeSlidingSync !== sliding) return;
-            try {
-                hooks.onReceiptsApplied(roomIds);
-            } catch (e) {
-                console.error("[sync] receipts hook failed", e);
+            pendingUpdatedRooms = [];
+            pendingListComplete = false;
+            if (activeSlidingSync !== sliding) return;
+            if (roomIds.length > 0) {
+                try {
+                    hooks.onReceiptsApplied(roomIds);
+                } catch (e) {
+                    console.error("[sync] receipts hook failed", e);
+                }
+            }
+            if (updated.length > 0) {
+                try {
+                    hooks.onRoomsUpdated(updated);
+                } catch (e) {
+                    console.error("[sync] room update hook failed", e);
+                }
+            }
+            if (listDone) {
+                try {
+                    hooks.onListComplete();
+                } catch (e) {
+                    console.error("[sync] list complete hook failed", e);
+                }
             }
         },
     });
@@ -658,9 +681,11 @@ export async function buildSlidingSync(
                         sliding.setListRanges(key, [[0, next]]);
                     }
                 }
-                // Every window already covered its list: the room list is whole.
+                // Every window already covered its list: the room list is whole
+                // once this response's post-process extensions (receipts,
+                // account data) have finished applying.
                 if (!growing && activeSlidingSync === sliding)
-                    hooks.onListComplete();
+                    pendingListComplete = true;
             } catch (e) {
                 console.error("[sync] list growth failed", e);
                 logSync(`list growth failed: ${describeSyncError(e)}`);
@@ -684,7 +709,7 @@ export async function buildSlidingSync(
             try {
                 const updated = Object.keys(resp?.rooms ?? {});
                 if (updated.length > 0 && activeSlidingSync === sliding)
-                    hooks.onRoomsUpdated(updated);
+                    pendingUpdatedRooms.push(...updated);
             } catch (e) {
                 console.error("[sync] room update hook failed", e);
             }

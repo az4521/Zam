@@ -56,3 +56,60 @@ export function summarizeMutualRooms(
         moreCount: Math.max(0, sorted.length - max),
     };
 }
+
+export interface ProfileIdentityInput {
+    userId: string;
+    memberDisplayName?: string | null;
+    memberAvatarSrc?: string | null;
+    extendedDisplayName?: string | null;
+    extendedAvatarSrc?: string | null;
+    fetchedDisplayName?: string | null;
+    fetchedAvatarSrc?: string | null;
+    knownDisplayName?: string | null;
+    knownAvatarSrc?: string | null;
+}
+
+function firstNonBlank(
+    values: readonly (string | null | undefined)[],
+): string | null {
+    for (const v of values) {
+        if (typeof v !== "string") continue;
+        const trimmed = v.trim();
+        if (trimmed) return trimmed;
+    }
+    return null;
+}
+
+function firstNonEmpty(
+    values: readonly (string | null | undefined)[],
+): string | null {
+    for (const v of values) {
+        if (typeof v === "string" && v.length > 0) return v;
+    }
+    return null;
+}
+
+/**
+ * Resolve a profile card's display name and avatar URL in priority order:
+ * room member -> extended profile -> fetched global profile -> known SDK user
+ * -> fallback (`userId` / `null`).
+ */
+export function resolveProfileIdentity(input: ProfileIdentityInput): {
+    displayName: string;
+    avatarSrc: string | null;
+} {
+    const displayName =
+        firstNonBlank([
+            input.memberDisplayName,
+            input.extendedDisplayName,
+            input.fetchedDisplayName,
+            input.knownDisplayName,
+        ]) ?? input.userId;
+    const avatarSrc = firstNonEmpty([
+        input.memberAvatarSrc,
+        input.extendedAvatarSrc,
+        input.fetchedAvatarSrc,
+        input.knownAvatarSrc,
+    ]);
+    return { displayName, avatarSrc };
+}

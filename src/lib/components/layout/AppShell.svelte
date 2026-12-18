@@ -268,6 +268,7 @@
         reloadNotificationsFromStorage,
         getNotificationCount,
         queueNotificationForget,
+        notificationsState,
     } from "$lib/stores/notifications.svelte";
     import { queueRedactedForget } from "$lib/matrix/roomListCache";
     import {
@@ -307,6 +308,8 @@
         clearReadThreadCounts,
         onTimelineEvent,
         onAnyReceiptEvent,
+        onAnyReceiptsLoaded,
+        isRoomReceiptsLoaded,
         onMarkedUnreadChange,
         getClient,
         acceptInvite,
@@ -2937,6 +2940,27 @@
         });
         reloadLastLocationFromStorage();
         reloadNotificationsFromStorage();
+        {
+            const uid = getOwnUserId();
+            if (uid) {
+                for (const roomId of Object.keys(notificationsState.byRoom)) {
+                    if (!isRoomReceiptsLoaded(roomId)) continue;
+                    const room = getLiveRoom(roomId);
+                    if (room) clearReadNotifications(room, uid);
+                }
+            }
+        }
+        const unsubReceiptsLoaded = onAnyReceiptsLoaded((roomIds) => {
+            const uid = getOwnUserId();
+            if (uid) {
+                for (const roomId of roomIds) {
+                    if (!notificationsState.byRoom[roomId]?.length) continue;
+                    const room = getLiveRoom(roomId);
+                    if (room) clearReadNotifications(room, uid);
+                }
+            }
+            bumpUnreadTick();
+        });
         // PWA cold-start deep-link. When a notification is tapped with no
         // focused client, the service worker opens `/#room=<id>&event=<id>`
         // (static/sw.js). The in-app SW postMessage path only reaches an
@@ -3220,6 +3244,7 @@
             unsubMissedNotify();
             unsubCustomNotify();
             unsubReceipts();
+            unsubReceiptsLoaded();
             unsubMarkedUnread();
             unsubReadConfirmed();
             unsubFavourites();
