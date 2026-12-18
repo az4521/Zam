@@ -2715,7 +2715,9 @@
         if (src?.kind !== "encrypted") return;
         let capturedUrl: string | null = null;
         let cancelled = false;
-        fetchDecryptedAttachmentBlob(src.file, src.mimetype ?? undefined)
+        fetchDecryptedAttachmentBlob(src.file, src.mimetype ?? undefined, {
+            standIn: true,
+        })
             .then((url) => {
                 if (cancelled) {
                     URL.revokeObjectURL(url);

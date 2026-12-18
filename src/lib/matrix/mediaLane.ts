@@ -21,6 +21,20 @@ const lane = createRequestLimiter(() => {
     return origin ? homeserverMediaLimit(origin) : 2;
 });
 
+// Small stand-in images (a sender's thumbnail, a few KB) get a lane of their
+// own. In the shared lane they queued behind full-size downloads, so the
+// thumbnail only arrived once the image it stood in for was nearly in. One
+// extra request at a time stays within the connections left for sync.
+const standInLane = createRequestLimiter(() => 1);
+
+/** Run a small stand-in image request in its own lane, not behind full images. */
+export function runStandInRequest<T>(
+    fn: () => Promise<T>,
+    signal?: AbortSignal,
+): Promise<T> {
+    return standInLane.run(fn, signal);
+}
+
 /** Run a media network request (fetch and body read) in the media lane. */
 export function runMediaRequest<T>(
     fn: () => Promise<T>,

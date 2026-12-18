@@ -64,7 +64,7 @@ import {
     type RoomMediaItem,
 } from "$lib/utils/roomMedia";
 import { openAuthedReader } from "./mediaStream";
-import { runMediaRequest } from "./mediaLane";
+import { runMediaRequest, runStandInRequest } from "./mediaLane";
 import type { PriorityRequestInit } from "$lib/utils/requestLanes";
 import {
     JPEG_EOI,
@@ -1158,7 +1158,7 @@ export async function fetchMediaBytes(
 
 async function fetchDecryptedAttachmentBytes(
     file: EncryptedFileInfo & { url: string },
-    opts: ReadProgressOptions = {},
+    opts: ReadProgressOptions & { standIn?: boolean } = {},
 ): Promise<ArrayBuffer> {
     if (!matrixClient) throw new Error(t("media.notLoggedIn"));
     const httpUrl = mxcToHttp(file.url);
@@ -1172,7 +1172,8 @@ async function fetchDecryptedAttachmentBytes(
     const headers: Record<string, string> = {};
     if (token) headers["Authorization"] = `Bearer ${token}`;
     // One contiguous buffer, handed to the decryptor as-is (no second copy).
-    const ciphertext = await runMediaRequest(async () => {
+    const run = opts.standIn ? runStandInRequest : runMediaRequest;
+    const ciphertext = await run(async () => {
         const init: PriorityRequestInit = {
             headers,
             signal: opts.signal,
@@ -1202,7 +1203,7 @@ async function fetchDecryptedAttachmentBytes(
 export async function fetchDecryptedAttachment(
     file: EncryptedFileInfo & { url: string },
     mimetype?: string,
-    opts: ReadProgressOptions = {},
+    opts: ReadProgressOptions & { standIn?: boolean } = {},
 ): Promise<Blob> {
     const plaintext = await fetchDecryptedAttachmentBytes(file, opts);
     // The sender controls `mimetype`; pin it to an inert-media allowlist so a
@@ -1279,7 +1280,7 @@ export async function uploadEncryptedBytes(
 export async function fetchDecryptedAttachmentBlob(
     file: EncryptedFileInfo & { url: string },
     mimetype?: string,
-    opts: ReadProgressOptions = {},
+    opts: ReadProgressOptions & { standIn?: boolean } = {},
 ): Promise<string> {
     const blob = await fetchDecryptedAttachment(file, mimetype, opts);
     return URL.createObjectURL(blob);
@@ -1312,7 +1313,7 @@ export async function fetchThumbnailPrefix(
     const blob = await fetchDecryptedAttachment(
         info.thumbnail_file,
         "image/jpeg",
-        opts,
+        { ...opts, standIn: true },
     );
     if (blob.size !== length + JPEG_EOI.length) return null;
     return splitThumbnailPrefix(
