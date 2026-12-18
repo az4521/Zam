@@ -1559,7 +1559,11 @@
                     );
                 // Not awaited: the join runs on in the room list, and a
                 // toast offers to open the room once it is in.
-                void startJoin({ address: target.address, attached: false });
+                void startJoin({
+                    address: target.address,
+                    via: target.via,
+                    attached: false,
+                });
                 break;
             }
             case "part":

@@ -18,15 +18,21 @@ export type JoinPhase = "joining" | "loading";
 
 export interface JoinAddress {
     kind: "alias" | "roomId";
-    /** The address as typed, trimmed. */
+    /** The alias or room id: as typed, trimmed, or read from a link. */
     address: string;
+    /** Servers to join through, from a matrix.to or matrix: link. */
+    via?: string[];
 }
 
 // `!localpart:server` (a port allowed), or a room v12 id: `!` and an opaque
 // hash with no server part.
 const ROOM_ID_RE = /^![^\s:]+(?::[^\s:]+(?::\d+)?)?$/;
 
-/** The room address in `input`, or null when it isn't one. */
+/**
+ * The room address in `input`, or null when it isn't one: an alias, a room
+ * id, or a matrix.to / matrix: link to a room (its via servers kept, an
+ * event in it ignored).
+ */
 export function parseJoinAddress(input: string): JoinAddress | null {
     const raw = input.trim();
     if (raw.startsWith("#")) {
@@ -35,7 +41,18 @@ export function parseJoinAddress(input: string): JoinAddress | null {
             ? { kind: "alias", address: link.alias }
             : null;
     }
-    return ROOM_ID_RE.test(raw) ? { kind: "roomId", address: raw } : null;
+    if (raw.startsWith("!"))
+        return ROOM_ID_RE.test(raw) ? { kind: "roomId", address: raw } : null;
+    const link = parseMatrixLink(raw);
+    if (link?.kind === "alias")
+        return withVia({ kind: "alias", address: link.alias }, link.via);
+    if (link?.kind === "room" && ROOM_ID_RE.test(link.roomId))
+        return withVia({ kind: "roomId", address: link.roomId }, link.via);
+    return null;
+}
+
+function withVia(address: JoinAddress, via: string[]): JoinAddress {
+    return via.length ? { ...address, via } : address;
 }
 
 /** Elapsed time as m:ss, and h:mm:ss from one hour. */

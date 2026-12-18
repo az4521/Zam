@@ -394,6 +394,7 @@
         joinKey = target.address;
         const outcome = await startJoin({
             address: target.address,
+            via: target.via,
             label: room ? previewName : target.address,
             avatarMxc: room?.avatarMxc,
             memberCount: room?.memberCount,
@@ -423,7 +424,13 @@
         error = "";
         loading = true;
         try {
-            await knockRoom(input1.trim(), knockReason);
+            // A pasted link knocks on the room it names, through its servers.
+            const target = parseJoinAddress(input1);
+            await knockRoom(
+                target?.address ?? input1.trim(),
+                knockReason,
+                target?.via,
+            );
             knockSent = true;
         } catch (e) {
             error = matrixErrorMessage(

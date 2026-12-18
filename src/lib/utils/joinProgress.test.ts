@@ -143,6 +143,41 @@ describe("parseJoinAddress", () => {
         });
     });
 
+    it("accepts a matrix.to link to an alias", () => {
+        expect(
+            parseJoinAddress("https://matrix.to/#/%23matrix%3Amatrix.org"),
+        ).toEqual({ kind: "alias", address: "#matrix:matrix.org" });
+        expect(
+            parseJoinAddress(" https://matrix.to/#/#room:example.org "),
+        ).toEqual({ kind: "alias", address: "#room:example.org" });
+    });
+
+    it("keeps a room link's via servers and drops its event", () => {
+        expect(
+            parseJoinAddress(
+                "https://matrix.to/#/!abc:example.org/$ev?via=example.org&via=matrix.org",
+            ),
+        ).toEqual({
+            kind: "roomId",
+            address: "!abc:example.org",
+            via: ["example.org", "matrix.org"],
+        });
+    });
+
+    it("accepts matrix: URIs", () => {
+        expect(parseJoinAddress("matrix:r/room:example.org")).toEqual({
+            kind: "alias",
+            address: "#room:example.org",
+        });
+        expect(
+            parseJoinAddress("matrix:roomid/abc:example.org?via=example.org"),
+        ).toEqual({
+            kind: "roomId",
+            address: "!abc:example.org",
+            via: ["example.org"],
+        });
+    });
+
     it("rejects anything else", () => {
         for (const input of [
             "",
@@ -158,7 +193,10 @@ describe("parseJoinAddress", () => {
             "!id:",
             "!id with space",
             "@user:server",
-            "https://matrix.to/#/#room:server",
+            "https://matrix.to/#/@user:server",
+            "https://matrix.to/#/",
+            "https://example.org/#/#room:server",
+            "matrix:u/user:server",
         ]) {
             expect(parseJoinAddress(input), input).toBeNull();
         }
