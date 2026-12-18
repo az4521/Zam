@@ -82,6 +82,7 @@
         onMarkedUnreadChange,
         getReceiptsByDisplayedEvent,
         onReceiptEvent,
+        onReceiptsLoaded,
         getRoomCallMemberships,
         getRoomThreads,
         isVideoRoom,
@@ -2463,9 +2464,17 @@
     let receiptTick = $state(0);
     $effect(() => {
         const currentRoom = room;
-        return onReceiptEvent(currentRoom, () => {
+        const bump = () => {
             receiptTick++;
-        });
+        };
+        const offReceipt = onReceiptEvent(currentRoom, bump);
+        // A room with no receipts at all fires no Receipt event once they
+        // have been applied, so this is what lets its readers show.
+        const offLoaded = onReceiptsLoaded(currentRoom.roomId, bump);
+        return () => {
+            offReceipt();
+            offLoaded();
+        };
     });
 
     // Another device, or Escape (Settings > Keybinds), can read the room while

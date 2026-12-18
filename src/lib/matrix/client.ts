@@ -249,6 +249,7 @@ import {
     type MaterializedCache,
 } from "./roomListCache";
 import { BootUnread } from "$lib/utils/bootUnread";
+import { ReceiptsLoaded } from "$lib/utils/receiptsLoaded";
 import {
     bindLearnedMediaSizes,
     hydrateLearnedMediaSizes,
@@ -2195,6 +2196,8 @@ export async function startSync(
                 releaseBootUnread(roomIds);
                 loadUnknownCallMembers(roomIds);
             },
+            onReceiptsApplied: (roomIds) =>
+                markReceiptsApplied(client, roomIds),
             onSkippedEvents: (roomId, fromToken, stopAtEventId) =>
                 void recoverSkippedEvents(
                     roomId,
@@ -2206,6 +2209,12 @@ export async function startSync(
                     ),
                 ),
         });
+        if (receiptsLoadedClient !== client) {
+            receiptsLoadedClient = client;
+            receiptsLoaded.reset();
+        }
+        if (slidingSync) receiptsLoaded.gate();
+        else receiptsLoaded.reset();
         if (cryptoDown && !slidingSync) {
             logSync(
                 "not syncing: encryption failed to start, and /sync would " +
@@ -2989,6 +2998,31 @@ export function markRoomLaunchedUnread(roomId: string): void {
     if (!matrixClient || roomListComplete) return;
     bootUnread.markLaunched(roomId);
     for (const cb of roomUpdateSubscribers) cb();
+}
+
+// Rooms whose read receipts are in memory (see receiptsLoaded.ts), for the
+// client they were counted for.
+const receiptsLoaded = new ReceiptsLoaded();
+let receiptsLoadedClient: MatrixClient | null = null;
+const receiptsLoadedSubscribers = new Set<(roomIds: string[]) => void>();
+
+function markReceiptsApplied(client: MatrixClient, roomIds: string[]): void {
+    if (matrixClient !== client) return;
+    const added = receiptsLoaded.applied(roomIds);
+    if (added.length === 0) return;
+    for (const cb of receiptsLoadedSubscribers) cb(added);
+}
+
+/** Fires once this room's read receipts have arrived (see receiptsLoaded.ts). */
+export function onReceiptsLoaded(
+    roomId: string,
+    callback: () => void,
+): () => void {
+    const cb = (roomIds: string[]) => {
+        if (roomIds.includes(roomId)) callback();
+    };
+    receiptsLoadedSubscribers.add(cb);
+    return () => receiptsLoadedSubscribers.delete(cb);
 }
 
 /** Sync delivered these rooms: stop holding over their saved unread state. */
@@ -9514,6 +9548,15 @@ export function getReceiptsByDisplayedEvent(
     room: Room,
     displayed: MatrixEvent[],
 ): Map<string, ReadReceiptInfo[]> {
+    // No receipts in memory yet: readPositions would put every reader on
+    // their own newest message. The saved room list never has them, and a
+    // joined room under sliding sync waits for its response's receipts step.
+    if (
+        roomListCache?.rooms.get(room.roomId) === room ||
+        (room.getMyMembership() === "join" &&
+            !receiptsLoaded.isLoaded(room.roomId))
+    )
+        return new Map();
     const myId = matrixClient?.getUserId();
     const shown = new Set(displayed.map((e) => e.getId()));
     const result = new Map<string, ReadReceiptInfo[]>();

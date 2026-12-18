@@ -12,6 +12,7 @@ import { t } from "$lib/i18n";
 import { NotificationCountType, SlidingSyncEvent } from "matrix-js-sdk";
 import type { EventTimeline, MatrixClient } from "matrix-js-sdk";
 import {
+    ExtensionState,
     SlidingSync,
     SlidingSyncState,
     MSC3575_STATE_KEY_ME,
@@ -287,6 +288,11 @@ export async function buildSlidingSync(
         onDroppedTimelines: (roomIds: string[]) => void;
         /** Every room a completed response carried data for. */
         onRoomsUpdated: (roomIds: string[]) => void;
+        /**
+         * The receipts step of a response has run for these rooms (every room
+         * it carried data for), so their read receipts are in memory.
+         */
+        onReceiptsApplied: (roomIds: string[]) => void;
         /**
          * A gap skipped messages that may have deserved an alert (see
          * shouldRecoverSkippedEvents): the ones before `fromToken`, back to
@@ -578,6 +584,32 @@ export async function buildSlidingSync(
             }
         },
     );
+
+    // The SDK applies the receipts extension only after it has processed
+    // every room in the response, so a room is in the client for a while
+    // with no receipts. Note the rooms each response carries and report them
+    // once the post-process stage, receipts included, is done. Never sent:
+    // onRequest's undefined drops out of the request JSON.
+    let receiptRooms: string[] = [];
+    sliding.on(SlidingSyncEvent.RoomData, (roomId: string) => {
+        receiptRooms.push(roomId);
+    });
+    sliding.registerExtension({
+        name: () => "zam_receipts_applied",
+        when: () => ExtensionState.PostProcess,
+        onRequest: async () => undefined as never,
+        onResponse: async () => {},
+        onResponseComplete: async () => {
+            const roomIds = receiptRooms;
+            receiptRooms = [];
+            if (roomIds.length === 0 || activeSlidingSync !== sliding) return;
+            try {
+                hooks.onReceiptsApplied(roomIds);
+            } catch (e) {
+                console.error("[sync] receipts hook failed", e);
+            }
+        },
+    });
 
     let bootResponseMarked = false;
     let unsupportedNoted = false;
