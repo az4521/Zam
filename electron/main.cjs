@@ -41,6 +41,10 @@ const { createBundleUpdater } = require("./bundleUpdater.cjs");
 const { PACK_PATH, openTwemojiPack } = require("./twemojiPack.cjs");
 const { BUNDLE_PUBLIC_KEY } = require("./bundleKey.cjs");
 const { createWidgetSurfaces } = require("./widgetSurfaces.cjs");
+const {
+    installPermissionHandlers,
+    displayRequesterOrigin,
+} = require("./permissions.cjs");
 const { parseWindowState, fitToDisplays } = require("./windowState.cjs");
 const { registerPluginNative } = require("./pluginNative.cjs");
 const { registerPluginFrames } = require("./pluginFrames.cjs");
@@ -145,6 +149,29 @@ const widgetSurfaces = createWidgetSurfaces({
     openExternal: (url) => openExternalSafely(url),
     backgroundColor: "#313338",
 });
+// The loopback origin the app page is served from (set in createWindow). The
+// permission handlers read it at request time (permissions.cjs).
+let appServerOrigin = null;
+const appOrigins = () => (appServerOrigin ? [appServerOrigin] : []);
+// Whether a webContents belongs to one of the app's own windows or surfaces,
+// as opposed to a frame the page navigated to or embedded.
+function isAppWebContents(wc) {
+    if (!wc || wc.isDestroyed()) return false;
+    if (
+        mainWindow &&
+        !mainWindow.isDestroyed() &&
+        mainWindow.webContents === wc
+    )
+        return true;
+    for (const win of [
+        ...widgetWindows,
+        ...callPopoutWindows,
+        ...callPipWindows,
+    ]) {
+        if (!win.isDestroyed() && win.webContents === wc) return true;
+    }
+    return widgetSurfaces.hasWebContents(wc);
+}
 let tray = null;
 let isQuitting = false;
 
@@ -2673,6 +2700,12 @@ function setupDisplayMediaHandler() {
     session.defaultSession.setDisplayMediaRequestHandler(
         async (request, callback) => {
             let sources = [];
+            // null for the app itself; a widget or embed's origin otherwise.
+            // Shown by the picker, never a reason to refuse (permissions.cjs).
+            const requesterOrigin = displayRequesterOrigin(
+                request.frame ? request.frame.origin : request.securityOrigin,
+                appOrigins(),
+            );
             const audioRequested = !!request.audioRequested;
             const backend = audioRequested ? appAudio.backend : null;
             const [, apps] = await Promise.all([
@@ -2749,6 +2782,7 @@ function setupDisplayMediaHandler() {
             try {
                 mainWindow.webContents.send("screenshare:request", {
                     requestId,
+                    requesterOrigin,
                     audioRequested,
                     audio,
                     sources: sources.map((s) => ({
@@ -2871,6 +2905,7 @@ const rendererReloadTimes = [];
 
 async function createWindow() {
     const url = await startServer();
+    appServerOrigin = new URL(url).origin;
     const savedState = loadWindowState();
 
     mainWindow = new BrowserWindow({
@@ -3723,6 +3758,12 @@ function startApp() {
         // Required on Windows for native (Web Notification API) notifications
         // to display and be attributed to the app.
         app.setAppUserModelId(APP_USER_MODEL_ID);
+        // Before any window loads: widgets and embeds are third-party frames
+        // and must not inherit Electron's grant-everything default.
+        installPermissionHandlers(session.defaultSession, {
+            getAppOrigins: appOrigins,
+            isAppWebContents,
+        });
         // Must be installed before any renderer can call getDisplayMedia().
         setupDisplayMediaHandler();
         // Before the server starts: it serves whichever UI this picks.

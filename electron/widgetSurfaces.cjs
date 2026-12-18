@@ -267,6 +267,9 @@ function createWidgetSurfaces(deps) {
         isSurfaceFrame: (name) => SURFACE_FRAME_RE.test(name ?? ""),
         openHandlerResponse,
         detachFrom,
+        /** Whether a webContents is one of the surface views this module made. */
+        hasWebContents: (wc) =>
+            [...surfaces.values()].some((e) => e.view.webContents === wc),
     };
 }
 
