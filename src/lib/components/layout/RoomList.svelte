@@ -1763,12 +1763,13 @@
     {#if filterOpen}
         <div class="px-2 py-2 border-b border-zam-divider flex-shrink-0">
             <div
-                class="flex items-center gap-1 rounded bg-zam-backgroundTertiary px-2"
+                class="flex items-center gap-1 rounded bg-zam-backgroundTertiary px-2 focus-within:ring-1 focus-within:ring-zam-accent"
             >
                 <Search size={14} class="flex-shrink-0 text-zam-textMuted" />
                 <input
                     bind:value={filterText}
                     use:focusOnOpen
+                    style="outline: none"
                     type="text"
                     placeholder={t("roomList.filterPlaceholder")}
                     aria-label={t("roomList.filterPlaceholder")}
@@ -2123,6 +2124,20 @@
                             >{@html renderPlainTextWithTwemoji(roomName)}</span
                         >
                     {/if}
+                    {#if muted}
+                        <span
+                            class="flex-shrink-0 flex items-center"
+                            class:me-1={!(
+                                (mentions > 0 || (classicRow && unread)) &&
+                                !isActive
+                            )}
+                            role="img"
+                            title={t("roomList.muted")}
+                            aria-label={t("roomList.muted")}
+                        >
+                            <BellOff size={14} class="text-zam-textMuted" />
+                        </span>
+                    {/if}
                     {#if mentions > 0 && !isActive}
                         <span
                             class="flex-shrink-0 bg-zam-danger text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
@@ -2137,16 +2152,6 @@
                                 : 'bg-zam-textPrimary'}"
                             aria-label={t("messageArea.unreadNotifications")}
                         ></span>
-                    {/if}
-                    {#if muted}
-                        <span
-                            class="flex-shrink-0 flex items-center me-1"
-                            role="img"
-                            title={t("roomList.muted")}
-                            aria-label={t("roomList.muted")}
-                        >
-                            <BellOff size={14} class="text-zam-textMuted" />
-                        </span>
                     {/if}
                 </button>
                 {#if draggable}
@@ -2310,6 +2315,20 @@
                                 >
                             {/if}
                         </span>
+                        {#if muted}
+                            <span
+                                class="flex-shrink-0 flex items-center"
+                                class:me-1={!(
+                                    (mentions > 0 || unread) &&
+                                    !isActive
+                                )}
+                                role="img"
+                                title={t("roomList.muted")}
+                                aria-label={t("roomList.muted")}
+                            >
+                                <BellOff size={14} class="text-zam-textMuted" />
+                            </span>
+                        {/if}
                         {#if mentions > 0 && !isActive}
                             <span
                                 class="flex-shrink-0 bg-zam-danger text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
@@ -2325,16 +2344,6 @@
                                     "messageArea.unreadNotifications",
                                 )}
                             ></span>
-                        {/if}
-                        {#if muted}
-                            <span
-                                class="flex-shrink-0 flex items-center me-1"
-                                role="img"
-                                title={t("roomList.muted")}
-                                aria-label={t("roomList.muted")}
-                            >
-                                <BellOff size={14} class="text-zam-textMuted" />
-                            </span>
                         {/if}
                     </button>
                     {#if dmDraggable}
