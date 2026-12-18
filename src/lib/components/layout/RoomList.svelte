@@ -2509,6 +2509,23 @@
                     <button
                         type="button"
                         onclick={() => toggleSubspace(collapseKey)}
+                        oncontextmenu={node.joined
+                            ? (e) => {
+                                  e.preventDefault();
+                                  openContextMenu(
+                                      node.id,
+                                      e.clientX,
+                                      e.clientY,
+                                      false,
+                                  );
+                              }
+                            : undefined}
+                        use:longPress={{
+                            onTrigger: (x, y) => {
+                                if (node.joined)
+                                    openContextMenu(node.id, x, y, true);
+                            },
+                        }}
                         aria-expanded={expanded}
                         title={node.name}
                         class="w-full flex items-center gap-1 px-2 py-1 text-xs font-semibold uppercase tracking-wide text-start transition-colors {sub?.hasActive ||
@@ -2645,6 +2662,7 @@
     {#if contextMenu}
         {@const cm = contextMenu}
         {@const currentSetting = getRoomNotificationSetting(cm.roomId)}
+        {@const isSpaceMenu = !!getRoom(cm.roomId)?.isSpaceRoom()}
 
         {#snippet menuItems()}
             <button
@@ -2664,64 +2682,66 @@
                 class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
                 >{t("roomList.copyRoomLink")}</button
             >
-            <button
-                onclick={() => handleMarkRead(cm.roomId)}
-                class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
-                >{t("roomList.markAsRead")}</button
-            >
-            <button
-                onclick={() => handleMarkUnread(cm.roomId)}
-                class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
-                >{t("roomList.markAsUnread")}</button
-            >
-            <div class="w-full h-px bg-zam-divider my-1"></div>
-            <!-- px-3 matches this menu's buttons, not the sidebar's list headings. -->
-            <p
-                class="px-3 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-            >
-                {t("common.notifications")}
-            </p>
-            {#each [["default", "Default"], ["all", "All Messages"], ["mentions", "Mentions Only"], ["mute", "Mute"]] as const as [val, label]}
+            {#if !isSpaceMenu}
                 <button
-                    onclick={() => handleSetNotification(cm.roomId, val)}
-                    aria-pressed={currentSetting === val}
-                    class="w-full text-start px-3 py-1.5 text-sm transition-colors flex items-center gap-2"
-                    class:text-zam-textPrimary={currentSetting === val}
-                    class:text-zam-textSecondary={currentSetting !== val}
-                    class:hover:bg-zam-messageHover={true}
+                    onclick={() => handleMarkRead(cm.roomId)}
+                    class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                    >{t("roomList.markAsRead")}</button
                 >
-                    <span class="w-3 flex items-center justify-center">
-                        {#if currentSetting === val}<Circle
-                                size={8}
-                                fill="currentColor"
-                            />{/if}
-                    </span>
-                    {label}
-                </button>
-            {/each}
-            <div class="w-full h-px bg-zam-divider my-1"></div>
-            {@const activeTagKind =
-                (void roomsState.roomsTick,
-                roomTagKind(getRoomTags(cm.roomId)))}
-            {#each [["favourite", "Favourite"], ["lowPriority", "Low Priority"]] as const as [kind, label]}
                 <button
-                    onclick={() => handleToggleTag(cm.roomId, kind)}
-                    aria-pressed={activeTagKind === kind}
-                    class="w-full text-start px-3 py-1.5 text-sm transition-colors flex items-center gap-2"
-                    class:text-zam-textPrimary={activeTagKind === kind}
-                    class:text-zam-textSecondary={activeTagKind !== kind}
-                    class:hover:bg-zam-messageHover={true}
+                    onclick={() => handleMarkUnread(cm.roomId)}
+                    class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                    >{t("roomList.markAsUnread")}</button
                 >
-                    <span class="w-3 flex items-center justify-center">
-                        {#if activeTagKind === kind}<Circle
-                                size={8}
-                                fill="currentColor"
-                            />{/if}
-                    </span>
-                    {label}
-                </button>
-            {/each}
-            {#if !getRoom(cm.roomId)?.isSpaceRoom()}
+                <div class="w-full h-px bg-zam-divider my-1"></div>
+                <!-- px-3 matches this menu's buttons, not the sidebar's list headings. -->
+                <p
+                    class="px-3 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                >
+                    {t("common.notifications")}
+                </p>
+                {#each [["default", "Default"], ["all", "All Messages"], ["mentions", "Mentions Only"], ["mute", "Mute"]] as const as [val, label]}
+                    <button
+                        onclick={() => handleSetNotification(cm.roomId, val)}
+                        aria-pressed={currentSetting === val}
+                        class="w-full text-start px-3 py-1.5 text-sm transition-colors flex items-center gap-2"
+                        class:text-zam-textPrimary={currentSetting === val}
+                        class:text-zam-textSecondary={currentSetting !== val}
+                        class:hover:bg-zam-messageHover={true}
+                    >
+                        <span class="w-3 flex items-center justify-center">
+                            {#if currentSetting === val}<Circle
+                                    size={8}
+                                    fill="currentColor"
+                                />{/if}
+                        </span>
+                        {label}
+                    </button>
+                {/each}
+                <div class="w-full h-px bg-zam-divider my-1"></div>
+                {@const activeTagKind =
+                    (void roomsState.roomsTick,
+                    roomTagKind(getRoomTags(cm.roomId)))}
+                {#each [["favourite", "Favourite"], ["lowPriority", "Low Priority"]] as const as [kind, label]}
+                    <button
+                        onclick={() => handleToggleTag(cm.roomId, kind)}
+                        aria-pressed={activeTagKind === kind}
+                        class="w-full text-start px-3 py-1.5 text-sm transition-colors flex items-center gap-2"
+                        class:text-zam-textPrimary={activeTagKind === kind}
+                        class:text-zam-textSecondary={activeTagKind !== kind}
+                        class:hover:bg-zam-messageHover={true}
+                    >
+                        <span class="w-3 flex items-center justify-center">
+                            {#if activeTagKind === kind}<Circle
+                                    size={8}
+                                    fill="currentColor"
+                                />{/if}
+                        </span>
+                        {label}
+                    </button>
+                {/each}
+            {/if}
+            {#if !isSpaceMenu}
                 {@const pinned =
                     (void roomsState.roomsTick,
                     isRoomPinned(roomsState.pinnedRooms, cm.roomId))}
@@ -2763,15 +2783,21 @@
                 <button
                     onclick={() => handleLeave(cm.roomId)}
                     class="w-full text-start px-3 py-1.5 text-sm bg-zam-danger text-white font-medium transition-colors"
-                    >{isLastJoinedMember(cm.roomId)
-                        ? t("roomList.clickAgainToLeaveLastMember")
-                        : t("roomList.clickAgainToLeave")}</button
+                    >{isSpaceMenu
+                        ? isLastJoinedMember(cm.roomId)
+                            ? t("spaceSidebar.clickAgainToLeaveLastMember")
+                            : t("spaceSidebar.clickAgainToLeave")
+                        : isLastJoinedMember(cm.roomId)
+                          ? t("roomList.clickAgainToLeaveLastMember")
+                          : t("roomList.clickAgainToLeave")}</button
                 >
             {:else}
                 <button
                     onclick={() => (leaveConfirmId = cm.roomId)}
                     class="w-full text-start px-3 py-1.5 text-sm text-zam-danger hover:bg-zam-danger hover:text-white transition-colors"
-                    >{t("roomList.leaveRoom")}</button
+                    >{isSpaceMenu
+                        ? t("spaceSidebar.leaveSpace")
+                        : t("roomList.leaveRoom")}</button
                 >
             {/if}
             {#if menuPluginActions.length > 0}
