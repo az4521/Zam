@@ -1855,7 +1855,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.iosPushSendUnencryptedWarning":
         "プライバシーに関する警告: これを有効にすると、暗号化されていないルームの送信者名、ルーム名、メッセージテキストがSygnalプッシュゲートウェイ、Bark/ntfy、Apple APNsを経由して送信されます。暗号化されたルームは引き続き送信者とルームのメタデータのみを公開し、「暗号化されたメッセージ」と表示します。プッシュをイベントIDのみに保つには、これをオフのままにしてください。",
     "notificationSettings.iosPushPwaDescription":
-        "Web Push経由で、送信者とメッセージのプレビューを含むイベントIDのみの通知をフル受信します。このリンクをSafariで開き、[共有]をタップしてから[ホーム画面に追加]をタップし、そこで一度サインインしてください。",
+        "Web Push経由で、送信者とメッセージのプレビューを含むエンドツーエンド暗号化された通知を受信します。このリンクをSafariで開き、[共有]をタップしてから[ホーム画面に追加]をタップし、ホーム画面からZam Pushを開いてサインイン、暗号化の検証、プッシュ通知の有効化を行ってください。",
     "notificationSettings.iosPushPwaOpenSafari": "セットアップリンクを開く",
     "notificationSettings.iosPushPwaCopyLink": "リンクをコピー",
     "notificationSettings.iosPushPwaCopied": "リンクをコピーしました",

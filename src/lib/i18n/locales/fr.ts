@@ -1976,7 +1976,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.iosPushSendUnencryptedWarning":
         "Avertissement de confidentialité : Activer cette option envoie les noms d'expéditeurs, les noms de salons et le texte des messages des salons non chiffrés via la passerelle push Sygnal, Bark, ntfy et Apple APNs. Les salons chiffrés n'exposent toujours que les métadonnées d'expéditeur et de salon et affichent \"Message chiffré\". Laissez ceci désactivé pour que les notifications push restent limitées à l'ID d'événement.",
     "notificationSettings.iosPushPwaDescription":
-        "Recevez des notifications complètes avec ID d'événement uniquement, aperçus d'expéditeur et de message via Web Push. Ouvrez ce lien dans Safari, touchez Partager puis Sur l'écran d'accueil, et connectez-vous une fois là-bas.",
+        "Recevez des notifications complètes chiffrées de bout en bout avec aperçu de l'expéditeur et du message via Web Push. Ouvrez ce lien dans Safari, touchez Partager puis Sur l'écran d'accueil, puis ouvrez Zam Push depuis votre écran d'accueil pour vous connecter, vérifier le chiffrement et activer les notifications push.",
     "notificationSettings.iosPushPwaOpenSafari":
         "Ouvrir le lien de configuration",
     "notificationSettings.iosPushPwaCopyLink": "Copier le lien",

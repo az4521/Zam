@@ -1,11 +1,26 @@
 // Service Worker for Zam Companion Push PWA
 const DB_NAME = "zam-apns-pwa";
 const DB_VERSION = 1;
+const WASM_CACHE_NAME = "zam-crypto-wasm";
+const WASM_URL = "./matrix_sdk_crypto_wasm_bg.wasm";
 
-const MAX_FUTURE_SKEW_MS = 300000;
-const MAX_GRACE_MS = 7200000;
+const HEADLESS_DECRYPT_TIMEOUT_MS = 12000;
+const METADATA_FETCH_TIMEOUT_MS = 4000;
+
+try {
+    importScripts("./sw-crypto.js?v=7");
+} catch {
+    // Crypto bundle absent or failed to load; encrypted messages fall back to generic text.
+}
 
 const refreshInFlight = new Map();
+
+function withTimeout(promise, ms, fallback) {
+    return Promise.race([
+        promise,
+        new Promise((resolve) => setTimeout(() => resolve(fallback), ms)),
+    ]);
+}
 
 function openDb() {
     return new Promise((resolve, reject) => {
@@ -67,19 +82,142 @@ async function getMeta(key) {
     }
 }
 
+async function setMeta(key, value) {
+    try {
+        const db = await openDb();
+        return new Promise((resolve) => {
+            const tx = db.transaction("meta", "readwrite");
+            const store = tx.objectStore("meta");
+            const req = store.put({ key, value });
+            req.onerror = () => resolve(false);
+            req.onsuccess = () => resolve(true);
+        });
+    } catch {
+        return false;
+    }
+}
+
+async function precacheWasm() {
+    try {
+        if (typeof caches === "undefined") return;
+        const resolvedWasmUrl = new URL(WASM_URL, self.location.href).href;
+        const cache = await caches.open(WASM_CACHE_NAME);
+        const res = await fetch(resolvedWasmUrl, { cache: "reload" });
+        if (res && res.status === 200) {
+            await cache.put(resolvedWasmUrl, res);
+        }
+    } catch {
+        // best effort
+    }
+}
+
 self.addEventListener("install", (event) => {
-    event.waitUntil(self.skipWaiting());
+    event.waitUntil(
+        (async () => {
+            await Promise.race([
+                precacheWasm(),
+                new Promise((resolve) => setTimeout(resolve, 8000)),
+            ]);
+            await self.skipWaiting();
+        })(),
+    );
 });
 
 self.addEventListener("activate", (event) => {
     event.waitUntil(self.clients.claim());
 });
 
-function unwrapPushPayload(json) {
-    if (!json) return {};
-    if (json.notification) return json.notification;
-    if (json.data) return json.data;
-    return json;
+function updateAppBadge(count) {
+    try {
+        if (typeof self.navigator?.setAppBadge === "function") {
+            if (typeof count === "number" && count > 0) {
+                return self.navigator.setAppBadge(count).catch(() => {});
+            }
+            if (typeof self.navigator?.clearAppBadge === "function") {
+                return self.navigator.clearAppBadge().catch(() => {});
+            }
+            return self.navigator.setAppBadge(0).catch(() => {});
+        }
+    } catch {
+        // ignore
+    }
+    return Promise.resolve();
+}
+
+function unwrapPushPayload(rawJson) {
+    if (!rawJson || typeof rawJson !== "object") {
+        return {
+            kind: "ignore",
+            eventId: null,
+            roomId: null,
+            unread: null,
+            zamTag: null,
+            message: null,
+        };
+    }
+
+    let data;
+    if (rawJson.notification && typeof rawJson.notification === "object") {
+        data = { ...rawJson.notification };
+    } else if (rawJson.data && typeof rawJson.data === "object") {
+        data = { ...rawJson.data };
+    } else {
+        data = { ...rawJson };
+    }
+
+    const extractTag = (obj) => {
+        if (!obj || typeof obj !== "object") return null;
+        if (typeof obj.zam_tag === "string" && obj.zam_tag) return obj.zam_tag;
+        if (typeof obj.zam_account === "string" && obj.zam_account) {
+            return obj.zam_account;
+        }
+        return null;
+    };
+
+    let zamTag =
+        extractTag(data) ||
+        extractTag(data.default_payload) ||
+        extractTag(rawJson) ||
+        extractTag(rawJson.default_payload);
+
+    if (!zamTag && Array.isArray(data.devices)) {
+        for (const dev of data.devices) {
+            const dp = dev && dev.data && dev.data.default_payload;
+            zamTag = extractTag(dp);
+            if (zamTag) break;
+        }
+    }
+
+    const eventId =
+        typeof data.event_id === "string" && data.event_id
+            ? data.event_id
+            : null;
+    const roomId =
+        typeof data.room_id === "string" && data.room_id ? data.room_id : null;
+    const message =
+        typeof data.message === "string" && data.message ? data.message : null;
+
+    let unread = null;
+    if (typeof data.unread === "number" && Number.isFinite(data.unread)) {
+        unread = data.unread;
+    } else if (
+        data.counts &&
+        typeof data.counts.unread === "number" &&
+        Number.isFinite(data.counts.unread)
+    ) {
+        unread = data.counts.unread;
+    }
+
+    let kind = "ignore";
+    if (!eventId && unread === 0) {
+        kind = "clear";
+    } else if (!eventId && unread !== null && unread > 0) {
+        kind = "badge";
+    } else if (eventId || message) {
+        kind = "alert";
+    }
+
+    return { kind, eventId, roomId, unread, zamTag, message };
 }
 
 async function refreshAccountToken(account) {
@@ -102,6 +240,7 @@ async function refreshAccountToken(account) {
                 refresh_token: account.refreshToken,
                 client_id: account.oauth.clientId,
             });
+            const requestStart = Date.now();
             const res = await fetch(account.oauth.tokenEndpoint, {
                 method: "POST",
                 headers: {
@@ -113,7 +252,6 @@ async function refreshAccountToken(account) {
             const json = await res.json();
             if (!json.access_token) return null;
 
-            const requestStart = Date.now();
             account.accessToken = json.access_token;
             if (json.refresh_token) {
                 account.refreshToken = json.refresh_token;
@@ -137,20 +275,22 @@ async function refreshAccountToken(account) {
     return promise;
 }
 
-async function mxGet(url, account) {
-    let hs = account.homeserverUrl;
-    let token = account.accessToken;
-    const fullUrl = hs.endsWith("/") ? hs.slice(0, -1) + url : hs + url;
-
+async function ensureFreshToken(account) {
     if (
         account.accessTokenExpiresAt &&
         Date.now() >= account.accessTokenExpiresAt - 60000
     ) {
         const updated = await refreshAccountToken(account);
-        if (updated) {
-            token = updated.accessToken;
-        }
+        if (updated) return updated;
     }
+    return account;
+}
+
+async function mxGet(url, account) {
+    const hs = account.homeserverUrl;
+    const fullUrl = hs.endsWith("/") ? hs.slice(0, -1) + url : hs + url;
+    account = await ensureFreshToken(account);
+    let token = account.accessToken;
 
     let res = await fetch(fullUrl, {
         headers: {
@@ -174,220 +314,319 @@ async function mxGet(url, account) {
     return await res.json();
 }
 
-async function shouldStayQuiet(account) {
-    try {
-        const url = `/_matrix/client/v3/user/${encodeURIComponent(account.userId)}/account_data/moe.crafty.matrix.active_session`;
-        const blob = await mxGet(url, account);
-        if (!blob || typeof blob !== "object") return false;
-        const otherDevice = blob.deviceId;
-        const ts = blob.ts;
-        const graceMs = blob.graceMs;
-        if (typeof otherDevice !== "string" || !otherDevice) return false;
-        if (typeof ts !== "number" || !Number.isFinite(ts)) return false;
-        if (
-            typeof graceMs !== "number" ||
-            !Number.isFinite(graceMs) ||
-            graceMs <= 0
-        )
-            return false;
-        if (otherDevice === account.deviceId) return false;
-        const now = Date.now();
-        if (ts > now + MAX_FUTURE_SKEW_MS) return false;
-        return now - ts < Math.min(graceMs, MAX_GRACE_MS);
-    } catch {
-        return false;
+async function decryptInWorker(roomId, evRes, account) {
+    const cryptoApi = self.apnsPwaCrypto;
+    if (!cryptoApi || typeof cryptoApi.decryptPushEvent !== "function") {
+        return null;
     }
+    try {
+        const fresh = await ensureFreshToken(account);
+        const wasmUrl = new URL(
+            cryptoApi.wasmPath || WASM_URL,
+            self.location.href,
+        ).href;
+        return await Promise.race([
+            cryptoApi.decryptPushEvent({
+                homeserverUrl: fresh.homeserverUrl,
+                accessToken: fresh.accessToken,
+                userId: fresh.userId,
+                deviceId: fresh.deviceId,
+                roomId,
+                event: evRes,
+                wasmUrl,
+            }),
+            new Promise((resolve) =>
+                setTimeout(() => resolve(null), HEADLESS_DECRYPT_TIMEOUT_MS),
+            ),
+        ]);
+    } catch {
+        return null;
+    }
+}
+
+function resolveAccount(accounts, zamTag) {
+    if (zamTag) {
+        const matched = accounts.find(
+            (a) => a.pushTag === zamTag || a.userId === zamTag,
+        );
+        if (matched) return matched;
+    }
+    return accounts.length === 1 ? accounts[0] : null;
 }
 
 self.addEventListener("push", (event) => {
     event.waitUntil(
         (async () => {
-            let rawJson = null;
-            let data = {};
             try {
-                if (event.data) {
-                    try {
-                        rawJson = event.data.json();
-                        data = unwrapPushPayload(rawJson);
-                    } catch {
-                        const txt = event.data.text();
+                let rawJson = null;
+                try {
+                    if (event.data) {
                         try {
-                            rawJson = JSON.parse(txt);
-                            data = unwrapPushPayload(rawJson);
+                            rawJson = event.data.json();
                         } catch {
-                            data = { _raw: txt };
-                        }
-                    }
-                }
-            } catch {
-                data = {};
-            }
-
-            const eventId = data.event_id;
-            const roomId = data.room_id;
-            const counts = data.counts;
-            const zamTag =
-                data.zam_tag ||
-                data.zam_account ||
-                (data.default_payload && data.default_payload.zam_tag) ||
-                (rawJson && rawJson.zam_tag);
-
-            if (!eventId && counts && counts.unread === 0) {
-                // Clear push
-                const accounts = await getAuthAccounts();
-                const notifications =
-                    await self.registration.getNotifications();
-                for (const acc of accounts) {
-                    if (
-                        !zamTag ||
-                        acc.pushTag === zamTag ||
-                        acc.userId === zamTag
-                    ) {
-                        for (const n of notifications) {
-                            const nData = n.data || {};
-                            if (
-                                (!roomId || nData.roomId === roomId) &&
-                                (!zamTag ||
-                                    nData.pushTag === zamTag ||
-                                    nData.userId === acc.userId)
-                            ) {
-                                n.close();
+                            const txt = event.data.text();
+                            try {
+                                rawJson = JSON.parse(txt);
+                            } catch {
+                                rawJson = { message: txt };
                             }
                         }
                     }
+                } catch {
+                    rawJson = null;
                 }
-                return;
-            }
 
-            const accounts = await getAuthAccounts();
-            if (accounts.length === 0) return;
+                const push = unwrapPushPayload(rawJson);
+                const accounts = await getAuthAccounts();
 
-            let account = null;
-            if (zamTag) {
-                account = accounts.find(
-                    (a) => a.pushTag === zamTag || a.userId === zamTag,
-                );
-            }
-            if (!account) {
-                account = accounts[0];
-            }
-            if (!account) return;
-
-            // Check active session suppression
-            const quiet = await shouldStayQuiet(account);
-            if (quiet) return;
-
-            let title = "Zam";
-            let body = "New message";
-            let isCall = false;
-
-            // Classify and fetch details
-            let eventType = "";
-            let content = {};
-            let sender = "";
-            let roomName = "";
-
-            if (roomId && eventId) {
-                try {
-                    const evRes = await mxGet(
-                        `/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/event/${encodeURIComponent(eventId)}`,
-                        account,
-                    );
-                    if (evRes) {
-                        eventType = evRes.type;
-                        content = evRes.content || {};
-                        sender = evRes.sender;
+                if (push.kind === "clear") {
+                    const notifications =
+                        await self.registration.getNotifications();
+                    for (const acc of accounts) {
+                        if (
+                            !push.zamTag ||
+                            acc.pushTag === push.zamTag ||
+                            acc.userId === push.zamTag
+                        ) {
+                            for (const n of notifications) {
+                                const nData = n.data || {};
+                                if (
+                                    (!push.roomId ||
+                                        nData.roomId === push.roomId) &&
+                                    (!push.zamTag ||
+                                        nData.pushTag === push.zamTag ||
+                                        nData.userId === acc.userId)
+                                ) {
+                                    n.close();
+                                }
+                            }
+                        }
                     }
-                } catch {}
+                    await updateAppBadge(0);
+                    return;
+                }
 
-                try {
-                    const nameRes = await mxGet(
-                        `/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/state/m.room.name`,
-                        account,
-                    );
-                    if (nameRes && nameRes.name) {
-                        roomName = nameRes.name;
-                    }
-                } catch {}
+                if (push.kind === "badge") {
+                    await updateAppBadge(push.unread);
+                    return;
+                }
 
-                if (!roomName) {
+                if (push.kind !== "alert" || accounts.length === 0) {
+                    return;
+                }
+
+                const account = resolveAccount(accounts, push.zamTag);
+                if (!account) {
+                    await self.registration.showNotification("Zam", {
+                        body: push.message || "New message",
+                        icon: "./icon-192.png",
+                        badge: "./icon-192.png",
+                    });
+                    return;
+                }
+
+                let title = "Zam";
+                let body = "New message";
+                let isCall = false;
+
+                const roomId = push.roomId;
+                const eventId = push.eventId;
+
+                if (roomId && eventId) {
+                    let eventType = "";
+                    let content = {};
+                    let sender = "";
+                    let senderName = "";
+                    let roomName = "";
+
                     try {
-                        const membersRes = await mxGet(
-                            `/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/joined_members`,
+                        const evRes = await mxGet(
+                            `/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/event/${encodeURIComponent(eventId)}`,
                             account,
                         );
-                        if (
-                            membersRes &&
-                            membersRes.joined &&
-                            typeof membersRes.joined === "object"
-                        ) {
-                            const otherMembers = Object.entries(
-                                membersRes.joined,
-                            ).filter(([uid]) => uid !== account.userId);
-                            if (otherMembers.length > 0) {
-                                roomName =
-                                    otherMembers[0][1].display_name ||
-                                    otherMembers[0][0];
+                        if (evRes) {
+                            eventType = evRes.type || "";
+                            content = evRes.content || {};
+                            sender = evRes.sender || "";
+
+                            if (eventType === "m.room.encrypted") {
+                                const dec = await decryptInWorker(
+                                    roomId,
+                                    evRes,
+                                    account,
+                                );
+                                if (dec) {
+                                    eventType = dec.type;
+                                    content = dec.content || {};
+                                }
                             }
                         }
                     } catch {}
+
+                    if (sender) {
+                        senderName = sender;
+                    }
+
+                    const memberPromise = sender
+                        ? withTimeout(
+                              mxGet(
+                                  `/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/state/m.room.member/${encodeURIComponent(sender)}`,
+                                  account,
+                              ).catch(() => null),
+                              METADATA_FETCH_TIMEOUT_MS,
+                              null,
+                          )
+                        : Promise.resolve(null);
+
+                    const namePromise = withTimeout(
+                        mxGet(
+                            `/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/state/m.room.name`,
+                            account,
+                        ).catch(() => null),
+                        METADATA_FETCH_TIMEOUT_MS,
+                        null,
+                    );
+
+                    const [memberRes, nameRes] = await Promise.all([
+                        memberPromise,
+                        namePromise,
+                    ]);
+
+                    if (
+                        memberRes &&
+                        typeof memberRes.displayname === "string" &&
+                        memberRes.displayname.trim()
+                    ) {
+                        senderName = memberRes.displayname.trim();
+                    }
+
+                    if (nameRes && typeof nameRes.name === "string") {
+                        roomName = nameRes.name.trim();
+                    }
+
+                    if (!roomName) {
+                        try {
+                            const membersRes = await withTimeout(
+                                mxGet(
+                                    `/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/joined_members`,
+                                    account,
+                                ).catch(() => null),
+                                METADATA_FETCH_TIMEOUT_MS,
+                                null,
+                            );
+                            if (
+                                membersRes &&
+                                membersRes.joined &&
+                                typeof membersRes.joined === "object"
+                            ) {
+                                const otherMembers = Object.entries(
+                                    membersRes.joined,
+                                ).filter(([uid]) => uid !== account.userId);
+                                if (otherMembers.length === 1) {
+                                    roomName =
+                                        otherMembers[0][1]?.display_name ||
+                                        otherMembers[0][0];
+                                }
+                            }
+                        } catch {}
+                    }
+
+                    const callTypes = new Set([
+                        "m.call.invite",
+                        "org.matrix.msc4075.rtc.notification",
+                        "org.matrix.msc4075.call.notify",
+                        "m.call.notify",
+                    ]);
+
+                    if (
+                        eventType === "m.room.member" &&
+                        content.membership === "invite"
+                    ) {
+                        title = roomName
+                            ? `Invitation to ${roomName}`
+                            : "Room Invitation";
+                        body = senderName
+                            ? `${senderName} invited you to join this room.`
+                            : "You received a room invitation.";
+                    } else if (callTypes.has(eventType)) {
+                        isCall = true;
+                        title = roomName
+                            ? `Incoming Call in ${roomName}`
+                            : "Incoming Call";
+                        body = senderName
+                            ? `${senderName} is calling you.`
+                            : "Someone is calling you.";
+                    } else if (eventType === "m.room.encrypted") {
+                        title = roomName || senderName || "Zam";
+                        body =
+                            senderName && title !== senderName
+                                ? `${senderName}: Encrypted message`
+                                : "Encrypted message";
+                    } else if (eventType === "m.room.message") {
+                        const msgtype = content.msgtype;
+                        const text =
+                            typeof content.body === "string"
+                                ? content.body.trim()
+                                : "";
+                        const prefix =
+                            senderName && roomName !== senderName
+                                ? `${senderName}: `
+                                : "";
+                        if (msgtype === "m.image")
+                            body = `${prefix}sent an image`;
+                        else if (msgtype === "m.audio")
+                            body = `${prefix}sent an audio message`;
+                        else if (msgtype === "m.video")
+                            body = `${prefix}sent a video`;
+                        else if (msgtype === "m.file")
+                            body = `${prefix}sent a file`;
+                        else if (text) body = `${prefix}${text}`;
+                        else body = `${prefix}sent a message`;
+                        title = roomName || senderName || "Zam";
+                    } else {
+                        title = roomName || senderName || "Zam";
+                        body = senderName
+                            ? `${senderName} sent a message`
+                            : "New message";
+                    }
+
+                    const hideBody = await getMeta("hideBody");
+                    if (hideBody && !isCall) {
+                        body = senderName
+                            ? `${senderName} sent a message`
+                            : "New encrypted message";
+                    }
+                } else if (push.message) {
+                    body = push.message;
                 }
 
-                if (
-                    eventType === "m.room.member" &&
-                    content.membership === "invite"
-                ) {
-                    title = roomName
-                        ? `Invitation to ${roomName}`
-                        : "Room Invitation";
-                    body = `${sender} invited you to join this room.`;
-                } else if (eventType === "m.call.invite") {
-                    title = roomName
-                        ? `Incoming Call in ${roomName}`
-                        : "Incoming Call";
-                    body = `${sender} is calling you.`;
-                    isCall = true;
-                } else if (eventType === "m.room.message") {
-                    const msgtype = content.msgtype;
-                    const text = content.body || "";
-                    if (msgtype === "m.image")
-                        body = `${sender}: sent an image`;
-                    else if (msgtype === "m.audio")
-                        body = `${sender}: sent an audio message`;
-                    else if (msgtype === "m.video")
-                        body = `${sender}: sent a video`;
-                    else if (msgtype === "m.file")
-                        body = `${sender}: sent a file`;
-                    else body = `${sender}: ${text}`;
-                    title = roomName || "Zam";
-                } else {
-                    title = roomName || "Zam";
-                    body = `${sender} sent a message`;
+                if (typeof push.unread === "number") {
+                    await updateAppBadge(push.unread);
                 }
-            } else if (data.message) {
-                body = data.message;
+
+                const options = {
+                    body,
+                    tag: `${account.userId}|${roomId || "room"}|${eventId || Date.now()}`,
+                    renotify: true,
+                    data: {
+                        roomId,
+                        eventId,
+                        userId: account.userId,
+                        pushTag: account.pushTag,
+                        isCall,
+                    },
+                    badge: "./icon-192.png",
+                    icon: "./icon-192.png",
+                };
+
+                await self.registration.showNotification(title, options);
+            } catch {
+                await self.registration.showNotification("Zam", {
+                    body: "New message",
+                    icon: "./icon-192.png",
+                    badge: "./icon-192.png",
+                });
             }
-
-            const hideBody = await getMeta("hideBody");
-            if (hideBody) {
-                body = "New encrypted message";
-            }
-
-            const options = {
-                body: body,
-                tag: roomId || eventId || "zam-push",
-                data: {
-                    roomId,
-                    eventId,
-                    userId: account.userId,
-                    pushTag: account.pushTag,
-                    isCall,
-                },
-                badge: "./favicon.ico",
-                icon: "./favicon.ico",
-            };
-
-            await self.registration.showNotification(title, options);
         })(),
     );
 });
@@ -403,14 +642,29 @@ self.addEventListener("notificationclick", (event) => {
             const pushTag = data.pushTag;
             const isCall = data.isCall;
 
-            const params = new URLSearchParams();
-            if (roomId) params.set("room", roomId);
-            if (eventId) params.set("event", eventId);
-            if (userId) params.set("account", userId);
-            if (pushTag) params.set("tag", pushTag);
-            if (isCall) params.set("call", "1");
+            const deepLinkParams = new URLSearchParams();
+            if (roomId) deepLinkParams.set("room", roomId);
+            if (eventId) deepLinkParams.set("event", eventId);
+            if (userId) deepLinkParams.set("account", userId);
+            if (pushTag) deepLinkParams.set("tag", pushTag);
+            if (isCall) deepLinkParams.set("call", "1");
 
-            const deepLink = "moe.crafty.matrix://open?" + params.toString();
+            const deepLinkQuery = deepLinkParams.toString();
+            const deepLink = deepLinkQuery
+                ? "moe.crafty.matrix://open?" + deepLinkQuery
+                : "moe.crafty.matrix://open";
+
+            const params = new URLSearchParams(deepLinkParams);
+            params.set("open", "1");
+
+            const handoffId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+            await setMeta("pendingHandoff", {
+                id: handoffId,
+                deepLink,
+                ts: Date.now(),
+            });
+
+            const pwaUrl = "./?" + params.toString();
 
             const allClients = await clients.matchAll({
                 type: "window",
@@ -418,19 +672,19 @@ self.addEventListener("notificationclick", (event) => {
             });
 
             for (const client of allClients) {
-                client.postMessage({
-                    type: "OPEN_ZAM_DEEP_LINK",
-                    deepLink,
-                });
                 if ("focus" in client) {
                     try {
                         await client.focus();
+                        client.postMessage({
+                            type: "OPEN_ZAM_DEEP_LINK",
+                            deepLink,
+                            id: handoffId,
+                        });
                         return;
                     } catch {}
                 }
             }
 
-            const pwaUrl = "./?" + params.toString();
             await clients.openWindow(pwaUrl);
         })(),
     );
@@ -441,7 +695,8 @@ self.addEventListener("message", (event) => {
         event.waitUntil(
             self.registration.showNotification("Zam Test", {
                 body: "Web Push notifications are working correctly!",
-                icon: "./favicon.ico",
+                icon: "./icon-192.png",
+                badge: "./icon-192.png",
             }),
         );
     }

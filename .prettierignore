@@ -1,4 +1,5 @@
 build/
+apns-pwa/dist/
 static/
 .superpowers/
 docs/

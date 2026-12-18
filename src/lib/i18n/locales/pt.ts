@@ -2012,7 +2012,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.iosPushSendUnencryptedWarning":
         'Aviso de privacidade: ativar isto envia nomes de remetentes, nomes de salas e texto de mensagens de salas não criptografadas pelo gateway de push Sygnal, Bark/ntfy e Apple APNs. Salas criptografadas ainda expõem apenas metadados de remetente e sala e exibem "Mensagem criptografada". Deixe isto desativado para manter as notificações apenas com o ID do evento.',
     "notificationSettings.iosPushPwaDescription":
-        "Receba notificações completas contendo apenas o ID do evento, com visualizações de remetente e mensagem via Web Push. Abra este link no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início, e entre uma vez lá.",
+        "Receba notificações completas criptografadas de ponta a ponta com visualizações de remetente e mensagem via Web Push. Abra este link no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início, e abra o Zam Push na Tela de Início para entrar, verificar a criptografia e ativar as notificações push.",
     "notificationSettings.iosPushPwaOpenSafari": "Abrir link de configuração",
     "notificationSettings.iosPushPwaCopyLink": "Copiar link",
     "notificationSettings.iosPushPwaCopied": "Link copiado",

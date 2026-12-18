@@ -2089,7 +2089,7 @@ export const en = {
     "notificationSettings.iosPushSendUnencryptedWarning":
         'Privacy warning: Turning this on sends sender names, room names, and message text from unencrypted rooms through the Sygnal push gateway, Bark/ntfy, and Apple APNs. Encrypted rooms still only expose sender and room metadata and display "Encrypted message". Leave this off to keep pushes event-ID only.',
     "notificationSettings.iosPushPwaDescription":
-        "Receive full event-ID-only notifications with sender and message previews via Web Push. Open this link in Safari, tap Share then Add to Home Screen, and sign in once there.",
+        "Receive full end-to-end encrypted notifications with sender and message previews via Web Push. Open this link in Safari, tap Share then Add to Home Screen, then open Zam Push from your Home Screen to sign in, verify encryption, and enable push.",
     "notificationSettings.iosPushPwaOpenSafari": "Open setup link",
     "notificationSettings.iosPushPwaCopyLink": "Copy link",
     "notificationSettings.iosPushPwaCopied": "Link copied",

@@ -1891,7 +1891,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.iosPushSendUnencryptedWarning":
         "隐私警告：开启此功能会通过 Sygnal 推送网关、Bark/ntfy 和 Apple APNs 发送来自未加密房间的发送者名称、房间名称和消息文本。加密房间仍只暴露发送者和房间元数据并显示“加密消息”。请保持此项关闭以使推送仅包含事件 ID。",
     "notificationSettings.iosPushPwaDescription":
-        "通过 Web Push 接收仅包含事件 ID 的完整通知以及发送者和消息预览。在 Safari 中打开此链接，点击“共享”然后点击“添加到主屏幕”，并在那里登录一次。",
+        "通过 Web Push 接收包含发送者和消息预览的完整端到端加密通知。在 Safari 中打开此链接，点击“共享”然后点击“添加到主屏幕”，再从主屏幕打开 Zam Push 登录、验证加密并启用推送。",
     "notificationSettings.iosPushPwaOpenSafari": "打开设置链接",
     "notificationSettings.iosPushPwaCopyLink": "复制链接",
     "notificationSettings.iosPushPwaCopied": "链接已复制",

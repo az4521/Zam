@@ -1990,7 +1990,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.iosPushSendUnencryptedWarning":
         "Datenschutzwarnung: Wenn du dies aktivierst, werden Absendernamen, Raumamen und Nachrichtentexte aus unverschlüsselten Räumen über das Sygnal-Push-Gateway, Bark, ntfy und Apple APNs gesendet. Verschlüsselte Räume geben weiterhin nur Absender- und Raummetadaten preis und zeigen „Verschlüsselte Nachricht“ an. Lass dies deaktiviert, um Pushes auf Event-IDs zu beschränken.",
     "notificationSettings.iosPushPwaDescription":
-        "Vollständige Benachrichtigungen nur mit Event-IDs, Absender- und Nachrichtenvorschau über Web Push empfangen. Öffne diesen Link in Safari, tippe auf Teilen und dann auf Zum Home-Bildschirm und melde dich dort einmal an.",
+        "Vollständige Ende-zu-Ende-verschlüsselte Benachrichtigungen mit Absender- und Nachrichtenvorschau über Web Push empfangen. Öffne diesen Link in Safari, tippe auf Teilen und dann auf Zum Home-Bildschirm, öffne Zam Push vom Home-Bildschirm, melde dich an, verifiziere die Verschlüsselung und aktiviere Push.",
     "notificationSettings.iosPushPwaOpenSafari": "Einrichtungslink öffnen",
     "notificationSettings.iosPushPwaCopyLink": "Link kopieren",
     "notificationSettings.iosPushPwaCopied": "Link kopiert",

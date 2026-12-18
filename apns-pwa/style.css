@@ -18,11 +18,12 @@
     --on-primary: #fff;
     --danger: #d9534f;
     --success: #2e7d32;
+    --warn: #e68a00;
     --z1: 0 2px 4px rgb(0 0 0 / 0.2), 0 1px 2px rgb(0 0 0 / 0.3);
     --z2: 0 3px 6px rgb(0 0 0 / 0.16), 0 3px 6px rgb(0 0 0 / 0.23);
     --z3: 0 12px 24px rgb(0 0 0 / 0.25), 0 6px 8px rgb(0 0 0 / 0.28);
     --z4: 0 14px 28px rgb(0 0 0 / 0.25), 0 10px 10px rgb(0 0 0 / 0.22);
-    --radius: 2px;
+    --radius: 4px;
     --ease: cubic-bezier(0.4, 0, 0.2, 1);
     color-scheme: light;
 }
@@ -38,6 +39,7 @@
         --link: #adbeef;
         --danger: #ef5350;
         --success: #66bb6a;
+        --warn: #ffa726;
         color-scheme: dark;
     }
 }
@@ -123,16 +125,6 @@ nav a.link {
 nav a.link:hover {
     background: rgb(255 255 255 / 0.15);
 }
-nav a.link.open {
-    background: #fff;
-    color: var(--primary);
-    box-shadow: var(--z1);
-    margin-inline-start: 8px;
-}
-nav a.link.open:hover {
-    background: #fff;
-    box-shadow: var(--z2);
-}
 
 /* status pill */
 .pill {
@@ -164,31 +156,32 @@ nav a.link.open:hover {
 .hero {
     color: var(--text);
     text-align: center;
-    padding: 36px 0 24px;
+    padding: 32px 0 20px;
 }
 .hero h1 {
-    font-size: clamp(1.8rem, 4vw, 2.8rem);
+    font-size: clamp(1.7rem, 4vw, 2.6rem);
     font-weight: 300;
     line-height: 1.15;
-    margin: 0 0 12px;
+    margin: 0 0 10px;
 }
 .hero p.lead {
     max-width: 560px;
     margin: 0 auto;
     color: var(--muted);
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 300;
     line-height: 1.4;
 }
 
 /* stack & cards */
-.stack {
+.stack,
+.stack-inner {
     max-width: 560px;
     margin: 0 auto;
-    padding: 0 16px;
     display: flex;
     flex-direction: column;
     gap: 16px;
+    width: 100%;
 }
 
 .card {
@@ -214,6 +207,112 @@ nav a.link.open:hover {
     color: var(--muted);
     font-size: 13px;
     margin: 0 0 16px;
+}
+.card-header-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+.step-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--primary);
+    margin-bottom: 2px;
+}
+
+/* install guide */
+.install-steps {
+    list-style: none;
+    padding: 0;
+    margin: 12px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.install-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+}
+.step-num {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.step-body {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+}
+.inline-icon {
+    display: inline-flex;
+    vertical-align: middle;
+    margin-left: 4px;
+    color: var(--primary);
+}
+
+/* tabs */
+.tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--divider);
+    margin-bottom: 16px;
+}
+.tab {
+    flex: 1;
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    padding: 10px 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    transition:
+        color 0.2s var(--ease),
+        border-color 0.2s var(--ease);
+}
+.tab.active {
+    color: var(--primary);
+    border-bottom-color: var(--primary);
+}
+
+/* emoji grid */
+.emoji-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+    gap: 8px;
+    margin-bottom: 16px;
+}
+.emoji-cell {
+    background: var(--surface-2);
+    border-radius: var(--radius);
+    padding: 10px 6px;
+    text-align: center;
+}
+.emoji-symbol {
+    font-size: 28px;
+    line-height: 1.2;
+}
+.emoji-desc {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+    word-break: break-word;
 }
 
 /* buttons */
@@ -254,6 +353,8 @@ nav a.link.open:hover {
     background: transparent;
     box-shadow: none;
     color: var(--primary);
+    min-width: auto;
+    padding: 6px 10px;
 }
 .btn.flat:hover {
     background: rgb(114 137 218 / 0.1);
@@ -261,6 +362,11 @@ nav a.link.open:hover {
 }
 .btn.danger {
     color: var(--danger);
+}
+.btn.sm {
+    min-width: auto;
+    padding: 5px 10px;
+    font-size: 12px;
 }
 .btn.full {
     width: 100%;
@@ -359,27 +465,13 @@ label {
     border-left: 4px solid var(--primary);
 }
 
-/* note */
-.note {
-    background: var(--surface);
-    border-left: 4px solid var(--primary);
-    border-radius: var(--radius);
-    padding: 14px 16px;
-    box-shadow: var(--z1);
-    color: var(--muted);
-    font-size: 13px;
-}
-.note strong {
-    color: var(--text);
-    font-weight: 500;
-}
-
-/* account & switch rows */
+/* account rows & badges */
 .account-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 0;
+    gap: 12px;
+    padding: 12px 0;
     border-bottom: 1px solid var(--divider);
 }
 .account-row:last-child {
@@ -388,14 +480,49 @@ label {
 .account-info {
     display: flex;
     flex-direction: column;
+    min-width: 0;
+    flex: 1;
 }
 .account-name {
     font-weight: 500;
     color: var(--text);
+    word-break: break-all;
 }
 .account-homeserver {
     font-size: 12px;
     color: var(--muted);
+    word-break: break-all;
+}
+.account-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+.account-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+.badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 500;
+}
+.badge.ok {
+    background: rgb(46 125 50 / 0.18);
+    color: var(--success);
+}
+.badge.warn {
+    background: rgb(230 138 0 / 0.18);
+    color: var(--warn);
+}
+.badge.info {
+    background: rgb(114 137 218 / 0.18);
+    color: var(--primary);
 }
 
 .switch-row {
@@ -405,6 +532,9 @@ label {
     padding: 8px 0;
     font-size: 14px;
     cursor: pointer;
+    text-transform: none;
+    letter-spacing: normal;
+    color: var(--text);
 }
 .switch-row input[type="checkbox"] {
     accent-color: var(--primary);

@@ -11,6 +11,7 @@
         "check:active-session": "node scripts/check-active-session-sync.mjs",
         "check:emdash": "node scripts/check-no-emdash.mjs",
         "build:ppmd-wasm": "node scripts/build-ppmd-wasm.mjs",
+        "build:apns-pwa": "node scripts/build-apns-pwa.mjs",
         "i18n:missing": "node scripts/i18n-missing.mjs",
         "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
         "lint": "prettier --check .",
