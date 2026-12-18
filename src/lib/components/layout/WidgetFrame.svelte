@@ -46,9 +46,11 @@
     } from "$lib/stores/widgetModal.svelte";
     import {
         bundleFrameUrl,
+        createJitsiWidgetJwt,
         navigateWidgetLink,
         templatedWidgetUrl,
     } from "$lib/stores/widgetBridge";
+    import { jitsiNeedsJwt } from "$lib/utils/jitsiWidget";
     import { interfaceState } from "$lib/stores/interface.svelte";
     import {
         registerWidgetLauncher,
@@ -87,13 +89,20 @@
     // The theme is read once: a theme change must not change the URL and
     // reload the widget. It reaches the widget through setTheme instead. A
     // bundle's URL is the local runner, built without the state's url at all.
+    // A Jitsi server that needs a login gets a JWT built from the user's
+    // OpenID token. It is fetched below, only after the load and OpenID
+    // approvals, and keyed by `identity` so an edited widget asks for a new one.
+    const needsJitsiJwt = $derived(!widget.bundle && jitsiNeedsJwt(widget));
+    let jitsiJwt = $state<{ identity: string; jwt: string } | null>(null);
+    let jitsiJwtFailed = $state(false);
     const url = $derived.by(() => {
         void identity;
         void roomId;
+        const jwt = jitsiJwt?.identity === identity ? jitsiJwt.jwt : null;
         return untrack(() =>
             widget.bundle
                 ? bundleFrameUrl(roomId, widget)
-                : templatedWidgetUrl(roomId, widget),
+                : templatedWidgetUrl(roomId, widget, jwt),
         );
     });
     // Replaces the iframe element whenever the page it shows changes, and when
@@ -156,9 +165,40 @@
     const frameLoaded = $derived(frameSrc !== null && loadedSrc === frameSrc);
     let mounted = $state.raw<MountedWidget | null>(null);
 
-    const canMount = $derived(
-        !unsafe && !!url && loadAllowed && !originPending,
+    const jitsiJwtReady = $derived(
+        !needsJitsiJwt || jitsiJwt?.identity === identity,
     );
+    const canMount = $derived(
+        !unsafe && !!url && loadAllowed && !originPending && jitsiJwtReady,
+    );
+
+    // Fetch the Jitsi login token once the page may load: the OpenID question
+    // comes after the load consent, so nothing is asked or sent before it.
+    $effect(() => {
+        if (!needsJitsiJwt || unsafe || !loadAllowed || originPending) return;
+        const id = identity;
+        if (untrack(() => jitsiJwt?.identity === id || jitsiJwtFailed)) return;
+        const w = untrack(() => widget);
+        const rid = roomId;
+        const uid = auth.userId;
+        let cancelled = false;
+        void (async () => {
+            try {
+                if (!(await resolveOpenIdRequest(uid, rid, w))) {
+                    throw new Error("openid declined");
+                }
+                const jwt = await createJitsiWidgetJwt(rid, w);
+                if (!cancelled) jitsiJwt = { identity: id, jwt };
+            } catch (err) {
+                if (cancelled) return;
+                console.warn("[zam] jitsi login token failed", err);
+                jitsiJwtFailed = true;
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    });
 
     // Tracked: iframeEl, canMount, url, roomId, bridgeKey. The widget prop is
     // read untracked, so a re-delivered object with the same content does not
@@ -337,6 +377,10 @@
     {:else if bundleFailed}
         <p class="p-4 text-sm text-zam-danger" role="alert">
             {t("widgets.bundle.loadFailed")}
+        </p>
+    {:else if jitsiJwtFailed}
+        <p class="p-4 text-sm text-zam-danger" role="alert">
+            {t("widgets.jitsi.loginFailed")}
         </p>
     {:else if originPending}
         {#if originDeclined}

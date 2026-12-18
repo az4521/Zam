@@ -9,6 +9,7 @@ import {
     EventKind,
     WidgetEventCapability,
 } from "matrix-widget-api";
+import { jitsiMeetingUrl } from "./jitsiWidget";
 import {
     WIDGET_STATE_TYPES,
     dedupeWidgets,
@@ -36,12 +37,19 @@ export {
  * Replaces the template variables in a widget url, then sets the `widgetId`
  * and `parentUrl` query parameters. Values are URI-encoded. The longest names
  * are replaced first so a short key never matches inside a longer one.
+ * Jitsi widgets load their meeting page instead (see jitsiWidget.ts);
+ * `jitsiJwt` is the login token for servers that need one.
  */
 export function buildWidgetUrl(
-    w: Pick<RoomWidget, "id" | "url" | "data">,
+    w: Pick<RoomWidget, "id" | "url" | "data"> &
+        Partial<Pick<RoomWidget, "type">>,
     ctx: WidgetUrlContext,
     parentUrl: string,
+    jitsiJwt?: string | null,
 ): string {
+    const jitsi = jitsiMeetingUrl(w, ctx.displayName, jitsiJwt);
+    if (jitsi) return jitsi;
+
     const vars = new Map<string, string>([
         ["$matrix_user_id", ctx.userId],
         ["$matrix_room_id", ctx.roomId],

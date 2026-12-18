@@ -3,6 +3,7 @@
  * that only inspect room widget state do not pull `matrix-widget-api` into
  * the initial entry chunk.
  */
+import { jitsiConferenceUrl } from "./jitsiWidget";
 import { parseWidgetBundle, type WidgetBundleRef } from "./widgetBundle";
 
 /** Both state types rooms use for widgets; `m.widget` is the newer one. */
@@ -78,6 +79,12 @@ export function parseWidgetState(
     if (!type || !rawUrl) return null;
     const parsed = parseHttpUrl(rawUrl);
     if (!parsed) return null;
+    const data = isPlainObject(content.data) ? content.data : {};
+    // A Jitsi widget's own url is Element's wrapper page, which cannot be
+    // framed here. Its meeting page is what loads, so that is the url the
+    // consent card, lists and approvals name (see jitsiWidget.ts).
+    const jitsi = jitsiConferenceUrl({ type, data });
+    const effective = jitsi ?? parsed;
 
     const declaredName =
         typeof content.name === "string" ? content.name.trim() : "";
@@ -95,9 +102,9 @@ export function parseWidgetState(
         id,
         stateType: stateType as WidgetStateType,
         type,
-        url: rawUrl,
-        name: declaredName || parsed.host,
-        data: isPlainObject(content.data) ? content.data : {},
+        url: jitsi ? jitsi.href : rawUrl,
+        name: declaredName || effective.host,
+        data,
         creatorUserId: creator,
         senderId: sender,
         waitForIframeLoad:

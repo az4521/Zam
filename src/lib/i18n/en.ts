@@ -5464,6 +5464,8 @@ export const en = {
     "widgets.addDialog.added": "Widget added",
     "widgets.addDialog.failed": "Could not add the widget",
     "widgets.bundle.loadFailed": "This widget could not be loaded.",
+    "widgets.jitsi.loginFailed":
+        "Could not sign in to the Jitsi server. It needs your Matrix identity to let you join.",
     "widgets.bundle.storedInRoom": "A widget file stored in this room.",
     "widgets.bundle.added": "Widget added to this room",
     "widgets.bundle.addFailed": "Could not add this file as a widget.",

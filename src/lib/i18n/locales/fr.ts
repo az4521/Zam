@@ -5654,6 +5654,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.addDialog.added": "Widget ajouté",
     "widgets.addDialog.failed": "Impossible d'ajouter le widget",
     "widgets.bundle.loadFailed": "Impossible de charger ce widget.",
+    "widgets.jitsi.loginFailed":
+        "Impossible de se connecter au serveur Jitsi. Il a besoin de votre identité Matrix pour vous laisser rejoindre.",
     "widgets.bundle.storedInRoom": "Fichier de widget stocké dans ce salon.",
     "widgets.bundle.added": "Widget ajouté à ce salon",
     "widgets.bundle.addFailed": "Impossible d'ajouter ce fichier comme widget.",

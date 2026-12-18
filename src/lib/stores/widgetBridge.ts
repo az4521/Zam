@@ -7,7 +7,12 @@ import { settingsState } from "$lib/stores/settings.svelte";
 import { buildWidgetUrl, type RoomWidget } from "$lib/utils/widgets";
 import { widgetUrlContext } from "$lib/matrix/widgetHost";
 import { bundleRunnerUrl } from "$lib/utils/widgetBundle";
-import { getRoom, getRoomIdForAlias } from "$lib/matrix/client";
+import {
+    fetchOpenIdToken,
+    getRoom,
+    getRoomIdForAlias,
+} from "$lib/matrix/client";
+import { createJitsiJwt, jitsiConferenceUrl } from "$lib/utils/jitsiWidget";
 import { navigateToRoom, setActiveSpace } from "$lib/stores/rooms.svelte";
 import {
     assertWidgetRoomJoined,
@@ -27,10 +32,50 @@ export function currentWidgetTheme(): "light" | "dark" {
 export function templatedWidgetUrl(
     roomId: string,
     w: RoomWidget,
+    jitsiJwt?: string | null,
 ): string | null {
     const ctx = widgetUrlContext(roomId, currentWidgetTheme(), getLocale());
     if (!ctx) return null;
-    return buildWidgetUrl(w, ctx, location.origin + location.pathname);
+    return buildWidgetUrl(
+        w,
+        ctx,
+        location.origin + location.pathname,
+        jitsiJwt,
+    );
+}
+
+/**
+ * The login JWT for a Jitsi widget on an openidtoken-jwt server: the user's
+ * Matrix OpenID token wrapped the way Element's wrapper does (see
+ * utils/jitsiWidget). The caller has the user's OpenID approval already.
+ * Throws when there is no client or the homeserver refuses the token.
+ */
+export async function createJitsiWidgetJwt(
+    roomId: string,
+    w: RoomWidget,
+): Promise<string> {
+    const ctx = widgetUrlContext(roomId, currentWidgetTheme(), getLocale());
+    const domain = jitsiConferenceUrl(w)?.host;
+    if (!ctx || !domain) throw new Error("not a Jitsi widget");
+    const token = (await fetchOpenIdToken()) as {
+        access_token?: unknown;
+        matrix_server_name?: unknown;
+    };
+    if (
+        typeof token.access_token !== "string" ||
+        typeof token.matrix_server_name !== "string"
+    ) {
+        throw new Error("homeserver returned no OpenID token");
+    }
+    return createJitsiJwt({
+        domain,
+        roomId: ctx.roomId,
+        displayName: ctx.displayName,
+        openId: {
+            access_token: token.access_token,
+            matrix_server_name: token.matrix_server_name,
+        },
+    });
 }
 
 /**

@@ -5560,6 +5560,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.addDialog.added": "Виджет добавлен",
     "widgets.addDialog.failed": "Не удалось добавить виджет",
     "widgets.bundle.loadFailed": "Не удалось загрузить этот виджет.",
+    "widgets.jitsi.loginFailed":
+        "Не удалось войти на сервер Jitsi. Для входа ему нужна ваша личность Matrix.",
     "widgets.bundle.storedInRoom": "Файл виджета, сохранённый в этой комнате.",
     "widgets.bundle.added": "Виджет добавлен в эту комнату",
     "widgets.bundle.addFailed": "Не удалось добавить этот файл как виджет.",

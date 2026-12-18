@@ -5056,6 +5056,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.addDialog.added": "小组件已添加",
     "widgets.addDialog.failed": "无法添加小组件",
     "widgets.bundle.loadFailed": "无法加载此小组件。",
+    "widgets.jitsi.loginFailed":
+        "无法登录 Jitsi 服务器。它需要你的 Matrix 身份才能让你加入。",
     "widgets.bundle.storedInRoom": "存储在此房间中的小组件文件。",
     "widgets.bundle.added": "小组件已添加到此房间",
     "widgets.bundle.addFailed": "无法将此文件添加为小组件。",
