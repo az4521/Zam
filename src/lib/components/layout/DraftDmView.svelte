@@ -1,7 +1,7 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
-    import { untrack } from "svelte";
-    import { Lock, Send, X } from "lucide-svelte";
+    import { tick, untrack } from "svelte";
+    import { Lock, X } from "lucide-svelte";
     import {
         createDirectMessage,
         fetchUserProfile,
@@ -9,7 +9,6 @@
         hasExistingDirectMessage,
         retryRoomFollowUp,
     } from "$lib/matrix/client";
-    import { sendEventContent } from "$lib/matrix/pluginHost";
     import { isRoomEncrypted } from "$lib/matrix/crypto";
     import {
         roomsState,
@@ -17,13 +16,6 @@
         closeDraftDm,
     } from "$lib/stores/rooms.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
-    import { settingsState } from "$lib/stores/settings.svelte";
-    import { pluginRegistry } from "$lib/stores/plugins.svelte";
-    import {
-        applyContentTransforms,
-        applyTextTransforms,
-    } from "$lib/plugins/outgoingTransforms";
-    import { buildDraftDmContent } from "$lib/utils/draftDmMessage";
     import type { RoomFollowUp } from "$lib/utils/roomCreationOutcome";
     import {
         shouldWarnPlaintextDmReuse,
@@ -32,6 +24,7 @@
     import { matrixErrorMessage } from "$lib/utils/knock";
     import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import Avatar from "$lib/components/ui/Avatar.svelte";
+    import MessageInput from "$lib/components/messages/MessageInput.svelte";
 
     interface Props {
         userId: string;
@@ -42,31 +35,41 @@
 
     let { userId, encrypt, isMobile = false, onMenuOpen }: Props = $props();
 
-    let text = $state("");
     let sending = $state(false);
     let error = $state("");
+    let dragOver = $state(false);
     let profile = $state<{
         displayName: string | null;
         avatarUrl: string | null;
     }>({ displayName: null, avatarUrl: null });
-    let textareaEl = $state<HTMLTextAreaElement>();
+    let scrollEl = $state<HTMLDivElement>();
+    let messageInputEl = $state<ReturnType<typeof MessageInput>>();
+    let createdRoom: { userId: string; roomId: string } | null = null;
+    let creatingPromise: {
+        userId: string;
+        promise: Promise<string | null>;
+    } | null = null;
 
     const name = $derived(profile.displayName || userId);
 
     // The pane is not remounted when the draft is retargeted to someone else,
-    // so the profile, the typed text and any error all belong to one userId.
+    // so the profile, any error and any in-flight creation all belong to one userId.
     $effect(() => {
         const target = userId;
         untrack(() => {
             profile = { displayName: null, avatarUrl: null };
-            text = "";
             error = "";
+            sending = false;
+            createdRoom = null;
+            creatingPromise = null;
         });
         let stale = false;
         void fetchUserProfile(target).then((p) => {
             if (!stale) profile = p;
         });
-        textareaEl?.focus();
+        void tick().then(() => {
+            if (!stale) messageInputEl?.focus();
+        });
         return () => {
             stale = true;
         };
@@ -104,72 +107,87 @@
         });
     }
 
-    async function send() {
-        if (sending) return;
+    async function ensureDmRoom(): Promise<string | null> {
         const target = userId;
-        const typed = text;
-        if (!buildDraftDmContent(typed, target)) return;
+        if (createdRoom?.userId === target) return createdRoom.roomId;
+        if (creatingPromise?.userId === target) return creatingPromise.promise;
         sending = true;
         error = "";
-        try {
-            // The room, and the invite, only come into being here.
-            const { roomId, followUp } = await createDirectMessage(
-                target,
-                encrypt,
-            );
-            surfaceFollowUp(followUp);
-            if (
-                shouldWarnPlaintextDmReuse({
-                    followUpStatus: followUp.status,
-                    wantEncrypted: encrypt,
-                    roomEncrypted: isRoomEncrypted(getRoom(roomId)),
-                })
-            ) {
-                showErrorToast(PLAINTEXT_DM_REUSE_WARNING);
-            }
-            // Plugin transforms need the room id, so they run once it exists.
-            const outgoing = applyTextTransforms(
-                typed,
-                pluginRegistry.outgoingTextTransforms.map((e) => e.value),
-                { roomId },
-            );
-            const base = buildDraftDmContent(outgoing, target);
-            // Navigate first: the SDK's local echo lands in the timeline the
-            // user is about to see, with its own retry affordance on failure.
-            // Someone who moved on mid-create still gets their message sent;
-            // they just are not pulled back to it.
-            if (roomsState.draftDm?.userId === target) setActiveRoom(roomId);
-            if (base) {
-                const content = applyContentTransforms(
-                    base,
-                    pluginRegistry.outgoingContentTransforms.map(
-                        (e) => e.value,
-                    ),
-                    { roomId },
+        const entry: { userId: string; promise: Promise<string | null> } = {
+            userId: target,
+            promise: Promise.resolve(null),
+        };
+        creatingPromise = entry;
+        entry.promise = (async () => {
+            try {
+                // The room, and the invite, only come into being on first send.
+                const { roomId, followUp } = await createDirectMessage(
+                    target,
+                    encrypt,
                 );
-                sendEventContent(roomId, content).catch((err) =>
-                    console.warn("[draftDm] first message failed", err),
-                );
+                surfaceFollowUp(followUp);
+                if (
+                    shouldWarnPlaintextDmReuse({
+                        followUpStatus: followUp.status,
+                        wantEncrypted: encrypt,
+                        roomEncrypted: isRoomEncrypted(getRoom(roomId)),
+                    })
+                ) {
+                    showErrorToast(PLAINTEXT_DM_REUSE_WARNING);
+                }
+                if (userId === target) createdRoom = { userId: target, roomId };
+                return roomId;
+            } catch (e) {
+                if (userId === target) {
+                    error = matrixErrorMessage(e, t("draftDm.couldNotStart"));
+                    sending = false;
+                }
+                return null;
+            } finally {
+                if (creatingPromise === entry) creatingPromise = null;
             }
-        } catch (e) {
-            // Nothing was created, so the text stays for another try.
-            error = matrixErrorMessage(e, t("draftDm.couldNotStart"));
-        } finally {
-            sending = false;
-        }
+        })();
+        return entry.promise;
     }
 
-    function onKeydown(e: KeyboardEvent) {
-        if (e.key !== "Enter" || e.isComposing) return;
-        // Mobile keyboards have no Shift: Enter is a newline there and the
-        // send button sends, matching the room composer.
-        if (e.shiftKey || isMobile) return;
+    function handleRoomSent(roomId: string) {
+        sending = false;
+        if (roomsState.draftDm?.userId === userId) setActiveRoom(roomId);
+    }
+
+    function onDragOver(e: DragEvent) {
+        if (!e.dataTransfer?.types.includes("Files")) return;
         e.preventDefault();
-        void send();
+        dragOver = true;
+    }
+
+    function onDragLeave(e: DragEvent) {
+        if (e.currentTarget === e.target) dragOver = false;
+    }
+
+    function onDrop(e: DragEvent) {
+        dragOver = false;
+        const files = e.dataTransfer?.files;
+        if (!files || files.length === 0) return;
+        e.preventDefault();
+        messageInputEl?.addFiles([...files]);
     }
 </script>
 
-<div class="flex-1 flex flex-col min-w-0 overflow-hidden" data-chat-area>
+<div
+    class="flex-1 flex flex-col min-w-0 overflow-hidden relative"
+    data-chat-area
+    role="region"
+    ondragover={onDragOver}
+    ondragleave={onDragLeave}
+    ondrop={onDrop}
+>
+    {#if dragOver}
+        <div
+            class="absolute inset-2 z-30 rounded-xl border-2 border-dashed border-zam-accent bg-zam-backgroundPrimary/80 pointer-events-none"
+        ></div>
+    {/if}
+
     <div
         class="h-12 px-4 flex items-center gap-3 border-b border-zam-divider shadow-sm flex-shrink-0"
     >
@@ -208,7 +226,10 @@
         </button>
     </div>
 
-    <div class="flex-1 overflow-y-auto flex flex-col justify-end px-4 pb-4">
+    <div
+        bind:this={scrollEl}
+        class="flex-1 overflow-y-auto flex flex-col justify-end px-4 pb-4"
+    >
         <div class="max-w-xl">
             <Avatar src={profile.avatarUrl} {name} id={userId} size={80} />
             <h3
@@ -228,46 +249,21 @@
         </div>
     </div>
 
-    <div class="px-4 pb-4 flex-shrink-0">
+    <div class="flex-shrink-0">
         {#if error}
-            <p role="alert" class="mb-2 text-sm text-zam-danger">{error}</p>
+            <p role="alert" class="px-4 mb-1 text-sm text-zam-danger">
+                {error}
+            </p>
         {/if}
-        <div
-            class="flex items-end gap-2 bg-zam-backgroundSecondary rounded-lg px-2.5 py-2.5"
-        >
-            <textarea
-                bind:this={textareaEl}
-                bind:value={text}
-                onkeydown={onKeydown}
-                rows="1"
-                dir="auto"
-                autocapitalize="sentences"
-                spellcheck={settingsState.spellCheckEnabled}
-                {...settingsState.spellCheckEnabled
-                    ? {}
-                    : { autocorrect: "off" }}
-                disabled={sending}
-                placeholder={t("draftDm.placeholder", { name })}
-                aria-label={t("draftDm.placeholder", { name })}
-                style="field-sizing: content;"
-                class="flex-1 min-w-0 resize-none bg-transparent text-zam-textPrimary outline-none composer-text leading-relaxed py-[3px] max-h-48 placeholder:text-zam-textMuted disabled:opacity-60"
-            ></textarea>
-            <button
-                onclick={() => void send()}
-                disabled={sending || !text.trim()}
-                class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary disabled:opacity-40 disabled:hover:text-zam-textMuted transition-colors flex-shrink-0"
-                title={sending ? t("draftDm.starting") : t("draftDm.send")}
-                aria-label={sending ? t("draftDm.starting") : t("draftDm.send")}
-            >
-                {#if sending}
-                    <div
-                        aria-hidden="true"
-                        class="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin"
-                    ></div>
-                {:else}
-                    <Send size={20} />
-                {/if}
-            </button>
-        </div>
+        <MessageInput
+            bind:this={messageInputEl}
+            roomId=""
+            roomName={name}
+            composerKey={`draft-dm:${userId}`}
+            draftPeerUserId={userId}
+            {scrollEl}
+            ensureRoom={ensureDmRoom}
+            onRoomSent={handleRoomSent}
+        />
     </div>
 </div>

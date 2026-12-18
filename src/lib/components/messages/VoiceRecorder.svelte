@@ -23,13 +23,18 @@
 
     interface Props {
         roomId: string;
+        /** Lazily creates the room when recording starts in a draft DM. */
+        ensureRoom?: () => Promise<string | null>;
         /** Thread to post into and/or message being replied to, read at send. */
         getRelation?: () => MediaRelation | undefined;
         /** Called once the voice message is sent (before onClose). */
-        onSent?: (relation: MediaRelation | undefined) => void;
+        onSent?: (
+            relation: MediaRelation | undefined,
+            targetRoomId?: string,
+        ) => void;
         onClose: () => void;
     }
-    let { roomId, getRelation, onSent, onClose }: Props = $props();
+    let { roomId, ensureRoom, getRelation, onSent, onClose }: Props = $props();
 
     const MAX_MS = 5 * 60 * 1000; // safety cap
     const WAVE_BARS = 48;
@@ -248,14 +253,19 @@
         phase = "sending";
         const relation = getRelation?.();
         try {
+            const targetRoomId = roomId || (await ensureRoom?.()) || "";
+            if (!targetRoomId) {
+                phase = "preview";
+                return;
+            }
             await sendVoiceMessage(
-                roomId,
+                targetRoomId,
                 recordedBlob,
                 previewDurationMs,
                 waveform,
                 relation,
             );
-            onSent?.(relation);
+            onSent?.(relation, targetRoomId);
             cleanup();
             onClose();
         } catch (err) {

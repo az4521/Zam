@@ -302,6 +302,12 @@
          *  list is showing, so it can hide the "jump to present" pill under it
          *  (Discord-style). */
         autocompleteOpen?: boolean;
+        /** Peer user id when composing a lazy draft DM before its room exists. */
+        draftPeerUserId?: string | null;
+        /** Lazily create/resolve the room on first send when `roomId` is empty. */
+        ensureRoom?: () => Promise<string | null>;
+        /** Fired once a message in a lazily-created room has been sent. */
+        onRoomSent?: (roomId: string) => void;
     }
 
     let {
@@ -321,6 +327,9 @@
         threadRootId = null,
         composerKey,
         autocompleteOpen = $bindable(false),
+        draftPeerUserId = null,
+        ensureRoom,
+        onRoomSent,
     }: Props = $props();
 
     let destroyed = false;
@@ -712,14 +721,17 @@
         void memberTick;
         // Group state is room/space state: re-derive when it changes.
         void roomsState.roomsTick;
-        if (mentionQuery === null || !room) return [];
+        if (mentionQuery === null) return [];
         if (mentionSigil === "#")
             return rankRoomSuggestions(mentionQuery, roomSuggestionSource).map(
                 (r) => ({ kind: "room", room: r }),
             );
+        if (!room) return [];
         const q = mentionQuery.toLowerCase();
         const ownId = getOwnUserId();
-        const groups: MentionCandidate[] = mentionGroupsFor(roomId)
+        const groups: MentionCandidate[] = (
+            roomId ? mentionGroupsFor(roomId) : []
+        )
             .filter(
                 (g) =>
                     g.handle.toLowerCase().includes(q) ||
@@ -978,6 +990,7 @@
 
     const pluginComposerButtonViews = $derived.by(() => {
         void pluginRegistry.tick;
+        if (!roomId) return [];
         return pluginComposerButtons(
             pluginRegistry.composerButtons,
             roomId,
@@ -1131,7 +1144,7 @@
     // The "+" menu's Add widget item. Re-derives when power levels change.
     const canAddWidget = $derived.by(() => {
         void roomsState.roomsTick;
-        return canManageWidgets(roomId);
+        return roomId ? canManageWidgets(roomId) : false;
     });
     // Release our "+" menu when this composer unmounts (thread panel closed)
     // or its key changes (room switch). The teardown is untracked, so the
@@ -1158,7 +1171,7 @@
     // Sound packs this room offers; the sound button is hidden when there are none.
     const soundPackCount = $derived.by(() => {
         void roomsState.roomsTick;
-        return getAvailableSoundPacks(getRoom(roomId)).length;
+        return getAvailableSoundPacks(roomId ? getRoom(roomId) : null).length;
     });
     const showGifPicker = $derived(
         composerPickerOpen &&
@@ -1181,7 +1194,7 @@
         scheduledState.supported === true && !isThread && !activeEdit,
     );
     const scheduledCount = $derived(
-        isThread ? 0 : scheduledForRoom(roomId).length,
+        isThread || !roomId ? 0 : scheduledForRoom(roomId).length,
     );
     function openSchedulePicker() {
         openComposerPicker("schedule", effComposerKey);
@@ -1319,9 +1332,13 @@
             customEmojis: getCustomEmojis(room, roomsState.activeSpaceId),
             memberIds: room
                 ? new Set(getRoomMembers(room).map((m) => m.userId))
-                : undefined,
+                : draftPeerUserId
+                  ? new Set([draftPeerUserId])
+                  : undefined,
         });
-        const groupIds = expandGroupMentions(plain, mentionGroupsFor(roomId));
+        const groupIds = roomId
+            ? expandGroupMentions(plain, mentionGroupsFor(roomId))
+            : [];
         if (!groupIds.length) return built;
         return {
             ...built,
@@ -1340,6 +1357,7 @@
         if (!room) return false;
         const handle = name.toLowerCase();
         if (
+            roomId &&
             mentionGroupsFor(roomId).some(
                 (g) => g.handle.toLowerCase() === handle,
             )
@@ -1665,6 +1683,10 @@
         // Plugin-provided command: run its handler instead of the core switch.
         // Mirrors the action branch — no local echo, clear on success only.
         if (command.pluginRun) {
+            if (!roomId) {
+                showErrorToast(t("messageInput.noRoomSelected"));
+                return;
+            }
             isSending = true;
             try {
                 await command.pluginRun({ roomId, arg });
@@ -1689,6 +1711,12 @@
         // Action commands call a client.ts wrapper; they aren't messages, so no
         // local echo. Clear the composer only on success.
         if (command.kind === "action") {
+            const globalAction =
+                command.name === "join" || command.name === "nick";
+            if (!roomId && !globalAction) {
+                showErrorToast(t("messageInput.noRoomSelected"));
+                return;
+            }
             isSending = true;
             try {
                 await runSlashAction(command, arg);
@@ -1712,6 +1740,10 @@
         // Dialog commands open a modal instead of sending anything; clear the
         // "/poll" text out of the composer first.
         if (command.kind === "dialog") {
+            if (!roomId) {
+                showErrorToast(t("messageInput.noRoomSelected"));
+                return;
+            }
             text = "";
             slashQuery = null;
             clearDraft(effComposerKey);
@@ -1753,15 +1785,18 @@
                 : (replyTarget?.getId() ?? undefined);
 
         isSending = true;
-        text = "";
-        mentionQuery = null;
-        emojiQuery = null;
-        slashQuery = null;
-        pendingMentions = new Map();
-        clearDraft(effComposerKey);
-        renderComposer(0);
-
+        let targetRoomId: string | null = null;
         try {
+            targetRoomId = await resolveTargetRoomId();
+            if (!targetRoomId) return;
+            text = "";
+            mentionQuery = null;
+            emojiQuery = null;
+            slashQuery = null;
+            pendingMentions = new Map();
+            clearDraft(effComposerKey);
+            renderComposer(0);
+
             const baseMentions = formatted
                 ? mentionsFromFormatted(formatted)
                 : undefined;
@@ -1776,7 +1811,7 @@
                       );
             if (command.kind === "emote") {
                 await sendEmote(
-                    roomId,
+                    targetRoomId,
                     plainBody,
                     formatted?.html ?? undefined,
                     mentions,
@@ -1788,7 +1823,7 @@
                 // silently escape to the main timeline. usePlain bypasses
                 // markdown (no formatted body).
                 await sendThreadReply(
-                    roomId,
+                    targetRoomId,
                     threadRootId!,
                     plainBody,
                     mentions,
@@ -1806,24 +1841,25 @@
                     mentions,
                 }) as unknown as Record<string, unknown>;
                 await sendComposerContent(
-                    roomId,
+                    targetRoomId,
                     usePlain ? replyContent : withUrlPreviewHints(replyContent),
                 );
             } else if (usePlain) {
-                await sendTextMessage(roomId, body);
+                await sendTextMessage(targetRoomId, body);
             } else if (formatted?.html) {
                 await sendFormattedMessage(
-                    roomId,
+                    targetRoomId,
                     plainBody,
                     formatted.html,
                     mentions,
                 );
             } else {
-                await sendTextMessage(roomId, plainBody);
+                await sendTextMessage(targetRoomId, plainBody);
             }
             // The reply was used (or, for /me, dropped) — clear it so the
             // banner doesn't leak onto the user's next message.
             if (replyTarget) onCancelReply?.();
+            if (!roomId) onRoomSent?.(targetRoomId);
             await tick();
             snapTimelineToBottom();
         } catch (err) {
@@ -2010,11 +2046,15 @@
         return body.length > 80 ? body.slice(0, 80) + "…" : body;
     }
 
+    async function resolveTargetRoomId(): Promise<string | null> {
+        if (roomId) return roomId;
+        return (await ensureRoom?.()) ?? null;
+    }
+
     /** Hold a text message for the server to send at `at` (scheduled send).
      *  The composer keeps its text until the server accepts the schedule, so a
      *  failure loses nothing, and the schedule stays set so the user can retry. */
     async function scheduleText(sourceText: string, plain: string, at: number) {
-        const targetRoomId = roomId;
         const targetComposerKey = effComposerKey;
         const textAtSend = text;
         const formatted = buildFormattedBody(sourceText);
@@ -2036,10 +2076,12 @@
             : html
               ? buildFormattedContent(plain, html, mentions)
               : buildTextContent(plain, mentions);
-        // Set before the wait for bundled previews, so a second Enter in
-        // the meantime cannot schedule the message twice.
+        // Set before resolving/waiting for bundled previews, so a second Enter
+        // in the meantime cannot schedule the message twice.
         isSending = true;
         try {
+            const targetRoomId = await resolveTargetRoomId();
+            if (!targetRoomId) return;
             const content = applyContentTransforms(
                 withUrlPreviewHints(
                     baseContent,
@@ -2058,6 +2100,7 @@
                 }),
                 { tone: "accent" },
             );
+            if (!roomId) onRoomSent?.(targetRoomId);
         } catch (err) {
             console.error("Failed to schedule message:", err);
             showErrorToast(
@@ -2157,22 +2200,7 @@
             }
         }
 
-        // Sender-side text transforms (plugins, e.g. the text-replacer). Applied
-        // to a LOCAL copy so the composer text and the draft-restore snapshot
-        // (textAtSend) stay what the user typed; `trimmed` and the formatted body
-        // built below both derive from the transformed text.
-        // Unicode `:shortcode:`s that weren't converted while typing (pasted,
-        // restored drafts) still go out as emoji.
-        const outgoingText = applyTextTransforms(
-            replaceEmojiShortcodes(text, isCustomShortcode),
-            pluginRegistry.outgoingTextTransforms.map((e) => e.value),
-            { roomId },
-        );
-        // `sourceText` keeps the typed <t:...> tokens for the formatted body;
-        // `trimmed` is the plain body, where each token reads as UTC text.
-        const sourceText = outgoingText.trim();
-        const trimmed = convertInlineTimestampsInBody(sourceText);
-        if ((!trimmed && fileQueue.length === 0) || isSending || disabled)
+        if ((!text.trim() && fileQueue.length === 0) || isSending || disabled)
             return;
 
         if (typingStopTimer) {
@@ -2192,7 +2220,14 @@
                 showErrorToast(t("messageInput.cannotScheduleAttachments"));
                 return;
             }
-            await scheduleText(sourceText, trimmed, scheduleAt);
+            const preText = applyTextTransforms(
+                replaceEmojiShortcodes(text, isCustomShortcode),
+                pluginRegistry.outgoingTextTransforms.map((e) => e.value),
+                { roomId },
+            ).trim();
+            const prePlain = convertInlineTimestampsInBody(preText);
+            if (!prePlain) return;
+            await scheduleText(preText, prePlain, scheduleAt);
             return;
         }
 
@@ -2200,8 +2235,32 @@
         // Everything below targets the room the user pressed Send in — a room
         // or thread switch mid-upload must not retarget a send, a queue removal,
         // or a draft write.
-        const targetRoomId = roomId;
+        const targetRoomId = await resolveTargetRoomId();
+        if (!targetRoomId) {
+            isSending = false;
+            return;
+        }
         const targetComposerKey = effComposerKey;
+
+        // Sender-side text transforms (plugins, e.g. the text-replacer). Applied
+        // to a LOCAL copy so the composer text and the draft-restore snapshot
+        // (textAtSend) stay what the user typed; `trimmed` and the formatted body
+        // built below both derive from the transformed text.
+        // Unicode `:shortcode:`s that weren't converted while typing (pasted,
+        // restored drafts) still go out as emoji.
+        const outgoingText = applyTextTransforms(
+            replaceEmojiShortcodes(text, isCustomShortcode),
+            pluginRegistry.outgoingTextTransforms.map((e) => e.value),
+            { roomId: targetRoomId },
+        );
+        // `sourceText` keeps the typed <t:...> tokens for the formatted body;
+        // `trimmed` is the plain body, where each token reads as UTC text.
+        const sourceText = outgoingText.trim();
+        const trimmed = convertInlineTimestampsInBody(sourceText);
+        if (!trimmed && fileQueue.length === 0) {
+            isSending = false;
+            return;
+        }
         // Sender-side content transforms (plugins), run over each fully-built
         // event this send produces: text, reply, thread reply, caption.
         const transformOutgoingContent = (content: Record<string, unknown>) =>
@@ -2257,7 +2316,7 @@
             // a thread send must clear the thread's drawer, not the room's.
             clearFileQueue(targetComposerKey);
             sendAbort = abort;
-            sendingRoomId = targetRoomId;
+            sendingRoomId = targetComposerKey;
             sendingFileCount = filesToSend.length;
             uploadPercent = null;
             uploadLoaded = filesToSend.map(() => 0);
@@ -2385,6 +2444,7 @@
             queueMessage(targetRoomId, content);
             if (replyToEvent) onCancelReply?.();
             createThreadArmed = false;
+            if (!roomId) onRoomSent?.(targetRoomId);
             isSending = false;
             textareaEl?.focus();
             return;
@@ -2451,6 +2511,7 @@
                 );
             });
             if (filesToSend.length === 0) {
+                if (!roomId) onRoomSent?.(targetRoomId);
                 isSending = false;
                 await tick();
                 snapTimelineToBottom();
@@ -2611,6 +2672,7 @@
             }
             const failure = galleryFailure ?? restFailure;
             if (failure) throw failure.error;
+            if (!roomId) onRoomSent?.(targetRoomId);
             // Snap scroll to bottom after input shrinks — prevents content from drifting up
             await tick();
             snapTimelineToBottom();
@@ -2881,13 +2943,16 @@
         isSending = true;
         const replyTarget = replyToEvent;
         try {
+            const targetRoomId = await resolveTargetRoomId();
+            if (!targetRoomId) return;
             await sendSticker(
-                roomId,
+                targetRoomId,
                 sticker,
                 isThread ? { rootEventId: threadRootId! } : undefined,
                 replyTarget?.getId() ?? undefined,
             );
             if (replyTarget) onCancelReply?.();
+            if (!roomId) onRoomSent?.(targetRoomId);
         } catch (err) {
             console.error("Failed to send sticker:", err);
         } finally {
@@ -2902,13 +2967,16 @@
         isSending = true;
         const replyTarget = replyToEvent;
         try {
+            const targetRoomId = await resolveTargetRoomId();
+            if (!targetRoomId) return;
             await sendSoundMessage(
-                roomId,
+                targetRoomId,
                 sound,
                 isThread ? { rootEventId: threadRootId! } : undefined,
                 replyTarget?.getId() ?? undefined,
             );
             if (replyTarget) onCancelReply?.();
+            if (!roomId) onRoomSent?.(targetRoomId);
         } catch (err) {
             console.error("Failed to send sound:", err);
             showErrorToast(t("soundPicker.sendFailed"));
@@ -2936,7 +3004,7 @@
         );
         // Upload now, so Send only posts the event (see startPreUpload). A direct
         // offer and reused media never upload, so they start nothing.
-        if (!direct && !queued.reuse) {
+        if (!direct && !queued.reuse && roomId) {
             const composerKey = effComposerKey;
             startPreUpload(queued.id, roomId, file, name, () =>
                 getFileQueue(composerKey).some((q) => q.id === queued.id),
@@ -3296,7 +3364,7 @@
     />
 
     <!-- In-flight attachment send indicator (drawer was cleared optimistically) -->
-    {#if sendingRoomId === roomId && sendingFileCount > 0}
+    {#if sendingRoomId === effComposerKey && sendingFileCount > 0}
         <div class="flex items-center gap-2 mb-2 text-xs text-zam-textMuted">
             <Loader2 class="w-3.5 h-3.5 animate-spin" />
             <span
@@ -3319,7 +3387,9 @@
         </div>
     {/if}
     <!-- Outbox strip -->
-    <OutboxStrip {roomId} />
+    {#if roomId}
+        <OutboxStrip {roomId} />
+    {/if}
     <!-- File queue preview -->
     {#if fileQueue.length > 0}
         <div class="flex gap-2 mb-2 overflow-x-auto pb-1">
@@ -3595,6 +3665,7 @@
     {#if voiceRecorderOpen}
         <VoiceRecorder
             {roomId}
+            {ensureRoom}
             getRelation={() =>
                 isThread || replyToEvent
                     ? {
@@ -3602,12 +3673,13 @@
                           replyToEventId: replyToEvent?.getId() ?? undefined,
                       }
                     : undefined}
-            onSent={(relation) => {
+            onSent={(relation, sentRoomId) => {
                 if (
                     relation?.replyToEventId &&
                     replyToEvent?.getId() === relation.replyToEventId
                 )
                     onCancelReply?.();
+                if (!roomId && sentRoomId) onRoomSent?.(sentRoomId);
             }}
             onClose={() => (voiceRecorderOpen = false)}
         />
@@ -3703,8 +3775,9 @@
                                 onSendDirectly={isThread
                                     ? undefined
                                     : () => directFileInputEl?.click()}
-                                onCreatePoll={() =>
-                                    openCreatePollDialog(roomId)}
+                                onCreatePoll={roomId
+                                    ? () => openCreatePollDialog(roomId)
+                                    : undefined}
                                 onSendSound={soundPackCount > 0
                                     ? () => openPicker("sound")
                                     : undefined}
@@ -3714,13 +3787,17 @@
                                           voiceRecorderOpen = true;
                                       }
                                     : undefined}
-                                onShareLocation={() =>
-                                    openShareLocationDialog(roomId)}
-                                onCreateThread={onThreadCreated && !isThread
+                                onShareLocation={roomId
+                                    ? () => openShareLocationDialog(roomId)
+                                    : undefined}
+                                onCreateThread={roomId &&
+                                onThreadCreated &&
+                                !isThread
                                     ? () => (createThreadArmed = true)
                                     : undefined}
-                                onInviteToGame={() =>
-                                    openGameInviteDialog(roomId)}
+                                onInviteToGame={roomId
+                                    ? () => openGameInviteDialog(roomId)
+                                    : undefined}
                                 onInsertTimestamp={openTimestampPicker}
                                 onScheduleMessage={scheduleAvailable
                                     ? openSchedulePicker
@@ -3746,8 +3823,9 @@
                                 onSendDirectly={isThread
                                     ? undefined
                                     : () => directFileInputEl?.click()}
-                                onCreatePoll={() =>
-                                    openCreatePollDialog(roomId)}
+                                onCreatePoll={roomId
+                                    ? () => openCreatePollDialog(roomId)
+                                    : undefined}
                                 onSendSound={soundPackCount > 0
                                     ? () => openPicker("sound")
                                     : undefined}
@@ -3757,13 +3835,17 @@
                                           voiceRecorderOpen = true;
                                       }
                                     : undefined}
-                                onShareLocation={() =>
-                                    openShareLocationDialog(roomId)}
-                                onCreateThread={onThreadCreated && !isThread
+                                onShareLocation={roomId
+                                    ? () => openShareLocationDialog(roomId)
+                                    : undefined}
+                                onCreateThread={roomId &&
+                                onThreadCreated &&
+                                !isThread
                                     ? () => (createThreadArmed = true)
                                     : undefined}
-                                onInviteToGame={() =>
-                                    openGameInviteDialog(roomId)}
+                                onInviteToGame={roomId
+                                    ? () => openGameInviteDialog(roomId)
+                                    : undefined}
                                 onInsertTimestamp={openTimestampPicker}
                                 onScheduleMessage={scheduleAvailable
                                     ? openSchedulePicker
