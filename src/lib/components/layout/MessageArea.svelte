@@ -4528,7 +4528,7 @@
                 inert={memberDrawerClosed}
                 aria-hidden={memberDrawerClosed ? "true" : undefined}
             >
-                <MemberList {room} />
+                <MemberList {room} visible={!memberDrawerClosed} />
             </div>
         {:else if showMemberList}
             <MemberList {room} />

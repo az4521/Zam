@@ -55,12 +55,17 @@
 
     interface Props {
         room: Room;
+        /** False while the list is mounted but off screen (the closed mobile
+         *  drawer). The order only changes while nobody is looking at it. */
+        visible?: boolean;
     }
 
-    let { room }: Props = $props();
+    let { room, visible = true }: Props = $props();
     let memberTick = $state(0);
     // Bumped every 30 s so the activity ordering follows presence changes
-    // without subscribing to every member's presence.
+    // without subscribing to every member's presence. While the list is on
+    // screen the ranks it already shows are kept (see frozenRanks), so rows
+    // do not jump about under the reader; the dots still recolour.
     let activityTick = $state(0);
     const ACTIVITY_REFRESH_MS = 30_000;
     const PROFILE_MAX_AGE_MS = 5 * 60_000;
@@ -122,6 +127,8 @@
             if (document.hidden) {
                 stop();
             } else {
+                // Back from a hidden window: nobody saw the list meanwhile.
+                rankedVisible = false;
                 activityTick++;
                 start();
             }
@@ -156,18 +163,32 @@
         return entries.length > 0;
     }
 
-    // The roster to show, plus the activity rank of each member (memoised for
-    // this run). Large rooms only load part of the roster, so they show the
-    // active members; everything else shows the full joined list.
+    // Activity ranks the list is ordered by. Kept from run to run while the
+    // list stays on screen, so a member whose presence changes keeps their row;
+    // read afresh when it is shown again, for another room, or after the
+    // window was hidden. A member seen for the first time is ranked on arrival.
+    // Plain (non-reactive) bookkeeping, written only from `roster`.
+    let frozenRanks = new Map<string, number>();
+    let rankedVisible = false;
+    let rankedRoom: Room | null = null;
+
+    // The roster to show, plus the activity rank of each member. Large rooms
+    // only load part of the roster, so they show the active members;
+    // everything else shows the full joined list.
     const roster = $derived.by(() => {
         void memberTick;
         void activityTick;
+        const shown = visible;
+        if (!shown || !rankedVisible || rankedRoom !== room)
+            frozenRanks = new Map();
+        rankedVisible = shown;
+        rankedRoom = room;
         // Live SDK Room objects mutate in place, so this is re-read whenever
         // memberTick bumps (kicks/bans/joins from other sessions included).
         // Ranks are read untracked: the profile cache is reactive, and every
         // profile landing would otherwise re-sort the whole list. activityTick
         // picks up changes instead.
-        const rankCache = new Map<string, number>();
+        const rankCache = frozenRanks;
         const rank = (userId: string): number => {
             let value = rankCache.get(userId);
             if (value === undefined) {
