@@ -4,6 +4,20 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.69.3
+
+✨ **New**
+
+- **Full composer when starting a DM.** Creating a new direct message now uses the standard message composer with formatting, emoji/GIF/sticker/sound pickers, file attachments, drag-and-drop, voice notes, and scheduled sends while still waiting until your first message to create the room.
+- **Pre-fetched profile card and account switcher.** Your extended profile, banner, avatar, and other signed-in accounts' avatars are pre-fetched and cached once sync is ready so opening the bottom-left profile card and account switcher is instant.
+- **Automatic cleanup of old profile change state events.** Changing your avatar, display name, or room/space nickname now redacts the superseded `m.room.member` state event once the replacement event is confirmed in place.
+
+🐛 **Fixed**
+
+- **No premature unread or mention badges before receipts load.** Sliding sync now waits for post-process receipts and account data before releasing cached boot unread state or saving snapshots, preventing channels and spaces from flashing unread and mention indicators while loading.
+- **Non-member profile cards show global display name and avatar.** Clicking a user link in a room the user has not joined now falls back to their global profile instead of showing only initials and a raw Matrix ID.
+- **Unread dots line up across muted and unmuted rooms.** The muted bell icon now sits to the left of the unread dot and mention badge in the room and DM lists so indicators align vertically, and the room filter input shows a cleaner focus ring.
+
 ## v1.69.2
 
 ✨ **New**
