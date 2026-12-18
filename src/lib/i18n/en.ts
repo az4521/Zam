@@ -5561,6 +5561,16 @@ export const en = {
     "soundMessage.addToMine": "Add {name} to my sounds",
     "soundMessage.alreadyMine": "Already in your sounds",
     "soundMessage.added": "Added {name} to your sounds.",
+    // Sub-space / subspace support
+    "quickActions.createSubspace": "Create sub-space",
+    "quickActions.createSubspaceInNamedSpace": "Create sub-space in {name}",
+    "quickActions.createRoomInNamedSpace": "Create room in {name}",
+    "quickActions.subspaceHint":
+        "Groups rooms as a collapsible category inside this space.",
+    "quickActions.subspaceName": "Sub-space name",
+    "quickActions.mySubspace": "My Sub-space",
+    "spaceSidebar.createSubspace": "Create Sub-space",
+    "roomList.createRoomInSubspace": "Create room in sub-space",
 };
 
 export type MessageKey = keyof typeof en;

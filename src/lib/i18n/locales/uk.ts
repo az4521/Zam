@@ -5744,6 +5744,15 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Містить результати з іншого пристрою",
     "messageSearchPanel.noOtherDevice":
         "Локальне індексування вимкнено, і жоден інший підтверджений пристрій не відповів, тому пошук зашифрованих повідомлень неможливий.",
+    "quickActions.createSubspace": "Створити підпростір",
+    "quickActions.createSubspaceInNamedSpace": "Створити підпростір у {name}",
+    "quickActions.createRoomInNamedSpace": "Створити кімнату у {name}",
+    "quickActions.subspaceHint":
+        "Групує кімнати у згортану категорію всередині цього простору.",
+    "quickActions.subspaceName": "Назва підпростору",
+    "quickActions.mySubspace": "Мій підпростір",
+    "spaceSidebar.createSubspace": "Створити підпростір",
+    "roomList.createRoomInSubspace": "Створити кімнату в підпросторі",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: uk };

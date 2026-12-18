@@ -5208,6 +5208,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageSearchPanel.includesOtherDevice": "包含来自其他设备的结果",
     "messageSearchPanel.noOtherDevice":
         "本地索引已关闭且没有其他已验证设备响应，因此无法搜索加密消息。",
+    "quickActions.createSubspace": "创建子空间",
+    "quickActions.createSubspaceInNamedSpace": "在 {name} 中创建子空间",
+    "quickActions.createRoomInNamedSpace": "在 {name} 中创建房间",
+    "quickActions.subspaceHint": "在此空间内将房间分组为可折叠的分类。",
+    "quickActions.subspaceName": "子空间名称",
+    "quickActions.mySubspace": "我的子空间",
+    "spaceSidebar.createSubspace": "创建子空间",
+    "roomList.createRoomInSubspace": "在子空间中创建房间",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: zhCN };

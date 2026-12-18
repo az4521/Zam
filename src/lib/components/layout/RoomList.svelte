@@ -131,6 +131,12 @@
         bridgedThreadParentChannelId,
     } from "$lib/stores/bridgedThreads.svelte";
     import { collectSpaceAndDescendantRoomIds } from "$lib/utils/spaceNotifications";
+    import {
+        eligibleTargetSpaces,
+        parentSpaceMap,
+        spacePathIds,
+        subspaceShowsIn,
+    } from "$lib/utils/spaceTree";
     import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { latestMessage } from "$lib/utils/roomPreview";
     import {
@@ -912,22 +918,34 @@
         mode: CategoryMode,
         ancestors: string[],
     ): boolean {
-        const hier = hierarchyOf(node.id);
-        if (mode === "browse" && !hier) return true;
-        const kids = spaceChildren(node.id, hier);
-        if (
-            mode === "joined" ? kids.rooms.length > 0 : kids.unjoined.length > 0
-        )
-            return true;
-        const up = [...ancestors, node.id];
-        if (nestedOf(node, kids, ancestors).some((c) => showsIn(c, mode, up)))
-            return true;
-        return (
-            mode === "joined" &&
-            node.joined &&
-            !!hier &&
-            !showsIn(node, "browse", ancestors)
-        );
+        void roomsState.roomsTick;
+        const joinedById = new Map<string, boolean>([[node.id, node.joined]]);
+        const kidsCache = new Map<string, ReturnType<typeof spaceChildren>>();
+        const kidsOf = (id: string) => {
+            let k = kidsCache.get(id);
+            if (!k) {
+                k = spaceChildren(id, hierarchyOf(id));
+                for (const s of k.spaces) joinedById.set(s.id, s.joined);
+                kidsCache.set(id, k);
+            }
+            return k;
+        };
+        return subspaceShowsIn(node.id, mode, ancestors, {
+            isJoined: (id) =>
+                joinedById.get(id) ??
+                Boolean(
+                    getRoom(id)?.isSpaceRoom() &&
+                    getRoom(id)?.getMyMembership() === "join",
+                ),
+            hasHierarchy: (id) => hierarchyOf(id) !== undefined,
+            localChildCount: (id) => getSpaceChildIds(id).length,
+            joinedRoomCount: (id) => kidsOf(id).rooms.length,
+            unjoinedRoomCount: (id) => kidsOf(id).unjoined.length,
+            nestedSpaceIds: (id, anc) =>
+                nestedOf({ id, name: "", joined: false }, kidsOf(id), [
+                    ...anc,
+                ]).map((c) => c.id),
+        });
     }
 
     const topAncestors = $derived([roomsState.activeSpaceId ?? ""]);
@@ -1006,6 +1024,18 @@
     const browseChildSpaces = $derived(
         childSpaces.filter((s) => showsIn(s, "browse", topAncestors)),
     );
+
+    let subspaceQuickActions = $state<ReturnType<typeof QuickActions> | null>(
+        null,
+    );
+    function handleSubspaceChildCreated(
+        _roomId: string,
+        parentSpaceId?: string,
+    ) {
+        if (parentSpaceId && collapsedSubspaces.has(parentSpaceId)) {
+            toggleSubspace(parentSpaceId);
+        }
+    }
 
     // Collapsed categories, persisted per browser (expanded by default).
     const COLLAPSED_SUBSPACES_KEY = "roomlist.collapsedSubspaces";
@@ -2620,6 +2650,10 @@
                 ancestors: string[],
                 mode: CategoryMode,
             )}
+                {@const canAddToSubspace =
+                    mode === "joined" &&
+                    node.joined &&
+                    (void roomsState.roomsTick, canAddRoomToSpace(node.id))}
                 {@const collapseKey =
                     mode === "browse" ? `browse:${node.id}` : node.id}
                 {@const expanded = !collapsedSubspaces.has(collapseKey)}
@@ -2644,58 +2678,86 @@
                     class="mb-1"
                     use:loadSubHierarchy={{ id: node.id, depth, expanded }}
                 >
-                    <button
-                        type="button"
-                        onclick={() => toggleSubspace(collapseKey)}
-                        oncontextmenu={node.joined
-                            ? (e) => {
-                                  e.preventDefault();
-                                  openContextMenu(
-                                      node.id,
-                                      e.clientX,
-                                      e.clientY,
-                                      false,
-                                  );
-                              }
-                            : undefined}
-                        use:longPress={{
-                            onTrigger: (x, y) => {
-                                if (node.joined)
-                                    openContextMenu(node.id, x, y, true);
-                            },
-                        }}
-                        aria-expanded={expanded}
-                        title={node.name}
-                        class="w-full flex items-center gap-1 px-2 py-1 text-xs font-semibold uppercase tracking-wide text-start transition-colors {sub?.hasActive ||
-                        sub?.unread
-                            ? 'text-zam-textPrimary'
-                            : 'text-zam-textMuted hover:text-zam-textSecondary'}"
-                    >
-                        <svg
-                            class="w-3 h-3 flex-shrink-0 transition-transform {expanded
-                                ? ''
-                                : '-rotate-90'}"
-                            fill="currentColor"
-                            viewBox="0 0 24 24"
-                            aria-hidden="true"
+                    <div class="group/cat flex items-center">
+                        <button
+                            type="button"
+                            onclick={() => toggleSubspace(collapseKey)}
+                            oncontextmenu={node.joined
+                                ? (e) => {
+                                      e.preventDefault();
+                                      openContextMenu(
+                                          node.id,
+                                          e.clientX,
+                                          e.clientY,
+                                          false,
+                                      );
+                                  }
+                                : undefined}
+                            use:longPress={{
+                                onTrigger: (x, y) => {
+                                    if (node.joined)
+                                        openContextMenu(node.id, x, y, true);
+                                },
+                            }}
+                            aria-expanded={expanded}
+                            title={node.name}
+                            class="flex-1 min-w-0 flex items-center gap-1 px-2 py-1 text-xs font-semibold uppercase tracking-wide text-start transition-colors {sub?.hasActive ||
+                            sub?.unread
+                                ? 'text-zam-textPrimary'
+                                : 'text-zam-textMuted hover:text-zam-textSecondary'}"
                         >
-                            <path d="M7 10l5 5 5-5z" />
-                        </svg>
-                        <span class="flex-1 min-w-0 truncate"
-                            >{@html renderPlainTextWithTwemoji(node.name)}</span
-                        >
-                        {#if loading}
-                            <span
-                                class="w-3 h-3 flex-shrink-0 border-2 border-zam-textMuted border-t-transparent rounded-full animate-spin"
-                            ></span>
-                        {:else if sub?.unread}
-                            <span
-                                class="w-2 h-2 flex-shrink-0 rounded-full {sub.alert
-                                    ? 'bg-zam-danger'
-                                    : 'bg-zam-textPrimary'}"
-                            ></span>
+                            <svg
+                                class="w-3 h-3 flex-shrink-0 transition-transform {expanded
+                                    ? ''
+                                    : '-rotate-90'}"
+                                fill="currentColor"
+                                viewBox="0 0 24 24"
+                                aria-hidden="true"
+                            >
+                                <path d="M7 10l5 5 5-5z" />
+                            </svg>
+                            <span class="flex-1 min-w-0 truncate"
+                                >{@html renderPlainTextWithTwemoji(
+                                    node.name,
+                                )}</span
+                            >
+                            {#if loading}
+                                <span
+                                    class="w-3 h-3 flex-shrink-0 border-2 border-zam-textMuted border-t-transparent rounded-full animate-spin"
+                                ></span>
+                            {:else if sub?.unread}
+                                <span
+                                    class="w-2 h-2 flex-shrink-0 rounded-full {sub.alert
+                                        ? 'bg-zam-danger'
+                                        : 'bg-zam-textPrimary'}"
+                                ></span>
+                            {/if}
+                        </button>
+                        {#if canAddToSubspace}
+                            <button
+                                type="button"
+                                onclick={() =>
+                                    subspaceQuickActions?.openMode(
+                                        "create-room",
+                                        node.id,
+                                    )}
+                                title={t("roomList.createRoomInSubspace")}
+                                aria-label={t("roomList.createRoomInSubspace")}
+                                class="p-1 me-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover opacity-0 group-hover/cat:opacity-100 focus-visible:opacity-100 transition-opacity flex-shrink-0"
+                            >
+                                <svg
+                                    class="w-3.5 h-3.5"
+                                    fill="currentColor"
+                                    viewBox="0 0 24 24"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"
+                                    />
+                                </svg>
+                            </button>
                         {/if}
-                    </button>
+                    </div>
                     {#if expanded}
                         <div class="ms-3 border-s border-zam-divider">
                             {#each nestRooms(rooms) as row (row.item.roomId)}
@@ -2801,6 +2863,22 @@
         {@const cm = contextMenu}
         {@const currentSetting = getRoomNotificationSetting(cm.roomId)}
         {@const isSpaceMenu = !!getRoom(cm.roomId)?.isSpaceRoom()}
+        {@const allJoinedSpaces = (void roomsState.roomsTick, getSpaces())}
+        {@const eligibleSpaceIds = eligibleTargetSpaces(
+            cm.roomId,
+            isSpaceMenu,
+            allJoinedSpaces
+                .filter((s) => canAddRoomToSpace(s.roomId))
+                .map((s) => s.roomId),
+            (id) => getSpaceChildIds(id),
+        )}
+        {@const spaceParents = parentSpaceMap(
+            allJoinedSpaces.map((s) => s.roomId),
+            (id) => getSpaceChildIds(id),
+        )}
+        {@const spaceNameById = new Map(
+            allJoinedSpaces.map((s) => [s.roomId, getSpaceName(s)]),
+        )}
 
         {#snippet menuItems()}
             <button
@@ -2895,24 +2973,45 @@
                 >
                 <div class="w-full h-px bg-zam-divider my-1"></div>
             {/if}
-            {#if getSpaces().filter( (s) => canAddRoomToSpace(s.roomId) ).length > 0}
-                {@const eligibleSpaces = getSpaces().filter((s) =>
-                    canAddRoomToSpace(s.roomId),
-                )}
+            {#if isSpaceMenu && (void roomsState.roomsTick, canAddRoomToSpace(cm.roomId))}
+                <div class="w-full h-px bg-zam-divider my-1"></div>
+                <button
+                    onclick={() =>
+                        subspaceQuickActions?.openMode(
+                            "create-room",
+                            cm.roomId,
+                        )}
+                    class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                    >{t("spaceSidebar.createRoom")}</button
+                >
+                <button
+                    onclick={() =>
+                        subspaceQuickActions?.openMode(
+                            "create-space",
+                            cm.roomId,
+                        )}
+                    class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                    >{t("spaceSidebar.createSubspace")}</button
+                >
+            {/if}
+            {#if eligibleSpaceIds.length > 0}
                 <div class="w-full h-px bg-zam-divider my-1"></div>
                 <p
                     class="px-3 py-1 text-xs text-zam-textMuted uppercase font-semibold tracking-wide"
                 >
                     {t("roomList.addToSpace")}
                 </p>
-                {#each eligibleSpaces as space}
+                {#each eligibleSpaceIds as sid (sid)}
+                    {@const spaceLabel = [
+                        ...spacePathIds(sid, (id) => spaceParents.get(id)),
+                        sid,
+                    ]
+                        .map((id) => spaceNameById.get(id) ?? id)
+                        .join(" › ")}
                     <button
-                        onclick={() =>
-                            handleAddToSpace(cm.roomId, space.roomId)}
+                        onclick={() => handleAddToSpace(cm.roomId, sid)}
                         class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors truncate"
-                        >{@html renderPlainTextWithTwemoji(
-                            getSpaceName(space),
-                        )}</button
+                        >{@html renderPlainTextWithTwemoji(spaceLabel)}</button
                     >
                 {/each}
             {/if}
@@ -2982,3 +3081,9 @@
         }}
     />
 {/if}
+
+<QuickActions
+    headless
+    bind:this={subspaceQuickActions}
+    oncreated={handleSubspaceChildCreated}
+/>

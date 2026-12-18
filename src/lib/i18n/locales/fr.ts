@@ -5843,6 +5843,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Inclut des résultats d'un autre appareil",
     "messageSearchPanel.noOtherDevice":
         "L'indexation locale est désactivée et aucun autre appareil vérifié n'a répondu, les messages chiffrés n'ont donc pas pu être recherchés.",
+    "quickActions.createSubspace": "Créer un sous-espace",
+    "quickActions.createSubspaceInNamedSpace":
+        "Créer un sous-espace dans {name}",
+    "quickActions.createRoomInNamedSpace": "Créer un salon dans {name}",
+    "quickActions.subspaceHint":
+        "Regroupe les salons sous forme de catégorie pliable dans cet espace.",
+    "quickActions.subspaceName": "Nom du sous-espace",
+    "quickActions.mySubspace": "Mon sous-espace",
+    "spaceSidebar.createSubspace": "Créer un sous-espace",
+    "roomList.createRoomInSubspace": "Créer un salon dans le sous-espace",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: fr };

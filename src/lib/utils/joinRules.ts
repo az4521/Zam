@@ -93,3 +93,51 @@ export function getRestrictedJoinState(
     }
     return { available: true, reason: "" };
 }
+
+/** Join-rule and parent-space metadata needed to walk restricted access up a space hierarchy. */
+export interface SpaceJoinAccess {
+    joinRule: string;
+    allowedSpaceIds: readonly string[];
+    directParentIds: readonly string[];
+}
+
+/**
+ * Collect the space IDs whose members should be granted restricted join access
+ * when creating a child room or sub-space inside `targetSpaceId`. Walks up
+ * through restricted/knock_restricted spaces via `allowedSpaceIds` and public
+ * spaces via `directParentIds`, stopping at invite/knock spaces so private
+ * categories never leak access to outer space members.
+ */
+export function collectAllowSpaceIds(
+    targetSpaceId: string,
+    getSpaceAccess: (spaceId: string) => SpaceJoinAccess | null,
+    maxSpaces = 20,
+): string[] {
+    const seen = new Set([targetSpaceId]);
+    const result = [targetSpaceId];
+    const queue = [targetSpaceId];
+    while (queue.length && result.length < maxSpaces) {
+        const cur = queue.shift()!;
+        const access = getSpaceAccess(cur);
+        if (!access) continue;
+        let ancestors: readonly string[];
+        if (
+            access.joinRule === "restricted" ||
+            access.joinRule === "knock_restricted"
+        ) {
+            ancestors = access.allowedSpaceIds;
+        } else if (access.joinRule === "public") {
+            ancestors = access.directParentIds;
+        } else {
+            ancestors = [];
+        }
+        for (const id of ancestors) {
+            if (!id || seen.has(id)) continue;
+            seen.add(id);
+            result.push(id);
+            if (result.length >= maxSpaces) break;
+            queue.push(id);
+        }
+    }
+    return result;
+}

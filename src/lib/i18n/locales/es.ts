@@ -5822,6 +5822,15 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Incluye resultados de otro dispositivo",
     "messageSearchPanel.noOtherDevice":
         "La indexación local está desactivada y ningún otro dispositivo verificado respondió, así que no se pudieron buscar los mensajes cifrados.",
+    "quickActions.createSubspace": "Crear subespacio",
+    "quickActions.createSubspaceInNamedSpace": "Crear subespacio en {name}",
+    "quickActions.createRoomInNamedSpace": "Crear sala en {name}",
+    "quickActions.subspaceHint":
+        "Agrupa salas como una categoría colapsable dentro de este espacio.",
+    "quickActions.subspaceName": "Nombre del subespacio",
+    "quickActions.mySubspace": "Mi subespacio",
+    "spaceSidebar.createSubspace": "Crear subespacio",
+    "roomList.createRoomInSubspace": "Crear sala en el subespacio",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: es };

@@ -5878,6 +5878,15 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Enthält Ergebnisse von einem anderen Gerät",
     "messageSearchPanel.noOtherDevice":
         "Die lokale Indizierung ist ausgeschaltet und kein anderes verifiziertes Gerät hat geantwortet, daher konnten verschlüsselte Nachrichten nicht durchsucht werden.",
+    "quickActions.createSubspace": "Unterraum erstellen",
+    "quickActions.createSubspaceInNamedSpace": "Unterraum in {name} erstellen",
+    "quickActions.createRoomInNamedSpace": "Raum in {name} erstellen",
+    "quickActions.subspaceHint":
+        "Gruppiert Räume als einklappbare Kategorie innerhalb dieses Raums.",
+    "quickActions.subspaceName": "Unterraum-Name",
+    "quickActions.mySubspace": "Mein Unterraum",
+    "spaceSidebar.createSubspace": "Unterraum erstellen",
+    "roomList.createRoomInSubspace": "Raum im Unterraum erstellen",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: de };

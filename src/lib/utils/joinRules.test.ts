@@ -3,8 +3,10 @@ import {
     roomVersionSupportsRestricted,
     buildRestrictedJoinRuleContent,
     getRestrictedJoinState,
+    collectAllowSpaceIds,
     RESTRICTED_JOIN_RULE,
     ROOM_MEMBERSHIP_ALLOW_TYPE,
+    type SpaceJoinAccess,
 } from "./joinRules";
 
 describe("roomVersionSupportsRestricted", () => {
@@ -92,5 +94,151 @@ describe("getRestrictedJoinState", () => {
                 canEditState: false,
             }),
         ).toEqual({ available: false, reason: "" });
+    });
+});
+
+describe("collectAllowSpaceIds", () => {
+    function fromMap(map: Record<string, SpaceJoinAccess>) {
+        return (id: string): SpaceJoinAccess | null => map[id] ?? null;
+    }
+
+    it("returns only the target space for a top-level invite space", () => {
+        const getAccess = fromMap({
+            "!S": {
+                joinRule: "invite",
+                allowedSpaceIds: [],
+                directParentIds: [],
+            },
+        });
+        expect(collectAllowSpaceIds("!S", getAccess)).toEqual(["!S"]);
+    });
+
+    it("walks up from a restricted category into its invite parent space", () => {
+        const getAccess = fromMap({
+            "!C": {
+                joinRule: "restricted",
+                allowedSpaceIds: ["!S"],
+                directParentIds: ["!S"],
+            },
+            "!S": {
+                joinRule: "invite",
+                allowedSpaceIds: [],
+                directParentIds: [],
+            },
+        });
+        expect(collectAllowSpaceIds("!C", getAccess)).toEqual(["!C", "!S"]);
+    });
+
+    it("walks 2-level nested restricted categories up to the outer space", () => {
+        const getAccess = fromMap({
+            "!C2": {
+                joinRule: "restricted",
+                allowedSpaceIds: ["!C1"],
+                directParentIds: ["!C1"],
+            },
+            "!C1": {
+                joinRule: "knock_restricted",
+                allowedSpaceIds: ["!S"],
+                directParentIds: ["!S"],
+            },
+            "!S": {
+                joinRule: "invite",
+                allowedSpaceIds: [],
+                directParentIds: [],
+            },
+        });
+        expect(collectAllowSpaceIds("!C2", getAccess)).toEqual([
+            "!C2",
+            "!C1",
+            "!S",
+        ]);
+    });
+
+    it("walks up from a public category via directParentIds", () => {
+        const getAccess = fromMap({
+            "!P": {
+                joinRule: "public",
+                allowedSpaceIds: [],
+                directParentIds: ["!S"],
+            },
+            "!S": {
+                joinRule: "invite",
+                allowedSpaceIds: [],
+                directParentIds: [],
+            },
+        });
+        expect(collectAllowSpaceIds("!P", getAccess)).toEqual(["!P", "!S"]);
+    });
+
+    it("stops at a private invite-only category without leaking the outer space", () => {
+        const getAccess = fromMap({
+            "!Mod": {
+                joinRule: "invite",
+                allowedSpaceIds: ["!S"],
+                directParentIds: ["!S"],
+            },
+            "!S": {
+                joinRule: "invite",
+                allowedSpaceIds: [],
+                directParentIds: [],
+            },
+        });
+        expect(collectAllowSpaceIds("!Mod", getAccess)).toEqual(["!Mod"]);
+    });
+
+    it("terminates cleanly and deduplicates cyclic allow graphs", () => {
+        const getAccess = fromMap({
+            "!A": {
+                joinRule: "restricted",
+                allowedSpaceIds: ["!B", "!A", ""],
+                directParentIds: [],
+            },
+            "!B": {
+                joinRule: "restricted",
+                allowedSpaceIds: ["!A", "!C"],
+                directParentIds: [],
+            },
+            "!C": {
+                joinRule: "restricted",
+                allowedSpaceIds: ["!A"],
+                directParentIds: [],
+            },
+        });
+        expect(collectAllowSpaceIds("!A", getAccess)).toEqual([
+            "!A",
+            "!B",
+            "!C",
+        ]);
+    });
+
+    it("returns [targetSpaceId] when the space is missing", () => {
+        expect(collectAllowSpaceIds("!missing", () => null)).toEqual([
+            "!missing",
+        ]);
+    });
+
+    it("caps the returned list at maxSpaces", () => {
+        const getAccess = fromMap({
+            "!1": {
+                joinRule: "restricted",
+                allowedSpaceIds: ["!2", "!3"],
+                directParentIds: [],
+            },
+            "!2": {
+                joinRule: "restricted",
+                allowedSpaceIds: ["!4"],
+                directParentIds: [],
+            },
+            "!3": {
+                joinRule: "restricted",
+                allowedSpaceIds: ["!5"],
+                directParentIds: [],
+            },
+        });
+        expect(collectAllowSpaceIds("!1", getAccess, 3)).toEqual([
+            "!1",
+            "!2",
+            "!3",
+        ]);
     });
 });

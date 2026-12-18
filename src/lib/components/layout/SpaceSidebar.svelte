@@ -1020,6 +1020,7 @@
     let addMenuOpen = $state(false);
     let addMenuX = $state(0);
     let addMenuY = $state(0);
+    let railQuickActions = $state<ReturnType<typeof QuickActions> | null>(null);
 
     function openAddMenu(e: MouseEvent) {
         const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -1947,7 +1948,7 @@
             : 'hidden'}"
         style="left: {addMenuX}px; top: {addMenuY}px;"
     >
-        <QuickActions compact />
+        <QuickActions compact bind:this={railQuickActions} />
     </div>
 
     <!-- These four are portaled, not merely tidied out of the <nav>: on mobile
@@ -2267,6 +2268,15 @@
                         onclick={() => openCreateRoom(cm.spaceId)}
                         class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
                         >{t("spaceSidebar.createRoom")}</button
+                    >
+                    <button
+                        onclick={() =>
+                            railQuickActions?.openMode(
+                                "create-space",
+                                cm.spaceId,
+                            )}
+                        class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                        >{t("spaceSidebar.createSubspace")}</button
                     >
                     <button
                         onclick={() => openAddRoom(cm.spaceId)}

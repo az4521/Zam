@@ -63,6 +63,8 @@
         spaceId?: string;
         /** Called after an action button is clicked (e.g. to close a dropdown) */
         onaction?: () => void;
+        /** Called after a room or sub-space is created */
+        oncreated?: (roomId: string, parentSpaceId?: string) => void;
         /** Compact "add a space" menu: only Create-space + Join-by-address.
          *  Used by the space-rail "+" so it reads as an add-a-server chooser,
          *  not a full create menu. */
@@ -74,11 +76,18 @@
     let {
         spaceId,
         onaction,
+        oncreated,
         compact = false,
         headless = false,
     }: Props = $props();
 
     let mode = $state<Mode | null>(null);
+    let overrideSpaceId = $state<string | undefined>(undefined);
+    const targetSpaceId = $derived(overrideSpaceId ?? spaceId);
+    const isSubspace = $derived(mode === "create-space" && !!targetSpaceId);
+    const targetSpaceName = $derived(
+        targetSpaceId ? (getRoom(targetSpaceId)?.name ?? "") : "",
+    );
     let input1 = $state(""); // room name / space name / user id / room address
     let input2 = $state(""); // room topic / space topic
     let loading = $state(false);
@@ -166,14 +175,7 @@
                 loading = false;
                 return;
             }
-            if (mode === "create-space") {
-                // Switch into the new space; claim it first so the landing
-                // chain doesn't treat a not-yet-synced space as gone.
-                markRoomPendingArrival(roomId);
-                setActiveSpace(roomId);
-            } else {
-                setActiveRoom(roomId);
-            }
+            setActiveRoom(roomId);
             close();
         } catch (e: any) {
             error =
@@ -300,14 +302,16 @@
 
     onDestroy(releaseJoin);
 
-    function open(m: Mode) {
+    function open(m: Mode, target?: string) {
         onaction?.();
         // Claim first — a same-id handover runs the outgoing close, which nulls mode.
         openModal("quick-actions", () => {
             releaseJoin();
             mode = null;
+            overrideSpaceId = undefined;
         });
         mode = m;
+        overrideSpaceId = target;
         preview = null;
         joinFailed = false;
         input1 = "";
@@ -327,8 +331,8 @@
         closeModal();
     }
 
-    export function openMode(m: Mode) {
-        open(m);
+    export function openMode(m: Mode, targetSpaceId?: string) {
+        open(m, targetSpaceId);
     }
 
     async function submit() {
@@ -336,8 +340,6 @@
         error = "";
         loading = true;
         try {
-            let roomId: string;
-            let followUp: RoomFollowUp = { status: "none" };
             if (mode === "create-room") {
                 // In a space, anyone in the space can join (restricted join
                 // rule), like the starter rooms createSpace makes; outside one
@@ -345,23 +347,33 @@
                 const created = await createRoom(
                     input1.trim(),
                     input2.trim(),
-                    spaceId,
+                    targetSpaceId,
                     cryptoReady && encrypt,
                     videoRoom,
-                    !!spaceId,
+                    !!targetSpaceId,
                     creators,
                 );
-                roomId = created.roomId;
-                followUp = created.followUp;
+                surfaceFollowUp(created.followUp);
+                oncreated?.(created.roomId, targetSpaceId);
+                setActiveRoom(created.roomId);
             } else {
-                roomId = await createSpace(
+                const parent = targetSpaceId;
+                const created = await createSpace(
                     input1.trim(),
                     input2.trim(),
-                    starterRooms,
+                    !parent && starterRooms,
+                    parent,
+                    true,
                 );
+                surfaceFollowUp(created.followUp);
+                oncreated?.(created.roomId, parent);
+                if (!parent) {
+                    // Switch into the new space; claim it first so the landing
+                    // chain doesn't treat a not-yet-synced space as gone.
+                    markRoomPendingArrival(created.roomId);
+                    setActiveSpace(created.roomId);
+                }
             }
-            surfaceFollowUp(followUp);
-            setActiveRoom(roomId);
             close();
         } catch (e: any) {
             error =
@@ -495,6 +507,26 @@
                 >
             </button>
         {/if}
+        {#if !compact && spaceId && canAddRoomToSpace(spaceId)}
+            <button
+                onclick={() => open("create-space")}
+                class="w-full flex items-center gap-2 pe-2 py-1.5 text-start text-sm text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                style="padding-inline-start: 0.5rem;"
+            >
+                <svg
+                    class="w-4 h-4 flex-shrink-0 opacity-70"
+                    fill="currentColor"
+                    viewBox="0 0 24 24"
+                >
+                    <path
+                        d="M20 6h-8l-2-2H4c-1.11 0-1.99.89-1.99 2L2 18c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-1 8h-3v3h-2v-3h-3v-2h3V9h2v3h3v2z"
+                    />
+                </svg>
+                <span class="flex-1 truncate"
+                    >{t("quickActions.createSubspace")}</span
+                >
+            </button>
+        {/if}
         {#if !spaceId}
             <button
                 onclick={() => open("create-space")}
@@ -551,18 +583,31 @@
                 id="quick-actions-title"
                 class="text-lg font-bold text-zam-textPrimary"
             >
-                {#if mode === "create-room"}{spaceId
-                        ? t("quickActions.createRoomInSpace")
-                        : t("quickActions.createARoom")}
-                {:else if mode === "create-space"}{t(
-                        "quickActions.createASpace",
-                    )}
+                {#if mode === "create-room"}{targetSpaceName
+                        ? t("quickActions.createRoomInNamedSpace", {
+                              name: targetSpaceName,
+                          })
+                        : targetSpaceId
+                          ? t("quickActions.createRoomInSpace")
+                          : t("quickActions.createARoom")}
+                {:else if mode === "create-space"}{isSubspace
+                        ? targetSpaceName
+                            ? t("quickActions.createSubspaceInNamedSpace", {
+                                  name: targetSpaceName,
+                              })
+                            : t("quickActions.createSubspace")
+                        : t("quickActions.createASpace")}
                 {:else if mode === "create-dm"}{t(
                         "quickActions.newDirectMessage",
                     )}
                 {:else}{t("quickActions.joinARoom")}
                 {/if}
             </h2>
+            {#if isSubspace}
+                <p class="text-xs text-zam-textMuted -mt-2">
+                    {t("quickActions.subspaceHint")}
+                </p>
+            {/if}
 
             {#if mode === "create-room" || mode === "create-space"}
                 <div class="flex flex-col gap-3">
@@ -571,15 +616,19 @@
                         <label
                             class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1.5"
                         >
-                            {mode === "create-space"
-                                ? t("quickActions.spaceName")
-                                : t("quickActions.roomName")}
+                            {isSubspace
+                                ? t("quickActions.subspaceName")
+                                : mode === "create-space"
+                                  ? t("quickActions.spaceName")
+                                  : t("quickActions.roomName")}
                         </label>
                         <input
                             bind:value={input1}
-                            placeholder={mode === "create-space"
-                                ? t("quickActions.mySpace")
-                                : "my-room"}
+                            placeholder={isSubspace
+                                ? t("quickActions.mySubspace")
+                                : mode === "create-space"
+                                  ? t("quickActions.mySpace")
+                                  : "my-room"}
                             class="w-full px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
                         />
                     </div>
@@ -642,7 +691,7 @@
                             </div>
                         </details>
                     {/if}
-                    {#if mode === "create-space"}
+                    {#if mode === "create-space" && !targetSpaceId}
                         <label class="flex items-start gap-2.5 cursor-pointer">
                             <input
                                 type="checkbox"

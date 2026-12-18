@@ -5260,6 +5260,15 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageSearchPanel.includesOtherDevice": "他のデバイスの結果を含みます",
     "messageSearchPanel.noOtherDevice":
         "ローカルインデックスがオフで、他の認証済みデバイスからも応答がなかったため、暗号化メッセージを検索できませんでした。",
+    "quickActions.createSubspace": "サブスペースを作成",
+    "quickActions.createSubspaceInNamedSpace": "{name}内にサブスペースを作成",
+    "quickActions.createRoomInNamedSpace": "{name}内に部屋を作成",
+    "quickActions.subspaceHint":
+        "このスペース内で部屋を折りたたみ可能なカテゴリとしてグループ化します。",
+    "quickActions.subspaceName": "サブスペース名",
+    "quickActions.mySubspace": "マイサブスペース",
+    "spaceSidebar.createSubspace": "サブスペースを作成",
+    "roomList.createRoomInSubspace": "サブスペース内に部屋を作成",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ja };

@@ -577,7 +577,12 @@ import {
     roomVersionHasImmutableCreators,
     validatePowerLevelsContent,
 } from "$lib/utils/powerLevels";
-import { buildRestrictedJoinRuleContent } from "$lib/utils/joinRules";
+import {
+    buildRestrictedJoinRuleContent,
+    collectAllowSpaceIds,
+    ROOM_MEMBERSHIP_ALLOW_TYPE,
+    type SpaceJoinAccess,
+} from "$lib/utils/joinRules";
 import {
     normalizeAdditionalCreators,
     pickCreatorRoomVersion,
@@ -10487,6 +10492,31 @@ export async function retryRoomFollowUp(
     return runFollowUpBounded(task, performFollowUp, pendingFollowUps);
 }
 
+function getSpaceJoinAccess(spaceId: string): SpaceJoinAccess | null {
+    const room = matrixClient?.getRoom(spaceId);
+    if (!room) return null;
+    const state = room.getLiveTimeline().getState(EventTimeline.FORWARDS);
+    const content = state
+        ?.getStateEvents("m.room.join_rules", "")
+        ?.getContent() as { join_rule?: unknown; allow?: unknown } | undefined;
+    const joinRule =
+        typeof content?.join_rule === "string" ? content.join_rule : "invite";
+    const allowedSpaceIds = Array.isArray(content?.allow)
+        ? content.allow
+              .filter(
+                  (entry: any): entry is { type: string; room_id: string } =>
+                      entry?.type === ROOM_MEMBERSHIP_ALLOW_TYPE &&
+                      typeof entry?.room_id === "string",
+              )
+              .map((entry) => entry.room_id)
+        : [];
+    return {
+        joinRule,
+        allowedSpaceIds,
+        directParentIds: getDirectParentSpaceIds(spaceId),
+    };
+}
+
 export async function createRoom(
     name: string,
     topic: string,
@@ -10519,7 +10549,9 @@ export async function createRoom(
                   {
                       type: "m.room.join_rules",
                       state_key: "",
-                      content: buildRestrictedJoinRuleContent([spaceId]),
+                      content: buildRestrictedJoinRuleContent(
+                          collectAllowSpaceIds(spaceId, getSpaceJoinAccess),
+                      ),
                   },
               ]
             : []),
@@ -10576,8 +10608,25 @@ export async function createSpace(
     name: string,
     topic: string,
     starterRooms = false,
-): Promise<string> {
+    parentSpaceId?: string,
+    restrictToParent = true,
+): Promise<RoomCreationResult> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    const initialState =
+        parentSpaceId && restrictToParent
+            ? [
+                  {
+                      type: "m.room.join_rules",
+                      state_key: "",
+                      content: buildRestrictedJoinRuleContent(
+                          collectAllowSpaceIds(
+                              parentSpaceId,
+                              getSpaceJoinAccess,
+                          ),
+                      ),
+                  },
+              ]
+            : [];
     const result = await matrixClient.createRoom({
         name: name || undefined,
         topic: topic || undefined,
@@ -10587,9 +10636,19 @@ export async function createSpace(
         power_level_content_override: {
             events: { "m.space.child": 0 },
         },
+        ...(initialState.length ? { initial_state: initialState as any } : {}),
     });
     const spaceId = result.room_id;
-    if (starterRooms) {
+    const followUp = parentSpaceId
+        ? await runFollowUp(
+              { kind: "space-link", roomId: spaceId, spaceId: parentSpaceId },
+              performFollowUp,
+              pendingFollowUps,
+          )
+        : NO_FOLLOW_UP;
+    if (parentSpaceId) {
+        await settleCreatedRoom(spaceId);
+    } else if (starterRooms) {
         // The space exists whatever happens here, so a room that fails to
         // appear is left for the user to add, not reported as a failed create.
         try {
@@ -10615,7 +10674,7 @@ export async function createSpace(
         }
     }
     scheduleJoinedRoomsReconcile();
-    return spaceId;
+    return { roomId: spaceId, followUp };
 }
 
 export function canAddRoomToSpace(spaceId: string): boolean {

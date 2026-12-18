@@ -5745,6 +5745,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Включает результаты с другого устройства",
     "messageSearchPanel.noOtherDevice":
         "Локальная индексация выключена, и ни одно другое подтверждённое устройство не ответило, поэтому поиск по зашифрованным сообщениям не выполнен.",
+    "quickActions.createSubspace": "Создать подпространство",
+    "quickActions.createSubspaceInNamedSpace":
+        "Создать подпространство в {name}",
+    "quickActions.createRoomInNamedSpace": "Создать комнату в {name}",
+    "quickActions.subspaceHint":
+        "Группирует комнаты в сворачиваемую категорию внутри этого пространства.",
+    "quickActions.subspaceName": "Имя подпространства",
+    "quickActions.mySubspace": "Мое подпространство",
+    "spaceSidebar.createSubspace": "Создать подпространство",
+    "roomList.createRoomInSubspace": "Создать комнату в подпространстве",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ru };
