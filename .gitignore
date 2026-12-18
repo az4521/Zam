@@ -6,6 +6,7 @@ dist/
 dist-ssr/
 *.local
 build/
+apns-pwa/dist/
 
 # Electron build output
 dist-electron/
@@ -70,3 +71,7 @@ android/app/src/main/assets/shell-hash.json
 
 # Built from ungive/mediaremote-adapter by scripts/build-mediaremote-adapter.mjs
 native/mediaremote-adapter/
+
+# Python bytecode
+__pycache__/
+*.pyc

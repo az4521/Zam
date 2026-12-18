@@ -172,7 +172,8 @@ class TestZamRelayPushkin(unittest.TestCase):
         self.assertIsNotNone(req)
         url, headers, payload = req
         self.assertEqual(url, target)
-        self.assertEqual(headers["Content-Type"], "application/json")
+        self.assertEqual(headers["Content-Type"], "application/json; charset=utf-8")
+        self.assertEqual(headers["User-Agent"], "Zam-Sygnal-Relay/1.0")
         self.assertEqual(payload["title"], "General")
         self.assertEqual(payload["badge"], 2)
         self.assertEqual(payload["id"], "!room:ex.com")
@@ -291,6 +292,67 @@ class TestZamRelayPushkin(unittest.TestCase):
         self.assertEqual(res, [])
         res2 = asyncio.run(pushkin._dispatch_notification_unlimited(ClearNotif(), DeviceObj(), None))
         self.assertEqual(res2, [])
+
+    def test_tweaks_object_and_badge_only_push(self):
+        import asyncio
+
+        class TweaksObj:
+            def __init__(self, sound=None):
+                self.sound = sound
+
+        class CountsObj:
+            def __init__(self, unread):
+                self.unread = unread
+
+        # Attribute-style Tweaks inside dict and via _dispatch_impl
+        summary_msg = summarize_notification(
+            {"event_id": "$ev1", "room_id": "!room:ex.com", "counts": CountsObj(2)},
+            {"tweaks": TweaksObj(None)},
+        )
+        self.assertEqual(summary_msg["kind"], "alert")
+        self.assertFalse(summary_msg["is_call"])
+        self.assertEqual(summary_msg["body"], "New message")
+
+        summary_ring = summarize_notification(
+            {"event_id": "$ev2", "room_id": "!room:ex.com"},
+            {"tweaks": TweaksObj("ring")},
+        )
+        self.assertEqual(summary_ring["kind"], "alert")
+        self.assertTrue(summary_ring["is_call"])
+        self.assertEqual(summary_ring["body"], "Incoming call")
+
+        # Badge-only push: no event_id, unread > 0, no sender/content/type -> kind=badge, no alert
+        badge_summary = summarize_notification(
+            {"room_id": None, "counts": CountsObj(3)},
+            {"tweaks": TweaksObj(None)},
+        )
+        self.assertEqual(badge_summary["kind"], "badge")
+        self.assertEqual(badge_summary["unread"], 3)
+        self.assertIsNone(build_bark_request("https://bark.crafty.moe/key123", badge_summary))
+        self.assertIsNone(build_ntfy_request("https://ntfy.sh/topic123", badge_summary, {}))
+
+        class DeviceAttrObj:
+            pushkey = "https://api.day.app/testkey123"
+            tweaks = TweaksObj(None)
+            data = {"zam_relay_mode": "bark"}
+
+        class BadgeNotif:
+            event_id = None
+            room_id = None
+            counts = CountsObj(5)
+            type = None
+            content = None
+            sender = None
+            sender_display_name = None
+            room_name = None
+
+        pushkin = ZamRelayPushkin(
+            "moe.crafty.matrix.ios.bark",
+            object(),
+            {"relay_type": "bark", "allow_arbitrary_hosts": False},
+        )
+        res = asyncio.run(pushkin._dispatch_notification_unlimited(BadgeNotif(), DeviceAttrObj(), None))
+        self.assertEqual(res, [])
 
 
 

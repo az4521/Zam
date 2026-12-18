@@ -173,13 +173,18 @@ def summarize_notification(notif: dict, device: dict) -> dict:
     else:
         unread = None
     
-    tweaks = device.get("tweaks") or {}
+    raw_tweaks = device.get("tweaks")
+    if isinstance(raw_tweaks, dict):
+        sound = raw_tweaks.get("sound")
+    elif raw_tweaks is not None:
+        sound = getattr(raw_tweaks, "sound", None)
+    else:
+        sound = None
     device_data = device.get("data") or {}
     default_payload = device_data.get("default_payload") or {}
     push_tag = default_payload.get("zam_tag")
 
     # Detect call
-    sound = tweaks.get("sound")
     notif_type = notif.get("type")
     call_types = {
         "org.matrix.msc4075.rtc.notification",
@@ -208,6 +213,15 @@ def summarize_notification(notif: dict, device: dict) -> dict:
 
     # Check if event_id_only mode (minimal fields present)
     has_full_fields = any([room_name, sender, notif_type, content])
+    if not event_id and not is_call and not has_full_fields:
+        return {
+            "kind": "badge",
+            "room_id": room_id,
+            "unread": unread,
+            "is_call": False,
+            "push_tag": push_tag,
+            "deep_link": build_deep_link(room_id=room_id, is_call=False),
+        }
     if event_id and not has_full_fields:
         title = "Zam"
         body = "Incoming call" if is_call else "New message"
@@ -264,10 +278,16 @@ def build_bark_request(target_url: str, summary: dict) -> Optional[Tuple[str, Di
     if not summary:
         return None
 
+    if summary["kind"] == "badge":
+        return None
+
     if summary["kind"] == "clear":
         room_id = summary.get("room_id")
         if room_id:
-            headers = {"Content-Type": "application/json"}
+            headers = {
+                "Content-Type": "application/json; charset=utf-8",
+                "User-Agent": "Zam-Sygnal-Relay/1.0",
+            }
             payload = {
                 "badge": 0,
                 "group": room_id,
@@ -278,7 +298,10 @@ def build_bark_request(target_url: str, summary: dict) -> Optional[Tuple[str, Di
         return None
 
     # Alert kind
-    headers = {"Content-Type": "application/json"}
+    headers = {
+        "Content-Type": "application/json; charset=utf-8",
+        "User-Agent": "Zam-Sygnal-Relay/1.0",
+    }
     payload = {
         "title": summary["title"],
         "body": summary["body"],
@@ -306,8 +329,8 @@ def build_ntfy_request(target_url: str, summary: dict, device_data: dict) -> Opt
     if not summary:
         return None
 
-    if summary["kind"] == "clear":
-        # Do not send phantom banners on clear for ntfy
+    if summary["kind"] in ("clear", "badge"):
+        # Do not send phantom banners on clear or badge-only pushes for ntfy
         return None
 
     device_data = device_data or {}
@@ -326,6 +349,7 @@ def build_ntfy_request(target_url: str, summary: dict, device_data: dict) -> Opt
         "Click": summary["deep_link"],
         "Priority": priority,
         "Tags": tags,
+        "User-Agent": "Zam-Sygnal-Relay/1.0",
     }
 
     if ntfy_token:
@@ -360,6 +384,26 @@ class ZamRelayPushkin(_BasePushkin):
             self.timeout_seconds = float(config.get("timeout_seconds", 10.0))
         except (TypeError, ValueError):
             self.timeout_seconds = 10.0
+
+        self.http_pool: Any = None
+        self.http_agent: Any = None
+        if _SYGNAL_AVAILABLE and getattr(sygnal, "reactor", None) is not None:
+            from sygnal.helper.context_factory import ClientTLSOptionsFactory
+            from sygnal.helper.proxy.proxyagent_twisted import ProxyAgent
+            from twisted.web.client import HTTPConnectionPool
+
+            self.http_pool = HTTPConnectionPool(reactor=sygnal.reactor)
+            proxy_url = (
+                sygnal.config.get("proxy")
+                if isinstance(getattr(sygnal, "config", None), dict)
+                else None
+            )
+            self.http_agent = ProxyAgent(
+                reactor=sygnal.reactor,
+                pool=self.http_pool,
+                contextFactory=ClientTLSOptionsFactory(),
+                proxy_url_str=proxy_url,
+            )
 
     async def _dispatch_impl(self, n: Any, device: Any, context: Any) -> list:
         """Dispatch notification to configured relay service (Bark or ntfy)."""
@@ -399,8 +443,16 @@ class ZamRelayPushkin(_BasePushkin):
                 "room_name": getattr(n, "room_name", None),
             }
 
+        raw_tweaks = getattr(device, "tweaks", None)
+        if isinstance(raw_tweaks, dict):
+            tweaks_dict = raw_tweaks
+        elif raw_tweaks is not None:
+            tweaks_dict = {"sound": getattr(raw_tweaks, "sound", None)}
+        else:
+            tweaks_dict = {}
+
         device_dict = {
-            "tweaks": getattr(device, "tweaks", None) or {},
+            "tweaks": tweaks_dict,
             "data": device_data,
         }
 
@@ -421,19 +473,37 @@ class ZamRelayPushkin(_BasePushkin):
         else:
             raise NotificationDispatchException(f"Unknown relay mode '{mode}'")
 
-        # Send HTTP request asynchronously via Twisted thread pool when running in Sygnal
-        if _SYGNAL_AVAILABLE:
+        # Send HTTP request asynchronously via Twisted's ProxyAgent on sygnal.reactor
+        if _SYGNAL_AVAILABLE and self.http_agent is not None:
             try:
-                from twisted.internet.threads import deferToThread
-                from urllib.request import Request, urlopen
+                from io import BytesIO
+                from twisted.web.client import FileBodyProducer, readBody
+                from twisted.web.http_headers import Headers
 
-                def _do_sync_request() -> None:
-                    req = Request(url, data=body_data, headers=headers, method="POST")
-                    with urlopen(req, timeout=self.timeout_seconds) as resp:
-                        if resp.status >= 400:
-                            raise IOError(f"Relay returned HTTP status {resp.status}")
+                twisted_headers = Headers(
+                    {k.encode("utf-8"): [v.encode("utf-8")] for k, v in headers.items()}
+                )
+                d = self.http_agent.request(
+                    b"POST",
+                    url.encode("utf-8"),
+                    headers=twisted_headers,
+                    bodyProducer=FileBodyProducer(BytesIO(body_data)),
+                )
+                if hasattr(d, "addTimeout"):
+                    d.addTimeout(self.timeout_seconds, self.sygnal.reactor)
+                response = await d
+                resp_body = await readBody(response)
+                if response.code >= 400:
+                    snippet = resp_body.decode("utf-8", errors="replace")[:200]
+                    raise IOError(f"Relay returned HTTP status {response.code}: {snippet}")
 
-                await deferToThread(_do_sync_request)
+                logger.info(
+                    "Dispatched %s relay notification (kind=%s) to %s (HTTP %d)",
+                    mode,
+                    summary["kind"],
+                    urlsplit(url).hostname,
+                    response.code,
+                )
             except Exception as ex:
                 logger.error("Failed to dispatch relay notification: %s", ex)
                 raise NotificationDispatchException(f"Failed to dispatch relay notification: {ex}")
