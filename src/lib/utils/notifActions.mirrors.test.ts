@@ -67,9 +67,9 @@ const mirrored = new Function(
         roomPrivacy?: Record<string, boolean> | null,
     ) => string;
     parseReceiptRoomPrivacy: (raw: unknown) => Record<string, boolean>;
-    ringNotificationTag: (roomId: string) => string;
-    messageNotificationTag: (roomId: string) => string;
-    roomNotificationTags: (roomId: string) => string[];
+    ringNotificationTag: (roomId: string, userId?: string | null) => string;
+    messageNotificationTag: (roomId: string, userId?: string | null) => string;
+    roomNotificationTags: (roomId: string, userId?: string | null) => string[];
     isRingToDismiss: (data: unknown, ringEventId: string) => boolean;
     QUICK_REPLY_STASH_PREFIX: string;
     quickReplyStashKey: (id: string) => string;
@@ -152,12 +152,18 @@ describe("static/sw.js mirrors notifActions.ts", () => {
         expect(mirrored.ringNotificationTag(roomId)).toBe(
             ringNotificationTag(roomId),
         );
+        expect(mirrored.ringNotificationTag(roomId, "@a:hs")).toBe(
+            ringNotificationTag(roomId, "@a:hs"),
+        );
     });
 
-    it("messageNotificationTag returns roomId", () => {
+    it("messageNotificationTag returns roomId or scoped tag", () => {
         const roomId = "!test:hs";
         expect(mirrored.messageNotificationTag(roomId)).toBe(
             messageNotificationTag(roomId),
+        );
+        expect(mirrored.messageNotificationTag(roomId, "@a:hs")).toBe(
+            messageNotificationTag(roomId, "@a:hs"),
         );
     });
 
@@ -165,6 +171,9 @@ describe("static/sw.js mirrors notifActions.ts", () => {
         const roomId = "!test:hs";
         expect(mirrored.roomNotificationTags(roomId)).toEqual(
             roomNotificationTags(roomId),
+        );
+        expect(mirrored.roomNotificationTags(roomId, "@a:hs")).toEqual(
+            roomNotificationTags(roomId, "@a:hs"),
         );
     });
 

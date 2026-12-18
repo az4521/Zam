@@ -36,22 +36,11 @@ export function savePendingRoute(
     }
 }
 
-/**
- * The route saved for `userId`, removed whatever it holds: one that is stale,
- * malformed or for another account is dropped, never left for a later boot.
- */
-export function takePendingRoute(
-    storage: StorageLike,
+function parsePendingRouteRecord(
+    raw: string | null,
     userId: string | null | undefined,
-    now: number = Date.now(),
+    now: number,
 ): PendingNotificationRoute | null {
-    let raw: string | null;
-    try {
-        raw = storage.getItem(PENDING_ROUTE_KEY);
-        storage.removeItem(PENDING_ROUTE_KEY);
-    } catch {
-        return null;
-    }
     if (!raw || !userId) return null;
     try {
         const v = JSON.parse(raw) as Record<string, unknown>;
@@ -74,4 +63,43 @@ export function takePendingRoute(
     } catch {
         return null;
     }
+}
+
+/**
+ * Read the pending route saved for `userId` without removing it from storage.
+ * Used during early boot to decide `preferredRoomId` before AppShell mounts.
+ */
+export function peekPendingRoute(
+    storage: StorageLike,
+    userId: string | null | undefined,
+    now: number = Date.now(),
+): PendingNotificationRoute | null {
+    try {
+        return parsePendingRouteRecord(
+            storage.getItem(PENDING_ROUTE_KEY),
+            userId,
+            now,
+        );
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * The route saved for `userId`, removed whatever it holds: one that is stale,
+ * malformed or for another account is dropped, never left for a later boot.
+ */
+export function takePendingRoute(
+    storage: StorageLike,
+    userId: string | null | undefined,
+    now: number = Date.now(),
+): PendingNotificationRoute | null {
+    let raw: string | null;
+    try {
+        raw = storage.getItem(PENDING_ROUTE_KEY);
+        storage.removeItem(PENDING_ROUTE_KEY);
+    } catch {
+        return null;
+    }
+    return parsePendingRouteRecord(raw, userId, now);
 }

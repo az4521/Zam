@@ -102,16 +102,32 @@ export function swReceiptTypeFor(
     return privacyByUser[userId] === false ? "m.read" : "m.read.private";
 }
 
-export function ringNotificationTag(roomId: string): string {
-    return `call:${roomId}`;
+export function ringNotificationTag(
+    roomId: string,
+    userId?: string | null,
+): string {
+    return userId ? `call:${userId}|${roomId}` : `call:${roomId}`;
 }
 
-export function messageNotificationTag(roomId: string): string {
-    return roomId;
+export function messageNotificationTag(
+    roomId: string,
+    userId?: string | null,
+): string {
+    return userId ? `${userId}|${roomId}` : roomId;
 }
 
-export function roomNotificationTags(roomId: string): string[] {
-    return [roomId, `call:${roomId}`];
+export function roomNotificationTags(
+    roomId: string,
+    userId?: string | null,
+): string[] {
+    return userId
+        ? [
+              `${userId}|${roomId}`,
+              `call:${userId}|${roomId}`,
+              roomId,
+              `call:${roomId}`,
+          ]
+        : [roomId, `call:${roomId}`];
 }
 
 /**

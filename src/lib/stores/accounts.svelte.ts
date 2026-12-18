@@ -86,13 +86,15 @@ export function reloadRegistryFromStorage(): void {
  * push refresh (IndexedDB backup or native vault) while the app was suspended.
  */
 export async function syncRefreshedTokensFromStorage(): Promise<void> {
+    const [backup, vault] = await Promise.all([
+        readRegistryBackup(),
+        readVaultRegistry(),
+    ]);
+    // Reload synchronously AFTER awaits so an in-flight read cannot overwrite a
+    // concurrent switchActive() call's activeUserId.
     reloadRegistryFromStorage();
-    const backup = await readRegistryBackup();
     let merged = mergeNewerTokens(accountsState.registry, backup);
-    const fromVault = mergeNewerTokens(
-        merged ?? accountsState.registry,
-        await readVaultRegistry(),
-    );
+    const fromVault = mergeNewerTokens(merged ?? accountsState.registry, vault);
     if (fromVault) merged = fromVault;
     if (merged) {
         accountsState.registry = merged;
@@ -164,7 +166,16 @@ export function upsertAndActivate(account: StoredAccount): void {
 }
 
 export function switchActive(userId: string): void {
-    accountsState.registry = setActive(accountsState.registry, userId);
+    const fresh = loadRegistry();
+    const base =
+        fresh.accounts.length > 0 &&
+        fresh.accounts.some((a) => a.userId === userId)
+            ? (mergeNewerTokens(
+                  fresh,
+                  JSON.stringify(accountsState.registry),
+              ) ?? fresh)
+            : accountsState.registry;
+    accountsState.registry = setActive(base, userId);
     persist();
 }
 

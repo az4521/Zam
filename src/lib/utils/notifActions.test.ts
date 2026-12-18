@@ -481,14 +481,24 @@ describe("parseReceiptRoomPrivacy", () => {
 describe("notification tags", () => {
     it("ringNotificationTag prefixes call:", () => {
         expect(ringNotificationTag("!room:s")).toBe("call:!room:s");
+        expect(ringNotificationTag("!room:s", "@a:s")).toBe(
+            "call:@a:s|!room:s",
+        );
     });
 
-    it("messageNotificationTag is the roomId", () => {
+    it("messageNotificationTag is the roomId or scoped by userId", () => {
         expect(messageNotificationTag("!room:s")).toBe("!room:s");
+        expect(messageNotificationTag("!room:s", "@a:s")).toBe("@a:s|!room:s");
     });
 
     it("roomNotificationTags returns both message and ring tags", () => {
         expect(roomNotificationTags("!room:s")).toEqual([
+            "!room:s",
+            "call:!room:s",
+        ]);
+        expect(roomNotificationTags("!room:s", "@a:s")).toEqual([
+            "@a:s|!room:s",
+            "call:@a:s|!room:s",
             "!room:s",
             "call:!room:s",
         ]);

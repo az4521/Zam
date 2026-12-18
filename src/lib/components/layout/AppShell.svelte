@@ -438,9 +438,12 @@
     } from "$lib/nativeSession";
     import { onNativeCallEvent } from "$lib/nativeCall";
     import {
+        onNativeNotificationTap,
         startPushDecryptResponder,
+        takePendingNativeTap,
         type NotificationReplyOutcome,
     } from "$lib/pushDecrypt";
+    import type { NativeNotificationTap } from "$lib/utils/nativeNotificationTap";
     import { Capacitor } from "@capacitor/core";
     import { App } from "@capacitor/app";
     import { isSlidingSyncEnabled } from "$lib/matrix/slidingSyncPref";
@@ -2389,6 +2392,48 @@
             openRoomFromNotification(roomId, userId, joinCall, eventId);
         };
 
+        const runNativeNotificationTap = (tap: NativeNotificationTap) => {
+            if (tap.action === "reply") {
+                if (tap.replyDraft) {
+                    void openUnsentReplyFromNotification(
+                        tap.roomId,
+                        tap.userId,
+                        tap.replyText,
+                        tap.eventId,
+                    );
+                } else {
+                    void quickReplyFromNotification(
+                        tap.roomId,
+                        tap.userId,
+                        tap.replyText,
+                        tap.eventId,
+                    );
+                }
+                return;
+            }
+            if (tap.action === "invite") {
+                void inviteFromNotification(
+                    tap.roomId,
+                    tap.userId,
+                    !!tap.acceptInvite,
+                );
+                return;
+            }
+            if (tap.action === "markread") {
+                void quickMarkReadFromNotification(tap.roomId, tap.userId);
+                return;
+            }
+            openRoomFromNotification(
+                tap.roomId,
+                tap.userId,
+                !!tap.joinCall,
+                tap.eventId,
+            );
+        };
+        const unsubNativeTap = onNativeNotificationTap(
+            runNativeNotificationTap,
+        );
+
         // Android: a ringing DM call answered from a headset, the car or a
         // watch. Same path, and same account guard, as Accept on the
         // notification.
@@ -2961,6 +3006,9 @@
             markRoomLaunchedUnread(pendingRoute.roomId);
             navigateToRoom(pendingRoute.roomId, pendingRoute.eventId);
         }
+        void takePendingNativeTap().then((tap) => {
+            if (tap) runNativeNotificationTap(tap);
+        });
 
         if (auth.userId) {
             (async () => {
@@ -3223,6 +3271,7 @@
             stopAccountPoller?.();
             stopAccountPoller = null;
             unsubNativeAnswer();
+            unsubNativeTap();
             if ("serviceWorker" in navigator) {
                 navigator.serviceWorker.removeEventListener(
                     "message",

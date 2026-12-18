@@ -30,10 +30,12 @@ public class PushDecryptPlugin extends Plugin {
 
     private static final String EVENT = "decryptRequest";
     private static final String REPLY_EVENT = "replyRequest";
+    static final String TAP_EVENT = "notificationTap";
     // Same tag as HeadlessDecryptor: one logcat filter shows the whole path.
     private static final String TAG = "PushDecrypt";
 
     private static volatile PushDecryptPlugin instance;
+    private static final PendingNotificationTap PENDING_TAP = new PendingNotificationTap();
     // False while the web layer has let go of its crypto store in the
     // background (src/lib/backgroundRelease.ts): it can't decrypt then, and
     // Android may have frozen it, so don't wait on it. The hidden decryptor
@@ -222,6 +224,98 @@ public class PushDecryptPlugin extends Plugin {
             req.outcome = call.getString("outcome", REPLY_FAILED);
             req.latch.countDown();
         }
+        call.resolve();
+    }
+
+    private static JSObject tapToJs(PendingNotificationTap.Entry e) {
+        JSObject o = new JSObject();
+        o.put("id", String.valueOf(e.id));
+        o.put("action", e.action);
+        o.put("roomId", e.roomId);
+        if (e.userId != null && !e.userId.isEmpty()) o.put("userId", e.userId);
+        if (e.eventId != null && !e.eventId.isEmpty()) o.put("eventId", e.eventId);
+        o.put("joinCall", e.joinCall);
+        if (e.replyText != null) o.put("replyText", e.replyText);
+        o.put("replyDraft", e.replyDraft);
+        o.put("acceptInvite", e.acceptInvite);
+        return o;
+    }
+
+    private static Long parseTapId(PluginCall call) {
+        Object raw = call.getData().opt("id");
+        if (raw == null || raw == JSONObject.NULL) return null;
+        if (raw instanceof Number) return ((Number) raw).longValue();
+        if (raw instanceof String) {
+            String s = ((String) raw).trim();
+            if (s.isEmpty()) return null;
+            try {
+                return Long.parseLong(s);
+            } catch (NumberFormatException ignored) {
+                return -1L;
+            }
+        }
+        return -1L;
+    }
+
+    /**
+     * Record a notification tap from MainActivity so the web layer can read it
+     * on boot/reload and receive live events without racing evaluateJavascript.
+     */
+    static long recordPendingTap(
+        String action,
+        String roomId,
+        String userId,
+        String eventId,
+        boolean joinCall,
+        String replyText,
+        boolean replyDraft,
+        boolean acceptInvite
+    ) {
+        PendingNotificationTap.Entry entry = PENDING_TAP.set(
+            action,
+            roomId,
+            userId,
+            eventId,
+            joinCall,
+            replyText,
+            replyDraft,
+            acceptInvite,
+            SystemClock.elapsedRealtime()
+        );
+        PushDecryptPlugin p = instance;
+        if (p != null && p.hasListeners(TAP_EVENT)) {
+            p.notifyListeners(TAP_EVENT, tapToJs(entry));
+        }
+        return entry.id;
+    }
+
+    static boolean isPendingTap(long id) {
+        return PENDING_TAP.isPending(id, SystemClock.elapsedRealtime());
+    }
+
+    @PluginMethod
+    public void peekPendingTap(PluginCall call) {
+        PendingNotificationTap.Entry entry = PENDING_TAP.peek(SystemClock.elapsedRealtime());
+        JSObject out = new JSObject();
+        out.put("tap", entry != null ? tapToJs(entry) : JSONObject.NULL);
+        call.resolve(out);
+    }
+
+    @PluginMethod
+    public void takePendingTap(PluginCall call) {
+        Long expectedId = parseTapId(call);
+        PendingNotificationTap.Entry entry = PENDING_TAP.take(
+            expectedId,
+            SystemClock.elapsedRealtime()
+        );
+        JSObject out = new JSObject();
+        out.put("tap", entry != null ? tapToJs(entry) : JSONObject.NULL);
+        call.resolve(out);
+    }
+
+    @PluginMethod
+    public void clearPendingTap(PluginCall call) {
+        PENDING_TAP.clear(parseTapId(call));
         call.resolve();
     }
 }

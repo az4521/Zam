@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     PENDING_ROUTE_KEY,
     PENDING_ROUTE_TTL_MS,
+    peekPendingRoute,
     savePendingRoute,
     takePendingRoute,
 } from "./pendingNotificationRoute";
@@ -58,5 +59,18 @@ describe("pending notification route", () => {
             userId: "@b:hs",
             roomId: "!room:hs",
         });
+    });
+
+    it("peeks without deleting and leaves takePendingRoute unchanged", () => {
+        const s = memoryStorage();
+        savePendingRoute(s, route, 1000);
+        expect(peekPendingRoute(s, "@b:hs", 2000)).toEqual(route);
+        expect(peekPendingRoute(s, "@a:hs", 2000)).toBeNull();
+        expect(
+            peekPendingRoute(s, "@b:hs", 1000 + PENDING_ROUTE_TTL_MS + 1),
+        ).toBeNull();
+        expect(s.has(PENDING_ROUTE_KEY)).toBe(true);
+        expect(takePendingRoute(s, "@b:hs", 2000)).toEqual(route);
+        expect(s.has(PENDING_ROUTE_KEY)).toBe(false);
     });
 });

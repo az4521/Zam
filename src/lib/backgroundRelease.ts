@@ -35,6 +35,7 @@ import { liveLocationState } from "$lib/stores/liveLocation.svelte";
 import { hasOutboxItems } from "$lib/stores/outbox.svelte";
 import { pageKeepAliveHolds } from "$lib/stores/pageKeepAlive";
 import { isIosHomeScreenApp } from "$lib/webPush";
+import { isAccountSwitchInProgress } from "$lib/stores/accountSwitch";
 
 /** Start watching for the app going to the background. Returns the teardown. */
 export function initBackgroundRelease(): () => void {
@@ -116,13 +117,16 @@ export function initBackgroundRelease(): () => void {
     };
 
     const comeBack = async (released: Promise<void>) => {
+        if (isAccountSwitchInProgress()) return;
         await released.catch(() => {});
+        if (isAccountSwitchInProgress()) return;
         let restarted = false;
         try {
             restarted = await restartAfterBackgroundRelease();
         } catch (err) {
             logSync(`restart after the background release failed: ${err}`);
         }
+        if (isAccountSwitchInProgress()) return;
         if (!restarted) {
             // The client is gone for good (or tokens rotated while away):
             // start over, as an account switch does. Drafts come back with it.
@@ -136,6 +140,7 @@ export function initBackgroundRelease(): () => void {
     const startComeBack = () => {
         lastBlockerReason = null;
         clearTimer();
+        if (isAccountSwitchInProgress()) return;
         if (release && !returning) {
             const released = release;
             returning = comeBack(released).finally(() => {

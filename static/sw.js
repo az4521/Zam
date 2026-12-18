@@ -203,16 +203,23 @@ function swReceiptTypeFor(privacyByUser, userId, roomId, roomPrivacy) {
 	return privacyByUser[userId] === false ? "m.read" : "m.read.private";
 }
 
-function ringNotificationTag(roomId) {
-	return `call:${roomId}`;
+function ringNotificationTag(roomId, userId) {
+	return userId ? `call:${userId}|${roomId}` : `call:${roomId}`;
 }
 
-function messageNotificationTag(roomId) {
-	return roomId;
+function messageNotificationTag(roomId, userId) {
+	return userId ? `${userId}|${roomId}` : roomId;
 }
 
-function roomNotificationTags(roomId) {
-	return [roomId, `call:${roomId}`];
+function roomNotificationTags(roomId, userId) {
+	return userId
+		? [
+				`${userId}|${roomId}`,
+				`call:${userId}|${roomId}`,
+				roomId,
+				`call:${roomId}`,
+			]
+		: [roomId, `call:${roomId}`];
 }
 
 function isRingToDismiss(data, ringEventId) {
@@ -2997,8 +3004,8 @@ const RING_VIBRATE = [500, 250, 500, 250, 500];
 const ENDED_RING_MAX = 100;
 const endedRings = new Set();
 
-function ringKey(roomId, eventId) {
-	return `${roomId}\n${eventId}`;
+function ringKey(roomId, eventId, userId) {
+	return `${userId || ""}\n${roomId}\n${eventId}`;
 }
 
 function markRingEnded(key) {
@@ -3012,12 +3019,16 @@ function markRingEnded(key) {
 // Whether this ring's notification is still on screen. Gone (dismissed by the
 // user, or closed by another path) ends the repeat. A failed lookup also counts
 // as gone, so a broken lookup stops the ring instead of ringing forever.
-async function isRingShowing(roomId, eventId) {
+async function isRingShowing(roomId, eventId, userId) {
 	try {
 		const list = await self.registration.getNotifications({
-			tag: ringNotificationTag(roomId),
+			tag: ringNotificationTag(roomId, userId),
 		});
-		return list.some((n) => isRingToDismiss(n.data, eventId));
+		return list.some(
+			(n) =>
+				isRingToDismiss(n.data, eventId) &&
+				(!userId || !n.data?.userId || n.data.userId === userId),
+		);
 	} catch {
 		return false;
 	}
@@ -3025,13 +3036,18 @@ async function isRingShowing(roomId, eventId) {
 
 // Takes down THIS ring (matching eventId) if it is still up. A newer ring or a
 // same-room message notification must not be closed.
-async function closeRing(roomId, eventId) {
+async function closeRing(roomId, eventId, userId) {
 	try {
 		const list = await self.registration.getNotifications({
-			tag: ringNotificationTag(roomId),
+			tag: ringNotificationTag(roomId, userId),
 		});
 		for (const notification of list) {
-			if (isRingToDismiss(notification.data, eventId)) {
+			if (
+				isRingToDismiss(notification.data, eventId) &&
+				(!userId ||
+					!notification.data?.userId ||
+					notification.data.userId === userId)
+			) {
 				notification.close();
 			}
 		}
@@ -3047,10 +3063,10 @@ async function closeRing(roomId, eventId) {
 // The push event's waitUntil keeps this alive for the wait; if the worker is
 // killed first the ring just stops, no worse than an unanswered ring before.
 // Never rejects.
-async function repeatCallRing(show, roomId, eventId) {
+async function repeatCallRing(show, roomId, eventId, userId) {
 	// Without a room there is no tag to look the ring up by, so it cannot repeat.
 	if (!roomId) return;
-	const key = ringKey(roomId, eventId);
+	const key = ringKey(roomId, eventId, userId);
 	const deadline = Date.now() + RING_AUTO_DISMISS_MS;
 	try {
 		for (;;) {
@@ -3060,7 +3076,10 @@ async function repeatCallRing(show, roomId, eventId) {
 				setTimeout(resolve, Math.min(RING_REPEAT_MS, remaining)),
 			);
 			if (Date.now() >= deadline) break;
-			if (endedRings.has(key) || !(await isRingShowing(roomId, eventId))) {
+			if (
+				endedRings.has(key) ||
+				!(await isRingShowing(roomId, eventId, userId))
+			) {
 				return;
 			}
 			// Checked again synchronously, so nothing can end the ring between
@@ -3068,7 +3087,7 @@ async function repeatCallRing(show, roomId, eventId) {
 			if (endedRings.has(key)) return;
 			await show();
 		}
-		await closeRing(roomId, eventId);
+		await closeRing(roomId, eventId, userId);
 	} catch {
 		/* a failed re-show ends the ring; the push event must not reject */
 	} finally {
@@ -3104,6 +3123,42 @@ function claimShownEvent(key, now = Date.now()) {
 	return false;
 }
 
+function unwrapPushPayload(json) {
+	if (!json || typeof json !== "object") return {};
+	const n =
+		json.notification && typeof json.notification === "object"
+			? { ...json.notification }
+			: { ...json };
+	if (typeof n.zam_tag !== "string" && typeof json.zam_tag === "string") {
+		n.zam_tag = json.zam_tag;
+	}
+	if (
+		typeof n.zam_account !== "string" &&
+		typeof json.zam_account === "string"
+	) {
+		n.zam_account = json.zam_account;
+	}
+	if (
+		typeof n.zam_tag !== "string" &&
+		typeof n.zam_account !== "string" &&
+		Array.isArray(n.devices)
+	) {
+		for (const dev of n.devices) {
+			const dp = dev && dev.data && dev.data.default_payload;
+			if (!dp || typeof dp !== "object") continue;
+			if (typeof dp.zam_tag === "string" && dp.zam_tag) {
+				n.zam_tag = dp.zam_tag;
+				break;
+			}
+			if (typeof dp.zam_account === "string" && dp.zam_account) {
+				n.zam_account = dp.zam_account;
+				break;
+			}
+		}
+	}
+	return n;
+}
+
 self.addEventListener("push", (event) => {
 	let data = {};
 	try {
@@ -3111,12 +3166,12 @@ self.addEventListener("push", (event) => {
 			// Sygnal webpush sends JSON; tolerate plain-text too.
 			try {
 				const json = event.data.json();
-				data = json.notification || json || {};
+				data = unwrapPushPayload(json);
 			} catch {
 				const txt = event.data.text();
 				try {
 					const json = JSON.parse(txt);
-					data = json.notification || json || {};
+					data = unwrapPushPayload(json);
 				} catch {
 					data = { _raw: txt };
 				}
@@ -3165,9 +3220,9 @@ self.addEventListener("push", (event) => {
 	// read is the worse outcome. This path returned without showing anything
 	// before the change too — the precedent is already here.
 	if (data.counts && data.counts.unread === 0) {
-		// Scoped to the room the push names. A clear push without a room_id
-		// tells us nothing about WHICH notification is stale, and closing all
-		// of them would hide genuinely unread rooms.
+		// Scoped to the room and account the push names. A clear push without
+		// a room_id tells us nothing about WHICH notification is stale, and
+		// closing all of them would hide genuinely unread rooms.
 		const clearedRoomId = data.room_id;
 		if (clearedRoomId) {
 			// The .catch() below handles a rejected lookup; this try handles a
@@ -3175,16 +3230,33 @@ self.addEventListener("push", (event) => {
 			// past the return and abort the whole push event.
 			try {
 				event.waitUntil(
-					Promise.all(
-						roomNotificationTags(clearedRoomId).map((tag) =>
-							self.registration
-								.getNotifications({ tag })
-								.then((list) => {
-									for (const n of list) n.close();
-								})
-								.catch(() => {}),
-						),
-					).then(() => updateAppBadgeFromNotifications()),
+					(async () => {
+						await Promise.race([
+							authReady,
+							new Promise((resolve) => setTimeout(resolve, 3000)),
+						]).catch(() => {});
+						const clearedSession = sessionForAccount(accountOfPush(data));
+						const clearedUser = clearedSession ? clearedSession.userId : null;
+						await Promise.all(
+							roomNotificationTags(clearedRoomId, clearedUser).map((tag) =>
+								self.registration
+									.getNotifications({ tag })
+									.then((list) => {
+										for (const n of list) {
+											if (
+												!clearedUser ||
+												!n.data?.userId ||
+												n.data.userId === clearedUser
+											) {
+												n.close();
+											}
+										}
+									})
+									.catch(() => {}),
+							),
+						);
+						await updateAppBadgeFromNotifications();
+					})(),
 				);
 			} catch {
 				// Nothing we can close; fall through to the return.
@@ -3194,21 +3266,25 @@ self.addEventListener("push", (event) => {
 	}
 
 	// Claimed here, before any await, so a second copy of this push that
-	// arrives meanwhile sees the claim (see claimShownEvent).
+	// arrives meanwhile sees the claim (see claimShownEvent). Scoped by the
+	// push's account hint so two accounts in the same room both notify.
+	const accountHint =
+		typeof data.zam_tag === "string"
+			? data.zam_tag
+			: typeof data.zam_account === "string"
+				? data.zam_account
+				: "";
 	const duplicatePush =
 		typeof data.room_id === "string" &&
 		typeof data.event_id === "string" &&
-		claimShownEvent(`${data.room_id}\n${data.event_id}`);
+		claimShownEvent(`${accountHint}\n${data.room_id}\n${data.event_id}`);
 
 	// userVisibleOnly subscriptions REQUIRE a notification per push or the
 	// browser penalises/blocks the subscription — so always show something,
 	// even if enrichment fails.
 	event.waitUntil(
 		(async () => {
-			if (
-				duplicatePush ||
-				(await alreadyNotified(data.room_id, data.event_id))
-			) {
+			if (duplicatePush) {
 				await showAndCloseSilently();
 				return;
 			}
@@ -3220,6 +3296,11 @@ self.addEventListener("push", (event) => {
 				new Promise((resolve) => setTimeout(resolve, 3000)),
 			]).catch(() => {});
 			let session = sessionForAccount(accountOfPush(data));
+			const postedBy = session ? session.userId : null;
+			if (await alreadyNotified(data.room_id, data.event_id, postedBy)) {
+				await showAndCloseSilently();
+				return;
+			}
 			if (session && sessionNeedsRefresh(session, Date.now())) {
 				const refreshed = await refreshSwSession(session);
 				if (refreshed) session = refreshed;
@@ -3264,14 +3345,14 @@ self.addEventListener("push", (event) => {
 				icon: n.icon,
 				badge: "/favicon_foreground.png",
 				tag: n.isCall
-					? (n.roomId ? ringNotificationTag(n.roomId) : undefined)
-					: (n.roomId ? messageNotificationTag(n.roomId) : undefined),
+					? (n.roomId ? ringNotificationTag(n.roomId, postedBy) : undefined)
+					: (n.roomId ? messageNotificationTag(n.roomId, postedBy) : undefined),
 				renotify: true,
 				data: notificationData(
 					n.roomId,
 					n.isCall,
 					n.eventId,
-					session ? session.userId : null,
+					postedBy,
 					n,
 				),
 				// A call persists until answered/dismissed and offers
@@ -3314,7 +3395,7 @@ self.addEventListener("push", (event) => {
 			// one does not linger forever (see repeatCallRing). A message
 			// notification is transient already; it only refreshes the badge.
 			if (n.isCall) {
-				await repeatCallRing(show, n.roomId, n.eventId);
+				await repeatCallRing(show, n.roomId, n.eventId, postedBy);
 				return;
 			}
 			void updateAppBadgeFromNotifications();
@@ -3372,7 +3453,7 @@ async function handleQuickReply(roomId, replyText, eventId, postedBy) {
 			}
 			// Open page: focus + post NOTIF_REPLY with stashId.
 			if (open) {
-				open.focus();
+				await open.focus().catch(() => {});
 				open.postMessage({
 					type: "NOTIF_REPLY",
 					roomId: roomId,
@@ -3389,7 +3470,7 @@ async function handleQuickReply(roomId, replyText, eventId, postedBy) {
 		}
 		// No inline text (blank or whitespace): open the room to compose.
 		if (open) {
-			open.focus();
+			await open.focus().catch(() => {});
 			open.postMessage({
 				type: "OPEN_ROOM",
 				roomId: roomId,
@@ -3528,12 +3609,21 @@ async function addDirectRoom(session, userId, roomId) {
 // for most pushes, so the in-memory record above rarely sees the second copy
 // there; a notification this worker posted earlier carries its event id in
 // `data` and survives the restart.
-async function alreadyNotified(roomId, eventId) {
+async function alreadyNotified(roomId, eventId, userId) {
 	if (typeof roomId !== "string" || typeof eventId !== "string") return false;
 	try {
-		for (const tag of roomNotificationTags(roomId)) {
+		for (const tag of roomNotificationTags(roomId, userId)) {
 			const list = await self.registration.getNotifications({ tag });
-			if (list.some((n) => n.data && n.data.eventId === eventId)) return true;
+			if (
+				list.some(
+					(n) =>
+						n.data &&
+						n.data.eventId === eventId &&
+						(!userId || n.data.userId === userId),
+				)
+			) {
+				return true;
+			}
 		}
 	} catch {
 		/* no lookup: treat as new */
@@ -3566,7 +3656,9 @@ self.addEventListener("notificationclick", (event) => {
 	// to open the room in a session that is not the one that posted it.
 	const postedBy = data.userId;
 	// Any action or tap on a call ends its ring, so the repeat stops.
-	if (data.isCall) markRingEnded(ringKey(data.roomId, data.eventId));
+	if (data.isCall) {
+		markRingEnded(ringKey(data.roomId, data.eventId, data.userId));
+	}
 	// Decline on a call notification just takes it down — open nothing.
 	if (event.action === "decline") return;
 	if (event.action === "invite-accept" || event.action === "invite-decline") {
@@ -3602,19 +3694,26 @@ self.addEventListener("notificationclick", (event) => {
 		// tap landed on the last-viewed room. Each window is asked on a reply
 		// port: the first that answers takes it, and a window is opened only
 		// when none does.
-		const OPEN_ROOM_ACK_MS = 2000;
+		const OPEN_ROOM_ACK_MS = 3500;
 		event.waitUntil(
 			self.clients
 				.matchAll({ type: "window", includeUncontrolled: true })
 				.then(async (clients) => {
-					const windows = clients.filter((c) => "focus" in c);
+					const windows = clients
+						.filter((c) => "focus" in c)
+						.sort((a, b) => {
+							const score = (c) =>
+								(c.focused ? 2 : 0) +
+								(c.visibilityState === "visible" ? 1 : 0);
+							return score(b) - score(a);
+						});
 					if (!roomId) {
-						if (windows.length) windows[0].focus();
+						if (windows.length) await windows[0].focus().catch(() => {});
 						else return self.clients.openWindow("/");
 						return;
 					}
 					for (const client of windows) {
-						client.focus();
+						await client.focus().catch(() => {});
 						const taken = await new Promise((resolve) => {
 							const channel = new MessageChannel();
 							const timer = setTimeout(
@@ -3653,7 +3752,9 @@ self.addEventListener("notificationclick", (event) => {
 // ends its call ring, and the badge follows the notifications still up.
 self.addEventListener("notificationclose", (event) => {
 	const data = event.notification.data || {};
-	if (data.isCall) markRingEnded(ringKey(data.roomId, data.eventId));
+	if (data.isCall) {
+		markRingEnded(ringKey(data.roomId, data.eventId, data.userId));
+	}
 	event.waitUntil(updateAppBadgeFromNotifications());
 });
 

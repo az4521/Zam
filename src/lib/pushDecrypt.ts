@@ -21,6 +21,10 @@ import {
 } from "$lib/matrix/client";
 import { getClient } from "$lib/matrix/runtime";
 import { holdPageAlive } from "$lib/stores/pageKeepAlive";
+import {
+    parseNativeNotificationTap,
+    type NativeNotificationTap,
+} from "$lib/utils/nativeNotificationTap";
 
 export interface DecryptedForPush {
     type: string;
@@ -117,6 +121,13 @@ interface PushDecryptPlugin {
             roomId: string;
             eventId: string;
         }) => void,
+    ): Promise<PluginListenerHandle>;
+    peekPendingTap?(): Promise<{ tap?: unknown }>;
+    takePendingTap?(options?: { id?: string }): Promise<{ tap?: unknown }>;
+    clearPendingTap?(options?: { id?: string }): Promise<void>;
+    addListener(
+        eventName: "notificationTap",
+        listenerFunc: (e: unknown) => void,
     ): Promise<PluginListenerHandle>;
 }
 
@@ -265,5 +276,100 @@ export function startPushDecryptResponder(
 
     return () => {
         for (const c of cleanups) c();
+    };
+}
+
+const TAP_BRIDGE_TIMEOUT_MS = 1500;
+
+function markNativeTapBridgeActive(): void {
+    if (typeof window !== "undefined") {
+        (
+            window as unknown as { __matrixNativeTapBridge?: boolean }
+        ).__matrixNativeTapBridge = true;
+    }
+}
+
+async function withTapTimeout<T>(promise: Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        return await Promise.race([
+            promise,
+            new Promise<never>((_, reject) => {
+                timer = setTimeout(
+                    () => reject(new Error("native tap timeout")),
+                    TAP_BRIDGE_TIMEOUT_MS,
+                );
+            }),
+        ]);
+    } finally {
+        if (timer !== undefined) clearTimeout(timer);
+    }
+}
+
+/**
+ * Inspect the pending Android notification tap without consuming it.
+ * Marks `__matrixNativeTapBridge` on success so MainActivity's legacy
+ * evaluateJavascript fallback stays silent; older APKs without this method
+ * fail here and keep using the legacy fallback.
+ */
+export async function peekPendingNativeTap(): Promise<NativeNotificationTap | null> {
+    if (!isAndroidWithPlugin() || !PushDecrypt.peekPendingTap) return null;
+    try {
+        const res = await withTapTimeout(PushDecrypt.peekPendingTap());
+        markNativeTapBridgeActive();
+        return parseNativeNotificationTap(res?.tap);
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Atomically consume the pending Android notification tap (optionally matching `id`).
+ */
+export async function takePendingNativeTap(
+    id?: string,
+): Promise<NativeNotificationTap | null> {
+    if (!isAndroidWithPlugin() || !PushDecrypt.takePendingTap) return null;
+    try {
+        const res = await withTapTimeout(
+            PushDecrypt.takePendingTap(id ? { id } : {}),
+        );
+        markNativeTapBridgeActive();
+        return parseNativeNotificationTap(res?.tap);
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Subscribe to live Android notification taps pushed while the WebView is running.
+ * Claims each tap atomically via `takePendingNativeTap(tap.id)` before invoking
+ * `handler`, guaranteeing at-most-once execution.
+ */
+export function onNativeNotificationTap(
+    handler: (tap: NativeNotificationTap) => void,
+    shouldHandle?: () => boolean,
+): () => void {
+    if (!isAndroidWithPlugin()) return () => {};
+    let handle: PluginListenerHandle | null = null;
+    let stopped = false;
+    void PushDecrypt.addListener("notificationTap", (raw) => {
+        if (stopped || (shouldHandle && !shouldHandle())) return;
+        const parsed = parseNativeNotificationTap(raw);
+        if (!parsed) return;
+        void takePendingNativeTap(parsed.id).then((claimed) => {
+            if (stopped || !claimed || (shouldHandle && !shouldHandle()))
+                return;
+            handler(claimed);
+        });
+    })
+        .then((h) => {
+            if (stopped) void h.remove();
+            else handle = h;
+        })
+        .catch(() => {});
+    return () => {
+        stopped = true;
+        void handle?.remove();
     };
 }

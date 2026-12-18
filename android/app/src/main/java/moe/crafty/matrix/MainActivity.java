@@ -37,6 +37,11 @@ public class MainActivity extends BridgeActivity {
     // and to skip message notifications the open app already shows.
     private static volatile boolean inForeground = false;
 
+    // True while super.onCreate() is running BridgeActivity.load(), which calls
+    // this.onNewIntent(getIntent()) and would otherwise bypass onCreate()'s
+    // savedInstanceState / LAUNCHED_FROM_HISTORY guards.
+    private boolean inOnCreate = false;
+
     static boolean isInForeground() {
         return inForeground;
     }
@@ -116,7 +121,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NativeVaultPlugin.class);
         registerPlugin(FolderPickerPlugin.class);
         bridgeStarted = true;
-        super.onCreate(savedInstanceState);
+        inOnCreate = true;
+        try {
+            super.onCreate(savedInstanceState);
+        } finally {
+            inOnCreate = false;
+        }
         // After the bridge, which sets debugging from the build type.
         DebugToolsPlugin.applySaved(this);
         // Staged share copies the web layer never released (app killed mid-read).
@@ -164,6 +174,10 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onNewIntent(Intent intent) {
+        if (inOnCreate) {
+            super.onNewIntent(intent);
+            return;
+        }
         super.onNewIntent(intent);
         setIntent(intent);
         handleRoomIntent(intent);
@@ -264,12 +278,32 @@ public class MainActivity extends BridgeActivity {
         if (acceptInvite) {
             MatrixMessagingService.cancelRoomNotification(this, userId, roomId);
         }
+        final String tapAction = replyText != null
+            ? "reply"
+            : acceptInvite
+                ? "invite"
+                : markRead
+                    ? "markread"
+                    : "open";
+        // Store the tap before checking getBridge(), so a cold start or reload
+        // can always read/claim it via PushDecryptPlugin without racing.
+        final long tapId = PushDecryptPlugin.recordPendingTap(
+            tapAction,
+            roomId,
+            userId,
+            eventId,
+            joinCall,
+            replyText,
+            replyDraft,
+            acceptInvite
+        );
         if (getBridge() == null || getBridge().getWebView() == null) return;
         // Defer so the web app has a chance to define the hook / finish loading.
         getBridge()
             .getWebView()
             .postDelayed(
                 () -> {
+                    if (!PushDecryptPlugin.isPendingTap(tapId)) return;
                     String safeRoom = roomId.replace("\\", "\\\\").replace("'", "\\'");
                     String js;
                     if (userId == null || userId.isEmpty()) {
@@ -363,12 +397,14 @@ public class MainActivity extends BridgeActivity {
                         .compile("^window\\.(\\w+) &&").matcher(js);
                     if (hook.find()) {
                         js =
-                            "(function(n){var f=function(){if(window." +
+                            "(function(n){var f=function(){if(window.__matrixNativeTapBridge)return;if(window." +
                             hook.group(1) +
                             "){" +
                             js +
                             "}else if(n-->0){setTimeout(f,500)}};f()})(" +
                             HOOK_WAIT_POLLS + ")";
+                    } else {
+                        js = "if(!window.__matrixNativeTapBridge){" + js + "}";
                     }
                     getBridge().getWebView().evaluateJavascript(js, null);
                 },
