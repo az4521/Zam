@@ -48,6 +48,40 @@ export function base64ToBytes(input: string): Uint8Array<ArrayBuffer> {
     return out;
 }
 
+/** The attachment's key or IV is unusable, or its bytes failed the integrity
+ *  check. Anything else thrown while loading one is a download failure. */
+export class AttachmentDecryptError extends Error {
+    /** Duck-typed marker: survives bundler duplication, where `instanceof` doesn't. */
+    readonly isAttachmentDecryptError = true;
+
+    constructor(message: string) {
+        super(message);
+        this.name = "AttachmentDecryptError";
+    }
+}
+
+export function isAttachmentDecryptError(
+    err: unknown,
+): err is AttachmentDecryptError {
+    return (
+        typeof err === "object" &&
+        err !== null &&
+        "isAttachmentDecryptError" in err &&
+        err.isAttachmentDecryptError === true
+    );
+}
+
+/** A base64 field of the EncryptedFile: a malformed one fails the decrypt. */
+function fileField(value: string, name: string): Uint8Array<ArrayBuffer> {
+    try {
+        return base64ToBytes(value);
+    } catch {
+        throw new AttachmentDecryptError(
+            `Encrypted file ${name} is not valid base64`,
+        );
+    }
+}
+
 /** Constant-length byte compare (not early-exit) for the integrity hash. */
 function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
     if (a.length !== b.length) return false;
@@ -70,24 +104,35 @@ export async function decryptAttachment(
     info: EncryptedFileInfo,
     subtle: SubtleCrypto = globalThis.crypto.subtle,
 ): Promise<ArrayBuffer> {
-    if (!info?.key?.k) throw new Error("Encrypted file is missing its key");
-    if (!info.iv) throw new Error("Encrypted file is missing its IV");
+    if (!info?.key?.k) {
+        throw new AttachmentDecryptError("Encrypted file is missing its key");
+    }
+    if (!info.iv) {
+        throw new AttachmentDecryptError("Encrypted file is missing its IV");
+    }
     if (!info.hashes?.sha256) {
-        throw new Error("Encrypted file is missing its integrity hash");
+        throw new AttachmentDecryptError(
+            "Encrypted file is missing its integrity hash",
+        );
     }
 
     // 1. Integrity: SHA-256 over the CIPHERTEXT must match before we decrypt.
     const digest = await subtle.digest("SHA-256", ciphertext);
     if (
-        !bytesEqual(new Uint8Array(digest), base64ToBytes(info.hashes.sha256))
+        !bytesEqual(
+            new Uint8Array(digest),
+            fileField(info.hashes.sha256, "hash"),
+        )
     ) {
-        throw new Error("Attachment integrity check failed (hash mismatch)");
+        throw new AttachmentDecryptError(
+            "Attachment integrity check failed (hash mismatch)",
+        );
     }
 
     // 2. Import the 256-bit key from its raw bytes (see file header note).
-    const keyBytes = base64ToBytes(info.key.k);
+    const keyBytes = fileField(info.key.k, "key");
     if (keyBytes.length !== 32) {
-        throw new Error("Encrypted file key is not 256 bits");
+        throw new AttachmentDecryptError("Encrypted file key is not 256 bits");
     }
     const key = await subtle.importKey(
         "raw",
@@ -99,9 +144,9 @@ export async function decryptAttachment(
 
     // 3. AES-CTR with the 16-byte IV as the counter block. Matrix advances only
     //    the low 64 bits, so `length` is 64.
-    const counter = base64ToBytes(info.iv);
+    const counter = fileField(info.iv, "IV");
     if (counter.length !== 16) {
-        throw new Error("Encrypted file IV is not 16 bytes");
+        throw new AttachmentDecryptError("Encrypted file IV is not 16 bytes");
     }
     return subtle.decrypt(
         { name: "AES-CTR", counter, length: 64 },
@@ -171,20 +216,26 @@ export async function createStreamDecryptor(
     subtle: SubtleCrypto = globalThis.crypto.subtle,
     resume?: StreamResume,
 ): Promise<StreamDecryptor> {
-    if (!info?.key?.k) throw new Error("Encrypted file is missing its key");
-    if (!info.iv) throw new Error("Encrypted file is missing its IV");
+    if (!info?.key?.k) {
+        throw new AttachmentDecryptError("Encrypted file is missing its key");
+    }
+    if (!info.iv) {
+        throw new AttachmentDecryptError("Encrypted file is missing its IV");
+    }
     if (!info.hashes?.sha256) {
-        throw new Error("Encrypted file is missing its integrity hash");
+        throw new AttachmentDecryptError(
+            "Encrypted file is missing its integrity hash",
+        );
     }
-    const keyBytes = base64ToBytes(info.key.k);
+    const keyBytes = fileField(info.key.k, "key");
     if (keyBytes.length !== 32) {
-        throw new Error("Encrypted file key is not 256 bits");
+        throw new AttachmentDecryptError("Encrypted file key is not 256 bits");
     }
-    const iv = base64ToBytes(info.iv);
+    const iv = fileField(info.iv, "IV");
     if (iv.length !== AES_BLOCK) {
-        throw new Error("Encrypted file IV is not 16 bytes");
+        throw new AttachmentDecryptError("Encrypted file IV is not 16 bytes");
     }
-    const expected = base64ToBytes(info.hashes.sha256);
+    const expected = fileField(info.hashes.sha256, "hash");
     if (resume && resume.offset % AES_BLOCK !== 0) {
         throw new Error("Resume offset is not on an AES block");
     }
@@ -253,7 +304,7 @@ export async function createStreamDecryptor(
             finished = true;
             const digest = hasher.digest();
             if (!bytesEqual(digest, expected)) {
-                throw new Error(
+                throw new AttachmentDecryptError(
                     "Attachment integrity check failed (hash mismatch)",
                 );
             }

@@ -72,11 +72,16 @@
         type HeldBlob,
     } from "$lib/utils/decryptedBlobCache";
     import {
+        explainMediaFailure,
         fetchDecryptedAttachment,
         fetchDecryptedAttachmentFromPrefix,
         getContentLength,
         fetchThumbnailPrefix,
     } from "$lib/matrix/media";
+    import {
+        mediaFailureLabel,
+        type MediaFailure,
+    } from "$lib/utils/mediaFailure";
     import { thumbnailPrefixLength } from "$lib/utils/thumbnailPrefix";
     import {
         DownloadSizeError,
@@ -2286,7 +2291,8 @@
     let encryptedImageThumbUrl = $state<string | null>(null);
     let encryptedImageFullUrl = $state<string | null>(null);
     let imageDecrypting = $state(false);
-    let imageDecryptFailed = $state(false);
+    // Why the encrypted image could not be loaded, when it could not.
+    let imageDecryptFailure = $state<MediaFailure | null>(null);
     // Bumped by the Retry button on a failed encrypted image; the decrypt
     // effect reads it, so it runs again from the download.
     let imageDecryptAttempt = $state(0);
@@ -2396,7 +2402,7 @@
         const snapshot = untrack(() => content);
         const file = snapshot?.file as EncryptedFile | undefined;
         if (!file) return;
-        imageDecryptFailed = false;
+        imageDecryptFailure = null;
         imageProgress = null;
         imagePreviewing = false;
         let tileUrl: string | null = null;
@@ -2636,7 +2642,7 @@
                 encryptedImageThumbUrl = tileUrl ?? held.url;
                 imageDecrypting = false;
             })
-            .catch((err) => {
+            .catch(async (err: unknown) => {
                 if (cancelled) return;
                 imagePreviewing = false;
                 // Bigger than the limit after all: show the download card
@@ -2647,8 +2653,15 @@
                 }
                 // A kept tile (or stand-in) is still worth showing over an error.
                 if (cachedTile || prefixBytes || oversized) return;
+                console.warn("Failed to load encrypted image", err);
+                const failure = await explainMediaFailure(
+                    err,
+                    file.url,
+                    typeof info?.size === "number" ? info.size : null,
+                );
+                if (cancelled) return;
                 imageDecrypting = false;
-                imageDecryptFailed = true;
+                imageDecryptFailure = failure;
             });
         return cleanup;
     });
@@ -4289,7 +4302,7 @@
                                         >
                                         <LoadingRim progress={imageFraction} />
                                     </div>
-                                {:else if file && imageDecryptFailed}
+                                {:else if file && imageDecryptFailure}
                                     <div
                                         class="flex items-center gap-2 p-3 bg-zam-backgroundSecondary rounded-lg mt-1 max-w-sm"
                                         role="alert"
@@ -4304,8 +4317,9 @@
                                             />
                                         </svg>
                                         <span class="text-xs text-zam-danger"
-                                            >{t(
-                                                "messageItem.couldnTDecryptImage",
+                                            >{mediaFailureLabel(
+                                                imageDecryptFailure,
+                                                "image",
                                             )}</span
                                         >
                                         {@render mediaRetryButton(

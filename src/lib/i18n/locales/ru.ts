@@ -1695,6 +1695,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.revealSpoiler": "Показать спойлер",
     "messageItem.decryptingVideo": "Расшифровка видео...",
     "messageItem.couldnTDecryptVideo": "Не удалось расшифровать видео",
+    "messageItem.couldnTDownloadVideo": "Не удалось загрузить видео",
+    "messageItem.couldnTDownloadImage": "Не удалось загрузить изображение",
+    "messageItem.mediaTooLargeForServer":
+        "Слишком большой файл для вашего сервера ({size}, лимит {limit})",
     "messageItem.video": "Видео",
     "messageItem.canTBePlayedHere": "Здесь воспроизвести нельзя",
     "messageItem.playbackFailedClickToRetry":

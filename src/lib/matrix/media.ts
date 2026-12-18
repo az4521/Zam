@@ -44,6 +44,12 @@ import {
     safeMediaBlob,
 } from "$lib/utils/attachmentMime";
 import { exceedsUploadLimit, FileTooLargeError } from "$lib/utils/uploadLimits";
+import {
+    classifyMediaFailure,
+    isMediaFetchError,
+    MediaFetchError,
+    type MediaFailure,
+} from "$lib/utils/mediaFailure";
 import { parseMxc, isSameOrigin } from "$lib/utils/mxcUri";
 import { markPickerThumb, swControlsPage } from "$lib/utils/pickerThumbCache";
 import { preUploads } from "$lib/stores/preUploads.svelte";
@@ -1064,8 +1070,9 @@ async function fetchAuthedAttachmentBytes(
         const resp = await fetch(httpUrl, init);
         if (!resp.ok) {
             await reportMediaLimit(resp, httpUrl);
-            throw new Error(
+            throw new MediaFetchError(
                 t("media.failedToFetchAttachment", { status: resp.status }),
+                resp.status,
             );
         }
         return {
@@ -1131,8 +1138,9 @@ export async function fetchMediaBytes(
         const resp = await fetch(httpUrl, init);
         if (!resp.ok) {
             await reportMediaLimit(resp, httpUrl);
-            throw new Error(
+            throw new MediaFetchError(
                 t("media.failedToFetchAttachment", { status: resp.status }),
+                resp.status,
             );
         }
         // A declared size over the cap is refused before any of the body is
@@ -1181,10 +1189,11 @@ async function fetchDecryptedAttachmentBytes(
         const resp = await fetch(httpUrl, init);
         if (!resp.ok) {
             await reportMediaLimit(resp, httpUrl);
-            throw new Error(
+            throw new MediaFetchError(
                 t("media.failedToFetchEncryptedAttachment", {
                     status: resp.status,
                 }),
+                resp.status,
             );
         }
         return readBodyBytes(resp, opts);
@@ -1283,6 +1292,25 @@ export async function fetchDecryptedAttachmentBlob(
 ): Promise<string> {
     const blob = await fetchDecryptedAttachment(file, mimetype, opts);
     return URL.createObjectURL(blob);
+}
+
+/**
+ * Why loading the attachment at `mxc` (declared `size` bytes) failed with
+ * `err`, for its tile to show. The server's media limit is looked up only
+ * when the answer depends on it: a remote file the server refused to fetch.
+ */
+export async function explainMediaFailure(
+    err: unknown,
+    mxc: string,
+    size: number | null,
+): Promise<MediaFailure> {
+    const server = parseMxc(mxc)?.serverName;
+    const remote = !!server && server !== matrixClient?.getDomain();
+    const limit =
+        remote && size !== null && isMediaFetchError(err)
+            ? await getMediaUploadSizeLimit()
+            : null;
+    return classifyMediaFailure(err, { size, limit, remote });
 }
 
 /** Whether `file` looks like an EncryptedFile (its key and url are there). */

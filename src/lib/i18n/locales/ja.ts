@@ -1454,6 +1454,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.revealSpoiler": "ネタバレを表示",
     "messageItem.decryptingVideo": "動画を復号しています...",
     "messageItem.couldnTDecryptVideo": "動画を復号できませんでした",
+    "messageItem.couldnTDownloadVideo": "動画をダウンロードできませんでした",
+    "messageItem.couldnTDownloadImage": "画像をダウンロードできませんでした",
+    "messageItem.mediaTooLargeForServer":
+        "サーバーで取得できるサイズを超えています（{size}、上限 {limit}）",
     "messageItem.video": "動画",
     "messageItem.canTBePlayedHere": "ここでは再生できません",
     "messageItem.playbackFailedClickToRetry":

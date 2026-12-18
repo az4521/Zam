@@ -7,7 +7,12 @@
         fetchDecryptedAttachmentBlob,
         fetchRawAttachment,
         fetchRawDecryptedAttachment,
+        explainMediaFailure,
     } from "$lib/matrix/client";
+    import {
+        mediaFailureLabel,
+        type MediaFailure,
+    } from "$lib/utils/mediaFailure";
     import { saveObjectUrl, revokeLater } from "$lib/utils/saveFile";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import { settingsState } from "$lib/stores/settings.svelte";
@@ -77,7 +82,8 @@
     const videoSrc = $derived(videoSource(content));
     let encryptedVideoUrl = $state<string | null>(null);
     let videoDecrypting = $state(false);
-    let videoDecryptFailed = $state(false);
+    // Why the encrypted video could not be loaded, when it could not.
+    let videoDecryptFailure = $state<MediaFailure | null>(null);
     let videoDecryptAttempt = $state(0);
     let videoPlayRequested = $state(false);
     // Encrypted video big enough to be worth playing while it downloads: the
@@ -241,7 +247,7 @@
         if (src?.kind !== "encrypted") return;
 
         videoDecrypting = true;
-        videoDecryptFailed = false;
+        videoDecryptFailure = null;
         videoProgress = null;
         let capturedUrl: string | null = null;
         // A decrypt that resolves after cleanup (unmount, retry, new source)
@@ -265,10 +271,17 @@
                 encryptedVideoUrl = url;
                 videoDecrypting = false;
             })
-            .catch(() => {
+            .catch(async (err: unknown) => {
+                if (cancelled) return;
+                console.warn("Failed to load encrypted video", err);
+                const failure = await explainMediaFailure(
+                    err,
+                    src.file.url,
+                    untrack(() => videoSize),
+                );
                 if (cancelled) return;
                 videoDecrypting = false;
-                videoDecryptFailed = true;
+                videoDecryptFailure = failure;
             });
 
         return () => {
@@ -635,7 +648,7 @@
         <span class="sr-only">{t("messageItem.decryptingVideo")}</span>
         <LoadingRim progress={videoFraction} />
     </div>
-{:else if videoDecryptFailed}
+{:else if videoDecryptFailure}
     <div
         class="flex items-center gap-3 px-4 py-3 mt-1 max-w-sm w-full bg-zam-backgroundTertiary rounded-lg"
     >
@@ -650,7 +663,7 @@
         </svg>
         <div class="flex-1 min-w-0">
             <span class="text-xs text-zam-danger"
-                >{t("messageItem.couldnTDecryptVideo")}</span
+                >{mediaFailureLabel(videoDecryptFailure, "video")}</span
             >
         </div>
         <button
