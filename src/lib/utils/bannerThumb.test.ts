@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bannerThumbSize } from "./bannerThumb";
+import { avatarThumbBoxPx, bannerThumbSize } from "./bannerThumb";
 
 describe("bannerThumbSize", () => {
     it("requests the CSS size at 1x", () => {
@@ -41,5 +41,20 @@ describe("bannerThumbSize", () => {
             height: 50,
         });
         expect(bannerThumbSize(100, 50, 0)).toEqual({ width: 100, height: 50 });
+    });
+});
+
+describe("avatarThumbBoxPx", () => {
+    it("rounds up to a power of two with a 32px floor", () => {
+        expect(avatarThumbBoxPx(16, 1)).toBe(32);
+        expect(avatarThumbBoxPx(32, 1)).toBe(32);
+        expect(avatarThumbBoxPx(80, 1)).toBe(128);
+    });
+
+    it("scales by clamped device pixel ratio", () => {
+        expect(avatarThumbBoxPx(80, 2)).toBe(256);
+        expect(avatarThumbBoxPx(80, 0.5)).toBe(128);
+        expect(avatarThumbBoxPx(80, 8)).toBe(256);
+        expect(avatarThumbBoxPx(80, undefined)).toBe(128);
     });
 });

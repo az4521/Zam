@@ -50,6 +50,10 @@
         shownHomeserver,
     } from "$lib/utils/streamerAlias";
     import {
+        avatarBlobs,
+        createMediaRetry,
+    } from "$lib/stores/mediaAuth.svelte";
+    import {
         PROFILE_FIELDS,
         formatStatusMessage,
         parseBanner,
@@ -108,6 +112,14 @@
             "scale",
         );
     });
+    const bannerRetry = createMediaRetry(
+        () => bannerSrc,
+        undefined,
+        avatarBlobs,
+    );
+    const showBanner = $derived(
+        !!bannerRetry.src && !bannerRetry.failed && !bannerRetry.pending,
+    );
     const nameColour = $derived(nameColourFor(me));
     const displayName = $derived(
         (void roomsState.roomsTick, getOwnDisplayName() ?? me),
@@ -375,9 +387,11 @@
             </div>
         {:else}
             <!-- Profile card header -->
-            {#if bannerSrc}
+            {#if showBanner}
                 <img
-                    src={bannerSrc}
+                    src={bannerRetry.src}
+                    data-own-retry
+                    onerror={bannerRetry.onError}
                     alt=""
                     class="h-24 w-full object-cover rounded-t-lg"
                 />

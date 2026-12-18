@@ -590,6 +590,59 @@ function logHeal(): void {
 const avatarBlobsCache = new SessionBlobUrlCache(400);
 export const avatarBlobs: BlobUrlCache = avatarBlobsCache;
 
+/** Inactive-account switcher avatars, keyed by `${userId} ${src}`. */
+const accountAvatarBlobsCache = new SessionBlobUrlCache(64);
+const accountAvatarKey = (src: string, userId: string) => `${userId} ${src}`;
+
+/**
+ * Pre-warm an authed avatar/banner URL in `avatarBlobs` using the same key and
+ * fetch path as `createMediaRetry`, so opening the UI hits synchronously.
+ */
+export function prefetchAuthedAvatar(src: string | null | undefined): void {
+    if (!src || !isAuthedMediaUrl(src) || avatarBlobsCache.peek(src)) return;
+    void avatarBlobsCache
+        .get(src, async () => {
+            const got = await authedMediaBlobResult(src);
+            if (got.url !== null) return got.url;
+            throw got;
+        })
+        .catch(() => {});
+}
+
+/** Synchronously return a cached blob URL for an inactive account's avatar. */
+export function peekAccountMediaBlobUrl(
+    src: string,
+    userId: string,
+): string | undefined {
+    return accountAvatarBlobsCache.peek(accountAvatarKey(src, userId));
+}
+
+/**
+ * Fetch and cache an inactive account's avatar in `accountAvatarBlobsCache`.
+ * Failures reject inside the cache so subsequent attempts can retry.
+ */
+export function cachedAccountMediaBlobUrl(
+    src: string,
+    account: { userId: string; accessToken: string; homeserverUrl: string },
+): Promise<string | null> {
+    if (!src || !account.userId || !account.accessToken)
+        return Promise.resolve(null);
+    return accountAvatarBlobsCache
+        .get(accountAvatarKey(src, account.userId), async () => {
+            const url = await accountMediaBlobUrl(src, account);
+            if (url !== null) return url;
+            throw new Error("account media fetch failed");
+        })
+        .catch(() => null);
+}
+
+/** Keep an inactive-account cached avatar URL alive while mounted. */
+export function holdAccountMediaUrl(
+    url: string | null | undefined,
+): () => void {
+    return accountAvatarBlobsCache.hold(url);
+}
+
 // Single window `online` listener shared across every active createMediaRetry
 // instance so hundreds of mounted avatars/images don't register hundreds of
 // listeners on `window`.
@@ -947,6 +1000,7 @@ const healCache = new SessionBlobUrlCache(200, isHealUrlInUse);
 onSessionTeardown(() => {
     shrunk.clear();
     avatarBlobsCache.clear();
+    accountAvatarBlobsCache.clear();
     frames.clear();
     healCache.clear();
     activeImageSrcs = null;

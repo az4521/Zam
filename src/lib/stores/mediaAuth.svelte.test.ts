@@ -22,15 +22,19 @@ import {
     accountMediaBlobUrl,
     authedMediaBlobResult,
     avatarBlobs,
+    cachedAccountMediaBlobUrl,
     createMediaRetry,
     downloadUrlForThumbnail,
     guardInertImages,
+    holdAccountMediaUrl,
     installMediaHealer,
     isImageHealing,
     isTransientMediaStatus,
     markSwMediaReady,
     mediaRetryDelayMs,
     noteSyncStateForMedia,
+    peekAccountMediaBlobUrl,
+    prefetchAuthedAvatar,
     swMediaAuth,
     type MediaRetry,
 } from "./mediaAuth.svelte";
@@ -1138,5 +1142,111 @@ describe("thumbnail to download fallback", () => {
         const r = await authedMediaBlobResult(THUMB);
         expect(r).toEqual({ url: null, transient: false });
         expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe("cachedAccountMediaBlobUrl & prefetchAuthedAvatar", () => {
+    const alice = {
+        userId: "@alice:other.example",
+        accessToken: "alice-tok",
+        homeserverUrl: "https://other.example",
+    };
+    const bob = {
+        userId: "@bob:other.example",
+        accessToken: "bob-tok",
+        homeserverUrl: "https://other.example",
+    };
+    const OTHER_MEDIA =
+        "https://other.example/_matrix/client/v1/media/thumbnail/other.example/av";
+    let revoked: string[] = [];
+
+    beforeAll(() => {
+        vi.stubGlobal("fetch", fetchMock);
+        URL.createObjectURL = () => `blob:cached-${++blobN}`;
+        URL.revokeObjectURL = (u: string) => {
+            revoked.push(u);
+        };
+    });
+
+    beforeEach(() => {
+        fetchMock.mockClear();
+        revoked = [];
+        runSessionTeardown();
+    });
+
+    it("caches per (userId, url) and exposes synchronous peek hits", async () => {
+        expect(
+            peekAccountMediaBlobUrl(OTHER_MEDIA, alice.userId),
+        ).toBeUndefined();
+        const first = await cachedAccountMediaBlobUrl(OTHER_MEDIA, alice);
+        expect(first).toMatch(/^blob:cached-/);
+        expect(peekAccountMediaBlobUrl(OTHER_MEDIA, alice.userId)).toBe(first);
+        expect(
+            peekAccountMediaBlobUrl(OTHER_MEDIA, bob.userId),
+        ).toBeUndefined();
+
+        const second = await cachedAccountMediaBlobUrl(OTHER_MEDIA, alice);
+        expect(second).toBe(first);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+
+        const third = await cachedAccountMediaBlobUrl(OTHER_MEDIA, bob);
+        expect(third).toMatch(/^blob:cached-/);
+        expect(third).not.toBe(first);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not cache failed fetches so subsequent attempts retry", async () => {
+        fetchMock
+            .mockImplementationOnce(async () => ({
+                ok: false,
+                status: 401,
+                blob: async () => new Blob(),
+            }))
+            .mockImplementationOnce(async () => ({
+                ok: true,
+                status: 200,
+                blob: async () => new Blob(["ok"], { type: "image/png" }),
+            }));
+
+        const failed = await cachedAccountMediaBlobUrl(OTHER_MEDIA, alice);
+        expect(failed).toBeNull();
+        expect(
+            peekAccountMediaBlobUrl(OTHER_MEDIA, alice.userId),
+        ).toBeUndefined();
+
+        const retried = await cachedAccountMediaBlobUrl(OTHER_MEDIA, alice);
+        expect(retried).toMatch(/^blob:cached-/);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("defers revoking held URLs across session teardown until released", async () => {
+        const url = await cachedAccountMediaBlobUrl(OTHER_MEDIA, alice);
+        expect(url).toBeTruthy();
+        const release = holdAccountMediaUrl(url);
+
+        runSessionTeardown();
+        expect(
+            peekAccountMediaBlobUrl(OTHER_MEDIA, alice.userId),
+        ).toBeUndefined();
+        expect(revoked).not.toContain(url);
+
+        release();
+        expect(revoked).toContain(url);
+    });
+
+    it("prefetchAuthedAvatar warms avatarBlobs for authed URLs and ignores others", async () => {
+        prefetchAuthedAvatar("https://cdn.example/public.png");
+        expect(fetchMock).not.toHaveBeenCalled();
+
+        const authedUrl = `${MEDIA}prefetch-avatar`;
+        prefetchAuthedAvatar(authedUrl);
+        await vi.waitFor(() => {
+            expect(avatarBlobs.peek(authedUrl)).toMatch(/^blob:cached-/);
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+
+        // Already cached: second prefetch is a no-op.
+        prefetchAuthedAvatar(authedUrl);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 });

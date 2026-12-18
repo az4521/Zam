@@ -16,6 +16,7 @@
     import { accountsState } from "$lib/stores/accounts.svelte";
     import { getDirectRoomIds } from "$lib/matrix/client";
     import { roomsState } from "$lib/stores/rooms.svelte";
+    import { avatarThumbBoxPx } from "$lib/utils/bannerThumb";
     import { streamerBlursAvatar } from "$lib/utils/streamerPrivacy";
 
     interface Props {
@@ -85,13 +86,7 @@
     // screen's density, in power-of-two steps so sizes share copies, with
     // `animated=true` so animated ones keep animating where the server can
     // (MSC2705). If the server can't thumbnail it, the original is used.
-    const boxPx = $derived(
-        Math.max(
-            32,
-            2 **
-                Math.ceil(Math.log2(size * (globalThis.devicePixelRatio || 1))),
-        ),
-    );
+    const boxPx = $derived(avatarThumbBoxPx(size, globalThis.devicePixelRatio));
     const thumbSrc = $derived(
         resolvedSrc && isAuthedMediaUrl(resolvedSrc)
             ? thumbnailUrl(resolvedSrc, boxPx, boxPx, "crop")

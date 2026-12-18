@@ -1,7 +1,11 @@
 <script lang="ts">
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import { auth } from "$lib/stores/auth.svelte";
-    import { accountMediaBlobUrl } from "$lib/stores/mediaAuth.svelte";
+    import {
+        cachedAccountMediaBlobUrl,
+        holdAccountMediaUrl,
+        peekAccountMediaBlobUrl,
+    } from "$lib/stores/mediaAuth.svelte";
     import type { StoredAccount } from "$lib/utils/accounts";
 
     interface Props {
@@ -21,19 +25,21 @@
         const url = account.avatarUrl;
         fetched = null;
         if (isActive || !url) return;
+        const hit = peekAccountMediaBlobUrl(url, account.userId);
+        if (hit) {
+            fetched = hit;
+            return holdAccountMediaUrl(hit);
+        }
         let cancelled = false;
-        let made: string | null = null;
-        void accountMediaBlobUrl(url, account).then((u) => {
-            if (cancelled) {
-                if (u) URL.revokeObjectURL(u);
-                return;
-            }
-            made = u;
+        let release: (() => void) | null = null;
+        void cachedAccountMediaBlobUrl(url, account).then((u) => {
+            if (cancelled || !u) return;
+            release = holdAccountMediaUrl(u);
             fetched = u;
         });
         return () => {
             cancelled = true;
-            if (made) URL.revokeObjectURL(made);
+            release?.();
         };
     });
 </script>
