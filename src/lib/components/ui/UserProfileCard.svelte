@@ -1043,7 +1043,10 @@
 {/snippet}
 
 {#if preview}
+    <!-- data-zam-profile-card: a stable hook for plugins that draw on the
+         card (plugin profile sections are left out of the preview). -->
     <div
+        data-zam-profile-card="preview"
         class="bg-zam-backgroundSecondary border border-zam-divider shadow-xl overflow-hidden w-72 max-w-full rounded-lg"
     >
         {@render cardBody()}
