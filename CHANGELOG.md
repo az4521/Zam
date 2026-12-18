@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.69.2
+
+✨ **New**
+
+- **Create nested sub-spaces (channel categories) inside spaces.** Create sub-spaces from the space header menu, space sidebar context menu, or a sub-space category's context menu, and create rooms directly inside a category from its hover `+` button or context menu. New sub-spaces and rooms inside non-private categories inherit restricted join access from outer spaces, and newly created empty categories appear immediately in the room list.
+
 ## v1.69.1
 
 ✨ **New**
