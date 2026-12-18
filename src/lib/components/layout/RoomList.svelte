@@ -639,7 +639,7 @@
     }
 
     // ── Sub-spaces as tree categories ────────────────────────────────────
-    type SubSpace = { id: string; name: string };
+    type SubSpace = { id: string; name: string; joined: boolean };
 
     // Direct children of a space: joined rooms and joined sub-spaces come from
     // local state (live, no fetch), unjoined ones from its /hierarchy result.
@@ -649,18 +649,32 @@
     ): { rooms: Room[]; spaces: SubSpace[]; unjoined: SpaceChildInfo[] } {
         void roomsState.roomsTick; // child state + names mutate in place
         const rooms = getRoomsInSpace(spaceId);
+        // A space we are not in has no local child state: the rooms of it we
+        // did join come from its /hierarchy listing instead.
+        if (rooms.length === 0) {
+            for (const h of hierarchy ?? []) {
+                if (h.isSpace || !isJoinedNow(h) || isChannelThread(h.roomId))
+                    continue;
+                const r = getRoom(h.roomId);
+                if (r && !r.isSpaceRoom()) rooms.push(r);
+            }
+        }
         const spaces: SubSpace[] = [];
         const seen = new Set<string>();
         for (const id of getSpaceChildIds(spaceId)) {
             const r = getRoom(id);
             if (r?.isSpaceRoom() && r.getMyMembership() === "join") {
-                spaces.push({ id, name: getRoomDisplayName(r) });
+                spaces.push({ id, name: getRoomDisplayName(r), joined: true });
                 seen.add(id);
             }
         }
         for (const h of hierarchy ?? []) {
             if (h.isSpace && !seen.has(h.roomId)) {
-                spaces.push({ id: h.roomId, name: h.name });
+                spaces.push({
+                    id: h.roomId,
+                    name: h.name,
+                    joined: isJoinedNow(h),
+                });
                 seen.add(h.roomId);
             }
         }
@@ -675,6 +689,61 @@
             ? spaceChildren(roomsState.activeSpaceId, roomsState.spaceHierarchy)
                   .spaces
             : [],
+    );
+    // A sub-space is drawn in two places: with the joined rooms (its rooms we
+    // are in) and under Browse Rooms (its rooms we are not in), so the rooms
+    // we are in come first. One with both kinds shows in both; a section
+    // leaves out the sub-spaces with nothing of its kind.
+    type CategoryMode = "joined" | "browse";
+
+    function hierarchyOf(spaceId: string): SpaceChildInfo[] | undefined {
+        return (
+            subHierarchies[spaceId] ?? getCachedHierarchy(spaceId) ?? undefined
+        );
+    }
+
+    /** The sub-spaces of `node` a category draws (no cycles back up). */
+    function nestedOf(
+        node: SubSpace,
+        kids: { spaces: SubSpace[] },
+        ancestors: string[],
+    ): SubSpace[] {
+        return kids.spaces.filter(
+            (c) => c.id !== node.id && !ancestors.includes(c.id),
+        );
+    }
+
+    /**
+     * Whether `node` belongs in a section. With the joined rooms: a space we
+     * are in, or one holding a room we are in. Under Browse: one holding a room
+     * we are not in, or one whose listing is not read yet (drawing it is what
+     * reads it; it drops out if there is nothing to browse).
+     */
+    function showsIn(
+        node: SubSpace,
+        mode: CategoryMode,
+        ancestors: string[],
+    ): boolean {
+        const hier = hierarchyOf(node.id);
+        if (mode === "joined" && node.joined) return true;
+        if (mode === "browse" && !hier) return true;
+        const kids = spaceChildren(node.id, hier);
+        if (
+            mode === "joined" ? kids.rooms.length > 0 : kids.unjoined.length > 0
+        )
+            return true;
+        const up = [...ancestors, node.id];
+        return nestedOf(node, kids, ancestors).some((c) =>
+            showsIn(c, mode, up),
+        );
+    }
+
+    const topAncestors = $derived([roomsState.activeSpaceId ?? ""]);
+    const joinedChildSpaces = $derived(
+        childSpaces.filter((s) => showsIn(s, "joined", topAncestors)),
+    );
+    const browseChildSpaces = $derived(
+        childSpaces.filter((s) => showsIn(s, "browse", topAncestors)),
     );
 
     // Collapsed categories, persisted per browser (expanded by default).
@@ -1919,16 +1988,22 @@
             node: SubSpace,
             depth: number,
             ancestors: string[],
+            mode: CategoryMode,
         )}
-            {@const expanded = !collapsedSubspaces.has(node.id)}
-            {@const hier =
-                subHierarchies[node.id] ?? getCachedHierarchy(node.id)}
+            {@const collapseKey =
+                mode === "browse" ? `browse:${node.id}` : node.id}
+            {@const expanded = !collapsedSubspaces.has(collapseKey)}
+            {@const hier = hierarchyOf(node.id)}
             {@const kids = spaceChildren(node.id, hier)}
-            {@const sub = expanded ? null : subtreeState(node.id)}
+            {@const rooms = mode === "joined" ? kids.rooms : []}
+            {@const unjoined = mode === "browse" ? kids.unjoined : []}
+            <!-- Unread is about rooms we are in: only the joined copy shows it. -->
+            {@const sub =
+                expanded || mode === "browse" ? null : subtreeState(node.id)}
             <!-- Spinner only when there's nothing cached to show meanwhile. -->
             {@const loading = subHierarchyLoading.has(node.id) && !hier}
-            {@const nestedSpaces = kids.spaces.filter(
-                (c) => c.id !== node.id && !ancestors.includes(c.id),
+            {@const nestedSpaces = nestedOf(node, kids, ancestors).filter((c) =>
+                showsIn(c, mode, [...ancestors, node.id]),
             )}
             <div
                 class="mb-1"
@@ -1936,7 +2011,7 @@
             >
                 <button
                     type="button"
-                    onclick={() => toggleSubspace(node.id)}
+                    onclick={() => toggleSubspace(collapseKey)}
                     aria-expanded={expanded}
                     title={node.name}
                     class="w-full flex items-center gap-1 px-2 py-1 text-xs font-semibold uppercase tracking-wide text-start transition-colors {sub?.hasActive ||
@@ -1971,19 +2046,21 @@
                 </button>
                 {#if expanded}
                     <div class="ms-3 border-s border-zam-divider">
-                        {#each nestRooms(kids.rooms) as row (row.item.roomId)}
+                        {#each nestRooms(rooms) as row (row.item.roomId)}
                             {@render channelRow(row.item, null, row.depth)}
                         {/each}
-                        {#each kids.unjoined as room (room.roomId)}
+                        {#each unjoined as room (room.roomId)}
                             {@render unjoinedRow(room)}
                         {/each}
                         {#each nestedSpaces as child (child.id)}
-                            {@render spaceCategory(child, depth + 1, [
-                                ...ancestors,
-                                node.id,
-                            ])}
+                            {@render spaceCategory(
+                                child,
+                                depth + 1,
+                                [...ancestors, node.id],
+                                mode,
+                            )}
                         {/each}
-                        {#if !loading && kids.rooms.length === 0 && kids.unjoined.length === 0 && nestedSpaces.length === 0}
+                        {#if !loading && rooms.length === 0 && unjoined.length === 0 && nestedSpaces.length === 0}
                             <p
                                 class="px-2 py-1 text-xs italic text-zam-textMuted"
                             >
@@ -1995,13 +2072,13 @@
             </div>
         {/snippet}
 
-        <!-- Sub-spaces of the active space -->
-        {#each childSpaces as space (space.id)}
-            {@render spaceCategory(space, 1, [roomsState.activeSpaceId ?? ""])}
+        <!-- Sub-spaces of the active space that we are in -->
+        {#each joinedChildSpaces as space (space.id)}
+            {@render spaceCategory(space, 1, topAncestors, "joined")}
         {/each}
 
-        <!-- Unjoined rooms (from space hierarchy) -->
-        {#if unjoinedRooms.length > 0}
+        <!-- Unjoined rooms and sub-spaces (from space hierarchy) -->
+        {#if unjoinedRooms.length > 0 || browseChildSpaces.length > 0}
             <div class="mb-2">
                 <button
                     type="button"
@@ -2024,6 +2101,14 @@
                 {#if !browseCollapsed}
                     {#each unjoinedRooms as room (room.roomId)}
                         {@render unjoinedRow(room)}
+                    {/each}
+                    {#each browseChildSpaces as space (space.id)}
+                        {@render spaceCategory(
+                            space,
+                            1,
+                            topAncestors,
+                            "browse",
+                        )}
                     {/each}
                 {/if}
             </div>
