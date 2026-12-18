@@ -7215,6 +7215,26 @@ export function getRoomDisplayName(room: Room): string {
     if (tag?.name) return tag.name;
     if (room.name && room.currentState.getStateEvents(THREAD_PARENT_TYPE, ""))
         return stripThreadNamePrefix(room.name);
+    // A DM we just created, before the invitee joins (or while sync has not
+    // delivered their invite yet): the SDK sees no other member and names it
+    // "Empty room". m.direct already knows who it is for, so name it after them.
+    if (
+        room.getMyMembership() === "join" &&
+        !room.currentState.getStateEvents(EventType.RoomName, "")?.getContent()
+            .name &&
+        !room.getCanonicalAlias() &&
+        /^Empty room\b/i.test(room.name || "")
+    ) {
+        const me = matrixClient?.getUserId();
+        const partner = getDMPartnerId(room);
+        if (partner && partner !== me) {
+            return (
+                room.getMember(partner)?.name ||
+                matrixClient?.getUser(partner)?.displayName ||
+                partner
+            );
+        }
+    }
     return room.name || room.roomId;
 }
 
