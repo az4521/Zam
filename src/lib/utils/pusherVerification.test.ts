@@ -121,6 +121,26 @@ describe("checkPusherGateway — verify the homeserver routes pushes to our gate
         );
         expect(r.status).toBe("mismatch");
     });
+
+    it("supports allowFullFormat option when enabled", () => {
+        const rDefault = checkPusherGateway(
+            EXPECTED,
+            [OURS],
+            [{ app_id: OURS, url: EXPECTED, format: undefined }],
+            null,
+            false,
+        );
+        expect(rDefault.status).toBe("mismatch");
+
+        const rAllowed = checkPusherGateway(
+            EXPECTED,
+            [OURS],
+            [{ app_id: OURS, url: EXPECTED, format: undefined }],
+            null,
+            true,
+        );
+        expect(rAllowed.status).toBe("verified");
+    });
 });
 
 describe("checkPusherGateway — format and payload are checked, not just the URL", () => {

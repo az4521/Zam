@@ -1,0 +1,22 @@
+{
+    "name": "Zam Push",
+    "short_name": "Zam Push",
+    "description": "Companion Web Push app for sideloaded Zam on iOS",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#303030",
+    "theme_color": "#7289da",
+    "icons": [
+        {
+            "src": "icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        }
+    ]
+}

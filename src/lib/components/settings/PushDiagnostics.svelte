@@ -7,6 +7,8 @@
         verifyPushGateways,
         PUSH_GATEWAY_NOTIFY_URL,
     } from "$lib/push";
+    import { isIos } from "$lib/utils/mobileNative";
+    import { IOS_PUSH_PWA_URL } from "$lib/utils/iosSideloadPush";
     import type { PusherGatewayStatus } from "$lib/utils/pusherVerification";
 
     // SEC-L4: after login, re-read the pushers the homeserver actually kept and
@@ -36,7 +38,9 @@
         <p class="text-xs font-mono text-zam-textMuted break-all">
             {pushDebug.provider === "unifiedpush" && pushDebug.upGateway
                 ? pushDebug.upGateway
-                : PUSH_GATEWAY_NOTIFY_URL}
+                : isIos() && pushDebug.provider === "pwa"
+                  ? IOS_PUSH_PWA_URL
+                  : PUSH_GATEWAY_NOTIFY_URL}
         </p>
         {#if gatewayStatus?.status === "mismatch"}
             <p class="text-xs text-zam-danger mt-1">

@@ -1,0 +1,200 @@
+/**
+ * Comprehensive test suite for iOS sideload push helpers.
+ * Strictly no em dashes.
+ */
+
+import { describe, it, expect } from "vitest";
+import {
+    validateBarkUrl,
+    validateNtfyUrl,
+    validateNtfyToken,
+    parseIosSideloadPushConfig,
+    iosSideloadAppId,
+    buildIosSideloadPusherData,
+    parseZamDeepLinkUrl,
+    buildPushPwaSetupUrl,
+    IOS_BARK_APP_ID,
+    IOS_NTFY_APP_ID,
+    IOS_PUSH_PWA_URL,
+    type IosSideloadPushConfig,
+} from "./iosSideloadPush";
+import { newPushTag } from "./pushTag";
+
+describe("iosSideloadPush validation and parsing", () => {
+    it("validates Bark URLs correctly", () => {
+        expect(validateBarkUrl("https://api.day.app/abcdef")).toEqual({
+            ok: true,
+            url: "https://api.day.app/abcdef",
+        });
+        expect(validateBarkUrl("  https://api.day.app/abcdef/  ")).toEqual({
+            ok: true,
+            url: "https://api.day.app/abcdef",
+        });
+        // Bare origin should be rejected (no segment after path)
+        expect(validateBarkUrl("https://api.day.app/")).toEqual({
+            ok: false,
+            errorKey: "iosPushInvalidBarkUrl",
+        });
+        expect(validateBarkUrl("http://api.day.app/abcdef")).toEqual({
+            ok: false,
+            errorKey: "iosPushInvalidBarkUrl",
+        });
+        expect(validateBarkUrl("not-a-url")).toEqual({
+            ok: false,
+            errorKey: "iosPushInvalidBarkUrl",
+        });
+    });
+
+    it("validates ntfy URLs correctly", () => {
+        expect(validateNtfyUrl("https://ntfy.sh/my_matrix_topic")).toEqual({
+            ok: true,
+            url: "https://ntfy.sh/my_matrix_topic",
+        });
+        expect(validateNtfyUrl("  https://ntfy.sh/topic/  ")).toEqual({
+            ok: true,
+            url: "https://ntfy.sh/topic",
+        });
+        expect(validateNtfyUrl("https://ntfy.sh/")).toEqual({
+            ok: false,
+            errorKey: "iosPushInvalidNtfyUrl",
+        });
+        expect(validateNtfyUrl("http://ntfy.sh/topic")).toEqual({
+            ok: false,
+            errorKey: "iosPushInvalidNtfyUrl",
+        });
+    });
+
+    it("validates ntfy tokens correctly", () => {
+        expect(validateNtfyToken("tk_abcdef123")).toEqual({
+            ok: true,
+            token: "tk_abcdef123",
+        });
+        expect(validateNtfyToken("  tk_abc  ")).toEqual({
+            ok: true,
+            token: "tk_abc",
+        });
+        expect(validateNtfyToken("tk_abc\nmalicious")).toEqual({
+            ok: false,
+            errorKey: "iosPushInvalidNtfyToken",
+        });
+        expect(validateNtfyToken("tk_abc\rmalicious")).toEqual({
+            ok: false,
+            errorKey: "iosPushInvalidNtfyToken",
+        });
+    });
+
+    it("parses sideload push config defensively", () => {
+        const parsed = parseIosSideloadPushConfig({
+            mode: "bark",
+            barkUrl: "https://api.day.app/key",
+            sendUnencryptedThroughGateway: true,
+        });
+        expect(parsed.mode).toBe("bark");
+        expect(parsed.barkUrl).toBe("https://api.day.app/key");
+        expect(parsed.sendUnencryptedThroughGateway).toBe(true);
+
+        const fallback = parseIosSideloadPushConfig(null);
+        expect(fallback.mode).toBe("off");
+        expect(fallback.sendUnencryptedThroughGateway).toBe(false);
+    });
+
+    it("returns correct app IDs for modes", () => {
+        expect(iosSideloadAppId("bark")).toBe(IOS_BARK_APP_ID);
+        expect(iosSideloadAppId("ntfy")).toBe(IOS_NTFY_APP_ID);
+        expect(iosSideloadAppId("pwa")).toBeNull();
+        expect(iosSideloadAppId("off")).toBeNull();
+    });
+
+    it("builds ios sideload pusher data correctly", () => {
+        const config: IosSideloadPushConfig = {
+            mode: "bark",
+            barkUrl: "https://api.day.app/key",
+            ntfyUrl: "",
+            ntfyToken: "",
+            sendUnencryptedThroughGateway: false,
+        };
+        const dataDefault = buildIosSideloadPusherData(
+            config,
+            "https://gateway.example",
+            "tag123",
+        );
+        expect(dataDefault.url).toBe("https://gateway.example");
+        expect(dataDefault.format).toBe("event_id_only");
+        expect(dataDefault.zam_relay_mode).toBe("bark");
+
+        const configUnencrypted: IosSideloadPushConfig = {
+            ...config,
+            sendUnencryptedThroughGateway: true,
+        };
+        const dataUnencrypted = buildIosSideloadPusherData(
+            configUnencrypted,
+            "https://gateway.example",
+            "tag123",
+        );
+        expect(dataUnencrypted.format).toBeUndefined();
+
+        const configNtfy: IosSideloadPushConfig = {
+            mode: "ntfy",
+            barkUrl: "",
+            ntfyUrl: "https://ntfy.sh/topic",
+            ntfyToken: "tk_secret",
+            sendUnencryptedThroughGateway: false,
+        };
+        const dataNtfy = buildIosSideloadPusherData(
+            configNtfy,
+            "https://gateway.example",
+            null,
+        );
+        expect(dataNtfy.zam_relay_mode).toBe("ntfy");
+        expect(dataNtfy.ntfy_token).toBe("tk_secret");
+    });
+
+    it("parses Zam deep link URLs correctly", () => {
+        const tag = newPushTag();
+        const link1 = `moe.crafty.matrix://open?room=!room1:example.com&event=$evt1&tag=${tag}&account=@alice:example.com&call=true`;
+        const parsed1 = parseZamDeepLinkUrl(link1);
+        expect(parsed1).toEqual({
+            roomId: "!room1:example.com",
+            eventId: "$evt1",
+            pushTag: tag,
+            userId: "@alice:example.com",
+            joinCall: true,
+        });
+
+        const link2 = "moe.crafty.matrix:/open?room=!room2:example.com";
+        const parsed2 = parseZamDeepLinkUrl(link2);
+        expect(parsed2).toEqual({
+            roomId: "!room2:example.com",
+            joinCall: false,
+        });
+
+        // Ignore OAuth/SSO
+        expect(
+            parseZamDeepLinkUrl("moe.crafty.matrix://oauth?code=xyz"),
+        ).toBeNull();
+        expect(
+            parseZamDeepLinkUrl(
+                "moe.crafty.matrix://open?room=!room1:example.com&code=xyz",
+            ),
+        ).toBeNull();
+    });
+
+    it("builds push PWA setup URL correctly", () => {
+        expect(buildPushPwaSetupUrl(null, null)).toBe(IOS_PUSH_PWA_URL);
+        expect(
+            buildPushPwaSetupUrl(
+                "https://matrix.example.com/",
+                "@alice:example.com",
+            ),
+        ).toBe(
+            `${IOS_PUSH_PWA_URL}#homeserver=${encodeURIComponent("https://matrix.example.com")}&user=${encodeURIComponent("@alice:example.com")}`,
+        );
+        expect(buildPushPwaSetupUrl("https://matrix.example.com", null)).toBe(
+            `${IOS_PUSH_PWA_URL}#homeserver=${encodeURIComponent("https://matrix.example.com")}`,
+        );
+        expect(buildPushPwaSetupUrl(null, "@alice:example.com")).toBe(
+            `${IOS_PUSH_PWA_URL}#user=${encodeURIComponent("@alice:example.com")}`,
+        );
+        expect(buildPushPwaSetupUrl("not-a-url", "   ")).toBe(IOS_PUSH_PWA_URL);
+    });
+});

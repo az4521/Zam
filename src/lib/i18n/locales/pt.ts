@@ -1975,6 +1975,55 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.unavailable": "Indisponível",
     "notificationSettings.enable": "Ativar",
     "notificationSettings.pushService": "Serviço de push",
+    "notificationSettings.iosPushTitle": "Notificações push do iOS",
+    "notificationSettings.iosPushModeLabel": "Retransmissão de push",
+    "notificationSettings.iosPushModeDescription":
+        "Versões do iOS instaladas à parte recebem notificações por meio de um aplicativo de retransmissão externo ou do aplicativo Web complementar.",
+    "notificationSettings.iosPushModeOff": "Desativado",
+    "notificationSettings.iosPushModeBark": "Bark (Recomendado para chamadas)",
+    "notificationSettings.iosPushModeNtfy": "ntfy",
+    "notificationSettings.iosPushModePwa":
+        "PWA de push complementar (zam.crafty.moe/apns_pwa)",
+    "notificationSettings.iosPushBarkUrlLabel": "URL de push do Bark",
+    "notificationSettings.iosPushBarkUrlPlaceholder":
+        "https://api.day.app/your_device_key",
+    "notificationSettings.iosPushBarkUrlHint":
+        "Instale o Bark na App Store, depois cole a URL do seu servidor Bark e a chave do dispositivo aqui.",
+    "notificationSettings.iosPushNtfyUrlLabel": "URL do tópico ntfy",
+    "notificationSettings.iosPushNtfyUrlPlaceholder":
+        "https://ntfy.sh/your-secret-topic",
+    "notificationSettings.iosPushNtfyUrlHint":
+        "Instale o ntfy na App Store, assine um tópico difícil de adivinhar e cole a URL completa dele aqui.",
+    "notificationSettings.iosPushNtfyTokenLabel": "Token de acesso (opcional)",
+    "notificationSettings.iosPushNtfyTokenPlaceholder": "tk_...",
+    "notificationSettings.iosPushSave": "Salvar e registrar",
+    "notificationSettings.iosPushSaving": "Salvando...",
+    "notificationSettings.iosPushSaved": "Retransmissão de push registrada.",
+    "notificationSettings.iosPushInvalidBarkUrl":
+        "Digite uma URL do Bark https:// válida, incluindo a chave do dispositivo.",
+    "notificationSettings.iosPushInvalidNtfyUrl":
+        "Digite uma URL de tópico ntfy https:// válida.",
+    "notificationSettings.iosPushInvalidNtfyToken":
+        "O token de acesso não pode conter quebras de linha.",
+    "notificationSettings.iosPushSendUnencryptedLabel":
+        "Enviar detalhes de mensagens não criptografadas pela retransmissão de push",
+    "notificationSettings.iosPushSendUnencryptedDescription":
+        "Incluir nomes de remetentes, nomes de salas e texto de mensagens não criptografadas nos banners do Bark ou ntfy em vez de alertas genéricos.",
+    "notificationSettings.iosPushSendUnencryptedWarning":
+        'Aviso de privacidade: ativar isto envia nomes de remetentes, nomes de salas e texto de mensagens de salas não criptografadas pelo gateway de push Sygnal, Bark/ntfy e Apple APNs. Salas criptografadas ainda expõem apenas metadados de remetente e sala e exibem "Mensagem criptografada". Deixe isto desativado para manter as notificações apenas com o ID do evento.',
+    "notificationSettings.iosPushPwaDescription":
+        "Receba notificações completas contendo apenas o ID do evento, com visualizações de remetente e mensagem via Web Push. Abra este link no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início, e entre uma vez lá.",
+    "notificationSettings.iosPushPwaOpenSafari": "Abrir link de configuração",
+    "notificationSettings.iosPushPwaCopyLink": "Copiar link",
+    "notificationSettings.iosPushPwaCopied": "Link copiado",
+    "notificationSettings.iosPushActiveBark":
+        "Ativo: retransmissão do Bark registrada.",
+    "notificationSettings.iosPushActiveNtfy":
+        "Ativo: retransmissão do ntfy registrada.",
+    "notificationSettings.iosPushActivePwa":
+        "Ativo: gerenciado pelo PWA de push complementar.",
+    "notificationSettings.iosPushActiveOff":
+        "As notificações push estão desativadas neste dispositivo iOS.",
     "notificationSettings.pushServiceLabel": "Entregue por",
     "notificationSettings.pushServiceDescription":
         "Como as notificações chegam a este dispositivo enquanto o aplicativo está fechado. O UnifiedPush funciona sem os serviços do Google, por meio de um aplicativo distribuidor como o ntfy.",

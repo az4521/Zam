@@ -34,19 +34,16 @@ Notes:
 - New Swift files are not picked up automatically. Add each one to its target in Xcode (the App
   target for `App/App/*.swift` and `Plugins/`, both extensions for their own folders, and all three
   for `Shared/`).
-- `App.entitlements` sets `aps-environment` to `development`. Check that the store and TestFlight
-  builds get the production value from their signing profile before relying on APNs there.
+- `App.entitlements` omits `aps-environment` for free-account sideloading. If you ever sign for App Store or TestFlight, add `aps-environment` back in the Xcode target / profile.
 
 ## Entitlements and App Group
 
 - All three targets share the App Group `group.moe.crafty.matrix`. AltStore and SideStore re-sign the
   app under the installer's team and rewrite the group id. They publish the new id in Info.plist as
   `ALTAppGroups`, and `AppGroup.id` reads it from there, so the same code works in both cases.
-- `App.entitlements` also requests `com.apple.developer.usernotifications.communication`, which the
-  sender avatar uses. There is no notification filtering entitlement, so a suppressed push is
-  delivered with empty content instead of being dropped.
-- `gen-altstore-source.mjs` reads the Info.plist usage strings and the entitlement keys of all three
-  targets, so AltStore sees the same permissions the project declares.
+- `App.entitlements` only requests `com.apple.security.application-groups` so AltStore / SideStore can sign with a free Apple ID (APNs and communication entitlements are omitted).
+- `ios.yml` strips `NotificationService.appex` before packaging the sideloaded `.ipa` so only `App` and `ShareExtension` consume App ID slots.
+- `gen-altstore-source.mjs` reads `Info.plist` usage strings and the entitlement keys from `App.entitlements` and `ShareExtension.entitlements`, so AltStore sees the same permissions the IPA declares.
 
 ## Web to native storage
 
@@ -87,7 +84,8 @@ platforms, `isIos()` for iOS-only branches. Android-only features keep checking 
 
 ## Push
 
-- Transport: APNs through `@capacitor/push-notifications`. `src/lib/push.ts` registers a pusher with
+- **Sideloaded Push Options:** Sideloaded IPAs cannot use native APNs because free Apple IDs cannot obtain the required `aps-environment` entitlement. Instead, sideloaded builds support **Bark**, **ntfy**, or the **Companion Push PWA** (`https://zam.crafty.moe/apns_pwa/`). See [SIDELOAD_PUSH.md](SIDELOAD_PUSH.md) and [../sygnal/README.md](../sygnal/README.md) for full architecture and setup details.
+- **Native Transport (App Store / TestFlight):** APNs through `@capacitor/push-notifications`. `src/lib/push.ts` registers a pusher with
   app id `moe.crafty.matrix.ios` and device name `iOS (<deviceId>)`.
 - Sygnal needs an `apns` app entry for bundle id `moe.crafty.matrix.ios`, with the APNs key.
 - `apnsPayload` in `push.ts` puts `aps.mutable-content = 1`, a placeholder alert and `sound` into
@@ -141,11 +139,11 @@ bypass that Android has is not implemented on iOS.
 
 1. Builds the web app and runs `npx cap sync ios`.
 2. Runs `xcodebuild` for the `App` scheme, Release, `generic/platform=iOS`, with code signing off.
-3. Ad-hoc signs the frameworks, both extensions (with their entitlements), then the app.
+3. Strips `NotificationService.appex` and ad-hoc signs the frameworks, `ShareExtension.appex`, and the app.
 4. Zips `Payload/App.app` into `Zam-<version>.ipa` and uploads it as the `ios` artifact.
 
 `release.yml` calls it on master pushes with the release version. The IPA is not a release gate: a
-failed iOS build leaves the release without an IPA. The `altstore` job writes `altstore/source.json` with
+failed iOS build leaves the release without an IPA (`altstore` skips and the release download table keeps the bolded **Web app (PWA)** link). The `altstore` job writes `altstore/source.json` with
 `scripts/gen-altstore-source.mjs` (icon from `altstore/icon.png`, IPA URL on the GitHub release, notes from
 the CHANGELOG section). The `pages` job publishes it at `<pages-url>/altstore/source.json`.
 

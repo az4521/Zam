@@ -55,7 +55,6 @@ const infoPlist = readFileSync(join(ios, "App/Info.plist"), "utf8");
 const entitlements = new Set();
 for (const f of [
     "App/App.entitlements",
-    "NotificationService/NotificationService.entitlements",
     "ShareExtension/ShareExtension.entitlements",
 ]) {
     for (const k of entitlementKeys(readFileSync(join(ios, f), "utf8")))

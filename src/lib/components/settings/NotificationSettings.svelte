@@ -52,7 +52,21 @@
         switchPushProvider,
         unregisterPush,
         initPush,
+        applyIosSideloadPushConfig,
     } from "$lib/push";
+    import { isIos } from "$lib/utils/mobileNative";
+    import {
+        getIosSideloadPushConfig,
+        setIosSideloadPushConfig,
+    } from "$lib/iosSideloadPush";
+    import {
+        validateBarkUrl,
+        validateNtfyUrl,
+        validateNtfyToken,
+        buildPushPwaSetupUrl,
+        type IosPushMode,
+        type IosSideloadPushConfig,
+    } from "$lib/utils/iosSideloadPush";
     import {
         getPushProviderPref,
         getUnifiedPushStatus,
@@ -67,6 +81,124 @@
     // in-app pop-up setting does nothing there, and its OS permission comes
     // from the native plugin (the WebView has no Notification API).
     const nativeApp = Capacitor.isNativePlatform();
+    const iosNative = isIos();
+
+    const initialIosPush = getIosSideloadPushConfig();
+    let iosMode = $state<IosPushMode>(initialIosPush.mode);
+    let iosBarkUrl = $state(initialIosPush.barkUrl);
+    let iosNtfyUrl = $state(initialIosPush.ntfyUrl);
+    let iosNtfyToken = $state(initialIosPush.ntfyToken);
+    let iosSendUnencrypted = $state(
+        initialIosPush.sendUnencryptedThroughGateway,
+    );
+    let iosPushSaving = $state(false);
+    let iosPushError = $state<string | null>(null);
+    let iosPushSaved = $state(false);
+    let iosPwaCopied = $state(false);
+    const pwaSetupUrl = $derived(
+        buildPushPwaSetupUrl(getClient()?.baseUrl, getClient()?.getUserId()),
+    );
+
+    function currentIosConfig(): IosSideloadPushConfig {
+        return {
+            mode: iosMode,
+            barkUrl: iosBarkUrl,
+            ntfyUrl: iosNtfyUrl,
+            ntfyToken: iosNtfyToken,
+            sendUnencryptedThroughGateway: iosSendUnencrypted,
+        };
+    }
+
+    async function selectIosMode(next: string) {
+        iosMode = next as IosPushMode;
+        iosPushError = null;
+        iosPushSaved = false;
+        if (iosMode === "off" || iosMode === "pwa") {
+            await applyIosSideloadPushConfig(getClient(), currentIosConfig());
+        } else if (iosMode === "bark") {
+            const v = validateBarkUrl(iosBarkUrl);
+            if (v.ok) {
+                await applyIosSideloadPushConfig(
+                    getClient(),
+                    currentIosConfig(),
+                );
+            } else {
+                setIosSideloadPushConfig(currentIosConfig());
+            }
+        } else if (iosMode === "ntfy") {
+            const uv = validateNtfyUrl(iosNtfyUrl);
+            const tv = validateNtfyToken(iosNtfyToken);
+            if (uv.ok && tv.ok) {
+                await applyIosSideloadPushConfig(
+                    getClient(),
+                    currentIosConfig(),
+                );
+            } else {
+                setIosSideloadPushConfig(currentIosConfig());
+            }
+        } else {
+            setIosSideloadPushConfig(currentIosConfig());
+        }
+    }
+
+    async function saveIosRelay() {
+        iosPushError = null;
+        iosPushSaved = false;
+        if (iosMode === "bark") {
+            const v = validateBarkUrl(iosBarkUrl);
+            if (!v.ok) {
+                iosPushError = t(`notificationSettings.${v.errorKey}`);
+                return;
+            }
+        } else if (iosMode === "ntfy") {
+            const uv = validateNtfyUrl(iosNtfyUrl);
+            if (!uv.ok) {
+                iosPushError = t(`notificationSettings.${uv.errorKey}`);
+                return;
+            }
+            const tv = validateNtfyToken(iosNtfyToken);
+            if (!tv.ok) {
+                iosPushError = t(`notificationSettings.${tv.errorKey}`);
+                return;
+            }
+        }
+        iosPushSaving = true;
+        try {
+            await applyIosSideloadPushConfig(getClient(), currentIosConfig());
+            if (!pushDebug.lastError) {
+                iosPushSaved = true;
+            } else {
+                iosPushError = pushDebug.lastError;
+            }
+        } finally {
+            iosPushSaving = false;
+        }
+    }
+
+    async function toggleIosSendUnencrypted(enabled: boolean) {
+        iosSendUnencrypted = enabled;
+        iosPushSaved = false;
+        iosPushError = null;
+        if (iosMode === "bark" && validateBarkUrl(iosBarkUrl).ok) {
+            await saveIosRelay();
+        } else if (
+            iosMode === "ntfy" &&
+            validateNtfyUrl(iosNtfyUrl).ok &&
+            validateNtfyToken(iosNtfyToken).ok
+        ) {
+            await saveIosRelay();
+        } else {
+            setIosSideloadPushConfig(currentIosConfig());
+        }
+    }
+
+    function copyPwaSetupUrl() {
+        navigator.clipboard.writeText(pwaSetupUrl).catch(() => {});
+        iosPwaCopied = true;
+        setTimeout(() => {
+            iosPwaCopied = false;
+        }, 2000);
+    }
 
     // Every notification for this account switched off server-side (often
     // from another client): nothing below can notify while it is.
@@ -520,7 +652,7 @@
         {t("notificationSettings.thisDevice")}
     </h3>
 
-    {#if permission !== "granted"}
+    {#if !iosNative && permission !== "granted"}
         <section data-setting-anchor="notif-system">
             <p
                 class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
@@ -631,6 +763,183 @@
                     {t("notificationSettings.pushServiceNoDistributor")}
                 </p>
             {/if}
+        </section>
+    {/if}
+
+    {#if iosNative}
+        <section data-setting-anchor="notif-ios-push">
+            <p
+                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
+            >
+                {t("notificationSettings.iosPushTitle")}
+            </p>
+            <div
+                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            >
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm text-zam-textPrimary">
+                        {t("notificationSettings.iosPushModeLabel")}
+                    </p>
+                </div>
+                <select
+                    class={selectClass}
+                    value={iosMode}
+                    disabled={iosPushSaving}
+                    onchange={(e) => selectIosMode(e.currentTarget.value)}
+                    aria-label={t("notificationSettings.iosPushModeLabel")}
+                >
+                    <option value="off"
+                        >{t("notificationSettings.iosPushModeOff")}</option
+                    >
+                    <option value="bark"
+                        >{t("notificationSettings.iosPushModeBark")}</option
+                    >
+                    <option value="ntfy"
+                        >{t("notificationSettings.iosPushModeNtfy")}</option
+                    >
+                    <option value="pwa"
+                        >{t("notificationSettings.iosPushModePwa")}</option
+                    >
+                </select>
+            </div>
+
+            {#if iosMode === "bark"}
+                <div class="py-3 border-b border-zam-divider space-y-2">
+                    <p class="text-sm text-zam-textPrimary">
+                        {t("notificationSettings.iosPushBarkUrlLabel")}
+                    </p>
+                    <input
+                        type="url"
+                        class="w-full px-3 py-2 rounded bg-zam-inputBg text-zam-textPrimary border border-zam-border text-sm"
+                        placeholder="https://api.day.app/your-key"
+                        bind:value={iosBarkUrl}
+                    />
+                    <p class="text-xs text-zam-textMuted">
+                        {t("notificationSettings.iosPushBarkUrlHint")}
+                    </p>
+                    <button
+                        onclick={saveIosRelay}
+                        disabled={iosPushSaving}
+                        class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                    >
+                        {iosPushSaving
+                            ? t("notificationSettings.iosPushSaving")
+                            : t("notificationSettings.iosPushSave")}
+                    </button>
+                </div>
+            {:else if iosMode === "ntfy"}
+                <div class="py-3 border-b border-zam-divider space-y-2">
+                    <p class="text-sm text-zam-textPrimary">
+                        {t("notificationSettings.iosPushNtfyUrlLabel")}
+                    </p>
+                    <input
+                        type="url"
+                        class="w-full px-3 py-2 rounded bg-zam-inputBg text-zam-textPrimary border border-zam-border text-sm"
+                        placeholder="https://ntfy.sh/your-topic"
+                        bind:value={iosNtfyUrl}
+                    />
+                    <p class="text-xs text-zam-textMuted">
+                        {t("notificationSettings.iosPushNtfyUrlHint")}
+                    </p>
+                    <p class="text-sm text-zam-textPrimary pt-2">
+                        {t("notificationSettings.iosPushNtfyTokenLabel")}
+                    </p>
+                    <input
+                        type="password"
+                        class="w-full px-3 py-2 rounded bg-zam-inputBg text-zam-textPrimary border border-zam-border text-sm"
+                        placeholder="tk_..."
+                        bind:value={iosNtfyToken}
+                    />
+                    <button
+                        onclick={saveIosRelay}
+                        disabled={iosPushSaving}
+                        class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                    >
+                        {iosPushSaving
+                            ? t("notificationSettings.iosPushSaving")
+                            : t("notificationSettings.iosPushSave")}
+                    </button>
+                </div>
+            {:else if iosMode === "pwa"}
+                <div class="py-3 border-b border-zam-divider space-y-2">
+                    <p class="text-xs text-zam-textMuted">
+                        {t("notificationSettings.iosPushPwaDescription")}
+                    </p>
+                    <div
+                        class="p-2 rounded bg-zam-inputBg border border-zam-border font-mono text-xs text-zam-textPrimary break-all"
+                    >
+                        {pwaSetupUrl}
+                    </div>
+                    <div class="flex gap-2 pt-1">
+                        <button
+                            onclick={() =>
+                                window.open(pwaSetupUrl, "_blank", "noopener")}
+                            class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors"
+                        >
+                            {t("notificationSettings.iosPushPwaOpenSafari")}
+                        </button>
+                        <button
+                            onclick={copyPwaSetupUrl}
+                            class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-hover text-zam-textPrimary transition-colors"
+                        >
+                            {iosPwaCopied
+                                ? t("notificationSettings.iosPushPwaCopied")
+                                : t("notificationSettings.iosPushPwaCopyLink")}
+                        </button>
+                    </div>
+                </div>
+            {/if}
+
+            {#if iosMode === "bark" || iosMode === "ntfy"}
+                <div class="py-3 border-b border-zam-divider space-y-3">
+                    <div class="flex items-center gap-3">
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm text-zam-textPrimary">
+                                {t(
+                                    "notificationSettings.iosPushSendUnencryptedLabel",
+                                )}
+                            </p>
+                            <p class="text-xs text-zam-textMuted">
+                                {t(
+                                    "notificationSettings.iosPushSendUnencryptedDescription",
+                                )}
+                            </p>
+                        </div>
+                        <ToggleSwitch
+                            checked={iosSendUnencrypted}
+                            onChange={toggleIosSendUnencrypted}
+                            label={t(
+                                "notificationSettings.iosPushSendUnencryptedLabel",
+                            )}
+                        />
+                    </div>
+                    <div
+                        class="rounded-md p-3 bg-zam-warning/20 border border-zam-warning/40 text-xs text-zam-textPrimary"
+                    >
+                        {t(
+                            "notificationSettings.iosPushSendUnencryptedWarning",
+                        )}
+                    </div>
+                </div>
+            {/if}
+
+            <p class="text-xs text-zam-textMuted mt-2" aria-live="polite">
+                {#if iosPushError}
+                    <span class="text-zam-danger">{iosPushError}</span>
+                {:else if iosPushSaved}
+                    <span class="text-zam-textPositive"
+                        >{t("notificationSettings.iosPushSaved")}</span
+                    >
+                {:else if iosMode === "bark"}
+                    {t("notificationSettings.iosPushActiveBark")}
+                {:else if iosMode === "ntfy"}
+                    {t("notificationSettings.iosPushActiveNtfy")}
+                {:else if iosMode === "pwa"}
+                    {t("notificationSettings.iosPushActivePwa")}
+                {:else}
+                    {t("notificationSettings.iosPushActiveOff")}
+                {/if}
+            </p>
         </section>
     {/if}
 

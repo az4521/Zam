@@ -1938,6 +1938,55 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.turnOn": "Activer",
     "notificationSettings.couldNotTurnOnNotifications":
         "Impossible d’activer les notifications",
+    "notificationSettings.iosPushTitle": "Notifications push iOS",
+    "notificationSettings.iosPushModeLabel": "Relais push",
+    "notificationSettings.iosPushModeDescription":
+        "Les builds iOS sideloadés reçoivent les notifications via une application de relais externe ou l'application web compagnon.",
+    "notificationSettings.iosPushModeOff": "Désactivé",
+    "notificationSettings.iosPushModeBark":
+        "Bark (Recommandé pour les sonneries d'appel)",
+    "notificationSettings.iosPushModeNtfy": "ntfy",
+    "notificationSettings.iosPushModePwa":
+        "PWA push compagnon (zam.crafty.moe/apns_pwa)",
+    "notificationSettings.iosPushBarkUrlLabel": "URL push Bark",
+    "notificationSettings.iosPushBarkUrlPlaceholder":
+        "https://api.day.app/your_device_key",
+    "notificationSettings.iosPushBarkUrlHint":
+        "Installez Bark depuis l'App Store, puis collez l'URL de votre serveur Bark et votre clé d'appareil ici.",
+    "notificationSettings.iosPushNtfyUrlLabel": "URL de sujet ntfy",
+    "notificationSettings.iosPushNtfyUrlPlaceholder":
+        "https://ntfy.sh/your-secret-topic",
+    "notificationSettings.iosPushNtfyUrlHint":
+        "Installez ntfy depuis l'App Store, abonnez-vous à un sujet difficile à deviner et collez son URL complète ici.",
+    "notificationSettings.iosPushNtfyTokenLabel": "Jeton d'accès (optionnel)",
+    "notificationSettings.iosPushNtfyTokenPlaceholder": "tk_...",
+    "notificationSettings.iosPushSave": "Enregistrer et inscrire",
+    "notificationSettings.iosPushSaving": "Enregistrement...",
+    "notificationSettings.iosPushSaved": "Relais push inscrit.",
+    "notificationSettings.iosPushInvalidBarkUrl":
+        "Entrez une URL Bark https:// valide incluant votre clé d'appareil.",
+    "notificationSettings.iosPushInvalidNtfyUrl":
+        "Entrez une URL de sujet ntfy https:// valide.",
+    "notificationSettings.iosPushInvalidNtfyToken":
+        "Le jeton d'accès ne peut pas contenir de sauts de ligne.",
+    "notificationSettings.iosPushSendUnencryptedLabel":
+        "Envoyer les détails des messages non chiffrés via le relais push",
+    "notificationSettings.iosPushSendUnencryptedDescription":
+        "Inclure les noms d'expéditeurs, les noms de salons et le texte des messages non chiffrés dans les bannières Bark ou ntfy au lieu d'alertes génériques.",
+    "notificationSettings.iosPushSendUnencryptedWarning":
+        "Avertissement de confidentialité : Activer cette option envoie les noms d'expéditeurs, les noms de salons et le texte des messages des salons non chiffrés via la passerelle push Sygnal, Bark, ntfy et Apple APNs. Les salons chiffrés n'exposent toujours que les métadonnées d'expéditeur et de salon et affichent \"Message chiffré\". Laissez ceci désactivé pour que les notifications push restent limitées à l'ID d'événement.",
+    "notificationSettings.iosPushPwaDescription":
+        "Recevez des notifications complètes avec ID d'événement uniquement, aperçus d'expéditeur et de message via Web Push. Ouvrez ce lien dans Safari, touchez Partager puis Sur l'écran d'accueil, et connectez-vous une fois là-bas.",
+    "notificationSettings.iosPushPwaOpenSafari":
+        "Ouvrir le lien de configuration",
+    "notificationSettings.iosPushPwaCopyLink": "Copier le lien",
+    "notificationSettings.iosPushPwaCopied": "Lien copié",
+    "notificationSettings.iosPushActiveBark": "Actif : Relais Bark inscrit.",
+    "notificationSettings.iosPushActiveNtfy": "Actif : Relais ntfy inscrit.",
+    "notificationSettings.iosPushActivePwa":
+        "Actif : Géré par la PWA push compagnon.",
+    "notificationSettings.iosPushActiveOff":
+        "Les notifications push sont désactivées sur cet appareil iOS.",
 
     // src/lib/components/layout/NotificationsPanel.svelte
     "notificationsPanel.clearAll": "Tout effacer",

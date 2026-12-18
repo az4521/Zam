@@ -283,14 +283,11 @@ jobs:
     # iOS: an IPA for AltStore / SideStore, which re-sign it under the
     # installer's Apple ID. Built without signing, then signed ad hoc with each
     # target's entitlements so the sideloading tool sees what the app asks
-    # for (the App Group the extensions share). Not a release gate: a failed
-    # iOS build leaves the release without an IPA.
-    # Disabled: a sideloaded IPA is re-signed under the installer's team, so
-    # APNs push from our gateway cannot reach it, and push is a must-have. With
-    # this skipped, `altstore` skips too and the release table falls back to the
-    # web-app row. ios.yml can still be run by hand to check the project builds.
+    # for (the App Group shared with ShareExtension). Sideloaded builds use
+    # Bark, ntfy, or the Companion Push PWA instead of native APNs. Not a
+    # release gate: a failed iOS build leaves the release without an IPA while
+    # `altstore` skips and the release table falls back to the Web app (PWA) row.
     ios:
-        if: false
         needs: [check, verify]
         uses: ./.github/workflows/ios.yml
         with:
@@ -302,7 +299,7 @@ jobs:
     # site; users add the source URL once and get updates from it.
     altstore:
         needs: [check, ios]
-        if: needs.check.outputs.release == 'true'
+        if: needs.check.outputs.release == 'true' && needs.ios.result == 'success'
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -686,9 +683,9 @@ jobs:
                     echo "| 🍎 **macOS** | $(join "$(link "**DMG**" '*.dmg')") |"
                     echo "| 🤖 **Android** | $(join "$(link "**APK**" '*.apk')" "$([ "$FDROID_PUBLISHED" = true ] && printf '[F-Droid repository](%s/fdroid/)' "$PAGES")") |"
                     if [ -n "$(find artifacts -type f -name '*.ipa')" ]; then
-                      echo "| 📱 **iOS** | $(join "$(link "**IPA**" '*.ipa')" "AltStore / SideStore source: \`$PAGES/altstore/source.json\`" "[Web app](https://matrix.crafty.moe)") |"
+                      echo "| 📱 **iOS** | $(join "[**Web app (PWA)**](https://matrix.crafty.moe)" "$(link 'IPA' '*.ipa')" "AltStore / SideStore source: \`$PAGES/altstore/source.json\`") |"
                     else
-                      echo "| 📱 **iOS** | [**Open the web app**](https://matrix.crafty.moe) and use Share > Add to Home Screen |"
+                      echo "| 📱 **iOS** | [**Web app (PWA)**](https://matrix.crafty.moe) and use Share > Add to Home Screen |"
                     fi
                     echo
                     echo "The other files below (\`.yml\`, \`.blockmap\`, \`.zbundle\`) are used by Zam's built-in updater. You don't need them."

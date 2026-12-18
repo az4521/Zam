@@ -1952,6 +1952,54 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.turnOn": "Einschalten",
     "notificationSettings.couldNotTurnOnNotifications":
         "Benachrichtigungen konnten nicht eingeschaltet werden",
+    "notificationSettings.iosPushTitle": "iOS-Push-Benachrichtigungen",
+    "notificationSettings.iosPushModeLabel": "Push-Relay",
+    "notificationSettings.iosPushModeDescription":
+        "Sideloaded-iOS-Builds erhalten Benachrichtigungen über eine externe Relay-App oder die Begleit-Web-App.",
+    "notificationSettings.iosPushModeOff": "Aus",
+    "notificationSettings.iosPushModeBark":
+        "Bark (Empfohlen für Anrufklingeln)",
+    "notificationSettings.iosPushModeNtfy": "ntfy",
+    "notificationSettings.iosPushModePwa":
+        "Begleit-Push-PWA (zam.crafty.moe/apns_pwa)",
+    "notificationSettings.iosPushBarkUrlLabel": "Bark-Push-URL",
+    "notificationSettings.iosPushBarkUrlPlaceholder":
+        "https://api.day.app/your_device_key",
+    "notificationSettings.iosPushBarkUrlHint":
+        "Installiere Bark aus dem App Store und füge hier deine Bark-Server-URL und deinen Geräteschlüssel ein.",
+    "notificationSettings.iosPushNtfyUrlLabel": "ntfy-Themen-URL",
+    "notificationSettings.iosPushNtfyUrlPlaceholder":
+        "https://ntfy.sh/your-secret-topic",
+    "notificationSettings.iosPushNtfyUrlHint":
+        "Installiere ntfy aus dem App Store, abonniere ein schwer zu erratendes Thema und füge hier seine vollständige URL ein.",
+    "notificationSettings.iosPushNtfyTokenLabel": "Zugriffstoken (optional)",
+    "notificationSettings.iosPushNtfyTokenPlaceholder": "tk_...",
+    "notificationSettings.iosPushSave": "Speichern und registrieren",
+    "notificationSettings.iosPushSaving": "Wird gespeichert...",
+    "notificationSettings.iosPushSaved": "Push-Relay registriert.",
+    "notificationSettings.iosPushInvalidBarkUrl":
+        "Gib eine gültige https://-Bark-URL einschließlich deines Geräteschlüssels ein.",
+    "notificationSettings.iosPushInvalidNtfyUrl":
+        "Gib eine gültige https://-ntfy-Themen-URL ein.",
+    "notificationSettings.iosPushInvalidNtfyToken":
+        "Das Zugriffstoken darf keine Zeilenumbrüche enthalten.",
+    "notificationSettings.iosPushSendUnencryptedLabel":
+        "Unverschlüsselte Nachrichtendetails über Push-Relay senden",
+    "notificationSettings.iosPushSendUnencryptedDescription":
+        "Namen von Absendern, Räumen und unverschlüsselter Nachrichtentext in Bark- oder ntfy-Bannern anstelle von allgemeinen Hinweisen anzeigen.",
+    "notificationSettings.iosPushSendUnencryptedWarning":
+        "Datenschutzwarnung: Wenn du dies aktivierst, werden Absendernamen, Raumamen und Nachrichtentexte aus unverschlüsselten Räumen über das Sygnal-Push-Gateway, Bark, ntfy und Apple APNs gesendet. Verschlüsselte Räume geben weiterhin nur Absender- und Raummetadaten preis und zeigen „Verschlüsselte Nachricht“ an. Lass dies deaktiviert, um Pushes auf Event-IDs zu beschränken.",
+    "notificationSettings.iosPushPwaDescription":
+        "Vollständige Benachrichtigungen nur mit Event-IDs, Absender- und Nachrichtenvorschau über Web Push empfangen. Öffne diesen Link in Safari, tippe auf Teilen und dann auf Zum Home-Bildschirm und melde dich dort einmal an.",
+    "notificationSettings.iosPushPwaOpenSafari": "Einrichtungslink öffnen",
+    "notificationSettings.iosPushPwaCopyLink": "Link kopieren",
+    "notificationSettings.iosPushPwaCopied": "Link kopiert",
+    "notificationSettings.iosPushActiveBark": "Aktiv: Bark-Relay registriert.",
+    "notificationSettings.iosPushActiveNtfy": "Aktiv: ntfy-Relay registriert.",
+    "notificationSettings.iosPushActivePwa":
+        "Aktiv: Verwaltet durch die Begleit-Push-PWA.",
+    "notificationSettings.iosPushActiveOff":
+        "Push-Benachrichtigungen sind auf diesem iOS-Gerät ausgeschaltet.",
     "notificationSettings.failedToDeleteKeyword":
         "Schlüsselwort konnte nicht gelöscht werden",
 

@@ -1967,6 +1967,56 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.turnOn": "Activar",
     "notificationSettings.couldNotTurnOnNotifications":
         "No se pudieron activar las notificaciones",
+    "notificationSettings.iosPushTitle": "Notificaciones push de iOS",
+    "notificationSettings.iosPushModeLabel": "Relay de push",
+    "notificationSettings.iosPushModeDescription":
+        "Las compilaciones de iOS cargadas mediante sideload reciben notificaciones a través de una aplicación de relay externa o de la aplicación web complementaria.",
+    "notificationSettings.iosPushModeOff": "Desactivado",
+    "notificationSettings.iosPushModeBark": "Bark (Recomendado para llamadas)",
+    "notificationSettings.iosPushModeNtfy": "ntfy",
+    "notificationSettings.iosPushModePwa":
+        "PWA de push complementaria (zam.crafty.moe/apns_pwa)",
+    "notificationSettings.iosPushBarkUrlLabel": "URL de push de Bark",
+    "notificationSettings.iosPushBarkUrlPlaceholder":
+        "https://api.day.app/your_device_key",
+    "notificationSettings.iosPushBarkUrlHint":
+        "Instala Bark desde la App Store, luego pega la URL de tu servidor Bark y la clave de dispositivo aquí.",
+    "notificationSettings.iosPushNtfyUrlLabel": "URL de tópico de ntfy",
+    "notificationSettings.iosPushNtfyUrlPlaceholder":
+        "https://ntfy.sh/your-secret-topic",
+    "notificationSettings.iosPushNtfyUrlHint":
+        "Instala ntfy desde la App Store, suscríbete a un tópico difícil de adivinar y pega su URL completa aquí.",
+    "notificationSettings.iosPushNtfyTokenLabel": "Token de acceso (opcional)",
+    "notificationSettings.iosPushNtfyTokenPlaceholder": "tk_...",
+    "notificationSettings.iosPushSave": "Guardar y registrar",
+    "notificationSettings.iosPushSaving": "Guardando...",
+    "notificationSettings.iosPushSaved": "Relay de push registrado.",
+    "notificationSettings.iosPushInvalidBarkUrl":
+        "Introduce una URL de Bark https:// válida que incluya la clave de tu dispositivo.",
+    "notificationSettings.iosPushInvalidNtfyUrl":
+        "Introduce una URL de tópico de ntfy https:// válida.",
+    "notificationSettings.iosPushInvalidNtfyToken":
+        "El token de acceso no puede contener saltos de línea.",
+    "notificationSettings.iosPushSendUnencryptedLabel":
+        "Enviar detalles de mensajes sin cifrar a través del relay de push",
+    "notificationSettings.iosPushSendUnencryptedDescription":
+        "Incluir nombres de remitentes, nombres de salas y texto de mensajes sin cifrar en los banners de Bark o ntfy en lugar de alertas genéricas.",
+    "notificationSettings.iosPushSendUnencryptedWarning":
+        'Advertencia de privacidad: Activar esto envía los nombres de remitentes, nombres de salas y el texto de los mensajes de salas sin cifrar a través de la pasarela de push de Sygnal, Bark, ntfy y Apple APNs. Las salas cifradas siguen exponiendo únicamente metadatos de remitente y sala y muestran "Mensaje cifrado". Deja esto desactivado para mantener las push limitadas solo al ID del evento.',
+    "notificationSettings.iosPushPwaDescription":
+        "Recibe notificaciones completas solo con el ID del evento y vistas previas de remitente y mensaje mediante Web Push. Abre este enlace en Safari, toca Compartir y luego Añadir a la pantalla de inicio, e inicia sesión una vez allí.",
+    "notificationSettings.iosPushPwaOpenSafari":
+        "Abrir enlace de configuración",
+    "notificationSettings.iosPushPwaCopyLink": "Copiar enlace",
+    "notificationSettings.iosPushPwaCopied": "Enlace copiado",
+    "notificationSettings.iosPushActiveBark":
+        "Activo: Relay de Bark registrado.",
+    "notificationSettings.iosPushActiveNtfy":
+        "Activo: Relay de ntfy registrado.",
+    "notificationSettings.iosPushActivePwa":
+        "Activo: Gestionado por la PWA de push complementaria.",
+    "notificationSettings.iosPushActiveOff":
+        "Las notificaciones push están desactivadas en este dispositivo iOS.",
 
     // src/lib/components/layout/NotificationsPanel.svelte
     "notificationsPanel.clearAll": "Borrar todo",

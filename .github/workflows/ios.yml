@@ -61,14 +61,14 @@ jobs:
               run: |
                   set -euo pipefail
                   APP="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/App.app"
-                  # Inside out: embedded frameworks, extensions, then the app.
+                  # Inside out: strip APNs-only NotificationService.appex (sideloaded
+                  # builds use Bark/ntfy/PWA push and save an App ID slot), then
+                  # sign embedded frameworks, ShareExtension, and the main app.
+                  rm -rf "$APP/PlugIns/NotificationService.appex"
                   if [ -d "$APP/Frameworks" ]; then
                     find "$APP/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) \
                       -exec codesign --force --sign - {} \;
                   fi
-                  codesign --force --sign - \
-                    --entitlements ios/App/NotificationService/NotificationService.entitlements \
-                    "$APP/PlugIns/NotificationService.appex"
                   codesign --force --sign - \
                     --entitlements ios/App/ShareExtension/ShareExtension.entitlements \
                     "$APP/PlugIns/ShareExtension.appex"

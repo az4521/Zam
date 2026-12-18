@@ -63,9 +63,9 @@ const MISSING_URL_LABEL = t("pusherVerification.noGatewayUrl");
 
 /**
  * Compare the homeserver's registered pushers against what we registered: the
- * gateway URL we asked for, the `event_id_only` format, and (when given) our
- * account tag in `default_payload`. Only pushers whose `app_id` is one of
- * `appIds` (ours) are considered; every other app's pushers are ignored.
+ * gateway URL we asked for, the `event_id_only` format (unless allowFullFormat is true),
+ * and (when given) our account tag in `default_payload`. Only pushers whose `app_id`
+ * is one of `appIds` (ours) are considered; every other app's pushers are ignored.
  *
  * A pusher is a mismatch unless all of its checked fields match. Matching the
  * URL alone is not enough: a homeserver that keeps the URL but drops the
@@ -76,6 +76,7 @@ export function checkPusherGateway(
     appIds: string[],
     pushers: PusherLike[],
     expectedTag: string | null = null,
+    allowFullFormat = false,
 ): PusherGatewayStatus {
     const ourApps = new Set(appIds);
     const ours = pushers.filter((p) => ourApps.has(p.app_id));
@@ -84,7 +85,9 @@ export function checkPusherGateway(
     for (const p of ours) {
         const url = p.url ?? "";
         const urlOk = url === expectedUrl;
-        const formatOk = p.format === REQUIRED_PUSHER_FORMAT;
+        const formatOk = allowFullFormat
+            ? p.format === REQUIRED_PUSHER_FORMAT || !p.format
+            : p.format === REQUIRED_PUSHER_FORMAT;
         const tagOk = expectedTag === null || payloadTag(p) === expectedTag;
         if (urlOk && formatOk && tagOk) continue;
         // The URL label stays as before; the extra markers are technical, not prose.

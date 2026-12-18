@@ -1980,6 +1980,56 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.unavailable": "Недоступно",
     "notificationSettings.enable": "Включить",
     "notificationSettings.pushService": "Push-служба",
+    "notificationSettings.iosPushTitle": "Push-уведомления iOS",
+    "notificationSettings.iosPushModeLabel": "Ретранслятор push",
+    "notificationSettings.iosPushModeDescription":
+        "Установленные вне магазинов сборки iOS получают уведомления через внешнее приложение-ретранслятор или сопутствующее веб-приложение.",
+    "notificationSettings.iosPushModeOff": "Выключено",
+    "notificationSettings.iosPushModeBark": "Bark (Рекомендуется для звонков)",
+    "notificationSettings.iosPushModeNtfy": "ntfy",
+    "notificationSettings.iosPushModePwa":
+        "Сопутствующее Web Push приложение (zam.crafty.moe/apns_pwa)",
+    "notificationSettings.iosPushBarkUrlLabel": "URL push Bark",
+    "notificationSettings.iosPushBarkUrlPlaceholder":
+        "https://api.day.app/your_device_key",
+    "notificationSettings.iosPushBarkUrlHint":
+        "Установите Bark из App Store, затем вставьте сюда URL вашего сервера Bark и ключ устройства.",
+    "notificationSettings.iosPushNtfyUrlLabel": "URL топика ntfy",
+    "notificationSettings.iosPushNtfyUrlPlaceholder":
+        "https://ntfy.sh/your-secret-topic",
+    "notificationSettings.iosPushNtfyUrlHint":
+        "Установите ntfy из App Store, подпишитесь на трудноугадываемый топик и вставьте сюда его полный URL.",
+    "notificationSettings.iosPushNtfyTokenLabel":
+        "Токен доступа (необязательно)",
+    "notificationSettings.iosPushNtfyTokenPlaceholder": "tk_...",
+    "notificationSettings.iosPushSave": "Сохранить и зарегистрировать",
+    "notificationSettings.iosPushSaving": "Сохранение...",
+    "notificationSettings.iosPushSaved": "Ретранслятор push зарегистрирован.",
+    "notificationSettings.iosPushInvalidBarkUrl":
+        "Введите действительный URL Bark https://, включая ключ устройства.",
+    "notificationSettings.iosPushInvalidNtfyUrl":
+        "Введите действительный URL топика ntfy https://.",
+    "notificationSettings.iosPushInvalidNtfyToken":
+        "Токен доступа не должен содержать переносов строк.",
+    "notificationSettings.iosPushSendUnencryptedLabel":
+        "Отправлять детали незашифрованных сообщений через ретранслятор push",
+    "notificationSettings.iosPushSendUnencryptedDescription":
+        "Включать имена отправителей, названия комнат и текст незашифрованных сообщений в баннеры Bark или ntfy вместо общих оповещений.",
+    "notificationSettings.iosPushSendUnencryptedWarning":
+        'Предупреждение о конфиденциальности: включение этой настройки отправляет имена отправителей, названия комнат и текст сообщений из незашифрованных комнат через шлюз push Sygnal, Bark/ntfy и Apple APNs. Зашифрованные комнаты по-прежнему раскрывают только метаданные отправителя и комнаты и отображают "Зашифрованное сообщение". Оставьте эту настройку выключенной, чтобы пуши содержали только ID события.',
+    "notificationSettings.iosPushPwaDescription":
+        'Получайте полные уведомления, содержащие только ID события, с превью отправителя и сообщения через Web Push. Откройте эту ссылку в Safari, нажмите "Поделиться", затем "На экран «Домой»" и один раз войдите там.',
+    "notificationSettings.iosPushPwaOpenSafari": "Открыть ссылку настройки",
+    "notificationSettings.iosPushPwaCopyLink": "Копировать ссылку",
+    "notificationSettings.iosPushPwaCopied": "Ссылка скопирована",
+    "notificationSettings.iosPushActiveBark":
+        "Активно: ретранслятор Bark зарегистрирован.",
+    "notificationSettings.iosPushActiveNtfy":
+        "Активно: ретранслятор ntfy зарегистрирован.",
+    "notificationSettings.iosPushActivePwa":
+        "Активно: управляется сопутствующим Web Push приложением.",
+    "notificationSettings.iosPushActiveOff":
+        "Push-уведомления отключены на этом устройстве iOS.",
     "notificationSettings.pushServiceLabel": "Доставка через",
     "notificationSettings.pushServiceDescription":
         "Как уведомления доходят до этого устройства, пока приложение закрыто. UnifiedPush работает без сервисов Google, через приложение-дистрибьютор, например ntfy.",

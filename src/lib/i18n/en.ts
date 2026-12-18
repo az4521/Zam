@@ -2051,6 +2051,54 @@ export const en = {
     "notificationSettings.turnOn": "Turn on",
     "notificationSettings.couldNotTurnOnNotifications":
         "Couldn't turn notifications on",
+    "notificationSettings.iosPushTitle": "iOS push notifications",
+    "notificationSettings.iosPushModeLabel": "Push relay",
+    "notificationSettings.iosPushModeDescription":
+        "Sideloaded iOS builds receive notifications through an external relay app or the companion web app.",
+    "notificationSettings.iosPushModeOff": "Off",
+    "notificationSettings.iosPushModeBark":
+        "Bark (Recommended for call ringing)",
+    "notificationSettings.iosPushModeNtfy": "ntfy",
+    "notificationSettings.iosPushModePwa":
+        "Companion Push PWA (zam.crafty.moe/apns_pwa)",
+    "notificationSettings.iosPushBarkUrlLabel": "Bark push URL",
+    "notificationSettings.iosPushBarkUrlPlaceholder":
+        "https://api.day.app/your_device_key",
+    "notificationSettings.iosPushBarkUrlHint":
+        "Install Bark from the App Store, then paste your Bark server URL and device key here.",
+    "notificationSettings.iosPushNtfyUrlLabel": "ntfy topic URL",
+    "notificationSettings.iosPushNtfyUrlPlaceholder":
+        "https://ntfy.sh/your-secret-topic",
+    "notificationSettings.iosPushNtfyUrlHint":
+        "Install ntfy from the App Store, subscribe to a hard-to-guess topic, and paste its full URL here.",
+    "notificationSettings.iosPushNtfyTokenLabel": "Access token (optional)",
+    "notificationSettings.iosPushNtfyTokenPlaceholder": "tk_...",
+    "notificationSettings.iosPushSave": "Save & register",
+    "notificationSettings.iosPushSaving": "Saving...",
+    "notificationSettings.iosPushSaved": "Push relay registered.",
+    "notificationSettings.iosPushInvalidBarkUrl":
+        "Enter a valid https:// Bark URL including your device key.",
+    "notificationSettings.iosPushInvalidNtfyUrl":
+        "Enter a valid https:// ntfy topic URL.",
+    "notificationSettings.iosPushInvalidNtfyToken":
+        "Access token cannot contain line breaks.",
+    "notificationSettings.iosPushSendUnencryptedLabel":
+        "Send unencrypted message details through push relay",
+    "notificationSettings.iosPushSendUnencryptedDescription":
+        "Include sender names, room names, and unencrypted message text in Bark/ntfy banners instead of generic alerts.",
+    "notificationSettings.iosPushSendUnencryptedWarning":
+        'Privacy warning: Turning this on sends sender names, room names, and message text from unencrypted rooms through the Sygnal push gateway, Bark/ntfy, and Apple APNs. Encrypted rooms still only expose sender and room metadata and display "Encrypted message". Leave this off to keep pushes event-ID only.',
+    "notificationSettings.iosPushPwaDescription":
+        "Receive full event-ID-only notifications with sender and message previews via Web Push. Open this link in Safari, tap Share then Add to Home Screen, and sign in once there.",
+    "notificationSettings.iosPushPwaOpenSafari": "Open setup link",
+    "notificationSettings.iosPushPwaCopyLink": "Copy link",
+    "notificationSettings.iosPushPwaCopied": "Link copied",
+    "notificationSettings.iosPushActiveBark": "Active: Bark relay registered.",
+    "notificationSettings.iosPushActiveNtfy": "Active: ntfy relay registered.",
+    "notificationSettings.iosPushActivePwa":
+        "Active: managed by the Companion Push PWA.",
+    "notificationSettings.iosPushActiveOff":
+        "Push notifications are turned off on this iOS device.",
 
     // src/lib/components/layout/NotificationsPanel.svelte
     "notificationsPanel.clearAll": "Clear all",

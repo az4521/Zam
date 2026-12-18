@@ -28,6 +28,20 @@ import { isIos } from "$lib/utils/mobileNative";
 import { iosNotificationHookCall } from "$lib/utils/iosNotificationAction";
 import { t } from "$lib/i18n";
 import {
+    getIosSideloadPushConfig,
+    setIosSideloadPushConfig,
+} from "$lib/iosSideloadPush";
+import {
+    validateBarkUrl,
+    validateNtfyUrl,
+    validateNtfyToken,
+    iosSideloadAppId,
+    buildIosSideloadPusherData,
+    IOS_BARK_APP_ID,
+    IOS_NTFY_APP_ID,
+    type IosSideloadPushConfig,
+} from "$lib/utils/iosSideloadPush";
+import {
     getPushProviderPref,
     getUnifiedPushStatus,
     onUnifiedPushEvents,
@@ -73,7 +87,8 @@ let pushInitialised = false;
 
 // Which transport this session's pusher went through, so teardown undoes the
 // right one. null until initPush picked one.
-let activeProvider: "fcm" | "unifiedpush" | null = null;
+let activeProvider: "fcm" | "unifiedpush" | "ios-bark" | "ios-ntfy" | null =
+    null;
 let stopUnifiedPushEvents: (() => Promise<void>) | null = null;
 
 // The pushkey (FCM token or UnifiedPush endpoint) we actually registered this
@@ -84,6 +99,8 @@ let registeredPushkey: string | null = null;
 // The gateway that pushkey was registered against, so an endpoint event that
 // changes nothing doesn't re-register.
 let registeredGateway: string | null = null;
+let registeredAppId: string | null = null;
+let registeredDataSig: string | null = null;
 
 // ── Diagnostics ────────────────────────────────────────────────────────────
 // Live snapshot of what push setup did this session, surfaced in Settings →
@@ -131,9 +148,12 @@ export async function initPush(
     if (pushInitialised) return;
     pushInitialised = true;
 
-    // Everything below touches native push stacks; guard the whole thing so a
-    // missing/broken config can never crash the app — it just disables push.
     try {
+        if (isIos()) {
+            await initIosSideloadPush(matrixClient);
+            return;
+        }
+
         // Request permission. These calls only touch POST_NOTIFICATIONS, not
         // Firebase, so they are safe whichever transport ends up in use.
         let permission = await PushNotifications.checkPermissions();
@@ -152,11 +172,11 @@ export async function initPush(
         // iOS has one transport: APNs through @capacitor/push-notifications
         // (the "fcm" path below; the plugin hands back an APNs token there).
         const status = await getUnifiedPushStatus();
-        const provider = isIos()
-            ? PUSH_ENABLED
-                ? ({ kind: "fcm" } as const)
-                : ({ kind: "none" } as const)
-            : resolvePushProvider(getPushProviderPref(), status, PUSH_ENABLED);
+        const provider = resolvePushProvider(
+            getPushProviderPref(),
+            status,
+            PUSH_ENABLED,
+        );
         pushDebug.provider = provider.kind;
         if (provider.kind === "unifiedpush") {
             await initUnifiedPush(matrixClient, provider.distributor, status);
@@ -175,6 +195,93 @@ export async function initPush(
         activeProvider = null;
         pushDebug.lastError = "Push init failed: " + String(err);
         console.warn("[push] Push init failed - continuing without push.", err);
+    }
+}
+
+async function initIosSideloadPush(
+    matrixClient: import("matrix-js-sdk").MatrixClient,
+): Promise<void> {
+    const config = getIosSideloadPushConfig();
+    pushDebug.permission = "granted";
+
+    if (config.mode === "bark" || config.mode === "ntfy") {
+        const validation =
+            config.mode === "bark"
+                ? validateBarkUrl(config.barkUrl)
+                : validateNtfyUrl(config.ntfyUrl);
+
+        if (!validation.ok) {
+            pushDebug.lastError = `Invalid ${config.mode} push URL`;
+            pushDebug.provider = config.mode;
+            pushDebug.pusherRegistered = false;
+            pushInitialised = false;
+            await removeStaleDevicePushersCustom(
+                matrixClient,
+                matrixClient.getDeviceId() || "",
+                [APP_ID, IOS_BARK_APP_ID, IOS_NTFY_APP_ID],
+                null,
+            );
+            return;
+        }
+
+        let ntfyTokenVal = "";
+        if (config.mode === "ntfy") {
+            const tRes = validateNtfyToken(config.ntfyToken);
+            if (!tRes.ok) {
+                pushDebug.lastError = "Invalid ntfy token";
+                pushDebug.provider = "ntfy";
+                pushDebug.pusherRegistered = false;
+                pushInitialised = false;
+                await removeStaleDevicePushersCustom(
+                    matrixClient,
+                    matrixClient.getDeviceId() || "",
+                    [APP_ID, IOS_BARK_APP_ID, IOS_NTFY_APP_ID],
+                    null,
+                );
+                return;
+            }
+            ntfyTokenVal = tRes.token;
+        }
+
+        const validUrl = validation.url;
+        activeProvider = config.mode === "bark" ? "ios-bark" : "ios-ntfy";
+        pushDebug.provider = config.mode;
+        pushDebug.lastError = null;
+
+        const appId = iosSideloadAppId(config.mode)!;
+        const userId = matrixClient.getUserId();
+        const fullConfig: IosSideloadPushConfig = {
+            ...config,
+            ...(config.mode === "bark"
+                ? { barkUrl: validUrl }
+                : { ntfyUrl: validUrl, ntfyToken: ntfyTokenVal }),
+        };
+        const data = buildIosSideloadPusherData(
+            fullConfig,
+            PUSH_GATEWAY_URL,
+            userId ? ensurePushTag(userId) : null,
+        );
+
+        await registerPusherCustom(
+            matrixClient,
+            appId,
+            validUrl,
+            data,
+            PUSH_GATEWAY_URL,
+        );
+    } else {
+        // "off" or "pwa"
+        await removeStaleDevicePushersCustom(
+            matrixClient,
+            matrixClient.getDeviceId() || "",
+            [APP_ID, IOS_BARK_APP_ID, IOS_NTFY_APP_ID],
+            null,
+        );
+        activeProvider = null;
+        pushDebug.provider = config.mode === "pwa" ? "pwa" : "none";
+        pushDebug.pusherRegistered = false;
+        pushDebug.lastError = null;
+        pushInitialised = false;
     }
 }
 
@@ -341,41 +448,66 @@ async function registerPusher(
     pushkey: string,
     gatewayUrl: string,
 ): Promise<void> {
+    const data = {
+        url: gatewayUrl,
+        format: "event_id_only",
+        ...apnsPayload(
+            pushTagPayload(ensurePushTag(matrixClient.getUserId() || "")),
+        ),
+    };
+    await registerPusherCustom(matrixClient, APP_ID, pushkey, data, gatewayUrl);
+}
+
+async function registerPusherCustom(
+    matrixClient: import("matrix-js-sdk").MatrixClient,
+    appId: string,
+    pushkey: string,
+    data: Record<string, unknown>,
+    gatewayUrl: string,
+): Promise<void> {
     const deviceId = matrixClient.getDeviceId();
     const userId = matrixClient.getUserId();
     if (!deviceId || !userId) return;
-    if (pushkey === registeredPushkey && gatewayUrl === registeredGateway)
+
+    const dataSig = JSON.stringify(data);
+    if (
+        pushkey === registeredPushkey &&
+        gatewayUrl === registeredGateway &&
+        appId === registeredAppId &&
+        dataSig === registeredDataSig
+    ) {
         return;
+    }
 
     try {
         await (matrixClient as any).setPusher({
             kind: "http",
-            app_id: APP_ID,
+            app_id: appId,
             app_display_name: "Zam",
             device_display_name: `${DEVICE_LABEL} (${deviceId})`,
             pushkey,
             lang: navigator.language || "en",
-            data: {
-                url: gatewayUrl,
-                format: "event_id_only",
-                // Names the account in every push: several accounts on this
-                // device share the pushkey, and the native service picks the
-                // matching session by this (MatrixMessagingService.PUSH_TAG_KEY).
-                // A random per-account tag, not the user id: everything in
-                // `data` reaches the gateway, and from there FCM (pushTag.ts).
-                ...apnsPayload(pushTagPayload(ensurePushTag(userId))),
-            },
-            // multi-account: false would delete other users' pushers for this token
+            data,
             append: true,
         });
         registeredPushkey = pushkey;
         registeredGateway = gatewayUrl;
+        registeredAppId = appId;
+        registeredDataSig = dataSig;
         pushDebug.pusherRegistered = true;
         console.log("[push] Pusher registered");
-        await removeStaleDevicePushers(matrixClient, deviceId, pushkey);
-        // Re-read the pushers the homeserver actually kept and warn if it
-        // routed us somewhere other than our gateway (SEC-L4). Best-effort:
-        // a verification failure must never undo a successful registration.
+
+        const targetAppIds = isIos()
+            ? [APP_ID, IOS_BARK_APP_ID, IOS_NTFY_APP_ID]
+            : [APP_ID];
+        await removeStaleDevicePushersCustom(
+            matrixClient,
+            deviceId,
+            targetAppIds,
+            pushkey,
+            appId,
+        );
+
         try {
             const status = await verifyPushGateways(matrixClient);
             if (status.status === "mismatch") {
@@ -397,28 +529,49 @@ async function registerPusher(
     }
 }
 
-/**
- * Delete this device's OTHER pushers: the one a rotated FCM token or
- * UnifiedPush endpoint left behind, or the old transport's after a switch.
- * They are recognisable by the display name registerPusher gives them, which
- * carries the Matrix device id. Best-effort.
- */
 async function removeStaleDevicePushers(
     matrixClient: import("matrix-js-sdk").MatrixClient,
     deviceId: string,
     keep: string,
 ): Promise<void> {
+    const targetAppIds = isIos()
+        ? [APP_ID, IOS_BARK_APP_ID, IOS_NTFY_APP_ID]
+        : [APP_ID];
+    await removeStaleDevicePushersCustom(
+        matrixClient,
+        deviceId,
+        targetAppIds,
+        keep,
+    );
+}
+
+async function removeStaleDevicePushersCustom(
+    matrixClient: import("matrix-js-sdk").MatrixClient,
+    deviceId: string,
+    appIds: string[],
+    keepPushkey: string | null,
+    keepAppId?: string,
+): Promise<void> {
     try {
         const res = await (matrixClient as any).getPushers();
+        const appSet = new Set(appIds);
         for (const p of (res?.pushers ?? []) as any[]) {
             if (
-                p.app_id === APP_ID &&
+                appSet.has(p.app_id) &&
                 p.device_display_name === `${DEVICE_LABEL} (${deviceId})` &&
                 typeof p.pushkey === "string" &&
-                p.pushkey &&
-                p.pushkey !== keep
+                p.pushkey
             ) {
-                await deletePusher(matrixClient, p.pushkey).catch(() => {});
+                const matchesKeep =
+                    p.pushkey === keepPushkey &&
+                    (!keepAppId || p.app_id === keepAppId);
+                if (!matchesKeep) {
+                    await deletePusherCustom(
+                        matrixClient,
+                        p.app_id,
+                        p.pushkey,
+                    ).catch(() => {});
+                }
             }
         }
     } catch {
@@ -430,11 +583,17 @@ function deletePusher(
     matrixClient: import("matrix-js-sdk").MatrixClient,
     pushkey: string,
 ): Promise<unknown> {
-    // Delete the pusher by setting kind to null. Must use the REAL pushkey we
-    // registered — an empty one deletes nothing.
+    return deletePusherCustom(matrixClient, APP_ID, pushkey);
+}
+
+function deletePusherCustom(
+    matrixClient: import("matrix-js-sdk").MatrixClient,
+    appId: string,
+    pushkey: string,
+): Promise<unknown> {
     return (matrixClient as any).setPusher({
         kind: null,
-        app_id: APP_ID,
+        app_id: appId,
         pushkey,
         app_display_name: "",
         device_display_name: "",
@@ -448,9 +607,15 @@ async function deleteRegisteredPusher(
 ): Promise<void> {
     if (!registeredPushkey) return;
     try {
-        await deletePusher(matrixClient, registeredPushkey);
+        await deletePusherCustom(
+            matrixClient,
+            registeredAppId || APP_ID,
+            registeredPushkey,
+        );
         registeredPushkey = null;
         registeredGateway = null;
+        registeredAppId = null;
+        registeredDataSig = null;
         pushDebug.pusherRegistered = false;
     } catch {
         /* ignore */
@@ -605,7 +770,21 @@ export async function dismissNativeRoomNotifications(
     }
 }
 
-// ── Diagnostics queries (used by Settings → Debug Info) ─────────────────────
+export async function applyIosSideloadPushConfig(
+    matrixClient: import("matrix-js-sdk").MatrixClient | null,
+    config: IosSideloadPushConfig,
+): Promise<void> {
+    setIosSideloadPushConfig(config);
+    if (matrixClient) {
+        await deleteRegisteredPusher(matrixClient);
+    }
+    await stopTransport();
+    pushDebug.lastError = null;
+    pushDebug.gatewayWarning = null;
+    if (matrixClient && isIos()) {
+        await initPush(matrixClient);
+    }
+}
 
 export interface RegisteredPusher {
     app_id: string;
@@ -681,10 +860,18 @@ export async function verifyPushGateways(
                 (p.pushkey === pushDebug.upEndpoint ||
                     p.device_display_name === ownDevice),
         );
+        const appIds = isIos()
+            ? [APP_ID, IOS_BARK_APP_ID, IOS_NTFY_APP_ID, webPushAppId()]
+            : [APP_ID, webPushAppId()];
+        const allowFullFormat = isIos()
+            ? getIosSideloadPushConfig().sendUnencryptedThroughGateway
+            : false;
         const sygnal = checkPusherGateway(
             PUSH_GATEWAY_URL,
-            [APP_ID, webPushAppId()],
+            appIds,
             pushers.filter((p) => !isUnifiedPush(p)),
+            null,
+            allowFullFormat,
         );
         // The pushers list is account-wide and each device keeps its own
         // zam_tag, so the tag is not compared here (it would flag every other

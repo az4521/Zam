@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Zam Push - Companion Web Push for iOS</title>
+        <link rel="stylesheet" href="style.css?v=2" />
+        <script defer src="app.js?v=2"></script>
+        <link rel="manifest" href="manifest.json" />
+        <link rel="icon" href="icon-192.png" type="image/png" />
+        <link rel="apple-touch-icon" href="icon-192.png" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <meta name="theme-color" content="#7289da" />
+        <meta name="color-scheme" content="light dark" />
+    </head>
+    <body>
+        <header class="appbar">
+            <nav class="wrap">
+                <a class="brand" href="./">
+                    <img src="logo.svg" alt="Zam Logo" />
+                    Zam Push
+                </a>
+                <a class="link optional" href="https://zam.crafty.moe/">Zam</a>
+                <a class="link optional" href="https://matrix.crafty.moe/"
+                    >Web App</a
+                >
+                <div id="status-pill" class="pill">Ready</div>
+            </nav>
+        </header>
+
+        <main class="wrap">
+            <div class="hero">
+                <h1>iOS Web Push Companion</h1>
+                <p class="lead">
+                    Receive background push notifications for your sideloaded
+                    Zam client on iOS.
+                </p>
+            </div>
+
+            <div class="stack">
+                <!-- Handoff Card -->
+                <div id="handoff-card" class="card accent hidden">
+                    <h2>Return to Client</h2>
+                    <p id="handoff-subtitle" class="card-sub">
+                        Session ready for handoff.
+                    </p>
+                    <div class="actions-row">
+                        <a id="handoff-btn" class="btn primary full" href="#"
+                            >Open in Zam</a
+                        >
+                        <button
+                            id="handoff-dismiss-btn"
+                            class="btn flat full"
+                            type="button"
+                        >
+                            Dismiss
+                        </button>
+                    </div>
+                </div>
+
+                <!-- iOS Install Guide Banner -->
+                <div id="ios-install-banner" class="note hidden">
+                    <strong>Add to Home Screen:</strong> To enable reliable push
+                    notifications on iOS, tap the Share button in Safari and
+                    select <strong>Add to Home Screen</strong>.
+                </div>
+
+                <!-- Inline Feedback Alert -->
+                <div id="feedback-banner" class="banner hidden"></div>
+
+                <!-- Push Notifications Card -->
+                <div class="card">
+                    <h2>Push Notifications</h2>
+                    <p class="card-sub">
+                        Manage web push subscription and connected accounts.
+                    </p>
+
+                    <div
+                        id="push-status-text"
+                        class="banner info"
+                        style="margin-bottom: 16px"
+                    >
+                        Checking push support...
+                    </div>
+
+                    <div class="actions-row" style="margin-bottom: 16px">
+                        <button
+                            id="enable-push-btn"
+                            class="btn primary"
+                            type="button"
+                            disabled
+                        >
+                            Enable Push
+                        </button>
+                        <button
+                            id="test-notif-btn"
+                            class="btn"
+                            type="button"
+                            disabled
+                        >
+                            Test Notification
+                        </button>
+                    </div>
+
+                    <div class="switch-row" style="margin-bottom: 16px">
+                        <span>Hide notification body preview</span>
+                        <input id="hide-body-checkbox" type="checkbox" />
+                    </div>
+
+                    <div
+                        style="
+                            border-top: 1px solid var(--divider);
+                            padding-top: 16px;
+                        "
+                    >
+                        <h3 style="font-size: 15px; margin-bottom: 8px">
+                            Connected Accounts
+                        </h3>
+                        <div id="accounts-list">
+                            <div class="card-sub" style="margin: 0">
+                                No accounts signed in yet.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sign In Card -->
+                <div class="card">
+                    <h2>Sign In to Homeserver</h2>
+                    <p class="card-sub">
+                        Link your Matrix account to receive push tokens.
+                    </p>
+
+                    <div class="field-group">
+                        <label for="homeserver-input">Homeserver URL</label>
+                        <div class="inline-row">
+                            <input
+                                id="homeserver-input"
+                                class="field"
+                                type="text"
+                                value="https://matrix.crafty.moe"
+                            />
+                            <button
+                                id="check-server-btn"
+                                class="btn"
+                                type="button"
+                            >
+                                Verify
+                            </button>
+                        </div>
+                        <div
+                            id="server-status"
+                            class="card-sub"
+                            style="margin-top: 6px; margin-bottom: 0"
+                        ></div>
+                    </div>
+
+                    <!-- OAuth Section -->
+                    <div
+                        id="login-oauth-section"
+                        class="hidden"
+                        style="margin-bottom: 16px"
+                    >
+                        <button
+                            id="login-oauth-btn"
+                            class="btn primary full"
+                            type="button"
+                        >
+                            Sign in with browser (OAuth 2.0)
+                        </button>
+                    </div>
+
+                    <!-- SSO Section -->
+                    <div
+                        id="login-sso-section"
+                        class="hidden"
+                        style="margin-bottom: 16px"
+                    >
+                        <div id="login-sso-providers" class="actions-row"></div>
+                    </div>
+
+                    <!-- Divider -->
+                    <div id="login-divider" class="divider-label hidden">
+                        or
+                    </div>
+
+                    <!-- Password Form -->
+                    <form id="login-password-form">
+                        <div class="field-group">
+                            <label for="username-input"
+                                >Username or Matrix ID</label
+                            >
+                            <input
+                                id="username-input"
+                                class="field"
+                                type="text"
+                                placeholder="@user:example.com"
+                                required
+                            />
+                        </div>
+                        <div class="field-group">
+                            <label for="password-input">Password</label>
+                            <input
+                                id="password-input"
+                                class="field"
+                                type="password"
+                                required
+                            />
+                        </div>
+                        <button
+                            id="login-password-btn"
+                            class="btn primary full"
+                            type="submit"
+                        >
+                            Sign In
+                        </button>
+                    </form>
+
+                    <!-- Advanced Access Token Fallback -->
+                    <details id="login-token-details" class="advanced">
+                        <summary>Advanced: Use Access Token</summary>
+                        <form id="login-token-form">
+                            <div class="field-group">
+                                <label for="token-input">Access Token</label>
+                                <input
+                                    id="token-input"
+                                    class="field"
+                                    type="password"
+                                    placeholder="syt_..."
+                                    required
+                                />
+                            </div>
+                            <div class="field-group">
+                                <label for="device-id-input"
+                                    >Device ID (optional)</label
+                                >
+                                <input
+                                    id="device-id-input"
+                                    class="field"
+                                    type="text"
+                                    placeholder="ZAMiOS..."
+                                />
+                            </div>
+                            <button
+                                id="login-token-btn"
+                                class="btn primary full"
+                                type="submit"
+                            >
+                                Sign In with Token
+                            </button>
+                        </form>
+                    </details>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <div class="wrap">
+                <div>&copy; Zam Push Companion</div>
+                <div class="links">
+                    <a href="https://zam.crafty.moe/">Zam Client</a>
+                    <a href="https://github.com/az4521/vue_matrix_client"
+                        >GitHub</a
+                    >
+                </div>
+            </div>
+        </footer>
+    </body>
+</html>

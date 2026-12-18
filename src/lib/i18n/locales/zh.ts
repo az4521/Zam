@@ -1855,6 +1855,51 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.unavailable": "不可用",
     "notificationSettings.enable": "启用",
     "notificationSettings.pushService": "推送服务",
+    "notificationSettings.iosPushTitle": "iOS 推送通知",
+    "notificationSettings.iosPushModeLabel": "推送中继",
+    "notificationSettings.iosPushModeDescription":
+        "side-loaded 的 iOS 构建通过外部中继应用或 companion Web 应用接收通知。",
+    "notificationSettings.iosPushModeOff": "关闭",
+    "notificationSettings.iosPushModeBark": "Bark（推荐用于呼叫振铃）",
+    "notificationSettings.iosPushModeNtfy": "ntfy",
+    "notificationSettings.iosPushModePwa":
+        "Companion 推送 PWA (zam.crafty.moe/apns_pwa)",
+    "notificationSettings.iosPushBarkUrlLabel": "Bark 推送 URL",
+    "notificationSettings.iosPushBarkUrlPlaceholder":
+        "https://api.day.app/your_device_key",
+    "notificationSettings.iosPushBarkUrlHint":
+        "从 App Store 安装 Bark，然后在此粘贴您的 Bark 服务器 URL 和设备密钥。",
+    "notificationSettings.iosPushNtfyUrlLabel": "ntfy 话题 URL",
+    "notificationSettings.iosPushNtfyUrlPlaceholder":
+        "https://ntfy.sh/your-secret-topic",
+    "notificationSettings.iosPushNtfyUrlHint":
+        "从 App Store 安装 ntfy，订阅一个难以猜测的话题，并在此粘贴其完整 URL。",
+    "notificationSettings.iosPushNtfyTokenLabel": "访问令牌（可选）",
+    "notificationSettings.iosPushNtfyTokenPlaceholder": "tk_...",
+    "notificationSettings.iosPushSave": "保存并注册",
+    "notificationSettings.iosPushSaving": "正在保存...",
+    "notificationSettings.iosPushSaved": "推送中继已注册。",
+    "notificationSettings.iosPushInvalidBarkUrl":
+        "请输入包含设备密钥的有效 https:// Bark URL。",
+    "notificationSettings.iosPushInvalidNtfyUrl":
+        "请输入有效的 https:// ntfy 话题 URL。",
+    "notificationSettings.iosPushInvalidNtfyToken": "访问令牌不能包含换行符。",
+    "notificationSettings.iosPushSendUnencryptedLabel":
+        "通过推送中继发送未加密的消息详情",
+    "notificationSettings.iosPushSendUnencryptedDescription":
+        "在 Bark 或 ntfy 横幅中包含发送者名称、房间名称和未加密的消息文本，而不是通用警报。",
+    "notificationSettings.iosPushSendUnencryptedWarning":
+        "隐私警告：开启此功能会通过 Sygnal 推送网关、Bark/ntfy 和 Apple APNs 发送来自未加密房间的发送者名称、房间名称和消息文本。加密房间仍只暴露发送者和房间元数据并显示“加密消息”。请保持此项关闭以使推送仅包含事件 ID。",
+    "notificationSettings.iosPushPwaDescription":
+        "通过 Web Push 接收仅包含事件 ID 的完整通知以及发送者和消息预览。在 Safari 中打开此链接，点击“共享”然后点击“添加到主屏幕”，并在那里登录一次。",
+    "notificationSettings.iosPushPwaOpenSafari": "打开设置链接",
+    "notificationSettings.iosPushPwaCopyLink": "复制链接",
+    "notificationSettings.iosPushPwaCopied": "链接已复制",
+    "notificationSettings.iosPushActiveBark": "活动：已注册 Bark 中继。",
+    "notificationSettings.iosPushActiveNtfy": "活动：已注册 ntfy 中继。",
+    "notificationSettings.iosPushActivePwa":
+        "活动：由 Companion 推送 PWA 管理。",
+    "notificationSettings.iosPushActiveOff": "此 iOS 设备上的推送通知已关闭。",
     "notificationSettings.pushServiceLabel": "送达方式",
     "notificationSettings.pushServiceDescription":
         "应用关闭时，通知如何送达此设备。UnifiedPush 无需 Google 服务，通过 ntfy 之类的分发器应用工作。",

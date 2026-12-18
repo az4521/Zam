@@ -1,3 +1,7 @@
+<script module>
+    let handledLaunchDeepLink: string | null = null;
+</script>
+
 <script lang="ts">
     import { policyErrorText } from "$lib/utils/policyRejection";
     import { localeInfo, t } from "$lib/i18n";
@@ -449,6 +453,7 @@
     import type { NativeNotificationTap } from "$lib/utils/nativeNotificationTap";
     import { Capacitor } from "@capacitor/core";
     import { App } from "@capacitor/app";
+    import { parseZamDeepLinkUrl } from "$lib/utils/iosSideloadPush";
     import { isSlidingSyncEnabled } from "$lib/matrix/slidingSyncPref";
 
     // Room shown in the RoomSettings modal (covers both room and space settings).
@@ -3186,9 +3191,39 @@
         // when there's nothing left to dismiss.
         // Web: intercept popstate against a pushed history "guard" entry.
         let nativeBackHandle: { remove: () => void } | undefined;
+        let nativeUrlHandle: { remove: () => void } | undefined;
         let onPopState: (() => void) | undefined;
 
         if (Capacitor.isNativePlatform()) {
+            const handleZamDeepLink = (rawUrl: string) => {
+                const parsed = parseZamDeepLinkUrl(rawUrl);
+                if (!parsed) return;
+                const resolvedUserId =
+                    parsed.userId ??
+                    (parsed.pushTag
+                        ? accountsState.registry.accounts.find(
+                              (a) => a.pushTag === parsed.pushTag,
+                          )?.userId
+                        : undefined);
+                openRoomFromNotification(
+                    parsed.roomId,
+                    resolvedUserId,
+                    parsed.joinCall,
+                    parsed.eventId,
+                );
+            };
+            App.getLaunchUrl()
+                .then((launch) => {
+                    if (!launch?.url || launch.url === handledLaunchDeepLink)
+                        return;
+                    if (!parseZamDeepLinkUrl(launch.url)) return;
+                    handledLaunchDeepLink = launch.url;
+                    handleZamDeepLink(launch.url);
+                })
+                .catch(() => {});
+            App.addListener("appUrlOpen", (e) => handleZamDeepLink(e.url)).then(
+                (h) => (nativeUrlHandle = h),
+            );
             App.addListener("backButton", () => {
                 if (handleBack()) return;
                 App.exitApp();
@@ -3285,6 +3320,7 @@
                 window.removeEventListener(type, onUserInput);
             window.clearTimeout(heartbeatTimer);
             nativeBackHandle?.remove();
+            nativeUrlHandle?.remove();
             if (onPopState) window.removeEventListener("popstate", onPopState);
             delete (window as any).__matrixOpenRoom;
             delete (window as any).__matrixInviteFromNotification;

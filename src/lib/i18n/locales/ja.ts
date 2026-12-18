@@ -1818,6 +1818,55 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.turnOn": "オンにする",
     "notificationSettings.couldNotTurnOnNotifications":
         "通知をオンにできませんでした",
+    "notificationSettings.iosPushTitle": "iOSプッシュ通知",
+    "notificationSettings.iosPushModeLabel": "プッシュ中継",
+    "notificationSettings.iosPushModeDescription":
+        "サイドロードされたiOSビルドは、外部の中継アプリまたはコンパニオンWebアプリを介して通知を受け取ります。",
+    "notificationSettings.iosPushModeOff": "オフ",
+    "notificationSettings.iosPushModeBark": "Bark (通話の着信に推奨)",
+    "notificationSettings.iosPushModeNtfy": "ntfy",
+    "notificationSettings.iosPushModePwa":
+        "コンパニオン プッシュ PWA (zam.crafty.moe/apns_pwa)",
+    "notificationSettings.iosPushBarkUrlLabel": "BarkプッシュURL",
+    "notificationSettings.iosPushBarkUrlPlaceholder":
+        "https://api.day.app/your_device_key",
+    "notificationSettings.iosPushBarkUrlHint":
+        "App StoreからBarkをインストールし、BarkサーバーのURLとデバイスキーをここに貼り付けてください。",
+    "notificationSettings.iosPushNtfyUrlLabel": "ntfyトピックURL",
+    "notificationSettings.iosPushNtfyUrlPlaceholder":
+        "https://ntfy.sh/your-secret-topic",
+    "notificationSettings.iosPushNtfyUrlHint":
+        "App Storeからntfyをインストールし、推測されにくいトピックを購読して、その完全なURLをここに貼り付けてください。",
+    "notificationSettings.iosPushNtfyTokenLabel": "アクセストークン (任意)",
+    "notificationSettings.iosPushNtfyTokenPlaceholder": "tk_...",
+    "notificationSettings.iosPushSave": "保存して登録",
+    "notificationSettings.iosPushSaving": "保存中...",
+    "notificationSettings.iosPushSaved": "プッシュ中継が登録されました。",
+    "notificationSettings.iosPushInvalidBarkUrl":
+        "デバイスキーを含む有効なhttps:// Bark URLを入力してください。",
+    "notificationSettings.iosPushInvalidNtfyUrl":
+        "有効なhttps:// ntfyトピックURLを入力してください。",
+    "notificationSettings.iosPushInvalidNtfyToken":
+        "アクセストークンに改行を含めることはできません。",
+    "notificationSettings.iosPushSendUnencryptedLabel":
+        "暗号化されていないメッセージの詳細をプッシュ中継経由で送信",
+    "notificationSettings.iosPushSendUnencryptedDescription":
+        "一般的なアラートの代わりに、送信者名、ルーム名、暗号化されていないメッセージのテキストをBark/ntfyバナーに含めます。",
+    "notificationSettings.iosPushSendUnencryptedWarning":
+        "プライバシーに関する警告: これを有効にすると、暗号化されていないルームの送信者名、ルーム名、メッセージテキストがSygnalプッシュゲートウェイ、Bark/ntfy、Apple APNsを経由して送信されます。暗号化されたルームは引き続き送信者とルームのメタデータのみを公開し、「暗号化されたメッセージ」と表示します。プッシュをイベントIDのみに保つには、これをオフのままにしてください。",
+    "notificationSettings.iosPushPwaDescription":
+        "Web Push経由で、送信者とメッセージのプレビューを含むイベントIDのみの通知をフル受信します。このリンクをSafariで開き、[共有]をタップしてから[ホーム画面に追加]をタップし、そこで一度サインインしてください。",
+    "notificationSettings.iosPushPwaOpenSafari": "セットアップリンクを開く",
+    "notificationSettings.iosPushPwaCopyLink": "リンクをコピー",
+    "notificationSettings.iosPushPwaCopied": "リンクをコピーしました",
+    "notificationSettings.iosPushActiveBark":
+        "有効: Bark中継が登録されています。",
+    "notificationSettings.iosPushActiveNtfy":
+        "有効: ntfy中継が登録されています。",
+    "notificationSettings.iosPushActivePwa":
+        "有効: コンパニオン プッシュ PWAによって管理されています。",
+    "notificationSettings.iosPushActiveOff":
+        "このiOSデバイスではプッシュ通知がオフになっています。",
     "notificationsPanel.clearAll": "すべて消去",
     "notificationsPanel.couldNotRefreshServerNotificationsTap":
         "サーバーの通知を更新できませんでした。タップで再試行。",

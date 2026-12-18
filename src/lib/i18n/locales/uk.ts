@@ -2009,6 +2009,57 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.unavailable": "Недоступно",
     "notificationSettings.enable": "Увімкнути",
     "notificationSettings.pushService": "Служба push",
+    "notificationSettings.iosPushTitle": "Push-сповіщення iOS",
+    "notificationSettings.iosPushModeLabel": "Ретранслятор push",
+    "notificationSettings.iosPushModeDescription":
+        "Сторонні збірки iOS отримують сповіщення через зовнішній застосунок-ретранслятор або супутній веб-застосунок.",
+    "notificationSettings.iosPushModeOff": "Вимкнено",
+    "notificationSettings.iosPushModeBark": "Bark (Рекомендовано для дзвінків)",
+    "notificationSettings.iosPushModeNtfy": "ntfy",
+    "notificationSettings.iosPushModePwa":
+        "Супутній push-застосунок (zam.crafty.moe/apns_pwa)",
+    "notificationSettings.iosPushBarkUrlLabel": "URL push Bark",
+    "notificationSettings.iosPushBarkUrlPlaceholder":
+        "https://api.day.app/your_device_key",
+    "notificationSettings.iosPushBarkUrlHint":
+        "Встановіть Bark з App Store, потім вставте сюди URL вашого сервера Bark та ключ пристрою.",
+    "notificationSettings.iosPushNtfyUrlLabel": "URL топіка ntfy",
+    "notificationSettings.iosPushNtfyUrlPlaceholder":
+        "https://ntfy.sh/your-secret-topic",
+    "notificationSettings.iosPushNtfyUrlHint":
+        "Встановіть ntfy з App Store, підпишіться на важковгаданий топік і вставте сюди його повний URL.",
+    "notificationSettings.iosPushNtfyTokenLabel":
+        "Токен доступу (необов'язково)",
+    "notificationSettings.iosPushNtfyTokenPlaceholder": "tk_...",
+    "notificationSettings.iosPushSave": "Зберегти та зареєструвати",
+    "notificationSettings.iosPushSaving": "Збереження...",
+    "notificationSettings.iosPushSaved": "Ретранслятор push зареєстровано.",
+    "notificationSettings.iosPushInvalidBarkUrl":
+        "Введіть дійсний URL Bark https://, включно з ключем пристрою.",
+    "notificationSettings.iosPushInvalidNtfyUrl":
+        "Введіть дійсний URL топіка ntfy https://.",
+    "notificationSettings.iosPushInvalidNtfyToken":
+        "Токен доступу не повинен містити переносів рядків.",
+    "notificationSettings.iosPushSendUnencryptedLabel":
+        "Надсилати деталі незашифрованих повідомлень через ретранслятор push",
+    "notificationSettings.iosPushSendUnencryptedDescription":
+        "Включати імена відправників, назви кімнат і текст незашифрованих повідомлень у банери Bark або ntfy замість загальних сповіщень.",
+    "notificationSettings.iosPushSendUnencryptedWarning":
+        'Попередження про конфіденційність: увімкнення цього параметра надсилає імена відправників, назви кімнат і текст повідомлень із незашифрованих кімнат через шлюз push Sygnal, Bark/ntfy та Apple APNs. Зашифровані кімнати й надалі розкривають лише метадані відправника й кімнати та відображають "Зашифроване повідомлення". Залиште цей параметр вимкненим, щоб пуши містили лише ID події.',
+    "notificationSettings.iosPushPwaDescription":
+        'Отримуйте повні сповіщення, що містять лише ID події, з прев\'ю відправника та повідомлення через Web Push. Відкрийте це посилання в Safari, натисніть "Поділитися", потім "На початковий екран" і один раз увійдіть там.',
+    "notificationSettings.iosPushPwaOpenSafari":
+        "Відкрити посилання налаштування",
+    "notificationSettings.iosPushPwaCopyLink": "Копіювати посилання",
+    "notificationSettings.iosPushPwaCopied": "Посилання скопійовано",
+    "notificationSettings.iosPushActiveBark":
+        "Активно: ретранслятор Bark зареєстровано.",
+    "notificationSettings.iosPushActiveNtfy":
+        "Активно: ретранслятор ntfy зареєстровано.",
+    "notificationSettings.iosPushActivePwa":
+        "Активно: керується супутнім push-застосунком.",
+    "notificationSettings.iosPushActiveOff":
+        "Push-сповіщення вимкнено на цьому пристрої iOS.",
     "notificationSettings.pushServiceLabel": "Доставка через",
     "notificationSettings.pushServiceDescription":
         "Як сповіщення надходять на цей пристрій, поки застосунок закрито. UnifiedPush працює без служб Google через застосунок-дистриб’ютор, наприклад ntfy.",
