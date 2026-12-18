@@ -4,6 +4,27 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.69.4
+
+🔒 **Security**
+
+- **Widgets no longer get your camera, microphone or screen without asking.** Each widget now has its own "Allow camera, microphone and screen sharing" choice on its load card (pre-ticked for Jitsi) and in its permissions. Existing widgets start with it off. Similar to Element advisory GHSA-89q7-hxw8-r9wg.
+- **Desktop app: widgets and embeds lose silent browser permissions.** Third-party frames no longer get notifications, location, MIDI or USB/serial/HID devices without a prompt.
+- **Widgets can no longer skip the consent card by claiming you added them.** That claim can be forged by a homeserver. Widgets you add or update in Zam are still approved automatically, and the card now names who actually sent the widget. Similar to GHSA-8fmh-74r3-896m.
+- **Editing a widget so it loads a different site asks again.** Changing a widget's data so its address changes no longer keeps the old approval. Similar to GHSA-rfx9-27rr-8754.
+
+✨ **New**
+
+- **Push notifications for sideloaded iOS installs.** Notifications can be delivered through Bark, ntfy or a companion web app, set up from notification settings.
+- **Companion web app for iOS push.** An install guide, end-to-end encrypted message previews with verification, and more reliable Web Push delivery.
+
+🐛 **Fixed**
+
+- **New DMs are named after the other person** instead of "Empty room" until they join.
+- **Blurred image previews show sooner.** Sender thumbnails no longer wait behind full-size downloads.
+- **Account switcher avatars load reliably**, with a retry, fallback and small placeholder for inactive accounts.
+- **iOS push relay fixes.** The push gateway relay works with Sygnal's API, proxies and notification tweaks, and the companion web app no longer shows Home Screen unread badges.
+
 ## v1.69.3
 
 ✨ **New**
