@@ -5578,6 +5578,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "При открытии ваш ID пользователя, отображаемое имя, аватар и ID этой комнаты передаются в {host}. Виджет не может читать или менять что-либо ещё, пока вы не разрешите.",
     "widgets.consent.open": "Открыть виджет",
     "widgets.consent.once": "Только сейчас",
+    "widgets.consent.media": "Разрешить камеру, микрофон и демонстрацию экрана",
     "widgets.origin.title": "Загрузить {widget}?",
     "widgets.origin.from": "Этот виджет загружается с:",
     "widgets.origin.warning":
@@ -5599,6 +5600,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Разрешения сброшены. Виджет спросит снова.",
     "widgets.permissions.resetHint":
         "Перезагружает виджет и спросит снова, когда ему что-то понадобится.",
+    "widgets.permissions.media": "Камера, микрофон и демонстрация экрана",
+    "widgets.permissions.mediaHint":
+        "Виджет перезагрузится после изменения этой настройки.",
     "widgets.openId.title": "{widget} хочет подтвердить вашу личность",
     "widgets.openId.description":
         "{host} хочет подтвердить ваш ID пользователя Matrix. Он получит короткоживущий токен, который может проверить на вашем домашнем сервере.",

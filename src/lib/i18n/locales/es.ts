@@ -5649,6 +5649,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Al abrirlo se comparten tu ID de usuario, tu nombre, tu avatar y el ID de esta sala con {host}. No puede leer ni cambiar nada más hasta que lo permitas.",
     "widgets.consent.open": "Abrir widget",
     "widgets.consent.once": "Solo esta vez",
+    "widgets.consent.media": "Permitir cámara, micrófono y compartir pantalla",
     "widgets.origin.title": "¿Cargar {widget}?",
     "widgets.origin.from": "Este widget se carga desde:",
     "widgets.origin.warning":
@@ -5670,6 +5671,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Permisos restablecidos. El widget volverá a preguntar.",
     "widgets.permissions.resetHint":
         "Recarga el widget y vuelve a preguntar la próxima vez que lo necesite.",
+    "widgets.permissions.media": "Cámara, micrófono y compartir pantalla",
+    "widgets.permissions.mediaHint":
+        "El widget se recarga cuando cambias esta opción.",
     "widgets.openId.title": "{widget} quiere verificarte",
     "widgets.openId.description":
         "{host} quiere confirmar tu ID de usuario de Matrix. Recibirá un token de corta duración que puede comprobar con tu servidor.",

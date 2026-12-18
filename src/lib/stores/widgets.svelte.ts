@@ -35,6 +35,11 @@ export interface WidgetApproval {
     denied: string[];
     /** Identity (OpenID) decision, or null when not asked yet. */
     openId: boolean | null;
+    /**
+     * Whether the widget may use the camera, microphone and screen sharing.
+     * Off unless the user turned it on for this widget.
+     */
+    media: boolean;
 }
 
 const APPROVALS_KEY = "zam_widget_approvals";
@@ -43,7 +48,7 @@ type ApprovalMap = Record<string, WidgetApproval>;
 
 function approvalKey(
     roomId: string,
-    w: Pick<RoomWidget, "id" | "url" | "bundle">,
+    w: Pick<RoomWidget, "id" | "url" | "data" | "bundle">,
 ): string {
     // The approval url is part of the key (a bundle's content hash, else the
     // raw url), so a changed widget asks again.
@@ -51,7 +56,8 @@ function approvalKey(
 }
 
 /** Reads one stored record. Records written before `denied` existed read as
- *  having no refusals. Returns null for anything malformed. */
+ *  having no refusals, and records written before `media` read as media off.
+ *  Returns null for anything malformed. */
 function normalizeApproval(value: unknown): WidgetApproval | null {
     if (typeof value !== "object" || value === null) return null;
     const a = value as Record<string, unknown>;
@@ -74,6 +80,7 @@ function normalizeApproval(value: unknown): WidgetApproval | null {
         capabilities: [...capabilities],
         denied,
         openId: a.openId as boolean | null,
+        media: a.media === true,
     };
 }
 
@@ -125,8 +132,31 @@ export function setWidgetApproval(
         capabilities: [...a.capabilities],
         denied: [...a.denied],
         openId: a.openId,
+        media: a.media,
     };
     writeApprovals(userId, map);
+}
+
+/**
+ * Records that the user loads a widget they just added or updated here. The
+ * user's own add is the consent to load it, so no load card is shown. Only
+ * the load approval is written: capabilities are still asked for, and camera,
+ * microphone and screen sharing stay off. A record already stored for this
+ * exact widget (same url, data and bundle) keeps its other decisions.
+ */
+export function approveOwnWidget(
+    userId: string | null,
+    roomId: string,
+    w: RoomWidget,
+): void {
+    const existing = getWidgetApproval(userId, roomId, w);
+    setWidgetApproval(userId, roomId, w, {
+        load: true,
+        capabilities: existing?.capabilities ?? [],
+        denied: existing?.denied ?? [],
+        openId: existing?.openId ?? null,
+        media: existing?.media ?? false,
+    });
 }
 
 export function forgetWidgetApproval(

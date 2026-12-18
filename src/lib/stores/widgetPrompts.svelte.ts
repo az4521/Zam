@@ -159,7 +159,7 @@ function approvalKey(
 /**
  * Layer `delta` on top of `base`. The latest decision wins: a capability
  * approved in `delta` leaves `denied`, and one refused in `delta` leaves
- * `capabilities`.
+ * `capabilities`. A `media` value in `delta` replaces the base one.
  */
 export function mergeApproval(
     base: WidgetApproval | null | undefined,
@@ -176,6 +176,7 @@ export function mergeApproval(
         capabilities: [...capabilities],
         denied: [...denied],
         openId: delta.openId ?? base?.openId ?? null,
+        media: delta.media ?? base?.media ?? false,
     };
 }
 

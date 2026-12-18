@@ -5670,6 +5670,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "L'ouverture partage votre ID utilisateur, votre nom affiché, votre avatar et l'ID de ce salon avec {host}. Il ne peut rien lire ni modifier d'autre tant que vous ne l'autorisez pas.",
     "widgets.consent.open": "Ouvrir le widget",
     "widgets.consent.once": "Juste cette fois",
+    "widgets.consent.media":
+        "Autoriser la caméra, le micro et le partage d'écran",
     "widgets.origin.title": "Charger {widget} ?",
     "widgets.origin.from": "Ce widget se charge depuis :",
     "widgets.origin.warning":
@@ -5691,6 +5693,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Autorisations réinitialisées. Le widget vous demandera à nouveau.",
     "widgets.permissions.resetHint":
         "Recharge le widget et redemande la prochaine fois qu'il en a besoin.",
+    "widgets.permissions.media": "Caméra, micro et partage d'écran",
+    "widgets.permissions.mediaHint":
+        "Le widget se recharge lorsque vous modifiez ce réglage.",
     "widgets.openId.title": "{widget} veut vous vérifier",
     "widgets.openId.description":
         "{host} veut confirmer votre identifiant utilisateur Matrix. Il reçoit un jeton de courte durée qu'il peut vérifier auprès de votre serveur.",

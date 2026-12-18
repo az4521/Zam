@@ -5070,6 +5070,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "打开后，你的用户 ID、显示名称、头像以及此房间的 ID 将共享给 {host}。在你允许之前，它无法读取或更改其他任何内容。",
     "widgets.consent.open": "打开小组件",
     "widgets.consent.once": "仅此一次",
+    "widgets.consent.media": "允许摄像头、麦克风和屏幕共享",
     "widgets.origin.title": "加载 {widget}？",
     "widgets.origin.from": "此小组件加载自：",
     "widgets.origin.warning":
@@ -5090,6 +5091,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.permissions.resetDone": "权限已重置。小组件将再次询问。",
     "widgets.permissions.resetHint":
         "重新加载小组件，并在它下次需要时再次询问。",
+    "widgets.permissions.media": "摄像头、麦克风和屏幕共享",
+    "widgets.permissions.mediaHint": "更改此设置后，小组件会重新加载。",
     "widgets.openId.title": "{widget} 想要验证你的身份",
     "widgets.openId.description":
         "{host} 想要确认你的 Matrix 用户 ID。它将获得一个短期有效的令牌，可以向你的主服务器核对。",

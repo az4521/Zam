@@ -5576,6 +5576,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Під час відкриття ваш ID користувача, відображуване ім'я, аватар і ID цієї кімнати передаються до {host}. Він не може читати чи змінювати нічого іншого, доки ви не дозволите.",
     "widgets.consent.open": "Відкрити віджет",
     "widgets.consent.once": "Лише цього разу",
+    "widgets.consent.media": "Дозволити камеру, мікрофон і демонстрацію екрана",
     "widgets.origin.title": "Завантажити {widget}?",
     "widgets.origin.from": "Цей віджет завантажується з:",
     "widgets.origin.warning":
@@ -5596,6 +5597,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.permissions.resetDone": "Дозволи скинуто. Віджет запитає знову.",
     "widgets.permissions.resetHint":
         "Перезавантажує віджет і запитає знову, коли він щось попросить.",
+    "widgets.permissions.media": "Камера, мікрофон і демонстрація екрана",
+    "widgets.permissions.mediaHint":
+        "Віджет перезавантажиться після зміни цього параметра.",
     "widgets.openId.title": "{widget} хоче підтвердити вашу особу",
     "widgets.openId.description":
         "{host} хоче підтвердити ваш ID користувача Matrix. Він отримає короткоживучий токен, який може перевірити на вашому домашньому сервері.",

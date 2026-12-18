@@ -85,7 +85,13 @@ describe("capabilityDecisionDelta", () => {
 describe("mergeApproval (latest decision wins)", () => {
     it("a refusal removes an earlier approval", () => {
         const merged = mergeApproval(
-            { load: true, capabilities: ["a"], denied: [], openId: null },
+            {
+                load: true,
+                capabilities: ["a"],
+                denied: [],
+                openId: null,
+                media: false,
+            },
             { denied: ["a"] },
         );
         expect(merged.capabilities).toEqual([]);
@@ -94,7 +100,13 @@ describe("mergeApproval (latest decision wins)", () => {
 
     it("an approval removes an earlier refusal", () => {
         const merged = mergeApproval(
-            { load: false, capabilities: [], denied: ["a"], openId: null },
+            {
+                load: false,
+                capabilities: [],
+                denied: ["a"],
+                openId: null,
+                media: false,
+            },
             { capabilities: ["a"] },
         );
         expect(merged.capabilities).toEqual(["a"]);
@@ -103,7 +115,13 @@ describe("mergeApproval (latest decision wins)", () => {
 
     it("keeps the base openId and load when the delta has none", () => {
         const merged = mergeApproval(
-            { load: true, capabilities: [], denied: [], openId: false },
+            {
+                load: true,
+                capabilities: [],
+                denied: [],
+                openId: false,
+                media: false,
+            },
             { denied: ["a"] },
         );
         expect(merged.load).toBe(true);
@@ -402,5 +420,20 @@ describe("resetWidgetApproval", () => {
         expect(widgetPrompts.current?.roomId).toBe(room);
         widgetPrompts.current?.settle({ approved: [], remember: false });
         await expect(again).resolves.toEqual(new Set());
+    });
+});
+
+describe("media in merged approvals", () => {
+    it("takes media from the delta, else from the base, else off", () => {
+        const base = {
+            load: true,
+            capabilities: [],
+            denied: [],
+            openId: null,
+            media: true,
+        };
+        expect(mergeApproval(base, { media: false }).media).toBe(false);
+        expect(mergeApproval(base, {}).media).toBe(true);
+        expect(mergeApproval(null, { load: true }).media).toBe(false);
     });
 });

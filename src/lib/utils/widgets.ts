@@ -11,6 +11,11 @@ import {
 } from "matrix-widget-api";
 import { jitsiMeetingUrl } from "./jitsiWidget";
 import {
+    WIDGET_BUILTIN_VARIABLES,
+    substituteWidgetVariables,
+    widgetDataVariables,
+} from "./widgetVariables";
+import {
     WIDGET_STATE_TYPES,
     dedupeWidgets,
     isCallWidget,
@@ -21,6 +26,13 @@ import {
     type WidgetStateType,
     type WidgetUrlContext,
 } from "./widgetStateParse";
+
+export {
+    WIDGET_BUILTIN_VARIABLES,
+    substituteWidgetVariables,
+    widgetDataVariables,
+    widgetUrlWithDataVariables,
+} from "./widgetVariables";
 
 export {
     WIDGET_STATE_TYPES,
@@ -50,7 +62,7 @@ export function buildWidgetUrl(
     const jitsi = jitsiMeetingUrl(w, ctx.displayName, jitsiJwt);
     if (jitsi) return jitsi;
 
-    const vars = new Map<string, string>([
+    const builtins: [string, string][] = [
         ["$matrix_user_id", ctx.userId],
         ["$matrix_room_id", ctx.roomId],
         ["$matrix_display_name", ctx.displayName],
@@ -61,27 +73,18 @@ export function buildWidgetUrl(
         ["$org.matrix.msc2873.client_language", ctx.language],
         ["$org.matrix.msc3819.matrix_device_id", ctx.deviceId],
         ["$org.matrix.msc4039.matrix_base_url", ctx.baseUrl],
-    ]);
-    for (const [key, value] of Object.entries(w.data)) {
-        if (
-            typeof value !== "string" &&
-            typeof value !== "number" &&
-            typeof value !== "boolean"
-        ) {
-            continue;
-        }
-        const name = `$${key}`;
-        if (!vars.has(name)) vars.set(name, String(value));
+    ];
+    const vars = new Map<string, string>(
+        builtins.map(([name, value]) => [name, encodeURIComponent(value)]),
+    );
+    for (const [name, value] of widgetDataVariables(
+        w.data,
+        WIDGET_BUILTIN_VARIABLES,
+    )) {
+        vars.set(name, encodeURIComponent(value));
     }
 
-    // encodeURIComponent never emits "$", so a substituted value cannot be
-    // matched by a later, shorter key.
-    let out = w.url;
-    const names = [...vars.keys()].sort((a, b) => b.length - a.length);
-    for (const name of names) {
-        out = out.split(name).join(encodeURIComponent(vars.get(name) ?? ""));
-    }
-
+    const out = substituteWidgetVariables(w.url, vars);
     const url = new URL(out);
     url.searchParams.set("widgetId", w.id);
     url.searchParams.set("parentUrl", parentUrl);

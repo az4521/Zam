@@ -8,8 +8,10 @@
     import { showToast } from "$lib/stores/toasts.svelte";
     import {
         effectiveApproval,
+        recordWidgetApproval,
         resetWidgetApproval,
     } from "$lib/stores/widgetPrompts.svelte";
+    import { getWidgetApproval } from "$lib/stores/widgets.svelte";
     import {
         describeCapability,
         widgetOrigin,
@@ -54,6 +56,20 @@
     function capLabel(cap: string): string {
         const desc = describeCapability(cap, roomLabelFor);
         return t(desc.key as MessageKey, desc.params);
+    }
+
+    // Camera, microphone and screen sharing for this widget. The frame reloads
+    // with the new setting. A grant made "just this once" stays session-only.
+    function setMedia(on: boolean) {
+        const remember =
+            getWidgetApproval(auth.userId, roomId, widget) !== null;
+        recordWidgetApproval(
+            auth.userId,
+            roomId,
+            widget,
+            { media: on },
+            remember,
+        );
     }
 
     function reset() {
@@ -160,6 +176,25 @@
                         </p>
                     {/if}
                 </section>
+            {/if}
+
+            {#if approval?.load}
+                <label
+                    class="flex items-start gap-2 border-t border-zam-divider pt-4 text-sm text-zam-textPrimary"
+                >
+                    <input
+                        type="checkbox"
+                        class="mt-0.5"
+                        checked={approval.media}
+                        onchange={(e) => setMedia(e.currentTarget.checked)}
+                    />
+                    <span class="flex flex-col gap-0.5">
+                        <span>{t("widgets.permissions.media")}</span>
+                        <span class="text-xs text-zam-textMuted"
+                            >{t("widgets.permissions.mediaHint")}</span
+                        >
+                    </span>
+                </label>
             {/if}
 
             <div class="flex flex-col gap-3 border-t border-zam-divider pt-4">

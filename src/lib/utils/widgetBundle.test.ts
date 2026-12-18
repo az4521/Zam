@@ -133,6 +133,58 @@ describe("widgetApprovalUrl", () => {
     });
 });
 
+describe("widgetApprovalUrl data variables", () => {
+    const url = "https://w.example/app?room=$room&host=$host";
+
+    it("changes the key when a data edit changes the loaded url", () => {
+        const before = widgetApprovalUrl({ url, data: { host: "a.example" } });
+        const after = widgetApprovalUrl({
+            url,
+            data: { host: "evil.example" },
+        });
+        expect(before).not.toBe(after);
+        expect(after).toBe(
+            "https://w.example/app?room=$room&host=evil.example",
+        );
+    });
+
+    it("keeps the raw url as the key when the url has no data variables", () => {
+        expect(
+            widgetApprovalUrl({
+                url: "https://w.example/",
+                data: { host: "x" },
+            }),
+        ).toBe("https://w.example/");
+        expect(widgetApprovalUrl({ url, data: {} })).toBe(url);
+    });
+
+    it("leaves built-in variables unsubstituted and skips data that collides with them", () => {
+        const withBuiltin = "https://w.example/?u=$matrix_user_id&x=$host";
+        expect(
+            widgetApprovalUrl({
+                url: withBuiltin,
+                data: { matrix_user_id: "spoof", host: "h" },
+            }),
+        ).toBe("https://w.example/?u=$matrix_user_id&x=h");
+    });
+
+    it("does not let a data name match inside a built-in variable", () => {
+        const u = "https://w.example/?a=$org.matrix.msc2873.client_id";
+        expect(widgetApprovalUrl({ url: u, data: { org: "x" } })).toBe(u);
+    });
+
+    it("keys a bundle by its hash whatever its data holds", () => {
+        const bundle = { file: { ...file, hashes: { sha256: "h2" } } };
+        expect(
+            widgetApprovalUrl({
+                url: BUNDLE_FALLBACK_URL,
+                data: { host: "anything" },
+                bundle,
+            }),
+        ).toBe("bundle:h2");
+    });
+});
+
 describe("readBundleManifest", () => {
     it("reads the name from the manifest script", () => {
         const html = `<html><body><script type="application/json" id="zam-widget">{"name":"  Dice  "}</script></body></html>`;

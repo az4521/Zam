@@ -36,6 +36,7 @@
         modalCapabilityGrant,
         modalOpenIdGrant,
     } from "$lib/utils/widgetModal";
+    import { widgetAllowAttribute } from "$lib/utils/widgetAllow";
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
     import Portal from "$lib/components/ui/Portal.svelte";
     import { useWidgetPortal } from "$lib/components/layout/widgetPortalContext";
@@ -74,6 +75,13 @@
         avatarUrl: null,
         bundle: null,
     };
+
+    // A modal gets camera, microphone and screen sharing only if its opener
+    // has them. The opener's grant is read when the modal opens, since the
+    // iframe's allow list only applies on navigation.
+    const modalMedia = untrack(
+        () => effectiveApproval(auth.userId, roomId, opener)?.media === true,
+    );
 
     const url = templatedWidgetUrl(roomId, modalWidget);
     // Judge the request url and the url the frame loads, as WidgetFrame does.
@@ -246,7 +254,7 @@
                     onload={() => (loadedSrc = frameSrc)}
                     title={req.name || t("widgets.modal.fallbackTitle")}
                     sandbox="allow-forms allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts allow-presentation allow-downloads allow-modals"
-                    allow="camera; microphone; display-capture; encrypted-media; autoplay; clipboard-write; fullscreen"
+                    allow={widgetAllowAttribute(modalMedia)}
                     referrerpolicy="no-referrer"
                     class="mt-3 flex-1 w-full min-h-0 border-0 {frameLoaded
                         ? 'bg-white'

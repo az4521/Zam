@@ -6,6 +6,7 @@
  * No SDK or DOM runtime imports, so everything here is unit-testable.
  */
 import type { EncryptedFileInfo } from "$lib/utils/decryptAttachment";
+import { widgetUrlWithDataVariables } from "$lib/utils/widgetVariables";
 
 /** `content.data` key holding the bundle pointer. */
 export const BUNDLE_DATA_KEY = "moe.crafty.bundle";
@@ -135,9 +136,14 @@ export function bundleRunnerUrl(
  */
 export function widgetApprovalUrl(w: {
     url: string;
+    data?: Record<string, unknown>;
     bundle?: WidgetBundleRef | null;
 }): string {
-    return w.bundle ? "bundle:" + w.bundle.file.hashes.sha256 : w.url;
+    if (w.bundle) return "bundle:" + w.bundle.file.hashes.sha256;
+    // The url with its data variables filled in: a data edit that changes the
+    // host the frame loads must change the key too. Without variables this is
+    // the raw url, so existing approvals keep their key.
+    return widgetUrlWithDataVariables(w.url, w.data ?? {});
 }
 
 const MANIFEST_NAME_MAX = 80;

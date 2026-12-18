@@ -5694,6 +5694,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Beim Öffnen werden deine Nutzer-ID, dein Anzeigename, dein Avatar und die ID dieses Raums an {host} übermittelt. Es kann nichts anderes lesen oder ändern, bis du es erlaubst.",
     "widgets.consent.open": "Widget öffnen",
     "widgets.consent.once": "Nur dieses Mal",
+    "widgets.consent.media": "Kamera, Mikrofon und Bildschirmfreigabe erlauben",
     "widgets.origin.title": "{widget} laden?",
     "widgets.origin.from": "Dieses Widget wird geladen von:",
     "widgets.origin.warning":
@@ -5715,6 +5716,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Berechtigungen zurückgesetzt. Das Widget fragt erneut.",
     "widgets.permissions.resetHint":
         "Lädt das Widget neu und fragt beim nächsten Bedarf erneut.",
+    "widgets.permissions.media": "Kamera, Mikrofon und Bildschirmfreigabe",
+    "widgets.permissions.mediaHint":
+        "Das Widget wird neu geladen, wenn du diese Einstellung änderst.",
     "widgets.openId.title": "{widget} möchte dich verifizieren",
     "widgets.openId.description":
         "{host} möchte deine Matrix-Nutzer-ID bestätigen. Es erhält ein kurzlebiges Token, das es bei deinem Homeserver prüfen kann.",

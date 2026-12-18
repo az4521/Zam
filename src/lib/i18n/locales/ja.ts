@@ -5095,6 +5095,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "開くと、あなたのユーザーID、表示名、アバター、このルームのIDが {host} に共有されます。許可するまで、それ以外の情報を読み取ったり変更したりすることはできません。",
     "widgets.consent.open": "ウィジェットを開く",
     "widgets.consent.once": "今回のみ",
+    "widgets.consent.media": "カメラ、マイク、画面共有を許可",
     "widgets.origin.title": "{widget} を読み込みますか？",
     "widgets.origin.from": "このウィジェットの読み込み元:",
     "widgets.origin.warning":
@@ -5116,6 +5117,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "権限をリセットしました。ウィジェットは次回あらためて確認します。",
     "widgets.permissions.resetHint":
         "ウィジェットを再読み込みし、次に必要になったときに再度確認します。",
+    "widgets.permissions.media": "カメラ、マイク、画面共有",
+    "widgets.permissions.mediaHint":
+        "この設定を変更すると、ウィジェットが再読み込みされます。",
     "widgets.openId.title": "{widget} があなたを確認しようとしています",
     "widgets.openId.description":
         "{host} は Matrix ユーザーIDの確認を求めています。ホームサーバーで確認できる短期間有効なトークンが渡されます。",

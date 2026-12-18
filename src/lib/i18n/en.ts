@@ -5480,6 +5480,7 @@ export const en = {
         "Opening it shares your user ID, display name, avatar and this room's ID with {host}. It cannot read or change anything else until you allow it.",
     "widgets.consent.open": "Open widget",
     "widgets.consent.once": "Just this once",
+    "widgets.consent.media": "Allow camera, microphone and screen sharing",
     "widgets.origin.title": "Load {widget}?",
     "widgets.origin.from": "This widget loads from:",
     "widgets.origin.warning":
@@ -5501,6 +5502,8 @@ export const en = {
         "Permissions reset. The widget will ask again.",
     "widgets.permissions.resetHint":
         "Reloads the widget and asks again next time it needs something.",
+    "widgets.permissions.media": "Camera, microphone and screen sharing",
+    "widgets.permissions.mediaHint": "The widget reloads when you change this.",
     "widgets.openId.title": "{widget} wants to verify you",
     "widgets.openId.description":
         "{host} wants to confirm your Matrix user ID. It gets a short-lived token it can check with your homeserver.",

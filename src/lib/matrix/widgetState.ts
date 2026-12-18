@@ -5,6 +5,7 @@
  */
 import { RoomStateEvent, type MatrixEvent } from "matrix-js-sdk";
 import { getRoomDisplayName, getRooms } from "$lib/matrix/client";
+import { approveOwnWidget } from "$lib/stores/widgets.svelte";
 import {
     captureClient,
     getClient,
@@ -135,7 +136,8 @@ async function sendRoomWidgetState(
             ? { avatar_url: state.avatarUrl }
             : {}),
     };
-    if (!parseWidgetState(state.stateType, state.id, content, me)) {
+    const widget = parseWidgetState(state.stateType, state.id, content, me);
+    if (!widget) {
         throw new Error("widget url must be an http(s) address");
     }
     await client.sendStateEvent(
@@ -144,6 +146,9 @@ async function sendRoomWidgetState(
         content as never,
         state.id,
     );
+    // The user chose this content, so it loads without a load card. Keyed from
+    // the same parse the frame uses, so the approval matches what it looks up.
+    approveOwnWidget(me, roomId, widget);
 }
 
 /** Sends a new widget state entry for `roomId` and returns its generated id. Throws on failure. */

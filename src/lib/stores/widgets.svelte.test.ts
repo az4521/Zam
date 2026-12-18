@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+    approveOwnWidget,
     forgetWidgetApproval,
     getWidgetApproval,
     setActiveWidget,
@@ -44,12 +45,14 @@ describe("widget approvals", () => {
             capabilities: ["m.always_on_screen"],
             denied: [],
             openId: false,
+            media: false,
         });
         expect(getWidgetApproval(USER, ROOM, w)).toEqual({
             load: true,
             capabilities: ["m.always_on_screen"],
             denied: [],
             openId: false,
+            media: false,
         });
     });
 
@@ -60,6 +63,7 @@ describe("widget approvals", () => {
             capabilities: [],
             denied: [],
             openId: null,
+            media: false,
         });
         expect(getWidgetApproval(USER, "!other:example.org", w)).toBeNull();
         expect(getWidgetApproval(USER, ROOM, widget({ id: "w2" }))).toBeNull();
@@ -73,6 +77,7 @@ describe("widget approvals", () => {
             capabilities: ["x"],
             denied: [],
             openId: true,
+            media: false,
         });
         const changed = widget({ url: "https://widgets.example.org/poll-v2" });
         expect(getWidgetApproval(USER, ROOM, changed)).toBeNull();
@@ -86,6 +91,7 @@ describe("widget approvals", () => {
             capabilities: [],
             denied: [],
             openId: null,
+            media: false,
         });
         forgetWidgetApproval(USER, ROOM, w);
         expect(getWidgetApproval(USER, ROOM, w)).toBeNull();
@@ -104,13 +110,20 @@ describe("widget approvals", () => {
             capabilities: [],
             denied: [],
             openId: null,
+            media: false,
         });
         expect(getWidgetApproval(USER, ROOM, widget())).not.toBeNull();
     });
 
     it("drops malformed entries but keeps valid ones", () => {
         const w = widget();
-        const good = { load: true, capabilities: [], denied: [], openId: null };
+        const good = {
+            load: true,
+            capabilities: [],
+            denied: [],
+            openId: null,
+            media: false,
+        };
         localStorage.setItem(
             `zam_widget_approvals:${USER}`,
             JSON.stringify({
@@ -131,6 +144,7 @@ describe("widget approvals", () => {
             capabilities: [],
             denied: [],
             openId: null,
+            media: false,
         });
         expect(localStorage.getItem("zam_widget_approvals")).not.toBeNull();
         expect(getWidgetApproval(null, ROOM, widget())).not.toBeNull();
@@ -151,6 +165,7 @@ describe("widget approval storage shape", () => {
                     load: true,
                     capabilities: ["m.always_on_screen"],
                     openId: null,
+                    media: false,
                 },
             }),
         );
@@ -159,6 +174,7 @@ describe("widget approval storage shape", () => {
             capabilities: ["m.always_on_screen"],
             denied: [],
             openId: null,
+            media: false,
         });
     });
 
@@ -169,6 +185,7 @@ describe("widget approval storage shape", () => {
             capabilities: ["a"],
             denied: ["b"],
             openId: null,
+            media: false,
         });
         expect(getWidgetApproval(USER, ROOM, w)?.denied).toEqual(["b"]);
     });
@@ -183,6 +200,7 @@ describe("widget approval storage shape", () => {
                     capabilities: ["a"],
                     denied: ["a", "b"],
                     openId: null,
+                    media: false,
                 },
             }),
         );
@@ -198,5 +216,86 @@ describe("active widget state", () => {
         setActiveWidget(null, null);
         expect(widgetsState.activeRoomId).toBeNull();
         expect(widgetsState.activeWidgetId).toBeNull();
+    });
+});
+
+describe("widget media and own-widget approvals", () => {
+    beforeEach(() => {
+        localStorage.clear();
+    });
+
+    it("reads a record written before media existed as media off", () => {
+        const w = widget();
+        localStorage.setItem(
+            `zam_widget_approvals:${USER}`,
+            JSON.stringify({
+                [`${ROOM}|${w.id}|${w.url}`]: {
+                    load: true,
+                    capabilities: [],
+                    denied: [],
+                    openId: null,
+                },
+            }),
+        );
+        expect(getWidgetApproval(USER, ROOM, w)?.media).toBe(false);
+    });
+
+    it("round-trips media on", () => {
+        const w = widget();
+        setWidgetApproval(USER, ROOM, w, {
+            load: true,
+            capabilities: [],
+            denied: [],
+            openId: null,
+            media: true,
+        });
+        expect(getWidgetApproval(USER, ROOM, w)?.media).toBe(true);
+    });
+
+    it("approves a widget the user added, without media or capabilities", () => {
+        const w = widget();
+        approveOwnWidget(USER, ROOM, w);
+        expect(getWidgetApproval(USER, ROOM, w)).toEqual({
+            load: true,
+            capabilities: [],
+            denied: [],
+            openId: null,
+            media: false,
+        });
+    });
+
+    it("keeps the decisions already stored for the same widget", () => {
+        const w = widget();
+        setWidgetApproval(USER, ROOM, w, {
+            load: false,
+            capabilities: ["m.always_on_screen"],
+            denied: ["m.capability.screenshot"],
+            openId: true,
+            media: true,
+        });
+        approveOwnWidget(USER, ROOM, w);
+        expect(getWidgetApproval(USER, ROOM, w)).toEqual({
+            load: true,
+            capabilities: ["m.always_on_screen"],
+            denied: ["m.capability.screenshot"],
+            openId: true,
+            media: true,
+        });
+    });
+
+    it("keys the approval on the url the frame loads, data included", () => {
+        const w = widget({
+            url: "https://h.example/?x=$host",
+            data: { host: "a" },
+        });
+        approveOwnWidget(USER, ROOM, w);
+        expect(getWidgetApproval(USER, ROOM, w)).not.toBeNull();
+        expect(
+            getWidgetApproval(
+                USER,
+                ROOM,
+                widget({ url: w.url, data: { host: "b" } }),
+            ),
+        ).toBeNull();
     });
 });
