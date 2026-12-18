@@ -14,12 +14,12 @@
 
 ## Configuration (`sygnal.yaml`)
 
-Add `ZamRelayPushkin` under `pushkins` in your `sygnal.yaml`:
+Mount `zam_relay_pushkin.py` onto Sygnal's `PYTHONPATH` and add the two apps under `apps:` in your `sygnal.yaml`:
 
 ```yaml
-pushkins:
-    zam_bark:
-        className: sygnal.zam_relay_pushkin.ZamRelayPushkin
+apps:
+    moe.crafty.matrix.ios.bark:
+        type: zam_relay_pushkin.ZamRelayPushkin
         relay_type: bark
         allow_arbitrary_hosts: false
         allowed_hosts:
@@ -27,8 +27,8 @@ pushkins:
             - api.day.app
         timeout_seconds: 10.0
 
-    zam_ntfy:
-        className: sygnal.zam_relay_pushkin.ZamRelayPushkin
+    moe.crafty.matrix.ios.ntfy:
+        type: zam_relay_pushkin.ZamRelayPushkin
         relay_type: ntfy
         allow_arbitrary_hosts: false
         allowed_hosts:
@@ -41,15 +41,13 @@ pushkins:
 ## Docker Compose Setup (`bark-server` + Sygnal)
 
 ```yaml
-version: "3.8"
-
 services:
     bark:
         image: finab/bark-server:latest
         container_name: bark-server
         restart: unless-stopped
         ports:
-            - "8080:8080"
+            - "127.0.0.1:8080:8080"
         volumes:
             - bark-data:/data
 
@@ -57,10 +55,13 @@ services:
         image: matrixdotorg/sygnal:latest
         container_name: sygnal
         restart: unless-stopped
+        environment:
+            PYTHONPATH: /opt/zam_pushkins
         volumes:
-            - ./sygnal.yaml:/etc/sygnal/sygnal.yaml:ro
+            - ./sygnal.yaml:/sygnal.yaml
+            - ./zam_relay_pushkin.py:/opt/zam_pushkins/zam_relay_pushkin.py:ro
         ports:
-            - "5000:5000"
+            - "5267:5267"
         depends_on:
             - bark
 

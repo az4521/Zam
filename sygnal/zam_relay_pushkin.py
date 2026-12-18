@@ -14,17 +14,20 @@ DEFAULT_ALLOWED_HOSTS: Sequence[str] = (
     "ntfy.sh",
 )
 
-# Try importing Sygnal base classes; fall back to object if Sygnal is not installed.
+# Try importing Sygnal base classes; fall back to stub if Sygnal is not installed.
 try:
     from sygnal.exceptions import NotificationDispatchException
-    from sygnal.notifications import ConcurrenceLimitedPushkin
+    try:
+        from sygnal.notifications import ConcurrencyLimitedPushkin as _BasePushkin
+    except ImportError:
+        from sygnal.notifications import Pushkin as _BasePushkin
     _SYGNAL_AVAILABLE = True
 except ImportError:
-    class ConcurrenceLimitedPushkin:  # type: ignore
-        def __init__(self, name: str, config: Dict[str, Any], server: Any) -> None:
+    class _BasePushkin:  # type: ignore
+        def __init__(self, name: str, sygnal: Any, config: Dict[str, Any]) -> None:
             self.name = name
+            self.sygnal = sygnal
             self.config = config
-            self.server = server
 
     class NotificationDispatchException(Exception):  # type: ignore
         pass
@@ -162,8 +165,13 @@ def summarize_notification(notif: dict, device: dict) -> dict:
 
     event_id = notif.get("event_id")
     room_id = notif.get("room_id")
-    counts = notif.get("counts") or {}
-    unread = counts.get("unread")
+    counts = notif.get("counts")
+    if isinstance(counts, dict):
+        unread = counts.get("unread")
+    elif counts is not None:
+        unread = getattr(counts, "unread", None)
+    else:
+        unread = None
     
     tweaks = device.get("tweaks") or {}
     device_data = device.get("data") or {}
@@ -336,23 +344,24 @@ def build_ntfy_request(target_url: str, summary: dict, device_data: dict) -> Opt
     return (target_url, cleaned_headers, body_bytes)
 
 
-class ZamRelayPushkin(ConcurrenceLimitedPushkin):
+class ZamRelayPushkin(_BasePushkin):
     """Sygnal pushkin delivering notifications via Bark or ntfy webhooks."""
 
-    def __init__(self, name: str, config: Dict[str, Any], server: Any) -> None:
-        super().__init__(name, config, server)
-        self.relay_type = config.get("relay_type", "bark").lower()
+    def __init__(self, name: str, sygnal: Any, config: Dict[str, Any]) -> None:
+        config = config or {}
+        super().__init__(name, sygnal, config)
+        self.relay_type = str(config.get("relay_type", "bark")).lower()
         self.allow_arbitrary_hosts = bool(config.get("allow_arbitrary_hosts", False))
-        
+
         raw_allowed = config.get("allowed_hosts", DEFAULT_ALLOWED_HOSTS)
         self.allowed_hosts = [str(h) for h in raw_allowed]
-        
+
         try:
             self.timeout_seconds = float(config.get("timeout_seconds", 10.0))
         except (TypeError, ValueError):
             self.timeout_seconds = 10.0
 
-    async def dispatch_notification(self, n: Any, device: Any, context: Any) -> Any:
+    async def _dispatch_impl(self, n: Any, device: Any, context: Any) -> list:
         """Dispatch notification to configured relay service (Bark or ntfy)."""
         pushkey = getattr(device, "pushkey", None)
         if not pushkey:
@@ -371,7 +380,7 @@ class ZamRelayPushkin(ConcurrenceLimitedPushkin):
 
         # Determine relay mode
         device_data = getattr(device, "data", {}) or {}
-        mode = device_data.get("zam_relay_mode", self.relay_type).lower()
+        mode = str(device_data.get("zam_relay_mode", self.relay_type)).lower()
 
         # Summarize notification
         if callable(getattr(n, "as_dict", None)):
@@ -391,7 +400,7 @@ class ZamRelayPushkin(ConcurrenceLimitedPushkin):
             }
 
         device_dict = {
-            "tweaks": getattr(device, "tweaks", {}),
+            "tweaks": getattr(device, "tweaks", None) or {},
             "data": device_data,
         }
 
@@ -412,11 +421,10 @@ class ZamRelayPushkin(ConcurrenceLimitedPushkin):
         else:
             raise NotificationDispatchException(f"Unknown relay mode '{mode}'")
 
-        # Send HTTP request asynchronously using Twisted / treq if available, or urllib
+        # Send HTTP request asynchronously via Twisted thread pool when running in Sygnal
         if _SYGNAL_AVAILABLE:
             try:
-                from twisted.internet import reactor
-                from twisted.internet.defer import deferToThread
+                from twisted.internet.threads import deferToThread
                 from urllib.request import Request, urlopen
 
                 def _do_sync_request() -> None:
@@ -435,5 +443,9 @@ class ZamRelayPushkin(ConcurrenceLimitedPushkin):
 
         return []
 
-    async def _dispatch_notification_unlimited(self, n: Any, device: Any, context: Any) -> Any:
-        return await self.dispatch_notification(n, device, context)
+    async def _dispatch_notification_unlimited(self, n: Any, device: Any, context: Any) -> list:
+        return await self._dispatch_impl(n, device, context)
+
+    if not hasattr(_BasePushkin, "_dispatch_notification_unlimited"):
+        async def dispatch_notification(self, n: Any, device: Any, context: Any) -> list:
+            return await self._dispatch_impl(n, device, context)

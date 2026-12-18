@@ -228,10 +228,16 @@ class TestZamRelayPushkin(unittest.TestCase):
             build_ntfy_request(target, summary, {"ntfy_token": "token\r\ninjected"})
 
     def test_attribute_notification_object(self):
+        class CountsObj:
+            def __init__(self, unread, missed_calls=0):
+                self.unread = unread
+                self.missed_calls = missed_calls
+
         class AttrNotification:
             def __init__(self):
                 self.room_id = "!attr:example.com"
                 self.event_id = "$attrev1"
+                self.counts = CountsObj(unread=4)
                 self.type = "m.room.message"
                 self.content = {"body": "Attribute test message"}
                 self.sender = "@alice:example.com"
@@ -239,28 +245,52 @@ class TestZamRelayPushkin(unittest.TestCase):
                 self.room_name = "General Room"
 
         n = AttrNotification()
-        notif_dict = getattr(n, "as_dict", None)
-        if callable(notif_dict):
-            n_data = notif_dict()
-        elif isinstance(n, dict):
-            n_data = n
-        else:
-            n_data = {
-                "event_id": getattr(n, "event_id", None),
-                "room_id": getattr(n, "room_id", None),
-                "counts": getattr(n, "counts", None),
-                "type": getattr(n, "type", None),
-                "content": getattr(n, "content", None),
-                "sender": getattr(n, "sender", None),
-                "sender_display_name": getattr(n, "sender_display_name", None),
-                "room_name": getattr(n, "room_name", None),
-            }
+        n_data = {
+            "event_id": getattr(n, "event_id", None),
+            "room_id": getattr(n, "room_id", None),
+            "counts": getattr(n, "counts", None),
+            "type": getattr(n, "type", None),
+            "content": getattr(n, "content", None),
+            "sender": getattr(n, "sender", None),
+            "sender_display_name": getattr(n, "sender_display_name", None),
+            "room_name": getattr(n, "room_name", None),
+        }
 
         summary = summarize_notification(n_data, {})
         self.assertEqual(summary["kind"], "alert")
         self.assertEqual(summary["room_id"], "!attr:example.com")
         self.assertEqual(summary["event_id"], "$attrev1")
+        self.assertEqual(summary["unread"], 4)
         self.assertIn("Attribute test message", summary["body"])
+
+        clear_summary = summarize_notification({"room_id": "!attr:example.com", "counts": CountsObj(unread=0)}, {})
+        self.assertEqual(clear_summary["kind"], "clear")
+        self.assertEqual(clear_summary["unread"], 0)
+
+    def test_pushkin_init_signature_and_dispatch(self):
+        import asyncio
+
+        class DeviceObj:
+            pushkey = "https://api.day.app/testkey123"
+            tweaks = {}
+            data = {"zam_relay_mode": "bark"}
+
+        class ClearNotif:
+            event_id = None
+            room_id = None
+            counts = type("C", (), {"unread": 0})()
+
+        pushkin = ZamRelayPushkin(
+            "moe.crafty.matrix.ios.bark",
+            object(),
+            {"relay_type": "bark", "allow_arbitrary_hosts": False},
+        )
+        self.assertEqual(pushkin.name, "moe.crafty.matrix.ios.bark")
+        self.assertEqual(pushkin.relay_type, "bark")
+        res = asyncio.run(pushkin.dispatch_notification(ClearNotif(), DeviceObj(), None))
+        self.assertEqual(res, [])
+        res2 = asyncio.run(pushkin._dispatch_notification_unlimited(ClearNotif(), DeviceObj(), None))
+        self.assertEqual(res2, [])
 
 
 
