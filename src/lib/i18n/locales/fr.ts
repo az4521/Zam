@@ -221,6 +221,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.drawPeopleSNamesInThe":
         "Afficher les noms dans la couleur choisie dans chaque profil. Désactivez pour utiliser la couleur de texte normale pour tout le monde.",
     "appearanceSettings.keepRoomListOpen": "Garder la liste des salons ouverte",
+    "appearanceSettings.roomListStyle": "Style de la liste des salons",
+    "appearanceSettings.roomListStyleHint":
+        "Salons affiche les salons dans l'ordre de leur espace. Classique met tout dans une seule liste par activité récente, avec les images et le dernier message, et les messages privés sur l'Accueil.",
+    "appearanceSettings.roomListChannels": "Salons",
+    "appearanceSettings.roomListClassic": "Classique",
     "appearanceSettings.donTAutoCloseTheRoom":
         "Ne pas fermer automatiquement la liste des salons en passant d'un espace à l'autre ou à l'Accueil. Ouvrir un salon ou un message direct la ferme toujours.",
     "appearanceSettings.timestamps": "Horodatage",
@@ -2345,6 +2350,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.requestToJoin": "Demander à rejoindre",
     "roomList.directMessages": "Messages directs",
     "roomList.previewYou": "Vous : {text}",
+    "roomList.previewSender": "{name} : {text}",
+    "roomList.conversations": "Conversations",
     "roomList.noRoomsYet": "Aucun salon pour l'instant",
     "roomList.emptyCategory": "Aucun salon",
     "roomList.copyRoomLink": "Copier le lien du salon",
@@ -4818,6 +4825,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.proxy": "Proxy",
     "settingsSearch.reduceMotion": "Réduire les animations",
     "settingsSearch.keepRoomListOpen": "Garder la liste des salons ouverte",
+    "settingsSearch.roomListStyle": "Style de la liste des salons",
     "settingsSearch.customEmotes": "Émotes personnalisées",
     "settingsSearch.pushNotificationsPermission":
         "Autorisation des notifications push",

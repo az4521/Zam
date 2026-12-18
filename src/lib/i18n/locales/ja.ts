@@ -206,6 +206,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.drawPeopleSNamesInThe":
         "プロフィールで設定した色で名前を表示します。オフにすると全員が通常の文字色になります。",
     "appearanceSettings.keepRoomListOpen": "ルーム一覧を開いたままにする",
+    "appearanceSettings.roomListStyle": "ルーム一覧のスタイル",
+    "appearanceSettings.roomListStyleHint":
+        "チャンネルはスペースの順にルームを表示します。クラシックはすべてを最新のアクティビティ順の1つの一覧にまとめ、画像と最新メッセージを表示し、ホームではDMも含めます。",
+    "appearanceSettings.roomListChannels": "チャンネル",
+    "appearanceSettings.roomListClassic": "クラシック",
     "appearanceSettings.donTAutoCloseTheRoom":
         "スペースやホームを切り替えてもルーム一覧を自動で閉じません。ルームやダイレクトメッセージを開くと常に閉じます。",
     "appearanceSettings.timestamps": "タイムスタンプ",
@@ -2206,6 +2211,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.requestToJoin": "参加をリクエスト",
     "roomList.directMessages": "ダイレクトメッセージ",
     "roomList.previewYou": "あなた: {text}",
+    "roomList.previewSender": "{name}: {text}",
+    "roomList.conversations": "会話",
     "roomList.noRoomsYet": "ルームはまだありません",
     "roomList.emptyCategory": "ルームなし",
     "roomList.copyRoomLink": "ルームのリンクをコピー",
@@ -4236,6 +4243,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.proxy": "プロキシ",
     "settingsSearch.reduceMotion": "モーションを減らす",
     "settingsSearch.keepRoomListOpen": "ルームリストを開いたままにする",
+    "settingsSearch.roomListStyle": "ルーム一覧のスタイル",
     "settingsSearch.customEmotes": "カスタム絵文字",
     "settingsSearch.pushNotificationsPermission": "プッシュ通知の権限",
     "settingsSearch.notificationSound": "通知音",

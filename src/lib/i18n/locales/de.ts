@@ -225,6 +225,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.drawPeopleSNamesInThe":
         "Namen in der Farbe anzeigen, die im jeweiligen Profil gewählt wurde. Ausschalten, um für alle die normale Textfarbe zu verwenden.",
     "appearanceSettings.keepRoomListOpen": "Raumliste geöffnet lassen",
+    "appearanceSettings.roomListStyle": "Stil der Raumliste",
+    "appearanceSettings.roomListStyleHint":
+        "Kanäle zeigt Räume in der Reihenfolge ihres Space. Klassisch zeigt alles in einer Liste nach letzter Aktivität, mit Bildern und der neuesten Nachricht, und auf Start auch die Direktnachrichten.",
+    "appearanceSettings.roomListChannels": "Kanäle",
+    "appearanceSettings.roomListClassic": "Klassisch",
     "appearanceSettings.donTAutoCloseTheRoom":
         "Raumliste beim Wechsel zwischen Spaces oder zur Startseite nicht automatisch schließen. Das Öffnen eines Raums oder einer Direktnachricht schließt sie immer.",
     "appearanceSettings.timestamps": "Zeitstempel",
@@ -2368,6 +2373,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.requestToJoin": "Beitritt anfragen",
     "roomList.directMessages": "Direktnachrichten",
     "roomList.previewYou": "Du: {text}",
+    "roomList.previewSender": "{name}: {text}",
+    "roomList.conversations": "Unterhaltungen",
     "roomList.noRoomsYet": "Noch keine Räume",
     "roomList.emptyCategory": "Keine Räume",
     "roomList.copyRoomLink": "Raumlink kopieren",
@@ -4847,6 +4854,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.proxy": "Proxy",
     "settingsSearch.reduceMotion": "Bewegung reduzieren",
     "settingsSearch.keepRoomListOpen": "Raumliste geöffnet lassen",
+    "settingsSearch.roomListStyle": "Stil der Raumliste",
     "settingsSearch.customEmotes": "Eigene Emotes",
     "settingsSearch.pushNotificationsPermission":
         "Berechtigung für Push-Benachrichtigungen",

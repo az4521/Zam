@@ -434,6 +434,20 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         keywords: ["sidebar", "drawer"],
         anchor: "appearance-keepsidebar",
     },
+    {
+        tab: "appearance",
+        label: t("settingsSearch.roomListStyle"),
+        keywords: [
+            "classic",
+            "channels",
+            "sort",
+            "recent",
+            "avatars",
+            "preview",
+            "lightning",
+        ],
+        anchor: "appearance-roomliststyle",
+    },
     // emotes
     {
         tab: "emotes",

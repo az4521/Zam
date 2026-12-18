@@ -221,6 +221,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.drawPeopleSNamesInThe":
         "Показывать имена людей цветом, выбранным в их профиле. Выключите, чтобы все имена были обычного цвета текста.",
     "appearanceSettings.keepRoomListOpen": "Не закрывать список комнат",
+    "appearanceSettings.roomListStyle": "Вид списка комнат",
+    "appearanceSettings.roomListStyleHint":
+        "Каналы показывает комнаты в порядке их пространства. Классический собирает всё в один список по последней активности, с картинками и последним сообщением, а на Главной добавляет личные сообщения.",
+    "appearanceSettings.roomListChannels": "Каналы",
+    "appearanceSettings.roomListClassic": "Классический",
     "appearanceSettings.donTAutoCloseTheRoom":
         "Не закрывать список комнат автоматически при переключении между пространствами или «Домом». Открытие комнаты или личного чата всегда закрывает его.",
     "appearanceSettings.timestamps": "Метки времени",
@@ -2525,6 +2530,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.requestToJoin": "Запросить вступление",
     "roomList.directMessages": "Личные сообщения",
     "roomList.previewYou": "Вы: {text}",
+    "roomList.previewSender": "{name}: {text}",
+    "roomList.conversations": "Беседы",
     "roomList.noRoomsYet": "Комнат пока нет",
     "roomList.emptyCategory": "Нет комнат",
     "roomList.copyRoomLink": "Копировать ссылку на комнату",
@@ -4815,6 +4822,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.proxy": "Прокси",
     "settingsSearch.reduceMotion": "Уменьшить анимацию",
     "settingsSearch.keepRoomListOpen": "Не закрывать список комнат",
+    "settingsSearch.roomListStyle": "Вид списка комнат",
     "settingsSearch.customEmotes": "Свои эмодзи",
     "settingsSearch.pushNotificationsPermission":
         "Разрешение на push-уведомления",

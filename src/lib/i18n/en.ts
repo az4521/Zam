@@ -238,6 +238,11 @@ export const en = {
     "appearanceSettings.drawPeopleSNamesInThe":
         "Draw people's names in the colour they picked in their profile. Turn off to use the normal text colour for everyone.",
     "appearanceSettings.keepRoomListOpen": "Keep room list open",
+    "appearanceSettings.roomListStyle": "Room list style",
+    "appearanceSettings.roomListStyleHint":
+        "Channels lists rooms in their space's order. Classic puts everything in one list by latest activity, with pictures and the newest message, and DMs mixed in on Home.",
+    "appearanceSettings.roomListChannels": "Channels",
+    "appearanceSettings.roomListClassic": "Classic",
     "appearanceSettings.donTAutoCloseTheRoom":
         "Don't auto-close the room list when switching between spaces or Home. Opening a room or DM always closes it.",
     "appearanceSettings.timestamps": "Timestamps",
@@ -2522,6 +2527,8 @@ export const en = {
     "roomList.requestToJoin": "Request to join",
     "roomList.directMessages": "Direct Messages",
     "roomList.previewYou": "You: {text}",
+    "roomList.previewSender": "{name}: {text}",
+    "roomList.conversations": "Conversations",
     "roomList.noRoomsYet": "No rooms yet",
     "roomList.emptyCategory": "No rooms",
     "roomList.copyRoomLink": "Copy Room Link",
@@ -4760,6 +4767,7 @@ export const en = {
     "settingsSearch.proxy": "Proxy",
     "settingsSearch.reduceMotion": "Reduce motion",
     "settingsSearch.keepRoomListOpen": "Keep room list open",
+    "settingsSearch.roomListStyle": "Room list style",
     "settingsSearch.customEmotes": "Custom emotes",
     "settingsSearch.pushNotificationsPermission":
         "Push notifications permission",

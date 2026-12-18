@@ -219,6 +219,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.drawPeopleSNamesInThe":
         "Малювати імена людей кольором, який вони вибрали у своєму профілі. Вимкніть, щоб для всіх використовувався звичайний колір тексту.",
     "appearanceSettings.keepRoomListOpen": "Тримати список кімнат відкритим",
+    "appearanceSettings.roomListStyle": "Вигляд списку кімнат",
+    "appearanceSettings.roomListStyleHint":
+        "Канали показує кімнати в порядку їхнього простору. Класичний збирає все в один список за останньою активністю, з зображеннями й останнім повідомленням, а на Головній додає особисті повідомлення.",
+    "appearanceSettings.roomListChannels": "Канали",
+    "appearanceSettings.roomListClassic": "Класичний",
     "appearanceSettings.donTAutoCloseTheRoom":
         "Не закривати список кімнат автоматично під час перемикання між просторами чи Домівкою. Відкриття кімнати або особистого чату завжди закриває його.",
     "appearanceSettings.timestamps": "Позначки часу",
@@ -2551,6 +2556,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.requestToJoin": "Попросити приєднатися",
     "roomList.directMessages": "Особисті повідомлення",
     "roomList.previewYou": "Ви: {text}",
+    "roomList.previewSender": "{name}: {text}",
+    "roomList.conversations": "Розмови",
     "roomList.noRoomsYet": "Кімнат ще немає",
     "roomList.emptyCategory": "Немає кімнат",
     "roomList.copyRoomLink": "Копіювати посилання на кімнату",
@@ -4811,6 +4818,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.proxy": "Проксі",
     "settingsSearch.reduceMotion": "Зменшити анімацію",
     "settingsSearch.keepRoomListOpen": "Тримати список кімнат відкритим",
+    "settingsSearch.roomListStyle": "Вигляд списку кімнат",
     "settingsSearch.customEmotes": "Власні емодзі",
     "settingsSearch.pushNotificationsPermission": "Дозвіл на push-сповіщення",
     "settingsSearch.notificationSound": "Звук сповіщення",

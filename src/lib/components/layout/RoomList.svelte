@@ -8,6 +8,7 @@
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import {
         getRoomAvatar,
+        getKnownUserDisplayName,
         getRoomDisplayName,
         getHighlightCount,
         getRoomUnreadInfo,
@@ -82,6 +83,7 @@
     } from "lucide-svelte";
     import { presenceFor } from "$lib/stores/presence.svelte";
     import { settingsState, setDmSortOrder } from "$lib/stores/settings.svelte";
+    import { resolveDisplayName } from "$lib/utils/displayName";
     import {
         presenceDot,
         presenceDotClass,
@@ -89,6 +91,7 @@
     } from "$lib/utils/presence";
     import {
         groupRoomsByTag,
+        byRecency,
         sortRoomsByTag,
         dmComparator,
         DM_SORT_ORDERS,
@@ -506,10 +509,100 @@
             : roomsState.roomsInSpace,
     );
 
+    // Classic layout (Appearance setting, like Lightning's): one list by latest
+    // activity, each row with its avatar and newest message; on Home the DMs
+    // join that list. Reordering is a channel-layout thing, so it shows the
+    // channel layout while on.
+    let reorderMode = $state(false);
+    const classicList = $derived(
+        settingsState.roomListStyle === "classic" && !reorderMode,
+    );
+    const classicHome = $derived(
+        classicList && roomsState.activeSpaceId === null,
+    );
+    const directIds = $derived(
+        new Set(roomsState.directRooms.map((r) => r.roomId)),
+    );
+    const listRooms = $derived(
+        classicHome
+            ? [...visibleRooms, ...roomsState.directRooms]
+            : visibleRooms,
+    );
+
+    /** Newest message of a room for the classic rows: its time (only ever
+     *  moving forward, as for DMs) and the preview line. */
+    function roomActivity(room: Room): {
+        ts: number | null;
+        preview: string | null;
+    } {
+        void roomsState.roomsTick;
+        void roomsState.unreadTick;
+        const found = latestRoomMessage(room);
+        const fallback = room.getLastActiveTimestamp();
+        const ts = noDmTsRegression(
+            room.roomId,
+            found?.event.getTs() ??
+                (fallback > Number.MIN_SAFE_INTEGER ? fallback : null),
+        );
+        if (!found) return { ts, preview: null };
+        const sender = found.event.getSender();
+        if (sender === auth.userId)
+            return {
+                ts,
+                preview: t("roomList.previewYou", { text: found.text }),
+            };
+        if (directIds.has(room.roomId)) return { ts, preview: found.text };
+        // The event carries the sender as of that message; the room may not
+        // have its members loaded (sliding sync sends them when the room is
+        // opened), so fall back to any room they are in, then the username.
+        // (A member with no profile reads as its user id: not a name.)
+        const known = sender
+            ? [
+                  found.event.sender?.rawDisplayName,
+                  room.getMember(sender)?.rawDisplayName,
+                  getKnownUserDisplayName(sender),
+              ].find((n) => n && n !== sender)
+            : null;
+        const who = !sender
+            ? null
+            : known || settingsState.showMatrixIds
+              ? resolveDisplayName(
+                    { userId: sender, displayName: known },
+                    { preferId: settingsState.showMatrixIds },
+                )
+              : sender.slice(1).split(":")[0];
+        return {
+            ts,
+            preview: who
+                ? t("roomList.previewSender", { name: who, text: found.text })
+                : found.text,
+        };
+    }
+
+    // One read per room per tick, shared by the sort and the rows.
+    const classicActivity = $derived.by(() => {
+        const map = new Map<string, ReturnType<typeof roomActivity>>();
+        if (!classicList) return map;
+        for (const room of listRooms) map.set(room.roomId, roomActivity(room));
+        return map;
+    });
+    function activityOf(room: Room) {
+        return classicActivity.get(room.roomId) ?? roomActivity(room);
+    }
+    function roomAvatarOf(room: Room): string | null {
+        void roomsState.roomsTick;
+        return getRoomAvatar(room);
+    }
+    function byActivity(rooms: Room[]): Room[] {
+        return [...rooms].sort(byRecency((r) => activityOf(r).ts));
+    }
+
     // Tags mutate in place on the live Room objects, so depend on roomsTick.
     const roomGroups = $derived.by(() => {
         void roomsState.roomsTick;
-        return groupRoomsByTag(visibleRooms, (r) => getRoomTags(r.roomId));
+        const groups = groupRoomsByTag(listRooms, (r) => getRoomTags(r.roomId));
+        if (classicList) groups.normal = byActivity(groups.normal);
+        return groups;
     });
 
     const DM_SORT_LABELS: Record<DmSortOrder, () => string> = {
@@ -624,7 +717,8 @@
         return `zdmb-category:${roomsState.activeSpaceId}:${category.id}`;
     }
     const categoryGroups = $derived.by(() => {
-        if (!roomsState.activeSpaceId || reorderMode) return null;
+        if (!roomsState.activeSpaceId || reorderMode || classicList)
+            return null;
         if (channelCategories.size === 0) return null;
         return groupByCategory(roomGroups.normal, (r) => r.roomId, categoryOf);
     });
@@ -909,7 +1003,9 @@
     );
 
     const showDMs = $derived(
-        roomsState.activeSpaceId === null && roomsState.directRooms.length > 0,
+        roomsState.activeSpaceId === null &&
+            roomsState.directRooms.length > 0 &&
+            !classicHome,
     );
 
     async function handleJoin(room: SpaceChildInfo) {
@@ -1072,7 +1168,6 @@
         before: boolean;
     };
 
-    let reorderMode = $state(false);
     let drag = $state<DragState | null>(null);
 
     function toggleReorderMode() {
@@ -1619,6 +1714,10 @@
             {@const isThread =
                 (void roomsState.roomsTick,
                 bridgedThreadParent(room.roomId)) !== null}
+            <!-- Classic rows carry the room's picture and newest message;
+                 a thread under its channel stays a plain line. -->
+            {@const classicRow = classicList && depth === 0}
+            {@const activity = classicRow ? activityOf(room) : null}
             {@const draggable =
                 reorderMode &&
                 depth === 0 &&
@@ -1686,37 +1785,77 @@
                         ? '1.75rem'
                         : '0.5rem'}{isActive ? ' - 3px' : ''});"
                 >
-                    <div
-                        class="w-5 flex-shrink-0 flex items-center justify-center"
-                    >
-                        {#if unread && !isActive}
-                            <span
-                                class="w-2 h-2 rounded-full {loud || highlight
-                                    ? 'bg-zam-danger'
-                                    : 'bg-zam-textPrimary'} flex-shrink-0"
-                            ></span>
-                        {:else}
-                            <ChannelTypeIcon
-                                kind={channelIconKind(
-                                    (void roomsState.roomsTick,
-                                    bridgedChannel(room.roomId))?.type,
-                                    { isThread, isVideo },
-                                )}
-                                class="w-5 h-5 opacity-70"
-                            />
-                        {/if}
-                    </div>
+                    {#if classicRow}
+                        <Avatar
+                            src={roomAvatarOf(room)}
+                            name={roomName}
+                            id={room.roomId}
+                            size={32}
+                            class="flex-shrink-0"
+                        />
+                    {:else}
+                        <div
+                            class="w-5 flex-shrink-0 flex items-center justify-center"
+                        >
+                            {#if unread && !isActive}
+                                <span
+                                    class="w-2 h-2 rounded-full {loud ||
+                                    highlight
+                                        ? 'bg-zam-danger'
+                                        : 'bg-zam-textPrimary'} flex-shrink-0"
+                                ></span>
+                            {:else}
+                                <ChannelTypeIcon
+                                    kind={channelIconKind(
+                                        (void roomsState.roomsTick,
+                                        bridgedChannel(room.roomId))?.type,
+                                        { isThread, isVideo },
+                                    )}
+                                    class="w-5 h-5 opacity-70"
+                                />
+                            {/if}
+                        </div>
+                    {/if}
                     <!-- Tick dependency: names change by in-place Room
                          mutation (late-seeded state, renames). -->
-                    <span class="flex-1 text-sm truncate" title={roomName}
-                        >{@html renderPlainTextWithTwemoji(roomName)}</span
-                    >
+                    {#if classicRow}
+                        <span class="flex-1 min-w-0 flex flex-col">
+                            <span class="text-sm truncate" title={roomName}
+                                >{@html renderPlainTextWithTwemoji(
+                                    roomName,
+                                )}</span
+                            >
+                            {#if activity?.preview}
+                                <span
+                                    class="text-xs truncate font-normal {unread &&
+                                    !isActive
+                                        ? 'text-zam-textSecondary'
+                                        : 'text-zam-textMuted'}"
+                                    >{@html renderPlainTextWithTwemoji(
+                                        activity.preview,
+                                    )}</span
+                                >
+                            {/if}
+                        </span>
+                    {:else}
+                        <span class="flex-1 text-sm truncate" title={roomName}
+                            >{@html renderPlainTextWithTwemoji(roomName)}</span
+                        >
+                    {/if}
                     {#if mentions > 0 && !isActive}
                         <span
                             class="flex-shrink-0 bg-zam-danger text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
                         >
                             {formatMentionBadge(mentions)}
                         </span>
+                    {:else if classicRow && unread && !isActive}
+                        <span
+                            class="flex-shrink-0 w-2 h-2 me-1 rounded-full {loud ||
+                            highlight
+                                ? 'bg-zam-danger'
+                                : 'bg-zam-textPrimary'}"
+                            aria-label={t("messageArea.unreadNotifications")}
+                        ></span>
                     {/if}
                 </button>
                 {#if draggable}
@@ -1765,7 +1904,176 @@
             {@render callRoster(room)}
         {/snippet}
 
-        {#if visibleRooms.length > 0}
+        {#snippet dmRow(room: Room)}
+            {@const { isActive, unread, highlight, mentions, loud } =
+                roomButton(room)}
+            {@const avatarSrc =
+                (void roomsState.roomsTick, getRoomAvatar(room))}
+            {@const dmName =
+                (void roomsState.roomsTick, getRoomDisplayName(room))}
+            {@const preview = dmPreview.get(room.roomId)}
+            {@const dmPresenceView = dmPresenceViewFor(room)}
+            {@const dmKind =
+                (void roomsState.roomsTick,
+                roomTagKind(getRoomTags(room.roomId)))}
+            {@const dmSection =
+                dmKind === "favourite"
+                    ? "favourite"
+                    : dmKind === "lowPriority"
+                      ? "lowPriority"
+                      : null}
+            {@const dmDraggable = reorderMode && dmSection !== null}
+            <!-- The DM row is a <button>, so the roster can't nest
+             inside it — wrap both as siblings. -->
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div
+                class:touch-none={dmDraggable}
+                class:cursor-grab={dmDraggable}
+                data-room-id={room.roomId}
+                data-section={dmDraggable ? dmSection : undefined}
+                data-list={dmDraggable ? "dm" : undefined}
+                data-nav-room={room.roomId}
+                data-nav-unread={unread ? "" : undefined}
+                data-nav-mention={mentions > 0 ? "" : undefined}
+                use:roomPrefetchRow={room.roomId}
+                onpointerdown={dmDraggable
+                    ? (e) => onRowPointerDown(e, room, dmSection!)
+                    : undefined}
+                onpointermove={dmDraggable ? onRowPointerMove : undefined}
+                onpointerup={dmDraggable ? onRowPointerUp : undefined}
+                onpointercancel={dmDraggable ? onRowPointerCancel : undefined}
+            >
+                {#if dmDraggable && drag?.overId === room.roomId && drag.before}
+                    <div class="h-0.5 mx-2 rounded bg-zam-accent"></div>
+                {/if}
+                <div class="flex items-center">
+                    {#if dmDraggable}
+                        <span
+                            class="flex-shrink-0 ps-1 text-zam-textMuted cursor-grab"
+                        >
+                            <GripVertical size={14} />
+                        </span>
+                    {/if}
+                    <button
+                        onclick={() => {
+                            if (reorderMode) return;
+                            setActiveRoom(room.roomId);
+                        }}
+                        oncontextmenu={(e) => {
+                            e.preventDefault();
+                            if (reorderMode) return;
+                            openContextMenu(
+                                room.roomId,
+                                e.clientX,
+                                e.clientY,
+                                false,
+                            );
+                        }}
+                        use:longPress={{
+                            onTrigger: (x, y) => {
+                                if (reorderMode) return;
+                                openContextMenu(room.roomId, x, y, true);
+                            },
+                        }}
+                        class="flex-1 min-w-0 flex items-center gap-2 pe-2 py-1.5 transition-colors text-start"
+                        class:text-zam-textPrimary={isActive || unread}
+                        class:text-zam-textSecondary={!isActive && !unread}
+                        class:font-semibold={unread}
+                        class:hover:bg-zam-messageHover={!isActive}
+                        class:hover:text-zam-textPrimary={!isActive}
+                        style={isActive
+                            ? "border-inline-start: 3px solid var(--zam-accent); background: linear-gradient(to var(--end-side), var(--zam-bg-selected) 85%, var(--zam-bg-secondary)); padding-inline-start: calc(0.5rem - 3px);"
+                            : "padding-inline-start: 0.5rem;"}
+                    >
+                        <div class="relative flex-shrink-0">
+                            <Avatar
+                                src={avatarSrc}
+                                name={dmName}
+                                size={32}
+                                person
+                            />
+                            <!-- Presence only: a red unread dot here
+                             read as Do Not Disturb. Unread sits at
+                             the row's end instead. -->
+                            <span
+                                title={dmPresenceView?.label}
+                                class="absolute -bottom-0.5 -end-0.5 w-3 h-3 rounded-full border-2 border-zam-backgroundSecondary {dmPresenceView?.dotClass ??
+                                    'bg-zam-offline'}"
+                            ></span>
+                        </div>
+                        <span class="flex-1 min-w-0 flex flex-col">
+                            <span class="text-sm truncate streamer-hide"
+                                >{@html renderPlainTextWithTwemoji(
+                                    dmName,
+                                )}</span
+                            >
+                            {#if preview}
+                                <span
+                                    class="text-xs truncate font-normal {unread &&
+                                    !isActive
+                                        ? 'text-zam-textSecondary'
+                                        : 'text-zam-textMuted'}"
+                                    >{@html renderPlainTextWithTwemoji(
+                                        preview,
+                                    )}</span
+                                >
+                            {/if}
+                        </span>
+                        {#if mentions > 0 && !isActive}
+                            <span
+                                class="flex-shrink-0 bg-zam-danger text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
+                            >
+                                {formatMentionBadge(mentions)}
+                            </span>
+                        {:else if unread && !isActive}
+                            <span
+                                class="flex-shrink-0 w-2 h-2 me-1 rounded-full {loud
+                                    ? 'bg-zam-danger'
+                                    : 'bg-zam-textPrimary'}"
+                                aria-label={t(
+                                    "messageArea.unreadNotifications",
+                                )}
+                            ></span>
+                        {/if}
+                    </button>
+                    {#if dmDraggable}
+                        {@const dmRawOrder =
+                            (void roomsState.roomsTick,
+                            rawOrderOf(room, dmSection!))}
+                        <input
+                            value={dmRawOrder}
+                            title={t("roomList.orderValue")}
+                            class="w-16 me-1 flex-shrink-0 rounded bg-zam-backgroundTertiary px-1 text-xs text-zam-textSecondary"
+                            onpointerdown={(e) => e.stopPropagation()}
+                            onclick={(e) => e.stopPropagation()}
+                            onkeydown={(e) => {
+                                if (e.key === "Enter") e.currentTarget.blur();
+                            }}
+                            onblur={(e) => {
+                                const v = e.currentTarget.value;
+                                if (v !== rawOrderOf(room, dmSection!))
+                                    commitRawOrder(room, dmSection!, v);
+                            }}
+                        />
+                    {/if}
+                </div>
+                {#if dmDraggable && drag?.overId === room.roomId && !drag.before}
+                    <div class="h-0.5 mx-2 rounded bg-zam-accent"></div>
+                {/if}
+                {@render callRoster(room)}
+            </div>
+        {/snippet}
+
+        <!-- A row of the main list: on the classic Home, DMs sit in it too. -->
+        {#snippet listRow(room: Room, section: Section | null, depth: number)}
+            {#if classicHome && directIds.has(room.roomId)}
+                {@render dmRow(room)}
+            {:else}
+                {@render channelRow(room, section, depth)}
+            {/if}
+        {/snippet}
+
+        {#if listRooms.length > 0}
             <div class="mb-2">
                 {#if roomGroups.favourites.length > 0}
                     <!-- px-2 matches the channel rows' 8px left inset (the row
@@ -1779,7 +2087,7 @@
                         {t("roomList.favourites")}
                     </p>
                     {#each nestRooms(roomGroups.favourites) as row (row.item.roomId)}
-                        {@render channelRow(row.item, "favourite", row.depth)}
+                        {@render listRow(row.item, "favourite", row.depth)}
                     {/each}
                 {/if}
                 {#if categoryGroups}
@@ -1835,7 +2143,7 @@
                                 {/if}
                             </button>
                             {#each shown as row (row.item.roomId)}
-                                {@render channelRow(
+                                {@render listRow(
                                     row.item,
                                     "channels",
                                     row.depth,
@@ -1843,7 +2151,7 @@
                             {/each}
                         {:else}
                             {#each rows as row (row.item.roomId)}
-                                {@render channelRow(
+                                {@render listRow(
                                     row.item,
                                     "channels",
                                     row.depth,
@@ -1857,10 +2165,12 @@
                     >
                         {roomsState.activeSpaceId
                             ? t("roomList.channels")
-                            : t("roomList.rooms")}
+                            : classicHome
+                              ? t("roomList.conversations")
+                              : t("roomList.rooms")}
                     </p>
                     {#each nestRooms(roomGroups.normal) as row (row.item.roomId)}
-                        {@render channelRow(
+                        {@render listRow(
                             row.item,
                             roomsState.activeSpaceId ? "channels" : null,
                             row.depth,
@@ -1874,7 +2184,7 @@
                         {t("roomList.lowPriority")}
                     </p>
                     {#each nestRooms(roomGroups.lowPriority) as row (row.item.roomId)}
-                        {@render channelRow(row.item, "lowPriority", row.depth)}
+                        {@render listRow(row.item, "lowPriority", row.depth)}
                     {/each}
                 {/if}
             </div>
@@ -1995,7 +2305,12 @@
             {@const expanded = !collapsedSubspaces.has(collapseKey)}
             {@const hier = hierarchyOf(node.id)}
             {@const kids = spaceChildren(node.id, hier)}
-            {@const rooms = mode === "joined" ? kids.rooms : []}
+            {@const rooms =
+                mode !== "joined"
+                    ? []
+                    : classicList
+                      ? byActivity(kids.rooms)
+                      : kids.rooms}
             {@const unjoined = mode === "browse" ? kids.unjoined : []}
             <!-- Unread is about rooms we are in: only the joined copy shows it. -->
             {@const sub =
@@ -2123,181 +2438,14 @@
                     {t("roomList.directMessages")}
                 </p>
                 {#each sortedDirectRooms as room (room.roomId)}
-                    {@const { isActive, unread, highlight, mentions, loud } =
-                        roomButton(room)}
-                    {@const avatarSrc =
-                        (void roomsState.roomsTick, getRoomAvatar(room))}
-                    {@const dmName =
-                        (void roomsState.roomsTick, getRoomDisplayName(room))}
-                    {@const preview = dmPreview.get(room.roomId)}
-                    {@const dmPresenceView = dmPresenceViewFor(room)}
-                    {@const dmKind =
-                        (void roomsState.roomsTick,
-                        roomTagKind(getRoomTags(room.roomId)))}
-                    {@const dmSection =
-                        dmKind === "favourite"
-                            ? "favourite"
-                            : dmKind === "lowPriority"
-                              ? "lowPriority"
-                              : null}
-                    {@const dmDraggable = reorderMode && dmSection !== null}
-                    <!-- The DM row is a <button>, so the roster can't nest
-                         inside it — wrap both as siblings. -->
-                    <!-- svelte-ignore a11y_no_static_element_interactions -->
-                    <div
-                        class:touch-none={dmDraggable}
-                        class:cursor-grab={dmDraggable}
-                        data-room-id={room.roomId}
-                        data-section={dmDraggable ? dmSection : undefined}
-                        data-list={dmDraggable ? "dm" : undefined}
-                        data-nav-room={room.roomId}
-                        data-nav-unread={unread ? "" : undefined}
-                        data-nav-mention={mentions > 0 ? "" : undefined}
-                        use:roomPrefetchRow={room.roomId}
-                        onpointerdown={dmDraggable
-                            ? (e) => onRowPointerDown(e, room, dmSection!)
-                            : undefined}
-                        onpointermove={dmDraggable
-                            ? onRowPointerMove
-                            : undefined}
-                        onpointerup={dmDraggable ? onRowPointerUp : undefined}
-                        onpointercancel={dmDraggable
-                            ? onRowPointerCancel
-                            : undefined}
-                    >
-                        {#if dmDraggable && drag?.overId === room.roomId && drag.before}
-                            <div class="h-0.5 mx-2 rounded bg-zam-accent"></div>
-                        {/if}
-                        <div class="flex items-center">
-                            {#if dmDraggable}
-                                <span
-                                    class="flex-shrink-0 ps-1 text-zam-textMuted cursor-grab"
-                                >
-                                    <GripVertical size={14} />
-                                </span>
-                            {/if}
-                            <button
-                                onclick={() => {
-                                    if (reorderMode) return;
-                                    setActiveRoom(room.roomId);
-                                }}
-                                oncontextmenu={(e) => {
-                                    e.preventDefault();
-                                    if (reorderMode) return;
-                                    openContextMenu(
-                                        room.roomId,
-                                        e.clientX,
-                                        e.clientY,
-                                        false,
-                                    );
-                                }}
-                                use:longPress={{
-                                    onTrigger: (x, y) => {
-                                        if (reorderMode) return;
-                                        openContextMenu(
-                                            room.roomId,
-                                            x,
-                                            y,
-                                            true,
-                                        );
-                                    },
-                                }}
-                                class="flex-1 min-w-0 flex items-center gap-2 pe-2 py-1.5 transition-colors text-start"
-                                class:text-zam-textPrimary={isActive || unread}
-                                class:text-zam-textSecondary={!isActive &&
-                                    !unread}
-                                class:font-semibold={unread}
-                                class:hover:bg-zam-messageHover={!isActive}
-                                class:hover:text-zam-textPrimary={!isActive}
-                                style={isActive
-                                    ? "border-inline-start: 3px solid var(--zam-accent); background: linear-gradient(to var(--end-side), var(--zam-bg-selected) 85%, var(--zam-bg-secondary)); padding-inline-start: calc(0.5rem - 3px);"
-                                    : "padding-inline-start: 0.5rem;"}
-                            >
-                                <div class="relative flex-shrink-0">
-                                    <Avatar
-                                        src={avatarSrc}
-                                        name={dmName}
-                                        size={32}
-                                        person
-                                    />
-                                    <!-- Presence only: a red unread dot here
-                                         read as Do Not Disturb. Unread sits at
-                                         the row's end instead. -->
-                                    <span
-                                        title={dmPresenceView?.label}
-                                        class="absolute -bottom-0.5 -end-0.5 w-3 h-3 rounded-full border-2 border-zam-backgroundSecondary {dmPresenceView?.dotClass ??
-                                            'bg-zam-offline'}"
-                                    ></span>
-                                </div>
-                                <span class="flex-1 min-w-0 flex flex-col">
-                                    <span class="text-sm truncate streamer-hide"
-                                        >{@html renderPlainTextWithTwemoji(
-                                            dmName,
-                                        )}</span
-                                    >
-                                    {#if preview}
-                                        <span
-                                            class="text-xs truncate font-normal {unread &&
-                                            !isActive
-                                                ? 'text-zam-textSecondary'
-                                                : 'text-zam-textMuted'}"
-                                            >{@html renderPlainTextWithTwemoji(
-                                                preview,
-                                            )}</span
-                                        >
-                                    {/if}
-                                </span>
-                                {#if mentions > 0 && !isActive}
-                                    <span
-                                        class="flex-shrink-0 bg-zam-danger text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
-                                    >
-                                        {formatMentionBadge(mentions)}
-                                    </span>
-                                {:else if unread && !isActive}
-                                    <span
-                                        class="flex-shrink-0 w-2 h-2 me-1 rounded-full {loud
-                                            ? 'bg-zam-danger'
-                                            : 'bg-zam-textPrimary'}"
-                                        aria-label={t(
-                                            "messageArea.unreadNotifications",
-                                        )}
-                                    ></span>
-                                {/if}
-                            </button>
-                            {#if dmDraggable}
-                                {@const dmRawOrder =
-                                    (void roomsState.roomsTick,
-                                    rawOrderOf(room, dmSection!))}
-                                <input
-                                    value={dmRawOrder}
-                                    title={t("roomList.orderValue")}
-                                    class="w-16 me-1 flex-shrink-0 rounded bg-zam-backgroundTertiary px-1 text-xs text-zam-textSecondary"
-                                    onpointerdown={(e) => e.stopPropagation()}
-                                    onclick={(e) => e.stopPropagation()}
-                                    onkeydown={(e) => {
-                                        if (e.key === "Enter")
-                                            e.currentTarget.blur();
-                                    }}
-                                    onblur={(e) => {
-                                        const v = e.currentTarget.value;
-                                        if (v !== rawOrderOf(room, dmSection!))
-                                            commitRawOrder(room, dmSection!, v);
-                                    }}
-                                />
-                            {/if}
-                        </div>
-                        {#if dmDraggable && drag?.overId === room.roomId && !drag.before}
-                            <div class="h-0.5 mx-2 rounded bg-zam-accent"></div>
-                        {/if}
-                        {@render callRoster(room)}
-                    </div>
+                    {@render dmRow(room)}
                 {/each}
             </div>
         {/if}
 
-        {#if listLoading && visibleRooms.length === 0 && !showDMs}
+        {#if listLoading && listRooms.length === 0 && !showDMs}
             <SkeletonRows count={8} />
-        {:else if visibleRooms.length === 0 && unjoinedRooms.length === 0 && childSpaces.length === 0 && !roomsState.hierarchyLoading && !showDMs}
+        {:else if listRooms.length === 0 && unjoinedRooms.length === 0 && childSpaces.length === 0 && !roomsState.hierarchyLoading && !showDMs}
             <p class="px-4 py-8 text-sm text-zam-textMuted text-center">
                 {t("roomList.noRoomsYet")}
             </p>

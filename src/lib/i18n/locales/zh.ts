@@ -208,6 +208,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.drawPeopleSNamesInThe":
         "用每个人在个人资料中选择的颜色显示其名称。关闭后，所有人都使用普通文字颜色。",
     "appearanceSettings.keepRoomListOpen": "保持房间列表打开",
+    "appearanceSettings.roomListStyle": "房间列表样式",
+    "appearanceSettings.roomListStyleHint":
+        "频道按空间中的顺序列出房间。经典将所有内容按最近活动排成一个列表，显示头像和最新消息，并在主页中混入私信。",
+    "appearanceSettings.roomListChannels": "频道",
+    "appearanceSettings.roomListClassic": "经典",
     "appearanceSettings.donTAutoCloseTheRoom":
         "在空间或主页之间切换时不自动关闭房间列表。打开房间或私信时始终会关闭它。",
     "appearanceSettings.timestamps": "时间戳",
@@ -2351,6 +2356,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.requestToJoin": "申请加入",
     "roomList.directMessages": "私信",
     "roomList.previewYou": "你：{text}",
+    "roomList.previewSender": "{name}：{text}",
+    "roomList.conversations": "对话",
     "roomList.noRoomsYet": "还没有房间",
     "roomList.emptyCategory": "没有房间",
     "roomList.copyRoomLink": "复制房间链接",
@@ -4398,6 +4405,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.proxy": "代理",
     "settingsSearch.reduceMotion": "减少动态效果",
     "settingsSearch.keepRoomListOpen": "保持房间列表打开",
+    "settingsSearch.roomListStyle": "房间列表样式",
     "settingsSearch.customEmotes": "自定义表情",
     "settingsSearch.pushNotificationsPermission": "推送通知权限",
     "settingsSearch.notificationSound": "通知声音",

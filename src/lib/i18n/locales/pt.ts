@@ -217,6 +217,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.drawPeopleSNamesInThe":
         "Exibe o nome das pessoas na cor que elas escolheram no perfil. Desative para usar a cor de texto normal para todos.",
     "appearanceSettings.keepRoomListOpen": "Manter a lista de salas aberta",
+    "appearanceSettings.roomListStyle": "Estilo da lista de salas",
+    "appearanceSettings.roomListStyleHint":
+        "Canais mostra as salas na ordem do espaço. Clássico põe tudo numa lista por atividade recente, com imagens e a mensagem mais nova, e mistura as mensagens diretas no Início.",
+    "appearanceSettings.roomListChannels": "Canais",
+    "appearanceSettings.roomListClassic": "Clássico",
     "appearanceSettings.donTAutoCloseTheRoom":
         "Não fecha a lista de salas automaticamente ao alternar entre espaços ou o Início. Abrir uma sala ou mensagem direta sempre a fecha.",
     "appearanceSettings.timestamps": "Data e hora",
@@ -2521,6 +2526,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.requestToJoin": "Pedir para entrar",
     "roomList.directMessages": "Mensagens diretas",
     "roomList.previewYou": "Você: {text}",
+    "roomList.previewSender": "{name}: {text}",
+    "roomList.conversations": "Conversas",
     "roomList.noRoomsYet": "Nenhuma sala ainda",
     "roomList.emptyCategory": "Nenhuma sala",
     "roomList.copyRoomLink": "Copiar link da sala",
@@ -4844,6 +4851,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.proxy": "Proxy",
     "settingsSearch.reduceMotion": "Reduzir movimento",
     "settingsSearch.keepRoomListOpen": "Manter a lista de salas aberta",
+    "settingsSearch.roomListStyle": "Estilo da lista de salas",
     "settingsSearch.customEmotes": "Emotes personalizados",
     "settingsSearch.pushNotificationsPermission":
         "Permissão de notificações push",

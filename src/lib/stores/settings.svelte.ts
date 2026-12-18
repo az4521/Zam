@@ -273,6 +273,17 @@ function readSoundInterval(): number {
     return v === null ? MIN_SOUND_INTERVAL_MS : clampSoundInterval(Number(v));
 }
 
+/** How the room list draws rooms: "channels" (Discord-style channel rows,
+ *  in the order the space or tags give) or "classic" (one list ordered by
+ *  latest activity, each row with its avatar and newest message). */
+export type RoomListStyle = "channels" | "classic";
+
+function readRoomListStyle(): RoomListStyle {
+    return readAccountString("roomListStyle") === "classic"
+        ? "classic"
+        : "channels";
+}
+
 function readDmSortOrder(): DmSortOrder {
     const v = readAccountString("dmSortOrder");
     return isDmSortOrder(v) ? v : "recent";
@@ -746,6 +757,8 @@ export const settingsState = $state({
     doNotDisturb: readAccountBool("doNotDisturb", false),
     /** How untagged DMs are ordered (the DM list's header menu). */
     dmSortOrder: readDmSortOrder(),
+    /** Room list layout (Appearance); per account. */
+    roomListStyle: readRoomListStyle(),
     /** The presence status_msg we last mirrored our profile status into. A
      *  presence update without a status_msg clears it on some servers, so it
      *  is re-sent with every presence change. */
@@ -1323,6 +1336,7 @@ export function reloadAccountSettings(): void {
     );
     settingsState.doNotDisturb = readAccountBool("doNotDisturb", false);
     settingsState.dmSortOrder = readDmSortOrder();
+    settingsState.roomListStyle = readRoomListStyle();
     settingsState.ownStatusMessage =
         readAccountString("ownStatusMessage") ?? "";
     settingsState.audioInputDeviceId =
@@ -1993,6 +2007,11 @@ export function setDoNotDisturbSetting(value: boolean): void {
 export function setDmSortOrder(value: DmSortOrder): void {
     settingsState.dmSortOrder = value;
     writeAccountString("dmSortOrder", value);
+}
+
+export function setRoomListStyle(value: RoomListStyle): void {
+    settingsState.roomListStyle = value;
+    writeAccountString("roomListStyle", value);
 }
 
 export function setOwnPresenceSetting(value: PresenceState): void {
