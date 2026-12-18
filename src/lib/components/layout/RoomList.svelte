@@ -818,9 +818,12 @@
     }
 
     /**
-     * Whether `node` belongs in a section. With the joined rooms: a space we
-     * are in, or one holding a room we are in. Under Browse: one holding a room
-     * we are not in, or one whose listing is not read yet (drawing it is what
+     * Whether `node` belongs in a section. With the joined rooms: one holding
+     * a room we are in (at any depth), or a space we are in that has nothing
+     * to browse either, so an empty space still shows somewhere. Being in the
+     * space alone is not enough: one whose rooms we are all outside would be
+     * an empty "No rooms" category here. Under Browse: one holding a room we
+     * are not in, or one whose listing is not read yet (drawing it is what
      * reads it; it drops out if there is nothing to browse).
      */
     function showsIn(
@@ -829,7 +832,6 @@
         ancestors: string[],
     ): boolean {
         const hier = hierarchyOf(node.id);
-        if (mode === "joined" && node.joined) return true;
         if (mode === "browse" && !hier) return true;
         const kids = spaceChildren(node.id, hier);
         if (
@@ -837,8 +839,13 @@
         )
             return true;
         const up = [...ancestors, node.id];
-        return nestedOf(node, kids, ancestors).some((c) =>
-            showsIn(c, mode, up),
+        if (nestedOf(node, kids, ancestors).some((c) => showsIn(c, mode, up)))
+            return true;
+        return (
+            mode === "joined" &&
+            node.joined &&
+            !!hier &&
+            !showsIn(node, "browse", ancestors)
         );
     }
 
