@@ -9,6 +9,7 @@
     import {
         getRoomAvatar,
         getKnownUserDisplayName,
+        getTombstone,
         getRoomDisplayName,
         getHighlightCount,
         getRoomUnreadInfo,
@@ -80,7 +81,10 @@
         Circle,
         Check,
         MonitorSmartphone,
+        Search,
+        X,
     } from "lucide-svelte";
+    import { matchScore } from "$lib/keybinds/quickSwitcherMatch";
     import { presenceFor } from "$lib/stores/presence.svelte";
     import { settingsState, setDmSortOrder } from "$lib/stores/settings.svelte";
     import { resolveDisplayName } from "$lib/utils/displayName";
@@ -600,9 +604,15 @@
     // Tags mutate in place on the live Room objects, so depend on roomsTick.
     const roomGroups = $derived.by(() => {
         void roomsState.roomsTick;
-        const groups = groupRoomsByTag(listRooms, (r) => getRoomTags(r.roomId));
+        // An upgraded room we are still in goes to Old rooms at the end, out
+        // of the way of the room that replaced it.
+        const current: Room[] = [];
+        const old: Room[] = [];
+        for (const room of listRooms)
+            (getTombstone(room) ? old : current).push(room);
+        const groups = groupRoomsByTag(current, (r) => getRoomTags(r.roomId));
         if (classicList) groups.normal = byActivity(groups.normal);
-        return groups;
+        return { ...groups, old };
     });
 
     const DM_SORT_LABELS: Record<DmSortOrder, () => string> = {
@@ -836,6 +846,72 @@
     const joinedChildSpaces = $derived(
         childSpaces.filter((s) => showsIn(s, "joined", topAncestors)),
     );
+    // ── Filter (header search button): narrow this view's rooms by name ──
+    let filterOpen = $state(false);
+    let filterText = $state("");
+    const filterQuery = $derived(filterOpen ? filterText.trim() : "");
+
+    // autofocus alone loses to the composer's own focus handling.
+    function focusOnOpen(el: HTMLInputElement) {
+        requestAnimationFrame(() => el.focus());
+    }
+
+    function closeFilter() {
+        filterOpen = false;
+        filterText = "";
+    }
+
+    /** Every joined room this view holds: Home's rooms and DMs, or the
+     *  space's rooms and those of its sub-spaces (as far as they are read). */
+    function viewRooms(): Room[] {
+        if (roomsState.activeSpaceId === null)
+            return [...roomsState.orphanRooms, ...roomsState.directRooms];
+        const out = new Map<string, Room>();
+        for (const r of roomsState.roomsInSpace) out.set(r.roomId, r);
+        const seen = new Set<string>([roomsState.activeSpaceId]);
+        const walk = (spaces: SubSpace[]) => {
+            for (const sp of spaces) {
+                if (seen.has(sp.id)) continue;
+                seen.add(sp.id);
+                const kids = spaceChildren(sp.id, hierarchyOf(sp.id));
+                for (const r of kids.rooms) out.set(r.roomId, r);
+                walk(kids.spaces);
+            }
+        };
+        walk(childSpaces);
+        return [...out.values()];
+    }
+
+    // Best match first (whole-name prefix, word start, substring, letters
+    // in order), then by name; upgraded rooms after every current one.
+    const filteredRooms = $derived.by(() => {
+        if (!filterQuery) return [];
+        void roomsState.roomsTick;
+        const scored: {
+            room: Room;
+            score: number;
+            name: string;
+            old: boolean;
+        }[] = [];
+        for (const room of viewRooms()) {
+            const name = getRoomDisplayName(room);
+            const alias = room.getCanonicalAlias() ?? "";
+            const score = Math.max(
+                matchScore(name, filterQuery) ?? -Infinity,
+                matchScore(alias, filterQuery) ?? -Infinity,
+            );
+            if (score > -Infinity)
+                scored.push({ room, score, name, old: !!getTombstone(room) });
+        }
+        scored.sort(
+            (a, b) =>
+                Number(a.old) - Number(b.old) ||
+                b.score - a.score ||
+                a.name.localeCompare(b.name),
+        );
+        return scored.map((x) => x.room);
+    });
+
     const browseChildSpaces = $derived(
         childSpaces.filter((s) => showsIn(s, "browse", topAncestors)),
     );
@@ -1378,6 +1454,18 @@
                 class="w-3.5 h-3.5 border-2 border-zam-textMuted border-t-transparent rounded-full animate-spin flex-shrink-0"
             ></div>
         {/if}
+        <!-- Filter this view's rooms by name. -->
+        <button
+            onclick={() => (filterOpen ? closeFilter() : (filterOpen = true))}
+            class="p-1 rounded transition-colors flex-shrink-0 hover:bg-zam-messageHover {filterOpen
+                ? 'text-zam-accent'
+                : 'text-zam-textMuted hover:text-zam-textPrimary'}"
+            title={t("roomList.search")}
+            aria-label={t("roomList.search")}
+            aria-pressed={filterOpen}
+        >
+            <Search size={16} />
+        </button>
         <!-- Reorder-mode toggle -->
         {#if canReorderAnything}
             <button
@@ -1516,6 +1604,44 @@
             </div>
         {/if}
     </div>
+
+    {#if filterOpen}
+        <div class="px-2 py-2 border-b border-zam-divider flex-shrink-0">
+            <div
+                class="flex items-center gap-1 rounded bg-zam-backgroundTertiary px-2"
+            >
+                <Search size={14} class="flex-shrink-0 text-zam-textMuted" />
+                <input
+                    bind:value={filterText}
+                    use:focusOnOpen
+                    type="text"
+                    placeholder={t("roomList.filterPlaceholder")}
+                    aria-label={t("roomList.filterPlaceholder")}
+                    class="flex-1 min-w-0 bg-transparent py-1.5 text-sm text-zam-textPrimary placeholder-zam-textMuted outline-none"
+                    onkeydown={(e) => {
+                        if (e.key === "Escape") {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            closeFilter();
+                        } else if (e.key === "Enter" && filteredRooms[0]) {
+                            setActiveRoom(filteredRooms[0].roomId);
+                        }
+                    }}
+                />
+                {#if filterText}
+                    <button
+                        type="button"
+                        class="p-0.5 rounded text-zam-textMuted hover:text-zam-textPrimary"
+                        title={t("roomList.filterClear")}
+                        aria-label={t("roomList.filterClear")}
+                        onclick={() => (filterText = "")}
+                    >
+                        <X size={14} />
+                    </button>
+                {/if}
+            </div>
+        </div>
+    {/if}
 
     <!-- Room list -->
     <div class="flex-1 overflow-y-auto">
@@ -2073,377 +2199,430 @@
             {/if}
         {/snippet}
 
-        {#if listRooms.length > 0}
-            <div class="mb-2">
-                {#if roomGroups.favourites.length > 0}
-                    <!-- px-2 matches the channel rows' 8px left inset (the row
+        {#if filterQuery}
+            <!-- Matches from this view, flat: DMs as DM rows. -->
+            {#each filteredRooms as room (room.roomId)}
+                {#if directIds.has(room.roomId)}
+                    {@render dmRow(room)}
+                {:else}
+                    {@render channelRow(room, null, 0)}
+                {/if}
+            {:else}
+                <p class="px-4 py-8 text-sm text-zam-textMuted text-center">
+                    {t("roomList.filterNoMatches")}
+                </p>
+            {/each}
+        {:else}
+            {#if listRooms.length > 0}
+                <div class="mb-2">
+                    {#if roomGroups.favourites.length > 0}
+                        <!-- px-2 matches the channel rows' 8px left inset (the row
                          button's padding-left: 0.5rem). MemberList and the
                          context menus use other values on purpose: a heading's
                          inset tracks the rows it labels, so don't collapse the
                          three panels onto one number. -->
-                    <p
-                        class="px-2 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                    >
-                        {t("roomList.favourites")}
-                    </p>
-                    {#each nestRooms(roomGroups.favourites) as row (row.item.roomId)}
-                        {@render listRow(row.item, "favourite", row.depth)}
-                    {/each}
-                {/if}
-                {#if categoryGroups}
-                    {#each categoryGroups as group (group.category?.id ?? "")}
-                        {@const rows = nestRooms(group.items)}
-                        {#if group.category}
-                            {@const cat = group.category}
-                            {@const expanded = !collapsedSubspaces.has(
-                                categoryKey(cat),
-                            )}
-                            <!-- Collapsed like Discord: only the open channel
+                        <p
+                            class="px-2 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                        >
+                            {t("roomList.favourites")}
+                        </p>
+                        {#each nestRooms(roomGroups.favourites) as row (row.item.roomId)}
+                            {@render listRow(row.item, "favourite", row.depth)}
+                        {/each}
+                    {/if}
+                    {#if categoryGroups}
+                        {#each categoryGroups as group (group.category?.id ?? "")}
+                            {@const rows = nestRooms(group.items)}
+                            {#if group.category}
+                                {@const cat = group.category}
+                                {@const expanded = !collapsedSubspaces.has(
+                                    categoryKey(cat),
+                                )}
+                                <!-- Collapsed like Discord: only the open channel
                                  stays visible; the header shows hidden unread. -->
-                            {@const shown = expanded
-                                ? rows
-                                : rows.filter(
-                                      (r) => roomButton(r.item).isActive,
-                                  )}
-                            {@const hiddenUnread =
-                                !expanded &&
-                                rows.some(
-                                    (r) =>
-                                        !roomButton(r.item).isActive &&
-                                        roomButton(r.item).unread,
-                                )}
-                            <button
-                                type="button"
-                                onclick={() => toggleSubspace(categoryKey(cat))}
-                                aria-expanded={expanded}
-                                title={cat.name}
-                                class="w-full flex items-center gap-1 px-2 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-start transition-colors {hiddenUnread
-                                    ? 'text-zam-textPrimary'
-                                    : 'text-zam-textMuted hover:text-zam-textSecondary'}"
+                                {@const shown = expanded
+                                    ? rows
+                                    : rows.filter(
+                                          (r) => roomButton(r.item).isActive,
+                                      )}
+                                {@const hiddenUnread =
+                                    !expanded &&
+                                    rows.some(
+                                        (r) =>
+                                            !roomButton(r.item).isActive &&
+                                            roomButton(r.item).unread,
+                                    )}
+                                <button
+                                    type="button"
+                                    onclick={() =>
+                                        toggleSubspace(categoryKey(cat))}
+                                    aria-expanded={expanded}
+                                    title={cat.name}
+                                    class="w-full flex items-center gap-1 px-2 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-start transition-colors {hiddenUnread
+                                        ? 'text-zam-textPrimary'
+                                        : 'text-zam-textMuted hover:text-zam-textSecondary'}"
+                                >
+                                    <svg
+                                        class="w-3 h-3 flex-shrink-0 transition-transform {expanded
+                                            ? ''
+                                            : '-rotate-90'}"
+                                        fill="currentColor"
+                                        viewBox="0 0 24 24"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M7 10l5 5 5-5z" />
+                                    </svg>
+                                    <span class="flex-1 min-w-0 truncate"
+                                        >{@html renderPlainTextWithTwemoji(
+                                            cat.name,
+                                        )}</span
+                                    >
+                                    {#if hiddenUnread}
+                                        <span
+                                            class="w-2 h-2 flex-shrink-0 rounded-full bg-zam-textPrimary"
+                                        ></span>
+                                    {/if}
+                                </button>
+                                {#each shown as row (row.item.roomId)}
+                                    {@render listRow(
+                                        row.item,
+                                        "channels",
+                                        row.depth,
+                                    )}
+                                {/each}
+                            {:else}
+                                {#each rows as row (row.item.roomId)}
+                                    {@render listRow(
+                                        row.item,
+                                        "channels",
+                                        row.depth,
+                                    )}
+                                {/each}
+                            {/if}
+                        {/each}
+                    {:else if roomGroups.normal.length > 0}
+                        <p
+                            class="px-2 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                        >
+                            {roomsState.activeSpaceId
+                                ? t("roomList.channels")
+                                : classicHome
+                                  ? t("roomList.conversations")
+                                  : t("roomList.rooms")}
+                        </p>
+                        {#each nestRooms(roomGroups.normal) as row (row.item.roomId)}
+                            {@render listRow(
+                                row.item,
+                                roomsState.activeSpaceId ? "channels" : null,
+                                row.depth,
+                            )}
+                        {/each}
+                    {/if}
+                    {#if roomGroups.lowPriority.length > 0}
+                        <p
+                            class="px-2 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                        >
+                            {t("roomList.lowPriority")}
+                        </p>
+                        {#each nestRooms(roomGroups.lowPriority) as row (row.item.roomId)}
+                            {@render listRow(
+                                row.item,
+                                "lowPriority",
+                                row.depth,
+                            )}
+                        {/each}
+                    {/if}
+                    {#if roomGroups.old.length > 0}
+                        {@const oldOpen = !collapsedSubspaces.has("old-rooms")}
+                        <button
+                            type="button"
+                            onclick={() => toggleSubspace("old-rooms")}
+                            aria-expanded={oldOpen}
+                            class="w-full flex items-center gap-1 px-2 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-start text-zam-textMuted hover:text-zam-textSecondary transition-colors"
+                        >
+                            <svg
+                                class="w-3 h-3 flex-shrink-0 transition-transform {oldOpen
+                                    ? ''
+                                    : '-rotate-90'}"
+                                fill="currentColor"
+                                viewBox="0 0 24 24"
+                                aria-hidden="true"
                             >
-                                <svg
-                                    class="w-3 h-3 flex-shrink-0 transition-transform {expanded
-                                        ? ''
-                                        : '-rotate-90'}"
-                                    fill="currentColor"
-                                    viewBox="0 0 24 24"
-                                    aria-hidden="true"
-                                >
-                                    <path d="M7 10l5 5 5-5z" />
-                                </svg>
-                                <span class="flex-1 min-w-0 truncate"
-                                    >{@html renderPlainTextWithTwemoji(
-                                        cat.name,
-                                    )}</span
-                                >
-                                {#if hiddenUnread}
-                                    <span
-                                        class="w-2 h-2 flex-shrink-0 rounded-full bg-zam-textPrimary"
-                                    ></span>
-                                {/if}
-                            </button>
-                            {#each shown as row (row.item.roomId)}
-                                {@render listRow(
-                                    row.item,
-                                    "channels",
-                                    row.depth,
-                                )}
-                            {/each}
-                        {:else}
-                            {#each rows as row (row.item.roomId)}
-                                {@render listRow(
-                                    row.item,
-                                    "channels",
-                                    row.depth,
-                                )}
+                                <path d="M7 10l5 5 5-5z" />
+                            </svg>
+                            <span class="flex-1 min-w-0 truncate"
+                                >{t("roomList.oldRooms")}</span
+                            >
+                        </button>
+                        {#if oldOpen}
+                            {#each roomGroups.old as room (room.roomId)}
+                                {@render listRow(room, null, 0)}
                             {/each}
                         {/if}
-                    {/each}
-                {:else if roomGroups.normal.length > 0}
-                    <p
-                        class="px-2 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                    >
-                        {roomsState.activeSpaceId
-                            ? t("roomList.channels")
-                            : classicHome
-                              ? t("roomList.conversations")
-                              : t("roomList.rooms")}
-                    </p>
-                    {#each nestRooms(roomGroups.normal) as row (row.item.roomId)}
-                        {@render listRow(
-                            row.item,
-                            roomsState.activeSpaceId ? "channels" : null,
-                            row.depth,
-                        )}
-                    {/each}
-                {/if}
-                {#if roomGroups.lowPriority.length > 0}
-                    <p
-                        class="px-2 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                    >
-                        {t("roomList.lowPriority")}
-                    </p>
-                    {#each nestRooms(roomGroups.lowPriority) as row (row.item.roomId)}
-                        {@render listRow(row.item, "lowPriority", row.depth)}
-                    {/each}
-                {/if}
-            </div>
-        {/if}
+                    {/if}
+                </div>
+            {/if}
 
-        <!-- A space child we haven't joined: join / knock in place -->
-        {#snippet unjoinedRow(room: SpaceChildInfo)}
-            {@const isJoining = joiningIds.has(room.roomId)}
-            {@const tag =
-                (void roomsState.roomsTick, bridgedChannel(room.roomId))}
-            <!-- Same row geometry as channelRow (flex, py-1.5, 0.5rem inset,
+            <!-- A space child we haven't joined: join / knock in place -->
+            {#snippet unjoinedRow(room: SpaceChildInfo)}
+                {@const isJoining = joiningIds.has(room.roomId)}
+                {@const tag =
+                    (void roomsState.roomsTick, bridgedChannel(room.roomId))}
+                <!-- Same row geometry as channelRow (flex, py-1.5, 0.5rem inset,
                  w-5 icon slot, single-line name) so joined and unjoined rows
                  share height, hover and spacing. The member count lives in
                  the tooltip rather than a second line. -->
-            <div
-                class="group flex items-center transition-colors hover:bg-zam-messageHover"
-            >
                 <div
-                    class="flex-1 flex items-center gap-2 py-1.5 min-w-0"
-                    style="padding-inline-start: 0.5rem;"
-                    title={room.numMembers > 0
-                        ? t("roomList.members", {
-                              numMembers: room.numMembers,
-                          })
-                        : undefined}
+                    class="group flex items-center transition-colors hover:bg-zam-messageHover"
                 >
                     <div
-                        class="w-5 flex-shrink-0 flex items-center justify-center"
+                        class="flex-1 flex items-center gap-2 py-1.5 min-w-0"
+                        style="padding-inline-start: 0.5rem;"
+                        title={room.numMembers > 0
+                            ? t("roomList.members", {
+                                  numMembers: room.numMembers,
+                              })
+                            : undefined}
                     >
-                        <ChannelTypeIcon
-                            kind={channelIconKind(tag?.type)}
-                            class="w-5 h-5 opacity-70"
-                        />
+                        <div
+                            class="w-5 flex-shrink-0 flex items-center justify-center"
+                        >
+                            <ChannelTypeIcon
+                                kind={channelIconKind(tag?.type)}
+                                class="w-5 h-5 opacity-70"
+                            />
+                        </div>
+                        <span
+                            class="flex-1 text-sm text-zam-textSecondary group-hover:text-zam-textPrimary truncate transition-colors"
+                            >{@html renderPlainTextWithTwemoji(
+                                tag?.name || room.name || "",
+                            )}</span
+                        >
                     </div>
-                    <span
-                        class="flex-1 text-sm text-zam-textSecondary group-hover:text-zam-textPrimary truncate transition-colors"
-                        >{@html renderPlainTextWithTwemoji(
-                            tag?.name || room.name || "",
-                        )}</span
-                    >
-                </div>
 
-                {#if room.isKnocked}
-                    <!-- Pending knock: state chip + cancel on hover -->
-                    <span
-                        class="flex-shrink-0 me-2 text-xs font-semibold text-zam-textMuted group-hover:hidden"
-                        >{t("roomList.requested")}</span
-                    >
-                    <button
-                        onclick={() => handleCancelKnock(room.roomId)}
-                        disabled={isJoining}
-                        class="flex-shrink-0 me-1 px-2 py-0.5 text-xs font-semibold rounded border border-zam-divider text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-60 disabled:cursor-not-allowed hidden group-hover:block"
-                    >
-                        {t("roomList.cancelRequest")}
-                    </button>
-                {:else}
-                    <!-- Join button -->
-                    <button
-                        onclick={() => handleJoin(room)}
-                        disabled={isJoining}
-                        class="flex-shrink-0 me-1 px-2 py-0.5 text-xs font-semibold rounded bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed opacity-0 group-hover:opacity-100"
-                    >
-                        {#if isJoining}
-                            <span class="flex items-center gap-1">
-                                <span
-                                    class="w-3 h-3 border-2 border-white/40 border-t-white rounded-full animate-spin"
-                                ></span>
-                            </span>
-                        {:else}
-                            {t("common.join")}
-                        {/if}
-                    </button>
-                {/if}
-            </div>
-            {#if knockPromptId === room.roomId && !room.isKnocked}
-                <div
-                    class="mx-2 mb-1.5 p-2 rounded bg-zam-backgroundTertiary flex flex-col gap-1.5"
-                >
-                    <p class="text-xs text-zam-textMuted">
-                        {t("roomList.youCanTJoinThisRoom")}
-                    </p>
-                    <input
-                        bind:value={knockReason}
-                        placeholder={t("common.reasonOptional")}
-                        class="w-full px-2 py-1 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-xs"
-                    />
-                    {#if knockError}
-                        <p class="text-xs text-zam-danger">
-                            {knockError}
-                        </p>
-                    {/if}
-                    <div class="flex justify-end gap-1.5">
-                        <button
-                            onclick={() => (knockPromptId = null)}
-                            class="px-2 py-0.5 text-xs font-medium rounded text-zam-textMuted hover:text-zam-textPrimary transition-colors"
-                            >{t("roomList.notNow")}</button
+                    {#if room.isKnocked}
+                        <!-- Pending knock: state chip + cancel on hover -->
+                        <span
+                            class="flex-shrink-0 me-2 text-xs font-semibold text-zam-textMuted group-hover:hidden"
+                            >{t("roomList.requested")}</span
                         >
                         <button
-                            onclick={() => handleKnock(room)}
+                            onclick={() => handleCancelKnock(room.roomId)}
                             disabled={isJoining}
-                            class="px-2 py-0.5 text-xs font-semibold rounded bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-60"
-                            >{t("roomList.requestToJoin")}</button
+                            class="flex-shrink-0 me-1 px-2 py-0.5 text-xs font-semibold rounded border border-zam-divider text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-60 disabled:cursor-not-allowed hidden group-hover:block"
                         >
-                    </div>
-                </div>
-            {/if}
-        {/snippet}
-
-        <!-- A sub-space, rendered as a collapsible category (recursive) -->
-        {#snippet spaceCategory(
-            node: SubSpace,
-            depth: number,
-            ancestors: string[],
-            mode: CategoryMode,
-        )}
-            {@const collapseKey =
-                mode === "browse" ? `browse:${node.id}` : node.id}
-            {@const expanded = !collapsedSubspaces.has(collapseKey)}
-            {@const hier = hierarchyOf(node.id)}
-            {@const kids = spaceChildren(node.id, hier)}
-            {@const rooms =
-                mode !== "joined"
-                    ? []
-                    : classicList
-                      ? byActivity(kids.rooms)
-                      : kids.rooms}
-            {@const unjoined = mode === "browse" ? kids.unjoined : []}
-            <!-- Unread is about rooms we are in: only the joined copy shows it. -->
-            {@const sub =
-                expanded || mode === "browse" ? null : subtreeState(node.id)}
-            <!-- Spinner only when there's nothing cached to show meanwhile. -->
-            {@const loading = subHierarchyLoading.has(node.id) && !hier}
-            {@const nestedSpaces = nestedOf(node, kids, ancestors).filter((c) =>
-                showsIn(c, mode, [...ancestors, node.id]),
-            )}
-            <div
-                class="mb-1"
-                use:loadSubHierarchy={{ id: node.id, depth, expanded }}
-            >
-                <button
-                    type="button"
-                    onclick={() => toggleSubspace(collapseKey)}
-                    aria-expanded={expanded}
-                    title={node.name}
-                    class="w-full flex items-center gap-1 px-2 py-1 text-xs font-semibold uppercase tracking-wide text-start transition-colors {sub?.hasActive ||
-                    sub?.unread
-                        ? 'text-zam-textPrimary'
-                        : 'text-zam-textMuted hover:text-zam-textSecondary'}"
-                >
-                    <svg
-                        class="w-3 h-3 flex-shrink-0 transition-transform {expanded
-                            ? ''
-                            : '-rotate-90'}"
-                        fill="currentColor"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                    >
-                        <path d="M7 10l5 5 5-5z" />
-                    </svg>
-                    <span class="flex-1 min-w-0 truncate"
-                        >{@html renderPlainTextWithTwemoji(node.name)}</span
-                    >
-                    {#if loading}
-                        <span
-                            class="w-3 h-3 flex-shrink-0 border-2 border-zam-textMuted border-t-transparent rounded-full animate-spin"
-                        ></span>
-                    {:else if sub?.unread}
-                        <span
-                            class="w-2 h-2 flex-shrink-0 rounded-full {sub.alert
-                                ? 'bg-zam-danger'
-                                : 'bg-zam-textPrimary'}"
-                        ></span>
+                            {t("roomList.cancelRequest")}
+                        </button>
+                    {:else}
+                        <!-- Join button -->
+                        <button
+                            onclick={() => handleJoin(room)}
+                            disabled={isJoining}
+                            class="flex-shrink-0 me-1 px-2 py-0.5 text-xs font-semibold rounded bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed opacity-0 group-hover:opacity-100"
+                        >
+                            {#if isJoining}
+                                <span class="flex items-center gap-1">
+                                    <span
+                                        class="w-3 h-3 border-2 border-white/40 border-t-white rounded-full animate-spin"
+                                    ></span>
+                                </span>
+                            {:else}
+                                {t("common.join")}
+                            {/if}
+                        </button>
                     {/if}
-                </button>
-                {#if expanded}
-                    <div class="ms-3 border-s border-zam-divider">
-                        {#each nestRooms(rooms) as row (row.item.roomId)}
-                            {@render channelRow(row.item, null, row.depth)}
-                        {/each}
-                        {#each unjoined as room (room.roomId)}
-                            {@render unjoinedRow(room)}
-                        {/each}
-                        {#each nestedSpaces as child (child.id)}
-                            {@render spaceCategory(
-                                child,
-                                depth + 1,
-                                [...ancestors, node.id],
-                                mode,
-                            )}
-                        {/each}
-                        {#if !loading && rooms.length === 0 && unjoined.length === 0 && nestedSpaces.length === 0}
-                            <p
-                                class="px-2 py-1 text-xs italic text-zam-textMuted"
-                            >
-                                {t("roomList.emptyCategory")}
+                </div>
+                {#if knockPromptId === room.roomId && !room.isKnocked}
+                    <div
+                        class="mx-2 mb-1.5 p-2 rounded bg-zam-backgroundTertiary flex flex-col gap-1.5"
+                    >
+                        <p class="text-xs text-zam-textMuted">
+                            {t("roomList.youCanTJoinThisRoom")}
+                        </p>
+                        <input
+                            bind:value={knockReason}
+                            placeholder={t("common.reasonOptional")}
+                            class="w-full px-2 py-1 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-xs"
+                        />
+                        {#if knockError}
+                            <p class="text-xs text-zam-danger">
+                                {knockError}
                             </p>
                         {/if}
+                        <div class="flex justify-end gap-1.5">
+                            <button
+                                onclick={() => (knockPromptId = null)}
+                                class="px-2 py-0.5 text-xs font-medium rounded text-zam-textMuted hover:text-zam-textPrimary transition-colors"
+                                >{t("roomList.notNow")}</button
+                            >
+                            <button
+                                onclick={() => handleKnock(room)}
+                                disabled={isJoining}
+                                class="px-2 py-0.5 text-xs font-semibold rounded bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-60"
+                                >{t("roomList.requestToJoin")}</button
+                            >
+                        </div>
                     </div>
                 {/if}
-            </div>
-        {/snippet}
+            {/snippet}
 
-        <!-- Sub-spaces of the active space that we are in -->
-        {#each joinedChildSpaces as space (space.id)}
-            {@render spaceCategory(space, 1, topAncestors, "joined")}
-        {/each}
-
-        <!-- Unjoined rooms and sub-spaces (from space hierarchy) -->
-        {#if unjoinedRooms.length > 0 || browseChildSpaces.length > 0}
-            <div class="mb-2">
-                <button
-                    type="button"
-                    onclick={toggleBrowseCollapsed}
-                    aria-expanded={!browseCollapsed}
-                    class="w-full flex items-center gap-1 px-2 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide hover:text-zam-textSecondary transition-colors"
+            <!-- A sub-space, rendered as a collapsible category (recursive) -->
+            {#snippet spaceCategory(
+                node: SubSpace,
+                depth: number,
+                ancestors: string[],
+                mode: CategoryMode,
+            )}
+                {@const collapseKey =
+                    mode === "browse" ? `browse:${node.id}` : node.id}
+                {@const expanded = !collapsedSubspaces.has(collapseKey)}
+                {@const hier = hierarchyOf(node.id)}
+                {@const kids = spaceChildren(node.id, hier)}
+                {@const rooms =
+                    mode !== "joined"
+                        ? []
+                        : classicList
+                          ? byActivity(kids.rooms)
+                          : kids.rooms}
+                {@const unjoined = mode === "browse" ? kids.unjoined : []}
+                <!-- Unread is about rooms we are in: only the joined copy shows it. -->
+                {@const sub =
+                    expanded || mode === "browse"
+                        ? null
+                        : subtreeState(node.id)}
+                <!-- Spinner only when there's nothing cached to show meanwhile. -->
+                {@const loading = subHierarchyLoading.has(node.id) && !hier}
+                {@const nestedSpaces = nestedOf(node, kids, ancestors).filter(
+                    (c) => showsIn(c, mode, [...ancestors, node.id]),
+                )}
+                <div
+                    class="mb-1"
+                    use:loadSubHierarchy={{ id: node.id, depth, expanded }}
                 >
-                    <span class="truncate">{t("roomList.browseRooms")}</span>
-                    <svg
-                        class="w-3 h-3 flex-shrink-0 ms-auto transition-transform {browseCollapsed
-                            ? '-rotate-90'
-                            : ''}"
-                        fill="currentColor"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
+                    <button
+                        type="button"
+                        onclick={() => toggleSubspace(collapseKey)}
+                        aria-expanded={expanded}
+                        title={node.name}
+                        class="w-full flex items-center gap-1 px-2 py-1 text-xs font-semibold uppercase tracking-wide text-start transition-colors {sub?.hasActive ||
+                        sub?.unread
+                            ? 'text-zam-textPrimary'
+                            : 'text-zam-textMuted hover:text-zam-textSecondary'}"
                     >
-                        <path d="M7 10l5 5 5-5z" />
-                    </svg>
-                </button>
-                {#if !browseCollapsed}
-                    {#each unjoinedRooms as room (room.roomId)}
-                        {@render unjoinedRow(room)}
+                        <svg
+                            class="w-3 h-3 flex-shrink-0 transition-transform {expanded
+                                ? ''
+                                : '-rotate-90'}"
+                            fill="currentColor"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                        >
+                            <path d="M7 10l5 5 5-5z" />
+                        </svg>
+                        <span class="flex-1 min-w-0 truncate"
+                            >{@html renderPlainTextWithTwemoji(node.name)}</span
+                        >
+                        {#if loading}
+                            <span
+                                class="w-3 h-3 flex-shrink-0 border-2 border-zam-textMuted border-t-transparent rounded-full animate-spin"
+                            ></span>
+                        {:else if sub?.unread}
+                            <span
+                                class="w-2 h-2 flex-shrink-0 rounded-full {sub.alert
+                                    ? 'bg-zam-danger'
+                                    : 'bg-zam-textPrimary'}"
+                            ></span>
+                        {/if}
+                    </button>
+                    {#if expanded}
+                        <div class="ms-3 border-s border-zam-divider">
+                            {#each nestRooms(rooms) as row (row.item.roomId)}
+                                {@render channelRow(row.item, null, row.depth)}
+                            {/each}
+                            {#each unjoined as room (room.roomId)}
+                                {@render unjoinedRow(room)}
+                            {/each}
+                            {#each nestedSpaces as child (child.id)}
+                                {@render spaceCategory(
+                                    child,
+                                    depth + 1,
+                                    [...ancestors, node.id],
+                                    mode,
+                                )}
+                            {/each}
+                            {#if !loading && rooms.length === 0 && unjoined.length === 0 && nestedSpaces.length === 0}
+                                <p
+                                    class="px-2 py-1 text-xs italic text-zam-textMuted"
+                                >
+                                    {t("roomList.emptyCategory")}
+                                </p>
+                            {/if}
+                        </div>
+                    {/if}
+                </div>
+            {/snippet}
+
+            <!-- Sub-spaces of the active space that we are in -->
+            {#each joinedChildSpaces as space (space.id)}
+                {@render spaceCategory(space, 1, topAncestors, "joined")}
+            {/each}
+
+            <!-- Unjoined rooms and sub-spaces (from space hierarchy) -->
+            {#if unjoinedRooms.length > 0 || browseChildSpaces.length > 0}
+                <div class="mb-2">
+                    <button
+                        type="button"
+                        onclick={toggleBrowseCollapsed}
+                        aria-expanded={!browseCollapsed}
+                        class="w-full flex items-center gap-1 px-2 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide hover:text-zam-textSecondary transition-colors"
+                    >
+                        <span class="truncate">{t("roomList.browseRooms")}</span
+                        >
+                        <svg
+                            class="w-3 h-3 flex-shrink-0 ms-auto transition-transform {browseCollapsed
+                                ? '-rotate-90'
+                                : ''}"
+                            fill="currentColor"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                        >
+                            <path d="M7 10l5 5 5-5z" />
+                        </svg>
+                    </button>
+                    {#if !browseCollapsed}
+                        {#each unjoinedRooms as room (room.roomId)}
+                            {@render unjoinedRow(room)}
+                        {/each}
+                        {#each browseChildSpaces as space (space.id)}
+                            {@render spaceCategory(
+                                space,
+                                1,
+                                topAncestors,
+                                "browse",
+                            )}
+                        {/each}
+                    {/if}
+                </div>
+            {/if}
+
+            <!-- Direct messages -->
+            {#if showDMs}
+                <div class="mb-2">
+                    <p
+                        class="px-2 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                    >
+                        {t("roomList.directMessages")}
+                    </p>
+                    {#each sortedDirectRooms as room (room.roomId)}
+                        {@render dmRow(room)}
                     {/each}
-                    {#each browseChildSpaces as space (space.id)}
-                        {@render spaceCategory(
-                            space,
-                            1,
-                            topAncestors,
-                            "browse",
-                        )}
-                    {/each}
-                {/if}
-            </div>
+                </div>
+            {/if}
         {/if}
 
-        <!-- Direct messages -->
-        {#if showDMs}
-            <div class="mb-2">
-                <p
-                    class="px-2 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                >
-                    {t("roomList.directMessages")}
-                </p>
-                {#each sortedDirectRooms as room (room.roomId)}
-                    {@render dmRow(room)}
-                {/each}
-            </div>
-        {/if}
-
-        {#if listLoading && listRooms.length === 0 && !showDMs}
+        {#if filterQuery}
+            <!-- nothing: the matches above stand in for the list -->
+        {:else if listLoading && listRooms.length === 0 && !showDMs}
             <SkeletonRows count={8} />
         {:else if listRooms.length === 0 && unjoinedRooms.length === 0 && childSpaces.length === 0 && !roomsState.hierarchyLoading && !showDMs}
             <p class="px-4 py-8 text-sm text-zam-textMuted text-center">
