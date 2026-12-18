@@ -1,5 +1,6 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
+    import { touchReveal } from "$lib/actions/touchReveal";
     import { untrack, type ComponentProps, type Snippet } from "svelte";
     import {
         mxcToHttp,
@@ -509,7 +510,11 @@
      sizes to its intrinsic dimensions, which (a) jumps the
      box vs the poster on play and (b) lets a wide clip's
      min-content width push past the column and overflow. -->
-    <div class="relative group/vid max-w-lg {extraClass}" style={boxStyle}>
+    <div
+        class="relative group/vid max-w-lg {extraClass}"
+        style={boxStyle}
+        use:touchReveal
+    >
         {#if useGifCanvas}
             <!-- The same GIF drawn by the canvas player (see webmCanvasPlayer.ts).
              The poster holds the box until the first frame is on the canvas. -->
@@ -601,7 +606,7 @@
             onclick={downloadVideo}
             title={t("messageItem.download")}
             aria-label={t("messageItem.download")}
-            class="absolute top-1.5 end-9 p-1 rounded-full bg-black/50 text-white hover:bg-black/70 transition-opacity duration-200 opacity-0 group-hover/vid:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+            class="absolute top-1.5 end-9 p-1 rounded-full bg-black/50 text-white hover:bg-black/70 transition-opacity duration-200 opacity-0 group-hover/vid:opacity-100 group-data-[touched]/vid:opacity-100 focus-visible:opacity-100"
         >
             <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"
                 ><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z" /></svg

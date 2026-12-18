@@ -2,6 +2,7 @@
     import { createYoutubeMetaResolver } from "$lib/utils/youtubeMeta";
     import { canFetchLinkPages, fetchLinkPage } from "$lib/linkPageFetch";
     import { getUrlPreview } from "$lib/matrix/client";
+    import { touchReveal } from "$lib/actions/touchReveal";
     import { homeserverPreviewUrl } from "$lib/utils/linkPreviewFetch";
 
     // What each link resolved to this session. The timeline unmounts rows
@@ -1114,6 +1115,7 @@
                 ? ''
                 : 'max-w-[min(100%,32rem)]'}"
             aria-busy={imageFetching}
+            use:touchReveal
         >
             {#if imageFetching}
                 <LoadingRim progress={imageRimFraction} />
@@ -1348,6 +1350,7 @@
             class="relative inline-block group/media mt-1 {isGifSite
                 ? 'max-w-[min(100%,32rem)]'
                 : ''}"
+            use:touchReveal
         >
             {#if isGifSite}
                 <!-- GIF-sharing sites: play the video like a GIF — muted, looped,
@@ -1473,7 +1476,7 @@
                     onclick={downloadLinkVideo}
                     title={t("messageItem.download")}
                     aria-label={t("messageItem.download")}
-                    class="absolute top-1.5 end-9 p-1 rounded-full bg-black/50 text-white hover:bg-black/70 transition-opacity duration-200 opacity-0 group-hover/media:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                    class="absolute top-1.5 end-9 p-1 rounded-full bg-black/50 text-white hover:bg-black/70 transition-opacity duration-200 opacity-0 group-hover/media:opacity-100 group-data-[touched]/media:opacity-100 focus-visible:opacity-100"
                 >
                     <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"
                         ><path
@@ -1545,7 +1548,7 @@
         onclick={(e) => downloadGifSiteMedia(e, src)}
         title={t("messageItem.download")}
         aria-label={t("messageItem.download")}
-        class="absolute top-1.5 end-9 p-1 rounded-full bg-black/50 text-white hover:bg-black/70 transition opacity-0 group-hover/media:opacity-100 focus-visible:opacity-100"
+        class="absolute top-1.5 end-9 p-1 rounded-full bg-black/50 text-white hover:bg-black/70 transition opacity-0 group-hover/media:opacity-100 group-data-[touched]/media:opacity-100 focus-visible:opacity-100"
     >
         <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"
             ><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z" /></svg
