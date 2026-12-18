@@ -19,10 +19,12 @@ import { flushSync } from "svelte";
 import { runSessionTeardown } from "$lib/utils/sessionCleanup";
 import { BLANK_GIF, DEFERRED_SRC_ATTR } from "$lib/utils/sanitizeHtml";
 import {
+    accountMediaBlobResult,
     accountMediaBlobUrl,
     authedMediaBlobResult,
     avatarBlobs,
     cachedAccountMediaBlobUrl,
+    createAccountMediaRetry,
     createMediaRetry,
     downloadUrlForThumbnail,
     guardInertImages,
@@ -35,6 +37,7 @@ import {
     noteSyncStateForMedia,
     peekAccountMediaBlobUrl,
     prefetchAuthedAvatar,
+    rewriteAuthedMediaOrigin,
     swMediaAuth,
     type MediaRetry,
 } from "./mediaAuth.svelte";
@@ -1203,6 +1206,11 @@ describe("cachedAccountMediaBlobUrl & prefetchAuthedAvatar", () => {
                 blob: async () => new Blob(),
             }))
             .mockImplementationOnce(async () => ({
+                ok: false,
+                status: 401,
+                blob: async () => new Blob(),
+            }))
+            .mockImplementationOnce(async () => ({
                 ok: true,
                 status: 200,
                 blob: async () => new Blob(["ok"], { type: "image/png" }),
@@ -1216,7 +1224,7 @@ describe("cachedAccountMediaBlobUrl & prefetchAuthedAvatar", () => {
 
         const retried = await cachedAccountMediaBlobUrl(OTHER_MEDIA, alice);
         expect(retried).toMatch(/^blob:cached-/);
-        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(fetchMock).toHaveBeenCalledTimes(3);
     });
 
     it("defers revoking held URLs across session teardown until released", async () => {
@@ -1248,5 +1256,127 @@ describe("cachedAccountMediaBlobUrl & prefetchAuthedAvatar", () => {
         // Already cached: second prefetch is a no-op.
         prefetchAuthedAvatar(authedUrl);
         expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("rewriteAuthedMediaOrigin & active-account fallback", () => {
+    const other = {
+        userId: "@other:other.example",
+        accessToken: "other-tok",
+        homeserverUrl: "https://other.example",
+    };
+    const OTHER_THUMB =
+        "https://other.example/_matrix/client/v1/media/thumbnail/other.example/av?width=64&height=64&method=crop";
+
+    beforeAll(() => {
+        vi.stubGlobal("fetch", fetchMock);
+        URL.createObjectURL = () => `blob:fallback-${++blobN}`;
+        URL.revokeObjectURL = () => {};
+    });
+
+    beforeEach(() => {
+        fetchMock.mockClear();
+        runSessionTeardown();
+    });
+
+    it("rewrites only matching-origin authed media paths", () => {
+        expect(
+            rewriteAuthedMediaOrigin(
+                OTHER_THUMB,
+                "https://other.example",
+                "https://hs.example",
+            ),
+        ).toBe(
+            "https://hs.example/_matrix/client/v1/media/thumbnail/other.example/av?width=64&height=64&method=crop",
+        );
+        expect(
+            rewriteAuthedMediaOrigin(
+                "https://evil.example/_matrix/client/v1/media/download/x/y",
+                "https://other.example",
+                "https://hs.example",
+            ),
+        ).toBeNull();
+        expect(
+            rewriteAuthedMediaOrigin(
+                "https://other.example/_matrix/client/v3/profile/@a:b",
+                "https://other.example",
+                "https://hs.example",
+            ),
+        ).toBeNull();
+    });
+
+    it("falls back to the active homeserver and token when the inactive token returns 401", async () => {
+        fetchMock
+            .mockImplementationOnce(async () => ({
+                ok: false,
+                status: 401,
+                blob: async () => new Blob(),
+            }))
+            .mockImplementationOnce(async () => ({
+                ok: true,
+                status: 200,
+                blob: async () => new Blob(["png"], { type: "image/png" }),
+            }));
+
+        const res = await accountMediaBlobResult(OTHER_THUMB, other);
+        expect(res.url).toMatch(/^blob:fallback-/);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(fetchMock.mock.calls[0]).toEqual([
+            OTHER_THUMB,
+            { headers: { Authorization: "Bearer other-tok" }, priority: "low" },
+        ]);
+        expect(fetchMock.mock.calls[1]).toEqual([
+            "https://hs.example/_matrix/client/v1/media/thumbnail/other.example/av?width=64&height=64&method=crop",
+            { headers: { Authorization: "Bearer tok" }, priority: "low" },
+        ]);
+    });
+
+    it("createAccountMediaRetry reads cache hits synchronously and retries transient failures", async () => {
+        const pre = await cachedAccountMediaBlobUrl(OTHER_THUMB, other);
+        expect(pre).toMatch(/^blob:fallback-/);
+        fetchMock.mockClear();
+
+        let hitRetry!: { readonly src: string | null };
+        const stopHit = $effect.root(() => {
+            hitRetry = createAccountMediaRetry(
+                () => OTHER_THUMB,
+                () => other,
+            );
+        });
+        flushSync();
+        expect(hitRetry.src).toBe(pre);
+        expect(fetchMock).not.toHaveBeenCalled();
+        stopHit();
+
+        runSessionTeardown();
+        vi.useFakeTimers();
+        try {
+            fetchMock
+                .mockRejectedValueOnce(new TypeError("offline"))
+                .mockRejectedValueOnce(new TypeError("offline"))
+                .mockImplementation(async () => ({
+                    ok: true,
+                    status: 200,
+                    blob: async () => new Blob(["ok"], { type: "image/png" }),
+                }));
+
+            let retry!: { readonly src: string | null };
+            const stop = $effect.root(() => {
+                retry = createAccountMediaRetry(
+                    () => OTHER_THUMB,
+                    () => other,
+                );
+            });
+            flushSync();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(retry.src).toBeNull();
+            expect(fetchMock).toHaveBeenCalledTimes(2);
+
+            await vi.advanceTimersByTimeAsync(1_500);
+            expect(retry.src).toMatch(/^blob:fallback-/);
+            stop();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

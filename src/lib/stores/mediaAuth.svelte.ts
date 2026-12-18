@@ -338,34 +338,113 @@ export async function authedMediaBlobUrl(
 }
 
 /**
+ * Verify `src` is an authed Matrix media URL on `expectedOrigin` and rewrite
+ * its origin to `targetOrigin` (preserving pathname and query). Returns null
+ * if `src` is invalid, on another origin, or not an authed media download/thumb
+ * path, so tokens can never leak onto arbitrary endpoints.
+ */
+export function rewriteAuthedMediaOrigin(
+    src: string,
+    expectedOrigin: string,
+    targetOrigin: string,
+): string | null {
+    try {
+        const url = new URL(src);
+        if (url.origin !== expectedOrigin) return null;
+        if (
+            !url.pathname.startsWith(THUMBNAIL_PATH) &&
+            !url.pathname.startsWith(DOWNLOAD_PATH)
+        ) {
+            return null;
+        }
+        return `${targetOrigin}${url.pathname}${url.search}`;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Fetch an inactive signed-in account's avatar with its own token against its
+ * homeserver, falling back to the active account's homeserver + token if the
+ * inactive account's token is missing/expired (e.g. an unrefreshed OAuth
+ * session) or fails. Returns failure details so callers can retry transient
+ * errors.
+ */
+export async function accountMediaBlobResult(
+    src: string,
+    account: { accessToken: string; homeserverUrl: string },
+): Promise<MediaBlobResult> {
+    let accountOrigin: string;
+    try {
+        accountOrigin = new URL(account.homeserverUrl).origin;
+    } catch {
+        return { url: null, transient: false };
+    }
+    const validForAccount = rewriteAuthedMediaOrigin(
+        src,
+        accountOrigin,
+        accountOrigin,
+    );
+    if (!validForAccount) return { url: null, transient: false };
+
+    let lastFailure: MediaFailure = { transient: false };
+    let fetched: FetchedMediaBlob | null = null;
+    if (account.accessToken) {
+        const primary = await fetchAuthedOrDownloadFallback(
+            validForAccount,
+            account.accessToken,
+        );
+        if (primary.ok) fetched = primary;
+        else lastFailure = primary;
+    }
+
+    if (!fetched) {
+        const active = mediaCreds();
+        if (active) {
+            const rewritten = rewriteAuthedMediaOrigin(
+                src,
+                accountOrigin,
+                active.origin,
+            );
+            if (rewritten) {
+                const fallback = await fetchAuthedOrDownloadFallback(
+                    rewritten,
+                    active.token,
+                );
+                if (fallback.ok) fetched = fallback;
+                else lastFailure = fallback;
+            }
+        }
+    }
+
+    if (!fetched || !fetched.ok) {
+        return {
+            url: null,
+            transient: lastFailure.transient,
+            rateLimited: lastFailure.rateLimited,
+            retryAfterMs: lastFailure.retryAfterMs,
+        };
+    }
+
+    try {
+        const blob = await safeMediaBlob(fetched.raw);
+        return {
+            url: URL.createObjectURL(await maybeDecodeFallbackImage(blob)),
+        };
+    } catch {
+        return { url: null, transient: false };
+    }
+}
+
+/**
  * An avatar of a SIGNED-IN account that is not the active one, fetched as that
- * account: its own token, only against its own homeserver. Everything above
- * authenticates as the active account, so another account's media (a different
- * homeserver, or a token that homeserver never issued) 401s there. Null when
- * the URL isn't that homeserver's authed media or the fetch fails.
+ * account (with active-account homeserver fallback). Null when unavailable.
  */
 export async function accountMediaBlobUrl(
     src: string,
     account: { accessToken: string; homeserverUrl: string },
 ): Promise<string | null> {
-    if (!account.accessToken) return null;
-    try {
-        const url = new URL(src);
-        if (
-            url.origin !== new URL(account.homeserverUrl).origin ||
-            !url.pathname.includes("/_matrix/client/v1/media/")
-        )
-            return null;
-        const fetched = await fetchAuthedOrDownloadFallback(
-            src,
-            account.accessToken,
-        );
-        if (!fetched.ok) return null;
-        const blob = await safeMediaBlob(fetched.raw);
-        return URL.createObjectURL(await maybeDecodeFallbackImage(blob));
-    } catch {
-        return null;
-    }
+    return (await accountMediaBlobResult(src, account)).url;
 }
 
 // Small copies of homeserver images, keyed by box and URL. Shared by every
@@ -625,13 +704,13 @@ export function cachedAccountMediaBlobUrl(
     src: string,
     account: { userId: string; accessToken: string; homeserverUrl: string },
 ): Promise<string | null> {
-    if (!src || !account.userId || !account.accessToken)
+    if (!src || !account.userId || !account.homeserverUrl)
         return Promise.resolve(null);
     return accountAvatarBlobsCache
         .get(accountAvatarKey(src, account.userId), async () => {
-            const url = await accountMediaBlobUrl(src, account);
-            if (url !== null) return url;
-            throw new Error("account media fetch failed");
+            const got = await accountMediaBlobResult(src, account);
+            if (got.url !== null) return got.url;
+            throw got;
         })
         .catch(() => null);
 }
@@ -641,6 +720,134 @@ export function holdAccountMediaUrl(
     url: string | null | undefined,
 ): () => void {
     return accountAvatarBlobsCache.hold(url);
+}
+
+/**
+ * Reactive avatar loader for inactive accounts in the switcher: reads
+ * `accountAvatarBlobsCache` synchronously on mount, falls back through the
+ * active homeserver when needed, and retries transient failures with backoff
+ * and online/sync recovery.
+ */
+export function createAccountMediaRetry(
+    getSrc: () => string | null | undefined,
+    getAccount: () => {
+        userId: string;
+        accessToken: string;
+        homeserverUrl: string;
+    },
+): { readonly src: string | null } {
+    let effective = $state<string | null>(null);
+    let release: (() => void) | null = null;
+    let gen = 0;
+    let attempts = 0;
+    let timer = 0;
+    let waiting: {
+        src: string;
+        account: { userId: string; accessToken: string; homeserverUrl: string };
+        key: string;
+    } | null = null;
+    let initialised = false;
+    let handledKey: string | null = null;
+
+    function cancelRetry(): void {
+        if (timer) clearTimeout(timer);
+        timer = 0;
+    }
+
+    function start(
+        s: string,
+        account: { userId: string; accessToken: string; homeserverUrl: string },
+        key: string,
+        g: number,
+    ): void {
+        waiting = null;
+        accountAvatarBlobsCache
+            .get(key, async () => {
+                const got = await accountMediaBlobResult(s, account);
+                if (got.url !== null) return got.url;
+                throw got;
+            })
+            .then(
+                (url) => {
+                    if (g !== gen || !url) return;
+                    release?.();
+                    release = accountAvatarBlobsCache.hold(url);
+                    effective = url;
+                },
+                (err: unknown) => {
+                    if (g !== gen) return;
+                    const failure: MediaFailure =
+                        err && typeof err === "object" && "transient" in err
+                            ? (err as MediaFailure)
+                            : { transient: false };
+                    if (failure.transient) {
+                        waiting = { src: s, account, key };
+                        const delay = mediaRetryDelayMs(attempts, failure);
+                        if (delay !== null) {
+                            attempts++;
+                            timer = window.setTimeout(() => {
+                                timer = 0;
+                                start(s, account, key, g);
+                            }, delay);
+                        }
+                    }
+                },
+            );
+    }
+
+    $effect(() => {
+        const s = getSrc() ?? null;
+        const account = getAccount();
+        const nextKey =
+            s && account.userId && account.homeserverUrl
+                ? accountAvatarKey(s, account.userId)
+                : null;
+        untrack(() => {
+            if (initialised && nextKey === handledKey) return;
+            initialised = true;
+            handledKey = nextKey;
+            gen++;
+            cancelRetry();
+            waiting = null;
+            attempts = 0;
+            release?.();
+            release = null;
+            effective = null;
+            if (!s || !nextKey) return;
+            const hit = accountAvatarBlobsCache.peek(nextKey);
+            if (hit) {
+                release = accountAvatarBlobsCache.hold(hit);
+                effective = hit;
+                return;
+            }
+            start(s, account, nextKey, gen);
+        });
+    });
+
+    $effect(() => {
+        const onOnline = () => {
+            const w = waiting;
+            if (!w) return;
+            cancelRetry();
+            attempts = 0;
+            start(w.src, w.account, w.key, gen);
+        };
+        return addOnlineRetryListener(onOnline);
+    });
+
+    $effect(() => () => {
+        gen++;
+        cancelRetry();
+        waiting = null;
+        release?.();
+        release = null;
+    });
+
+    return {
+        get src() {
+            return effective;
+        },
+    };
 }
 
 // Single window `online` listener shared across every active createMediaRetry

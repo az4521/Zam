@@ -467,6 +467,7 @@ import { isCustomNotifyType } from "$lib/utils/customEventNotify";
 import {
     getActiveAccount,
     syncRefreshedTokensFromStorage,
+    updateAccountProfile,
 } from "$lib/stores/accounts.svelte";
 import { holdAppPageLock, releaseAppPageLock } from "$lib/appPageLock";
 import {
@@ -6340,6 +6341,11 @@ export async function setOwnDisplayName(name: string): Promise<void> {
         { kind: "displayname", next: name || null },
         () => client.setDisplayName(name),
     );
+    const live = ownedClient(owner);
+    const userId = live?.getUserId();
+    if (userId) {
+        updateAccountProfile(userId, { displayName: name.trim() || null });
+    }
 }
 
 // ── Per-room and per-space nicknames ──────────────────────────────────────
@@ -6475,6 +6481,13 @@ export async function setOwnAvatarMxc(mxc: string): Promise<void> {
         { kind: "avatar", next: mxc || null },
         () => client.setAvatarUrl(mxc),
     );
+    const live = ownedClient(owner);
+    const userId = live?.getUserId();
+    if (userId) {
+        updateAccountProfile(userId, {
+            avatarUrl: mxcToHttp(mxc || null, 64, 64),
+        });
+    }
 }
 
 /**

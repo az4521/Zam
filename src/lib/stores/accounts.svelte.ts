@@ -216,7 +216,7 @@ export function getActiveAccount(): StoredAccount | null {
 /** Refresh the cached switcher-row profile of an account. */
 export function updateAccountProfile(
     userId: string,
-    profile: { displayName: string | null; avatarUrl: string | null },
+    profile: { displayName?: string | null; avatarUrl?: string | null },
 ): void {
     const existing = accountsState.registry.accounts.find(
         (a) => a.userId === userId,
@@ -224,8 +224,14 @@ export function updateAccountProfile(
     if (!existing) return;
     accountsState.registry = upsertAccount(accountsState.registry, {
         ...existing,
-        displayName: profile.displayName ?? undefined,
-        avatarUrl: profile.avatarUrl ?? undefined,
+        displayName:
+            profile.displayName !== undefined
+                ? (profile.displayName ?? undefined)
+                : existing.displayName,
+        avatarUrl:
+            profile.avatarUrl !== undefined
+                ? (profile.avatarUrl ?? undefined)
+                : existing.avatarUrl,
     });
     persist();
 }
