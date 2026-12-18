@@ -42,6 +42,7 @@
         roomsState,
         setActiveSpace,
         setActiveRoom,
+        selectHome,
         showSpaceHome,
         restoreLastRoom,
         openPinnedRoom,
@@ -58,6 +59,7 @@
     import { openModal, closeModal } from "$lib/stores/interface.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import { voiceCallState } from "$lib/stores/voiceCall.svelte";
+    import { settingsState } from "$lib/stores/settings.svelte";
     import { auth } from "$lib/stores/auth.svelte";
     import {
         callDeviceLabelsFor,
@@ -144,18 +146,21 @@
         };
     }
 
-    function getHomeNotifs(): {
+    type HomeNotifs = {
         unread: boolean;
         highlight: boolean;
         loud: boolean;
         mentions: number;
-    } {
+    };
+
+    /** Unread and mention state across some of Home's rooms. */
+    function homeNotifsOf(lists: Room[][]): HomeNotifs {
         void roomsState.unreadTick;
         let unread = false;
         let highlight = false;
         let loud = false;
         const mentionCounts: number[] = [];
-        for (const list of [roomsState.orphanRooms, roomsState.directRooms]) {
+        for (const list of lists) {
             for (const r of list) {
                 if (hasLoudInRoom(r.roomId)) {
                     loud = true;
@@ -175,6 +180,20 @@
             loud,
             mentions: sumMentionCounts(mentionCounts),
         };
+    }
+
+    // With Home split, its badge counts the rooms only; the DM button counts
+    // the DMs.
+    function getHomeNotifs(): HomeNotifs {
+        return homeNotifsOf(
+            settingsState.splitHomeDms
+                ? [roomsState.orphanRooms]
+                : [roomsState.orphanRooms, roomsState.directRooms],
+        );
+    }
+
+    function getDmNotifs(): HomeNotifs {
+        return homeNotifsOf([roomsState.directRooms]);
     }
 
     // ── Voice presence: who is in a call, and who we know is screen sharing ──
@@ -269,10 +288,18 @@
 
     function getHomeVoice(): SpaceVoiceSummary {
         return summarizeVoice(
-            voiceRoomsOf([
-                ...roomsState.orphanRooms,
-                ...roomsState.directRooms,
-            ]),
+            voiceRoomsOf(
+                settingsState.splitHomeDms
+                    ? roomsState.orphanRooms
+                    : [...roomsState.orphanRooms, ...roomsState.directRooms],
+            ),
+            currentLiveShare(),
+        );
+    }
+
+    function getDmVoice(): SpaceVoiceSummary {
+        return summarizeVoice(
+            voiceRoomsOf(roomsState.directRooms),
             currentLiveShare(),
         );
     }
@@ -334,11 +361,23 @@
     $effect(() => () => hideHoverCard());
 
     interface Props {
-        onHomeClick: () => void;
         onOpenSpaceSettings?: (room: Room) => void;
     }
 
-    let { onHomeClick, onOpenSpaceSettings }: Props = $props();
+    let { onOpenSpaceSettings }: Props = $props();
+
+    // Home and its DMs are one rail icon each when Home is split.
+    const HOME_ICON_PATH = "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z";
+    // A filled speech bubble, for the DMs.
+    const DM_ICON_PATH =
+        "M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z";
+    const homeActive = $derived(
+        roomsState.activeSpaceId === null &&
+            (!settingsState.splitHomeDms || roomsState.homeSection === "rooms"),
+    );
+    const dmActive = $derived(
+        roomsState.activeSpaceId === null && roomsState.homeSection === "dms",
+    );
 
     type ContextMenu =
         | {
@@ -1312,60 +1351,87 @@
     onpointerdown={hideHoverCard}
     onscroll={hideHoverCard}
 >
-    <!-- Home button -->
-    <button
-        onclick={onHomeClick}
-        data-nav-space=""
-        class="group relative w-12 h-12 flex items-center justify-center transition-all duration-200 flex-shrink-0 {roomsState.activeSpaceId ===
-        null
-            ? 'bg-[rgb(var(--zam-accent-rgb))]'
-            : 'hover:bg-[rgb(var(--zam-accent-rgb))]'}"
-        class:rounded-2xl={roomsState.activeSpaceId !== null}
-        class:rounded-xl={roomsState.activeSpaceId === null}
-        class:bg-zam-backgroundSecondary={roomsState.activeSpaceId !== null}
-        class:hover:rounded-xl={roomsState.activeSpaceId !== null}
-        aria-label={t("spaceSidebar.home")}
-        onpointerenter={(e) =>
-            onIconPointerEnter(e, t("spaceSidebar.home"), getHomeVoice)}
-        onpointerleave={hideHoverCard}
-        onfocus={(e) => onIconFocus(e, t("spaceSidebar.home"), getHomeVoice)}
-        onblur={hideHoverCard}
-    >
-        <svg
-            class="w-6 h-6 transition-colors {roomsState.activeSpaceId === null
-                ? 'text-white'
-                : 'text-zam-textPrimary group-hover:text-white'}"
-            fill="currentColor"
-            viewBox="0 0 24 24"
+    <!-- Home button (and, when Home is split, the Direct messages button) -->
+    {#snippet homeRailButton(
+        label: string,
+        active: boolean,
+        pick: () => void,
+        getNotifs: () => HomeNotifs,
+        getVoice: () => SpaceVoiceSummary,
+        iconPath: string,
+    )}
+        <button
+            onclick={pick}
+            data-nav-space=""
+            class="group relative w-12 h-12 flex items-center justify-center transition-all duration-200 flex-shrink-0 {active
+                ? 'bg-[rgb(var(--zam-accent-rgb))]'
+                : 'hover:bg-[rgb(var(--zam-accent-rgb))]'}"
+            class:rounded-2xl={!active}
+            class:rounded-xl={active}
+            class:bg-zam-backgroundSecondary={!active}
+            class:hover:rounded-xl={!active}
+            aria-label={label}
+            onpointerenter={(e) => onIconPointerEnter(e, label, getVoice)}
+            onpointerleave={hideHoverCard}
+            onfocus={(e) => onIconFocus(e, label, getVoice)}
+            onblur={hideHoverCard}
         >
-            <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />
-        </svg>
-        {#each [getHomeNotifs()] as n}
-            {#if roomsState.activeSpaceId === null}
-                <div
-                    class="absolute start-0 top-1/2 -translate-y-1/2 -translate-x-3 mirror:translate-x-3 w-1 h-8 bg-zam-textPrimary rounded-e-full"
-                ></div>
-            {:else if n.unread}
-                <div
-                    class="absolute start-0 top-1/2 -translate-y-1/2 -translate-x-3 mirror:translate-x-3 w-1 rounded-e-full pointer-events-none {n.loud ||
-                    n.highlight
-                        ? 'h-4 bg-zam-danger'
-                        : 'h-2 bg-zam-textPrimary'}"
-                ></div>
-            {/if}
-        {/each}
-        {#each [getHomeNotifs()] as hn}
-            {#if hn.mentions > 0}
-                <span
-                    class="absolute -end-1 -top-1 min-w-[18px] h-[18px] px-1 text-[10px] leading-[18px] rounded-full bg-zam-danger text-white font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
-                    aria-hidden="true">{formatMentionBadge(hn.mentions)}</span
-                >
-            {/if}
-        {/each}
-        {#each [getHomeVoice()] as hv}
-            {@render voiceBadge(hv, false)}
-        {/each}
-    </button>
+            <svg
+                class="w-6 h-6 transition-colors {active
+                    ? 'text-white'
+                    : 'text-zam-textPrimary group-hover:text-white'}"
+                fill="currentColor"
+                viewBox="0 0 24 24"
+            >
+                <path d={iconPath} />
+            </svg>
+            {#each [getNotifs()] as n}
+                {#if active}
+                    <div
+                        class="absolute start-0 top-1/2 -translate-y-1/2 -translate-x-3 mirror:translate-x-3 w-1 h-8 bg-zam-textPrimary rounded-e-full"
+                    ></div>
+                {:else if n.unread}
+                    <div
+                        class="absolute start-0 top-1/2 -translate-y-1/2 -translate-x-3 mirror:translate-x-3 w-1 rounded-e-full pointer-events-none {n.loud ||
+                        n.highlight
+                            ? 'h-4 bg-zam-danger'
+                            : 'h-2 bg-zam-textPrimary'}"
+                    ></div>
+                {/if}
+            {/each}
+            {#each [getNotifs()] as hn}
+                {#if hn.mentions > 0}
+                    <span
+                        class="absolute -end-1 -top-1 min-w-[18px] h-[18px] px-1 text-[10px] leading-[18px] rounded-full bg-zam-danger text-white font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                        aria-hidden="true"
+                        >{formatMentionBadge(hn.mentions)}</span
+                    >
+                {/if}
+            {/each}
+            {#each [getVoice()] as hv}
+                {@render voiceBadge(hv, false)}
+            {/each}
+        </button>
+    {/snippet}
+
+    {@render homeRailButton(
+        t("spaceSidebar.home"),
+        homeActive,
+        () => selectHome("rooms"),
+        getHomeNotifs,
+        getHomeVoice,
+        HOME_ICON_PATH,
+    )}
+    {#if settingsState.splitHomeDms}
+        {@render homeRailButton(
+            t("spaceSidebar.directMessages"),
+            dmActive,
+            () => selectHome("dms"),
+            getDmNotifs,
+            getDmVoice,
+            DM_ICON_PATH,
+        )}
+    {/if}
 
     <!-- Separator -->
     <div class="w-8 h-px bg-zam-divider my-1 flex-shrink-0"></div>

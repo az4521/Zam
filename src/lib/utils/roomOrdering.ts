@@ -175,3 +175,108 @@ export function tagOrderRollback(
     }
     return ops;
 }
+
+/** How the room list orders its rooms (the header menu's "Sort rooms by").
+ *  "manual" keeps the order the space or tags give. */
+export type RoomSortOrder =
+    | "manual"
+    | "recent"
+    | "unread"
+    | "mentions"
+    | "name"
+    | "createdOldest"
+    | "createdNewest";
+
+export const ROOM_SORT_ORDERS: readonly RoomSortOrder[] = [
+    "manual",
+    "recent",
+    "unread",
+    "mentions",
+    "name",
+    "createdOldest",
+    "createdNewest",
+];
+
+export function isRoomSortOrder(value: unknown): value is RoomSortOrder {
+    return ROOM_SORT_ORDERS.includes(value as RoomSortOrder);
+}
+
+/** What a room sort needs to know about one room. */
+export interface RoomSortFacts {
+    /** Time of the latest message, or null when none is known. */
+    lastMessageTs: number | null;
+    unread: boolean;
+    /** Highlight / mention count (0 when none). */
+    mentions: number;
+    name: string;
+    /** Creation time (the m.room.create event), or null when unknown. */
+    createdTs: number | null;
+}
+
+/** The two room list layouts a sort can be saved for. */
+export type RoomListView = "classic" | "channels";
+
+/** Sort scopes that have no manual order: Home's rooms ("home") and Home's
+ *  direct messages ("dms", when Home is split). Everything else is a space id. */
+export function scopeHasManualOrder(scope: string): boolean {
+    return scope !== "home" && scope !== "dms";
+}
+
+/** The order a scope uses until the user picks one. Classic is a single
+ *  activity list, and Home (and its DMs) has no meaningful manual order (the
+ *  SDK order is arbitrary), so all start at latest message. Only a space in the
+ *  channels view keeps the order its space gives. */
+export function defaultRoomSortOrder(
+    view: RoomListView,
+    scope: string,
+): RoomSortOrder {
+    return view === "classic" || !scopeHasManualOrder(scope)
+        ? "recent"
+        : "manual";
+}
+
+/**
+ * Comparator for one room sort order, or null for "manual" (keep the input
+ * order). Every other order falls back to latest message, newest first, so
+ * rooms that tie still follow the conversation.
+ */
+export function roomComparator<T>(
+    order: RoomSortOrder,
+    factsOf: (room: T) => RoomSortFacts,
+): ((a: T, b: T) => number) | null {
+    if (order === "manual") return null;
+    const recent = byRecency<T>((r) => factsOf(r).lastMessageTs);
+    const collator = new Intl.Collator(undefined, { sensitivity: "base" });
+    const first = (a: T, b: T): number => {
+        const fa = factsOf(a);
+        const fb = factsOf(b);
+        switch (order) {
+            case "unread":
+                return Number(fb.unread) - Number(fa.unread);
+            case "mentions":
+                return (
+                    Number(fb.mentions > 0) - Number(fa.mentions > 0) ||
+                    fb.mentions - fa.mentions
+                );
+            case "name":
+                return collator.compare(fa.name, fb.name);
+            case "createdOldest":
+            case "createdNewest": {
+                // Unknown creation times go last in both directions.
+                if (fa.createdTs === null || fb.createdTs === null)
+                    return (
+                        Number(fa.createdTs === null) -
+                        Number(fb.createdTs === null)
+                    );
+                return order === "createdOldest"
+                    ? fa.createdTs - fb.createdTs
+                    : fb.createdTs - fa.createdTs;
+            }
+            case "recent":
+                return 0;
+            default:
+                return 0;
+        }
+    };
+    return (a, b) => first(a, b) || recent(a, b);
+}

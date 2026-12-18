@@ -36,6 +36,7 @@
         getRoomNotificationSetting,
         setRoomNotificationSetting,
         getRoomTags,
+        getRoomCreatedTs,
         toggleRoomTag,
         getRoomsInSpace,
         reorderRoomTag,
@@ -81,12 +82,18 @@
         Circle,
         Check,
         MonitorSmartphone,
+        BellOff,
         Search,
         X,
     } from "lucide-svelte";
     import { matchScore } from "$lib/keybinds/quickSwitcherMatch";
     import { presenceFor } from "$lib/stores/presence.svelte";
-    import { settingsState, setDmSortOrder } from "$lib/stores/settings.svelte";
+    import {
+        settingsState,
+        setDmSortOrder,
+        setRoomSortOrder,
+        roomSortOrderFor,
+    } from "$lib/stores/settings.svelte";
     import { resolveDisplayName } from "$lib/utils/displayName";
     import {
         presenceDot,
@@ -95,12 +102,17 @@
     } from "$lib/utils/presence";
     import {
         groupRoomsByTag,
-        byRecency,
         sortRoomsByTag,
         dmComparator,
         DM_SORT_ORDERS,
+        ROOM_SORT_ORDERS,
+        scopeHasManualOrder,
+        roomComparator,
         type DmSortFacts,
         type DmSortOrder,
+        type RoomListView,
+        type RoomSortFacts,
+        type RoomSortOrder,
         roomTagKind,
         TAG_FAVOURITE,
         TAG_LOWPRIORITY,
@@ -496,8 +508,18 @@
 
     // Space names mutate in place on the live Room object, so depend on the
     // tick — roomsState.spaces is no longer reassigned on every sync.
+    // With Home split (Appearance), Home shows its rooms or its DMs, picked by
+    // the space bar's two buttons (roomsState.homeSection).
+    const splitHome = $derived(settingsState.splitHomeDms);
+    const dmHomeView = $derived(
+        splitHome &&
+            roomsState.activeSpaceId === null &&
+            roomsState.homeSection === "dms",
+    );
+
     const title = $derived.by(() => {
         void roomsState.roomsTick;
+        if (dmHomeView) return t("spaceSidebar.directMessages");
         return roomsState.activeSpaceId === null
             ? t("spaceSidebar.home")
             : roomsState.spaces.find(
@@ -509,28 +531,35 @@
 
     const visibleRooms = $derived(
         roomsState.activeSpaceId === null
-            ? roomsState.orphanRooms
+            ? dmHomeView
+                ? []
+                : roomsState.orphanRooms
             : roomsState.roomsInSpace,
     );
 
     // Classic layout (Appearance setting, like Lightning's): one list by latest
     // activity, each row with its avatar and newest message; on Home the DMs
-    // join that list. Reordering is a channel-layout thing, so it shows the
-    // channel layout while on.
+    // join that list (not when Home is split: then they have their own view).
+    // Reordering is a channel-layout thing, so it shows the channel layout
+    // while on.
     let reorderMode = $state(false);
     const classicList = $derived(
         settingsState.roomListStyle === "classic" && !reorderMode,
     );
     const classicHome = $derived(
-        classicList && roomsState.activeSpaceId === null,
+        classicList && roomsState.activeSpaceId === null && !splitHome,
     );
+    // Split Home's DMs in the classic layout: a list of just the DMs.
+    const classicDmList = $derived(classicList && dmHomeView);
     const directIds = $derived(
         new Set(roomsState.directRooms.map((r) => r.roomId)),
     );
     const listRooms = $derived(
         classicHome
             ? [...visibleRooms, ...roomsState.directRooms]
-            : visibleRooms,
+            : classicDmList
+              ? roomsState.directRooms
+              : visibleRooms,
     );
 
     /** Newest message of a room for the classic rows: its time (only ever
@@ -597,13 +626,48 @@
         void roomsState.roomsTick;
         return getRoomAvatar(room);
     }
-    function byActivity(rooms: Room[]): Room[] {
-        return [...rooms].sort(byRecency((r) => activityOf(r).ts));
+    // Room sort (header menu "Sort rooms by"), saved per layout and per scope
+    // (the space, or Home). Reorder mode is manual by definition. The menu
+    // shows the saved value; the list uses the effective one.
+    const listView = $derived<RoomListView>(
+        classicList ? "classic" : "channels",
+    );
+    const sortScope = $derived(
+        roomsState.activeSpaceId ?? (dmHomeView ? "dms" : "home"),
+    );
+    const storedRoomSortOrder = $derived(roomSortOrderFor(listView, sortScope));
+    const roomSortOrder = $derived<RoomSortOrder>(
+        reorderMode ? "manual" : storedRoomSortOrder,
+    );
+
+    function roomSortFacts(room: Room): RoomSortFacts {
+        const { unread, mentions } = roomButton(room);
+        return {
+            lastMessageTs: activityOf(room).ts,
+            unread,
+            mentions,
+            name: room.name,
+            createdTs: getRoomCreatedTs(room),
+        };
+    }
+    /** Rooms in the given order; one facts read per room per call. */
+    function sortRoomsByOrder(rooms: Room[], order: RoomSortOrder): Room[] {
+        const facts = new Map<string, RoomSortFacts>();
+        const cmp = roomComparator<Room>(order, (r) => {
+            let f = facts.get(r.roomId);
+            if (!f) {
+                f = roomSortFacts(r);
+                facts.set(r.roomId, f);
+            }
+            return f;
+        });
+        return cmp ? [...rooms].sort(cmp) : rooms;
     }
 
     // Tags mutate in place on the live Room objects, so depend on roomsTick.
     const roomGroups = $derived.by(() => {
         void roomsState.roomsTick;
+        void roomsState.unreadTick;
         // An upgraded room we are still in goes to Old rooms at the end, out
         // of the way of the room that replaced it.
         const current: Room[] = [];
@@ -611,9 +675,26 @@
         for (const room of listRooms)
             (getTombstone(room) ? old : current).push(room);
         const groups = groupRoomsByTag(current, (r) => getRoomTags(r.roomId));
-        if (classicList) groups.normal = byActivity(groups.normal);
+        groups.normal = sortRoomsByOrder(groups.normal, roomSortOrder);
         return { ...groups, old };
     });
+
+    // Home (and its DMs) has no manual order to offer.
+    const roomSortChoices = $derived(
+        ROOM_SORT_ORDERS.filter(
+            (o) => scopeHasManualOrder(sortScope) || o !== "manual",
+        ),
+    );
+
+    const ROOM_SORT_LABELS: Record<RoomSortOrder, () => string> = {
+        manual: () => t("roomList.roomSortManual"),
+        recent: () => t("roomList.roomSortRecent"),
+        unread: () => t("roomList.roomSortUnread"),
+        mentions: () => t("roomList.roomSortMentions"),
+        name: () => t("roomList.roomSortName"),
+        createdOldest: () => t("roomList.roomSortCreatedOldest"),
+        createdNewest: () => t("roomList.roomSortCreatedNewest"),
+    };
 
     const DM_SORT_LABELS: Record<DmSortOrder, () => string> = {
         recent: () => t("roomList.dmSortRecent"),
@@ -871,8 +952,11 @@
     /** Every joined room this view holds: Home's rooms and DMs, or the
      *  space's rooms and those of its sub-spaces (as far as they are read). */
     function viewRooms(): Room[] {
-        if (roomsState.activeSpaceId === null)
-            return [...roomsState.orphanRooms, ...roomsState.directRooms];
+        if (roomsState.activeSpaceId === null) {
+            if (!splitHome)
+                return [...roomsState.orphanRooms, ...roomsState.directRooms];
+            return dmHomeView ? roomsState.directRooms : roomsState.orphanRooms;
+        }
         const out = new Map<string, Room>();
         for (const r of roomsState.roomsInSpace) out.set(r.roomId, r);
         const seen = new Set<string>([roomsState.activeSpaceId]);
@@ -1085,10 +1169,13 @@
         (void roomsState.roomsTick, isRoomListLoading()),
     );
 
+    // The DM section of the channel layout (classic lists DMs in its own list).
+    // With Home split it shows only in Home's DMs section.
     const showDMs = $derived(
         roomsState.activeSpaceId === null &&
             roomsState.directRooms.length > 0 &&
-            !classicHome,
+            !classicList &&
+            (!splitHome || dmHomeView),
     );
 
     async function handleJoin(room: SpaceChildInfo) {
@@ -1191,19 +1278,15 @@
         return myPl >= pl.state_default || myPl >= pl.kick || myPl >= pl.ban;
     });
 
-    // The header "+" opens QuickActions (create room/space/dm, join) plus, in a
-    // space, Space Settings. Inside a space where you can neither add a room nor
-    // open settings, every item gates out and the dropdown renders as an empty
-    // sliver — so hide the trigger entirely there. On Home the menu always has
-    // the global create actions. Space creation itself now lives on the space
-    // rail's "+" (SpaceSidebar), reachable regardless of the active space.
-    const hasHeaderActions = $derived.by(() => {
+    // The header menu always renders (it also holds the "Sort rooms by" group).
+    // QuickActions (create room/space/dm, join) shows on Home, and in a space
+    // only with the power to add a room; that is when its block and the divider
+    // above the sort group are rendered. Space creation itself lives on the
+    // space rail's "+" (SpaceSidebar), reachable regardless of the active space.
+    const quickActionsVisible = $derived.by(() => {
         void roomsState.roomsTick;
         if (!roomsState.activeSpaceId) return true;
-        return (
-            canAddRoomToSpace(roomsState.activeSpaceId) ||
-            canAccessSpaceSettings
-        );
+        return canAddRoomToSpace(roomsState.activeSpaceId);
     });
 
     function roomButton(room: Room) {
@@ -1222,6 +1305,8 @@
             // cannot count mentions (encrypted rooms).
             mentions: mentionCount(highlight, getLoudCount(room.roomId)),
             loud,
+            // Reads the push rules (reactive through their revision).
+            muted: getRoomNotificationSetting(room.roomId) === "mute",
         };
     }
 
@@ -1508,108 +1593,141 @@
                 {/if}
             </button>
         {/if}
-        <!-- Actions menu (burger) — hidden when the menu would be empty (a space where you
-             lack power to add a room or open settings), which otherwise rendered
-             an empty dropdown sliver. -->
-        {#if hasHeaderActions}
-            <!-- Dropdown trigger -->
-            <div class="relative flex-shrink-0">
+        <!-- Actions menu (burger): always shown, it holds the sort order. -->
+        <!-- Dropdown trigger -->
+        <div class="relative flex-shrink-0">
+            <button
+                onclick={() =>
+                    interfaceState.modal === "room-header-menu"
+                        ? closeModal()
+                        : openModal("room-header-menu", () => {})}
+                class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                title={t("common.actions")}
+            >
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                    <path
+                        d="M3 15h18v-2H3v2zm0 4h18v-2H3v2zm0-8h18V9H3v2zm0-6v2h18V5H3z"
+                    />
+                </svg>
+            </button>
+            {#if interfaceState.modal === "room-header-menu"}
                 <button
-                    onclick={() =>
-                        interfaceState.modal === "room-header-menu"
-                            ? closeModal()
-                            : openModal("room-header-menu", () => {})}
-                    class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                    title={t("common.actions")}
-                >
-                    <svg
-                        class="w-4 h-4"
-                        fill="currentColor"
-                        viewBox="0 0 24 24"
-                    >
-                        <path
-                            d="M3 15h18v-2H3v2zm0 4h18v-2H3v2zm0-8h18V9H3v2zm0-6v2h18V5H3z"
-                        />
-                    </svg>
-                </button>
-                {#if interfaceState.modal === "room-header-menu"}
-                    <button
-                        type="button"
-                        aria-label={t("common.closeMenu")}
-                        class="fixed inset-0 z-40"
-                        onclick={closeModal}
-                    ></button>
-                {/if}
-                <div
-                    class="absolute end-0 top-full mt-1 z-50 bg-zam-backgroundTertiary border border-zam-divider rounded-lg shadow-xl py-1 min-w-44 {interfaceState.modal ===
-                    'room-header-menu'
-                        ? ''
-                        : 'hidden'}"
-                >
+                    type="button"
+                    aria-label={t("common.closeMenu")}
+                    class="fixed inset-0 z-40"
+                    onclick={closeModal}
+                ></button>
+            {/if}
+            <div
+                class="absolute end-0 top-full mt-1 z-50 bg-zam-backgroundTertiary border border-zam-divider rounded-lg shadow-xl py-1 min-w-44 {interfaceState.modal ===
+                'room-header-menu'
+                    ? ''
+                    : 'hidden'}"
+            >
+                {#if quickActionsVisible}
                     <QuickActions
                         spaceId={roomsState.activeSpaceId ?? undefined}
                     />
-                    {#if !roomsState.activeSpaceId}
+                {/if}
+                <!-- The channel layout's DM list sorts by its own menu. -->
+                {#if !(dmHomeView && !classicList)}
+                    {#if quickActionsVisible}
                         <div class="w-full h-px bg-zam-divider my-1"></div>
-                        <p
-                            class="px-2 pt-1 pb-0.5 text-xs font-semibold uppercase tracking-wide text-zam-textMuted"
-                        >
-                            {t("roomList.sortDmsBy")}
-                        </p>
-                        <div
-                            role="radiogroup"
-                            aria-label={t("roomList.sortDmsBy")}
-                        >
-                            {#each DM_SORT_ORDERS as order (order)}
-                                {@const selected =
-                                    settingsState.dmSortOrder === order}
-                                <button
-                                    role="radio"
-                                    aria-checked={selected}
-                                    onclick={() => setDmSortOrder(order)}
-                                    class="w-full flex items-center gap-2 pe-2 py-1.5 text-start text-sm hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors {selected
-                                        ? 'text-zam-textPrimary'
-                                        : 'text-zam-textMuted'}"
-                                    style="padding-inline-start: 0.5rem;"
+                    {/if}
+                    <p
+                        class="px-2 pt-1 pb-0.5 text-xs font-semibold uppercase tracking-wide text-zam-textMuted"
+                    >
+                        {t("roomList.sortRoomsBy")}
+                    </p>
+                    <div
+                        role="radiogroup"
+                        aria-label={t("roomList.sortRoomsBy")}
+                    >
+                        {#each roomSortChoices as order (order)}
+                            {@const selected = storedRoomSortOrder === order}
+                            <button
+                                role="radio"
+                                aria-checked={selected}
+                                onclick={() =>
+                                    setRoomSortOrder(
+                                        listView,
+                                        sortScope,
+                                        order,
+                                    )}
+                                class="w-full flex items-center gap-2 pe-2 py-1.5 text-start text-sm hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors {selected
+                                    ? 'text-zam-textPrimary'
+                                    : 'text-zam-textMuted'}"
+                                style="padding-inline-start: 0.5rem;"
+                            >
+                                <span
+                                    class="w-4 h-4 flex-shrink-0 flex items-center justify-center"
                                 >
-                                    <span
-                                        class="w-4 h-4 flex-shrink-0 flex items-center justify-center"
-                                    >
-                                        {#if selected}<Check size={14} />{/if}
-                                    </span>
-                                    <span class="flex-1 truncate"
-                                        >{DM_SORT_LABELS[order]()}</span
-                                    >
-                                </button>
-                            {/each}
-                        </div>
-                    {/if}
-                    {#if canAccessSpaceSettings}
-                        <div class="w-full h-px bg-zam-divider my-1"></div>
-                        <button
-                            onclick={() =>
-                                activeSpaceRoom &&
-                                onOpenSpaceSettings?.(activeSpaceRoom)}
-                            class="w-full flex items-center gap-2 pe-2 py-1.5 text-start text-sm text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                            style="padding-inline-start: 0.5rem;"
+                                    {#if selected}<Check size={14} />{/if}
+                                </span>
+                                <span class="flex-1 truncate"
+                                    >{ROOM_SORT_LABELS[order]()}</span
+                                >
+                            </button>
+                        {/each}
+                    </div>
+                {/if}
+                {#if !roomsState.activeSpaceId && !classicList && (!splitHome || dmHomeView)}
+                    <div class="w-full h-px bg-zam-divider my-1"></div>
+                    <p
+                        class="px-2 pt-1 pb-0.5 text-xs font-semibold uppercase tracking-wide text-zam-textMuted"
+                    >
+                        {t("roomList.sortDmsBy")}
+                    </p>
+                    <div role="radiogroup" aria-label={t("roomList.sortDmsBy")}>
+                        {#each DM_SORT_ORDERS as order (order)}
+                            {@const selected =
+                                settingsState.dmSortOrder === order}
+                            <button
+                                role="radio"
+                                aria-checked={selected}
+                                onclick={() => setDmSortOrder(order)}
+                                class="w-full flex items-center gap-2 pe-2 py-1.5 text-start text-sm hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors {selected
+                                    ? 'text-zam-textPrimary'
+                                    : 'text-zam-textMuted'}"
+                                style="padding-inline-start: 0.5rem;"
+                            >
+                                <span
+                                    class="w-4 h-4 flex-shrink-0 flex items-center justify-center"
+                                >
+                                    {#if selected}<Check size={14} />{/if}
+                                </span>
+                                <span class="flex-1 truncate"
+                                    >{DM_SORT_LABELS[order]()}</span
+                                >
+                            </button>
+                        {/each}
+                    </div>
+                {/if}
+                {#if canAccessSpaceSettings}
+                    <div class="w-full h-px bg-zam-divider my-1"></div>
+                    <button
+                        onclick={() =>
+                            activeSpaceRoom &&
+                            onOpenSpaceSettings?.(activeSpaceRoom)}
+                        class="w-full flex items-center gap-2 pe-2 py-1.5 text-start text-sm text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                        style="padding-inline-start: 0.5rem;"
+                    >
+                        <svg
+                            class="w-4 h-4 flex-shrink-0 opacity-70"
+                            fill="currentColor"
+                            viewBox="0 0 24 24"
                         >
-                            <svg
-                                class="w-4 h-4 flex-shrink-0 opacity-70"
-                                fill="currentColor"
-                                viewBox="0 0 24 24"
-                            >
-                                <path
-                                    d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.01 7.01 0 0 0-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.37 1.04.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.57 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"
-                                />
-                            </svg>
-                            <span class="flex-1 truncate"
-                                >{t("roomList.spaceSettings")}</span
-                            >
-                        </button>
-                    {/if}
-                </div>
+                            <path
+                                d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.01 7.01 0 0 0-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.37 1.04.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.57 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"
+                            />
+                        </svg>
+                        <span class="flex-1 truncate"
+                            >{t("roomList.spaceSettings")}</span
+                        >
+                    </button>
+                {/if}
             </div>
-        {/if}
+        </div>
     </div>
 
     {#if filterOpen}
@@ -1839,7 +1957,7 @@
             section: Section | null,
             depth: number = 0,
         )}
-            {@const { isActive, unread, highlight, mentions, loud } =
+            {@const { isActive, unread, highlight, mentions, loud, muted } =
                 roomButton(room)}
             {@const isVideo = (void roomsState.roomsTick, isVideoRoom(room))}
             {@const roomName =
@@ -1990,6 +2108,16 @@
                             aria-label={t("messageArea.unreadNotifications")}
                         ></span>
                     {/if}
+                    {#if muted}
+                        <span
+                            class="flex-shrink-0 flex items-center me-1"
+                            role="img"
+                            title={t("roomList.muted")}
+                            aria-label={t("roomList.muted")}
+                        >
+                            <BellOff size={14} class="text-zam-textMuted" />
+                        </span>
+                    {/if}
                 </button>
                 {#if draggable}
                     {@const rawOrder =
@@ -2038,7 +2166,7 @@
         {/snippet}
 
         {#snippet dmRow(room: Room)}
-            {@const { isActive, unread, highlight, mentions, loud } =
+            {@const { isActive, unread, highlight, mentions, loud, muted } =
                 roomButton(room)}
             {@const avatarSrc =
                 (void roomsState.roomsTick, getRoomAvatar(room))}
@@ -2168,6 +2296,16 @@
                                 )}
                             ></span>
                         {/if}
+                        {#if muted}
+                            <span
+                                class="flex-shrink-0 flex items-center me-1"
+                                role="img"
+                                title={t("roomList.muted")}
+                                aria-label={t("roomList.muted")}
+                            >
+                                <BellOff size={14} class="text-zam-textMuted" />
+                            </span>
+                        {/if}
                     </button>
                     {#if dmDraggable}
                         {@const dmRawOrder =
@@ -2199,7 +2337,7 @@
 
         <!-- A row of the main list: on the classic Home, DMs sit in it too. -->
         {#snippet listRow(room: Room, section: Section | null, depth: number)}
-            {#if classicHome && directIds.has(room.roomId)}
+            {#if (classicHome || classicDmList) && directIds.has(room.roomId)}
                 {@render dmRow(room)}
             {:else}
                 {@render channelRow(room, section, depth)}
@@ -2313,9 +2451,11 @@
                         >
                             {roomsState.activeSpaceId
                                 ? t("roomList.channels")
-                                : classicHome
-                                  ? t("roomList.conversations")
-                                  : t("roomList.rooms")}
+                                : dmHomeView
+                                  ? t("roomList.directMessages")
+                                  : classicHome
+                                    ? t("roomList.conversations")
+                                    : t("roomList.rooms")}
                         </p>
                         {#each nestRooms(roomGroups.normal) as row (row.item.roomId)}
                             {@render listRow(
@@ -2488,9 +2628,7 @@
                 {@const rooms =
                     mode !== "joined"
                         ? []
-                        : classicList
-                          ? byActivity(kids.rooms)
-                          : kids.rooms}
+                        : sortRoomsByOrder(kids.rooms, roomSortOrder)}
                 {@const unjoined = mode === "browse" ? kids.unjoined : []}
                 <!-- Unread is about rooms we are in: only the joined copy shows it. -->
                 {@const sub =

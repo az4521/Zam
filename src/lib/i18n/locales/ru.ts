@@ -220,6 +220,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.showNameColours": "Показывать цвета имён",
     "appearanceSettings.drawPeopleSNamesInThe":
         "Показывать имена людей цветом, выбранным в их профиле. Выключите, чтобы все имена были обычного цвета текста.",
+    "appearanceSettings.splitHomeDms": "Отделить личные сообщения от главной",
+    "appearanceSettings.splitHomeDmsDesc":
+        "Личные сообщения показываются под отдельной кнопкой в панели пространств, а на главной только комнаты.",
     "appearanceSettings.keepRoomListOpen": "Не закрывать список комнат",
     "appearanceSettings.roomListStyle": "Вид списка комнат",
     "appearanceSettings.roomListStyleHint":
@@ -288,6 +291,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appShell.nothingInHome": "В «Доме» пусто",
     "appShell.allOfYourRoomsLiveIn":
         "Все ваши комнаты находятся в пространствах - откройте одно из них, чтобы их увидеть. Комнаты и личные чаты вне пространств показываются здесь.",
+    "appShell.noDmOpen": "Личный чат не открыт",
+    "appShell.noDmOpenDesc":
+        "Выберите личное сообщение в списке или начните новый.",
     "appShell.openRoomList": "Открыть список комнат",
     "appShell.someone": "Кто-то",
     "appShell.isCalling": "{name} звонит",
@@ -2512,6 +2518,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.dmSortUnread": "Сначала непрочитанные",
     "roomList.dmSortOnline": "Сначала в сети",
     "roomList.dmSortName": "По имени (А–Я)",
+    "roomList.sortRoomsBy": "Сортировать комнаты",
+    "roomList.roomSortManual": "По умолчанию",
+    "roomList.roomSortRecent": "Последнее сообщение",
+    "roomList.roomSortUnread": "Сначала непрочитанные",
+    "roomList.roomSortMentions": "Сначала упоминания",
+    "roomList.roomSortName": "По имени (А–Я)",
+    "roomList.roomSortCreatedOldest": "По дате создания (сначала старые)",
+    "roomList.roomSortCreatedNewest": "По дате создания (сначала новые)",
     "roomList.pendingInvites": "Ожидающие приглашения",
     "roomList.inVoice": "{name} - в голосовой",
     "roomList.orderValue": "Значение порядка",
@@ -2528,6 +2542,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Вы не можете присоединиться к этой комнате напрямую - запросить вступление?",
     "roomList.notNow": "Не сейчас",
     "roomList.requestToJoin": "Запросить вступление",
+    "roomList.muted": "Без звука",
     "roomList.directMessages": "Личные сообщения",
     "roomList.previewYou": "Вы: {text}",
     "roomList.search": "Поиск комнат",
@@ -3148,6 +3163,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceLandingPanel.thatRoom": "этой комнате",
 
     // src/lib/components/layout/SpaceSidebar.svelte
+    "spaceSidebar.directMessages": "Личные сообщения",
     "spaceSidebar.home": "Дом",
     "spaceSidebar.addASpace": "Добавить пространство",
     "spaceSidebar.exploreRooms": "Обзор комнат",
@@ -4826,6 +4842,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.runAtStartup": "Запускать при старте системы",
     "settingsSearch.proxy": "Прокси",
     "settingsSearch.reduceMotion": "Уменьшить анимацию",
+    "settingsSearch.splitHomeDms": "Отделить личные сообщения от главной",
     "settingsSearch.keepRoomListOpen": "Не закрывать список комнат",
     "settingsSearch.roomListStyle": "Вид списка комнат",
     "settingsSearch.customEmotes": "Свои эмодзи",

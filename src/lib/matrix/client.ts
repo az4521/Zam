@@ -7247,6 +7247,13 @@ export function getRoomAvatar(room: Room): string | null {
     return mxcToHttp(other?.getMxcAvatarUrl());
 }
 
+/** When the room was created (its m.room.create event), or null when the
+ *  event is not known. */
+export function getRoomCreatedTs(room: Room): number | null {
+    const ts = room.currentState.getStateEvents("m.room.create", "")?.getTs();
+    return typeof ts === "number" && ts > 0 ? ts : null;
+}
+
 export function getUnreadCount(room: Room): number {
     return room.getUnreadNotificationCount() ?? 0;
 }

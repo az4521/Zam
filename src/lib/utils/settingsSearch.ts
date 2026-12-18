@@ -448,6 +448,12 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         ],
         anchor: "appearance-roomliststyle",
     },
+    {
+        tab: "appearance",
+        label: t("settingsSearch.splitHomeDms"),
+        keywords: ["dm", "direct", "messages", "home", "space bar", "split"],
+        anchor: "appearance-splithomedms",
+    },
     // emotes
     {
         tab: "emotes",

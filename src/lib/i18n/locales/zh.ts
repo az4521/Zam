@@ -207,6 +207,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.showNameColours": "显示名称颜色",
     "appearanceSettings.drawPeopleSNamesInThe":
         "用每个人在个人资料中选择的颜色显示其名称。关闭后，所有人都使用普通文字颜色。",
+    "appearanceSettings.splitHomeDms": "将私信与主页分开",
+    "appearanceSettings.splitHomeDmsDesc":
+        "在空间栏中为私信单独显示一个按钮，主页下只显示房间。",
     "appearanceSettings.keepRoomListOpen": "保持房间列表打开",
     "appearanceSettings.roomListStyle": "房间列表样式",
     "appearanceSettings.roomListStyleHint":
@@ -271,6 +274,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appShell.nothingInHome": "主页中空空如也",
     "appShell.allOfYourRoomsLiveIn":
         "你的所有房间都在空间中，打开一个空间即可查看。不在任何空间内的房间和私信会显示在这里。",
+    "appShell.noDmOpen": "没有打开的会话",
+    "appShell.noDmOpenDesc": "从列表中选择一条私信，或发起一条新私信。",
     "appShell.openRoomList": "打开房间列表",
     "appShell.someone": "某人",
     "appShell.isCalling": "{name} 正在呼叫",
@@ -2339,6 +2344,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.dmSortUnread": "未读优先",
     "roomList.dmSortOnline": "在线优先",
     "roomList.dmSortName": "名称（A–Z）",
+    "roomList.sortRoomsBy": "房间排序方式",
+    "roomList.roomSortManual": "默认顺序",
+    "roomList.roomSortRecent": "最新消息",
+    "roomList.roomSortUnread": "未读优先",
+    "roomList.roomSortMentions": "提及优先",
+    "roomList.roomSortName": "名称（A–Z）",
+    "roomList.roomSortCreatedOldest": "创建时间（最早优先）",
+    "roomList.roomSortCreatedNewest": "创建时间（最新优先）",
     "roomList.pendingInvites": "待处理的邀请",
     "roomList.inVoice": "{name} - 语音中",
     "roomList.orderValue": "排序值",
@@ -2354,6 +2367,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.youCanTJoinThisRoom": "你无法直接加入此房间，改为申请加入吗？",
     "roomList.notNow": "暂不",
     "roomList.requestToJoin": "申请加入",
+    "roomList.muted": "已静音",
     "roomList.directMessages": "私信",
     "roomList.previewYou": "你：{text}",
     "roomList.search": "搜索房间",
@@ -2918,6 +2932,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceLandingPanel.thatRoom": "该房间",
 
     // src/lib/components/layout/SpaceSidebar.svelte
+    "spaceSidebar.directMessages": "私信",
     "spaceSidebar.home": "主页",
     "spaceSidebar.addASpace": "添加空间",
     "spaceSidebar.exploreRooms": "探索房间",
@@ -4409,6 +4424,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.runAtStartup": "开机启动",
     "settingsSearch.proxy": "代理",
     "settingsSearch.reduceMotion": "减少动态效果",
+    "settingsSearch.splitHomeDms": "将私信与主页分开",
     "settingsSearch.keepRoomListOpen": "保持房间列表打开",
     "settingsSearch.roomListStyle": "房间列表样式",
     "settingsSearch.customEmotes": "自定义表情",

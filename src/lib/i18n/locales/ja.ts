@@ -205,6 +205,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.showNameColours": "名前の色を表示",
     "appearanceSettings.drawPeopleSNamesInThe":
         "プロフィールで設定した色で名前を表示します。オフにすると全員が通常の文字色になります。",
+    "appearanceSettings.splitHomeDms": "ホームからダイレクトメッセージを分ける",
+    "appearanceSettings.splitHomeDmsDesc":
+        "ダイレクトメッセージはスペースバーの専用ボタンに表示し、ホームにはルームだけを表示します。",
     "appearanceSettings.keepRoomListOpen": "ルーム一覧を開いたままにする",
     "appearanceSettings.roomListStyle": "ルーム一覧のスタイル",
     "appearanceSettings.roomListStyleHint":
@@ -259,6 +262,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appShell.nothingInHome": "ホームに何もありません",
     "appShell.allOfYourRoomsLiveIn":
         "すべてのルームはスペース内にあります。スペースを開くと表示されます。スペース外のルームとダイレクトメッセージはここに表示されます。",
+    "appShell.noDmOpen": "開いている会話はありません",
+    "appShell.noDmOpenDesc":
+        "一覧からダイレクトメッセージを選ぶか、新しく始めてください。",
     "appShell.openRoomList": "ルーム一覧を開く",
     "appShell.someone": "だれか",
     "appShell.isCalling": "{name} から着信中",
@@ -2193,6 +2199,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.dmSortUnread": "未読を先に",
     "roomList.dmSortOnline": "オンラインを先に",
     "roomList.dmSortName": "名前順（A–Z）",
+    "roomList.sortRoomsBy": "ルームの並び順",
+    "roomList.roomSortManual": "標準の順序",
+    "roomList.roomSortRecent": "最新のメッセージ順",
+    "roomList.roomSortUnread": "未読を先に",
+    "roomList.roomSortMentions": "メンションを先に",
+    "roomList.roomSortName": "名前順（A–Z）",
+    "roomList.roomSortCreatedOldest": "作成日順（古い順）",
+    "roomList.roomSortCreatedNewest": "作成日順（新しい順）",
     "roomList.pendingInvites": "保留中の招待",
     "roomList.inVoice": "{name} - 通話中",
     "roomList.orderValue": "並び順の値",
@@ -2209,6 +2223,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "このルームには直接参加できません。代わりに参加をリクエストしますか？",
     "roomList.notNow": "あとで",
     "roomList.requestToJoin": "参加をリクエスト",
+    "roomList.muted": "ミュート",
     "roomList.directMessages": "ダイレクトメッセージ",
     "roomList.previewYou": "あなた: {text}",
     "roomList.search": "ルームを検索",
@@ -2792,6 +2807,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceLandingPanel.couldnTJoinTryItFrom":
         "{value} に参加できませんでした。ルーム一覧の「ルームを探す」から試してください。",
     "spaceLandingPanel.thatRoom": "そのルーム",
+    "spaceSidebar.directMessages": "ダイレクトメッセージ",
     "spaceSidebar.home": "ホーム",
     "spaceSidebar.addASpace": "スペースを追加",
     "spaceSidebar.exploreRooms": "ルームを探す",
@@ -4247,6 +4263,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.runAtStartup": "起動時に実行",
     "settingsSearch.proxy": "プロキシ",
     "settingsSearch.reduceMotion": "モーションを減らす",
+    "settingsSearch.splitHomeDms": "ホームからダイレクトメッセージを分ける",
     "settingsSearch.keepRoomListOpen": "ルームリストを開いたままにする",
     "settingsSearch.roomListStyle": "ルーム一覧のスタイル",
     "settingsSearch.customEmotes": "カスタム絵文字",

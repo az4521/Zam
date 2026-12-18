@@ -35,6 +35,7 @@ vi.mock("$lib/matrix/client", () => ({
 
 vi.mock("$lib/stores/settings.svelte", () => ({
     settingsState: { keepSidebarOpen: false },
+    readSplitHomeDmsFor: () => false,
 }));
 
 vi.mock("$lib/stores/auth.svelte", () => ({

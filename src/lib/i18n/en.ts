@@ -237,6 +237,9 @@ export const en = {
     "appearanceSettings.showNameColours": "Show name colours",
     "appearanceSettings.drawPeopleSNamesInThe":
         "Draw people's names in the colour they picked in their profile. Turn off to use the normal text colour for everyone.",
+    "appearanceSettings.splitHomeDms": "Separate Direct Messages from Home",
+    "appearanceSettings.splitHomeDmsDesc":
+        "Show direct messages under their own button in the space bar, and only rooms under Home.",
     "appearanceSettings.keepRoomListOpen": "Keep room list open",
     "appearanceSettings.roomListStyle": "Room list style",
     "appearanceSettings.roomListStyleHint":
@@ -303,6 +306,9 @@ export const en = {
     "appShell.nothingInHome": "Nothing in Home",
     "appShell.allOfYourRoomsLiveIn":
         "All of your rooms live in spaces - open one to see them. Rooms and direct messages outside a space show up here.",
+    "appShell.noDmOpen": "No conversation open",
+    "appShell.noDmOpenDesc":
+        "Pick a direct message from the list, or start a new one.",
     "appShell.openRoomList": "Open Room List",
     "appShell.someone": "Someone",
     "appShell.isCalling": "{name} is calling",
@@ -2509,6 +2515,14 @@ export const en = {
     "roomList.dmSortUnread": "Unread first",
     "roomList.dmSortOnline": "Online first",
     "roomList.dmSortName": "Name (A–Z)",
+    "roomList.sortRoomsBy": "Sort rooms by",
+    "roomList.roomSortManual": "Default order",
+    "roomList.roomSortRecent": "Latest message",
+    "roomList.roomSortUnread": "Unread first",
+    "roomList.roomSortMentions": "Mentions first",
+    "roomList.roomSortName": "Name (A–Z)",
+    "roomList.roomSortCreatedOldest": "Date created (oldest first)",
+    "roomList.roomSortCreatedNewest": "Date created (newest first)",
     "roomList.pendingInvites": "Pending Invites",
     "roomList.inVoice": "{name} - in voice",
     "roomList.orderValue": "Order value",
@@ -2525,6 +2539,7 @@ export const en = {
         "You can't join this room directly - request to join instead?",
     "roomList.notNow": "Not now",
     "roomList.requestToJoin": "Request to join",
+    "roomList.muted": "Muted",
     "roomList.directMessages": "Direct Messages",
     "roomList.previewYou": "You: {text}",
     "roomList.search": "Search rooms",
@@ -3118,6 +3133,7 @@ export const en = {
     "spaceLandingPanel.thatRoom": "that room",
 
     // src/lib/components/layout/SpaceSidebar.svelte
+    "spaceSidebar.directMessages": "Direct messages",
     "spaceSidebar.home": "Home",
     "spaceSidebar.addASpace": "Add a space",
     "spaceSidebar.exploreRooms": "Explore rooms",
@@ -4771,6 +4787,7 @@ export const en = {
     "settingsSearch.runAtStartup": "Run at startup",
     "settingsSearch.proxy": "Proxy",
     "settingsSearch.reduceMotion": "Reduce motion",
+    "settingsSearch.splitHomeDms": "Separate Direct Messages from Home",
     "settingsSearch.keepRoomListOpen": "Keep room list open",
     "settingsSearch.roomListStyle": "Room list style",
     "settingsSearch.customEmotes": "Custom emotes",

@@ -3391,10 +3391,7 @@
                 style="width: calc(4.5rem + {roomListWidth}px);"
             >
                 <div class="flex flex-1 min-h-0 overflow-hidden">
-                    <SpaceSidebar
-                        onHomeClick={() => setActiveSpace(null)}
-                        onOpenSpaceSettings={openRoomSettings}
-                    />
+                    <SpaceSidebar onOpenSpaceSettings={openRoomSettings} />
                     <div class="contents" dir={uiDir}>
                         <RoomList
                             onOpenSpaceSettings={openRoomSettings}
@@ -3457,10 +3454,7 @@
                 aria-hidden={leftDrawerClosed ? "true" : undefined}
             >
                 <div class="flex flex-1 min-h-0 overflow-hidden">
-                    <SpaceSidebar
-                        onHomeClick={() => setActiveSpace(null)}
-                        onOpenSpaceSettings={openRoomSettings}
-                    />
+                    <SpaceSidebar onOpenSpaceSettings={openRoomSettings} />
                     <div class="contents" dir={uiDir}>
                         <RoomList
                             onOpenSpaceSettings={openRoomSettings}
@@ -3545,7 +3539,17 @@
                     <!-- Only a spaceless account is genuinely empty. With
                          spaces joined, Home being empty just means every room
                          lives in one — saying "no rooms yet" would be a lie. -->
-                    {#if roomsState.spaces.length === 0}
+                    {#if settingsState.splitHomeDms && roomsState.homeSection === "dms"}
+                        <!-- The split DMs section is open, so the copy is about DMs. -->
+                        <h2
+                            class="text-2xl font-bold text-zam-textPrimary mb-2"
+                        >
+                            {t("appShell.noDmOpen")}
+                        </h2>
+                        <p class="text-zam-textMuted max-w-sm">
+                            {t("appShell.noDmOpenDesc")}
+                        </p>
+                    {:else if roomsState.spaces.length === 0}
                         <h2
                             class="text-2xl font-bold text-zam-textPrimary mb-2"
                         >

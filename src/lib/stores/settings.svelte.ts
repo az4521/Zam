@@ -14,7 +14,15 @@ import {
 } from "$lib/utils/receiptPrivacy";
 
 import { isPresenceState, type PresenceState } from "$lib/utils/presence";
-import { isDmSortOrder, type DmSortOrder } from "$lib/utils/roomOrdering";
+import {
+    defaultRoomSortOrder,
+    isDmSortOrder,
+    isRoomSortOrder,
+    scopeHasManualOrder,
+    type DmSortOrder,
+    type RoomListView,
+    type RoomSortOrder,
+} from "$lib/utils/roomOrdering";
 import {
     applyPreset,
     applyReduceMotion,
@@ -219,6 +227,12 @@ function readEditHistoryModeForAccount(): EditHistoryMode {
     );
 }
 
+/** Whether Home is split for an account, read from its own storage (the
+ *  settings state only holds the signed-in account's value). */
+export function readSplitHomeDmsFor(userId: string | null): boolean {
+    return readScoped(STORAGE_PREFIX + "splitHomeDms", userId) === "true";
+}
+
 function readAccountBool(key: string, fallback: boolean): boolean {
     const value = readAccountString(key);
     return value === null ? fallback : value === "true";
@@ -287,6 +301,33 @@ function readRoomListStyle(): RoomListStyle {
 function readDmSortOrder(): DmSortOrder {
     const v = readAccountString("dmSortOrder");
     return isDmSortOrder(v) ? v : "recent";
+}
+
+/** Room sort orders saved per list layout, keyed by scope: a space room id,
+ *  or "home" for Home. Only orders that differ from the view default are kept. */
+export type RoomSortOrders = {
+    classic: Record<string, RoomSortOrder>;
+    channels: Record<string, RoomSortOrder>;
+};
+
+function readRoomSortOrders(): RoomSortOrders {
+    const out: RoomSortOrders = { classic: {}, channels: {} };
+    const raw = readAccountString("roomSortOrders");
+    if (!raw) return out;
+    try {
+        const parsed: unknown = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return out;
+        for (const view of ["classic", "channels"] as const) {
+            const map = (parsed as Record<string, unknown>)[view];
+            if (!map || typeof map !== "object") continue;
+            for (const [scope, order] of Object.entries(map)) {
+                if (isRoomSortOrder(order)) out[view][scope] = order;
+            }
+        }
+    } catch {
+        // corrupt value: start from the defaults
+    }
+    return out;
 }
 
 function readPresence(key: string, fallback: PresenceState): PresenceState {
@@ -757,8 +798,12 @@ export const settingsState = $state({
     doNotDisturb: readAccountBool("doNotDisturb", false),
     /** How untagged DMs are ordered (the DM list's header menu). */
     dmSortOrder: readDmSortOrder(),
+    /** Room sort order per list layout and scope (see roomSortOrderFor). */
+    roomSortOrders: readRoomSortOrders(),
     /** Room list layout (Appearance); per account. */
     roomListStyle: readRoomListStyle(),
+    /** Home's DMs get their own space-bar button (Appearance); per account. */
+    splitHomeDms: readAccountBool("splitHomeDms", false),
     /** The presence status_msg we last mirrored our profile status into. A
      *  presence update without a status_msg clears it on some servers, so it
      *  is re-sent with every presence change. */
@@ -1336,7 +1381,9 @@ export function reloadAccountSettings(): void {
     );
     settingsState.doNotDisturb = readAccountBool("doNotDisturb", false);
     settingsState.dmSortOrder = readDmSortOrder();
+    settingsState.roomSortOrders = readRoomSortOrders();
     settingsState.roomListStyle = readRoomListStyle();
+    settingsState.splitHomeDms = readAccountBool("splitHomeDms", false);
     settingsState.ownStatusMessage =
         readAccountString("ownStatusMessage") ?? "";
     settingsState.audioInputDeviceId =
@@ -2007,6 +2054,42 @@ export function setDoNotDisturbSetting(value: boolean): void {
 export function setDmSortOrder(value: DmSortOrder): void {
     settingsState.dmSortOrder = value;
     writeAccountString("dmSortOrder", value);
+}
+
+/** The room sort for a list layout in a scope (a space room id, or "home"). */
+export function roomSortOrderFor(
+    view: RoomListView,
+    scope: string,
+): RoomSortOrder {
+    const saved = settingsState.roomSortOrders[view];
+    const order = Object.prototype.hasOwnProperty.call(saved, scope)
+        ? saved[scope]
+        : defaultRoomSortOrder(view, scope);
+    // Home (and its DMs) has no manual order; a value saved as manual reads as
+    // recent.
+    return !scopeHasManualOrder(scope) && order === "manual" ? "recent" : order;
+}
+
+/** Save the room sort for a list layout in a scope. Choosing the view's
+ *  default drops the saved entry. The object is replaced so runes react. */
+export function setRoomSortOrder(
+    view: RoomListView,
+    scope: string,
+    order: RoomSortOrder,
+): void {
+    const next: RoomSortOrders = {
+        classic: { ...settingsState.roomSortOrders.classic },
+        channels: { ...settingsState.roomSortOrders.channels },
+    };
+    if (order === defaultRoomSortOrder(view, scope)) delete next[view][scope];
+    else next[view][scope] = order;
+    settingsState.roomSortOrders = next;
+    writeAccountString("roomSortOrders", JSON.stringify(next));
+}
+
+export function setSplitHomeDms(value: boolean): void {
+    settingsState.splitHomeDms = value;
+    writeAccountBool("splitHomeDms", value);
 }
 
 export function setRoomListStyle(value: RoomListStyle): void {

@@ -8,7 +8,13 @@ import {
     byRecency,
     dmComparator,
     isDmSortOrder,
+    isRoomSortOrder,
+    roomComparator,
+    defaultRoomSortOrder,
+    scopeHasManualOrder,
+    ROOM_SORT_ORDERS,
     type DmSortFacts,
+    type RoomSortFacts,
     tagUpdatesForToggle,
     tagOrderRollback,
     type RoomTagMap,
@@ -402,5 +408,136 @@ describe("dmComparator", () => {
         expect(isDmSortOrder("online")).toBe(true);
         expect(isDmSortOrder("bogus")).toBe(false);
         expect(isDmSortOrder(null)).toBe(false);
+    });
+});
+
+describe("roomComparator", () => {
+    interface R {
+        id: string;
+        f: RoomSortFacts;
+    }
+    const room = (
+        id: string,
+        lastMessageTs: number | null,
+        extra: Partial<RoomSortFacts> = {},
+    ): R => ({
+        id,
+        f: {
+            lastMessageTs,
+            unread: false,
+            mentions: 0,
+            name: id,
+            createdTs: null,
+            ...extra,
+        },
+    });
+    const sortWith = (
+        order: Parameters<typeof roomComparator>[0],
+        rooms: R[],
+    ) => {
+        const cmp = roomComparator<R>(order, (r) => r.f);
+        return cmp ? [...rooms].sort(cmp).map((r) => r.id) : null;
+    };
+
+    it("is null for manual so the input order is kept", () => {
+        expect(roomComparator<R>("manual", (r) => r.f)).toBeNull();
+    });
+
+    it("recent sorts newest first, unknown times last", () => {
+        const rooms = [room("a", 1), room("b", null), room("c", 3)];
+        expect(sortWith("recent", rooms)).toEqual(["c", "a", "b"]);
+    });
+
+    it("unread rooms come first, then recency", () => {
+        const rooms = [
+            room("a", 5),
+            room("b", 1, { unread: true }),
+            room("c", 9, { unread: true }),
+        ];
+        expect(sortWith("unread", rooms)).toEqual(["c", "b", "a"]);
+    });
+
+    it("mentions first, higher counts first, then recency", () => {
+        const rooms = [
+            room("a", 9, { mentions: 0, unread: true }),
+            room("b", 1, { mentions: 1 }),
+            room("c", 2, { mentions: 4 }),
+            room("d", 8, { mentions: 1 }),
+        ];
+        expect(sortWith("mentions", rooms)).toEqual(["c", "d", "b", "a"]);
+    });
+
+    it("name is case-insensitive, then recency for equal names", () => {
+        const rooms = [room("banana", 1), room("Apple", 1), room("apple", 2)];
+        const ordered = sortWith("name", rooms)!;
+        expect(ordered.slice(0, 2)).toEqual(["apple", "Apple"]);
+        expect(ordered[2]).toBe("banana");
+    });
+
+    it("createdOldest is oldest first, unknown times last, ties by recency", () => {
+        const rooms = [
+            room("new", 1, { createdTs: 30 }),
+            room("unknown", 9),
+            room("old", 2, { createdTs: 10 }),
+            room("tie-recent", 8, { createdTs: 20 }),
+            room("tie-older", 3, { createdTs: 20 }),
+        ];
+        expect(sortWith("createdOldest", rooms)).toEqual([
+            "old",
+            "tie-recent",
+            "tie-older",
+            "new",
+            "unknown",
+        ]);
+    });
+
+    it("createdNewest is newest first, unknown times still last", () => {
+        const rooms = [
+            room("new", 1, { createdTs: 30 }),
+            room("unknown", 9),
+            room("old", 2, { createdTs: 10 }),
+            room("tie-recent", 8, { createdTs: 20 }),
+            room("tie-older", 3, { createdTs: 20 }),
+        ];
+        expect(sortWith("createdNewest", rooms)).toEqual([
+            "new",
+            "tie-recent",
+            "tie-older",
+            "old",
+            "unknown",
+        ]);
+    });
+
+    it("validates and lists the sort orders", () => {
+        expect(ROOM_SORT_ORDERS).toEqual([
+            "manual",
+            "recent",
+            "unread",
+            "mentions",
+            "name",
+            "createdOldest",
+            "createdNewest",
+        ]);
+        expect(isRoomSortOrder("mentions")).toBe(true);
+        expect(isRoomSortOrder("createdOldest")).toBe(true);
+        expect(isRoomSortOrder("createdNewest")).toBe(true);
+        expect(isRoomSortOrder("created")).toBe(false);
+        expect(isRoomSortOrder("online")).toBe(false);
+        expect(isRoomSortOrder(undefined)).toBe(false);
+    });
+
+    it("defaults: classic and Home are recent, a space in channels is manual", () => {
+        expect(defaultRoomSortOrder("classic", "!space:x")).toBe("recent");
+        expect(defaultRoomSortOrder("classic", "home")).toBe("recent");
+        expect(defaultRoomSortOrder("channels", "home")).toBe("recent");
+        expect(defaultRoomSortOrder("channels", "!space:x")).toBe("manual");
+    });
+
+    it("Home's DMs scope has no manual order, like Home", () => {
+        expect(defaultRoomSortOrder("channels", "dms")).toBe("recent");
+        expect(defaultRoomSortOrder("classic", "dms")).toBe("recent");
+        expect(scopeHasManualOrder("dms")).toBe(false);
+        expect(scopeHasManualOrder("home")).toBe(false);
+        expect(scopeHasManualOrder("!space:x")).toBe(true);
     });
 });

@@ -2,6 +2,7 @@ import type { Room } from "matrix-js-sdk";
 import {
     findSpaceForRoom,
     getCachedHierarchy,
+    getDirectRoomIds,
     getRoom,
     getRoomsInSpace,
     getRoomTags,
@@ -18,8 +19,9 @@ import { sortRoomsByTag } from "$lib/utils/roomOrdering";
 import { samePinnedRooms, togglePinned } from "$lib/utils/pinnedRooms";
 import { showErrorToast } from "./toasts.svelte";
 import { resolveLandingTarget } from "$lib/utils/landingSurface";
+import { homeLastRoomKey } from "$lib/utils/homeLastRoom";
 import { interfaceState } from "./interface.svelte";
-import { settingsState } from "./settings.svelte";
+import { readSplitHomeDmsFor, settingsState } from "./settings.svelte";
 import { auth } from "./auth.svelte";
 import {
     readScoped,
@@ -29,7 +31,18 @@ import {
 
 const STORAGE_KEY = "matrix_last_room_by_space";
 const SPACE_KEY = "matrix_last_space";
-const HOME_KEY = "__home__";
+const HOME_SECTION_KEY = "matrix_home_section";
+
+/** With Home split (settings `splitHomeDms`), which part of Home is shown. */
+export type HomeSection = "rooms" | "dms";
+
+function loadHomeSection(userId: string | null = auth.userId): HomeSection {
+    return readScoped(HOME_SECTION_KEY, userId) === "dms" ? "dms" : "rooms";
+}
+
+function saveHomeSection(section: HomeSection): void {
+    writeScoped(HOME_SECTION_KEY, auth.userId, section);
+}
 
 function loadLastRooms(
     userId: string | null = auth.userId,
@@ -41,17 +54,52 @@ function loadLastRooms(
     }
 }
 
+/** Save the last room of a space, or of the Home section currently shown. */
 function saveLastRoom(spaceId: string | null, roomId: string): void {
     const map = loadLastRooms();
-    map[spaceId ?? HOME_KEY] = roomId;
+    map[
+        homeLastRoomKey(
+            spaceId,
+            settingsState.splitHomeDms,
+            roomsState.homeSection,
+        )
+    ] = roomId;
     writeScoped(STORAGE_KEY, auth.userId, JSON.stringify(map));
 }
 
+/**
+ * The room last open in a space, or in Home's `section`. The section only
+ * matters for Home (`spaceId` null) and only when Home is split.
+ */
 function getLastRoom(
     spaceId: string | null,
     userId: string | null = auth.userId,
+    section: HomeSection = "rooms",
 ): string | null {
-    return loadLastRooms(userId)[spaceId ?? HOME_KEY] ?? null;
+    const split =
+        userId === auth.userId
+            ? settingsState.splitHomeDms
+            : readSplitHomeDmsFor(userId);
+    const key = homeLastRoomKey(spaceId, split, section);
+    return loadLastRooms(userId)[key] ?? null;
+}
+
+/** Which Home section a room belongs to, by the same test setActiveRoom uses. */
+function homeSectionOf(roomId: string): HomeSection {
+    return getDirectRoomIds().has(roomId) ? "dms" : "rooms";
+}
+
+/**
+ * The room remembered for a Home section, or null when it no longer belongs
+ * there (say, a room that became a DM sitting under Rooms). Without this check
+ * the landing chain would keep it, because it is still landable, and the room
+ * would show under the wrong section. Split off, the stored room is returned
+ * as it always was.
+ */
+function rememberedHomeRoom(section: HomeSection): string | null {
+    const id = getLastRoom(null, auth.userId, section);
+    if (!id || !settingsState.splitHomeDms) return id;
+    return homeSectionOf(id) === section ? id : null;
 }
 
 /**
@@ -61,7 +109,11 @@ function getLastRoom(
  * the stored session's user id here instead.
  */
 export function getLastOpenedRoomId(userId: string | null): string | null {
-    return getLastRoom(readScoped(SPACE_KEY, userId), userId);
+    return getLastRoom(
+        readScoped(SPACE_KEY, userId),
+        userId,
+        loadHomeSection(userId),
+    );
 }
 
 function loadLastSpace(): string | null {
@@ -82,7 +134,12 @@ function saveLastSpace(spaceId: string | null): void {
  */
 export function reloadLastLocationFromStorage(): void {
     roomsState.activeSpaceId = loadLastSpace();
-    roomsState.activeRoomId = getLastRoom(roomsState.activeSpaceId);
+    roomsState.homeSection = loadHomeSection();
+    roomsState.activeRoomId = getLastRoom(
+        roomsState.activeSpaceId,
+        auth.userId,
+        roomsState.homeSection,
+    );
     // The restored room is a destination like any other, so it gets the same
     // surface decision. On boot that decision is almost always deferred (no
     // rooms exist yet), which is precisely why this call matters: it arms the
@@ -97,7 +154,14 @@ export const roomsState = $state({
     invitedRooms: [] as Room[],
     knockedRooms: [] as Room[],
     activeSpaceId: loadLastSpace() as string | null,
-    activeRoomId: getLastRoom(loadLastSpace()) as string | null,
+    /** Home's section when Home is split (see HomeSection). Only read while
+     *  activeSpaceId is null and splitHomeDms is on. */
+    homeSection: loadHomeSection() as HomeSection,
+    activeRoomId: getLastRoom(
+        loadLastSpace(),
+        auth.userId,
+        loadHomeSection(),
+    ) as string | null,
     showInbox: false,
     /**
      * The user asked for the active space's home page. Like the inbox it is a
@@ -272,6 +336,49 @@ function sidebarOrderedIds(rooms: readonly Room[]): string[] {
     );
 }
 
+/** The Home rooms the landing chain may pick from: the section on screen when
+ *  Home is split, otherwise all of Home. */
+function homeLandingIds(): string[] {
+    const rooms = sidebarOrderedIds(roomsState.orphanRooms);
+    const dms = sidebarOrderedIds(roomsState.directRooms);
+    if (!settingsState.splitHomeDms) return [...rooms, ...dms];
+    return roomsState.homeSection === "dms" ? dms : rooms;
+}
+
+/** Set Home's section and persist it. Returns whether it changed. */
+function setHomeSection(section: HomeSection): boolean {
+    if (roomsState.homeSection === section) return false;
+    roomsState.homeSection = section;
+    saveHomeSection(section);
+    return true;
+}
+
+/**
+ * Bring the main pane in line with Home's current section after it changed
+ * while already on Home: the section's own remembered room, or the landing
+ * chain's pick from that section when there is none.
+ */
+function showHomeSectionRoom(): void {
+    roomsState.activeRoomId = rememberedHomeRoom(roomsState.homeSection);
+    applyDefaultSurface(roomsState.activeRoomId);
+    resolveLandingSurface();
+}
+
+/**
+ * Show Home with one of its sections (only meaningful when Home is split).
+ * The space bar's Home and Direct messages buttons both come through here.
+ */
+export function selectHome(section: HomeSection): void {
+    const changed = setHomeSection(section);
+    if (roomsState.activeSpaceId === null) {
+        if (changed) showHomeSectionRoom();
+        return;
+    }
+    // From a space: set the section first so setActiveSpace(null) restores
+    // that section's room.
+    setActiveSpace(null);
+}
+
 /**
  * Replace an empty or stale main pane with something real.
  *
@@ -312,10 +419,7 @@ export function resolveLandingSurface(): void {
         // The sidebar renders the DM section after the room groups, so Home's
         // order is the two lists sorted separately and concatenated — never one
         // sort over both, which would interleave a favourited DM into the rooms.
-        homeRoomIds: [
-            ...sidebarOrderedIds(roomsState.orphanRooms),
-            ...sidebarOrderedIds(roomsState.directRooms),
-        ],
+        homeRoomIds: homeLandingIds(),
     });
 
     switch (target.kind) {
@@ -339,7 +443,10 @@ export function setActiveSpace(
     roomsState.draftDm = null;
     roomsState.showSpaceHome = false;
     roomsState.activeSpaceId = spaceId;
-    roomsState.activeRoomId = getLastRoom(spaceId);
+    roomsState.activeRoomId =
+        spaceId === null
+            ? rememberedHomeRoom(roomsState.homeSection)
+            : getLastRoom(spaceId);
     // Restoring a space's last room is a navigation too: if that room is a
     // video room it must land on the call surface, not a stale timeline.
     applyDefaultSurface(roomsState.activeRoomId);
@@ -378,6 +485,17 @@ export function setActiveRoom(roomId: string): void {
     roomsState.activeRoomId = roomId;
     roomsState.showInbox = false;
     roomsState.showSpaceHome = false;
+    // With Home split, the room has to be in the section on screen to be seen:
+    // a DM opens under Direct messages, any other room under Rooms.
+    if (roomsState.activeSpaceId === null && settingsState.splitHomeDms) {
+        const section: HomeSection = getDirectRoomIds().has(roomId)
+            ? "dms"
+            : "rooms";
+        if (section !== roomsState.homeSection) {
+            roomsState.homeSection = section;
+            saveHomeSection(section);
+        }
+    }
     // Ordinary rooms show their timeline; video rooms show their call. The
     // three call-view entry points re-set this immediately after their own
     // setActiveRoom/navigateToRoom call, which still works either way.
@@ -447,6 +565,9 @@ export function openDraftDm(userId: string, encrypt: boolean): void {
     roomsState.draftDm = { userId, encrypt };
     roomsState.showInbox = false;
     roomsState.showSpaceHome = false;
+    // A DM is a Home destination, so it belongs to the Direct messages section
+    // when Home is split.
+    const sectionChanged = settingsState.splitHomeDms && setHomeSection("dms");
     // A DM is a Home destination, so leave whatever space was being browsed.
     if (roomsState.activeSpaceId !== null) {
         roomsState.activeSpaceId = null;
@@ -455,8 +576,10 @@ export function openDraftDm(userId: string, encrypt: boolean): void {
         roomsState.spaceDrillName = null;
         roomsState.spaceDrillDepth = 0;
         saveLastSpace(null);
-        roomsState.activeRoomId = getLastRoom(null);
+        roomsState.activeRoomId = rememberedHomeRoom(roomsState.homeSection);
         applyDefaultSurface(roomsState.activeRoomId);
+    } else if (sectionChanged) {
+        showHomeSectionRoom();
     }
     if (interfaceState.isMobile) interfaceState.leftOpen = false;
 }

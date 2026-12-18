@@ -218,6 +218,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.showNameColours": "Показувати кольори імен",
     "appearanceSettings.drawPeopleSNamesInThe":
         "Малювати імена людей кольором, який вони вибрали у своєму профілі. Вимкніть, щоб для всіх використовувався звичайний колір тексту.",
+    "appearanceSettings.splitHomeDms":
+        "Відокремити особисті повідомлення від головної",
+    "appearanceSettings.splitHomeDmsDesc":
+        "Особисті повідомлення показуються під окремою кнопкою в панелі просторів, а на головній лише кімнати.",
     "appearanceSettings.keepRoomListOpen": "Тримати список кімнат відкритим",
     "appearanceSettings.roomListStyle": "Вигляд списку кімнат",
     "appearanceSettings.roomListStyleHint":
@@ -286,6 +290,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appShell.nothingInHome": "У Домівці порожньо",
     "appShell.allOfYourRoomsLiveIn":
         "Усі ваші кімнати містяться в просторах - відкрийте один із них, щоб їх побачити. Кімнати та особисті повідомлення поза просторами показуються тут.",
+    "appShell.noDmOpen": "Жодну розмову не відкрито",
+    "appShell.noDmOpenDesc":
+        "Оберіть особисте повідомлення у списку або почніть нове.",
     "appShell.openRoomList": "Відкрити список кімнат",
     "appShell.someone": "Хтось",
     "appShell.isCalling": "{name} телефонує",
@@ -2538,6 +2545,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.dmSortUnread": "Спершу непрочитані",
     "roomList.dmSortOnline": "Спершу в мережі",
     "roomList.dmSortName": "За ім'ям (А–Я)",
+    "roomList.sortRoomsBy": "Сортувати кімнати",
+    "roomList.roomSortManual": "За замовчуванням",
+    "roomList.roomSortRecent": "Останнє повідомлення",
+    "roomList.roomSortUnread": "Спочатку непрочитані",
+    "roomList.roomSortMentions": "Спочатку згадки",
+    "roomList.roomSortName": "За ім'ям (А–Я)",
+    "roomList.roomSortCreatedOldest": "За датою створення (спочатку старі)",
+    "roomList.roomSortCreatedNewest": "За датою створення (спочатку нові)",
     "roomList.pendingInvites": "Запрошення в очікуванні",
     "roomList.inVoice": "{name} - у голосовому",
     "roomList.orderValue": "Значення порядку",
@@ -2554,6 +2569,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Ви не можете приєднатися до цієї кімнати напряму - попросити дозволу приєднатися?",
     "roomList.notNow": "Не зараз",
     "roomList.requestToJoin": "Попросити приєднатися",
+    "roomList.muted": "Без звуку",
     "roomList.directMessages": "Особисті повідомлення",
     "roomList.previewYou": "Ви: {text}",
     "roomList.search": "Пошук кімнат",
@@ -3172,6 +3188,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceLandingPanel.thatRoom": "ту кімнату",
 
     // src/lib/components/layout/SpaceSidebar.svelte
+    "spaceSidebar.directMessages": "Особисті повідомлення",
     "spaceSidebar.home": "Домівка",
     "spaceSidebar.addASpace": "Додати простір",
     "spaceSidebar.exploreRooms": "Огляд кімнат",
@@ -4822,6 +4839,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.runAtStartup": "Запускати разом із системою",
     "settingsSearch.proxy": "Проксі",
     "settingsSearch.reduceMotion": "Зменшити анімацію",
+    "settingsSearch.splitHomeDms":
+        "Відокремити особисті повідомлення від головної",
     "settingsSearch.keepRoomListOpen": "Тримати список кімнат відкритим",
     "settingsSearch.roomListStyle": "Вигляд списку кімнат",
     "settingsSearch.customEmotes": "Власні емодзі",

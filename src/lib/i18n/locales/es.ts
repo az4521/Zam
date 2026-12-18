@@ -220,6 +220,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.showNameColours": "Mostrar los colores de los nombres",
     "appearanceSettings.drawPeopleSNamesInThe":
         "Muestra los nombres de las personas en el color que eligieron en su perfil. Desactívalo para usar el color de texto normal para todos.",
+    "appearanceSettings.splitHomeDms":
+        "Separar los mensajes directos de Inicio",
+    "appearanceSettings.splitHomeDmsDesc":
+        "Muestra los mensajes directos con su propio botón en la barra de espacios, y solo las salas en Inicio.",
     "appearanceSettings.keepRoomListOpen": "Mantener abierta la lista de salas",
     "appearanceSettings.roomListStyle": "Estilo de la lista de salas",
     "appearanceSettings.roomListStyleHint":
@@ -282,6 +286,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appShell.nothingInHome": "No hay nada en Inicio",
     "appShell.allOfYourRoomsLiveIn":
         "Todas tus salas están en espacios: abre uno para verlas. Aquí aparecen las salas y los mensajes directos que no pertenecen a ningún espacio.",
+    "appShell.noDmOpen": "No hay ninguna conversación abierta",
+    "appShell.noDmOpenDesc":
+        "Elige un mensaje directo de la lista o inicia uno nuevo.",
     "appShell.openRoomList": "Abrir la lista de salas",
     "appShell.someone": "Alguien",
     "appShell.isCalling": "{name} te está llamando",
@@ -2391,6 +2398,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.dmSortUnread": "No leídos primero",
     "roomList.dmSortOnline": "En línea primero",
     "roomList.dmSortName": "Nombre (A–Z)",
+    "roomList.sortRoomsBy": "Ordenar salas por",
+    "roomList.roomSortManual": "Orden predeterminado",
+    "roomList.roomSortRecent": "Último mensaje",
+    "roomList.roomSortUnread": "No leídos primero",
+    "roomList.roomSortMentions": "Menciones primero",
+    "roomList.roomSortName": "Nombre (A–Z)",
+    "roomList.roomSortCreatedOldest":
+        "Fecha de creación (más antiguas primero)",
+    "roomList.roomSortCreatedNewest":
+        "Fecha de creación (más recientes primero)",
     "roomList.pendingInvites": "Invitaciones pendientes",
     "roomList.inVoice": "{name} - en voz",
     "roomList.orderValue": "Valor de orden",
@@ -2407,6 +2424,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "No puedes unirte directamente a esta sala. ¿Quieres solicitar acceso?",
     "roomList.notNow": "Ahora no",
     "roomList.requestToJoin": "Solicitar acceso",
+    "roomList.muted": "Silenciado",
     "roomList.directMessages": "Mensajes directos",
     "roomList.previewYou": "Tú: {text}",
     "roomList.search": "Buscar salas",
@@ -3142,6 +3160,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceLandingPanel.thatRoom": "esa sala",
 
     // src/lib/components/layout/SpaceSidebar.svelte
+    "spaceSidebar.directMessages": "Mensajes directos",
     "spaceSidebar.home": "Inicio",
     "spaceSidebar.addASpace": "Añadir un espacio",
     "spaceSidebar.exploreRooms": "Explorar salas",
@@ -4881,6 +4900,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.runAtStartup": "Ejecutar al iniciar",
     "settingsSearch.proxy": "Proxy",
     "settingsSearch.reduceMotion": "Reducir el movimiento",
+    "settingsSearch.splitHomeDms": "Separar los mensajes directos de Inicio",
     "settingsSearch.keepRoomListOpen": "Mantener abierta la lista de salas",
     "settingsSearch.roomListStyle": "Estilo de la lista de salas",
     "settingsSearch.customEmotes": "Emotes personalizados",

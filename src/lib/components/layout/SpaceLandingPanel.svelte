@@ -1,8 +1,10 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
     import { Hash, Menu } from "lucide-svelte";
+    import Avatar from "$lib/components/ui/Avatar.svelte";
     import { roomsState, setActiveRoom } from "$lib/stores/rooms.svelte";
     import {
+        getRoomAvatar,
         getRoomsInSpace,
         getRoomTopic,
         isJoinedNow,
@@ -10,6 +12,7 @@
         type SpaceChildInfo,
     } from "$lib/matrix/client";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
+    import type { Room } from "matrix-js-sdk";
 
     let {
         isMobile,
@@ -17,6 +20,12 @@
     }: { isMobile: boolean; onMenuOpen: () => void } = $props();
 
     let joiningIds = $state(new Set<string>());
+
+    // Live avatar for a joined room; reads the tick so it refreshes on change.
+    function roomAvatarOf(room: Room): string | null {
+        void roomsState.roomsTick;
+        return getRoomAvatar(room);
+    }
 
     // A drilled or left space has no entry in `spaces` (that list is joined
     // spaces only), so the drill name — and finally a neutral phrase — carry
@@ -130,10 +139,24 @@
                                     onclick={() => setActiveRoom(room.roomId)}
                                     class="w-full flex items-center gap-3 p-3 rounded-lg bg-zam-backgroundSecondary hover:bg-zam-messageHover text-left transition-colors"
                                 >
-                                    <Hash
-                                        size={20}
-                                        class="text-zam-textMuted shrink-0"
-                                    />
+                                    {#if roomAvatarOf(room)}
+                                        <div
+                                            class="shrink-0"
+                                            aria-hidden="true"
+                                        >
+                                            <Avatar
+                                                src={roomAvatarOf(room)}
+                                                name={room.name || room.roomId}
+                                                id={room.roomId}
+                                                size={24}
+                                            />
+                                        </div>
+                                    {:else}
+                                        <Hash
+                                            size={20}
+                                            class="text-zam-textMuted shrink-0"
+                                        />
+                                    {/if}
                                     <span
                                         class="font-semibold text-zam-textPrimary truncate"
                                         >{room.name || room.roomId}</span
@@ -167,10 +190,21 @@
                         <li
                             class="flex items-center gap-3 p-3 rounded-lg bg-zam-backgroundSecondary"
                         >
-                            <Hash
-                                size={20}
-                                class="text-zam-textMuted shrink-0"
-                            />
+                            {#if child.avatarUrl}
+                                <div class="shrink-0" aria-hidden="true">
+                                    <Avatar
+                                        src={child.avatarUrl}
+                                        name={child.name || child.roomId}
+                                        id={child.roomId}
+                                        size={24}
+                                    />
+                                </div>
+                            {:else}
+                                <Hash
+                                    size={20}
+                                    class="text-zam-textMuted shrink-0"
+                                />
+                            {/if}
                             <div class="min-w-0 flex-1">
                                 <p
                                     class="font-semibold text-zam-textPrimary truncate"

@@ -14,6 +14,7 @@
         setReduceMotion,
         setKeepSidebarOpen,
         setRoomListStyle,
+        setSplitHomeDms,
         type RoomListStyle,
         setCustomCss,
         setCustomCssEnabled,
@@ -194,6 +195,24 @@
                 options={roomListOptions}
                 onChange={setRoomListStyle}
                 ariaLabel={t("appearanceSettings.roomListStyle")}
+            />
+        </div>
+        <div
+            data-setting-anchor="appearance-splithomedms"
+            class="flex items-center justify-between gap-3 py-2 border-b border-zam-divider"
+        >
+            <div class="min-w-0">
+                <p class="text-sm text-zam-textPrimary">
+                    {t("appearanceSettings.splitHomeDms")}
+                </p>
+                <p class="text-xs text-zam-textMuted">
+                    {t("appearanceSettings.splitHomeDmsDesc")}
+                </p>
+            </div>
+            <ToggleSwitch
+                checked={settingsState.splitHomeDms}
+                onChange={setSplitHomeDms}
+                label={t("appearanceSettings.splitHomeDms")}
             />
         </div>
     </section>

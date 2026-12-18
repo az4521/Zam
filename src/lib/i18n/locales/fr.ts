@@ -220,6 +220,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.showNameColours": "Afficher les couleurs des noms",
     "appearanceSettings.drawPeopleSNamesInThe":
         "Afficher les noms dans la couleur choisie dans chaque profil. Désactivez pour utiliser la couleur de texte normale pour tout le monde.",
+    "appearanceSettings.splitHomeDms":
+        "Séparer les messages privés de l'accueil",
+    "appearanceSettings.splitHomeDmsDesc":
+        "Affiche les messages privés sous leur propre bouton dans la barre des espaces, et seulement les salons sous Accueil.",
     "appearanceSettings.keepRoomListOpen": "Garder la liste des salons ouverte",
     "appearanceSettings.roomListStyle": "Style de la liste des salons",
     "appearanceSettings.roomListStyleHint":
@@ -281,6 +285,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appShell.nothingInHome": "Rien dans l'Accueil",
     "appShell.allOfYourRoomsLiveIn":
         "Tous vos salons se trouvent dans des espaces - ouvrez-en un pour les voir. Les salons et messages directs hors espace apparaissent ici.",
+    "appShell.noDmOpen": "Aucune conversation ouverte",
+    "appShell.noDmOpenDesc":
+        "Choisissez un message privé dans la liste ou démarrez-en un nouveau.",
     "appShell.openRoomList": "Ouvrir la liste des salons",
     "appShell.someone": "Quelqu'un",
     "appShell.isCalling": "{name} vous appelle",
@@ -2332,6 +2339,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.dmSortUnread": "Non lus d'abord",
     "roomList.dmSortOnline": "En ligne d'abord",
     "roomList.dmSortName": "Nom (A–Z)",
+    "roomList.sortRoomsBy": "Trier les salons par",
+    "roomList.roomSortManual": "Ordre par défaut",
+    "roomList.roomSortRecent": "Dernier message",
+    "roomList.roomSortUnread": "Non lus d'abord",
+    "roomList.roomSortMentions": "Mentions d'abord",
+    "roomList.roomSortName": "Nom (A–Z)",
+    "roomList.roomSortCreatedOldest": "Date de création (plus anciens d'abord)",
+    "roomList.roomSortCreatedNewest": "Date de création (plus récents d'abord)",
     "roomList.pendingInvites": "Invitations en attente",
     "roomList.inVoice": "{name} - en vocal",
     "roomList.orderValue": "Valeur d'ordre",
@@ -2348,6 +2363,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Vous ne pouvez pas rejoindre ce salon directement - demander à le rejoindre ?",
     "roomList.notNow": "Pas maintenant",
     "roomList.requestToJoin": "Demander à rejoindre",
+    "roomList.muted": "Silencieux",
     "roomList.directMessages": "Messages directs",
     "roomList.previewYou": "Vous : {text}",
     "roomList.search": "Rechercher des salons",
@@ -3081,6 +3097,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceLandingPanel.thatRoom": "ce salon",
 
     // src/lib/components/layout/SpaceSidebar.svelte
+    "spaceSidebar.directMessages": "Messages privés",
     "spaceSidebar.home": "Accueil",
     "spaceSidebar.addASpace": "Ajouter un espace",
     "spaceSidebar.exploreRooms": "Explorer les salons",
@@ -4831,6 +4848,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.runAtStartup": "Lancer au démarrage",
     "settingsSearch.proxy": "Proxy",
     "settingsSearch.reduceMotion": "Réduire les animations",
+    "settingsSearch.splitHomeDms": "Séparer les messages privés de l'accueil",
     "settingsSearch.keepRoomListOpen": "Garder la liste des salons ouverte",
     "settingsSearch.roomListStyle": "Style de la liste des salons",
     "settingsSearch.customEmotes": "Émotes personnalisées",
