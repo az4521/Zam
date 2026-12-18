@@ -4668,6 +4668,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "qrLogin.numberLabel": "数字",
     "qrLogin.confirm": "继续",
     "qrLogin.waitingApproval": "请在你的另一台设备上批准登录以完成。",
+    "qrLogin.approvalCode": "如果你的另一台设备要求输入代码，请输入此代码：",
     "qrLogin.notVerified":
         "你已登录，但此会话未能收到你的加密密钥。请在“设置”中验证它，以读取较早的加密消息。",
     "qrLogin.linkConnecting": "正在连接新设备...",

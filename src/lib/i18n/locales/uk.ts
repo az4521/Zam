@@ -5113,6 +5113,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "qrLogin.confirm": "Продовжити",
     "qrLogin.waitingApproval":
         "Схваліть вхід на вашому іншому пристрої, щоб завершити.",
+    "qrLogin.approvalCode": "Якщо інший пристрій попросить код, введіть цей:",
     "qrLogin.notVerified":
         "Ви ввійшли, але цей сеанс не зміг отримати ваші ключі шифрування. Верифікуйте його в налаштуваннях, щоб читати старіші зашифровані повідомлення.",
     "qrLogin.linkConnecting": "З’єднання з новим пристроєм...",

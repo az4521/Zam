@@ -394,7 +394,7 @@ export interface QrSignInOptions extends Omit<
     /** MSC4108 only: resolve true when the user typed `expected`. */
     askCheckCode: (expected: string) => Promise<boolean>;
     /** MSC4108 only: the other device is approving at the provider. */
-    onWaitingForApproval: () => void;
+    onWaitingForApproval: (userCode?: string) => void;
 }
 
 export interface QrSignInResult {
@@ -490,7 +490,7 @@ export async function signInByScanningQr(
             slidingSync: opts.slidingSync,
             signal: opts.signal,
             onCheckCode: opts.onCheckCode,
-            onSigningIn: opts.onWaitingForApproval,
+            onSigningIn: () => opts.onWaitingForApproval(),
         });
         return { session, method: "token", secretsImported };
     }

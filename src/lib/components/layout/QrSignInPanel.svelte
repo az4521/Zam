@@ -56,6 +56,8 @@
     let code = $state<Uint8ClampedArray | null>(null);
     // Device-code sign-in only: the approval page asks about this code.
     let userCode = $state("");
+    // MSC4108: the grant's code, which the approval page may ask for.
+    let approvalCode = $state("");
     let error = $state("");
     let typed = $state("");
     // Scan step: fallback for cameras that cannot read the code.
@@ -113,7 +115,10 @@
                         expectedCode = expected;
                         answer = resolve;
                     }),
-                onWaitingForApproval: () => (step = "approval"),
+                onWaitingForApproval: (c) => {
+                    approvalCode = c ?? "";
+                    step = "approval";
+                },
             });
             step = "finishing";
             await onSignedIn(result);
@@ -156,7 +161,10 @@
                 signal,
                 bytes,
                 onCheckCode: (n) => (shownNumber = n),
-                onWaitingForApproval: () => (step = "approval"),
+                onWaitingForApproval: (c) => {
+                    approvalCode = c ?? "";
+                    step = "approval";
+                },
             });
             step = "finishing";
             await onSignedIn(result);
@@ -344,6 +352,17 @@
         <p class="mt-2 text-center text-sm text-zam-textSecondary">
             {t("qrLogin.waitingApproval")}
         </p>
+        {#if approvalCode}
+            <p class="mt-3 text-center text-xs text-zam-textMuted">
+                {t("qrLogin.approvalCode")}
+            </p>
+            <p
+                class="mt-1 text-center text-2xl font-semibold tracking-widest text-zam-textPrimary select-all"
+                aria-live="polite"
+            >
+                {approvalCode}
+            </p>
+        {/if}
     {:else}
         <div class="mt-5 flex justify-center">
             <Loader2 size={28} class="animate-spin text-zam-accent" />

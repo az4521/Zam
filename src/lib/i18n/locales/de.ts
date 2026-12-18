@@ -2951,6 +2951,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "qrLogin.confirm": "Weiter",
     "qrLogin.waitingApproval":
         "Bestätige die Anmeldung auf deinem anderen Gerät, um abzuschließen.",
+    "qrLogin.approvalCode":
+        "Wenn dein anderes Gerät nach einem Code fragt, gib diesen ein:",
     "qrLogin.notVerified":
         "Du bist angemeldet, aber diese Sitzung konnte deine Verschlüsselungsschlüssel nicht empfangen. Verifiziere sie in den Einstellungen, um ältere verschlüsselte Nachrichten zu lesen.",
     "qrLogin.linkConnecting": "Verbindung zum neuen Gerät wird hergestellt...",

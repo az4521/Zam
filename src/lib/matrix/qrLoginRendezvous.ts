@@ -139,8 +139,11 @@ export interface RendezvousSignInOptions {
     onScanned: () => void;
     /** Resolve true when the user typed `expected`; false aborts the flow. */
     askCheckCode: (expected: string) => Promise<boolean>;
-    /** The other device is approving the login at the provider. */
-    onWaitingForApproval: () => void;
+    /**
+     * The other device is approving the login at the provider. `userCode` is
+     * the grant's code, which the approval page may ask for (MAS does).
+     */
+    onWaitingForApproval: (userCode?: string) => void;
 }
 
 export interface RendezvousSignInResult {
@@ -171,14 +174,14 @@ async function finishNewDeviceLogin(
         { deviceGrant: true },
     );
     const deviceId = randomDeviceId();
-    await gate.guard(
+    const { userCode } = await gate.guard(
         flow.deviceAuthorizationGrant({
             metadata: opts.metadata,
             clientId,
             deviceId,
         }),
     );
-    opts.onWaitingForApproval();
+    opts.onWaitingForApproval(userCode || undefined);
 
     const requestStart = Date.now();
     const tokens = await gate.guard(
