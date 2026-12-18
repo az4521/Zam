@@ -633,6 +633,9 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                         senderIcon = fetchMxcThumbnail(hs, token, senderMxc, 128);
                     }
                 }
+                // The account's own avatar, for the "You" side of the
+                // conversation (a reply typed into the notification).
+                refreshSelfIcon(ctx, hs, token, selfUserId);
             }
         } catch (Throwable t) {
             // Any failure → fall back to the generic notification.
@@ -1614,6 +1617,79 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         }
     }
 
+    // ── The account's own avatar ────────────────────────────────────────────
+    // The "You" Person's icon, kept as a PNG per account in the cache folder.
+    // Its profile avatar is re-read at most every SELF_ICON_TTL_MS, so pushes
+    // do not each pay for the request.
+
+    private static final long SELF_ICON_TTL_MS = 6L * 60 * 60 * 1000;
+    private static final String SELF_ICON_PREFS = "self_avatar";
+
+    private static java.io.File selfIconFile(Context ctx, String userId) {
+        java.io.File dir = new java.io.File(ctx.getCacheDir(), "self_avatar");
+        return new java.io.File(dir, Integer.toHexString(userId.hashCode()) + ".png");
+    }
+
+    /** The cached own avatar for this account, or null. Never touches the network. */
+    static Bitmap cachedSelfIcon(Context ctx, String userId) {
+        if (userId == null || userId.isEmpty()) return null;
+        try {
+            java.io.File f = selfIconFile(ctx, userId);
+            return f.isFile() ? BitmapFactory.decodeFile(f.getAbsolutePath()) : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /**
+     * Re-read the account's profile avatar when the cached copy is older than
+     * SELF_ICON_TTL_MS: the image is fetched again only when its mxc changed.
+     * No avatar removes the cached one. Failures keep what is cached.
+     */
+    private static void refreshSelfIcon(Context ctx, String hs, String token, String userId) {
+        if (userId == null || userId.isEmpty()) return;
+        try {
+            SharedPreferences prefs =
+                ctx.getSharedPreferences(SELF_ICON_PREFS, Context.MODE_PRIVATE);
+            long checked = prefs.getLong(userId + "|checked", 0L);
+            long now = System.currentTimeMillis();
+            java.io.File f = selfIconFile(ctx, userId);
+            String knownMxc = prefs.getString(userId + "|mxc", "");
+            if (now - checked < SELF_ICON_TTL_MS && now >= checked
+                    && (knownMxc.isEmpty() || f.isFile())) return;
+            String json = httpGet(hs + "/_matrix/client/v3/profile/" + enc(userId)
+                + "/avatar_url", token);
+            String mxc = "";
+            if (json != null) {
+                mxc = new JSONObject(json).optString("avatar_url", "");
+                if (!mxc.startsWith("mxc://")) mxc = "";
+            } else if (!knownMxc.isEmpty()) {
+                // 404 (no avatar) and network failures look the same here:
+                // keep the cached one and try again next time.
+                return;
+            }
+            if (mxc.isEmpty()) {
+                f.delete();
+            } else if (!mxc.equals(knownMxc) || !f.isFile()) {
+                Bitmap bmp = fetchMxcThumbnail(hs, token, mxc, 128);
+                if (bmp == null) return;
+                java.io.File dir = f.getParentFile();
+                if (dir != null) dir.mkdirs();
+                java.io.File tmp = new java.io.File(f.getPath() + ".tmp");
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
+                    bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
+                }
+                if (!tmp.renameTo(f)) {
+                    f.delete();
+                    if (!tmp.renameTo(f)) return;
+                }
+            }
+            prefs.edit().putString(userId + "|mxc", mxc).putLong(userId + "|checked", now).apply();
+        } catch (Throwable ignored) {
+            // The notification goes out with whatever is cached.
+        }
+    }
+
     /** A user's avatar: per-room member state first, then global profile. */
     private static String fetchUserAvatar(String hs, String token, String roomId, String userId) {
         String memberUrl = hs + "/_matrix/client/v3/rooms/" + enc(roomId)
@@ -2405,7 +2481,13 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         // survives this service being restarted between pushes.
         if (roomId != null && postedBy != null && !postedBy.isEmpty()) {
             try {
-                Person me = new Person.Builder().setName("You").setKey(postedBy).build();
+                Person.Builder meBuilder = new Person.Builder().setName("You").setKey(postedBy);
+                // Without an icon Android draws a blank avatar beside a reply
+                // typed into the notification. Read from the cache only: no
+                // network here, so an unreadable push still gets it.
+                Bitmap selfIcon = cachedSelfIcon(ctx, postedBy);
+                if (selfIcon != null) meBuilder.setIcon(IconCompat.createWithBitmap(selfIcon));
+                Person me = meBuilder.build();
                 // No sender name (the event was not fetched): the room's name
                 // when it was fetched, else the app's label. A bare
                 // DEFAULT_TITLE would draw as a fake "N" avatar.
