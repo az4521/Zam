@@ -4,6 +4,30 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.69.1
+
+✨ **New**
+
+- **Classic room list style.** A new Appearance setting lets you switch between Channels (the existing categorised view) and Classic, which shows rooms in one list ordered by latest activity with each room's picture and newest message.
+- **Filter and sort the room list, with muted icons and Old rooms.** A search button in the room list header filters rooms and DMs in the current view, spaces and Home can be sorted (by default order, latest message, unread, mentions, name or creation date), muted rooms show a bell-off icon, and upgraded rooms you are still in move to a collapsible Old rooms group.
+- **Split Home DMs and space landing avatars.** An optional Appearance setting puts Direct messages on its own button with its own badge in the space bar while keeping Home for rooms, and the space landing page shows room avatars instead of `#`.
+- **Join Jitsi room widgets.** Type `jitsi` widgets now open the Jitsi meeting directly (including OpenID-JWT servers), avoiding Element's wrapper that blocks framing on other origins.
+- **Android notifications show which account they are for.** When more than one account is signed in, message, invite and "reply not sent" notifications name the account in their header and badge the conversation picture with that account's avatar.
+- **Right-click or long-press sub-space categories.** Open the room menu from a joined sub-space header to change settings, invite people, copy links or leave the space.
+- **Profile card preview hook for plugins.** Plugins that decorate profile cards can now target the live preview in Account settings.
+
+🐛 **Fixed**
+
+- **Tapping a push notification switches to that account.** Fixed cold-start, reload and background-release races on Android and multi-account click/tag handling in the PWA so tapping a notification reliably boots or switches to the account that received it and opens the room.
+- **Reading a DM thread clears the room's unread count and notification.** Threaded receipts in DMs now clear stale sliding-sync counts and dismiss stuck notifications once the main timeline and other threads are read.
+- **No false reader avatars before receipts load.** Cached room paints and sliding sync responses no longer place readers on their own newest message until the room's receipts are in.
+- **Sub-spaces split cleanly between joined rooms and Browse Rooms.** Joined sub-spaces now list only rooms you are in under the joined section and unjoined ones under Browse Rooms, without empty "No rooms" categories.
+- **MAS QR login approval code shown on the new device.** MSC4108 QR sign-in now displays the `user_code` that MAS asks for on the approval page.
+- **Your avatar on the "You" side of Android message notifications.** Replies typed into Android notifications now display your cached account avatar instead of a blank circle.
+- **Member list no longer reorders while you look at it.** Activity order stays stable while the member list is open on screen.
+- **Video download button hides on touch screens until tapped.** Overlays on videos and link-embed videos stay hidden on touch screens until tapped.
+- **Accept `matrix.to` and `matrix:` links in Join and `/join`.** Room alias and room ID links (with `via` servers) now work when pasted into the Join dialog or `/join`.
+
 ## v1.69.0
 
 ✨ **New**
