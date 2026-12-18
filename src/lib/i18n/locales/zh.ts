@@ -610,6 +610,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.pushToTalkHint":
         "设置按键后会开启按键说话：通话中仅在按住时麦克风才会发送声音。",
     "keybinds.pushToMuteHint": "按住时你的麦克风会被静音。",
+    "keybinds.navigateBackHint": "也可以用鼠标的后退键。",
+    "keybinds.navigateForwardHint": "也可以用鼠标的前进键。",
     "keybinds.globalVoice": "Zam 不在焦点时也生效",
     "keybinds.globalVoiceHint":
         "按键说话、按键静音、切换静音、切换拒听和切换主播模式在你使用其他应用时也能生效。Zam 只监听绑定给它们的按键，不会阻止其他应用接收这些按键。",

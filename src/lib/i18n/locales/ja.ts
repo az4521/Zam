@@ -551,6 +551,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.pushToTalkHint":
         "キーを設定するとプッシュトゥトークがオンになります。通話中は押している間だけマイクが送信します。",
     "keybinds.pushToMuteHint": "押している間はマイクがミュートされます。",
+    "keybinds.navigateBackHint": "マウスの戻るボタンでも操作できます。",
+    "keybinds.navigateForwardHint": "マウスの進むボタンでも操作できます。",
     "keybinds.globalVoice": "Zam がアクティブでなくても有効",
     "keybinds.globalVoiceHint":
         "プッシュトゥトーク、プッシュトゥミュート、ミュート切り替え、スピーカーミュート切り替え、配信者モードの切り替えは、他のアプリを使用中でも動作します。Zam はこれらに割り当てたキーだけを監視し、他のアプリがそのキーを受け取れなくなることはありません。",

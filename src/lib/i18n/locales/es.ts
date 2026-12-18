@@ -596,6 +596,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Asignar una tecla activa pulsar para hablar: en las llamadas tu micrófono solo transmite mientras la mantienes pulsada.",
     "keybinds.pushToMuteHint":
         "Tu micrófono se silencia mientras la mantienes pulsada.",
+    "keybinds.navigateBackHint":
+        "El botón de retroceso de tu ratón también lo hace.",
+    "keybinds.navigateForwardHint":
+        "El botón de avance de tu ratón también lo hace.",
     "keybinds.globalVoice": "Funcionar cuando Zam no está en primer plano",
     "keybinds.globalVoiceHint":
         "Pulsar para hablar, pulsar para silenciar, silenciar el micrófono, ensordecer y activar o desactivar el modo streamer también funcionan mientras estás en otra aplicación. Zam solo escucha las teclas asignadas a ellos y no se las quita a otras aplicaciones.",

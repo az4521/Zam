@@ -119,6 +119,7 @@
         handleHoldKey,
         handleHoldMouse,
         handleKeybindDown,
+        handleNavMouse,
         recordRoomVisit,
         releaseAllHolds,
         setKeybindHost,
@@ -1514,6 +1515,14 @@
                     () => {},
                 );
             },
+            back: () => {
+                if (interfaceState.isMobile) return handleBack();
+                // Desktop: a dialog or the page inside it. The side panels
+                // stay open while back goes to the previous room.
+                if (!interfaceState.subPageClose && !interfaceState.modal)
+                    return false;
+                return dismissTopmost();
+            },
         });
         return () => setKeybindHost(null);
     });
@@ -1539,8 +1548,15 @@
             if (handleHoldMouse(e, true)) e.preventDefault();
         };
         const mouseUp = (e: MouseEvent) => {
-            // Side buttons would otherwise go back / forward.
-            if (handleHoldMouse(e, false)) e.preventDefault();
+            // Side buttons would otherwise go back / forward in the browser,
+            // out of Zam. The Android and iOS apps leave them to the system:
+            // Android can turn the back button into its own back, which
+            // already runs handleBack.
+            if (
+                handleHoldMouse(e, false) ||
+                (!Capacitor.isNativePlatform() && handleNavMouse(e))
+            )
+                e.preventDefault();
         };
         // Keyups won't reach the window now, unless the desktop's input
         // hook is watching (Settings > Keybinds, "Work when Zam isn't

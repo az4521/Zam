@@ -53,6 +53,7 @@ import {
     handleGlobalInput,
     handleHoldMouse,
     handleKeybindDown,
+    handleNavMouse,
     recordRoomVisit,
     releaseAllHolds,
     resetGlobalInput,
@@ -67,7 +68,7 @@ import {
     setGlobalVoiceKeybinds,
     setKeybind,
 } from "$lib/stores/keybinds.svelte";
-import { closeModal } from "$lib/stores/interface.svelte";
+import { closeModal, openModal } from "$lib/stores/interface.svelte";
 
 function key(
     k: string,
@@ -177,6 +178,80 @@ describe("channel navigation", () => {
     });
 });
 
+describe("mouse back and forward", () => {
+    const back = vi.fn(() => false);
+    const up = (button: number) => new MouseEvent("mouseup", { button });
+
+    beforeEach(() => {
+        back.mockReset().mockReturnValue(false);
+        setKeybindHost({
+            openSettings: vi.fn(),
+            openQuickSwitcher: vi.fn(),
+            openQuickAction: vi.fn(),
+            acceptIncomingCall: vi.fn(),
+            toggleShortcutsHelp: vi.fn(),
+            toggleStreamerMode: vi.fn(),
+            back,
+        });
+        recordRoomVisit("a");
+        recordRoomVisit("b");
+        recordRoomVisit("d");
+        rooms.state.activeRoomId = "d";
+    });
+    afterEach(() => setKeybindHost(null));
+
+    it("goes back and forward through visited rooms", () => {
+        expect(handleNavMouse(up(3))).toBe(true);
+        expect(rooms.navigateToRoom).toHaveBeenLastCalledWith("b");
+        expect(handleNavMouse(up(3))).toBe(true);
+        expect(rooms.navigateToRoom).toHaveBeenLastCalledWith("a");
+        expect(handleNavMouse(up(4))).toBe(true);
+        expect(rooms.navigateToRoom).toHaveBeenLastCalledWith("b");
+        // The main and middle buttons stay the page's.
+        expect(handleNavMouse(up(0))).toBe(false);
+        expect(handleNavMouse(up(1))).toBe(false);
+        expect(rooms.navigateToRoom).toHaveBeenCalledTimes(3);
+    });
+
+    it("takes the buttons at either end of the history", () => {
+        // Nowhere to go forward, but the browser must not go forward either.
+        expect(handleNavMouse(up(4))).toBe(true);
+        expect(rooms.navigateToRoom).not.toHaveBeenCalled();
+    });
+
+    it("closes what back closes before it leaves the room", () => {
+        back.mockReturnValueOnce(true);
+        expect(handleNavMouse(up(3))).toBe(true);
+        expect(rooms.navigateToRoom).not.toHaveBeenCalled();
+        handleNavMouse(up(3));
+        expect(rooms.navigateToRoom).toHaveBeenLastCalledWith("b");
+    });
+
+    it("doesn't go forward behind an open dialog", () => {
+        handleNavMouse(up(3));
+        openModal("lightbox", () => {});
+        expect(handleNavMouse(up(4))).toBe(true);
+        expect(rooms.navigateToRoom).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves a button bound to push to talk to it", () => {
+        setKeybind("pushToTalk", {
+            ...parseBinding("Control")!,
+            key: "mouse4",
+        });
+        expect(handleNavMouse(up(3))).toBe(false);
+        expect(rooms.navigateToRoom).not.toHaveBeenCalled();
+    });
+
+    it("swallows the buttons while Settings records a binding", () => {
+        keybindsState.recording = true;
+        expect(handleNavMouse(up(3))).toBe(true);
+        keybindsState.recording = false;
+        expect(rooms.navigateToRoom).not.toHaveBeenCalled();
+        expect(back).not.toHaveBeenCalled();
+    });
+});
+
 describe("guards", () => {
     it("ignores plain keys while typing but not Escape", () => {
         const input = document.createElement("textarea");
@@ -213,6 +288,7 @@ describe("streamer mode", () => {
             acceptIncomingCall: vi.fn(),
             toggleShortcutsHelp: vi.fn(),
             toggleStreamerMode,
+            back: vi.fn(() => false),
         }),
     );
     afterEach(() => setKeybindHost(null));
