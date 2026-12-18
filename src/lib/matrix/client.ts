@@ -477,6 +477,7 @@ import {
     receiptCoversEvent,
 } from "$lib/utils/roomUnread";
 import { localReadVerdict, type LocalReadMark } from "$lib/utils/localRead";
+import { shouldMarkRoomReadAfterThread } from "$lib/utils/threadReadMark";
 import { callMemberSendersMissingMembership } from "$lib/utils/callMemberSenders";
 import {
     CALL_KICK_EVENT_TYPE,
@@ -4963,7 +4964,11 @@ function receiptAlreadySent(
  * Send a THREADED read receipt for a thread, clearing only that thread's unread
  * (⚑6). The SDK reads the thread id from the event and scopes the receipt to it
  * (unthreaded defaults false; threadSupport is on). Deliberately does NOT call
- * setRoomReadMarkers — main-timeline unread stays independent of thread unread.
+ * setRoomReadMarkers — the main receipt never moves, so main-timeline unread
+ * stays independent of thread unread. Once the main timeline and every other
+ * thread are read, it records a local read mark so the server's folded room
+ * count (main + all threads) stops showing, and confirms the receipt so loud
+ * notifications for the room clear.
  * Resolves true when it cleared stale local counts without sending (see
  * clearReadThreadCounts), so the caller can bump unreadTick.
  */
@@ -4994,19 +4999,91 @@ export async function markThreadRead(
             eventId,
             thread.getEventReadUpTo(ownUserId, true),
         )
-    )
-        return clearReadThreadCounts(room);
+    ) {
+        if (inFlightReceipts.get(key) !== eventId)
+            notifyReadReceiptConfirmed(room.roomId);
+        // Read earlier (another device, before a reload) while the folded
+        // room count is still the stale one: suppress it now too.
+        let marked = false;
+        if (
+            ownUserId &&
+            !localReadMarks.has(room.roomId) &&
+            roomReadAfterThread(room, ownUserId, threadId)
+        ) {
+            const total = getUnreadCount(room);
+            const highlight = getHighlightCount(room);
+            if (total + highlight > 0) {
+                localReadMarks.set(room.roomId, {
+                    total,
+                    highlight,
+                    ts: latest.getTs(),
+                });
+                marked = true;
+            }
+        }
+        return clearReadThreadCounts(room) || marked;
+    }
     const receiptType = receiptTypeForSetting(
         receiptsPrivateFor(room.roomId),
     ) as ReceiptType;
+    // Only when every context is read does the server's folded room count
+    // stop meaning anything unread: then mark the room read, exactly as
+    // sendReadReceipt does, so the stale count is suppressed meanwhile.
+    let mark: LocalReadMark | null = null;
+    if (ownUserId && roomReadAfterThread(room, ownUserId, threadId)) {
+        const total = getUnreadCount(room);
+        const highlight = getHighlightCount(room);
+        if (total + highlight > 0) {
+            mark = { total, highlight, ts: latest.getTs() };
+            localReadMarks.set(room.roomId, mark);
+        }
+    }
     if (eventId) inFlightReceipts.set(key, eventId);
     try {
         await matrixClient.sendReadReceipt(latest, receiptType);
         if (eventId) confirmedReceipts.set(key, eventId);
+    } catch (err) {
+        // The receipt never reached the server: drop the mark we set.
+        if (mark && localReadMarks.get(room.roomId) === mark) {
+            localReadMarks.delete(room.roomId);
+            notifyLocalUnreadChange(room.roomId);
+        }
+        throw err;
     } finally {
         if (inFlightReceipts.get(key) === eventId) inFlightReceipts.delete(key);
     }
+    notifyReadReceiptConfirmed(room.roomId);
     return false;
+}
+
+/**
+ * Whether the main timeline and every thread other than `threadId` are read,
+ * so a threaded receipt on `threadId` leaves nothing unread behind the folded
+ * server count. No main notification event counts as read; a thread with no
+ * latest event counts as read.
+ */
+function roomReadAfterThread(
+    room: Room,
+    userId: string,
+    threadId: string,
+): boolean {
+    const events = room.getLiveTimeline().getEvents();
+    let newest: MatrixEvent | null = null;
+    for (let i = events.length - 1; i >= 0; i--) {
+        if (isNotificationEvent(events[i])) {
+            newest = events[i];
+            break;
+        }
+    }
+    const mainRead = !newest || receiptCoversRoomEvent(room, userId, newest);
+    const otherThreadsRead = room
+        .getThreads()
+        .filter((other) => other.id !== threadId)
+        .map((other) => {
+            const id = (other.replyToEvent ?? other.rootEvent)?.getId();
+            return !id || other.hasUserReadEvent(userId, id);
+        });
+    return shouldMarkRoomReadAfterThread({ mainRead, otherThreadsRead });
 }
 
 /**
