@@ -423,6 +423,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                         String[] inviteText = inviteNotification(invite);
                         Bitmap inviteIcon = inviteText[2] != null
                             ? fetchMxcThumbnail(hs, token, inviteText[2], 128) : null;
+                        refreshSelfIcon(ctx, hs, token, selfUserId);
                         if (sessionIsActive && MainActivity.isInForeground()) {
                             PushLog.log(ctx, tag + "skipped: app came to the front during enrichment");
                             return;
@@ -967,6 +968,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_notify)
             .setContentTitle("Reply not sent")
+            .setSubText(accountSubText(ctx, userId))
             .setContentText("Tap to open it in Zam.")
             .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true)
@@ -1586,8 +1588,9 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setSubText(accountSubText(ctx, postedBy))
             .setContentIntent(pending);
-        if (icon != null) builder.setLargeIcon(icon);
+        if (icon != null) builder.setLargeIcon(withAccountBadge(ctx, icon, postedBy));
         // Accept / Decline, only when attributable (same guard as the tap).
         if (postedBy != null && !postedBy.isEmpty()) {
             Intent accept = new Intent(ctx, MainActivity.class);
@@ -1628,6 +1631,54 @@ public class MatrixMessagingService extends FirebaseMessagingService {
     private static java.io.File selfIconFile(Context ctx, String userId) {
         java.io.File dir = new java.io.File(ctx.getCacheDir(), "self_avatar");
         return new java.io.File(dir, Integer.toHexString(userId.hashCode()) + ".png");
+    }
+
+    /**
+     * With several accounts signed in, the account a notification is for (its
+     * user id), for the notification's header. Null with one account: then
+     * there is nothing to tell apart.
+     */
+    static String accountSubText(Context ctx, String userId) {
+        if (userId == null || userId.isEmpty()) return null;
+        SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        return accountCount(prefs) > 1 ? userId : null;
+    }
+
+    /**
+     * With several accounts signed in, `base` with the account's own avatar
+     * as a small badge in its bottom corner, so which account a conversation
+     * is on shows at a glance. `base` unchanged with one account, or when the
+     * account's avatar is not cached yet.
+     */
+    static Bitmap withAccountBadge(Context ctx, Bitmap base, String userId) {
+        if (base == null || accountSubText(ctx, userId) == null) return base;
+        Bitmap self = cachedSelfIcon(ctx, userId);
+        if (self == null) return base;
+        try {
+            int size = Math.max(base.getWidth(), base.getHeight());
+            Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas = new android.graphics.Canvas(out);
+            android.graphics.Paint paint = new android.graphics.Paint(
+                android.graphics.Paint.ANTI_ALIAS_FLAG
+                    | android.graphics.Paint.FILTER_BITMAP_FLAG);
+            canvas.drawBitmap(base, null,
+                new android.graphics.Rect(0, 0, size, size), paint);
+            float badge = size * 0.42f;
+            float ring = size * 0.04f;
+            float cx = size - badge / 2f;
+            float cy = size - badge / 2f;
+            // Punch a ring around the badge so it reads on any picture.
+            android.graphics.Paint clear = new android.graphics.Paint(
+                android.graphics.Paint.ANTI_ALIAS_FLAG);
+            clear.setXfermode(new android.graphics.PorterDuffXfermode(
+                android.graphics.PorterDuff.Mode.CLEAR));
+            canvas.drawCircle(cx, cy, badge / 2f + ring, clear);
+            canvas.drawBitmap(self, null, new android.graphics.RectF(
+                cx - badge / 2f, cy - badge / 2f, cx + badge / 2f, cy + badge / 2f), paint);
+            return out;
+        } catch (Throwable t) {
+            return base;
+        }
     }
 
     /** The cached own avatar for this account, or null. Never touches the network. */
@@ -2409,6 +2460,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setSubText(accountSubText(ctx, postedBy))
             .setContentIntent(pending);
         // A backfilled line replaces a "new message" the user was already
         // alerted for: update it without buzzing again.
@@ -2471,7 +2523,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             builder.addAction(0, "Mark as read", markReadPending);
         }
 
-        if (largeIcon != null) builder.setLargeIcon(largeIcon);
+        if (largeIcon != null) builder.setLargeIcon(withAccountBadge(ctx, largeIcon, postedBy));
 
         int notificationId = roomId != null ? key.hashCode() : (int) System.currentTimeMillis();
 
@@ -2628,8 +2680,12 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                 builder.addExtras(stamp);
                 // Lets the system treat it as a conversation: a per-person
                 // entry in the share sheet and in notification settings.
+                // The conversation picture Android 11+ draws: badged with
+                // the account when several are signed in.
                 builder.setShortcutId(publishShortcut(ctx, roomId, title,
-                    dm ? (senderIcon != null ? senderIcon : largeIcon) : largeIcon,
+                    withAccountBadge(ctx,
+                        dm ? (senderIcon != null ? senderIcon : largeIcon) : largeIcon,
+                        postedBy),
                     dm ? authorPerson : null, postedBy));
             } catch (Throwable ignored) {
                 // Plain BigText notification already set above.
