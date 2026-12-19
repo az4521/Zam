@@ -1158,7 +1158,7 @@
         {/if}
         {#if controlMode === "controls"}
             <div
-                class="flex items-center gap-2 px-2 py-2 rounded-full bg-zam-backgroundSecondary"
+                class="flex flex-wrap items-center justify-center gap-2 px-2 py-2 rounded-3xl max-w-full bg-zam-backgroundSecondary"
             >
                 <button
                     onclick={toggleCallMute}
