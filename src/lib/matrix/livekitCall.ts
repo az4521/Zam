@@ -280,6 +280,10 @@ import {
     type MicTuning,
 } from "$lib/utils/micProcessing";
 import { matrixErrorMessage } from "$lib/utils/knock";
+import {
+    micNeedsRecovery,
+    MIC_RECOVERY_DELAYS_MS,
+} from "$lib/utils/micRecovery";
 import { shouldRingPeers } from "$lib/utils/callNotify";
 import {
     configureNativeShare,
@@ -445,6 +449,9 @@ interface ActiveVoiceCall {
     e2ee: CallE2EE | null;
     /** identity -> media from them that failed to decrypt (debug panel). */
     decryptErrors: Map<string, number>;
+    /** Undo for what the call attached outside its own objects (page
+     *  listeners for mic recovery); run when the call leaves. */
+    cleanups: Array<() => void>;
 }
 
 /** The SFU URL each connection was opened to (debug panel). */
@@ -566,8 +573,133 @@ function enforceMicGate(call: ActiveVoiceCall): void {
                 void restoreProcessedUpstream(track);
             }, UPSTREAM_RESTORE_DELAY_MS);
         });
+        watchMicRecovery(call, track as LivekitClient.LocalAudioTrack);
     }
     if (!micGateOpen) syncMicSending(track, false);
+}
+
+/** Get the call's mic back when the OS took it. iOS hands the mic to another
+ *  app or to dictation while the PWA is backgrounded: the track ends, or
+ *  LiveKit mutes it after its own restart fails. LiveKit only retries on
+ *  foreground when the track is not muted, so the mic stays muted for good.
+ *  Zam's own mute intent (desiredMicMuted) decides what the user wants.
+ *  The page listeners are undone when the call leaves (call.cleanups). */
+function watchMicRecovery(
+    call: ActiveVoiceCall,
+    track: LivekitClient.LocalAudioTrack,
+): void {
+    let running = false;
+    const scheduleRecovery = () => {
+        if (running) return;
+        running = true;
+        void runMicRecovery(call, track).finally(() => {
+            running = false;
+        });
+    };
+    track.on(call.lk.TrackEvent.Ended, scheduleRecovery);
+    // A mute the user asked for is not a loss. Zam sets desiredMicMuted
+    // before it mutes the track (setMicMuted), so the event from its own mute
+    // is skipped here. The check in runMicRecovery covers the rest.
+    track.on(call.lk.TrackEvent.Muted, () => {
+        if (!desiredMicMuted) scheduleRecovery();
+    });
+    const onResume = () => {
+        if (document.visibilityState === "visible") scheduleRecovery();
+    };
+    if (typeof document !== "undefined") {
+        document.addEventListener("visibilitychange", onResume);
+        call.cleanups.push(() =>
+            document.removeEventListener("visibilitychange", onResume),
+        );
+    }
+    if (typeof window !== "undefined") {
+        window.addEventListener("pageshow", onResume);
+        window.addEventListener("focus", onResume);
+        call.cleanups.push(() => {
+            window.removeEventListener("pageshow", onResume);
+            window.removeEventListener("focus", onResume);
+        });
+    }
+}
+
+/** Walk MIC_RECOVERY_DELAYS_MS, recovering the mic while it is still needed.
+ *  Stops as soon as the call ends, the track is replaced, or nothing is
+ *  needed any more. The first delay lets LiveKit's own foreground restart
+ *  run first. */
+async function runMicRecovery(
+    call: ActiveVoiceCall,
+    track: LivekitClient.LocalAudioTrack,
+): Promise<void> {
+    const source = call.lk.Track.Source.Microphone;
+    const stillOurs = () =>
+        activeVoice === call && call.local.getTrack(source) === track;
+    const needed = () =>
+        micNeedsRecovery({
+            wantSending: !desiredMicMuted,
+            lkMuted: track.isMuted,
+            readyState: track.mediaStreamTrack.readyState,
+            trackMuted: track.mediaStreamTrack.muted,
+            visible: document.visibilityState === "visible",
+        });
+    for (const delay of MIC_RECOVERY_DELAYS_MS) {
+        await new Promise((r) => setTimeout(r, delay));
+        if (!stillOurs() || !needed()) return;
+        try {
+            await recoverMicTrack(call, track);
+        } catch (err) {
+            console.warn("Mic recovery attempt failed:", err);
+        }
+    }
+    if (stillOurs() && needed()) {
+        console.warn("Mic recovery gave up; the microphone is still muted.");
+        notifyVoiceNotice(t("client.micLostAfterBackground"));
+    }
+}
+
+/** One recovery attempt: re-open the raw mic if the OS ended or holds it,
+ *  then unmute LiveKit's mute unless the user wants it muted. */
+async function recoverMicTrack(
+    call: ActiveVoiceCall,
+    track: LivekitClient.LocalAudioTrack,
+): Promise<void> {
+    const raw = track.mediaStreamTrack;
+    if (raw.readyState !== "live" || raw.muted)
+        await restartMicTrack(call, track);
+    if (track.isMuted && !desiredMicMuted) await track.unmute();
+    syncMicSending(track, micSending());
+}
+
+/** Re-open the mic on the device it was using, falling back to the system
+ *  default. Constraints come from the call's audioCaptureDefaults, which
+ *  setVoiceCaptureConstraints keeps current. */
+async function restartMicTrack(
+    call: ActiveVoiceCall,
+    track: LivekitClient.LocalAudioTrack,
+): Promise<void> {
+    const defaults = call.local.options.audioCaptureDefaults ?? {};
+    const current = track.mediaStreamTrack.getSettings().deviceId || undefined;
+    const exact = current ?? settingsState.audioInputDeviceId ?? undefined;
+    // Exact first, as in setVoiceCaptureConstraints; then the default device.
+    const attempts = exact ? [{ exact }, "default"] : ["default"];
+    let failure: unknown = null;
+    for (const deviceId of attempts) {
+        try {
+            await track.restartTrack({
+                ...defaults,
+                voiceIsolation: false,
+                deviceId,
+            });
+            return;
+        } catch (err) {
+            console.warn(
+                "Mic recovery restart failed (deviceId %o):",
+                deviceId,
+                err,
+            );
+            failure = err;
+        }
+    }
+    throw failure;
 }
 // Whether the user currently wants the camera on. Intent, not LiveKit state:
 // turning the camera off only MUTES the publication, so "is a camera track
@@ -3442,6 +3574,7 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
         codecs: localCodecs,
         e2ee,
         decryptErrors: new Map(),
+        cleanups: [],
     };
     // The mesh's listener needed the call that holds the mesh.
     mesh.setListener(callListener(call, () => mesh));
@@ -3861,6 +3994,7 @@ async function leaveVoiceCallInternal(): Promise<void> {
     if (!call) return;
     const run = (async () => {
         activeVoice = null;
+        for (const undo of call.cleanups.splice(0)) undo();
         callFilterLease?.();
         callFilterLease = null;
         // Ends plugins' data tracks while the rooms are still up to unpublish.

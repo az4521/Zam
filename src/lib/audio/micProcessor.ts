@@ -26,7 +26,7 @@ import {
     type MicChainOptions,
 } from "./micChain";
 import { DEEP_FILTER_SAMPLE_RATE } from "./deepFilter";
-import { keepContextRunning } from "./keepContextRunning";
+import { contextNeedsResume, keepContextRunning } from "./keepContextRunning";
 
 /** How long to wait for a suspended context before sending the raw mic. */
 const RESUME_WAIT_MS = 300;
@@ -109,6 +109,14 @@ export function createMicProcessor(initial: MicChainOptions): MicProcessor {
 
     const restart = async (opts: AudioProcessorOptions): Promise<void> => {
         if (!ctx || !chain || ctx.state === "closed") return init(opts);
+        // A restart after an interruption (iOS audio session taken by another
+        // app) can leave the context suspended or interrupted, and a
+        // suspended context sends silence. Bounded like init's resume.
+        if (contextNeedsResume(ctx.state))
+            await Promise.race([
+                ctx.resume().catch(() => {}),
+                new Promise((r) => setTimeout(r, RESUME_WAIT_MS)),
+            ]);
         source?.disconnect();
         try {
             source = ctx.createMediaStreamSource(new MediaStream([opts.track]));

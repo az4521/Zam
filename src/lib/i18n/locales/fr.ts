@@ -4033,6 +4033,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Impossible de se connecter à {server}, certaines personnes de cet appel risquent de ne pas être entendues.",
     "client.yourMicrophoneAppearsSilentCheckYour":
         "Votre micro semble muet - vérifiez votre périphérique d'entrée",
+    "client.micLostAfterBackground":
+        "Votre micro a été pris par une autre application. Appuyez deux fois sur Muet pour le récupérer.",
     "client.audioDeviceError": "Erreur du périphérique audio : {message}",
     "client.couldnTSwitchToThatKept":
         "Impossible de changer de {what} - le précédent est conservé",

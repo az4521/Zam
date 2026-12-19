@@ -4059,6 +4059,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Não foi possível conectar a {server}, então talvez você não ouça algumas pessoas nesta chamada.",
     "client.yourMicrophoneAppearsSilentCheckYour":
         "Seu microfone parece estar mudo - verifique seu dispositivo de entrada",
+    "client.micLostAfterBackground":
+        "Outro aplicativo assumiu seu microfone. Toque em silenciar duas vezes para recuperá-lo.",
     "client.audioDeviceError": "Erro no dispositivo de áudio: {message}",
     "client.couldnTSwitchToThatKept":
         "Não foi possível trocar de {what} - o anterior foi mantido",

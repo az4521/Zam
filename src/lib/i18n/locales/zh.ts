@@ -3715,6 +3715,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "无法连接到 {server}，因此你可能听不到此通话中的部分人。",
     "client.yourMicrophoneAppearsSilentCheckYour":
         "你的麦克风似乎没有声音，请检查你的输入设备",
+    "client.micLostAfterBackground":
+        "你的麦克风被其他应用占用了。请连续点按两次静音按钮以恢复。",
     "client.audioDeviceError": "音频设备错误：{message}",
     "client.couldnTSwitchToThatKept": "无法切换到该{what}，已保留你之前的设置",
     "client.couldnTSwitchToThatUsing": "无法切换到该{what}，将使用默认设备",

@@ -4039,6 +4039,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Не вдалося підключитися до {server}, тож ви можете не чути деяких людей у цьому виклику.",
     "client.yourMicrophoneAppearsSilentCheckYour":
         "Ваш мікрофон, схоже, мовчить - перевірте пристрій введення",
+    "client.micLostAfterBackground":
+        "Мікрофон зайняв інший застосунок. Двічі натисніть «Вимкнути мікрофон», щоб повернути його.",
     "client.audioDeviceError": "Помилка аудіопристрою: {message}",
     "client.couldnTSwitchToThatKept":
         "Не вдалося перемкнутися на цей пристрій ({what}) - залишено попередній",

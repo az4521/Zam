@@ -3620,6 +3620,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "{server} に接続できませんでした。この通話の一部の音声が聞こえない可能性があります。",
     "client.yourMicrophoneAppearsSilentCheckYour":
         "マイクが無音のようです - 入力デバイスを確認してください",
+    "client.micLostAfterBackground":
+        "マイクが別のアプリに使われています。ミュートを2回タップして取り戻してください。",
     "client.audioDeviceError": "音声デバイスのエラー: {message}",
     "client.couldnTSwitchToThatKept":
         "{what} に切り替えられませんでした - 以前のものを維持します",

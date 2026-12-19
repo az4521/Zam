@@ -3991,6 +3991,8 @@ export const en = {
         "Couldn't connect to {server}, so you may not hear some people in this call.",
     "client.yourMicrophoneAppearsSilentCheckYour":
         "Your microphone appears silent - check your input device",
+    "client.micLostAfterBackground":
+        "Your microphone was taken by another app. Tap mute twice to get it back.",
     "client.audioDeviceError": "Audio device error: {message}",
     "client.couldnTSwitchToThatKept":
         "Couldn't switch to that {what} - kept your previous one",
