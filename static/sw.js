@@ -2014,7 +2014,7 @@ function syncV3FilterObject(roomIds) {
 	return {
 		room: {
 			rooms: Array.isArray(roomIds) ? roomIds.filter(Boolean) : [],
-			timeline: { limit: 1 },
+			timeline: { limit: SLIDING_TIMELINE_LIMIT },
 			state: { not_types: ["*"], lazy_load_members: true },
 			ephemeral: none,
 			account_data: none,
@@ -2243,6 +2243,68 @@ function slidingSyncNotificationRead(
 	}
 	return false;
 }
+
+/**
+ * Event ids redacted according to one room's timeline in a read-check response:
+ * the targets of m.room.redaction events, and events carrying unsigned.redacted_because.
+ * Sliding sync puts the timeline in an array; classic sync in timeline.events.
+ */
+function redactedEventIds(json, roomId) {
+	const out = [];
+	try {
+		const root = parseReadJson(json);
+		if (!root || !roomId || !root.rooms || typeof root.rooms !== "object") {
+			return out;
+		}
+		let events = null;
+		const slidingRoom = root.rooms[roomId];
+		const joinedRoom = root.rooms.join && root.rooms.join[roomId];
+		if (slidingRoom && typeof slidingRoom === "object" && Array.isArray(slidingRoom.timeline)) {
+			events = slidingRoom.timeline;
+		} else if (
+			joinedRoom &&
+			typeof joinedRoom === "object" &&
+			joinedRoom.timeline &&
+			Array.isArray(joinedRoom.timeline.events)
+		) {
+			events = joinedRoom.timeline.events;
+		}
+		if (!events) return out;
+		const seen = new Set();
+		const add = (id) => {
+			if (typeof id === "string" && id && !seen.has(id)) {
+				seen.add(id);
+				out.push(id);
+			}
+		};
+		for (const ev of events) {
+			if (!ev || typeof ev !== "object") continue;
+			if (ev.type === "m.room.redaction") {
+				if (typeof ev.redacts === "string" && ev.redacts) {
+					add(ev.redacts);
+				} else if (
+					ev.content &&
+					typeof ev.content === "object" &&
+					typeof ev.content.redacts === "string" &&
+					ev.content.redacts
+				) {
+					add(ev.content.redacts);
+				}
+			}
+			if (
+				ev.unsigned &&
+				typeof ev.unsigned === "object" &&
+				ev.unsigned.redacted_because &&
+				typeof ev.event_id === "string"
+			) {
+				add(ev.event_id);
+			}
+		}
+	} catch {
+		return [];
+	}
+	return out;
+}
 // #endregion mirrored:pushReadCheck
 
 /**
@@ -2295,15 +2357,19 @@ async function fetchReadCheckJson(roomIds, session) {
 }
 
 /**
- * Rooms the server reports read, respecting the account's sync transport.
- * `targets` maps roomId -> `{ eventId?, eventIds?, eventTs?, threadKnown?, threadRoot? }`.
- * Returns a Set; empty on any failure.
+ * One read-check request, two answers: the rooms the server reports read and the
+ * event ids redacted in each room's timeline. `targets` maps roomId ->
+ * `{ eventId?, eventIds?, eventTs?, threadKnown?, threadRoot? }`.
+ * Returns `{ read: Set, redacted: Map<roomId, Set<eventId>> }`; empty on any failure.
  */
-async function fetchReadRooms(roomIds, session, targets = {}) {
+async function fetchReadState(roomIds, session, targets = {}) {
 	const read = new Set();
+	const redacted = new Map();
 	const json = await fetchReadCheckJson(roomIds, session);
-	if (!json) return read;
+	if (!json) return { read, redacted };
 	for (const roomId of roomIds) {
+		const gone = redactedEventIds(json, roomId);
+		if (gone.length) redacted.set(roomId, new Set(gone));
 		if (!session.slidingSync) {
 			if (syncV3RoomUnread(json, roomId) === 0) read.add(roomId);
 			continue;
@@ -2335,12 +2401,21 @@ async function fetchReadRooms(roomIds, session, targets = {}) {
 			read.add(roomId);
 		}
 	}
-	return read;
+	return { read, redacted };
+}
+
+/**
+ * Rooms the server reports read, respecting the account's sync transport.
+ * Returns a Set; empty on any failure.
+ */
+async function fetchReadRooms(roomIds, session, targets = {}) {
+	return (await fetchReadState(roomIds, session, targets)).read;
 }
 
 /**
  * After a badge push (no room): close this account's message notifications
- * whose room the server now reports read. Calls and invites are left alone.
+ * whose room the server now reports read, and those whose shown event was
+ * redacted. Calls and invites are left alone.
  */
 async function closeReadRoomNotifications(session) {
 	if (!session) return;
@@ -2385,10 +2460,22 @@ async function closeReadRoomNotifications(session) {
 		}
 		targets[roomId] = { eventIds, eventTs };
 	}
-	const read = await fetchReadRooms([...byRoom.keys()], session, targets);
+	const { read, redacted } = await fetchReadState(
+		[...byRoom.keys()],
+		session,
+		targets,
+	);
 	for (const [roomId, notifications] of byRoom) {
-		if (!read.has(roomId)) continue;
-		for (const n of notifications) n.close();
+		if (read.has(roomId)) {
+			for (const n of notifications) n.close();
+			continue;
+		}
+		const gone = redacted.get(roomId);
+		if (!gone) continue;
+		for (const n of notifications) {
+			const d = n.data || {};
+			if (typeof d.eventId === "string" && gone.has(d.eventId)) n.close();
+		}
 	}
 }
 
@@ -2697,6 +2784,15 @@ async function buildNotification(data, session) {
 			}
 		}
 		let event = eventRes.json;
+		// Redacted before this push was handled: nothing left to show.
+		if (
+			event &&
+			event.unsigned &&
+			typeof event.unsigned === "object" &&
+			event.unsigned.redacted_because
+		) {
+			return { redacted: true };
+		}
 		if (event) {
 			eventFetched = true;
 			if (
@@ -3316,7 +3412,7 @@ self.addEventListener("push", (event) => {
 				icon: "/favicon.png",
 				roomId: data.room_id,
 			}));
-			if (n.own) {
+			if (n.own || n.redacted) {
 				await showAndCloseSilently();
 				return;
 			}
@@ -3398,6 +3494,10 @@ self.addEventListener("push", (event) => {
 				await repeatCallRing(show, n.roomId, n.eventId, postedBy);
 				return;
 			}
+			// Reads and redactions in other rooms are picked up on every message
+			// push, not only on badge pushes. After the show, so it never delays
+			// the notification.
+			await closeReadRoomNotifications(session).catch(() => {});
 			void updateAppBadgeFromNotifications();
 			return;
 		})(),

@@ -18,9 +18,11 @@ const sw = new Function(
         threadRootOf,
         slidingSyncEventRead,
         slidingSyncNotificationRead,
+        redactedEventIds,
     };`,
 )() as {
     syncV3FilterObject: (roomIds: string[]) => Record<string, unknown>;
+    redactedEventIds: (json: unknown, roomId: string) => string[];
     syncV3RoomUnread: (json: unknown, roomId: string) => number | null;
     slidingSyncRequestBody: (
         connId: string,
@@ -121,7 +123,7 @@ describe("static/sw.js push read-check mirror", () => {
             };
         };
         expect(filter.room.rooms).toEqual(["!a:x", "!b:x"]);
-        expect(filter.room.timeline.limit).toBe(1);
+        expect(filter.room.timeline.limit).toBe(30);
         expect(filter.room.state.lazy_load_members).toBe(true);
         expect(filter.room.include_leave).toBe(false);
     });
@@ -468,6 +470,93 @@ describe("static/sw.js push read-check mirror", () => {
         expect(sw.slidingSyncNotificationRead(allRead, ROOM, ME, [], 0)).toBe(
             true,
         );
+    });
+
+    it("collects redacted event ids from sliding sync timelines", () => {
+        const redaction = {
+            event_id: "$red1",
+            sender: BOB,
+            type: "m.room.redaction",
+            origin_server_ts: 400,
+            redacts: "$gone1",
+            content: {},
+        };
+        const contentRedaction = {
+            event_id: "$red2",
+            sender: BOB,
+            type: "m.room.redaction",
+            origin_server_ts: 410,
+            content: { redacts: "$gone2" },
+        };
+        const tombstone = {
+            event_id: "$gone3",
+            sender: BOB,
+            type: "m.room.message",
+            origin_server_ts: 300,
+            content: {},
+            unsigned: { redacted_because: { event_id: "$red3" } },
+        };
+        const json = slidingResponse(
+            ROOM,
+            0,
+            0,
+            [tombstone, redaction, contentRedaction, redaction],
+            null,
+        );
+        expect(sw.redactedEventIds(json, ROOM)).toEqual([
+            "$gone3",
+            "$gone1",
+            "$gone2",
+        ]);
+        expect(sw.redactedEventIds(JSON.stringify(json), ROOM)).toEqual([
+            "$gone3",
+            "$gone1",
+            "$gone2",
+        ]);
+    });
+
+    it("collects redacted event ids from classic sync timelines", () => {
+        const json = {
+            rooms: {
+                join: {
+                    [ROOM]: {
+                        timeline: {
+                            events: [
+                                {
+                                    event_id: "$gone1",
+                                    type: "m.room.message",
+                                    content: {},
+                                    unsigned: { redacted_because: {} },
+                                },
+                                {
+                                    event_id: "$red1",
+                                    type: "m.room.redaction",
+                                    redacts: "$gone2",
+                                    content: {},
+                                },
+                            ],
+                        },
+                    },
+                },
+            },
+        };
+        expect(sw.redactedEventIds(json, ROOM)).toEqual(["$gone1", "$gone2"]);
+    });
+
+    it("returns [] for a missing room, no redactions, or garbage", () => {
+        const json = slidingResponse(
+            ROOM,
+            0,
+            0,
+            [ev("$e1", BOB, "m.room.message", 100)],
+            null,
+        );
+        expect(sw.redactedEventIds(json, "!other:example.org")).toEqual([]);
+        expect(sw.redactedEventIds(json, ROOM)).toEqual([]);
+        expect(sw.redactedEventIds("not json", ROOM)).toEqual([]);
+        expect(sw.redactedEventIds(null, ROOM)).toEqual([]);
+        expect(sw.redactedEventIds({ rooms: null }, ROOM)).toEqual([]);
+        expect(sw.redactedEventIds(json, "")).toEqual([]);
     });
 
     it("fails safely on unreadable responses", () => {

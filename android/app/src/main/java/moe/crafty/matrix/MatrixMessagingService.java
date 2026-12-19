@@ -433,6 +433,16 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                         return;
                     }
                 }
+                if (event != null && isRedacted(event)) {
+                    // Deleted since it was sent: nothing to announce. A backfill
+                    // also takes down the placeholder it came to fix.
+                    PushLog.log(ctx, tag + "skipped: event already redacted");
+                    if (backfill) {
+                        dropRedactedFromRoom(ctx, postedBy, roomId,
+                            java.util.Collections.singleton(eventId));
+                    }
+                    return;
+                }
                 if (event != null) {
                     eventFetched = true;
                     sender = event.optString("sender", "");
@@ -686,6 +696,18 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             }
             showNotification(ctx, title, text, roomId, eventId, largeIcon, postedBy,
                 msgSenderId, msgSenderName, senderIcon, msgDm, msgTs, msgBody, msgImage, backfill);
+            // After posting, the same read and redaction check a badge push
+            // runs, over every shown message notification of this account:
+            // reads and deletions made elsewhere are picked up on each message
+            // push, not only on badge pushes. Never throws.
+            if (postedBy != null) {
+                try {
+                    int removed = cancelReadRooms(ctx, postedBy);
+                    if (removed > 0) {
+                        PushLog.log(ctx, tag + removed + " read room notification(s) removed after post");
+                    }
+                } catch (Throwable ignored) {}
+            }
         }
     }
 
@@ -2210,7 +2232,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         try {
             NotificationManager nm = ctx.getSystemService(NotificationManager.class);
             if (nm == null) return 0;
-            java.util.Map<String, Integer> idByRoom = new java.util.HashMap<>();
+            java.util.Map<String, StatusBarNotification> sbnByRoom = new java.util.HashMap<>();
             java.util.Map<String, java.util.List<String>> eventsByRoom = new java.util.HashMap<>();
             java.util.Map<String, Long> latestTsByRoom = new java.util.HashMap<>();
             for (StatusBarNotification sbn : nm.getActiveNotifications()) {
@@ -2218,7 +2240,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                 String room = notificationRoomId(sbn.getNotification());
                 if (room == null || (notificationId(session.userId, room) != sbn.getId()
                         && room.hashCode() != sbn.getId())) continue;
-                idByRoom.put(room, sbn.getId());
+                sbnByRoom.put(room, sbn);
                 java.util.List<String> ids = new java.util.ArrayList<>();
                 long latestTs = 0L;
                 NotificationCompat.MessagingStyle style = NotificationCompat.MessagingStyle
@@ -2239,29 +2261,164 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                 eventsByRoom.put(room, ids);
                 latestTsByRoom.put(room, latestTs);
             }
-            if (idByRoom.isEmpty()) return 0;
+            if (sbnByRoom.isEmpty()) return 0;
             session = withUsableToken(ctx, "badge push: ", session);
-            String json = fetchReadCheck(session, idByRoom.keySet());
+            String json = fetchReadCheck(session, sbnByRoom.keySet());
             if (json == null) return 0;
             NotificationManagerCompat compat = NotificationManagerCompat.from(ctx);
-            for (java.util.Map.Entry<String, Integer> e : idByRoom.entrySet()) {
+            for (java.util.Map.Entry<String, StatusBarNotification> e : sbnByRoom.entrySet()) {
                 String roomId = e.getKey();
+                StatusBarNotification sbn = e.getValue();
+                boolean read;
                 if (!session.slidingSync) {
                     Integer unread = PushReadCheck.syncV3RoomUnread(json, roomId);
-                    if (unread == null || unread != 0) continue;
+                    read = unread != null && unread == 0;
                 } else {
                     long latestTs = latestTsByRoom.containsKey(roomId)
                         ? latestTsByRoom.get(roomId) : 0L;
-                    if (!PushReadCheck.slidingSyncNotificationRead(
-                            json, roomId, session.userId, eventsByRoom.get(roomId), latestTs)) {
-                        continue;
-                    }
+                    read = PushReadCheck.slidingSyncNotificationRead(
+                        json, roomId, session.userId, eventsByRoom.get(roomId), latestTs);
                 }
-                compat.cancel(e.getValue());
-                cancelled++;
+                if (read) {
+                    compat.cancel(sbn.getId());
+                    cancelled++;
+                    continue;
+                }
+                // Still unread: drop any line whose message was deleted since.
+                // Cancelling a notification left with no lines counts as removed.
+                int redaction = dropRedactedLines(ctx, sbn,
+                    PushReadCheck.redactedEventIds(json, roomId));
+                if (redaction == REDACTION_CANCELLED) cancelled++;
             }
         } catch (Throwable ignored) {}
         return cancelled;
+    }
+
+    /** dropRedactedLines outcome: no line matched, nothing changed. */
+    private static final int REDACTION_NONE = 0;
+    /** dropRedactedLines outcome: the notification was re-posted without the lines. */
+    private static final int REDACTION_REPOSTED = 1;
+    /** dropRedactedLines outcome: no line was left, so the notification was cancelled. */
+    private static final int REDACTION_CANCELLED = 2;
+
+    /**
+     * Takes deleted messages out of one room's conversation notification. A
+     * line is dropped when its event (or, for a collapsed placeholder, every
+     * event it stands for) is in `redacted`. The notification is re-posted
+     * silently with the lines that remain, or cancelled when none remain.
+     * Never throws; REDACTION_NONE when no line matched.
+     */
+    private static int dropRedactedLines(Context ctx, StatusBarNotification sbn,
+            java.util.Set<String> redacted) {
+        if (sbn == null || redacted == null || redacted.isEmpty()) return REDACTION_NONE;
+        try {
+            android.app.Notification n = sbn.getNotification();
+            NotificationCompat.MessagingStyle style =
+                NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n);
+            if (style == null || style.getUser() == null) return REDACTION_NONE;
+            java.util.List<NotificationCompat.MessagingStyle.Message> kept =
+                new java.util.ArrayList<>();
+            boolean matched = false;
+            for (NotificationCompat.MessagingStyle.Message m : style.getMessages()) {
+                if (!lineIsPlaceholder(m)) {
+                    String eid = lineEventId(m);
+                    if (eid != null && redacted.contains(eid)) matched = true;
+                    else kept.add(m);
+                    continue;
+                }
+                java.util.List<String> all = placeholderIds(m);
+                java.util.List<String> left = new java.util.ArrayList<>();
+                for (String id : all) {
+                    if (!redacted.contains(id)) left.add(id);
+                }
+                if (left.size() == all.size()) {
+                    kept.add(m);
+                    continue;
+                }
+                matched = true;
+                if (!left.isEmpty()) {
+                    kept.add(placeholderLine(left, m.getTimestamp(),
+                        m.getPerson() != null ? m.getPerson() : style.getUser()));
+                }
+            }
+            if (!matched) return REDACTION_NONE;
+            if (kept.isEmpty()) {
+                NotificationManagerCompat.from(ctx).cancel(sbn.getId());
+                PushLog.log(ctx, "redacted message(s) removed, notification cancelled");
+                return REDACTION_CANCELLED;
+            }
+            NotificationCompat.MessagingStyle rebuilt =
+                new NotificationCompat.MessagingStyle(style.getUser());
+            rebuilt.setConversationTitle(style.getConversationTitle());
+            rebuilt.setGroupConversation(style.isGroupConversation());
+            for (NotificationCompat.MessagingStyle.Message m : kept) rebuilt.addMessage(m);
+            // Same channel, intents, actions, icons and texts as the posted
+            // notification; only the lines change. Silent, as a re-post.
+            Bundle extras = n.extras != null ? n.extras : new Bundle();
+            String channelId = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && n.getChannelId() != null ? n.getChannelId() : CHANNEL_ID;
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, channelId)
+                .setSmallIcon(R.drawable.ic_stat_notify)
+                .setContentTitle(extras.getCharSequence(NotificationCompat.EXTRA_TITLE))
+                .setSubText(extras.getCharSequence(NotificationCompat.EXTRA_SUB_TEXT))
+                .setContentIntent(n.contentIntent)
+                .setDeleteIntent(n.deleteIntent)
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setOnlyAlertOnce(true)
+                .setStyle(rebuilt);
+            Object largeIcon = extras.get(NotificationCompat.EXTRA_LARGE_ICON);
+            if (largeIcon instanceof Bitmap) builder.setLargeIcon((Bitmap) largeIcon);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && n.getShortcutId() != null) {
+                builder.setShortcutId(n.getShortcutId());
+            }
+            int actionCount = NotificationCompat.getActionCount(n);
+            for (int i = 0; i < actionCount; i++) {
+                NotificationCompat.Action action = NotificationCompat.getAction(n, i);
+                if (action != null) builder.addAction(action);
+            }
+            // The room and account stamps, which cancelReadRooms and
+            // pendingPlaceholders read back.
+            Bundle stamp = new Bundle();
+            String room = extras.getString(NOTIF_ROOM_ID);
+            String account = extras.getString(NOTIF_ACCOUNT);
+            if (room != null) stamp.putString(NOTIF_ROOM_ID, room);
+            if (account != null) stamp.putString(NOTIF_ACCOUNT, account);
+            builder.addExtras(stamp);
+            NotificationManagerCompat.from(ctx).notify(sbn.getId(), builder.build());
+            PushLog.log(ctx, "redacted message(s) removed from a room notification");
+            return REDACTION_REPOSTED;
+        } catch (Throwable ignored) {
+            return REDACTION_NONE;
+        }
+    }
+
+    /**
+     * Drops redacted lines from the posted conversation notification of one
+     * account's room, if it is showing. Never throws.
+     */
+    private static void dropRedactedFromRoom(Context ctx, String userId, String roomId,
+            java.util.Set<String> redacted) {
+        if (userId == null || roomId == null || redacted == null || redacted.isEmpty()) return;
+        try {
+            NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+            if (nm == null) return;
+            int id = notificationId(userId, roomId);
+            for (StatusBarNotification sbn : nm.getActiveNotifications()) {
+                if (sbn.getId() == id && sbn.getTag() == null) {
+                    dropRedactedLines(ctx, sbn, redacted);
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    /** Whether an event fetched for a push has been redacted (deleted). */
+    private static boolean isRedacted(JSONObject event) {
+        JSONObject unsigned = event.optJSONObject("unsigned");
+        return unsigned != null && unsigned.has("redacted_because");
     }
 
     /** The session of the account a push names, or null when it has none here. */
