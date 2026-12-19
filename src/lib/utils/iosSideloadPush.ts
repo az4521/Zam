@@ -128,6 +128,7 @@ export function buildIosSideloadPusherData(
     config: IosSideloadPushConfig,
     gatewayUrl: string,
     pushTag: string | null,
+    hideBody = false,
 ): Record<string, unknown> {
     const data: Record<string, unknown> = {
         url: gatewayUrl,
@@ -137,6 +138,11 @@ export function buildIosSideloadPusherData(
         ...pushTagPayload(pushTag),
         zam_relay_mode: config.mode,
     };
+    // Only meaningful when content is sent: the relay then shows sender and
+    // room but not the text (sygnal/zam_relay_pushkin.py).
+    if (hideBody && config.sendUnencryptedThroughGateway) {
+        data.zam_hide_body = true;
+    }
     if (config.mode === "ntfy") {
         const tVal = config.ntfyToken.trim();
         if (tVal) {

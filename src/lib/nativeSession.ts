@@ -151,6 +151,14 @@ export async function syncNativeNotificationPrivacy(
     hide: boolean,
 ): Promise<void> {
     if (!Capacitor.isNativePlatform()) return;
+    if (Capacitor.getPlatform() === "ios") {
+        // The Bark / ntfy relay gets the flag with the pusher.
+        void Promise.all([import("$lib/push"), import("$lib/matrix/runtime")])
+            .then(([push, runtime]) =>
+                push.syncIosSideloadHideBody(runtime.getClient(), hide),
+            )
+            .catch(() => {});
+    }
     try {
         await Preferences.set({ key: KEY_HIDE_BODY, value: String(hide) });
     } catch (err) {

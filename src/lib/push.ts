@@ -25,6 +25,7 @@ import { ensurePushTag } from "$lib/stores/accounts.svelte";
 import { pushTagPayload } from "$lib/utils/pushTag";
 import { navigateToRoom } from "$lib/stores/rooms.svelte";
 import { isIos } from "$lib/utils/mobileNative";
+import { notificationBodyHidden } from "$lib/stores/settings.svelte";
 import { iosNotificationHookCall } from "$lib/utils/iosNotificationAction";
 import { t } from "$lib/i18n";
 import {
@@ -211,6 +212,25 @@ async function iosNotificationPermission(ask: boolean): Promise<string> {
     }
 }
 
+/** "Hide message text" as sent with the last Bark / ntfy pusher, or null. */
+let iosRegisteredHideBody: boolean | null = null;
+
+/**
+ * Follow the "hide message text" setting on iOS: the Bark / ntfy relay only
+ * sees text when the pusher sends content, and is told to leave it out there.
+ * Re-registers the pusher when the value differs from the registered one.
+ */
+export async function syncIosSideloadHideBody(
+    matrixClient: import("matrix-js-sdk").MatrixClient | null,
+    hide: boolean,
+): Promise<void> {
+    if (!isIos() || !matrixClient) return;
+    if (iosRegisteredHideBody === null || iosRegisteredHideBody === hide)
+        return;
+    pushInitialised = false;
+    await initPush(matrixClient);
+}
+
 async function initIosSideloadPush(
     matrixClient: import("matrix-js-sdk").MatrixClient,
 ): Promise<void> {
@@ -279,6 +299,7 @@ async function initIosSideloadPush(
             fullConfig,
             PUSH_GATEWAY_URL,
             userId ? ensurePushTag(userId) : null,
+            notificationBodyHidden(),
         );
 
         await registerPusherCustom(
@@ -288,7 +309,9 @@ async function initIosSideloadPush(
             data,
             PUSH_GATEWAY_URL,
         );
+        iosRegisteredHideBody = notificationBodyHidden();
     } else {
+        iosRegisteredHideBody = null;
         // "off" or "pwa"
         await removeStaleDevicePushersCustom(
             matrixClient,
