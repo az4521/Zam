@@ -3016,6 +3016,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Bestätige die Anmeldung auf deinem anderen Gerät, um abzuschließen.",
     "qrLogin.approvalCode":
         "Wenn dein anderes Gerät nach einem Code fragt, gib diesen ein:",
+    "qrLogin.waitingSecrets":
+        "Bestätigt. Kehre zum anderen Gerät zurück, damit es deine Verschlüsselungsschlüssel teilen kann.",
     "qrLogin.notVerified":
         "Du bist angemeldet, aber diese Sitzung konnte deine Verschlüsselungsschlüssel nicht empfangen. Verifiziere sie in den Einstellungen, um ältere verschlüsselte Nachrichten zu lesen.",
     "qrLogin.linkConnecting": "Verbindung zum neuen Gerät wird hergestellt...",

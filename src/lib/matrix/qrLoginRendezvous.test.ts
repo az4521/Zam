@@ -10,6 +10,7 @@ import {
     checkCodeMatches,
     isTrustedApprovalUrl,
     serverAdvertisesQrLogin,
+    waitForSecrets,
 } from "./qrLoginRendezvous";
 
 const versions = (features: Record<string, boolean>) =>
@@ -24,6 +25,32 @@ describe("checkCodeMatches", () => {
     it("rejects a different or empty code", () => {
         expect(checkCodeMatches("42", "24")).toBe(false);
         expect(checkCodeMatches("", "")).toBe(false);
+    });
+});
+
+describe("waitForSecrets", () => {
+    it("returns the secrets when they arrive in time", async () => {
+        const cancel = vi.fn(async () => {});
+        const result = await waitForSecrets(
+            Promise.resolve({ secrets: { backup: 1 } }),
+            50,
+            cancel,
+        );
+        expect(result).toEqual({ secrets: { backup: 1 } });
+        expect(cancel).not.toHaveBeenCalled();
+    });
+    it("gives up after the timeout and stops waiting", async () => {
+        vi.useFakeTimers();
+        try {
+            const cancel = vi.fn(async () => {});
+            const pending = new Promise<{ secrets?: number }>(() => {});
+            const waiting = waitForSecrets(pending, 1000, cancel);
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(await waiting).toBeUndefined();
+            expect(cancel).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });
 

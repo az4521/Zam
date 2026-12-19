@@ -395,6 +395,8 @@ export interface QrSignInOptions extends Omit<
     askCheckCode: (expected: string) => Promise<boolean>;
     /** MSC4108 only: the other device is approving at the provider. */
     onWaitingForApproval: (userCode?: string) => void;
+    /** MSC4108 only: approved; waiting for the other device's encryption keys. */
+    onWaitingForSecrets: () => void;
 }
 
 export interface QrSignInResult {

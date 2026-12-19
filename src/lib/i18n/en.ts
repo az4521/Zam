@@ -5142,6 +5142,8 @@ export const en = {
         "Approve the sign-in on your other device to finish.",
     "qrLogin.approvalCode":
         "If your other device asks for a code, enter this one:",
+    "qrLogin.waitingSecrets":
+        "Approved. Return to the other device so it can share your encryption keys.",
     "qrLogin.notVerified":
         "You are signed in, but this session could not receive your encryption keys. Verify it from Settings to read older encrypted messages.",
     "qrLogin.linkConnecting": "Connecting to the new device...",

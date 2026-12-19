@@ -4575,6 +4575,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "完了するには、もう一方のデバイスでサインインを承認してください。",
     "qrLogin.approvalCode":
         "もう一方のデバイスでコードを求められたら、これを入力してください:",
+    "qrLogin.waitingSecrets":
+        "承認されました。暗号鍵を共有できるよう、もう一方のデバイスに戻ってください。",
     "qrLogin.notVerified":
         "サインインしましたが、このセッションは暗号鍵を受け取れませんでした。過去の暗号化メッセージを読むには、設定から検証してください。",
     "qrLogin.linkConnecting": "新しいデバイスに接続中…",

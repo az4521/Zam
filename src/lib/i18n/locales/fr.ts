@@ -2997,6 +2997,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Approuvez la connexion sur votre autre appareil pour terminer.",
     "qrLogin.approvalCode":
         "Si votre autre appareil demande un code, saisissez celui-ci :",
+    "qrLogin.waitingSecrets":
+        "Approuvé. Revenez sur l'autre appareil pour qu'il puisse partager vos clés de chiffrement.",
     "qrLogin.notVerified":
         "Vous êtes connecté, mais cette session n'a pas pu recevoir vos clés de chiffrement. Vérifiez-la depuis les Paramètres pour lire les anciens messages chiffrés.",
     "qrLogin.linkConnecting": "Connexion au nouvel appareil...",

@@ -44,6 +44,7 @@
         | "scanNumber"
         | "number"
         | "approval"
+        | "sharing"
         | "finishing"
     >("preparing");
     // The server supports scanning a code a signed-in device shows.
@@ -119,6 +120,7 @@
                     approvalCode = c ?? "";
                     step = "approval";
                 },
+                onWaitingForSecrets: () => (step = "sharing"),
             });
             step = "finishing";
             await onSignedIn(result);
@@ -165,6 +167,7 @@
                     approvalCode = c ?? "";
                     step = "approval";
                 },
+                onWaitingForSecrets: () => (step = "sharing"),
             });
             step = "finishing";
             await onSignedIn(result);
@@ -363,6 +366,13 @@
                 {approvalCode}
             </p>
         {/if}
+    {:else if step === "sharing"}
+        <div class="mt-5 flex justify-center">
+            <Loader2 size={28} class="animate-spin text-zam-accent" />
+        </div>
+        <p class="mt-2 text-center text-sm text-zam-textSecondary">
+            {t("qrLogin.waitingSecrets")}
+        </p>
     {:else}
         <div class="mt-5 flex justify-center">
             <Loader2 size={28} class="animate-spin text-zam-accent" />
