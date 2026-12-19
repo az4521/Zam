@@ -1,9 +1,11 @@
 # Zam for iOS
 
 The iOS shell: a Capacitor 8 project that wraps the same static web build as the web, Electron and
-Android targets. Native code is limited to what the web layer cannot do itself: APNs notification
-handling, the notification service extension, the share extension, CallKit, and the iOS ports of the
-Capacitor plugins under `App/App/Plugins/`. Design context is in `ARCHITECTURE.md` ("iOS native").
+Android targets. Native code is limited to what the web layer cannot do itself: the share extension,
+CallKit, the icon badge, and the iOS ports of the Capacitor plugins under `App/App/Plugins/`. The
+app is sideloaded (AltStore / SideStore), so it gets no APNs pushes: notifications come from Bark,
+ntfy or the Zam push PWA (see "Push" below and [SIDELOAD_PUSH.md](SIDELOAD_PUSH.md)). The APNs
+notification service extension is kept in the project for a store build but stripped from the IPA. Design context is in `ARCHITECTURE.md` ("iOS native").
 
 ## Layout
 
@@ -11,7 +13,8 @@ Capacitor plugins under `App/App/Plugins/`. Design context is in `ARCHITECTURE.m
 ios/App/App.xcodeproj          -- targets: App, NotificationService, ShareExtension
 ios/App/App/                   -- the app: AppDelegate, ZamViewController (plugin registration),
                                   NotificationActions, ShareInbox, Plugins/, Info.plist, entitlements
-ios/App/NotificationService/   -- UNNotificationServiceExtension (Sygnal event_id_only pushes)
+ios/App/NotificationService/   -- UNNotificationServiceExtension for APNs (store builds only;
+                                  stripped from the sideloaded IPA)
 ios/App/ShareExtension/        -- share sheet: stages items into the App Group
 ios/App/Shared/                -- AppGroup.swift, MatrixSession.swift, compiled into all three targets
 ios/App/CapApp-SPM/            -- Capacitor-generated SPM package (Package.swift); managed by the CLI
@@ -84,34 +87,47 @@ platforms, `isIos()` for iOS-only branches. Android-only features keep checking 
 
 ## Push
 
-- **Sideloaded Push Options:** Sideloaded IPAs cannot use native APNs because free Apple IDs cannot obtain the required `aps-environment` entitlement. Instead, sideloaded builds support **Bark**, **ntfy**, or the **Companion Push PWA** (`https://zam.crafty.moe/apns_pwa/`). See [SIDELOAD_PUSH.md](SIDELOAD_PUSH.md) and [../sygnal/README.md](../sygnal/README.md) for full architecture and setup details.
-- **Native Transport (App Store / TestFlight):** APNs through `@capacitor/push-notifications`. `src/lib/push.ts` registers a pusher with
-  app id `moe.crafty.matrix.ios` and device name `iOS (<deviceId>)`.
-- Sygnal needs an `apns` app entry for bundle id `moe.crafty.matrix.ios`, with the APNs key.
-- `apnsPayload` in `push.ts` puts `aps.mutable-content = 1`, a placeholder alert and `sound` into
-  `default_payload`. iOS only runs the extension for a visible alert with mutable-content, so the
-  placeholder is required.
-- The extension fetches the event and room through the homeserver with the account named by
-  `zam_tag`, applies the same suppression rules as `MatrixMessagingService.java`, and replaces the
-  placeholder. Encrypted events show "Encrypted message". The extension cannot decrypt, so in a
-  mentions-only encrypted room it suppresses the push instead.
-- Decisions are logged to `push-log.txt` in the App Group, read by `DebugToolsPlugin`.
-- `MAX_FUTURE_SKEW_MS` and `MAX_GRACE_MS` are mirrored in `NotificationService.swift`. The build guard
-  `scripts/check-active-session-sync.mjs` checks them along with `activeSession.ts`, `sw.js` and the
-  Java service.
+The sideloaded IPA has no `aps-environment` entitlement and the installer's re-signing would break
+APNs anyway, so `src/lib/push.ts` never registers for APNs on iOS. `initIosSideloadPush` registers
+whichever provider the user picked in Settings -> Notifications:
+
+- **Bark** (recommended for calls): HTTP pusher, app id `moe.crafty.matrix.ios.bark`, pushkey = the
+  Bark URL. Sygnal's `zam_relay_pushkin.py` posts to Bark: `call=1` + `level=timeSensitive` ring for
+  calls, `id` = room id so a room keeps one notification, and `delete=1` for that id when the room is
+  read elsewhere.
+- **ntfy**: app id `moe.crafty.matrix.ios.ntfy`, pushkey = the topic URL, optional token. Calls go out
+  as `Priority: urgent`. Each room and account has one `X-Sequence-ID`, so a newer message replaces
+  the older one, and a read room gets `PUT /<topic>/<seq>/clear` (ntfy server 2.16+; whether the iOS
+  ntfy app honours clear is not documented).
+- **Push PWA** (`apns-pwa/`): a separate Matrix device in a Home Screen web app that decrypts in its
+  service worker and hands taps off to the app through `moe.crafty.matrix://open`.
+
+By default the pusher is `event_id_only`, so Bark and ntfy banners are generic. The opt-in "send
+unencrypted through the gateway" toggle drops that, and the relay then shows sender, room and text
+(encrypted rooms stay "Encrypted message"; "hide message text" sends `zam_hide_body`).
+
+Taps open `moe.crafty.matrix://open?room=&event=&tag=[&call=1][&account=]`. `parseZamDeepLinkUrl`
+reads it and `handleZamDeepLink` (`AppShell.svelte`) maps `tag` (or `account`) to the signed-in
+account, switching to it first if another one is active.
+
+The notification permission is asked once a push mode is picked. It covers what Zam shows itself:
+the icon badge (`AppBadgePlugin.swift`; WKWebView has no Badging API).
 
 ### Notification actions
 
-Categories are registered in `NotificationActions.install()`:
+`NotificationActions.install()` registers message (Reply, Mark as read), invite (Accept, Decline)
+and call (Join, Dismiss) categories. They apply only to notifications Zam posts itself, which in the
+sideloaded build means none from push: Bark, ntfy and PWA notifications belong to those apps.
+Taps on Zam's own notifications reach `src/lib/utils/iosNotificationAction.ts`.
 
-- Message: Reply (text input), Mark as read.
-- Invite: Accept, Decline.
-- Call: Join, Dismiss.
+### Store build (APNs, not shipped)
 
-Mark as read and Decline run natively with the account's access token and do not open the app. Reply,
-Accept and Join open the app. Their taps reach `src/lib/utils/iosNotificationAction.ts`, which maps
-them to the window hooks (`__matrixReplyFromNotification`, `__matrixInviteFromNotification`,
-`__matrixOpenRoom`). A plain tap opens the room. Cold starts wait up to three minutes for the hook.
+For an App Store / TestFlight build signed with the project's team: add `aps-environment` back, keep
+`NotificationService.appex` in the IPA, and register an APNs pusher (app id `moe.crafty.matrix.ios`,
+`apnsPayload` in `push.ts`). The extension fetches the event with the account named by `zam_tag`,
+applies the suppression rules of `MatrixMessagingService.java`, logs to `push-log.txt` in the App
+Group, and mirrors `MAX_FUTURE_SKEW_MS` / `MAX_GRACE_MS` (checked by
+`scripts/check-active-session-sync.mjs`). That path is not wired up in `push.ts` today.
 
 ## Share
 
@@ -147,8 +163,8 @@ failed iOS build leaves the release without an IPA (`altstore` skips and the rel
 `scripts/gen-altstore-source.mjs` (icon from `altstore/icon.png`, IPA URL on the GitHub release, notes from
 the CHANGELOG section). The `pages` job publishes it at `<pages-url>/altstore/source.json`.
 
-Sideloaded IPAs are re-signed under the installer's team, so the project's APNs pushes do not reach them. Push works only in an App Store or TestFlight build signed
-with the project's team.
+Sideloaded IPAs are re-signed under the installer's team, so the project's APNs pushes cannot reach
+them; push goes through Bark, ntfy or the push PWA instead (see "Push").
 
 ## Testing
 

@@ -37,7 +37,7 @@ src/
                                         PWA start_url)
   lib/
     config.ts                        -- default homeserver per runtime
-    push.ts / webPush.ts             -- Android FCM / iOS APNs push, browser+PWA VAPID web push
+    push.ts / webPush.ts             -- Android FCM, iOS Bark/ntfy/push-PWA, browser+PWA VAPID web push
     nativeSession.ts                 -- mirrors session creds into native storage (Android
                                         SharedPreferences, iOS Preferences)
     update.ts, desktopUpdater.ts, androidUpdater.ts   -- the three update runtimes
@@ -434,9 +434,10 @@ decision must check which account the notification belongs to.
 ### Push
 
 Three paths — foreground (in-app Notification API), background web/PWA (VAPID web push →
-`static/sw.js`), and background native: Android (FCM → `MatrixMessagingService.java`) or iOS (APNs,
-see "iOS native"). The web and Android paths need a Sygnal gateway, and **both have live fallbacks
-compiled in**; iOS pushes go through Sygnal too. See
+`static/sw.js`), and background native: Android (FCM → `MatrixMessagingService.java`) or iOS
+(sideloaded, so no APNs of its own: Bark, ntfy or the push PWA, see "iOS native"). The web and
+Android paths need a Sygnal gateway, and **both have live fallbacks compiled in**; the iOS Bark and
+ntfy pushes go through Sygnal's relay pushkin (`sygnal/zam_relay_pushkin.py`). See
 `ANDROID_PUSH_SETUP.md`, which carries the wire shapes and the effective defaults.
 
 Decrypting an Android push: the running page is asked first (`PushDecryptPlugin` →
@@ -589,7 +590,10 @@ taps into the web layer.
 ### iOS native (`ios/`)
 
 A Capacitor 8 project built with Swift Package Manager (no CocoaPods). It has three targets: `App`,
-`NotificationService` (a `UNNotificationServiceExtension`) and `ShareExtension`. `ios/App/Shared/`
+`NotificationService` (a `UNNotificationServiceExtension`) and `ShareExtension`. The IPA is
+**sideloaded** (AltStore / SideStore, free Apple ID), so it has no `aps-environment` entitlement and
+`ios.yml` strips `NotificationService.appex` from it; the extension only matters for a future store
+build. `ios/App/Shared/`
 (`AppGroup.swift`, `MatrixSession.swift`) compiles into all three. `ZamViewController.swift` registers
 the app's plugins, the iOS counterpart of `MainActivity.java`. Layout, build and signing are in
 `ios/README.md`.
@@ -599,16 +603,28 @@ the app's plugins, the iOS counterpart of `MainActivity.java`. Layout, build and
   `AppDelegate.mirrorSharedPreferences` copies `AppGroup.mirroredKeys` into the App Group defaults,
   which the extensions read. The App Group id is read from `ALTAppGroups` in Info.plist, so a
   re-signed AltStore or SideStore build works.
-- **Push.** APNs through `@capacitor/push-notifications`. The pusher uses app id `moe.crafty.matrix.ios`
-  (Sygnal needs an `apns` app entry for it), and its `default_payload` carries an `aps` block with
-  `mutable-content` and a placeholder alert (`apnsPayload` in `push.ts`). The extension replaces the
-  placeholder with sender, room, text, sender avatar (as a communication notification) and an image
-  thumbnail. It cannot decrypt E2EE events, so those show "Encrypted message". A push the app
-  suppresses is delivered with empty content, since there is no notification filtering entitlement.
-- **Notification actions.** Mark as read and invite decline run natively (`NotificationActions.swift`).
-  Reply, accept and join open the app: `pushNotificationActionPerformed` reaches
-  `src/lib/utils/iosNotificationAction.ts`, which calls the same window hooks Android's
-  `MainActivity` calls.
+- **Push.** A sideloaded app gets no APNs pushes, so `initPush` takes `initIosSideloadPush`
+  (`push.ts`) and the user picks a provider in Settings -> Notifications
+  (`src/lib/utils/iosSideloadPush.ts`, stored under `zam_ios_sideload_push`):
+    - **Bark** / **ntfy**: an HTTP pusher (app id `moe.crafty.matrix.ios.bark` / `.ios.ntfy`, pushkey =
+      the user's Bark or ntfy URL, `format: event_id_only` unless the user turns on "send unencrypted
+      through the gateway"). Sygnal's `zam_relay_pushkin.py` turns the Matrix push into a Bark or ntfy
+      request. With `event_id_only` the banner is generic ("New message" / "Incoming call"); with
+      content it shows sender, room and text (encrypted rooms still "Encrypted message", and
+      `zam_hide_body` drops the text). Bark gets `call=1` + `level=timeSensitive` for calls (a 30 s
+      ringtone) and `id` / `delete` per room; ntfy gets `Priority: urgent` for calls and one
+      `X-Sequence-ID` per room and account, cleared with `PUT /<topic>/<seq>/clear` when the room is
+      read. The tap opens `moe.crafty.matrix://open?room&event&tag[&call=1]`; `tag` names the
+      account (the registry's push tag), and `handleZamDeepLink` in `AppShell.svelte` switches to it.
+    - **Push PWA** (`apns-pwa/`, `https://zam.crafty.moe/apns_pwa/`): a Home Screen web app that is
+      its own Matrix device with a Web Push pusher (`moe.crafty.matrix.webpush`). Its service worker
+      decrypts with the key backup and shows real previews; a tap hands off to the app with
+      `moe.crafty.matrix://open?...&account=`.
+      The notification permission (asked once a mode is picked) only covers what Zam shows itself: the
+      icon badge (`AppBadgePlugin.swift`, since WKWebView has no Badging API).
+- **Notification actions.** `NotificationActions.swift` registers message, invite and call
+  categories. They apply to notifications Zam posts itself (the stripped extension's); Bark, ntfy and
+  PWA notifications belong to those apps and carry no Zam actions.
 - **Share.** `ShareExtension` stages shared text, URLs and files in the App Group `ShareInbox`.
   `ShareInbox.swift` moves the files into `tmp/SharedIncoming` and calls `window.__matrixShare` when the
   app becomes active.
@@ -624,9 +640,9 @@ the app's plugins, the iOS counterpart of `MainActivity.java`. Layout, build and
   each target with its entitlements and packages `Zam-<version>.ipa`. It runs from `release.yml` on
   master pushes (not a release gate) and by hand on any branch. The `altstore` job writes
   `altstore/source.json` and the `pages` job publishes it at `<pages>/altstore/source.json`.
-- **Push needs a store build.** Sideloaded builds are re-signed under the installer's team, so APNs
-  pushes sent by the project's Sygnal do not reach them. Push needs an App Store or TestFlight build
-  signed with the project's team.
+- **APNs needs a store build.** Sideloaded builds are re-signed under the installer's team, so APNs
+  pushes sent by the project's Sygnal cannot reach them, hence Bark / ntfy / the push PWA. The APNs
+  code (`apnsPayload`, the extension) stays for a store or TestFlight build.
 
 ### Live location and polls
 
