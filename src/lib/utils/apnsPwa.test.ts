@@ -188,7 +188,7 @@ describe("apns-pwa helpers", () => {
         expect(classifyWebPushPayload({})).toMatchObject({ kind: "ignore" });
     });
 
-    it("builds a Web Push pusher payload with events_only enabled", () => {
+    it("builds a Web Push pusher payload with events_only disabled", () => {
         const payload = buildWebPushPusherBody({
             p256dh: "p256dh_key",
             appId: "moe.crafty.matrix.webpush",
@@ -211,7 +211,7 @@ describe("apns-pwa helpers", () => {
             data: {
                 url: "https://sygnal.example.com/_matrix/push/v1/notify",
                 format: "event_id_only",
-                events_only: true,
+                events_only: false,
                 endpoint: "https://web.push.apple.com/sub123",
                 auth: "auth_secret",
                 default_payload: { zam_tag: "tag_abc" },

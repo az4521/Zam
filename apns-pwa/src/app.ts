@@ -1914,6 +1914,20 @@ async function checkPendingHandoff(): Promise<void> {
     }
 }
 
+// Re-registers existing pushers on open (silently) when push is already enabled,
+// so installs made before a pusher-body change pick up the new flags.
+async function resumePushIfEnabled(): Promise<void> {
+    if (detectPlatform().notificationPermission !== "granted") return;
+    try {
+        const reg =
+            await navigator.serviceWorker.getRegistration(SW_SCRIPT_URL);
+        const sub = await reg?.pushManager.getSubscription();
+        if (sub) await registerPush({ silent: true });
+    } catch {
+        // best effort
+    }
+}
+
 async function ensureExistingAccountsCrypto(): Promise<void> {
     const accounts = await dbGetAll<PwaAccountRecord>("auth");
     let changed = false;
@@ -2177,4 +2191,5 @@ window.addEventListener("DOMContentLoaded", async () => {
     await refreshUI();
     await checkPendingHandoff();
     void ensureExistingAccountsCrypto();
+    void resumePushIfEnabled();
 });
