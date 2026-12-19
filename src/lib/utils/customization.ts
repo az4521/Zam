@@ -23,6 +23,7 @@ export interface ClientCustomization {
     showMatrixIds?: boolean;
     rightAlignOwnBubbles?: boolean;
     bubbleAllMessages?: boolean;
+    highlightMentions?: boolean;
     showNameColours?: boolean;
     showJoinEvents?: boolean;
     showLeaveEvents?: boolean;
@@ -47,6 +48,7 @@ export const OWNED_CUSTOMIZATION_KEYS: readonly (keyof ClientCustomization)[] =
         "showMatrixIds",
         "rightAlignOwnBubbles",
         "bubbleAllMessages",
+        "highlightMentions",
         "showNameColours",
         "showJoinEvents",
         "showLeaveEvents",
@@ -124,6 +126,7 @@ export function sanitizeCustomization(raw: unknown): ClientCustomization {
         showMatrixIds: bool(r.showMatrixIds),
         rightAlignOwnBubbles: bool(r.rightAlignOwnBubbles),
         bubbleAllMessages: bool(r.bubbleAllMessages),
+        highlightMentions: bool(r.highlightMentions),
         showNameColours: bool(r.showNameColours),
         showJoinEvents: bool(r.showJoinEvents),
         showLeaveEvents: bool(r.showLeaveEvents),

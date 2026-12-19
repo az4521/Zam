@@ -217,6 +217,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.bubbleAllMessages": "Bulles pour tous les messages",
     "appearanceSettings.bubbleAllMessagesDesc":
         "Afficher les messages de tout le monde dans des bulles, pas seulement les vôtres",
+    "appearanceSettings.highlightMentions": "Surligner les mentions",
+    "appearanceSettings.highlightMentionsDesc":
+        "Affiche un surlignage jaune sur les messages qui vous mentionnent, vous répondent ou correspondent à vos règles de surlignage. Désactivez pour masquer complètement le surlignage.",
     "appearanceSettings.showNameColours": "Afficher les couleurs des noms",
     "appearanceSettings.drawPeopleSNamesInThe":
         "Afficher les noms dans la couleur choisie dans chaque profil. Désactivez pour utiliser la couleur de texte normale pour tout le monde.",
@@ -4864,6 +4867,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.rightAlignMyMessages": "Aligner mes messages à droite",
     "settingsSearch.showWhenIAmInA": "Indiquer quand je suis en appel",
     "settingsSearch.showNameColours": "Afficher les couleurs des noms",
+    "settingsSearch.highlightMentions": "Surligner les mentions",
     "settingsSearch.textSize": "Taille du texte",
     "settingsSearch.font": "Police",
     "settingsSearch.themePresets": "Préréglages de thème",

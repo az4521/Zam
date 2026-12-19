@@ -221,6 +221,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.bubbleAllMessages": "Blasen für alle Nachrichten",
     "appearanceSettings.bubbleAllMessagesDesc":
         "Nachrichten aller in Blasen anzeigen, nicht nur deine eigenen",
+    "appearanceSettings.highlightMentions": "Erwähnungen hervorheben",
+    "appearanceSettings.highlightMentionsDesc":
+        "Nachrichten, die dich erwähnen, dir antworten oder deinen Hervorhebungsregeln entsprechen, gelb hervorheben. Ausschalten, um die Hervorhebung vollständig auszublenden.",
     "appearanceSettings.showNameColours": "Namensfarben anzeigen",
     "appearanceSettings.drawPeopleSNamesInThe":
         "Namen in der Farbe anzeigen, die im jeweiligen Profil gewählt wurde. Ausschalten, um für alle die normale Textfarbe zu verwenden.",
@@ -4892,6 +4895,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.rightAlignMyMessages": "Meine Nachrichten rechtsbündig",
     "settingsSearch.showWhenIAmInA": "Anzeigen, wenn ich in einem Anruf bin",
     "settingsSearch.showNameColours": "Namensfarben anzeigen",
+    "settingsSearch.highlightMentions": "Erwähnungen hervorheben",
     "settingsSearch.textSize": "Textgröße",
     "settingsSearch.font": "Schriftart",
     "settingsSearch.themePresets": "Designvorlagen",

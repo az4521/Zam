@@ -104,6 +104,14 @@ describe("searchSettings", () => {
         expect(entry?.anchor).toBe("appearance-keepsidebar");
     });
 
+    it("routes 'Highlight mentions' to the Appearance tab with its anchor", () => {
+        const entry = SETTINGS_SEARCH_INDEX.find(
+            (e) => e.label === "Highlight mentions",
+        );
+        expect(entry?.tab).toBe("appearance");
+        expect(entry?.anchor).toBe("appearance-mentionhighlights");
+    });
+
     it("routes 'Hold to open message menu' to the Messages & Media tab", () => {
         const entry = SETTINGS_SEARCH_INDEX.find(
             (e) => e.label === "Hold to open message menu",

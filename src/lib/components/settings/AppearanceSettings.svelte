@@ -6,6 +6,7 @@
     import {
         setRightAlignOwnBubbles,
         setBubbleAllMessages,
+        setHighlightMentions,
         setShowNameColours,
         setTimeClock,
         setDateStyle,
@@ -140,6 +141,24 @@
                 checked={settingsState.bubbleAllMessages}
                 onChange={setBubbleAllMessages}
                 label={t("appearanceSettings.bubbleAllMessages")}
+            />
+        </div>
+        <div
+            data-setting-anchor="appearance-mentionhighlights"
+            class="flex items-center gap-3 py-2 border-b border-zam-divider"
+        >
+            <div class="flex-1 min-w-0">
+                <p class="text-sm text-zam-textPrimary">
+                    {t("appearanceSettings.highlightMentions")}
+                </p>
+                <p class="text-xs text-zam-textMuted">
+                    {t("appearanceSettings.highlightMentionsDesc")}
+                </p>
+            </div>
+            <ToggleSwitch
+                checked={settingsState.highlightMentions}
+                onChange={setHighlightMentions}
+                label={t("appearanceSettings.highlightMentions")}
             />
         </div>
         <div

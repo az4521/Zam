@@ -474,6 +474,9 @@ export const settingsState = $state({
     rightAlignOwnBubbles: readBool("rightAlignOwnBubbles", false),
     /** Render everyone's messages in bubbles, not only own right-aligned ones. */
     bubbleAllMessages: readBool("bubbleAllMessages", false),
+    /** Yellow highlight on mentions, replies and highlight-rule matches in the
+     *  timeline. Default ON. Rides customization sync. */
+    highlightMentions: readBool("highlightMentions", true),
     /** Draw senders' names in the colour they chose in their profile
      *  (MSC4522). Default ON. Rides customization sync. */
     showNameColours: readBool("showNameColours", true),
@@ -1060,6 +1063,7 @@ export function customizationSnapshot(): ClientCustomization {
         showMatrixIds: settingsState.showMatrixIds,
         rightAlignOwnBubbles: settingsState.rightAlignOwnBubbles,
         bubbleAllMessages: settingsState.bubbleAllMessages,
+        highlightMentions: settingsState.highlightMentions,
         showNameColours: settingsState.showNameColours,
         showJoinEvents: settingsState.showJoinEvents,
         showLeaveEvents: settingsState.showLeaveEvents,
@@ -1326,6 +1330,10 @@ export function applyCustomization(c: ClientCustomization): void {
         settingsState.bubbleAllMessages = c.bubbleAllMessages;
         writeBool("bubbleAllMessages", c.bubbleAllMessages);
     }
+    if (c.highlightMentions !== undefined) {
+        settingsState.highlightMentions = c.highlightMentions;
+        writeBool("highlightMentions", c.highlightMentions);
+    }
     if (c.gifDefaultTab !== undefined) {
         settingsState.gifDefaultTab = normalizeGifTab(c.gifDefaultTab);
         writeString("gifDefaultTab", settingsState.gifDefaultTab);
@@ -1535,6 +1543,12 @@ export function setShowNameColours(value: boolean): void {
 export function setBubbleAllMessages(value: boolean): void {
     settingsState.bubbleAllMessages = value;
     writeBool("bubbleAllMessages", value);
+    customizationChanged();
+}
+
+export function setHighlightMentions(value: boolean): void {
+    settingsState.highlightMentions = value;
+    writeBool("highlightMentions", value);
     customizationChanged();
 }
 

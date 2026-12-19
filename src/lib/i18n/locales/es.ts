@@ -217,6 +217,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.bubbleAllMessages": "Burbujas para todos los mensajes",
     "appearanceSettings.bubbleAllMessagesDesc":
         "Mostrar los mensajes de todos en burbujas, no solo los tuyos",
+    "appearanceSettings.highlightMentions": "Resaltar menciones",
+    "appearanceSettings.highlightMentionsDesc":
+        "Muestra un resaltado amarillo en los mensajes que te mencionan, te responden o coinciden con tus reglas de resaltado. Desactívalo para ocultar el resaltado por completo.",
     "appearanceSettings.showNameColours": "Mostrar los colores de los nombres",
     "appearanceSettings.drawPeopleSNamesInThe":
         "Muestra los nombres de las personas en el color que eligieron en su perfil. Desactívalo para usar el color de texto normal para todos.",
@@ -4916,6 +4919,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.rightAlignMyMessages": "Alinear mis mensajes a la derecha",
     "settingsSearch.showWhenIAmInA": "Mostrar cuando estoy en una llamada",
     "settingsSearch.showNameColours": "Mostrar los colores de los nombres",
+    "settingsSearch.highlightMentions": "Resaltar menciones",
     "settingsSearch.textSize": "Tamaño del texto",
     "settingsSearch.font": "Fuente",
     "settingsSearch.themePresets": "Preajustes de tema",

@@ -215,6 +215,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.bubbleAllMessages": "Бульбашки для всіх повідомлень",
     "appearanceSettings.bubbleAllMessagesDesc":
         "Показувати повідомлення всіх у бульбашках, а не лише свої",
+    "appearanceSettings.highlightMentions": "Виділяти згадки",
+    "appearanceSettings.highlightMentionsDesc":
+        "Показувати жовте виділення на повідомленнях, які згадують вас, відповідають вам або відповідають вашим правилам виділення. Вимкніть, щоб повністю приховати виділення.",
     "appearanceSettings.showNameColours": "Показувати кольори імен",
     "appearanceSettings.drawPeopleSNamesInThe":
         "Малювати імена людей кольором, який вони вибрали у своєму профілі. Вимкніть, щоб для всіх використовувався звичайний колір тексту.",
@@ -4856,6 +4859,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Вирівнювати мої повідомлення праворуч",
     "settingsSearch.showWhenIAmInA": "Показувати, коли я у виклику",
     "settingsSearch.showNameColours": "Показувати кольори імен",
+    "settingsSearch.highlightMentions": "Виділяти згадки",
     "settingsSearch.textSize": "Розмір тексту",
     "settingsSearch.font": "Шрифт",
     "settingsSearch.themePresets": "Шаблони тем",

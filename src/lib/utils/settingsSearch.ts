@@ -110,6 +110,12 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "appearance",
+        label: t("settingsSearch.highlightMentions"),
+        keywords: ["mention", "highlight", "yellow", "ping", "notification"],
+        anchor: "appearance-mentionhighlights",
+    },
+    {
+        tab: "appearance",
         label: t("settingsSearch.showNameColours"),
         keywords: ["username colour", "name color", "profile colour"],
         anchor: "appearance-namecolours",

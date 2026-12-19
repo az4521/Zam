@@ -217,6 +217,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.bubbleAllMessages": "Пузыри для всех сообщений",
     "appearanceSettings.bubbleAllMessagesDesc":
         "Показывать сообщения всех в пузырях, а не только свои",
+    "appearanceSettings.highlightMentions": "Выделять упоминания",
+    "appearanceSettings.highlightMentionsDesc":
+        "Показывать жёлтое выделение на сообщениях, которые упоминают вас, отвечают вам или подходят под ваши правила выделения. Выключите, чтобы полностью скрыть выделение.",
     "appearanceSettings.showNameColours": "Показывать цвета имён",
     "appearanceSettings.drawPeopleSNamesInThe":
         "Показывать имена людей цветом, выбранным в их профиле. Выключите, чтобы все имена были обычного цвета текста.",
@@ -4858,6 +4861,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Выравнивать мои сообщения по правому краю",
     "settingsSearch.showWhenIAmInA": "Показывать, когда я в звонке",
     "settingsSearch.showNameColours": "Показывать цвета имён",
+    "settingsSearch.highlightMentions": "Выделять упоминания",
     "settingsSearch.textSize": "Размер текста",
     "settingsSearch.font": "Шрифт",
     "settingsSearch.themePresets": "Пресеты тем",

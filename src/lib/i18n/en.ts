@@ -234,6 +234,9 @@ export const en = {
     "appearanceSettings.bubbleAllMessages": "Bubbles for all messages",
     "appearanceSettings.bubbleAllMessagesDesc":
         "Show everyone's messages in bubbles, not just your own",
+    "appearanceSettings.highlightMentions": "Highlight mentions",
+    "appearanceSettings.highlightMentionsDesc":
+        "Show a yellow highlight on messages that mention you, reply to you or match your highlight rules. Turn off to hide the highlight completely.",
     "appearanceSettings.showNameColours": "Show name colours",
     "appearanceSettings.drawPeopleSNamesInThe":
         "Draw people's names in the colour they picked in their profile. Turn off to use the normal text colour for everyone.",
@@ -4820,6 +4823,7 @@ export const en = {
     "settingsSearch.rightAlignMyMessages": "Right-align my messages",
     "settingsSearch.showWhenIAmInA": "Show when I am in a call",
     "settingsSearch.showNameColours": "Show name colours",
+    "settingsSearch.highlightMentions": "Highlight mentions",
     "settingsSearch.textSize": "Text size",
     "settingsSearch.font": "Font",
     "settingsSearch.themePresets": "Theme presets",

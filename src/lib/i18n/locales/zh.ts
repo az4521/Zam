@@ -204,6 +204,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.bubbleAllMessages": "所有消息使用气泡",
     "appearanceSettings.bubbleAllMessagesDesc":
         "以气泡显示所有人的消息，而不仅是你自己的",
+    "appearanceSettings.highlightMentions": "高亮提及",
+    "appearanceSettings.highlightMentionsDesc":
+        "对提及你、回复你或符合你的高亮规则的消息显示黄色高亮。关闭后将完全隐藏高亮。",
     "appearanceSettings.showNameColours": "显示名称颜色",
     "appearanceSettings.drawPeopleSNamesInThe":
         "用每个人在个人资料中选择的颜色显示其名称。关闭后，所有人都使用普通文字颜色。",
@@ -4439,6 +4442,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.rightAlignMyMessages": "我的消息靠右对齐",
     "settingsSearch.showWhenIAmInA": "通话时显示",
     "settingsSearch.showNameColours": "显示名称颜色",
+    "settingsSearch.highlightMentions": "高亮提及",
     "settingsSearch.textSize": "文字大小",
     "settingsSearch.font": "字体",
     "settingsSearch.themePresets": "主题预设",

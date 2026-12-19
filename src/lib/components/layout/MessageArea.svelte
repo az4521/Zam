@@ -1744,6 +1744,7 @@
         // array is not replaced then, so the tick is what makes the set
         // re-evaluate and the highlight appear at all.
         void messagesState.timelineTick;
+        if (!settingsState.highlightMentions) return new Set<string>();
         const groups = mentionGroupsFor(roomId);
         const me = getOwnUserId();
         return new Set(

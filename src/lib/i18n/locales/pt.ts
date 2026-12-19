@@ -213,6 +213,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.bubbleAllMessages": "Balões para todas as mensagens",
     "appearanceSettings.bubbleAllMessagesDesc":
         "Mostrar as mensagens de todos em balões, não só as suas",
+    "appearanceSettings.highlightMentions": "Destacar menções",
+    "appearanceSettings.highlightMentionsDesc":
+        "Mostra um destaque amarelo em mensagens que mencionam você, respondem a você ou correspondem às suas regras de destaque. Desative para ocultar o destaque completamente.",
     "appearanceSettings.showNameColours": "Mostrar cores dos nomes",
     "appearanceSettings.drawPeopleSNamesInThe":
         "Exibe o nome das pessoas na cor que elas escolheram no perfil. Desative para usar a cor de texto normal para todos.",
@@ -4886,6 +4889,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.rightAlignMyMessages": "Alinhar minhas mensagens à direita",
     "settingsSearch.showWhenIAmInA": "Mostrar quando estou em uma chamada",
     "settingsSearch.showNameColours": "Mostrar cores dos nomes",
+    "settingsSearch.highlightMentions": "Destacar menções",
     "settingsSearch.textSize": "Tamanho do texto",
     "settingsSearch.font": "Fonte",
     "settingsSearch.themePresets": "Predefinições de tema",

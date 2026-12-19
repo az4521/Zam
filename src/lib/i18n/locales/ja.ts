@@ -202,6 +202,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "すべてのメッセージを吹き出しで表示",
     "appearanceSettings.bubbleAllMessagesDesc":
         "自分だけでなく全員のメッセージを吹き出しで表示します",
+    "appearanceSettings.highlightMentions": "メンションをハイライト",
+    "appearanceSettings.highlightMentionsDesc":
+        "自分へのメンション、返信、ハイライトルールに一致するメッセージを黄色でハイライトします。オフにするとハイライトを完全に非表示にします。",
     "appearanceSettings.showNameColours": "名前の色を表示",
     "appearanceSettings.drawPeopleSNamesInThe":
         "プロフィールで設定した色で名前を表示します。オフにすると全員が通常の文字色になります。",
@@ -4282,6 +4285,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.rightAlignMyMessages": "自分のメッセージを右寄せ",
     "settingsSearch.showWhenIAmInA": "通話中であることを表示",
     "settingsSearch.showNameColours": "名前の色を表示",
+    "settingsSearch.highlightMentions": "メンションをハイライト",
     "settingsSearch.textSize": "文字サイズ",
     "settingsSearch.font": "フォント",
     "settingsSearch.themePresets": "テーマのプリセット",
