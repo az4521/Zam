@@ -35,7 +35,7 @@ export interface WebmVideo {
     frames: WebmFrame[];
 }
 
-const ID = {
+export const ID = {
     EBML: 0x1a45dfa3,
     EBMLVersion: 0x4286,
     EBMLReadVersion: 0x42f7,
@@ -80,9 +80,9 @@ const ID = {
 } as const;
 
 /** Milliseconds of frames a cluster holds before the next keyframe opens one. */
-const CLUSTER_MS = 5000;
+export const CLUSTER_MS = 5000;
 
-function concat(parts: Uint8Array[]): Uint8Array {
+export function concat(parts: Uint8Array[]): Uint8Array {
     const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
     let at = 0;
     for (const p of parts) {
@@ -117,12 +117,12 @@ function sizeBytes(n: number): Uint8Array {
     throw new Error("WebM element too large");
 }
 
-function element(id: number, payload: Uint8Array): Uint8Array {
+export function element(id: number, payload: Uint8Array): Uint8Array {
     return concat([idBytes(id), sizeBytes(payload.length), payload]);
 }
 
 /** An unsigned integer element, big-endian in the fewest bytes. */
-function uintEl(id: number, value: number): Uint8Array {
+export function uintEl(id: number, value: number): Uint8Array {
     const bytes: number[] = [];
     for (let v = value; v > 0 || bytes.length === 0; v = Math.floor(v / 256)) {
         bytes.unshift(v % 256);
@@ -143,13 +143,13 @@ function sintEl(id: number, value: number): Uint8Array {
     return element(id, out);
 }
 
-function floatEl(id: number, value: number): Uint8Array {
+export function floatEl(id: number, value: number): Uint8Array {
     const out = new Uint8Array(8);
     new DataView(out.buffer).setFloat64(0, value, false);
     return element(id, out);
 }
 
-function strEl(id: number, value: string): Uint8Array {
+export function strEl(id: number, value: string): Uint8Array {
     return element(id, new TextEncoder().encode(value));
 }
 
