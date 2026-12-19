@@ -631,6 +631,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Définir une touche active « appuyer pour parler » : en appel, votre micro n'émet que pendant qu'elle est enfoncée.",
     "keybinds.pushToMuteHint":
         "Votre micro est coupé tant que cette touche est enfoncée.",
+    "keybinds.navigateBackHint":
+        "Le bouton Précédent de votre souris le fait aussi.",
+    "keybinds.navigateForwardHint":
+        "Le bouton Suivant de votre souris le fait aussi.",
     "keybinds.globalVoice": "Fonctionner quand Zam n'est pas au premier plan",
     "keybinds.globalVoiceHint":
         "Appuyer pour parler, appuyer pour couper le micro, couper le micro, couper le son et activer/désactiver le mode streamer fonctionnent aussi quand vous êtes dans une autre application. Zam n'écoute que les touches qui leur sont attribuées et ne les retire pas aux autres applications.",

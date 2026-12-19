@@ -36,6 +36,7 @@
     import { refreshMicGate } from "$lib/stores/voiceCall.svelte";
     import { setPushToTalk } from "$lib/stores/settings.svelte";
     import KeyCaps from "$lib/components/keybinds/KeyCaps.svelte";
+    import { Capacitor } from "@capacitor/core";
 
     let recordingId = $state<KeybindAction | null>(null);
     /** A modifier pressed on its own while recording a hold action. */
@@ -63,9 +64,22 @@
         );
     });
 
+    /** Whether the mouse's side button goes back or forward: not in the
+     *  Android and iOS apps, nor once push to talk or push to mute took it. */
+    function mouseNavigates(key: string): boolean {
+        return (
+            !Capacitor.isNativePlatform() &&
+            !KEYBIND_DEFS.some((d) => d.hold && bindingFor(d.id)?.key === key)
+        );
+    }
+
     function hint(id: KeybindAction): string | null {
         if (id === "pushToTalk") return t("keybinds.pushToTalkHint");
         if (id === "pushToMute") return t("keybinds.pushToMuteHint");
+        if (id === "navigateBack" && mouseNavigates("mouse4"))
+            return t("keybinds.navigateBackHint");
+        if (id === "navigateForward" && mouseNavigates("mouse5"))
+            return t("keybinds.navigateForwardHint");
         return null;
     }
 

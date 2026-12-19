@@ -663,6 +663,9 @@ export const en = {
     "keybinds.pushToTalkHint":
         "Setting a key turns push to talk on: in calls your mic only sends while it is held.",
     "keybinds.pushToMuteHint": "Your mic is muted while this is held.",
+    "keybinds.navigateBackHint": "The back button on your mouse does this too.",
+    "keybinds.navigateForwardHint":
+        "The forward button on your mouse does this too.",
     "keybinds.globalVoice": "Work when Zam isn't focused",
     "keybinds.globalVoiceHint":
         "Push to talk, push to mute, toggle mute, toggle deafen and toggle streamer mode also work while you're in another app. Zam only listens for the keys bound to them, and doesn't stop other apps getting them.",

@@ -636,6 +636,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Mit einer Taste ist Push-to-Talk an: In Anrufen sendet dein Mikrofon nur, solange sie gedrückt ist.",
     "keybinds.pushToMuteHint":
         "Dein Mikrofon ist stumm, solange diese Taste gedrückt ist.",
+    "keybinds.navigateBackHint": "Die Zurück-Taste deiner Maus macht das auch.",
+    "keybinds.navigateForwardHint":
+        "Die Vorwärts-Taste deiner Maus macht das auch.",
     "keybinds.globalVoice":
         "Auch funktionieren, wenn Zam nicht im Vordergrund ist",
     "keybinds.globalVoiceHint":

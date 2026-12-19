@@ -62,6 +62,10 @@ export interface KeybindHost {
     toggleShortcutsHelp(): void;
     /** Flip streamer mode and push the notification-privacy copies. */
     toggleStreamerMode(): void;
+    /** Close what the mouse's back button closes before it goes back a
+     *  room: a dialog or the page inside it, or on the phone layout what
+     *  the phone's back button closes. False when nothing was open. */
+    back(): boolean;
 }
 
 let host: KeybindHost | null = null;
@@ -437,6 +441,26 @@ export function handleHoldMouse(e: MouseEvent, down: boolean): boolean {
         setHeld(id, down);
     }
     return bound;
+}
+
+/**
+ * The mouse's back and forward buttons (DOM buttons 3 and 4), on release:
+ * back and forward through the rooms opened, as in Discord. Back first
+ * closes what the host's back closes; forward does nothing while a dialog
+ * is open. A button bound to push to talk or push to mute is left to it.
+ * True when the app took the button, so the caller stops the browser's own
+ * back / forward, which would leave Zam (also while Settings records a
+ * binding, when the button does nothing).
+ */
+export function handleNavMouse(e: MouseEvent): boolean {
+    if (e.button !== 3 && e.button !== 4) return false;
+    if (keybindsState.recording) return true;
+    const key = mouseButtonKey(e.button);
+    if (HOLD_IDS.some((id) => bindingFor(id)?.key === key)) return false;
+    if (e.button === 3) {
+        if (!host?.back()) goHistory(-1);
+    } else if (!interfaceState.modal) goHistory(1);
+    return true;
 }
 
 /** The window lost focus: keyups won't arrive, so let go of everything. */
