@@ -6,6 +6,11 @@ import {
 } from "./webmDemux";
 import { muxOggVorbis, splitXiphHeaders } from "./oggVorbis";
 import { muxWebmAudio } from "./webmAudioMux";
+import {
+    canvasNeedsScratchDraw,
+    deviceLacksWebm,
+    isIpadDesktopUA,
+} from "./webmPlayback";
 
 /**
  * A full WebM player (picture, sound, seeking) for browsers whose <video>
@@ -67,6 +72,8 @@ const AUDIO_PREROLL = 4;
 const UPDATE_EVERY_MS = 200;
 /** How long the browser gets to open the audio-only WebM before we decode it ourselves. */
 const NATIVE_AUDIO_TIMEOUT_MS = 3000;
+/** How long native audio gets to start before the decoded fallback takes over. */
+const NATIVE_AUDIO_START_TIMEOUT_MS = 4000;
 
 const CODEC_STRINGS: Record<WebmVideoFile["codec"], string> = {
     vp8: "vp8",
@@ -100,6 +107,13 @@ export function keyframeAtOrBefore(
         if (frames[i].key) return i;
     }
     return 0;
+}
+
+/** What the sound control should do: unlock blocked audio, otherwise toggle mute. */
+export function soundButtonAction(
+    state: Pick<WebmMediaState, "audioBlocked" | "muted">,
+): "unlock" | "toggle" {
+    return state.audioBlocked && !state.muted ? "unlock" : "toggle";
 }
 
 interface OpusLike {
@@ -179,6 +193,28 @@ export async function createWebmMediaPlayer(
     const ctx2d = canvas.getContext("2d");
     if (!ctx2d) throw new Error("No 2D canvas");
 
+    // Safari 16.4-16.x does not repaint a canvas after drawing a VideoFrame
+    // straight onto it (canvasNeedsScratchDraw). Draw through a detached
+    // canvas so the visible canvas gets an ordinary canvas drawImage.
+    const scratchCanvas =
+        typeof navigator !== "undefined" &&
+        canvasNeedsScratchDraw(
+            navigator.userAgent,
+            isIpadDesktopUA(
+                navigator.userAgent,
+                navigator.platform,
+                navigator.maxTouchPoints,
+            ),
+        )
+            ? document.createElement("canvas")
+            : null;
+    let scratchCtx: CanvasRenderingContext2D | null = null;
+    if (scratchCanvas) {
+        scratchCanvas.width = width;
+        scratchCanvas.height = height;
+        scratchCtx = scratchCanvas.getContext("2d");
+    }
+
     const durationUs = Math.max(
         file.durationMs * 1000,
         frames[count - 1].timestampUs +
@@ -196,6 +232,7 @@ export async function createWebmMediaPlayer(
     // clock while it is actually playing; the picture follows it.
     let native: HTMLAudioElement | null = null;
     let nativeUrl: string | null = null;
+    let nativeWatch: ReturnType<typeof setTimeout> | null = null;
     let audioLive = false;
     let audioDone = false;
     function posUs(): number {
@@ -295,7 +332,12 @@ export async function createWebmMediaPlayer(
         }
         const frame = ready.get(best);
         if (!frame) return;
-        ctx2d!.drawImage(frame, 0, 0, width, height);
+        if (scratchCanvas && scratchCtx) {
+            scratchCtx.drawImage(frame, 0, 0, width, height);
+            ctx2d!.drawImage(scratchCanvas, 0, 0, width, height);
+        } else {
+            ctx2d!.drawImage(frame, 0, 0, width, height);
+        }
         frame.close();
         ready.delete(best);
         shownIdx = best;
@@ -321,6 +363,50 @@ export async function createWebmMediaPlayer(
     let audioPumping = false;
     const sources = new Set<AudioBufferSourceNode>();
     let pumpTimer: ReturnType<typeof setInterval> | null = null;
+
+    function clearNativeWatch() {
+        if (nativeWatch !== null) {
+            clearTimeout(nativeWatch);
+            nativeWatch = null;
+        }
+    }
+
+    /** The native element never started playing: give the decoded path a turn. */
+    function armNativeWatch(el: HTMLAudioElement) {
+        clearNativeWatch();
+        nativeWatch = setTimeout(() => {
+            nativeWatch = null;
+            if (
+                native === el &&
+                !paused &&
+                !audioLive &&
+                !audioDone &&
+                !destroyed
+            )
+                void abandonNativeAudio();
+        }, NATIVE_AUDIO_START_TIMEOUT_MS);
+    }
+
+    /** Point the native audio element at `atUs` and make sure it starts. */
+    function startNativeAudio(
+        el: HTMLAudioElement,
+        atUs: number,
+        restart: boolean,
+    ) {
+        if (destroyed || native !== el) return;
+        clearNativeWatch();
+        if (restart) audioLive = false;
+        el.currentTime = atUs / 1e6;
+        if (restart || el.paused) {
+            el.play().catch((err) => {
+                if (native !== el) return;
+                // Refused: decode the sound ourselves instead.
+                console.warn("Native audio refused to play", err);
+                void abandonNativeAudio();
+            });
+        }
+        if (!audioDone) armNativeWatch(el);
+    }
 
     /** Try the browser's own decoder on an audio-only WebM of the track. */
     async function tryNativeAudio(track: WebmAudioTrack): Promise<boolean> {
@@ -370,40 +456,54 @@ export async function createWebmMediaPlayer(
         native = el;
         nativeUrl = url;
         el.addEventListener("playing", () => {
+            if (native !== el) return;
+            clearNativeWatch();
             audioLive = true;
             baseWall = performance.now();
         });
         const freeze = () => {
+            if (native !== el) return;
             if (audioLive) basePosUs = el.currentTime * 1e6;
             audioLive = false;
+            if (!paused && !audioDone && !destroyed) armNativeWatch(el);
         };
         el.addEventListener("waiting", freeze);
         el.addEventListener("stalled", freeze);
         el.addEventListener("pause", () => {
+            if (native !== el) return;
             // Paused from outside (call, headphones unplugged): follow it.
             if (!paused && !el.ended && !destroyed) {
                 basePosUs = el.currentTime * 1e6;
                 paused = true;
                 audioLive = false;
+                clearNativeWatch();
                 emit(true);
             }
         });
         el.addEventListener("ended", () => {
+            if (native !== el) return;
             // The sound is shorter than the picture: carry on by the wall clock.
             if (paused) return;
             basePosUs = Math.min(durationUs, el.currentTime * 1e6);
             baseWall = performance.now();
             audioDone = true;
             audioLive = false;
+            clearNativeWatch();
         });
         return true;
     }
 
     if (audioTrack) {
-        if (await tryNativeAudio(audioTrack)) audioOk = true;
+        // Native WebM audio is broken on iOS before 17.4 (canPlayType may
+        // claim support and then never start); decode it ourselves there.
+        if (!deviceLacksWebm() && (await tryNativeAudio(audioTrack)))
+            audioOk = true;
     }
 
-    if (audioTrack && !native) {
+    async function initDecodedAudio() {
+        if (!audioTrack || destroyed) return;
+        let ctx: AudioContext | null = null;
+        let dec: OpusLike | null = null;
         try {
             const Ctor =
                 globalThis.AudioContext ??
@@ -412,28 +512,62 @@ export async function createWebmMediaPlayer(
                         webkitAudioContext?: typeof AudioContext;
                     }
                 ).webkitAudioContext;
-            if (Ctor) {
-                const ctx = new Ctor();
-                if (audioTrack.codec === "opus") {
-                    const { OpusDecoder } = await import("opus-decoder");
-                    const dec = new OpusDecoder({
-                        channels: audioTrack.channels,
-                        sampleRate: 48000,
-                    }) as unknown as OpusLike;
-                    await dec.ready;
-                    opus = dec;
-                } else {
-                    pcm = await decodeVorbis(ctx, audioTrack);
-                }
-                audioCtx = ctx;
-                gain = ctx.createGain();
-                gain.connect(ctx.destination);
-                audioOk = true;
+            if (!Ctor) return;
+            ctx = new Ctor();
+            let decodedPcm: AudioBuffer | null = null;
+            if (audioTrack.codec === "opus") {
+                const { OpusDecoder } = await import("opus-decoder");
+                dec = new OpusDecoder({
+                    channels: audioTrack.channels,
+                    sampleRate: 48000,
+                }) as unknown as OpusLike;
+                await dec.ready;
+            } else {
+                decodedPcm = await decodeVorbis(ctx, audioTrack);
             }
+            if (destroyed) {
+                dec?.free();
+                void ctx.close().catch(() => {});
+                return;
+            }
+            const g = ctx.createGain();
+            g.gain.value = muted ? 0 : volume;
+            g.connect(ctx.destination);
+            if (decodedPcm) pcm = decodedPcm;
+            if (dec) opus = dec;
+            audioCtx = ctx;
+            gain = g;
+            audioOk = true;
         } catch (err) {
+            dec?.free();
+            if (ctx && ctx !== audioCtx) void ctx.close().catch(() => {});
             console.warn("WebM audio unavailable, playing silent", err);
             audioOk = false;
         }
+    }
+    if (audioTrack && !native) await initDecodedAudio();
+
+    /** The <audio> element loaded but never started: decode the sound ourselves. */
+    async function abandonNativeAudio() {
+        if (!native || destroyed) return;
+        const atUs = posUs();
+        const el = native;
+        native = null;
+        clearNativeWatch();
+        audioLive = false;
+        audioDone = false;
+        el.pause();
+        el.removeAttribute("src");
+        el.load();
+        if (nativeUrl) URL.revokeObjectURL(nativeUrl);
+        nativeUrl = null;
+        basePosUs = atUs;
+        baseWall = performance.now();
+        audioOk = false;
+        await initDecodedAudio();
+        if (destroyed) return;
+        if (!paused) void startAudio(posUs());
+        emit(true);
     }
 
     function stopAudio() {
@@ -460,7 +594,7 @@ export async function createWebmMediaPlayer(
         if (!audioOk || !audioCtx || !audioTrack || paused) return;
         if (!pcm && !opus) return;
         const gen = audioGen;
-        if (audioCtx.state === "suspended") {
+        if (audioCtx.state !== "running") {
             try {
                 await audioCtx.resume();
             } catch {
@@ -604,6 +738,7 @@ export async function createWebmMediaPlayer(
                 ended = true;
                 basePosUs = durationUs;
                 audioLive = false;
+                clearNativeWatch();
                 native?.pause();
                 stopAudio();
                 emit(true);
@@ -620,6 +755,7 @@ export async function createWebmMediaPlayer(
         destroyed = true;
         if (rafId !== null) cancelAnimationFrame(rafId);
         rafId = null;
+        clearNativeWatch();
         stopAudio();
         dropReady();
         try {
@@ -632,12 +768,17 @@ export async function createWebmMediaPlayer(
         } catch {
             // Already freed.
         }
+        opus = null;
         void audioCtx?.close().catch(() => {});
+        audioCtx = null;
+        gain = null;
+        pcm = null;
         if (native) {
-            native.pause();
-            native.removeAttribute("src");
-            native.load();
+            const el = native;
             native = null;
+            el.pause();
+            el.removeAttribute("src");
+            el.load();
         }
         if (nativeUrl) URL.revokeObjectURL(nativeUrl);
         nativeUrl = null;
@@ -651,11 +792,11 @@ export async function createWebmMediaPlayer(
         audioDone = false;
         seekVideo(clamped);
         if (native) {
-            audioLive = false;
-            native.currentTime = clamped / 1e6;
-            // An element that ran to its end needs starting again.
-            if (!paused && native.paused) {
-                native.play().catch(() => {});
+            if (!paused) startNativeAudio(native, clamped, false);
+            else {
+                audioLive = false;
+                clearNativeWatch();
+                native.currentTime = clamped / 1e6;
             }
         } else if (!paused && keepPlaying) void startAudio(clamped);
         else stopAudio();
@@ -675,16 +816,7 @@ export async function createWebmMediaPlayer(
             paused = false;
             baseWall = performance.now();
             if (native) {
-                native.currentTime = basePosUs / 1e6;
-                audioLive = false;
-                native.play().catch((err) => {
-                    // Refused: carry on silent by the wall clock.
-                    console.warn("Native audio refused to play", err);
-                    native = null;
-                    audioOk = false;
-                    baseWall = performance.now();
-                    emit(true);
-                });
+                startNativeAudio(native, basePosUs, true);
             } else void startAudio(basePosUs);
             schedule();
             emit(true);
@@ -694,6 +826,7 @@ export async function createWebmMediaPlayer(
             basePosUs = posUs();
             paused = true;
             audioLive = false;
+            clearNativeWatch();
             native?.pause();
             stopAudio();
             emit(true);

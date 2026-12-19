@@ -39,7 +39,10 @@
     import { reducedMotionActive } from "$lib/utils/motionPreference";
     import { playWhenVisible, whenNear } from "$lib/actions/playWhenVisible";
     import { GIF_STREAM_MIN_BYTES } from "$lib/utils/streamThresholds";
-    import { needsCanvasWebmPlayer } from "$lib/utils/webmPlayback";
+    import {
+        needsCanvasWebmPlayer,
+        skipVideoElementForWebm,
+    } from "$lib/utils/webmPlayback";
     import { webmCanvasGif } from "$lib/actions/webmCanvasGif";
     import WebmMediaPlayer from "./WebmMediaPlayer.svelte";
     import LazyLightbox from "$lib/components/ui/LazyLightbox.svelte";
@@ -201,7 +204,7 @@
     // unmounted, which frees its decoder's video memory; playing it again
     // picks up at `resumeAt`. See actions/parkOffscreen.
     let parked = $state(false);
-    let resumeAt = 0;
+    let resumeAt = $state(0);
     function parkVideo(at: number) {
         resumeAt = at;
         parked = true;
@@ -210,6 +213,7 @@
     function playVideo() {
         parked = false;
         videoFailed = false;
+        if (!gifCandidate) gifCanvasFailed = false;
         // A WebM GIF drawn by the canvas player fetches its whole file itself
         // (no MediaSource stream, no separate decrypt): just remount the player.
         if (useGifCanvas) {
@@ -430,8 +434,15 @@
     let gifCanvasReady = $state(false);
     // Set when a non-GIF WebM failed in <video> (see onPlainStreamBroke).
     let webmFallback = $state(false);
+    // A browser known to lack WebM (iOS before 17.4): its <video> can stall
+    // with no error, so do not wait for it to fail.
+    const webmPreemptiveSkip = $derived(
+        !gifCandidate &&
+            !gifCanvasFailed &&
+            skipVideoElementForWebm(videoMimetype),
+    );
     const useGifCanvas = $derived(
-        (gifWebm && !gifCanvasFailed) || webmFallback,
+        (gifWebm && !gifCanvasFailed) || webmFallback || webmPreemptiveSkip,
     );
     async function fetchGifWebmBytes(): Promise<Uint8Array> {
         const src = videoSrc;
@@ -449,12 +460,18 @@
         gifCanvasReady = true;
     }
     function onGifCanvasFail(err: unknown) {
-        console.error("WebM GIF canvas failed, using the video element", err);
+        // A GIF has a <video> path to fall back to; a plain WebM's <video>
+        // either already failed or is known not to play WebM at all.
+        const fallsBackToVideo = gifCandidate;
+        console.error(
+            fallsBackToVideo
+                ? "WebM GIF canvas failed, using the video element"
+                : "WebM canvas player failed",
+            err,
+        );
         gifCanvasFailed = true;
         gifCanvasReady = false;
-        if (webmFallback) {
-            // Nothing left to try for a plain WebM.
-            webmFallback = false;
+        if (!fallsBackToVideo) {
             videoFailed = true;
             return;
         }
@@ -550,6 +567,10 @@
                     ? videoThumbnailUrl
                     : null}
                 label={filename || t("messageItem.video")}
+                pauseOffscreenEnabled={settingsState.pauseVideoOnScrollOff}
+                onPark={parkVideo}
+                {resumeAt}
+                onResume={() => (resumeAt = 0)}
                 onFail={onGifCanvasFail}
                 onSize={(w, h) => {
                     learnMediaSize(videoSizeKey, w, h);

@@ -203,31 +203,45 @@ function createGlComposer(width: number, height: number): GlComposer | null {
 }
 
 /**
- * Compose one frame in 2D on the visible context: colour drawn, then the
- * alpha frame's luma (plane 0 of its default layout, which is luma for NV12
- * as well as I420) written into the pixels' alpha. copyTo is async.
+ * Compose one frame in 2D on a detached scratch canvas, then draw that
+ * canvas onto the visible one. Safari 16.4-16.x does not repaint a canvas
+ * after drawing a VideoFrame or putImageData straight onto it (WebKit bugs
+ * 109100283 and 259584); drawing a plain canvas source does invalidate.
+ * The alpha frame's luma (plane 0 of its default layout, which is luma for
+ * NV12 as well as I420) is written into the pixels' alpha; copyTo is async.
  */
 async function compose2d(
     ctx: CanvasRenderingContext2D,
+    scratch: HTMLCanvasElement,
+    scratchCtx: CanvasRenderingContext2D,
     colour: VideoFrame,
     alpha: VideoFrame | null,
     width: number,
     height: number,
 ): Promise<void> {
-    ctx.clearRect(0, 0, width, height);
-    ctx.drawImage(colour as unknown as CanvasImageSource, 0, 0, width, height);
-    if (!alpha) return;
-    const out = new Uint8Array(alpha.allocationSize());
-    const layout = await alpha.copyTo(out);
-    const y = layout[0];
-    const img = ctx.getImageData(0, 0, width, height);
-    const px = img.data;
-    for (let row = 0; row < height; row++) {
-        const start = y.offset + row * y.stride;
-        for (let x = 0; x < width; x++)
-            px[(row * width + x) * 4 + 3] = out[start + x];
+    scratchCtx.clearRect(0, 0, width, height);
+    scratchCtx.drawImage(
+        colour as unknown as CanvasImageSource,
+        0,
+        0,
+        width,
+        height,
+    );
+    if (alpha) {
+        const out = new Uint8Array(alpha.allocationSize());
+        const layout = await alpha.copyTo(out);
+        const y = layout[0];
+        const img = scratchCtx.getImageData(0, 0, width, height);
+        const px = img.data;
+        for (let row = 0; row < height; row++) {
+            const start = y.offset + row * y.stride;
+            for (let x = 0; x < width; x++)
+                px[(row * width + x) * 4 + 3] = out[start + x];
+        }
+        scratchCtx.putImageData(img, 0, 0);
     }
-    ctx.putImageData(img, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(scratch, 0, 0, width, height);
 }
 
 /**
@@ -269,6 +283,18 @@ export async function createWebmCanvasPlayer(
     let gl: GlComposer | null = options.force2d
         ? null
         : createGlComposer(width, height);
+    let scratch: HTMLCanvasElement | null = null;
+    let scratchCtx: CanvasRenderingContext2D | null = null;
+    function scratchSurface() {
+        if (!scratch) {
+            scratch = document.createElement("canvas");
+            scratch.width = width;
+            scratch.height = height;
+            scratchCtx = scratch.getContext("2d");
+        }
+        if (!scratchCtx) throw new Error("No scratch 2D canvas context");
+        return { canvas: scratch, ctx: scratchCtx };
+    }
 
     const frames = file.frames;
     const count = frames.length;
@@ -325,6 +351,8 @@ export async function createWebmCanvasPlayer(
         pending.clear();
         gl?.dispose();
         gl = null;
+        scratch = null;
+        scratchCtx = null;
     }
 
     function failWith(err: unknown) {
@@ -382,7 +410,8 @@ export async function createWebmCanvasPlayer(
                 gl = null;
             }
         }
-        await compose2d(ctx!, colour, alpha, width, height);
+        const s = scratchSurface();
+        await compose2d(ctx!, s.canvas, s.ctx, colour, alpha, width, height);
     }
 
     function enqueueDraw(colour: VideoFrame, alpha: VideoFrame | null) {

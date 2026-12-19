@@ -5,10 +5,17 @@
     import { t } from "$lib/i18n";
     import {
         createWebmMediaPlayer,
+        soundButtonAction,
         type WebmMediaPlayer,
         type WebmMediaState,
     } from "$lib/utils/webmMediaPlayer";
     import { formatMediaDuration } from "$lib/utils/roomMedia";
+    import { shouldPauseVideo } from "$lib/actions/pauseOffscreen";
+    import {
+        inFullscreen,
+        KEEP_MARGIN,
+        scrollParent,
+    } from "$lib/actions/unloadOffscreen";
 
     interface Props {
         fetchBytes: () => Promise<Uint8Array>;
@@ -17,8 +24,26 @@
         label: string;
         onFail: (err: unknown) => void;
         onSize?: (width: number, height: number) => void;
+        /** Pause when scrolled out of view (the video setting). */
+        pauseOffscreenEnabled?: boolean;
+        /** Paused or ended and scrolled well away: unmount from the position. */
+        onPark?: (resumeAt: number) => void;
+        /** Position to reopen at (from an earlier park). */
+        resumeAt?: number;
+        onResume?: () => void;
     }
-    let { fetchBytes, aspect, poster, label, onFail, onSize }: Props = $props();
+    let {
+        fetchBytes,
+        aspect,
+        poster,
+        label,
+        onFail,
+        onSize,
+        pauseOffscreenEnabled = false,
+        onPark,
+        resumeAt = 0,
+        onResume,
+    }: Props = $props();
 
     let canvas: HTMLCanvasElement | undefined = $state();
     let player: WebmMediaPlayer | null = null;
@@ -39,6 +64,9 @@
         let gone = false;
         const node = canvas;
         if (!node) return;
+        let pauseObserver: IntersectionObserver | null = null;
+        let parkObserver: IntersectionObserver | null = null;
+        let checkPark: (() => void) | null = null;
         fetchBytes()
             .then((bytes) => {
                 if (gone) return undefined;
@@ -46,6 +74,9 @@
                     onUpdate: (s) => {
                         if (!scrubbing) st = s;
                         else st = { ...s, position: st.position };
+                        if (s.paused || s.ended) {
+                            queueMicrotask(() => checkPark?.());
+                        }
                     },
                     onError: (err) => {
                         if (!gone) onFail(err);
@@ -60,14 +91,68 @@
                 }
                 player = p;
                 st = p.state;
+                if (resumeAt > 0) {
+                    p.seek(resumeAt);
+                    st = p.state;
+                    onResume?.();
+                }
                 shown = true;
                 onSize?.(p.width, p.height);
+                let away = false;
+                let parked = false;
+                checkPark = () => {
+                    if (gone || parked || !away || !onPark) return;
+                    const s = p.state;
+                    if (!s.paused && !s.ended) return;
+                    if (inFullscreen(node)) return;
+                    parked = true;
+                    onPark(s.ended ? 0 : s.position);
+                };
+                if (typeof IntersectionObserver === "function") {
+                    const scroll = scrollParent(node);
+                    pauseObserver = new IntersectionObserver(
+                        ([entry]) => {
+                            if (!pauseOffscreenEnabled || entry.isIntersecting)
+                                return;
+                            const s = p.state;
+                            if (
+                                shouldPauseVideo({
+                                    isIntersecting: false,
+                                    paused: s.paused,
+                                    ended: s.ended,
+                                })
+                            ) {
+                                p.pause();
+                                checkPark?.();
+                            }
+                        },
+                        { root: scroll, threshold: 0 },
+                    );
+                    pauseObserver.observe(node);
+                    parkObserver = new IntersectionObserver(
+                        ([entry]) => {
+                            away = !entry.isIntersecting;
+                            checkPark?.();
+                        },
+                        {
+                            root: scroll,
+                            rootMargin: KEEP_MARGIN,
+                            threshold: 0,
+                        },
+                    );
+                    parkObserver.observe(node);
+                }
             })
             .catch((err) => {
                 if (!gone) onFail(err);
             });
         return () => {
             gone = true;
+            checkPark = null;
+            pauseObserver?.disconnect();
+            pauseObserver = null;
+            parkObserver?.disconnect();
+            parkObserver = null;
             player?.destroy();
             player = null;
         };
@@ -76,13 +161,16 @@
     function toggle(e?: Event) {
         e?.stopPropagation();
         if (!player) return;
-        player.unlock();
         if (st.paused) player.play();
         else player.pause();
     }
     function toggleMute(e: Event) {
         e.stopPropagation();
         if (!player) return;
+        if (soundButtonAction(st) === "unlock") {
+            player.unlock();
+            return;
+        }
         player.unlock();
         player.setMuted(!st.muted);
     }
