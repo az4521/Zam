@@ -11,6 +11,7 @@ import {
     deviceLacksWebm,
     isIpadDesktopUA,
 } from "./webmPlayback";
+import { isIosDevice } from "./installPrompt";
 
 /**
  * A full WebM player (picture, sound, seeking) for browsers whose <video>
@@ -363,6 +364,37 @@ export async function createWebmMediaPlayer(
     let audioPumping = false;
     const sources = new Set<AudioBufferSourceNode>();
     let pumpTimer: ReturnType<typeof setInterval> | null = null;
+    // On iOS raw Web Audio is ambient audio (muted by the side switch, and
+    // sometimes silent in WKWebView). The decoded graph plays into a hidden
+    // <audio> element through a MediaStream instead, which uses media audio.
+    let mediaEl: HTMLAudioElement | null = null;
+
+    function iosNeedsMediaElement(): boolean {
+        return (
+            typeof navigator !== "undefined" &&
+            isIosDevice(navigator.userAgent, navigator.maxTouchPoints)
+        );
+    }
+
+    function teardownMediaElement() {
+        const el = mediaEl;
+        mediaEl = null;
+        if (!el) return;
+        el.pause();
+        const stream = el.srcObject as MediaStream | null;
+        el.srcObject = null;
+        stream?.getTracks().forEach((t) => t.stop());
+        el.remove();
+    }
+
+    /** Start the hidden <audio> element; call synchronously from a tap. */
+    function primeMediaElement() {
+        const el = mediaEl;
+        if (!el || !el.paused) return;
+        void el.play().catch((err) => {
+            console.warn("WebM audio output was refused", err);
+        });
+    }
 
     function clearNativeWatch() {
         if (nativeWatch !== null) {
@@ -532,13 +564,29 @@ export async function createWebmMediaPlayer(
             }
             const g = ctx.createGain();
             g.gain.value = muted ? 0 : volume;
-            g.connect(ctx.destination);
+            let routedToElement = false;
+            if (iosNeedsMediaElement()) {
+                try {
+                    const dest = ctx.createMediaStreamDestination();
+                    const el = document.createElement("audio");
+                    el.srcObject = dest.stream;
+                    document.body.appendChild(el);
+                    g.connect(dest);
+                    mediaEl = el;
+                    routedToElement = true;
+                } catch (err) {
+                    teardownMediaElement();
+                    console.warn("WebM audio element output unavailable", err);
+                }
+            }
+            if (!routedToElement) g.connect(ctx.destination);
             if (decodedPcm) pcm = decodedPcm;
             if (dec) opus = dec;
             audioCtx = ctx;
             gain = g;
             audioOk = true;
         } catch (err) {
+            teardownMediaElement();
             dec?.free();
             if (ctx && ctx !== audioCtx) void ctx.close().catch(() => {});
             console.warn("WebM audio unavailable, playing silent", err);
@@ -594,6 +642,7 @@ export async function createWebmMediaPlayer(
         if (!audioOk || !audioCtx || !audioTrack || paused) return;
         if (!pcm && !opus) return;
         const gen = audioGen;
+        primeMediaElement();
         if (audioCtx.state !== "running") {
             try {
                 await audioCtx.resume();
@@ -701,7 +750,11 @@ export async function createWebmMediaPlayer(
             muted,
             hasAudio: audioOk,
             audioBlocked:
-                audioOk && !native && !paused && !muted && !audioRunning(),
+                audioOk &&
+                !native &&
+                !paused &&
+                !muted &&
+                (!audioRunning() || (mediaEl !== null && mediaEl.paused)),
         };
     }
     function emit(force: boolean) {
@@ -740,6 +793,7 @@ export async function createWebmMediaPlayer(
                 audioLive = false;
                 clearNativeWatch();
                 native?.pause();
+                mediaEl?.pause();
                 stopAudio();
                 emit(true);
             } else emit(false);
@@ -756,6 +810,7 @@ export async function createWebmMediaPlayer(
         if (rafId !== null) cancelAnimationFrame(rafId);
         rafId = null;
         clearNativeWatch();
+        teardownMediaElement();
         stopAudio();
         dropReady();
         try {
@@ -828,6 +883,7 @@ export async function createWebmMediaPlayer(
             audioLive = false;
             clearNativeWatch();
             native?.pause();
+            mediaEl?.pause();
             stopAudio();
             emit(true);
         },
@@ -846,7 +902,11 @@ export async function createWebmMediaPlayer(
         },
         unlock() {
             if (destroyed || !audioOk || !audioCtx) return;
-            if (audioCtx.state === "running") return;
+            primeMediaElement();
+            if (audioCtx.state === "running") {
+                if (mediaEl?.paused && !paused) void startAudio(posUs());
+                return;
+            }
             // A tap: the one moment the engine may start. Re-sync audio to the clock.
             void audioCtx
                 .resume()
