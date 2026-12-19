@@ -1,0 +1,80 @@
+# Re-publish GitHub Pages (Flatpak repo, F-Droid repo, AltStore source) from
+# a finished release run's pages-* artifacts, with the AltStore hand-off page
+# (altstore/index.html) taken from the branch this runs on. For changing the
+# static Pages files between releases; the release workflow's `pages` job
+# stays the normal path. Artifacts expire after 90 days.
+name: Pages redeploy
+
+on:
+    workflow_dispatch:
+        inputs:
+            run_id:
+                description: "Release run to take the pages-* artifacts from (default: the newest one that published Pages)"
+                required: false
+
+permissions:
+    contents: read
+
+concurrency:
+    group: pages-redeploy
+    cancel-in-progress: false
+
+jobs:
+    pages:
+        runs-on: ubuntu-latest
+        permissions:
+            actions: read
+            pages: write
+            id-token: write
+        environment:
+            name: github-pages
+            url: ${{ steps.deploy.outputs.page_url }}
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+            - name: Pick the release run
+              id: run
+              shell: bash
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  RUN_ID: ${{ inputs.run_id }}
+              run: |
+                  set -euo pipefail
+                  has_pages() {
+                    gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/artifacts?per_page=100" \
+                      -q '.artifacts[] | select(.expired | not) | .name' | grep -qx pages-flatpak
+                  }
+                  if [ -z "$RUN_ID" ]; then
+                    # The newest release run that published Pages (only those
+                    # have the pages-* set; most master pushes are not releases).
+                    for id in $(gh run list -R "$GITHUB_REPOSITORY" -w release.yml -b master \
+                      -L 50 --json databaseId -q '.[].databaseId'); do
+                      if has_pages "$id"; then RUN_ID=$id; break; fi
+                    done
+                  fi
+                  [ -n "$RUN_ID" ] && has_pages "$RUN_ID" \
+                    || { echo "No release run with a pages-flatpak artifact"; exit 1; }
+                  echo "id=$RUN_ID" >> "$GITHUB_OUTPUT"
+                  echo "Using release run $RUN_ID"
+            - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+              with:
+                  pattern: pages-*
+                  path: parts
+                  merge-multiple: true
+                  run-id: ${{ steps.run.outputs.id }}
+                  github-token: ${{ github.token }}
+            - name: Write the AltStore hand-off page
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  PAGES="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}"
+                  mkdir -p parts/altstore
+                  sed "s|__SOURCE_URL__|$PAGES/altstore/source.json|g" altstore/index.html \
+                    > parts/altstore/index.html
+            - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+              with:
+                  name: github-pages-redeploy-${{ github.run_attempt }}
+                  path: parts
+            - id: deploy
+              uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+              with:
+                  artifact_name: github-pages-redeploy-${{ github.run_attempt }}
