@@ -103,6 +103,7 @@ jobs:
             - run: npm run check
             - run: npm run test
             - run: npm run lint
+            - run: python3 -m unittest sygnal/test_zam_relay_pushkin.py
 
     # Dev builds — run on every master push. Attached to a release only when
     # the version is unreleased (gated `release` job below).

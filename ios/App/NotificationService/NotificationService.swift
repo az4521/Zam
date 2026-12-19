@@ -989,7 +989,8 @@ final class NotificationService: UNNotificationServiceExtension {
                                          speakableGroupName: group,
                                          conversationIdentifier: roomId,
                                          serviceName: nil,
-                                         sender: person)
+                                         sender: person,
+                                         attachments: nil)
         let interaction = INInteraction(intent: intent, response: nil)
         interaction.direction = .incoming
         interaction.donate { _ in }

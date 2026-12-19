@@ -45,7 +45,7 @@ Notes:
   app under the installer's team and rewrite the group id. They publish the new id in Info.plist as
   `ALTAppGroups`, and `AppGroup.id` reads it from there, so the same code works in both cases.
 - `App.entitlements` only requests `com.apple.security.application-groups` so AltStore / SideStore can sign with a free Apple ID (APNs and communication entitlements are omitted).
-- `ios.yml` strips `NotificationService.appex` before packaging the sideloaded `.ipa` so only `App` and `ShareExtension` consume App ID slots.
+- `ios.yml` strips `NotificationService.appex` before packaging the sideloaded `.ipa` so only `App`, `ShareExtension`, and `ScreenShareExtension` consume App ID slots (3 total, within the free Apple ID limit).
 - `gen-altstore-source.mjs` reads `Info.plist` usage strings and the entitlement keys from `App.entitlements` and `ShareExtension.entitlements`, so AltStore sees the same permissions the IPA declares.
 
 ## Web to native storage
@@ -74,13 +74,19 @@ in standard defaults, where `declinedInvites.ts` reads it.
 | FileTransferPlugin    | `Plugins/FileTransferPlugin.swift`                                     | file transfer sink (contract: `matrix/fileTransferSink.ts`) |
 | HistoryPrefetchPlugin | `Plugins/HistoryPrefetchPlugin.swift` (+ `HistoryPrefetchStore.swift`) | history prefetch, BGTask                                    |
 | PluginSocketsPlugin   | `Plugins/PluginSocketsPlugin.swift`                                    | plugin raw sockets                                          |
-| ProxyPlugin           | `Plugins/ProxyPlugin.swift`                                            | proxy, iOS 17+                                              |
+| ProxyPlugin           | `Plugins/ProxyPlugin.swift`                                            | proxy, iOS 17+ (including call-signalling bypass)           |
 | CallServicePlugin     | `Plugins/CallServicePlugin.swift`                                      | CallKit                                                     |
+| AppBadgePlugin        | `Plugins/AppBadgePlugin.swift`                                         | app icon badge                                              |
+| FolderPickerPlugin    | `Plugins/FolderPickerPlugin.swift`                                     | folder picker with security-scoped bookmarks                |
+| GitRefsPlugin         | `Plugins/GitRefsPlugin.swift`                                          | git ref advertisement fetch (avoids GitHub REST limit)      |
+| NativeVaultPlugin     | `Plugins/NativeVaultPlugin.swift` (+ `NativeVaultStore.swift`)         | SQLite vault outside WKWebView storage                      |
+| WebBundlePlugin       | `Plugins/WebBundle*.swift`                                             | signed web-bundle OTA updates                               |
+| ScreenSharePlugin     | `Plugins/ScreenSharePlugin.swift` (+ `ScreenShareExtension/`)          | ReplayKit Broadcast Upload Extension screen share           |
 
 Plus `@capacitor/app`, `@capacitor/browser`, `@capacitor/preferences` and `@capacitor/push-notifications`
 from the npm packages.
 
-Not on iOS: `ApkUpdater`, `WebBundle`, `UnifiedPush`, `PushDecrypt` and `ScreenShare` (Android only),
+Not on iOS: `ApkUpdater`, `UnifiedPush`, and `PushDecrypt` (Android only),
 and `PluginNative` (native code inside Zam plugins). The web layer gates these by platform through
 `src/lib/utils/mobileNative.ts`: `isMobileNative()` for features with a port on both mobile
 platforms, `isIos()` for iOS-only branches. Android-only features keep checking for `"android"`.
@@ -139,14 +145,16 @@ Stale shares (over 24 hours old) are discarded.
 ## Calls
 
 CallKit runs in `CallServicePlugin.swift`. The web layer asks for the system call UI through the plugin.
+`CallServicePlugin` configures `AVAudioSession` (`.playAndRecord`, `.voiceChat`) before CallKit activates the session, while WKWebView drives the WebRTC audio. `resume` and `releaseLockScreen` are intentional no-ops on iOS because CallKit owns hold and lock-screen presentation.
 Incoming calls arrive as time-sensitive notifications, not PushKit VoIP pushes. CallKit rings only while
 the app is in the background.
 
 ## Proxy
 
 `ProxyPlugin` applies its settings through `WKWebsiteDataStore.proxyConfigurations`, which needs iOS 17.
-Below 17 the settings are saved and the plugin reports "Proxy needs iOS 17 or later". The call proxy
-bypass that Android has is not implemented on iOS.
+Below 17 the settings are saved and the plugin reports "Proxy needs iOS 17 or later". On iOS 17+, `calls: "direct"`
+adds call-server hosts to `ProxyConfiguration.excludedDomains` to bypass the proxy for signalling (WebRTC UDP media
+already bypasses the WKWebView HTTP/SOCKS proxy).
 
 ## CI and distribution
 

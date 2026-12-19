@@ -13,6 +13,9 @@ import {
     buildIosSideloadPusherData,
     parseZamDeepLinkUrl,
     buildPushPwaSetupUrl,
+    isDefaultRelayAllowedHost,
+    findZamPushPwaDevice,
+    DEFAULT_RELAY_ALLOWED_HOSTS,
     IOS_BARK_APP_ID,
     IOS_NTFY_APP_ID,
     IOS_PUSH_PWA_URL,
@@ -196,5 +199,37 @@ describe("iosSideloadPush validation and parsing", () => {
             `${IOS_PUSH_PWA_URL}#user=${encodeURIComponent("@alice:example.com")}`,
         );
         expect(buildPushPwaSetupUrl("not-a-url", "   ")).toBe(IOS_PUSH_PWA_URL);
+    });
+
+    it("checks default relay allowed hosts", () => {
+        for (const host of DEFAULT_RELAY_ALLOWED_HOSTS) {
+            expect(isDefaultRelayAllowedHost(`https://${host}/abc`)).toBe(true);
+            expect(
+                isDefaultRelayAllowedHost(`https://${host.toUpperCase()}/abc`),
+            ).toBe(true);
+        }
+        expect(isDefaultRelayAllowedHost("https://bark.example.org/key")).toBe(
+            false,
+        );
+        expect(
+            isDefaultRelayAllowedHost("https://ntfy.selfhosted.local/topic"),
+        ).toBe(false);
+        expect(isDefaultRelayAllowedHost("not-a-url")).toBe(false);
+        expect(isDefaultRelayAllowedHost("")).toBe(false);
+    });
+
+    it("finds the Zam Push PWA device from pushers", () => {
+        expect(findZamPushPwaDevice([])).toBeNull();
+        expect(
+            findZamPushPwaDevice([
+                null,
+                { device_display_name: "Other app" },
+                { device_display_name: "Zam Push ( )" },
+                { device_display_name: "Zam Push (PWA123)" },
+            ]),
+        ).toEqual({
+            deviceId: "PWA123",
+            displayName: "Zam Push (PWA123)",
+        });
     });
 });

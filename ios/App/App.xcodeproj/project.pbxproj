@@ -17,6 +17,16 @@
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		4698995155174952B6D135FB /* CallServicePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55DDFE53459043F899B833C0 /* CallServicePlugin.swift */; };
 		8229C5257BDFAF14ABC508E9 /* AppBadgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16DFE25E26C85F9ECD7882BE /* AppBadgePlugin.swift */; };
+		A1F000010000000000000001 /* FolderPickerPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000020000000000000001 /* FolderPickerPlugin.swift */; };
+		A1F000010000000000000002 /* GitRefsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000020000000000000002 /* GitRefsPlugin.swift */; };
+		A1F000010000000000000003 /* NativeVaultPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000020000000000000003 /* NativeVaultPlugin.swift */; };
+		A1F000010000000000000004 /* NativeVaultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000020000000000000004 /* NativeVaultStore.swift */; };
+		A2F000010000000000000001 /* ScreenSharePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2F000020000000000000001 /* ScreenSharePlugin.swift */; };
+		A2F000010000000000000002 /* WebBundleFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2F000020000000000000002 /* WebBundleFormat.swift */; };
+		A2F000010000000000000003 /* WebBundleHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2F000020000000000000003 /* WebBundleHost.swift */; };
+		A2F000010000000000000004 /* WebBundleKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2F000020000000000000004 /* WebBundleKey.swift */; };
+		A2F000010000000000000005 /* WebBundlePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2F000020000000000000005 /* WebBundlePlugin.swift */; };
+		A2F000010000000000000006 /* WebBundleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2F000020000000000000006 /* WebBundleStore.swift */; };
 		C4A69F54E7A5448487D3762B /* DebugToolsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB6A159E12884E8AA245E349 /* DebugToolsPlugin.swift */; };
 		B34F1B9ACC3D4AC395BF0078 /* FileTransferPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 850B57170C044F81B7830FFF /* FileTransferPlugin.swift */; };
 		8F6B2EE30D324C92A21092B8 /* HistoryPrefetchPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7898333862204EAC98635277 /* HistoryPrefetchPlugin.swift */; };
@@ -39,6 +49,9 @@
 		3FE7FE13A1284C3CB050B576 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57A677163ADD4B8A9280ABC0 /* ShareViewController.swift */; };
 		FEA62368F6DD44AAAAB20290 /* AppGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79A0E166776A455C935F6C37 /* AppGroup.swift */; };
 		158F833852174766AAD15365 /* MatrixSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAB28EDBD59D4BF6A305B25B /* MatrixSession.swift */; };
+		A2F000010000000000000010 /* ScreenShareExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A2F000020000000000000010 /* ScreenShareExtension.appex */; };
+		A2F000010000000000000011 /* SampleHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2F000020000000000000011 /* SampleHandler.swift */; };
+		A2F000010000000000000013 /* AppGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79A0E166776A455C935F6C37 /* AppGroup.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -54,6 +67,16 @@
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		55DDFE53459043F899B833C0 /* CallServicePlugin.swift */ = {isa = PBXFileReference; name = "CallServicePlugin.swift"; path = "CallServicePlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		16DFE25E26C85F9ECD7882BE /* AppBadgePlugin.swift */ = {isa = PBXFileReference; name = "AppBadgePlugin.swift"; path = "AppBadgePlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		A1F000020000000000000001 /* FolderPickerPlugin.swift */ = {isa = PBXFileReference; name = "FolderPickerPlugin.swift"; path = "FolderPickerPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		A1F000020000000000000002 /* GitRefsPlugin.swift */ = {isa = PBXFileReference; name = "GitRefsPlugin.swift"; path = "GitRefsPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		A1F000020000000000000003 /* NativeVaultPlugin.swift */ = {isa = PBXFileReference; name = "NativeVaultPlugin.swift"; path = "NativeVaultPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		A1F000020000000000000004 /* NativeVaultStore.swift */ = {isa = PBXFileReference; name = "NativeVaultStore.swift"; path = "NativeVaultStore.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		A2F000020000000000000001 /* ScreenSharePlugin.swift */ = {isa = PBXFileReference; name = "ScreenSharePlugin.swift"; path = "ScreenSharePlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		A2F000020000000000000002 /* WebBundleFormat.swift */ = {isa = PBXFileReference; name = "WebBundleFormat.swift"; path = "WebBundleFormat.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		A2F000020000000000000003 /* WebBundleHost.swift */ = {isa = PBXFileReference; name = "WebBundleHost.swift"; path = "WebBundleHost.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		A2F000020000000000000004 /* WebBundleKey.swift */ = {isa = PBXFileReference; name = "WebBundleKey.swift"; path = "WebBundleKey.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		A2F000020000000000000005 /* WebBundlePlugin.swift */ = {isa = PBXFileReference; name = "WebBundlePlugin.swift"; path = "WebBundlePlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		A2F000020000000000000006 /* WebBundleStore.swift */ = {isa = PBXFileReference; name = "WebBundleStore.swift"; path = "WebBundleStore.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		CB6A159E12884E8AA245E349 /* DebugToolsPlugin.swift */ = {isa = PBXFileReference; name = "DebugToolsPlugin.swift"; path = "DebugToolsPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		850B57170C044F81B7830FFF /* FileTransferPlugin.swift */ = {isa = PBXFileReference; name = "FileTransferPlugin.swift"; path = "FileTransferPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		7898333862204EAC98635277 /* HistoryPrefetchPlugin.swift */ = {isa = PBXFileReference; name = "HistoryPrefetchPlugin.swift"; path = "HistoryPrefetchPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
@@ -75,6 +98,9 @@
 		148699AB23274EF6868F7B69 /* ShareExtension.appex */ = {isa = PBXFileReference; name = "ShareExtension.appex"; path = "ShareExtension.appex"; sourceTree = BUILT_PRODUCTS_DIR; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; };
 		57A677163ADD4B8A9280ABC0 /* ShareViewController.swift */ = {isa = PBXFileReference; name = "ShareViewController.swift"; path = "ShareViewController.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		799429EF2D0F40EEBC2744F3 /* ShareExtension.entitlements */ = {isa = PBXFileReference; name = "ShareExtension.entitlements"; path = "ShareExtension.entitlements"; sourceTree = "<group>"; lastKnownFileType = unknown; includeInIndex = 0; };
+		A2F000020000000000000010 /* ScreenShareExtension.appex */ = {isa = PBXFileReference; name = "ScreenShareExtension.appex"; path = "ScreenShareExtension.appex"; sourceTree = BUILT_PRODUCTS_DIR; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; };
+		A2F000020000000000000011 /* SampleHandler.swift */ = {isa = PBXFileReference; name = "SampleHandler.swift"; path = "SampleHandler.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		A2F000020000000000000012 /* ScreenShareExtension.entitlements */ = {isa = PBXFileReference; name = "ScreenShareExtension.entitlements"; path = "ScreenShareExtension.entitlements"; sourceTree = "<group>"; lastKnownFileType = unknown; includeInIndex = 0; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -100,6 +126,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A2F000050000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -112,6 +145,7 @@
 				A44892D309C54A8EAC5D49DE /* Shared */,
 				204D853025EE49F6B840C137 /* NotificationService */,
 				F5175584357D415887A36BA4 /* ShareExtension */,
+				A2F000030000000000000001 /* ScreenShareExtension */,
 			);
 			sourceTree = "<group>";
 		};
@@ -121,6 +155,7 @@
 				504EC3041FED79650016851F /* App.app */,
 				8DB39297C6E547C4A5E7CE16 /* NotificationService.appex */,
 				148699AB23274EF6868F7B69 /* ShareExtension.appex */,
+				A2F000020000000000000010 /* ScreenShareExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -152,13 +187,23 @@
 				55DDFE53459043F899B833C0 /* CallServicePlugin.swift */,
 				CB6A159E12884E8AA245E349 /* DebugToolsPlugin.swift */,
 				850B57170C044F81B7830FFF /* FileTransferPlugin.swift */,
+				A1F000020000000000000001 /* FolderPickerPlugin.swift */,
+				A1F000020000000000000002 /* GitRefsPlugin.swift */,
 				7898333862204EAC98635277 /* HistoryPrefetchPlugin.swift */,
 				895E88407B0C46139A625CD4 /* HistoryPrefetchStore.swift */,
 				E512BEC30F774B1EA0DBF0FD /* LinkPagePlugin.swift */,
 				C4AF8F2BF4A0450A997E34E0 /* MediaSaverPlugin.swift */,
+				A1F000020000000000000003 /* NativeVaultPlugin.swift */,
+				A1F000020000000000000004 /* NativeVaultStore.swift */,
 				89A7347A872F4E2C90AABD2E /* PluginSocketsPlugin.swift */,
 				42546608B4CE417F92C15FCC /* ProxyPlugin.swift */,
 				85832639E4134E3D9D83CCEA /* SharedFilePlugin.swift */,
+				A2F000020000000000000001 /* ScreenSharePlugin.swift */,
+				A2F000020000000000000002 /* WebBundleFormat.swift */,
+				A2F000020000000000000003 /* WebBundleHost.swift */,
+				A2F000020000000000000004 /* WebBundleKey.swift */,
+				A2F000020000000000000005 /* WebBundlePlugin.swift */,
+				A2F000020000000000000006 /* WebBundleStore.swift */,
 			);
 			name = Plugins;
 			sourceTree = "<group>";
@@ -194,6 +239,16 @@
 			sourceTree = "<group>";
 			path = ShareExtension;
 		};
+		A2F000030000000000000001 /* ScreenShareExtension */ = {
+			isa = "PBXGroup";
+			children = (
+				A2F000020000000000000011 /* SampleHandler.swift */,
+				A2F000020000000000000012 /* ScreenShareExtension.entitlements */,
+			);
+			name = ScreenShareExtension;
+			sourceTree = "<group>";
+			path = ScreenShareExtension;
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -211,6 +266,7 @@
 			dependencies = (
 				F32AE2AA96684A459DA1153E /* PBXTargetDependency */,
 				C42DA1284490444EA9AA3EFC /* PBXTargetDependency */,
+				A2F000080000000000000001 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -254,6 +310,23 @@
 			dependencies = (
 			);
 		};
+		A2F000040000000000000001 /* "ScreenShareExtension" */ = {
+			isa = PBXNativeTarget;
+			name = "ScreenShareExtension";
+			productName = "ScreenShareExtension";
+			productReference = A2F000020000000000000010;
+			productType = "com.apple.product-type.app-extension";
+			buildConfigurationList = A2F000070000000000000001;
+			buildPhases = (
+				A2F000050000000000000001 /* Sources */,
+				A2F000050000000000000002 /* Resources */,
+				A2F000050000000000000003 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -289,6 +362,7 @@
 				504EC3031FED79650016851F /* App */,
 				870FEA1B3E6945D39B3654E1 /* "NotificationService" */,
 				B7AC9B257D0E4D1A95903150 /* "ShareExtension" */,
+				A2F000040000000000000001 /* "ScreenShareExtension" */,
 			);
 		};
 /* End PBXProject section */
@@ -321,6 +395,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A2F000050000000000000002 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -333,13 +414,23 @@
 				8229C5257BDFAF14ABC508E9 /* AppBadgePlugin.swift in Sources */,
 				C4A69F54E7A5448487D3762B /* DebugToolsPlugin.swift in Sources */,
 				B34F1B9ACC3D4AC395BF0078 /* FileTransferPlugin.swift in Sources */,
+				A1F000010000000000000001 /* FolderPickerPlugin.swift in Sources */,
+				A1F000010000000000000002 /* GitRefsPlugin.swift in Sources */,
 				8F6B2EE30D324C92A21092B8 /* HistoryPrefetchPlugin.swift in Sources */,
 				CF6178DAC38F4DE0A2E2A9AD /* HistoryPrefetchStore.swift in Sources */,
 				3D2A592FC4B74E2586855328 /* LinkPagePlugin.swift in Sources */,
 				5BAED6A6A9C04A2E9290332E /* MediaSaverPlugin.swift in Sources */,
+				A1F000010000000000000003 /* NativeVaultPlugin.swift in Sources */,
+				A1F000010000000000000004 /* NativeVaultStore.swift in Sources */,
 				1C4EE50A12BC4EB9BAF5FC74 /* PluginSocketsPlugin.swift in Sources */,
 				1EADE051949A45D68947F55E /* ProxyPlugin.swift in Sources */,
 				B578A42A8DE6419CB44BFBDF /* SharedFilePlugin.swift in Sources */,
+				A2F000010000000000000001 /* ScreenSharePlugin.swift in Sources */,
+				A2F000010000000000000002 /* WebBundleFormat.swift in Sources */,
+				A2F000010000000000000003 /* WebBundleHost.swift in Sources */,
+				A2F000010000000000000004 /* WebBundleKey.swift in Sources */,
+				A2F000010000000000000005 /* WebBundlePlugin.swift in Sources */,
+				A2F000010000000000000006 /* WebBundleStore.swift in Sources */,
 				307874CCAC604EFE8418A330 /* ZamViewController.swift in Sources */,
 				9739165E1F4E427F89F2B08C /* NotificationActions.swift in Sources */,
 				EF8398E0D12940B0AE4F4071 /* ShareInbox.swift in Sources */,
@@ -365,6 +456,15 @@
 				3FE7FE13A1284C3CB050B576 /* ShareViewController.swift in Sources */,
 				FEA62368F6DD44AAAAB20290 /* AppGroup.swift in Sources */,
 				158F833852174766AAD15365 /* MatrixSession.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A2F000050000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A2F000010000000000000011 /* SampleHandler.swift in Sources */,
+				A2F000010000000000000013 /* AppGroup.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -629,6 +729,48 @@
 				SDKROOT = iphoneos;
 			};
 		};
+		A2F000060000000000000001 /* Debug */ = {
+			name = Debug;
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				INFOPLIST_FILE = ScreenShareExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = moe.crafty.matrix.ScreenShareExtension;
+				CODE_SIGN_ENTITLEMENTS = ScreenShareExtension/ScreenShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				SWIFT_VERSION = 5.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				MARKETING_VERSION = 1.0;
+				CURRENT_PROJECT_VERSION = 1;
+				SDKROOT = iphoneos;
+			};
+		};
+		A2F000060000000000000002 /* Release */ = {
+			name = Release;
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = ScreenShareExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = moe.crafty.matrix.ScreenShareExtension;
+				CODE_SIGN_ENTITLEMENTS = ScreenShareExtension/ScreenShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				SWIFT_VERSION = 5.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				MARKETING_VERSION = 1.0;
+				CURRENT_PROJECT_VERSION = 1;
+				SDKROOT = iphoneos;
+			};
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -668,6 +810,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		A2F000070000000000000001 /* Build configuration list for PBXNativeTarget "ScreenShareExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A2F000060000000000000001 /* Debug */,
+				A2F000060000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -692,6 +843,7 @@
 			files = (
 				CC05D1CB663E48898B70A8D3 /* NotificationService.appex in Embed App Extensions */,
 				9BF2D123B8F54B8694A6673C /* ShareExtension.appex in Embed App Extensions */,
+				A2F000010000000000000010 /* ScreenShareExtension.appex in Embed App Extensions */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			name = "Embed App Extensions";
@@ -711,6 +863,11 @@
 			target = B7AC9B257D0E4D1A95903150 /* "ShareExtension" */;
 			targetProxy = 26645F3316DE48BB9F4BB3FB /* PBXContainerItemProxy */;
 		};
+		A2F000080000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A2F000040000000000000001 /* "ScreenShareExtension" */;
+			targetProxy = A2F000090000000000000001 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin PBXContainerItemProxy section */
@@ -727,6 +884,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = B7AC9B257D0E4D1A95903150;
 			remoteInfo = "ShareExtension";
+		};
+		A2F000090000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A2F000040000000000000001;
+			remoteInfo = "ScreenShareExtension";
 		};
 /* End PBXContainerItemProxy section */
 	};

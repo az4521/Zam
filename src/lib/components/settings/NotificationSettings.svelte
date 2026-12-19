@@ -64,9 +64,13 @@
         validateNtfyUrl,
         validateNtfyToken,
         buildPushPwaSetupUrl,
+        isDefaultRelayAllowedHost,
+        findZamPushPwaDevice,
         type IosPushMode,
         type IosSideloadPushConfig,
     } from "$lib/utils/iosSideloadPush";
+    import { getDeviceTrust } from "$lib/matrix/crypto";
+    import { verifyOwnDevice } from "$lib/stores/verification.svelte";
     import {
         getPushProviderPref,
         getUnifiedPushStatus,
@@ -95,9 +99,63 @@
     let iosPushError = $state<string | null>(null);
     let iosPushSaved = $state(false);
     let iosPwaCopied = $state(false);
+    let iosPwaDeviceId = $state<string | null>(null);
+    let iosPwaVerified = $state<boolean | null>(null);
+    let iosPwaChecking = $state(false);
+    let iosPwaVerifying = $state(false);
     const pwaSetupUrl = $derived(
         buildPushPwaSetupUrl(getClient()?.baseUrl, getClient()?.getUserId()),
     );
+    const iosBarkCustomHost = $derived(
+        validateBarkUrl(iosBarkUrl).ok &&
+            !isDefaultRelayAllowedHost(iosBarkUrl),
+    );
+    const iosNtfyCustomHost = $derived(
+        validateNtfyUrl(iosNtfyUrl).ok &&
+            !isDefaultRelayAllowedHost(iosNtfyUrl),
+    );
+
+    async function refreshIosPwaStatus() {
+        const client = getClient();
+        if (!iosNative || iosMode !== "pwa" || !client) return;
+        iosPwaChecking = true;
+        try {
+            const res = await (client as any).getPushers();
+            const pushers = Array.isArray(res?.pushers) ? res.pushers : [];
+            const found = findZamPushPwaDevice(pushers);
+            if (!found) {
+                iosPwaDeviceId = null;
+                iosPwaVerified = null;
+                return;
+            }
+            iosPwaDeviceId = found.deviceId;
+            const userId = client.getUserId();
+            if (!userId) {
+                iosPwaVerified = null;
+                return;
+            }
+            const trust = await getDeviceTrust(userId, found.deviceId);
+            iosPwaVerified = trust ? trust.isVerified : null;
+        } catch {
+            // Keep prior state on transient error.
+        } finally {
+            iosPwaChecking = false;
+        }
+    }
+
+    async function verifyIosPwaDevice() {
+        if (!iosPwaDeviceId || iosPwaVerifying) return;
+        iosPwaVerifying = true;
+        try {
+            await verifyOwnDevice(iosPwaDeviceId);
+        } catch {
+            showErrorToast(
+                t("notificationSettings.couldNotUpdateNotifications"),
+            );
+        } finally {
+            iosPwaVerifying = false;
+        }
+    }
 
     function currentIosConfig(): IosSideloadPushConfig {
         return {
@@ -115,6 +173,9 @@
         iosPushSaved = false;
         if (iosMode === "off" || iosMode === "pwa") {
             await applyIosSideloadPushConfig(getClient(), currentIosConfig());
+            if (iosMode === "pwa") {
+                void refreshIosPwaStatus();
+            }
         } else if (iosMode === "bark") {
             const v = validateBarkUrl(iosBarkUrl);
             if (v.ok) {
@@ -280,11 +341,13 @@
     // Re-read on return to the app: the usual way to get a distributor is to
     // leave, install ntfy, and come back.
     onMount(() => {
-        if (!pushServiceSupported) return;
-        void refreshPushService();
+        if (!pushServiceSupported && !iosNative) return;
+        if (pushServiceSupported) void refreshPushService();
+        if (iosNative && iosMode === "pwa") void refreshIosPwaStatus();
         const onVisible = () => {
-            if (document.visibilityState === "visible")
-                void refreshPushService();
+            if (document.visibilityState !== "visible") return;
+            if (pushServiceSupported) void refreshPushService();
+            if (iosNative && iosMode === "pwa") void refreshIosPwaStatus();
         };
         document.addEventListener("visibilitychange", onVisible);
         return () =>
@@ -817,6 +880,13 @@
                     <p class="text-xs text-zam-textMuted">
                         {t("notificationSettings.iosPushBarkUrlHint")}
                     </p>
+                    {#if iosBarkCustomHost}
+                        <div
+                            class="rounded-md p-3 bg-zam-warning/20 border border-zam-warning/40 text-xs text-zam-textPrimary"
+                        >
+                            {t("notificationSettings.iosPushCustomHostWarning")}
+                        </div>
+                    {/if}
                     <button
                         onclick={saveIosRelay}
                         disabled={iosPushSaving}
@@ -841,6 +911,13 @@
                     <p class="text-xs text-zam-textMuted">
                         {t("notificationSettings.iosPushNtfyUrlHint")}
                     </p>
+                    {#if iosNtfyCustomHost}
+                        <div
+                            class="rounded-md p-3 bg-zam-warning/20 border border-zam-warning/40 text-xs text-zam-textPrimary"
+                        >
+                            {t("notificationSettings.iosPushCustomHostWarning")}
+                        </div>
+                    {/if}
                     <p class="text-sm text-zam-textPrimary pt-2">
                         {t("notificationSettings.iosPushNtfyTokenLabel")}
                     </p>
@@ -886,7 +963,65 @@
                                 ? t("notificationSettings.iosPushPwaCopied")
                                 : t("notificationSettings.iosPushPwaCopyLink")}
                         </button>
+                        <button
+                            onclick={refreshIosPwaStatus}
+                            disabled={iosPwaChecking}
+                            class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-hover text-zam-textPrimary transition-colors disabled:opacity-50"
+                        >
+                            {iosPwaChecking
+                                ? t("notificationSettings.iosPushPwaChecking")
+                                : t("notificationSettings.iosPushPwaRefresh")}
+                        </button>
                     </div>
+                    <ol
+                        class="space-y-2 pt-2 text-xs text-zam-textMuted list-decimal list-inside"
+                    >
+                        <li>
+                            {t("notificationSettings.iosPushPwaStep1")}
+                        </li>
+                        <li>
+                            {#if iosPwaDeviceId}
+                                <span class="text-zam-textPositive">
+                                    {t(
+                                        "notificationSettings.iosPushPwaStep2Connected",
+                                        { deviceId: iosPwaDeviceId },
+                                    )}
+                                </span>
+                            {:else}
+                                {t(
+                                    "notificationSettings.iosPushPwaStep2Waiting",
+                                )}
+                            {/if}
+                        </li>
+                        <li>
+                            {#if !iosPwaDeviceId}
+                                {t(
+                                    "notificationSettings.iosPushPwaStep3Pending",
+                                )}
+                            {:else if iosPwaVerified}
+                                <span class="text-zam-textPositive">
+                                    {t(
+                                        "notificationSettings.iosPushPwaStep3Verified",
+                                    )}
+                                </span>
+                            {:else}
+                                <span>
+                                    {t(
+                                        "notificationSettings.iosPushPwaStep3Unverified",
+                                    )}
+                                </span>
+                                <button
+                                    onclick={verifyIosPwaDevice}
+                                    disabled={iosPwaVerifying}
+                                    class="ml-2 px-2.5 py-1 rounded text-xs font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                                >
+                                    {t(
+                                        "notificationSettings.iosPushPwaVerifyButton",
+                                    )}
+                                </button>
+                            {/if}
+                        </li>
+                    </ol>
                 </div>
             {/if}
 

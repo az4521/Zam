@@ -29,6 +29,12 @@ const TEXT_EXT = new Set([
     ".gradle",
     ".properties",
     ".ts",
+    ".swift",
+    ".plist",
+    ".entitlements",
+    ".pbxproj",
+    ".storyboard",
+    ".xcconfig",
 ]);
 const NATIVE_EXT = new Set([".cpp", ".h", ".hpp", ".c"]);
 // Written into electron/ by gen-shell-hash.mjs, so it cannot be an input.
@@ -110,6 +116,61 @@ export function computeAndroidShellHash(root) {
         ...ANDROID_FILES.map((f) => join(root, f)).filter((f) => existsSync(f)),
         ...ANDROID_DIRS.flatMap((d) => walk(join(root, d), () => true)),
     ].sort();
+    const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+    return hashFiles(root, files, {
+        package: { dependencies: pkg.dependencies ?? {} },
+    });
+}
+
+// Committed iOS shell sources only. Generated public/ assets and
+// shell-hash.json are excluded so the release bundle job and the iOS CI job
+// agree whether or not cap sync has run yet.
+const IOS_FILES = [
+    "ios/App/App/Info.plist",
+    "ios/App/App/App.entitlements",
+    "ios/App/App.xcodeproj/project.pbxproj",
+    "capacitor.config.ts",
+];
+const IOS_DIRS = [
+    "ios/App/App",
+    "ios/App/Shared",
+    "ios/App/ShareExtension",
+    "ios/App/ScreenShareExtension",
+];
+
+function walkIos(root, dir) {
+    const out = [];
+    if (!existsSync(dir)) return out;
+    const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+        a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+    );
+    for (const e of entries) {
+        const full = join(dir, e.name);
+        const rel = relative(root, full).split(sep).join("/");
+        if (
+            rel === "ios/App/App/public" ||
+            rel.startsWith("ios/App/App/public/")
+        )
+            continue;
+        if (e.name === OUTPUT_FILE) continue;
+        if (e.isDirectory()) out.push(...walkIos(root, full));
+        else if (e.isFile()) out.push(full);
+    }
+    return out;
+}
+
+export function computeIosShellHash(root) {
+    const seen = new Set();
+    const files = [];
+    for (const candidate of [
+        ...IOS_FILES.map((f) => join(root, f)).filter((f) => existsSync(f)),
+        ...IOS_DIRS.flatMap((d) => walkIos(root, join(root, d))),
+    ]) {
+        if (seen.has(candidate)) continue;
+        seen.add(candidate);
+        files.push(candidate);
+    }
+    files.sort();
     const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
     return hashFiles(root, files, {
         package: { dependencies: pkg.dependencies ?? {} },

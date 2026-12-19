@@ -109,16 +109,227 @@ export function nativeShareSupported(): boolean {
     );
 }
 
+/** Canvas-based fallback for Safari / iOS WKWebView, which lacks
+ *  MediaStreamTrackGenerator. Uses captureStream() for the placeholder and
+ *  local preview tracks, and relays AUs directly to the substitution port. */
+function createCanvasNativeShareSource(
+    initialHelper: MessagePort,
+    opts: NativeShareOptions,
+): NativeShareSource | null {
+    if (
+        typeof document === "undefined" ||
+        typeof HTMLCanvasElement === "undefined" ||
+        typeof HTMLCanvasElement.prototype.captureStream !== "function"
+    )
+        return null;
+
+    const channel = new MessageChannel();
+    const subPort = channel.port1;
+    let substitution: MessagePort | null = channel.port2;
+    let activeHelper: MessagePort = initialHelper;
+    let destroyed = false;
+
+    const placeholderCanvas = document.createElement("canvas");
+    placeholderCanvas.width = NATIVE_PLACEHOLDER_SIZE;
+    placeholderCanvas.height = NATIVE_PLACEHOLDER_SIZE;
+    const pCtx = placeholderCanvas.getContext("2d");
+    let nudgeToggle = false;
+    const nudgePlaceholder = () => {
+        if (!pCtx) return;
+        nudgeToggle = !nudgeToggle;
+        pCtx.fillStyle = nudgeToggle ? "#000000" : "#010101";
+        pCtx.fillRect(0, 0, placeholderCanvas.width, placeholderCanvas.height);
+    };
+    nudgePlaceholder();
+
+    const previewCanvas = document.createElement("canvas");
+    previewCanvas.width = 640;
+    previewCanvas.height = 360;
+    const previewCtx = previewCanvas.getContext("2d");
+
+    const placeholderStream = placeholderCanvas.captureStream(
+        Math.min(60, opts.fps * 2),
+    );
+    const previewStream = previewCanvas.captureStream(opts.fps);
+    const placeholderTrack = placeholderStream.getVideoTracks()[0];
+    const previewTrack = previewStream.getVideoTracks()[0];
+    if (!placeholderTrack || !previewTrack) return null;
+    placeholderTrack.contentHint = "detail";
+    previewTrack.contentHint = "detail";
+
+    let decoder: VideoDecoder | null = null;
+    const decodePreview = (au: {
+        key: boolean;
+        ts: number;
+        w: number;
+        h: number;
+        data: ArrayBuffer;
+    }) => {
+        if (
+            destroyed ||
+            !previewCtx ||
+            typeof VideoDecoder !== "function" ||
+            typeof EncodedVideoChunk !== "function"
+        )
+            return;
+        try {
+            if (!decoder || decoder.state === "closed") {
+                if (!au.key) return;
+                decoder = new VideoDecoder({
+                    output: (frame) => {
+                        if (
+                            !destroyed &&
+                            previewCtx &&
+                            frame.displayWidth > 0 &&
+                            frame.displayHeight > 0
+                        ) {
+                            if (
+                                previewCanvas.width !== frame.displayWidth ||
+                                previewCanvas.height !== frame.displayHeight
+                            ) {
+                                previewCanvas.width = frame.displayWidth;
+                                previewCanvas.height = frame.displayHeight;
+                            }
+                            previewCtx.drawImage(frame, 0, 0);
+                        }
+                        frame.close();
+                    },
+                    error: () => {
+                        decoder = null;
+                    },
+                });
+                decoder.configure({ codec: "avc1.42E01F" });
+            }
+            if (decoder.decodeQueueSize > 8) return;
+            decoder.decode(
+                new EncodedVideoChunk({
+                    type: au.key ? "key" : "delta",
+                    timestamp: au.ts,
+                    data: au.data,
+                }),
+            );
+        } catch {
+            // Preview is best-effort; never disrupt the published stream.
+        }
+    };
+
+    const bindHelper = (port: MessagePort) => {
+        port.onmessage = (e: MessageEvent<unknown>) => {
+            if (destroyed) return;
+            const msg = e.data as {
+                type?: string;
+                key?: boolean;
+                ts?: number;
+                w?: number;
+                h?: number;
+                data?: ArrayBuffer;
+                info?: NativeShareInfo;
+                reason?: string;
+            } | null;
+            if (!msg || typeof msg !== "object") return;
+            if (msg.type === "au" && msg.data instanceof ArrayBuffer) {
+                const previewCopy =
+                    typeof VideoDecoder === "function"
+                        ? msg.data.slice(0)
+                        : null;
+                subPort.postMessage(
+                    {
+                        type: "au",
+                        key: !!msg.key,
+                        ts: msg.ts ?? 0,
+                        w: msg.w ?? 0,
+                        h: msg.h ?? 0,
+                        data: msg.data,
+                    },
+                    [msg.data],
+                );
+                nudgePlaceholder();
+                if (previewCopy) {
+                    decodePreview({
+                        key: !!msg.key,
+                        ts: msg.ts ?? 0,
+                        w: msg.w ?? 0,
+                        h: msg.h ?? 0,
+                        data: previewCopy,
+                    });
+                }
+            } else if (msg.type === "info" && msg.info) {
+                opts.onInfo?.(msg.info);
+            } else if (msg.type === "ended") {
+                opts.onEnded(msg.reason ?? "");
+            }
+        };
+    };
+
+    subPort.onmessage = (e: MessageEvent<{ cmd?: string } | null>) => {
+        if (destroyed) return;
+        const cmd = e.data?.cmd;
+        if (cmd === "key") activeHelper.postMessage({ cmd: "key" });
+        else if (cmd === "catchup") nudgePlaceholder();
+    };
+
+    bindHelper(activeHelper);
+
+    return {
+        track: placeholderTrack,
+        previewTrack,
+        takeSubstitutionPort() {
+            const port = substitution;
+            substitution = null;
+            return port;
+        },
+        send(command) {
+            if (!destroyed) activeHelper.postMessage(command);
+        },
+        swapHelper(port) {
+            if (destroyed) return false;
+            activeHelper.onmessage = null;
+            activeHelper.close();
+            activeHelper = port;
+            bindHelper(activeHelper);
+            return true;
+        },
+        destroy() {
+            if (destroyed) return;
+            destroyed = true;
+            try {
+                activeHelper.postMessage({ cmd: "stop" });
+            } catch {
+                // Already closed.
+            }
+            activeHelper.onmessage = null;
+            activeHelper.close();
+            subPort.onmessage = null;
+            subPort.close();
+            substitution?.close();
+            substitution = null;
+            placeholderTrack.stop();
+            previewTrack.stop();
+            try {
+                decoder?.close();
+            } catch {
+                // Already closed.
+            }
+            decoder = null;
+            opts.onDestroy?.();
+        },
+    };
+}
+
 /** Start the placeholder side for a helper port: the placeholder and preview
- *  generators, and the worker that feeds them. Null where the browser can't
- *  hand frames to script. */
+ *  generators, and the worker that feeds them. Falls back to canvas
+ *  captureStream() on Safari / iOS WKWebView. */
 export function createNativeShareSource(
     helper: MessagePort,
     opts: NativeShareOptions,
 ): NativeShareSource | null {
     const g = globalThis as unknown as Partial<FrameStreams>;
-    if (!g.MediaStreamTrackGenerator || typeof Worker === "undefined")
+    if (!g.MediaStreamTrackGenerator || typeof Worker === "undefined") {
+        if (typeof Worker !== "undefined") {
+            return createCanvasNativeShareSource(helper, opts);
+        }
         return null;
+    }
     const Generator = g.MediaStreamTrackGenerator;
     const channel = new MessageChannel();
     let substitution: MessagePort | null = channel.port2;

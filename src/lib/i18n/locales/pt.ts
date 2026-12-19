@@ -5855,6 +5855,23 @@ const messages: Partial<Record<MessageKey, string>> = {
     "quickActions.mySubspace": "Meu subespaço",
     "spaceSidebar.createSubspace": "Criar subespaço",
     "roomList.createRoomInSubspace": "Criar sala no subespaço",
+    "notificationSettings.iosPushCustomHostWarning":
+        "O relay padrão do Zam encaminha apenas para bark.crafty.moe, api.day.app e ntfy.sh. Hosts personalizados exigem um relay próprio com allow_arbitrary_hosts ativado, ou a entrega falhará silenciosamente.",
+    "notificationSettings.iosPushPwaRefresh": "Atualizar status",
+    "notificationSettings.iosPushPwaChecking": "Verificando...",
+    "notificationSettings.iosPushPwaStep1":
+        "Abra o link de configuração no Safari, toque em Compartilhar e escolha Adicionar à Tela de Início.",
+    "notificationSettings.iosPushPwaStep2Connected":
+        "Zam Push conectado ({deviceId}).",
+    "notificationSettings.iosPushPwaStep2Waiting":
+        "Aguardando você entrar no Zam Push pela Tela de Início.",
+    "notificationSettings.iosPushPwaStep3Pending":
+        "Verifique o Zam Push após entrar para que ele possa descriptografar as prévias.",
+    "notificationSettings.iosPushPwaStep3Verified":
+        "Dispositivo Zam Push verificado para mensagens criptografadas.",
+    "notificationSettings.iosPushPwaStep3Unverified":
+        "Verifique este dispositivo Zam Push para descriptografar prévias de mensagens.",
+    "notificationSettings.iosPushPwaVerifyButton": "Verificar dispositivo",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ptBR };

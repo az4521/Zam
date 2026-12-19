@@ -8,6 +8,40 @@ import { pushTagPayload, isValidPushTag } from "$lib/utils/pushTag";
 export const IOS_BARK_APP_ID = "moe.crafty.matrix.ios.bark";
 export const IOS_NTFY_APP_ID = "moe.crafty.matrix.ios.ntfy";
 export const IOS_PUSH_PWA_URL = "https://zam.crafty.moe/apns_pwa/";
+export const DEFAULT_RELAY_ALLOWED_HOSTS = [
+    "bark.crafty.moe",
+    "api.day.app",
+    "ntfy.sh",
+] as const;
+
+export function isDefaultRelayAllowedHost(rawUrl: string): boolean {
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return false;
+    try {
+        const host = new URL(trimmed).hostname.toLowerCase();
+        return (DEFAULT_RELAY_ALLOWED_HOSTS as readonly string[]).includes(
+            host,
+        );
+    } catch {
+        return false;
+    }
+}
+
+export function findZamPushPwaDevice(
+    pushers: unknown[],
+): { deviceId: string; displayName: string } | null {
+    for (const entry of pushers) {
+        if (!entry || typeof entry !== "object") continue;
+        const displayName = (entry as Record<string, unknown>)
+            .device_display_name;
+        if (typeof displayName !== "string") continue;
+        const match = /^Zam Push \(([^)]+)\)$/.exec(displayName);
+        if (!match) continue;
+        const deviceId = match[1].trim();
+        if (deviceId) return { deviceId, displayName };
+    }
+    return null;
+}
 
 export type IosPushMode = "off" | "bark" | "ntfy" | "pwa";
 

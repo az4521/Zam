@@ -5324,6 +5324,23 @@ const messages: Partial<Record<MessageKey, string>> = {
     "quickActions.mySubspace": "マイサブスペース",
     "spaceSidebar.createSubspace": "サブスペースを作成",
     "roomList.createRoomInSubspace": "サブスペース内に部屋を作成",
+    "notificationSettings.iosPushCustomHostWarning":
+        "デフォルトの Zam リレーは bark.crafty.moe、api.day.app、ntfy.sh にのみ転送します。カスタムホストには allow_arbitrary_hosts を有効にしたセルフホストリレーが必要で、そうでない場合は通知がサイレントに失敗します。",
+    "notificationSettings.iosPushPwaRefresh": "状態を更新",
+    "notificationSettings.iosPushPwaChecking": "確認中...",
+    "notificationSettings.iosPushPwaStep1":
+        "Safari でセットアップリンクを開き、共有をタップして「ホーム画面に追加」を選択します。",
+    "notificationSettings.iosPushPwaStep2Connected":
+        "Zam Push が接続されました ({deviceId})。",
+    "notificationSettings.iosPushPwaStep2Waiting":
+        "ホーム画面の Zam Push にサインインするのを待っています。",
+    "notificationSettings.iosPushPwaStep3Pending":
+        "サインイン後、メッセージプレビューを復号できるよう Zam Push を検証してください。",
+    "notificationSettings.iosPushPwaStep3Verified":
+        "暗号化メッセージ用に Zam Push デバイスが検証されました。",
+    "notificationSettings.iosPushPwaStep3Unverified":
+        "メッセージプレビューを復号するには、この Zam Push デバイスを検証してください。",
+    "notificationSettings.iosPushPwaVerifyButton": "デバイスを検証",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ja };

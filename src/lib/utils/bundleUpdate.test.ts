@@ -12,6 +12,8 @@ const {
     unpackBundle,
     signManifest,
     verifyManifest,
+    signIosManifest,
+    verifyIosManifest,
     isSafeEntryPath,
 } = require("../../../electron/bundleFormat.cjs");
 const {
@@ -147,6 +149,31 @@ describe("manifest signature", () => {
             verifyManifest({ ...signed, signature: undefined }, PUBLIC),
         ).toBe(false);
         expect(verifyManifest(null, PUBLIC)).toBe(false);
+    });
+
+    it("verifies iOS manifest signatures independently", () => {
+        const iosManifest = {
+            ...manifest,
+            iosShellHash: "ghi",
+        };
+        const signed = {
+            ...iosManifest,
+            iosSignature: signIosManifest(iosManifest, PRIVATE),
+        };
+        expect(verifyIosManifest(signed, PUBLIC)).toBe(true);
+        for (const change of [
+            { version: "9.9.9" },
+            { iosShellHash: "other" },
+            { sha512: "x" },
+            { size: 11 },
+            { file: "evil.zbundle" },
+        ])
+            expect(verifyIosManifest({ ...signed, ...change }, PUBLIC)).toBe(
+                false,
+            );
+        expect(
+            verifyIosManifest({ ...signed, iosSignature: undefined }, PUBLIC),
+        ).toBe(false);
     });
 });
 

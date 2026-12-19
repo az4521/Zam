@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import Network
 import CFNetwork
 import WebKit
@@ -22,12 +23,24 @@ private struct ProxyPrefs: Codable {
     var mode: String
     var rules: String
     var bypass: String
+    var calls: String
 
-    init(mode: String?, rules: String?, bypass: String?) {
+    init(mode: String?, rules: String?, bypass: String?, calls: String? = nil) {
         let m = mode ?? "system"
         self.mode = (m == "direct" || m == "manual") ? m : "system"
         self.rules = cleanText(rules, limit: 1000)
         self.bypass = cleanText(bypass, limit: 4000)
+        self.calls = calls == "direct" ? "direct" : "default"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            mode: try container.decodeIfPresent(String.self, forKey: .mode),
+            rules: try container.decodeIfPresent(String.self, forKey: .rules),
+            bypass: try container.decodeIfPresent(String.self, forKey: .bypass),
+            calls: try container.decodeIfPresent(String.self, forKey: .calls)
+        )
     }
 }
 
@@ -152,11 +165,32 @@ private func excludedDomains(_ bypass: String) -> [String] {
     return out
 }
 
+/// Hostname check for call-server bypass targets (same rules as ZamProxy.addCallTargets).
+private func isValidBypassHost(_ raw: String) -> String? {
+    let host = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    guard !host.isEmpty, host.count <= 255 else { return nil }
+    let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789.-")
+    guard host.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return nil }
+    var v4 = in_addr()
+    var v6 = in6_addr()
+    if inet_pton(AF_INET, host, &v4) == 1 || inet_pton(AF_INET6, host, &v6) == 1 {
+        return nil
+    }
+    return host
+}
+
 /// The proxy list for `prefs`. Empty means WebKit's own handling: system proxy
 /// settings in "system", and "direct" (and manual with no rules) go direct.
 @available(iOS 17.0, *)
-private func proxyConfigurations(for prefs: ProxyPrefs) throws -> [ProxyConfiguration] {
+private func proxyConfigurations(for prefs: ProxyPrefs, directHosts: [String]) throws -> [ProxyConfiguration] {
     guard prefs.mode == "manual", !prefs.rules.isEmpty else { return [] }
+    var excluded = excludedDomains(prefs.bypass)
+    if prefs.calls == "direct" {
+        var seen = Set(excluded)
+        for host in directHosts where seen.insert(host).inserted {
+            excluded.append(host)
+        }
+    }
     var configs: [ProxyConfiguration] = []
     for hop in try parseRules(prefs.rules) {
         switch hop {
@@ -169,7 +203,7 @@ private func proxyConfigurations(for prefs: ProxyPrefs) throws -> [ProxyConfigur
             var config = socks
                 ? ProxyConfiguration(socksv5Proxy: endpoint)
                 : ProxyConfiguration(httpCONNECTProxy: endpoint)
-            config.excludedDomains = excludedDomains(prefs.bypass)
+            config.excludedDomains = excluded
             configs.append(config)
         }
     }
@@ -188,6 +222,8 @@ public class ProxyPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// Main thread only (plugin calls and applySaved both run there).
     private static var prefs: ProxyPrefs = loadSavedPrefs()
+    /// Call-server hosts excluded from the proxy when calls == "direct" (max 64).
+    private static var directHosts: [String] = []
     /// Shown as `error` in info(). Nil when the setting is in force.
     private static var lastError: String? = nil
 
@@ -221,14 +257,36 @@ public class ProxyPlugin: CAPPlugin, CAPBridgedPlugin {
         let next = ProxyPrefs(
             mode: call.getString("mode"),
             rules: call.getString("rules"),
-            bypass: call.getString("bypass")
+            bypass: call.getString("bypass"),
+            calls: call.getString("calls")
         )
         ProxyPlugin.commit(next, store: bridge?.webView?.configuration.websiteDataStore)
         call.resolve(ProxyPlugin.infoPayload())
     }
 
     @objc func callTargets(_ call: CAPPluginCall) {
-        // iOS has no call bypass, so there is nothing to record.
+        if ProxyPlugin.prefs.calls == "direct" {
+            let hosts = call.getArray("hosts", String.self) ?? []
+            var changed = false
+            for raw in hosts {
+                if ProxyPlugin.directHosts.count >= 64 { break }
+                guard let host = isValidBypassHost(raw) else { continue }
+                if !ProxyPlugin.directHosts.contains(host) {
+                    ProxyPlugin.directHosts.append(host)
+                    changed = true
+                }
+            }
+            if changed {
+                do {
+                    ProxyPlugin.lastError = try ProxyPlugin.push(
+                        ProxyPlugin.prefs,
+                        to: bridge?.webView?.configuration.websiteDataStore
+                    )
+                } catch {
+                    ProxyPlugin.lastError = errorText(error)
+                }
+            }
+        }
         call.resolve()
     }
 
@@ -244,14 +302,14 @@ public class ProxyPlugin: CAPPlugin, CAPBridgedPlugin {
             "rules": prefs.rules,
             "bypass": prefs.bypass,
             "pacUrl": "",
-            "calls": "default",
+            "calls": prefs.calls,
             "launchFlags": [String](),
-            "callBypassAddresses": [String](),
-            "callBypassAvailable": false,
+            "callBypassAddresses": directHosts,
+            "callBypassAvailable": supported,
             "error": error,
             "supported": supported,
             "modes": ["system", "direct", "manual"],
-            "callModes": ["default"],
+            "callModes": supported ? ["default", "direct"] : ["default"],
         ]
     }
 
@@ -271,7 +329,7 @@ public class ProxyPlugin: CAPPlugin, CAPBridgedPlugin {
     /// when the rules can't be used. Returns the note to report, or nil.
     private static func push(_ p: ProxyPrefs, to store: WKWebsiteDataStore?) throws -> String? {
         if #available(iOS 17.0, *) {
-            let configs = try proxyConfigurations(for: p)
+            let configs = try proxyConfigurations(for: p, directHosts: directHosts)
             store?.proxyConfigurations = configs
             return directNote(for: p)
         }
@@ -299,9 +357,9 @@ public class ProxyPlugin: CAPPlugin, CAPBridgedPlugin {
     private static func loadSavedPrefs() -> ProxyPrefs {
         guard let data = UserDefaults.standard.data(forKey: proxyPrefsKey),
               let saved = try? JSONDecoder().decode(ProxyPrefs.self, from: data) else {
-            return ProxyPrefs(mode: nil, rules: nil, bypass: nil)
+            return ProxyPrefs(mode: nil, rules: nil, bypass: nil, calls: nil)
         }
-        return ProxyPrefs(mode: saved.mode, rules: saved.rules, bypass: saved.bypass)
+        return ProxyPrefs(mode: saved.mode, rules: saved.rules, bypass: saved.bypass, calls: saved.calls)
     }
 
     private static func persist(_ p: ProxyPrefs) {

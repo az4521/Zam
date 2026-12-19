@@ -3214,6 +3214,12 @@
                               (a) => a.pushTag === parsed.pushTag,
                           )?.userId
                         : undefined);
+                if (!resolvedUserId && parsed.pushTag) {
+                    console.warn(
+                        "[push] deep link pushTag not found in account registry:",
+                        parsed.pushTag,
+                    );
+                }
                 openRoomFromNotification(
                     parsed.roomId,
                     resolvedUserId,

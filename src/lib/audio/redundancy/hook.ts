@@ -208,3 +208,41 @@ self.addEventListener("message", (ev) => {
         data.writableStream = pass.writable;
     }
 });
+
+// Safari / iOS WKWebView path: LiveKit uses RTCRtpScriptTransform (onrtctransform)
+// instead of insertable streams messages. Intercept the event first and pipe
+// outgoing encode streams through nativeShareStage() + h264KeyStage().
+self.addEventListener("rtctransform", (ev) => {
+    const transformer = (
+        ev as Event & {
+            transformer?: {
+                options?: { kind?: string };
+                readable?: ReadableStream<AudioFrameLike>;
+            };
+        }
+    ).transformer;
+    if (
+        !transformer ||
+        transformer.options?.kind !== "encode" ||
+        !transformer.readable
+    )
+        return;
+    const piped = transformer.readable
+        .pipeThrough(
+            nativeShareStage() as TransformStream<
+                AudioFrameLike,
+                AudioFrameLike
+            >,
+        )
+        .pipeThrough(
+            h264KeyStage() as TransformStream<AudioFrameLike, AudioFrameLike>,
+        );
+    try {
+        Object.defineProperty(transformer, "readable", {
+            value: piped,
+            configurable: true,
+        });
+    } catch {
+        // Leave the stream untouched if the platform forbids redefining readable.
+    }
+});

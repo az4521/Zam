@@ -7,9 +7,9 @@ import Capacitor
 // iOS counterpart of android/app/src/main/java/moe/crafty/matrix/CallServicePlugin.java
 // (with TelecomCalls.java). Contract: src/lib/nativeCall.ts.
 //
-// CallKit owns the system call UI (lock screen, headsets, car). WKWebView owns the
-// WebRTC audio, so this plugin never activates or reconfigures the AVAudioSession
-// for a call; it only reads the current route and overrides output/input ports.
+// CallKit owns the system call UI (lock screen, headsets, car). We configure
+// AVAudioSession (.playAndRecord, .voiceChat) before CallKit activates it,
+// while WKWebView drives the WebRTC audio; we do not call setActive(true).
 // All state is touched on the main queue (the CXProvider delegate queue is main).
 
 /// One call the web layer knows about, either ringing (incoming, unanswered) or in progress.
@@ -53,6 +53,9 @@ public class CallServicePlugin: CAPPlugin, CAPBridgedPlugin, CXProviderDelegate 
         CAPPluginMethod(name: "openFullScreenIntentSettings", returnType: CAPPluginReturnPromise),
     ]
 
+    /// True when any CallKit call is active or ringing (checked by WebBundlePlugin before background reload).
+    static var hasActiveCall: Bool = false
+
     private var provider: CXProvider?
     private let callController = CXCallController()
     /// Calls by CallKit UUID, and the UUID of each call by "userId|roomId" key.
@@ -61,7 +64,7 @@ public class CallServicePlugin: CAPPlugin, CAPBridgedPlugin, CXProviderDelegate 
     private var routeObserver: NSObjectProtocol?
 
     public override func load() {
-        let configuration = CXProviderConfiguration(localizedName: "Zam")
+        let configuration = CXProviderConfiguration()
         configuration.supportsVideo = true
         configuration.maximumCallsPerCallGroup = 1
         configuration.supportedHandleTypes = [.generic]
@@ -253,6 +256,7 @@ public class CallServicePlugin: CAPPlugin, CAPBridgedPlugin, CXProviderDelegate 
         log("provider reset")
         callsByUUID.removeAll()
         callsByKey.removeAll()
+        CallServicePlugin.hasActiveCall = false
     }
 
     public func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
@@ -260,6 +264,7 @@ public class CallServicePlugin: CAPPlugin, CAPBridgedPlugin, CXProviderDelegate 
             action.fail()
             return
         }
+        configureAudioSession()
         provider.reportOutgoingCall(with: action.callUUID, connectedAt: Date())
         action.fulfill()
     }
@@ -269,6 +274,7 @@ public class CallServicePlugin: CAPPlugin, CAPBridgedPlugin, CXProviderDelegate 
             action.fail()
             return
         }
+        configureAudioSession()
         if !record.answered {
             record.answered = true
             // retainUntilConsumed: the app may have been launched by this answer, and
@@ -308,7 +314,8 @@ public class CallServicePlugin: CAPPlugin, CAPBridgedPlugin, CXProviderDelegate 
     }
 
     public func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
-        // WKWebView drives the WebRTC audio; do not reconfigure the session here.
+        // Category/mode are configured before CallKit activates the session;
+        // WKWebView drives the WebRTC audio.
         log("audio session activated")
     }
 
@@ -333,6 +340,7 @@ public class CallServicePlugin: CAPPlugin, CAPBridgedPlugin, CXProviderDelegate 
     private func register(_ record: CallRecord) {
         callsByUUID[record.uuid] = record
         callsByKey[record.key] = record.uuid
+        CallServicePlugin.hasActiveCall = !callsByUUID.isEmpty
     }
 
     private func unregister(_ record: CallRecord) {
@@ -340,6 +348,7 @@ public class CallServicePlugin: CAPPlugin, CAPBridgedPlugin, CXProviderDelegate 
         if callsByKey[record.key] == record.uuid {
             callsByKey[record.key] = nil
         }
+        CallServicePlugin.hasActiveCall = !callsByUUID.isEmpty
     }
 
     /// Ends the matching calls on the system side. Records are removed first, so the
@@ -393,6 +402,15 @@ public class CallServicePlugin: CAPPlugin, CAPBridgedPlugin, CXProviderDelegate 
     }
 
     // MARK: - Audio routes
+
+    private func configureAudioSession() {
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth, .allowBluetoothA2DP])
+        } catch {
+            log("configureAudioSession failed: \(error.localizedDescription)")
+        }
+    }
 
     private func routeName(_ port: AVAudioSession.Port) -> String? {
         if port == .builtInReceiver { return "earpiece" }

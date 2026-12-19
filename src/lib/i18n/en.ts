@@ -2099,6 +2099,23 @@ export const en = {
         "Active: managed by the Companion Push PWA.",
     "notificationSettings.iosPushActiveOff":
         "Push notifications are turned off on this iOS device.",
+    "notificationSettings.iosPushCustomHostWarning":
+        "The default Zam relay only forwards to bark.crafty.moe, api.day.app, and ntfy.sh. Custom hosts require a self-hosted relay with allow_arbitrary_hosts enabled, or delivery will fail silently.",
+    "notificationSettings.iosPushPwaRefresh": "Refresh status",
+    "notificationSettings.iosPushPwaChecking": "Checking...",
+    "notificationSettings.iosPushPwaStep1":
+        "Open the setup link in Safari, tap Share, and choose Add to Home Screen.",
+    "notificationSettings.iosPushPwaStep2Connected":
+        "Zam Push connected ({deviceId}).",
+    "notificationSettings.iosPushPwaStep2Waiting":
+        "Waiting for you to sign in to Zam Push on your Home Screen.",
+    "notificationSettings.iosPushPwaStep3Pending":
+        "Verify Zam Push after signing in so it can decrypt message previews.",
+    "notificationSettings.iosPushPwaStep3Verified":
+        "Zam Push device verified for encrypted messages.",
+    "notificationSettings.iosPushPwaStep3Unverified":
+        "Verify this Zam Push device to decrypt message previews.",
+    "notificationSettings.iosPushPwaVerifyButton": "Verify device",
 
     // src/lib/components/layout/NotificationsPanel.svelte
     "notificationsPanel.clearAll": "Clear all",

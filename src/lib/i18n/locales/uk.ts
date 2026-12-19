@@ -5810,6 +5810,23 @@ const messages: Partial<Record<MessageKey, string>> = {
     "quickActions.mySubspace": "Мій підпростір",
     "spaceSidebar.createSubspace": "Створити підпростір",
     "roomList.createRoomInSubspace": "Створити кімнату в підпросторі",
+    "notificationSettings.iosPushCustomHostWarning":
+        "Стандартний релей Zam пересилає сповіщення лише на bark.crafty.moe, api.day.app та ntfy.sh. Для власних хостів потрібен власний релей з увімкненим allow_arbitrary_hosts, інакше доставка тихо зазнаватиме невдачі.",
+    "notificationSettings.iosPushPwaRefresh": "Оновити статус",
+    "notificationSettings.iosPushPwaChecking": "Перевірка...",
+    "notificationSettings.iosPushPwaStep1":
+        "Відкрийте посилання налаштування в Safari, натисніть «Поділитися» та виберіть «На початковий екран».",
+    "notificationSettings.iosPushPwaStep2Connected":
+        "Zam Push підключено ({deviceId}).",
+    "notificationSettings.iosPushPwaStep2Waiting":
+        "Очікування входу в Zam Push з початкового екрана.",
+    "notificationSettings.iosPushPwaStep3Pending":
+        "Після входу підтвердьте Zam Push, щоб він міг розшифровувати попередній перегляд повідомлень.",
+    "notificationSettings.iosPushPwaStep3Verified":
+        "Пристрій Zam Push підтверджено для зашифрованих повідомлень.",
+    "notificationSettings.iosPushPwaStep3Unverified":
+        "Підтвердьте цей пристрій Zam Push для розшифрування попереднього перегляду повідомлень.",
+    "notificationSettings.iosPushPwaVerifyButton": "Підтвердити пристрій",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: uk };

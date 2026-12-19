@@ -5266,6 +5266,23 @@ const messages: Partial<Record<MessageKey, string>> = {
     "quickActions.mySubspace": "我的子空间",
     "spaceSidebar.createSubspace": "创建子空间",
     "roomList.createRoomInSubspace": "在子空间中创建房间",
+    "notificationSettings.iosPushCustomHostWarning":
+        "默认的 Zam 中继仅转发到 bark.crafty.moe、api.day.app 和 ntfy.sh。自定义主机需要启用了 allow_arbitrary_hosts 的自建中继，否则推送将静默失败。",
+    "notificationSettings.iosPushPwaRefresh": "刷新状态",
+    "notificationSettings.iosPushPwaChecking": "检查中...",
+    "notificationSettings.iosPushPwaStep1":
+        "在 Safari 中打开设置链接，点击共享并选择“添加到主屏幕”。",
+    "notificationSettings.iosPushPwaStep2Connected":
+        "Zam Push 已连接 ({deviceId})。",
+    "notificationSettings.iosPushPwaStep2Waiting":
+        "正在等待您从主屏幕登录 Zam Push。",
+    "notificationSettings.iosPushPwaStep3Pending":
+        "登录后请验证 Zam Push，以便其解密消息预览。",
+    "notificationSettings.iosPushPwaStep3Verified":
+        "Zam Push 设备已验证，可用于加密消息。",
+    "notificationSettings.iosPushPwaStep3Unverified":
+        "请验证此 Zam Push 设备以解密消息预览。",
+    "notificationSettings.iosPushPwaVerifyButton": "验证设备",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: zhCN };

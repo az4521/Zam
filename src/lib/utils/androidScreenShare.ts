@@ -80,25 +80,37 @@ export interface AndroidShareEnv {
     RTCRtpScriptTransform?: unknown;
     /** RTCRtpSender.prototype.createEncodedStreams (insertable streams). */
     createEncodedStreams?: unknown;
+    /** HTMLCanvasElement.prototype.captureStream (Safari / iOS WKWebView fallback). */
+    canvasCaptureStream?: boolean;
 }
 
-/** Whether the WebView can build the placeholder track and its worker. */
+/** Whether the WebView can build the placeholder track (generator or canvas fallback). */
 export function androidWebViewCanShare(env: AndroidShareEnv): boolean {
-    return (
+    const chromiumPath =
         typeof env.MediaStreamTrackGenerator === "function" &&
         typeof env.Worker === "function" &&
-        typeof env.OffscreenCanvas === "function"
-    );
+        typeof env.OffscreenCanvas === "function";
+    const safariPath =
+        env.canvasCaptureStream === true &&
+        typeof env.Worker === "function" &&
+        typeof env.RTCRtpScriptTransform === "function";
+    return chromiumPath || safariPath;
 }
 
 /** Whether a room can take the substituted frames: an encrypted room through
- *  the E2EE worker (insertable streams), a plain one through the sender's
- *  RTCRtpScriptTransform. */
+ *  the E2EE worker (insertable streams or RTCRtpScriptTransform), a plain one
+ *  through the sender's RTCRtpScriptTransform. */
 export function androidRoomCanShare(
     env: AndroidShareEnv,
     encrypted: boolean,
 ): boolean {
     if (!androidWebViewCanShare(env)) return false;
+    const hasChromium =
+        typeof env.MediaStreamTrackGenerator === "function" &&
+        typeof env.OffscreenCanvas === "function";
+    if (!hasChromium) {
+        return typeof env.RTCRtpScriptTransform === "function";
+    }
     return encrypted
         ? typeof env.createEncodedStreams === "function"
         : typeof env.RTCRtpScriptTransform === "function";
@@ -111,11 +123,15 @@ export function androidShareEnv(): AndroidShareEnv {
         typeof RTCRtpSender !== "undefined"
             ? (RTCRtpSender.prototype as unknown as Record<string, unknown>)
             : undefined;
+    const canvasCaptureStream =
+        typeof HTMLCanvasElement !== "undefined" &&
+        typeof HTMLCanvasElement.prototype.captureStream === "function";
     return {
         MediaStreamTrackGenerator: g.MediaStreamTrackGenerator,
         Worker: g.Worker,
         OffscreenCanvas: g.OffscreenCanvas,
         RTCRtpScriptTransform: g.RTCRtpScriptTransform,
         createEncodedStreams: sender?.createEncodedStreams,
+        canvasCaptureStream,
     };
 }

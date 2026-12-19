@@ -15,7 +15,7 @@ const ADVERT_TTL_MS = 60_000;
 
 /**
  * Where the lookups come from. Production wires the native git ref fetch
- * (desktop shell, Android) and the GitHub API; tests inject fakes.
+ * (desktop shell, Android, iOS) and the GitHub API; tests inject fakes.
  */
 export interface CommitShaDeps {
     /** True when this device can fetch git ref advertisements itself. */
@@ -96,14 +96,14 @@ export function createCommitShaResolver(
     };
 }
 
-let androidPlugin: {
+let mobilePlugin: {
     fetch(o: {
         owner: string;
         repo: string;
     }): Promise<{ text: string | null } | null | undefined>;
 } | null = null;
 
-function isAndroid(): boolean {
+function isMobileNativePlatform(): boolean {
     try {
         return Capacitor.isNativePlatform() && isMobileNative();
     } catch {
@@ -116,15 +116,16 @@ function desktopGitRefs() {
 }
 
 const productionDeps: CommitShaDeps = {
-    nativeAvailable: () => desktopGitRefs() !== undefined || isAndroid(),
+    nativeAvailable: () =>
+        desktopGitRefs() !== undefined || isMobileNativePlatform(),
     nativeRefsText: async (owner, repo) => {
         const desktop = desktopGitRefs();
         if (desktop) return desktop.fetch(owner, repo);
-        if (!androidPlugin) {
-            androidPlugin =
-                registerPlugin<NonNullable<typeof androidPlugin>>("GitRefs");
+        if (!mobilePlugin) {
+            mobilePlugin =
+                registerPlugin<NonNullable<typeof mobilePlugin>>("GitRefs");
         }
-        const r = await androidPlugin.fetch({ owner, repo });
+        const r = await mobilePlugin.fetch({ owner, repo });
         return r && typeof r.text === "string" ? r.text : null;
     },
     api: (url, init) => fetch(url, init),
@@ -137,7 +138,7 @@ const resolver = createCommitShaResolver(productionDeps);
 /**
  * Resolve a branch to a commit SHA. Called ONLY at install, update, and the
  * boot migration for unpinned plugins. Tries the git ref advertisement on
- * desktop and Android (not rate limited), then the GitHub API. Throws on failure.
+ * desktop, Android, and iOS (not rate limited), then the GitHub API. Throws on failure.
  * Shared by plugin installs (pluginBoot.ts) and widget installs (widgetRepo.ts).
  */
 export function resolveCommitSha(ref: Ref): Promise<string> {

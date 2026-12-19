@@ -41,6 +41,8 @@ jobs:
                   VITE_TG_PROXY_URL: ${{ secrets.TG_PROXY_URL }}
                   VITE_TG_PROXY_KEY: ${{ secrets.TG_PROXY_KEY }}
             - run: npx cap sync ios
+            - name: Fingerprint the iOS shell
+              run: node scripts/gen-ios-shell-hash.mjs
             - name: Build the app
               run: |
                   set -euo pipefail
@@ -72,6 +74,9 @@ jobs:
                   codesign --force --sign - \
                     --entitlements ios/App/ShareExtension/ShareExtension.entitlements \
                     "$APP/PlugIns/ShareExtension.appex"
+                  codesign --force --sign - \
+                    --entitlements ios/App/ScreenShareExtension/ScreenShareExtension.entitlements \
+                    "$APP/PlugIns/ScreenShareExtension.appex"
                   codesign --force --sign - --entitlements ios/App/App/App.entitlements "$APP"
                   mkdir -p "$RUNNER_TEMP/ipa/Payload" release-files
                   cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
