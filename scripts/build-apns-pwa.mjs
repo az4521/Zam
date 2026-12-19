@@ -137,6 +137,7 @@ copyFileSync(wasmSrcPath, join(outDir, "matrix_sdk_crypto_wasm_bg.wasm"));
 
 const staticFiles = [
     "index.html",
+    "handoff.js",
     "style.css",
     "sw.js",
     "manifest.json",

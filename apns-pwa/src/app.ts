@@ -55,7 +55,10 @@ let addAccountExpanded = false;
 let registerPushInFlight = false;
 let activeSasController: SasVerificationController | null = null;
 let usePassphraseMode = false;
-let lastHandledHandoffKey: string | null = null;
+// handoff.js may already have handed this page's tap off before app.js ran.
+let lastHandledHandoffKey: string | null =
+    (window as unknown as { __zamHandoffKey?: string }).__zamHandoffKey ??
+    null;
 const refreshInFlight = new Map<string, Promise<PwaAccountRecord | null>>();
 
 function openDb(): Promise<IDBDatabase> {
