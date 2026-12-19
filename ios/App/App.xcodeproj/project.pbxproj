@@ -16,6 +16,7 @@
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		4698995155174952B6D135FB /* CallServicePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55DDFE53459043F899B833C0 /* CallServicePlugin.swift */; };
+		8229C5257BDFAF14ABC508E9 /* AppBadgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16DFE25E26C85F9ECD7882BE /* AppBadgePlugin.swift */; };
 		C4A69F54E7A5448487D3762B /* DebugToolsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB6A159E12884E8AA245E349 /* DebugToolsPlugin.swift */; };
 		B34F1B9ACC3D4AC395BF0078 /* FileTransferPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 850B57170C044F81B7830FFF /* FileTransferPlugin.swift */; };
 		8F6B2EE30D324C92A21092B8 /* HistoryPrefetchPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7898333862204EAC98635277 /* HistoryPrefetchPlugin.swift */; };
@@ -52,6 +53,7 @@
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		55DDFE53459043F899B833C0 /* CallServicePlugin.swift */ = {isa = PBXFileReference; name = "CallServicePlugin.swift"; path = "CallServicePlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		16DFE25E26C85F9ECD7882BE /* AppBadgePlugin.swift */ = {isa = PBXFileReference; name = "AppBadgePlugin.swift"; path = "AppBadgePlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		CB6A159E12884E8AA245E349 /* DebugToolsPlugin.swift */ = {isa = PBXFileReference; name = "DebugToolsPlugin.swift"; path = "DebugToolsPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		850B57170C044F81B7830FFF /* FileTransferPlugin.swift */ = {isa = PBXFileReference; name = "FileTransferPlugin.swift"; path = "FileTransferPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		7898333862204EAC98635277 /* HistoryPrefetchPlugin.swift */ = {isa = PBXFileReference; name = "HistoryPrefetchPlugin.swift"; path = "HistoryPrefetchPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
@@ -146,6 +148,7 @@
 		869F7B82CDF14A40BA1391AC /* Plugins */ = {
 			isa = "PBXGroup";
 			children = (
+				16DFE25E26C85F9ECD7882BE /* AppBadgePlugin.swift */,
 				55DDFE53459043F899B833C0 /* CallServicePlugin.swift */,
 				CB6A159E12884E8AA245E349 /* DebugToolsPlugin.swift */,
 				850B57170C044F81B7830FFF /* FileTransferPlugin.swift */,
@@ -327,6 +330,7 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				4698995155174952B6D135FB /* CallServicePlugin.swift in Sources */,
+				8229C5257BDFAF14ABC508E9 /* AppBadgePlugin.swift in Sources */,
 				C4A69F54E7A5448487D3762B /* DebugToolsPlugin.swift in Sources */,
 				B34F1B9ACC3D4AC395BF0078 /* FileTransferPlugin.swift in Sources */,
 				8F6B2EE30D324C92A21092B8 /* HistoryPrefetchPlugin.swift in Sources */,

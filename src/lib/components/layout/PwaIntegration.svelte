@@ -3,6 +3,7 @@
     import { getLoudNotificationCount } from "$lib/stores/notifications.svelte";
     import { voiceCallState } from "$lib/stores/voiceCall.svelte";
     import { syncAppBadge } from "$lib/utils/appBadge";
+    import { badgeNavigator } from "$lib/nativeBadge";
     import {
         createWakeLockController,
         type WakeLockController,
@@ -19,14 +20,14 @@
         return () => {
             controller.dispose();
             wake = null;
-            syncAppBadge(0);
+            syncAppBadge(0, badgeNavigator());
         };
     });
 
     // Badge follows the loud notification count.
     $effect(() => {
         const count = getLoudNotificationCount();
-        untrack(() => syncAppBadge(count));
+        untrack(() => syncAppBadge(count, badgeNavigator()));
     });
 
     // Keep the screen awake only for connected video calls.

@@ -198,11 +198,30 @@ export async function initPush(
     }
 }
 
+/** The notification permission on iOS, asking first when `ask` and undecided. */
+async function iosNotificationPermission(ask: boolean): Promise<string> {
+    try {
+        let permission = await PushNotifications.checkPermissions();
+        if (ask && permission.receive === "prompt") {
+            permission = await PushNotifications.requestPermissions();
+        }
+        return permission.receive;
+    } catch {
+        return "unknown";
+    }
+}
+
 async function initIosSideloadPush(
     matrixClient: import("matrix-js-sdk").MatrixClient,
 ): Promise<void> {
     const config = getIosSideloadPushConfig();
-    pushDebug.permission = "granted";
+    // Bark, ntfy and the push PWA post through their own apps, so this
+    // permission does not gate delivery. It covers what Zam shows itself: the
+    // icon badge (appBadge.ts) and its own notifications. Asked once a push
+    // mode is chosen, which is when notifications are clearly wanted.
+    pushDebug.permission = await iosNotificationPermission(
+        config.mode !== "off",
+    );
 
     if (config.mode === "bark" || config.mode === "ntfy") {
         const validation =
