@@ -1740,6 +1740,10 @@
     // (see isGroupPingOfUser): a sender whose client did not expand the group
     // into m.mentions would otherwise leave its members unhighlighted.
     const highlightedIds = $derived.by(() => {
+        // Encrypted mentions decrypt after the row first renders: the list
+        // array is not replaced then, so the tick is what makes the set
+        // re-evaluate and the highlight appear at all.
+        void messagesState.timelineTick;
         const groups = mentionGroupsFor(roomId);
         const me = getOwnUserId();
         return new Set(

@@ -282,6 +282,9 @@ html,
     --zam-spoiler-bg: #000000;
 
     --zam-own-bubble: var(--zam-accent-fill);
+    /* The tertiary surface is #000 too, so the neutral bubble would vanish
+       into the AMOLED background. Use the selected shade (visibly elevated). */
+    --zam-other-bubble: var(--zam-bg-selected);
 }
 
 * {
@@ -510,6 +513,15 @@ body {
 .own-bubble .message-body {
     color: #fff;
 }
+/* Reply quote and its muted icon sit inside the bubble too: keep them
+   readable against the accent fill instead of the theme's secondary grey. */
+.own-bubble .reply-quote {
+    color: #fff;
+}
+.own-bubble .reply-quote .text-zam-textSecondary,
+.own-bubble .reply-quote .text-zam-textMuted {
+    color: rgb(255 255 255 / 0.82);
+}
 /* Links in own bubbles: white + underline (computed link colour is ~1.8:1 on the bubble). */
 .own-bubble .message-body .room-mention,
 .own-bubble .message-body .group-mention,
@@ -550,7 +562,7 @@ body {
     width: fit-content;
     padding: 0.5rem 0.75rem;
     border-radius: 1rem;
-    background: var(--zam-bg-tertiary);
+    background: var(--zam-other-bubble, var(--zam-bg-tertiary));
 }
 .own-bubble.own-bubble-start {
     margin-inline-start: 0;
