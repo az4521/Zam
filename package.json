@@ -165,9 +165,11 @@
         "@capacitor/push-notifications": "^8.0.3",
         "@homebridge/dbus-native": "^0.7.9",
         "@lottiefiles/dotlottie-web": "0.82.1",
+        "@wasm-audio-decoders/ogg-vorbis": "^0.1.20",
         "electron-updater": "^6.3.9",
         "hls.js": "1.7.4",
         "matrix-widget-api": "^1.20.0",
+        "opus-decoder": "^0.7.12",
         "uiohook-napi": "^1.5.5",
         "ws": "8.22.1"
     },

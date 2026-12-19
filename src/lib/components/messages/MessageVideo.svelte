@@ -41,6 +41,7 @@
     import { GIF_STREAM_MIN_BYTES } from "$lib/utils/streamThresholds";
     import { needsCanvasWebmPlayer } from "$lib/utils/webmPlayback";
     import { webmCanvasGif } from "$lib/actions/webmCanvasGif";
+    import WebmMediaPlayer from "./WebmMediaPlayer.svelte";
     import LazyLightbox from "$lib/components/ui/LazyLightbox.svelte";
 
     interface Props {
@@ -165,6 +166,20 @@
     function onPlainStreamBroke() {
         if (videoUseStream && !videoForceBlob) {
             videoForceBlob = true;
+            videoAttempt += 1;
+            return;
+        }
+        // A plain (non-GIF) WebM this <video> cannot play: draw it on the
+        // canvas player instead (muted and looping, it has no audio).
+        if (
+            !gifCandidate &&
+            !webmFallback &&
+            !gifCanvasFailed &&
+            needsCanvasWebmPlayer(videoMimetype)
+        ) {
+            webmFallback = true;
+            gifCanvasReady = false;
+            videoStreamReady = false;
             videoAttempt += 1;
             return;
         }
@@ -413,7 +428,11 @@
     );
     let gifCanvasFailed = $state(false);
     let gifCanvasReady = $state(false);
-    const useGifCanvas = $derived(gifWebm && !gifCanvasFailed);
+    // Set when a non-GIF WebM failed in <video> (see onPlainStreamBroke).
+    let webmFallback = $state(false);
+    const useGifCanvas = $derived(
+        (gifWebm && !gifCanvasFailed) || webmFallback,
+    );
     async function fetchGifWebmBytes(): Promise<Uint8Array> {
         const src = videoSrc;
         if (!src) throw new Error("No video source");
@@ -433,6 +452,12 @@
         console.error("WebM GIF canvas failed, using the video element", err);
         gifCanvasFailed = true;
         gifCanvasReady = false;
+        if (webmFallback) {
+            // Nothing left to try for a plain WebM.
+            webmFallback = false;
+            videoFailed = true;
+            return;
+        }
         // Plays the <video> path from the start (it decrypts or streams as usual).
         playVideo();
     }
@@ -515,7 +540,23 @@
         style={boxStyle}
         use:touchReveal
     >
-        {#if useGifCanvas}
+        {#if useGifCanvas && !gifCandidate}
+            <!-- A plain WebM <video> cannot play: sound and controls included
+             (see webmMediaPlayer.ts). -->
+            <WebmMediaPlayer
+                fetchBytes={fetchGifWebmBytes}
+                aspect={effectiveVideoAspect}
+                poster={videoThumbnailUrl && !videoThumbFailed
+                    ? videoThumbnailUrl
+                    : null}
+                label={filename || t("messageItem.video")}
+                onFail={onGifCanvasFail}
+                onSize={(w, h) => {
+                    learnMediaSize(videoSizeKey, w, h);
+                    measuredVideoSize = { width: w, height: h };
+                }}
+            />
+        {:else if useGifCanvas}
             <!-- The same GIF drawn by the canvas player (see webmCanvasPlayer.ts).
              The poster holds the box until the first frame is on the canvas. -->
             {#if videoThumbnailUrl && !videoThumbFailed && !gifCanvasReady}
@@ -534,20 +575,24 @@
                     onReady: onGifCanvasReady,
                     onFail: onGifCanvasFail,
                 }}
-                role="button"
-                tabindex="0"
-                aria-label={t("messageItem.gifOpen")}
-                onclick={openGifLightbox}
-                onkeydown={onGifKey}
-                class="w-full h-full rounded-lg block object-cover cursor-zoom-in {gifCanvasReady
+                role={gifCandidate ? "button" : undefined}
+                tabindex={gifCandidate ? 0 : undefined}
+                aria-label={gifCandidate ? t("messageItem.gifOpen") : undefined}
+                onclick={gifCandidate ? openGifLightbox : undefined}
+                onkeydown={gifCandidate ? onGifKey : undefined}
+                class="w-full h-full rounded-lg block {gifCandidate
+                    ? 'object-cover cursor-zoom-in'
+                    : 'object-contain bg-black'} {gifCanvasReady
                     ? ''
                     : 'hidden'}"
                 style={`aspect-ratio: ${effectiveVideoAspect};`}
             ></canvas>
-            <span
-                class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none opacity-0 group-hover/vid:opacity-100 transition-opacity"
-                >{t("messageItem.gifBadge")}</span
-            >
+            {#if gifCandidate}
+                <span
+                    class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none opacity-0 group-hover/vid:opacity-100 transition-opacity"
+                    >{t("messageItem.gifBadge")}</span
+                >
+            {/if}
         {:else if gifCandidate}
             <!-- A GIF-like clip: muted and looping, with no controls, so nothing
              can unmute it (see playWhenVisible). -->
