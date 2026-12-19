@@ -1705,6 +1705,10 @@ export const en = {
     "messageItem.revealSpoiler": "Reveal spoiler",
     "messageItem.decryptingVideo": "Decrypting video...",
     "messageItem.couldnTDecryptVideo": "Couldn't decrypt video",
+    "messageItem.couldnTDownloadVideo": "Couldn't download video",
+    "messageItem.couldnTDownloadImage": "Couldn't download image",
+    "messageItem.mediaTooLargeForServer":
+        "Too large for your server to fetch ({size}, limit {limit})",
     "messageItem.video": "Video",
     "messageItem.canTBePlayedHere": "Can't be played here",
     "messageItem.playbackFailedClickToRetry":

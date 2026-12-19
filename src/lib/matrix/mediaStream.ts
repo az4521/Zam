@@ -1,5 +1,6 @@
 import { matrixClient } from "./runtime";
 import { isSameOrigin } from "$lib/utils/mxcUri";
+import { MediaFetchError } from "$lib/utils/mediaFailure";
 import {
     createStreamDecryptor,
     type EncryptedFileInfo,
@@ -81,7 +82,12 @@ export async function openAuthedReader(
         },
         signal: opts.signal,
     });
-    if (!resp.ok) throw new Error(`Media fetch failed: ${resp.status}`);
+    if (!resp.ok) {
+        throw new MediaFetchError(
+            `Media fetch failed: ${resp.status}`,
+            resp.status,
+        );
+    }
     const ranged = offset > 0 && resp.status === 206;
     if (
         ranged &&

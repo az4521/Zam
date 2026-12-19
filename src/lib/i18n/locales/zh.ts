@@ -1627,6 +1627,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.revealSpoiler": "显示剧透",
     "messageItem.decryptingVideo": "正在解密视频...",
     "messageItem.couldnTDecryptVideo": "无法解密视频",
+    "messageItem.couldnTDownloadVideo": "无法下载视频",
+    "messageItem.couldnTDownloadImage": "无法下载图片",
+    "messageItem.mediaTooLargeForServer":
+        "文件过大，你的服务器无法获取（{size}，上限 {limit}）",
     "messageItem.video": "视频",
     "messageItem.canTBePlayedHere": "无法在此播放",
     "messageItem.playbackFailedClickToRetry": "播放失败 · 点击重试",

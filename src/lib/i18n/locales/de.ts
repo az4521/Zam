@@ -1593,6 +1593,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageItem.decryptingVideo": "Video wird entschlüsselt...",
     "messageItem.couldnTDecryptVideo":
         "Video konnte nicht entschlüsselt werden",
+    "messageItem.couldnTDownloadVideo":
+        "Video konnte nicht heruntergeladen werden",
+    "messageItem.couldnTDownloadImage":
+        "Bild konnte nicht heruntergeladen werden",
+    "messageItem.mediaTooLargeForServer":
+        "Zu groß für deinen Server ({size}, Limit {limit})",
     "messageItem.video": "Video",
     "messageItem.canTBePlayedHere": "Kann hier nicht abgespielt werden",
     "messageItem.playbackFailedClickToRetry":

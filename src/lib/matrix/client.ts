@@ -690,6 +690,7 @@ export {
     fetchRawAttachment,
     fetchRawDecryptedAttachment,
     fetchMediaBytes,
+    explainMediaFailure,
     getContentType,
     fetchRoomMediaPage,
     uploadContent,
