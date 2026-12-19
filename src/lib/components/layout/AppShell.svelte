@@ -986,6 +986,7 @@
         userId: string,
         roomId: string,
         eventId?: string | null,
+        joinCall = false,
     ) {
         if (!accountsState.registry.accounts.some((a) => a.userId === userId)) {
             // Say so rather than leave the tap looking ignored.
@@ -1000,6 +1001,7 @@
             userId,
             roomId,
             ...(eventId ? { eventId } : {}),
+            ...(joinCall ? { joinCall: true } : {}),
         });
         void switchToAccount(userId);
     }
@@ -2137,10 +2139,10 @@
                 );
                 if (decision.action === "navigate")
                     acceptIncomingCall(decision.roomId);
-                // Another account's call: switch to it and open the room. The
-                // call has to be joined from there; it may be over by then.
+                // Another account's call: switch to it, then join if the
+                // switch was quick (the pending route drops a stale join).
                 else if (decision.reason === "other-account" && userId)
-                    switchAccountForNotification(userId, roomId, eventId);
+                    switchAccountForNotification(userId, roomId, eventId, true);
             } else {
                 // A plain tap opens the room AND jumps to the notified message.
                 routeNotificationTap(roomId, userId, eventId);
@@ -3031,7 +3033,9 @@
         // A notification tapped for this account while another was active:
         // the switch reloaded into this account, so open the room now.
         const pendingRoute = takePendingRoute(localStorage, auth.userId);
-        if (pendingRoute) {
+        if (pendingRoute?.joinCall) {
+            acceptIncomingCall(pendingRoute.roomId);
+        } else if (pendingRoute) {
             markRoomLaunchedUnread(pendingRoute.roomId);
             navigateToRoom(pendingRoute.roomId, pendingRoute.eventId);
         }
@@ -3198,6 +3202,11 @@
             const handleZamDeepLink = (rawUrl: string) => {
                 const parsed = parseZamDeepLinkUrl(rawUrl);
                 if (!parsed) return;
+                // A tapped Bark / ntfy / push-PWA notification is the user
+                // opening the app: count it as input, so the read-receipt gate
+                // (idle after 3 min without input) marks the room read and the
+                // relay then clears the provider's notification.
+                noteUserInput();
                 const resolvedUserId =
                     parsed.userId ??
                     (parsed.pushTag

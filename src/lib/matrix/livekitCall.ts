@@ -10,6 +10,7 @@
  */
 import { t } from "$lib/i18n";
 import {
+    ClientEvent,
     ClientPrefix,
     EventType,
     Method,
@@ -17,6 +18,7 @@ import {
     type MatrixEvent,
     type Room,
 } from "matrix-js-sdk";
+import { waitForRoomArrival } from "$lib/utils/roomArrival";
 import type * as LivekitClient from "livekit-client";
 import {
     createShareCropProcessor,
@@ -3281,10 +3283,37 @@ async function connectRemoteSfu(
  * `onVoiceConnStateChanged` / `getActiveVoiceRoomId`, not the returned
  * promise.
  */
+/** How long a join waits for a room the first sync has not delivered yet. */
+const JOIN_ROOM_WAIT_MS = 20_000;
+
+/**
+ * The room to join, waiting for it when it is not in the store yet. A call
+ * answered from a notification (Bark's ring on iOS, a CallKit answer) can
+ * start the app cold, and the join then runs before sync has the room.
+ */
+async function roomForJoin(
+    client: MatrixClient,
+    roomId: string,
+): Promise<Room | null> {
+    const handle = waitForRoomArrival<Room>(roomId, client.getRoom(roomId));
+    if (handle.settled()) return handle.result;
+    const onRoom = (room: Room) => handle.onRoomArrived(room.roomId, room);
+    const timer = setTimeout(() => handle.onTimeout(), JOIN_ROOM_WAIT_MS);
+    client.on(ClientEvent.Room, onRoom);
+    try {
+        return await handle.result;
+    } finally {
+        clearTimeout(timer);
+        client.off(ClientEvent.Room, onRoom);
+    }
+}
+
 export async function joinVoiceCall(roomId: string): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    const room = matrixClient.getRoom(roomId);
-    if (!room) throw new Error(t("client.unknownRoom"));
+    const owner = matrixClient;
+    const room = await roomForJoin(owner, roomId);
+    if (!room || matrixClient !== owner)
+        throw new Error(t("client.unknownRoom"));
     const seq = ++voiceJoinSeq;
     // Start the chunk fetch now so it overlaps leaveVoiceCallInternal(), the
     // mic permission prompt and configuredRtcFoci(); it is awaited just
