@@ -107,6 +107,26 @@ describe("WidgetHistoryCache entries", () => {
         ).toBeUndefined();
     });
 
+    it("visits only the owner's items under a room prefix", () => {
+        const cache = clockCache();
+        cache.put(KEY, owner, scan(["b", "a"], "t"));
+        cache.put(
+            "@me:example.org|!other:x|m.room.message",
+            owner,
+            scan(["c"], "t"),
+        );
+        cache.put(
+            "@me:example.org|!room:example.org|m.room.topic",
+            other,
+            scan(["d"], "t"),
+        );
+        const seen: string[] = [];
+        cache.forEachItem("@me:example.org|!room:example.org|", owner, (it) =>
+            seen.push(it.id),
+        );
+        expect(seen).toEqual(["b", "a"]);
+    });
+
     it("clears everything", () => {
         const cache = clockCache();
         cache.put(KEY, owner, scan(["a"], "t"));

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { EventEmitter } from "events";
 import {
+    ClientEvent,
     ClientPrefix,
     Direction,
     MatrixError,
@@ -380,6 +381,27 @@ describe("mountWidget", () => {
             { liveEvent: false },
         );
         expect(feedState).not.toHaveBeenCalled();
+        m.dispose();
+    });
+
+    it("feeds a live redaction that the SDK left out of the room timeline", () => {
+        const { m, feed } = readyWidget();
+        const ev = new MatrixEvent({
+            type: "m.room.redaction",
+            event_id: "$r2",
+            room_id: ROOM,
+            sender: "@me:example.org",
+            origin_server_ts: 1700,
+            redacts: "$game",
+            content: { redacts: "$game", reason: "Deleted game" },
+        });
+        fakeClient.emit(ClientEvent.Event, ev);
+        expect(feed).toHaveBeenCalledTimes(1);
+        expect(feed.mock.calls[0][0]).toMatchObject({
+            type: "m.room.redaction",
+            event_id: "$r2",
+            redacts: "$game",
+        });
         m.dispose();
     });
 });
@@ -1644,6 +1666,90 @@ describe("ZamWidgetDriver timeline backfill", () => {
             expect(ids(await read())).toEqual(["$m2"]);
             fake.createMessagesRequest = vi.fn(base);
             expect(ids(await read())).toEqual(["$m0", "$m1", "$m2"]);
+        });
+
+        it("updates a cached event redacted on the server when the scan overlaps it", async () => {
+            twoPages();
+            await read();
+            pages.set("tok1", {
+                chunk: [
+                    {
+                        ...serverMsg("$m1", 1500),
+                        content: {},
+                        unsigned: {
+                            redacted_because: {
+                                type: "m.room.redaction",
+                                content: { reason: "Deleted 8-Ball game x" },
+                            },
+                        },
+                    },
+                ],
+                end: "tok2",
+            });
+            const again = await read();
+            expect(again.find((e) => e.event_id === "$m1")?.content).toEqual(
+                {},
+            );
+            const cached = await driver().readCachedEvent(ROOM, "$m1");
+            expect(cached?.getContent()).toEqual({});
+            expect(cached?.isRedacted()).toBe(true);
+        });
+
+        it("applies a live redaction to cached history and exposes the redaction to reads", async () => {
+            twoPages();
+            await read();
+            const redaction = new MatrixEvent({
+                type: "m.room.redaction",
+                event_id: "$r1",
+                room_id: ROOM,
+                sender: "@me:example.org",
+                origin_server_ts: 1600,
+                redacts: "$m1",
+                content: { reason: "Deleted game" },
+            });
+            fakeClient.emit(ClientEvent.Event, redaction);
+            const again = await read();
+            expect(again.find((e) => e.event_id === "$m1")?.content).toEqual(
+                {},
+            );
+            const redactions = await read(driver(), [
+                ROOM,
+                "m.room.redaction",
+                undefined,
+                undefined,
+                400,
+                undefined,
+            ]);
+            expect(redactions.map((e) => e.event_id)).toContain("$r1");
+            expect(redactions[0]).toMatchObject({ redacts: "$m1" });
+        });
+
+        it("repairs cached history from a server redaction read", async () => {
+            twoPages();
+            await read();
+            pages.set("tokR", {
+                chunk: [
+                    {
+                        ...serverMsg("$r2", 1600, "m.room.redaction"),
+                        content: { redacts: "$m1", reason: "Deleted game" },
+                    },
+                ],
+            });
+            const tokenBefore = token;
+            token = "tokR";
+            await read(driver(), [
+                ROOM,
+                "m.room.redaction",
+                undefined,
+                undefined,
+                400,
+                undefined,
+            ]);
+            token = tokenBefore;
+            const again = await read();
+            expect(again.find((e) => e.event_id === "$m1")?.content).toEqual(
+                {},
+            );
         });
     });
 });

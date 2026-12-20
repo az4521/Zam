@@ -13,12 +13,12 @@ import {
     Direction,
     Filter,
     MatrixError,
+    MatrixEvent,
     MatrixEventEvent,
     Method,
     RoomEvent,
     RoomStateEvent,
     type MatrixClient,
-    type MatrixEvent,
     type Room,
     UnsupportedStickyEventsEndpointError,
 } from "matrix-js-sdk";
@@ -322,8 +322,41 @@ interface LocalTimelineRead {
     sinceLoaded: boolean;
 }
 
-function readLocalTimeline(room: Room, q: TimelineQuery): LocalTimelineRead {
-    const all = room.getLiveTimeline().getEvents();
+/**
+ * Combines the loaded timeline with extra live events the SDK left out of it
+ * (redactions whose target is no longer loaded), oldest first and by id.
+ */
+function mergeTimelineEvents(
+    timeline: readonly MatrixEvent[],
+    extra: readonly MatrixEvent[],
+): MatrixEvent[] {
+    if (extra.length === 0) return timeline as MatrixEvent[];
+    const seen = new Set<string>();
+    const out: Array<{ event: MatrixEvent; order: number }> = [];
+    let order = 0;
+    for (const event of [...timeline, ...extra]) {
+        const id = event.getId();
+        if (id) {
+            if (seen.has(id)) continue;
+            seen.add(id);
+        }
+        out.push({ event, order: order++ });
+    }
+    return out
+        .sort((a, b) => a.event.getTs() - b.event.getTs() || a.order - b.order)
+        .map((it) => it.event);
+}
+
+function readLocalTimeline(
+    room: Room,
+    q: TimelineQuery,
+    extraEvents: readonly MatrixEvent[] = [],
+): LocalTimelineRead {
+    const timeline = room.getLiveTimeline().getEvents();
+    const all =
+        extraEvents.length > 0
+            ? mergeTimelineEvents(timeline, extraEvents)
+            : timeline;
     const idx = q.since ? all.findIndex((e) => e.getId() === q.since) : -1;
     const candidates = idx >= 0 ? all.slice(idx + 1) : all;
     return {
@@ -363,9 +396,170 @@ const widgetHistory = new WidgetHistoryCache<
     MatrixClient
 >();
 
+/** Cap per room on live redactions remembered outside the loaded timeline. */
+const DROPPED_REDACTION_LIMIT = 400;
+/**
+ * Live redactions the SDK left out of a room's loaded timeline: a redaction
+ * whose target is not in the room is dropped by `eventShouldLiveIn` when
+ * threads are enabled. Widget reads still need them, since backfill only
+ * walks history older than the loaded timeline.
+ */
+let droppedRedactions = new WeakMap<MatrixClient, Map<string, MatrixEvent[]>>();
+const observedRedactionListeners = new WeakMap<
+    MatrixClient,
+    (event: MatrixEvent) => void
+>();
+let observedClient: MatrixClient | null = null;
+
 /** Drops every cached history (tests, and when the client changes). */
 export function clearWidgetHistoryCache(): void {
+    detachHistoryObserver();
     widgetHistory.clear();
+    droppedRedactions = new WeakMap();
+}
+
+function roomHistoryPrefix(client: MatrixClient, roomId: string): string {
+    return `${client.getUserId() ?? ""}|${roomId}|`;
+}
+
+/** The event a redaction targets, from top-level or content (room v11). */
+function redactionTargetId(event: MatrixEvent): string | undefined {
+    const raw = event.event as { redacts?: unknown } | undefined;
+    if (typeof raw?.redacts === "string" && raw.redacts) return raw.redacts;
+    const content = event.getContent() as { redacts?: unknown };
+    return typeof content.redacts === "string" && content.redacts
+        ? content.redacts
+        : undefined;
+}
+
+/** Applies a redaction to every cached event it targets in `roomId`. */
+function applyRedactionToHistory(
+    client: MatrixClient,
+    roomId: string,
+    room: Room,
+    redaction: MatrixEvent,
+): void {
+    const targetId = redactionTargetId(redaction);
+    if (!targetId) return;
+    widgetHistory.forEachItem(
+        roomHistoryPrefix(client, roomId),
+        client,
+        (item) => {
+            if (item.id !== targetId || item.event.isRedacted()) return;
+            item.event.makeRedacted(redaction, room);
+        },
+    );
+}
+
+/**
+ * A fresh server copy of an event the cache holds is redacted. Replace the
+ * cached event, since the server content is authoritative.
+ */
+function refreshCachedRedactedOverlap(
+    client: MatrixClient,
+    room: Room,
+    eventId: string,
+    raw: unknown,
+): void {
+    const unsigned = (raw as { unsigned?: { redacted_because?: unknown } })
+        ?.unsigned;
+    if (!unsigned?.redacted_because) return;
+    const replacement = new MatrixEvent({
+        ...(raw as Record<string, unknown>),
+        room_id: room.roomId,
+    } as never);
+    const prefix = roomHistoryPrefix(client, room.roomId);
+    widgetHistory.forEachItem(prefix, client, (item) => {
+        if (item.id === eventId) item.event = replacement;
+    });
+}
+
+function rememberDroppedRedaction(
+    client: MatrixClient,
+    roomId: string,
+    event: MatrixEvent,
+): void {
+    let byRoom = droppedRedactions.get(client);
+    if (!byRoom) {
+        byRoom = new Map();
+        droppedRedactions.set(client, byRoom);
+    }
+    let list = byRoom.get(roomId);
+    if (!list) {
+        list = [];
+        byRoom.set(roomId, list);
+    }
+    const id = event.getId();
+    if (id && list.some((e) => e.getId() === id)) return;
+    list.push(event);
+    if (list.length > DROPPED_REDACTION_LIMIT) list.shift();
+}
+
+function droppedRedactionsFor(
+    client: MatrixClient,
+    roomId: string,
+): readonly MatrixEvent[] {
+    return droppedRedactions.get(client)?.get(roomId) ?? [];
+}
+
+/** Keeps cached history and dropped-redaction reads in step with live events. */
+function handleLiveClientEvent(client: MatrixClient, event: MatrixEvent): void {
+    if (event.getType() !== "m.room.redaction") return;
+    const roomId = event.getRoomId();
+    if (!roomId) return;
+    const getRoom = (client as { getRoom?: MatrixClient["getRoom"] }).getRoom;
+    const room = typeof getRoom === "function" ? client.getRoom(roomId) : null;
+    if (room) applyRedactionToHistory(client, roomId, room, event);
+    const id = event.getId();
+    if (!id) return;
+    const timeline =
+        room &&
+        typeof (room as { getLiveTimeline?: unknown }).getLiveTimeline ===
+            "function"
+            ? room.getLiveTimeline().getEvents()
+            : [];
+    if (!timeline.some((e) => e.getId() === id))
+        rememberDroppedRedaction(client, roomId, event);
+}
+
+function detachHistoryObserver(): void {
+    if (!observedClient) return;
+    const listener = observedRedactionListeners.get(observedClient);
+    if (listener) {
+        try {
+            observedClient.off(ClientEvent.Event as never, listener as never);
+        } catch {
+            /* the client is already torn down */
+        }
+    }
+    observedClient = null;
+}
+
+function ensureHistoryObserver(client: MatrixClient): void {
+    const emitter = client as unknown as {
+        on?: (ev: string, fn: (event: MatrixEvent) => void) => void;
+        off?: (ev: string, fn: (event: MatrixEvent) => void) => void;
+        listeners?: (ev: string) => unknown[];
+    };
+    if (typeof emitter.on !== "function" || typeof emitter.off !== "function")
+        return;
+    let listener = observedRedactionListeners.get(client);
+    if (!listener) {
+        listener = (event) => handleLiveClientEvent(client, event);
+        observedRedactionListeners.set(client, listener);
+    }
+    const eventName = ClientEvent.Event as string;
+    const alreadyAttached =
+        typeof emitter.listeners === "function"
+            ? emitter.listeners(eventName).includes(listener)
+            : observedClient === client;
+    if (alreadyAttached) {
+        observedClient = client;
+        return;
+    }
+    if (observedClient && observedClient !== client) detachHistoryObserver();
+    emitter.on(eventName, listener);
+    observedClient = client;
 }
 
 /** One backfill read: the scan so far, and what it has taken. */
@@ -417,6 +611,8 @@ interface BackfillPageStep {
     stop: boolean;
     /** Set when the page reached an event the cache already holds. */
     overlapId?: string;
+    /** The server copy of that overlap event, to pick up server-side redactions. */
+    overlapRaw?: unknown;
     /** Where the next older page starts; null at the start of the room. */
     next: string | null;
 }
@@ -450,7 +646,12 @@ async function fetchBackfillPage(
             break;
         }
         if (cachedIds?.has(raw.event_id)) {
-            stop = { stop: true, overlapId: raw.event_id, next: null };
+            stop = {
+                stop: true,
+                overlapId: raw.event_id,
+                overlapRaw: raw,
+                next: null,
+            };
             break;
         }
         batch.push(ctx.mapper({ ...raw, room_id: ctx.room.roomId }));
@@ -467,6 +668,9 @@ async function fetchBackfillPage(
     }
     for (const ev of batch) {
         scan.fetched.push({ id: ev.getId() ?? "", event: ev });
+        // A redaction read also repairs any cached events it covers.
+        if (ev.getType() === "m.room.redaction")
+            applyRedactionToHistory(ctx.client, ctx.room.roomId, ctx.room, ev);
         takeBackfillMatch(ctx, scan, ev);
     }
     if (stop) return stop;
@@ -485,7 +689,7 @@ async function walkBackfillServer(
     scan: BackfillScan,
     from: string | null,
     cachedIds?: ReadonlySet<string>,
-): Promise<{ next: string | null; overlapId?: string }> {
+): Promise<{ next: string | null; overlapId?: string; overlapRaw?: unknown }> {
     let next = from;
     while (
         next !== null &&
@@ -495,7 +699,11 @@ async function walkBackfillServer(
     ) {
         const step = await fetchBackfillPage(ctx, scan, next, cachedIds);
         if (step.overlapId !== undefined)
-            return { next, overlapId: step.overlapId };
+            return {
+                next,
+                overlapId: step.overlapId,
+                overlapRaw: step.overlapRaw,
+            };
         next = step.next;
         if (step.stop) break;
     }
@@ -608,6 +816,13 @@ async function backfillTimeline(
         const cached = widgetHistory.get(key, client);
         const scan = newBackfillScan(local);
         const walk = await walkBackfillServer(ctx, scan, start, cached?.idSet);
+        if (walk.overlapId !== undefined)
+            refreshCachedRedactedOverlap(
+                client,
+                room,
+                walk.overlapId,
+                walk.overlapRaw,
+            );
 
         if (!cached || walk.overlapId === undefined) {
             // No overlap: this scan covers the events from the loaded timeline
@@ -745,6 +960,11 @@ export class ZamWidgetDriver extends WidgetDriver {
     constructor(deps: DriverDeps) {
         super();
         this.deps = deps;
+        try {
+            ensureHistoryObserver(this.client());
+        } catch {
+            // A read attaches the observer once a client is owned.
+        }
     }
 
     private client(): MatrixClient {
@@ -1268,6 +1488,7 @@ export class ZamWidgetDriver extends WidgetDriver {
         deadline: number,
     ): Promise<IRoomEvent[]> {
         const client = this.client();
+        ensureHistoryObserver(client);
         const out: IRoomEvent[] = [];
         for (const id of this.expandRoomIds([roomId])) {
             const room = client.getRoom(id);
@@ -1279,7 +1500,14 @@ export class ZamWidgetDriver extends WidgetDriver {
                 limit,
                 since,
             };
-            const local = readLocalTimeline(room, q);
+            const extraRedactions =
+                eventType === "m.room.redaction"
+                    ? droppedRedactionsFor(client, id)
+                    : [];
+            const local = readLocalTimeline(room, q, extraRedactions);
+            if (eventType === "m.room.redaction" && local.matched.length > 0)
+                for (const redaction of local.matched)
+                    applyRedactionToHistory(client, id, room, redaction);
             // A read that names a state key is a state read: loaded events only.
             const older =
                 stateKey === undefined
@@ -1328,6 +1556,7 @@ export class ZamWidgetDriver extends WidgetDriver {
         eventId: string,
     ): Promise<MatrixEvent | undefined> {
         const client = this.client();
+        ensureHistoryObserver(client);
         const item = widgetHistory.find(
             `${client.getUserId() ?? ""}|${roomId}|`,
             eventId,
@@ -1645,6 +1874,7 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
         return noop;
     }
     const client = owner.client;
+    ensureHistoryObserver(client);
     // A widget the user has open shows in rich presence. A modal of another
     // widget is part of that one, so it does not count again.
     if (!opts.modal) widgetOpened(opts.roomId, opts.widget);
@@ -1808,11 +2038,20 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
                 encrypted,
             ).catch((e) => console.warn("[zam] widget feedToDevice failed", e));
         };
+        // Redactions whose target is not loaded in the room are dropped from
+        // the room timeline by the SDK, so the timeline feed never sees them.
+        // ClientEvent.Event still carries every event that arrived from sync.
+        const onClientEvent = (event: MatrixEvent) => {
+            if (!live() || event.getType() !== "m.room.redaction") return;
+            if (!canFeedRoom(event.getRoomId())) return;
+            feedEvent(event);
+        };
 
         client.on(RoomEvent.Timeline as never, onTimeline as never);
         client.on(RoomStateEvent.Events as never, onState as never);
         client.on(MatrixEventEvent.Decrypted as never, onDecrypted as never);
         client.on(ClientEvent.ToDeviceEvent as never, onToDevice as never);
+        client.on(ClientEvent.Event as never, onClientEvent as never);
         unsubs.push(() => {
             client.off(RoomEvent.Timeline as never, onTimeline as never);
             client.off(RoomStateEvent.Events as never, onState as never);
@@ -1821,6 +2060,7 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
                 onDecrypted as never,
             );
             client.off(ClientEvent.ToDeviceEvent as never, onToDevice as never);
+            client.off(ClientEvent.Event as never, onClientEvent as never);
         });
     };
 
