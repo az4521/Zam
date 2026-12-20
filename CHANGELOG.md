@@ -4,6 +4,26 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.69.6
+
+✨ **New**
+
+- **Themes can carry their own CSS.** Custom themes now have a Theme CSS box, synced across your devices with the rest of the theme. Anything that would load an outside resource (`url()` links, `@import`, external fonts and the like) is stripped, so applying a shared theme can't leak your IP address. `data:` URLs still work.
+- **Shorter theme codes.** Theme codes are now compressed, so they come out about a third of their old length. Older Zam versions can't read the new codes, but older codes still work.
+- **Theme codes are hidden in chat.** A theme code you send shows up as "[Zam theme: Name]" in other clients, while Zam still shows it as a theme you can apply.
+- **Theme repositories.** Plugin repositories can now offer themes. Browse them in the new Themes tab in Plugins, then install, apply and update them from there. Installed themes stay pinned to the exact version you reviewed.
+- **Mention badges for plugins.** Plugins can add their own counters next to the red mention badge in the room list and space bar.
+
+🔄 **Changed**
+
+- **The global custom CSS box is gone.** Its CSS moves into your current custom theme automatically, or into a copy of your current built-in theme named "My theme", and a notice says where it went.
+- **Blue pings are now a plugin.** Install "Blue Pings" from the plugin store to keep blue counters for blue-ping messages. Without it they count as ordinary mentions.
+- **The Example Theme plugin is replaced by real themes** in the official repository: Midnight, Forest and Rose.
+
+🐛 **Fixed**
+
+- **Your avatar and name stay current** in the footer, account switcher and pickers after you change your profile, instead of sometimes showing the old one from a room that hadn't caught up.
+
 ## v1.69.5
 
 ✨ **New**
