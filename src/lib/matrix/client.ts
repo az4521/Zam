@@ -148,6 +148,7 @@ import {
     type NotificationReplyTarget,
 } from "$lib/utils/notificationReply";
 import { withUrlPreviewHints } from "$lib/utils/urlPreviews";
+import { hideThemeCodes } from "$lib/utils/themeCodeMessages";
 import { preloadEmojiPacks } from "$lib/utils/emojiPreload";
 import {
     applyPackMeta,
@@ -4367,6 +4368,7 @@ export async function sendThreadReply(
     // The composer's transform adds the preview list itself (with its
     // bundled previews); adding one here first would make it skip them.
     const base = content as unknown as Record<string, unknown>;
+    // Theme codes are hidden in sendMaybeHidden, after this transform.
     const outgoing = transformContent
         ? transformContent(base)
         : withUrlPreviewHints(base);
@@ -5580,17 +5582,19 @@ export async function sendEmote(
     thread?: { rootEventId: string },
 ): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    const content: Record<string, unknown> = withUrlPreviewHints({
-        msgtype: "m.emote",
-        body,
-        ...(formattedBody
-            ? {
-                  format: "org.matrix.custom.html",
-                  formatted_body: formattedBody,
-              }
-            : {}),
-        "m.mentions": mentions ?? {},
-    });
+    const content: Record<string, unknown> = withUrlPreviewHints(
+        hideThemeCodes({
+            msgtype: "m.emote",
+            body,
+            ...(formattedBody
+                ? {
+                      format: "org.matrix.custom.html",
+                      formatted_body: formattedBody,
+                  }
+                : {}),
+            "m.mentions": mentions ?? {},
+        }),
+    );
     const finalContent = thread
         ? withThreadRelation(
               content,
@@ -6906,9 +6910,10 @@ export async function getDelayedEvent(
  */
 export async function scheduleRoomMessage(
     roomId: string,
-    content: Record<string, unknown>,
+    rawContent: Record<string, unknown>,
     delayMs: number,
 ): Promise<string> {
+    const content = hideThemeCodes(rawContent);
     const owner = captureClient();
     const client = owner.client;
     const room = client.getRoom(roomId);
@@ -8824,31 +8829,37 @@ export async function sendEdit(
         newText,
         newMentions,
     );
-    const newContent: Record<string, unknown> = {
+    const newContent: Record<string, unknown> = hideThemeCodes({
         ...(mediaBase ?? { msgtype: "m.text" }),
         body: newText,
         "m.mentions": resolved,
-    };
-    if (formattedBody) {
-        newContent.format = "org.matrix.custom.html";
-        newContent.formatted_body = formattedBody;
-    }
+        ...(formattedBody
+            ? {
+                  format: "org.matrix.custom.html",
+                  formatted_body: formattedBody,
+              }
+            : {}),
+    });
     const res = await client.sendEvent(
         roomId,
         "m.room.message" as never,
-        withUrlPreviewHints({
-            ...(mediaBase ?? { msgtype: "m.text" }),
-            body: `* ${newText}`,
-            ...(formattedBody
-                ? {
-                      format: "org.matrix.custom.html",
-                      formatted_body: `* ${formattedBody}`,
-                  }
-                : {}),
-            "m.mentions": topLevel,
-            "m.new_content": newContent,
-            "m.relates_to": { rel_type: "m.replace", event_id: eventId },
-        }) as never,
+        withUrlPreviewHints(
+            // The top level carries its own hidden codes (other clients read
+            // it); Zam reads m.new_content, which carries the same list.
+            hideThemeCodes({
+                ...(mediaBase ?? { msgtype: "m.text" }),
+                body: `* ${newText}`,
+                ...(formattedBody
+                    ? {
+                          format: "org.matrix.custom.html",
+                          formatted_body: `* ${formattedBody}`,
+                      }
+                    : {}),
+                "m.mentions": topLevel,
+                "m.new_content": newContent,
+                "m.relates_to": { rel_type: "m.replace", event_id: eventId },
+            }),
+        ) as never,
     );
     const editId = res.event_id;
     // In "latest" and "hidden" modes an earlier version must not outlive this

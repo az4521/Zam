@@ -3370,6 +3370,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.replaceCustomFont": "Substituir fonte personalizada…",
     "themeColorEditor.uploadCustomFont": "Enviar fonte personalizada…",
     "themeColorEditor.themeFont": "Fonte do tema",
+    "themeColorEditor.themeCss": "CSS do tema",
+    "themeColorEditor.themeCssHint":
+        "Vai junto com os links de temas compartilhados e os temas sincronizados. Links, importações e fontes ou imagens externas são removidos.",
+    "themeColorEditor.themeCssRemoved":
+        "Algumas regras serão descartadas: carregam recursos externos ou o CSS está incompleto.",
     "themeColorEditor.themeFontHint":
         "Vai junto com o código do tema. É salva no seu próprio servidor ao salvar o tema.",
     "themeColorEditor.chooseFont": "Escolher fonte",
@@ -3399,6 +3404,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeCode.applyTheme": "Aplicar tema",
     "themeCode.applied": "Tema {name} aplicado",
     "themeCode.undo": "Desfazer",
+    "themeCode.placeholder": "[Tema do Zam: {name}]",
+    "themeCode.placeholderUnnamed": "[Tema do Zam]",
     "themeColorEditor.cannotImportPreset":
         "Não é possível importar a predefinição",
     "themeColorEditor.copy": "{activePresetName} (cópia)",

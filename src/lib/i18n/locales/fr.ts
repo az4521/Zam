@@ -3300,6 +3300,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.replaceCustomFont": "Remplacer la police personnalisée…",
     "themeColorEditor.uploadCustomFont": "Importer une police personnalisée…",
     "themeColorEditor.themeFont": "Police du thème",
+    "themeColorEditor.themeCss": "CSS du thème",
+    "themeColorEditor.themeCssHint":
+        "Transmis avec les liens de thèmes partagés et les thèmes synchronisés. Les liens, imports et polices ou images externes sont supprimés.",
+    "themeColorEditor.themeCssRemoved":
+        "Certaines règles seront ignorées : elles chargent des ressources externes, ou le CSS est incomplet.",
     "themeColorEditor.themeFontHint":
         "Transmise avec le code du thème. Enregistrée sur votre propre serveur à l'enregistrement du thème.",
     "themeColorEditor.chooseFont": "Choisir une police",
@@ -3331,6 +3336,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeCode.applyTheme": "Appliquer le thème",
     "themeCode.applied": "Thème {name} appliqué",
     "themeCode.undo": "Annuler",
+    "themeCode.placeholder": "[Thème Zam : {name}]",
+    "themeCode.placeholderUnnamed": "[Thème Zam]",
     "themeColorEditor.cannotImportPreset":
         "Impossible d'importer le préréglage",
     "themeColorEditor.copy": "{activePresetName} (copie)",

@@ -336,6 +336,10 @@
     import { renderHtml } from "$lib/utils/twemoji";
     import { sanitizeMatrixHtml } from "$lib/utils/sanitizeHtml";
     import { themeCodeChipsHtml } from "$lib/utils/themeCodes";
+    import {
+        readThemeCodeEntries,
+        restoreThemeCodesHtml,
+    } from "$lib/utils/themeCodeMessages";
     import { decodeThemePreset } from "$lib/utils/themeShare";
     import { applyThemeFromShareCode } from "$lib/utils/themeCodeApply";
     import { spriteFor } from "$lib/matrix/packSheets";
@@ -3514,10 +3518,12 @@
     // fires. Clicks are delegated for the same reason.
     // Theme share codes in a rendered body become chip buttons (see
     // utils/themeCodes). Applied last, after sanitizing and highlighting, so
-    // the chips are never reprocessed by them.
+    // the chips are never reprocessed by them. A sender's codes were hidden as
+    // placeholder text (utils/themeCodeMessages); they go back in first, from
+    // the displayed content's list, so Zam still shows the chip.
     function withThemeCodes(html: string): string {
         return themeCodeChipsHtml(
-            html,
+            restoreThemeCodesHtml(html, readThemeCodeEntries(content)),
             (p) => p.name || t("themeCode.applyTheme"),
         );
     }

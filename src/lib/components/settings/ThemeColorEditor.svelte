@@ -20,6 +20,11 @@
     import { applyThemeColors } from "$lib/utils/theme";
     import { activateSharedPreset } from "$lib/utils/themeCodeApply";
     import { uploadThemeFont } from "$lib/matrix/themeFont";
+    import {
+        THEME_CSS_MAX,
+        sanitizeThemeCss,
+        themeCssWasChanged,
+    } from "$lib/utils/themeCss";
     import { themeFontStatus } from "$lib/utils/themeFontStatus.svelte";
     import {
         THEME_FONT_PREVIEW_FAMILY,
@@ -63,6 +68,11 @@
     let draft = $state<ThemeColors>({
         ...getPresetColors(settingsState.activePreset),
     });
+    /** The theme CSS as shown in the editor. Saved on blur, shared with the
+     *  theme code, and applied while the preset is active. */
+    let themeCss = $state(
+        settingsState.themePresets[settingsState.activePreset]?.css ?? "",
+    );
     let saveNameInput = $state("");
     let importText = $state("");
     let importError = $state("");
@@ -114,6 +124,7 @@
     $effect(() => {
         const name = activePresetName;
         draft = untrack(() => ({ ...getPresetColors(name) }));
+        themeCss = untrack(() => settingsState.themePresets[name]?.css ?? "");
     });
     const activeIsBuiltin = $derived(isBuiltinPreset(activePresetName));
     const activeFont = $derived<ThemeFont | null>(
@@ -147,6 +158,7 @@
     function selectPreset(name: string) {
         setActivePreset(name);
         draft = { ...getPresetColors(name) };
+        themeCss = settingsState.themePresets[name]?.css ?? "";
         clearStagedFont();
     }
 
@@ -218,11 +230,12 @@
         const name = activePresetName;
         const base = currentBase;
         const colors = draft;
+        const css = themeCss;
         themeFontBusy = true;
         themeFontError = null;
         try {
             const font = await uploadStagedFont(staged);
-            saveCustomPreset(name, base, colors, font);
+            saveCustomPreset(name, base, colors, font, css);
             clearStagedFont();
         } catch {
             themeFontError = t("themeColorEditor.fontUploadFailed");
@@ -237,6 +250,21 @@
         if (activeFont && !activeIsBuiltin) {
             saveCustomPreset(activePresetName, currentBase, draft, null);
         }
+    }
+
+    /** Save the theme CSS onto the active custom preset (on blur, like a colour). */
+    function handleThemeCssSave() {
+        if (activeIsBuiltin) return;
+        // Incomplete CSS (an unclosed brace mid-edit) sanitises to nothing:
+        // keep it in the box unsaved rather than wipe the stored copy.
+        if (themeCss.trim() && !sanitizeThemeCss(themeCss)) return;
+        saveCustomPreset(
+            activePresetName,
+            currentBase,
+            draft,
+            undefined,
+            themeCss,
+        );
     }
 
     function handleDelete(name: string) {
@@ -264,7 +292,7 @@
             }
         }
         try {
-            saveCustomPreset(name, currentBase, draft, font);
+            saveCustomPreset(name, currentBase, draft, font, themeCss);
             setActivePreset(name);
             saveNameInput = "";
             clearStagedFont();
@@ -287,6 +315,7 @@
                     base: currentBase,
                     colors: draft,
                     font: activeFont ?? undefined,
+                    css: themeCss || undefined,
                 }),
             );
             copied = true;
@@ -309,6 +338,7 @@
                 // A font is copied to this server before the save.
                 await activateSharedPreset(p);
                 draft = { ...p.colors };
+                themeCss = p.css ?? "";
                 importError = "";
                 importText = "";
             } catch (err) {
@@ -892,6 +922,34 @@
             {t("themeColorEditor.theQuickBrownFoxJumpsOver")}
         </p>
     </div>
+
+    <!-- Theme CSS: carried in the theme code and synced with the theme -->
+    {#if !activeIsBuiltin}
+        <div class="mb-4 pb-4 border-b border-zam-divider">
+            <p class="text-sm text-zam-textPrimary">
+                {t("themeColorEditor.themeCss")}
+            </p>
+            <textarea
+                class="mt-2 w-full min-h-40 rounded border border-zam-divider bg-zam-backgroundTertiary p-2 font-mono text-xs text-zam-textPrimary focus:outline-none focus:ring-2 focus:ring-zam-accent"
+                spellcheck="false"
+                autocapitalize="off"
+                autocomplete="off"
+                dir="ltr"
+                maxlength={THEME_CSS_MAX}
+                aria-label={t("themeColorEditor.themeCss")}
+                bind:value={themeCss}
+                onchange={handleThemeCssSave}
+            ></textarea>
+            <p class="mt-1 text-xs text-zam-textMuted">
+                {t("themeColorEditor.themeCssHint")}
+            </p>
+            {#if themeCssWasChanged(themeCss)}
+                <p class="mt-1 text-xs text-zam-danger">
+                    {t("themeColorEditor.themeCssRemoved")}
+                </p>
+            {/if}
+        </div>
+    {/if}
 
     <!-- Contrast warnings -->
     {#if warnings.length > 0}

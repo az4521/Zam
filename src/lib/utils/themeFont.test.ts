@@ -300,15 +300,15 @@ describe("share codes with a font", () => {
         });
     });
 
-    it("leaves the payload readable to a decoder that ignores fonts", () => {
+    it("keeps the colours readable when a font is present", () => {
         const code = encodeThemePreset({
             base: "dark",
             colors,
             font: { mxc: MXC, name: "A" },
         });
-        const json = JSON.parse(atob(code.slice("zam-theme:".length)));
-        expect(json.v).toBe(1);
-        expect(json.colors).toEqual(colors);
+        const decoded = decodeThemePreset(code);
+        expect(decoded?.colors).toEqual(colors);
+        expect(decoded?.font).toEqual({ mxc: MXC, name: "A" });
     });
 });
 

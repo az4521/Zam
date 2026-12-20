@@ -3318,6 +3318,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.replaceCustomFont": "Eigene Schriftart ersetzen…",
     "themeColorEditor.uploadCustomFont": "Eigene Schriftart hochladen…",
     "themeColorEditor.themeFont": "Design-Schriftart",
+    "themeColorEditor.themeCss": "Design-CSS",
+    "themeColorEditor.themeCssHint":
+        "Wird mit geteilten Design-Links und synchronisierten Designs mitgeschickt. Links, Importe sowie externe Schriften oder Bilder werden entfernt.",
+    "themeColorEditor.themeCssRemoved":
+        "Einige Regeln werden verworfen: Sie laden externe Ressourcen, oder das CSS ist unvollständig.",
     "themeColorEditor.themeFontHint":
         "Wird im Design-Code mitgeschickt. Wird beim Speichern des Designs auf deinem Server abgelegt.",
     "themeColorEditor.chooseFont": "Schriftart wählen",
@@ -3349,6 +3354,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeCode.applyTheme": "Design anwenden",
     "themeCode.applied": "Design {name} angewendet",
     "themeCode.undo": "Rückgängig",
+    "themeCode.placeholder": "[Zam-Design: {name}]",
+    "themeCode.placeholderUnnamed": "[Zam-Design]",
     "themeColorEditor.cannotImportPreset":
         "Vorlage kann nicht importiert werden",
     "themeColorEditor.copy": "{activePresetName} (Kopie)",

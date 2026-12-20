@@ -14,8 +14,17 @@ const find = (id: string): HTMLStyleElement | null =>
               ),
           ).find((el) => el.getAttribute(ATTR) === id) ?? null);
 
-/** Set (or, when `css` is empty, remove) the stylesheet owned by `id`. */
-export function setStyleSheet(id: string, css: string): void {
+/**
+ * Set (or, when `css` is empty, remove) the stylesheet owned by `id`.
+ * A new sheet is placed just before the sheet `beforeId` when that one exists,
+ * so the caller can keep one owner's rules above another's (theme CSS below
+ * the user's own CSS).
+ */
+export function setStyleSheet(
+    id: string,
+    css: string,
+    beforeId?: string,
+): void {
     if (typeof document === "undefined") return;
     const existing = find(id);
     if (!css.trim()) {
@@ -29,7 +38,9 @@ export function setStyleSheet(id: string, css: string): void {
     const el = document.createElement("style");
     el.setAttribute(ATTR, id);
     el.textContent = css;
-    document.head.appendChild(el);
+    const before = beforeId ? find(beforeId) : null;
+    if (before) document.head.insertBefore(el, before);
+    else document.head.appendChild(el);
 }
 
 export function removeStyleSheet(id: string): void {

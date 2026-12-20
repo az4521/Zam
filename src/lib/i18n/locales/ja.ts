@@ -2997,6 +2997,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.replaceCustomFont": "カスタムフォントを差し替え…",
     "themeColorEditor.uploadCustomFont": "カスタムフォントをアップロード…",
     "themeColorEditor.themeFont": "テーマのフォント",
+    "themeColorEditor.themeCss": "テーマの CSS",
+    "themeColorEditor.themeCssHint":
+        "共有するテーマのリンクや同期されたテーマに含まれます。リンク、インポート、外部のフォントや画像は削除されます。",
+    "themeColorEditor.themeCssRemoved":
+        "一部のルールは破棄されます。外部リソースを読み込むか、CSS が不完全です。",
     "themeColorEditor.themeFontHint":
         "テーマコードに含まれます。テーマを保存すると、ご自身のサーバーに保存されます。",
     "themeColorEditor.chooseFont": "フォントを選択",
@@ -3027,6 +3032,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeCode.applyTheme": "テーマを適用",
     "themeCode.applied": "テーマ「{name}」を適用しました",
     "themeCode.undo": "元に戻す",
+    "themeCode.placeholder": "[Zamのテーマ: {name}]",
+    "themeCode.placeholderUnnamed": "[Zamのテーマ]",
     "themeColorEditor.cannotImportPreset": "プリセットをインポートできません",
     "themeColorEditor.copy": "{activePresetName} (コピー)",
     "threadPanel.thread": "スレッド",

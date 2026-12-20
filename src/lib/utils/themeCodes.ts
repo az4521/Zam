@@ -1,8 +1,11 @@
 // Theme share codes inside chat messages. A code is what encodeThemePreset
-// (themeShare.ts) emits: the literal prefix "zam-theme:" followed by standard
-// base64 (A-Z a-z 0-9 + /) with at most two trailing "=" pad characters. A
-// code is only recognised when it decodes to a theme, so arbitrary text that
-// merely starts with the prefix stays plain.
+// (themeShare.ts) emits. Two formats are recognised:
+//   v2 (current): the literal prefix "zam-theme:2." followed by base64url
+//                 (A-Z a-z 0-9 - _), no padding.
+//   v1 (legacy):  the literal prefix "zam-theme:" followed by standard base64
+//                 (A-Z a-z 0-9 + /) with at most two trailing "=" pads.
+// A code is only recognised when it decodes to a theme, so arbitrary text that
+// merely starts with a prefix stays plain.
 //
 // findThemeCodeSpans is pure. themeCodeChipsHtml works on a parsed DOM (a
 // <template>), rewriting only text nodes, and the chips are built with
@@ -10,7 +13,8 @@
 
 import { decodeThemePreset, type SharedPreset } from "./themeShare";
 
-const PREFIX = "zam-theme:";
+const PREFIX_V1 = "zam-theme:";
+const PREFIX_V2 = "zam-theme:2.";
 
 /** Class on the chip button; the delegated click handler keys on the
  *  `data-zam-theme-code` attribute, not this class. */
@@ -37,6 +41,17 @@ function isBase64(c: string | undefined): boolean {
     );
 }
 
+function isBase64Url(c: string | undefined): boolean {
+    return (
+        c !== undefined &&
+        ((c >= "A" && c <= "Z") ||
+            (c >= "a" && c <= "z") ||
+            (c >= "0" && c <= "9") ||
+            c === "-" ||
+            c === "_")
+    );
+}
+
 /** Characters that glue a code to surrounding text: a code next to them is
  *  part of a longer token (a word, a path, a base64 blob) and is skipped. */
 function isGlue(c: string | undefined): boolean {
@@ -45,25 +60,35 @@ function isGlue(c: string | undefined): boolean {
 
 /**
  * Every decodable theme code in plain text, in order, non-overlapping. A
- * candidate is the prefix, then one or more base64 characters, then up to two
- * "=" pads, bounded on both sides by a non-glue character (or the string edge).
+ * candidate is a prefix (v2 or v1), then one or more body characters of that
+ * format (v1 may end with up to two "=" pads), bounded on both sides by a
+ * non-glue character (or the string edge).
  */
 export function findThemeCodeSpans(text: string): ThemeCodeSpan[] {
     const spans: ThemeCodeSpan[] = [];
     let from = 0;
     for (;;) {
-        const start = text.indexOf(PREFIX, from);
+        const start = text.indexOf(PREFIX_V1, from);
         if (start < 0) break;
-        from = start + PREFIX.length;
+        const v2 = text.startsWith(PREFIX_V2, start);
+        const bodyStart = start + (v2 ? PREFIX_V2.length : PREFIX_V1.length);
+        from = bodyStart;
         if (start > 0 && isGlue(text[start - 1])) continue;
 
-        let bodyEnd = from;
-        while (bodyEnd < text.length && isBase64(text[bodyEnd])) bodyEnd++;
-        if (bodyEnd === from) continue;
+        const inBody = v2 ? isBase64Url : isBase64;
+        let bodyEnd = bodyStart;
+        while (bodyEnd < text.length && inBody(text[bodyEnd])) bodyEnd++;
+        if (bodyEnd === bodyStart) continue;
 
         let end = bodyEnd;
-        while (end < text.length && end - bodyEnd < 2 && text[end] === "=") {
-            end++;
+        if (!v2) {
+            while (
+                end < text.length &&
+                end - bodyEnd < 2 &&
+                text[end] === "="
+            ) {
+                end++;
+            }
         }
         if (end < text.length && isGlue(text[end])) continue;
 
@@ -116,7 +141,7 @@ export function themeCodeChipsHtml(
     html: string,
     label: (preset: SharedPreset) => string,
 ): string {
-    if (!html.includes(PREFIX)) return html;
+    if (!html.includes(PREFIX_V1)) return html;
     const template = document.createElement("template");
     template.innerHTML = html;
     const root = template.content;
@@ -129,7 +154,7 @@ export function themeCodeChipsHtml(
 
     for (const node of texts) {
         const data = node.data;
-        if (!data.includes(PREFIX)) continue;
+        if (!data.includes(PREFIX_V1)) continue;
         if (node.parentElement?.closest("a")) continue;
         const spans = findThemeCodeSpans(data);
         if (spans.length === 0) continue;

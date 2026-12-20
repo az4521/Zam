@@ -3365,6 +3365,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.replaceCustomFont": "Замінити власний шрифт…",
     "themeColorEditor.uploadCustomFont": "Вивантажити власний шрифт…",
     "themeColorEditor.themeFont": "Шрифт теми",
+    "themeColorEditor.themeCss": "CSS теми",
+    "themeColorEditor.themeCssHint":
+        "Передається разом із посиланнями на теми та синхронізованими темами. Посилання, імпорти та зовнішні шрифти або зображення видаляються.",
+    "themeColorEditor.themeCssRemoved":
+        "Деякі правила буде відкинуто: вони завантажують зовнішні ресурси, або CSS незавершений.",
     "themeColorEditor.themeFontHint":
         "Передається разом з кодом теми. Зберігається на вашому сервері під час збереження теми.",
     "themeColorEditor.chooseFont": "Вибрати шрифт",
@@ -3393,6 +3398,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeCode.applyTheme": "Застосувати тему",
     "themeCode.applied": "Тему «{name}» застосовано",
     "themeCode.undo": "Скасувати",
+    "themeCode.placeholder": "[Тема Zam: {name}]",
+    "themeCode.placeholderUnnamed": "[Тема Zam]",
     "themeColorEditor.cannotImportPreset": "Не вдалося імпортувати шаблон",
     "themeColorEditor.copy": "{activePresetName} (копія)",
 

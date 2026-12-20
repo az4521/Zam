@@ -3343,6 +3343,11 @@ export const en = {
     "themeColorEditor.replaceCustomFont": "Replace custom font…",
     "themeColorEditor.uploadCustomFont": "Upload custom font…",
     "themeColorEditor.themeFont": "Theme font",
+    "themeColorEditor.themeCss": "Theme CSS",
+    "themeColorEditor.themeCssHint":
+        "Travels with shared theme links and synced themes. Links, imports and external fonts or images are removed.",
+    "themeColorEditor.themeCssRemoved":
+        "Some rules will be dropped: they load external resources, or the CSS is incomplete.",
     "themeColorEditor.themeFontHint":
         "Travels with the theme code. Saved to your own server when you save the theme.",
     "themeColorEditor.chooseFont": "Choose font",
@@ -3371,6 +3376,8 @@ export const en = {
     "themeCode.applyTheme": "Apply theme",
     "themeCode.applied": "Applied theme {name}",
     "themeCode.undo": "Undo",
+    "themeCode.placeholder": "[Zam theme: {name}]",
+    "themeCode.placeholderUnnamed": "[Zam theme]",
     "themeColorEditor.cannotImportPreset": "Cannot import preset",
     "themeColorEditor.copy": "{activePresetName} (Copy)",
 

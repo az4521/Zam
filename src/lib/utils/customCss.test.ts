@@ -26,6 +26,15 @@ describe("setStyleSheet", () => {
         ]);
     });
 
+    it("places a new sheet before the named one", () => {
+        setStyleSheet("user", "a{}");
+        setStyleSheet("zam-theme", "b{}", "user");
+        expect(sheets()).toEqual([
+            ["zam-theme", "b{}"],
+            ["user", "a{}"],
+        ]);
+    });
+
     it("removes the sheet when the css is empty or blank", () => {
         setStyleSheet("user", "a{}");
         setStyleSheet("user", "  \n");

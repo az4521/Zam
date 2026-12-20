@@ -20,6 +20,7 @@ import {
     hiddenHistoryPlaceholder,
 } from "$lib/utils/hiddenHistory";
 import { setPendingLookup } from "$lib/utils/hiddenHistoryPending";
+import { hideThemeCodes } from "$lib/utils/themeCodeMessages";
 
 /** Attempts at the first edit before the placeholder is given up on. */
 export const HIDDEN_EDIT_ATTEMPTS = 5;
@@ -68,9 +69,13 @@ export interface HiddenSendOptions {
 export async function sendMaybeHidden(
     client: MatrixClient,
     roomId: string,
-    content: Record<string, unknown>,
+    rawContent: Record<string, unknown>,
     opts: HiddenSendOptions,
 ): Promise<string> {
+    // The single choke point for message sends: theme share codes become
+    // placeholder text here (see utils/themeCodeMessages), so text, captions,
+    // replies, thread replies, outbox and edits all leave without the blob.
+    const content = hideThemeCodes(rawContent);
     const txnId = opts.txnId ?? client.makeTxnId();
     const placeholder = opts.enabled ? hiddenHistoryPlaceholder(content) : null;
     if (!placeholder) {

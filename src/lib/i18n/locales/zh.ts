@@ -3094,6 +3094,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.replaceCustomFont": "替换自定义字体…",
     "themeColorEditor.uploadCustomFont": "上传自定义字体…",
     "themeColorEditor.themeFont": "主题字体",
+    "themeColorEditor.themeCss": "主题 CSS",
+    "themeColorEditor.themeCssHint":
+        "随分享的主题链接和同步的主题一起传递。链接、导入以及外部字体或图片会被移除。",
+    "themeColorEditor.themeCssRemoved":
+        "部分规则将被丢弃：它们会加载外部资源，或 CSS 不完整。",
     "themeColorEditor.themeFontHint":
         "随主题代码一起分享。保存主题时会存到你自己的服务器上。",
     "themeColorEditor.chooseFont": "选择字体",
@@ -3119,6 +3124,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeCode.applyTheme": "应用主题",
     "themeCode.applied": "已应用主题 {name}",
     "themeCode.undo": "撤销",
+    "themeCode.placeholder": "[Zam 主题：{name}]",
+    "themeCode.placeholderUnnamed": "[Zam 主题]",
     "themeColorEditor.cannotImportPreset": "无法导入预设",
     "themeColorEditor.copy": "{activePresetName}（副本）",
 

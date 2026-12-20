@@ -13,6 +13,7 @@ import {
     type ThemeColors,
 } from "./themePalette";
 import { sanitizeThemeFont, type ThemeFont } from "./themeFont";
+import { sanitizeThemeCss } from "./themeCss";
 
 /**
  * Base theme determining structural CSS vars (data-theme attribute).
@@ -28,6 +29,9 @@ export interface CustomPreset {
     colors: Partial<Record<ThemeTokenKey, string>>;
     /** Optional custom font (mxc on the user's own homeserver). */
     font?: ThemeFont;
+    /** Optional custom CSS, applied while this preset is active. Sanitised
+     *  (no URLs or external resources) wherever it is read or applied. */
+    css?: string;
     /** When this preset was last saved (ms since epoch). Absent on presets
      *  saved before sync existed; they count as 0 in the merge. */
     updatedAt?: number;
@@ -89,6 +93,7 @@ export function resolveActivePreset(
     base: ThemeBase;
     colors: Partial<Record<ThemeTokenKey, string>>;
     font?: ThemeFont;
+    css?: string;
 } {
     // Check built-ins first
     const builtin = BUILTIN_PRESETS.find((p) => p.name === name);
@@ -154,11 +159,15 @@ export function sanitizeCustomPreset(value: unknown): CustomPreset | null {
         return null;
     }
 
-    // Sanitize colors and the optional font. A bad font is dropped; the
-    // colours still apply.
+    // Sanitize colors, the optional font and the optional CSS. A bad font or
+    // CSS block is dropped; the colours still apply.
     const colors = sanitizeThemeColors(obj.colors);
     const font = sanitizeThemeFont(obj.font, { allowSource: true });
-    const fontPart = font ? { font } : {};
+    const css = sanitizeThemeCss(obj.css);
+    const fontPart = {
+        ...(font ? { font } : {}),
+        ...(css ? { css } : {}),
+    };
 
     const updatedAt = obj.updatedAt;
     if (

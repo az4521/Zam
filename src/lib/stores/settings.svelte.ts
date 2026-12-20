@@ -31,6 +31,7 @@ import {
     type Theme,
 } from "$lib/utils/theme";
 import { customCssBlockedByUrl, setStyleSheet } from "$lib/utils/customCss";
+import { sanitizeThemeCss } from "$lib/utils/themeCss";
 import {
     normalizeTimeClock,
     normalizeDateStyle,
@@ -1217,7 +1218,19 @@ function reapplyActivePreset(): void {
         }
     }
     applyPreset(resolved.base as Theme, colors);
+    applyThemePresetCss(resolved.css);
     syncActiveThemeFont();
+}
+
+/**
+ * Apply the active preset's CSS, or remove it. Sanitised again here (the
+ * stored copy was already, but a preset may come from anywhere). Off under
+ * ?nocustomcss, the same escape hatch that turns off the user's own CSS. The
+ * sheet goes just below the user's CSS, so the user's rules keep precedence.
+ */
+function applyThemePresetCss(css: string | undefined): void {
+    const safe = customCssBlockedByUrl() ? "" : sanitizeThemeCss(css);
+    setStyleSheet("zam-theme", safe, "user");
 }
 
 /**
@@ -2464,12 +2477,15 @@ export function setActivePreset(name: string): void {
 
 /** Save a custom preset with base and color overrides. Refuses to shadow a built-in name.
  *  `font`: a font to set, `null` to remove it, or omitted to keep the preset's
- *  current font (the live colour editor saves without one). */
+ *  current font (the live colour editor saves without one).
+ *  `css`: theme CSS to set (sanitised), `null` or "" to remove it, or omitted to
+ *  keep the current CSS. */
 export function saveCustomPreset(
     name: string,
     base: ThemeBase,
     colors: Partial<Record<string, string>>,
     font?: ThemeFont | null,
+    css?: string | null,
 ): void {
     if (!name) return;
     if (isBuiltinPreset(name)) {
@@ -2482,10 +2498,17 @@ export function saveCustomPreset(
             : font === null
               ? undefined
               : sanitizeThemeFont(font, { allowSource: true });
+    const keptCss =
+        css === undefined
+            ? settingsState.themePresets[name]?.css
+            : css === null
+              ? undefined
+              : sanitizeThemeCss(css) || undefined;
     savePresetLocally(name, {
         base,
         colors: clean,
         ...(kept ? { font: kept } : {}),
+        ...(keptCss ? { css: keptCss } : {}),
     });
     if (settingsState.activePreset === name) {
         reapplyActivePreset();
