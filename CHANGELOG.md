@@ -4,6 +4,36 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.69.5
+
+✨ **New**
+
+- **Select several messages at once.** Choose "Select messages" from a message's menu (long-press on mobile), tap more messages, then copy them all as text or delete them together. Messages you can't delete are skipped and counted.
+- **Search a whole space.** In-room search now offers "This room" or "This space", which covers every room in the room's space and its subspaces.
+- **Search everything from Home.** A new Search entry above Pending Invites searches all your rooms, with no room open.
+- **Search button on the space overview**, scoped to that space and its subspaces.
+- **New Home screen.** Home with no room open now shows the Zam logo, quick buttons for exploring rooms, starting a DM, joining by address and creating a room, a swipe hint on mobile, and a "Your homeserver" checklist: address, server software and version, LiveKit calling, reliable call leave, sliding sync, authenticated media and sign-in method.
+- **Clicking Home again** switches between the Home screen and the last room, like clicking the space you are already in.
+- **Show a space's overview instead of opening a room**: a new Appearance setting (off by default) for clicking spaces, Home and Direct messages in the space bar.
+- **Blue pings.** Messages marked `moe.crafty.matrix.blue_ping` get their own blue counter instead of the red mention badge, in the room list and space bar. They still ping normally in other clients. Toggle under notification settings, on by default.
+- **Swipe-to-edit distance is configurable** in the Double-tap & swipe actions plugin settings, as a share of the screen width. The default edit swipe is now longer, so a reply swipe on your own message no longer turns into an edit.
+- **Option to turn off mention highlights** in Appearance.
+- **WebM video plays with sound and controls** on browsers without WebM support, including iOS 16.4 and later, with audio played natively on iOS.
+- **iOS app:** asks for notification permission and badges the app icon, gains over-the-air web updates and ReplayKit screen sharing, closes remaining gaps with Android, and reads the system proxy settings.
+- **ntfy push notifications replace and clear per room**, and the push relay honours "hide message text".
+
+🐛 **Fixed**
+
+- **Audio in galleries plays.** Audio files and voice messages sent inside a gallery now have a player instead of only a download button.
+- **The call screen has a close button.** An X at the top right replaces the "Show chat" icon, so you can leave the call screen after a call ends.
+- **Media and replies are wrapped in message bubbles**, and mention highlights show correctly.
+- **Widgets see deletions** in their cached history and live feeds.
+- **QR sign-in finishes** even when the other device stops responding.
+- **Full-screen call controls wrap onto two rows** on narrow screens.
+- **Notification taps mark the room read**, answered calls get joined, and on the iOS companion web app a tap hands over to Zam before it loads.
+- **Deleted messages are taken out of notifications**, and the iOS companion web app dismisses notifications read on another device.
+- **The microphone comes back** after iOS takes it while Zam is in the background during a call.
+
 ## v1.69.4
 
 🔒 **Security**
