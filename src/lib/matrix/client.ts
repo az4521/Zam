@@ -467,6 +467,7 @@ import {
     type ProfileChange,
 } from "$lib/utils/profileChangeRedaction";
 import { mapWithConcurrency } from "$lib/utils/async";
+import { ownMemberSuggestsProfileChange } from "$lib/utils/ownProfileSync";
 import { createBoundedIdMap } from "$lib/utils/notifyDecrypted";
 import { isCustomNotifyType } from "$lib/utils/customEventNotify";
 import {
@@ -2872,6 +2873,7 @@ export async function logout(): Promise<void> {
 }
 
 export function stopClient(): void {
+    ownServerProfile = null;
     matrixClient?.stopClient();
     runSessionTeardown();
     // Write pending crypto changes to the vault before the account changes.
@@ -6110,25 +6112,103 @@ export async function fetchServerNotifications(
     return fetchServerNotificationsForClient(matrixClient, limit, from);
 }
 
-export function getOwnAvatarUrl(): string | null {
-    const userId = matrixClient?.getUserId();
-    if (!userId) return null;
-    const mxc = matrixClient?.getUser(userId)?.avatarUrl;
-    return mxcToHttp(mxc);
+// ── Own profile ────────────────────────────────────────────────────────────
+// The footer, account switcher and pickers show the global profile as the
+// server reports it (GET /profile), the same source as Account settings. The
+// SDK's User is filled from whichever room's member event was read last, so a
+// room whose member event is stale (a server that did not copy a profile
+// change into every room) could pin an old avatar there. The User is only the
+// fallback until the first profile fetch answers.
+
+interface OwnServerProfile {
+    userId: string;
+    displayName: string | null;
+    avatarMxc: string | null;
+    /** When the fetch that produced this was started (ms). */
+    fetchedAt: number;
 }
 
-// ── Own profile ────────────────────────────────────────────────────────────
+let ownServerProfile: OwnServerProfile | null = null;
+
+function storeOwnServerProfile(profile: OwnServerProfile): void {
+    ownServerProfile = profile;
+    for (const cb of roomUpdateSubscribers) cb();
+}
+
+/** The cached server profile, only when it belongs to the active account. */
+function currentOwnServerProfile(): OwnServerProfile | null {
+    const userId = matrixClient?.getUserId();
+    return userId && ownServerProfile?.userId === userId
+        ? ownServerProfile
+        : null;
+}
+
+export function getOwnAvatarUrl(): string | null {
+    return mxcToHttp(getOwnAvatarMxc());
+}
 
 export function getOwnDisplayName(): string | null {
     const userId = matrixClient?.getUserId();
     if (!userId) return null;
+    const profile = currentOwnServerProfile();
+    if (profile) return profile.displayName;
     return matrixClient?.getUser(userId)?.displayName ?? null;
 }
 
 export function getOwnAvatarMxc(): string | null {
     const userId = matrixClient?.getUserId();
     if (!userId) return null;
+    const profile = currentOwnServerProfile();
+    if (profile) return profile.avatarMxc;
     return matrixClient?.getUser(userId)?.avatarUrl ?? null;
+}
+
+const OWN_PROFILE_REFETCH_DELAY_MS = 2_000;
+
+/**
+ * Keep the cached server profile current: when one of our own member events
+ * arrives with an avatar or name that differs from it (a change made on
+ * another device or client), fetch the profile again. Returns unsubscribe.
+ */
+export function watchOwnServerProfile(): () => void {
+    const client = matrixClient;
+    if (!client) return () => {};
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onState = (ev: MatrixEvent) => {
+        if (
+            !ownMemberSuggestsProfileChange(
+                {
+                    type: ev.getType(),
+                    stateKey: ev.getStateKey(),
+                    ts: ev.getTs(),
+                    content: ev.getContent(),
+                },
+                client.getUserId(),
+                currentOwnServerProfile(),
+            )
+        )
+            return;
+        if (timer !== null) return;
+        timer = setTimeout(() => {
+            timer = null;
+            if (matrixClient !== client) return;
+            void fetchOwnProfile()
+                .then((fresh) => {
+                    if (!fresh.userId || matrixClient !== client) return;
+                    updateAccountProfile(fresh.userId, {
+                        displayName: fresh.displayName,
+                        avatarUrl: mxcToHttp(fresh.avatarMxc, 64, 64),
+                    });
+                })
+                .catch(() => {});
+        }, OWN_PROFILE_REFETCH_DELAY_MS);
+    };
+    client.on(RoomStateEvent.Events, onState as never);
+    return () => {
+        client.off(RoomStateEvent.Events, onState as never);
+        if (timer !== null) clearTimeout(timer);
+        timer = null;
+    };
 }
 
 /**
@@ -6146,12 +6226,18 @@ export async function fetchOwnProfile(): Promise<{
     if (!matrixClient || !userId) {
         return { userId: null, displayName: null, avatarMxc: null };
     }
-    const profile = await matrixClient.getProfileInfo(userId);
-    return {
+    const client = matrixClient;
+    const fetchedAt = Date.now();
+    const profile = await client.getProfileInfo(userId);
+    const result = {
         userId,
         displayName: profile.displayname ?? null,
         avatarMxc: profile.avatar_url ?? null,
     };
+    if (matrixClient === client && client.getUserId() === userId) {
+        storeOwnServerProfile({ ...result, fetchedAt });
+    }
+    return result;
 }
 
 /**
@@ -6351,6 +6437,14 @@ export async function setOwnDisplayName(name: string): Promise<void> {
     );
     const live = ownedClient(owner);
     const userId = live?.getUserId();
+    const cached = currentOwnServerProfile();
+    if (live && cached) {
+        storeOwnServerProfile({
+            ...cached,
+            displayName: name || null,
+            fetchedAt: Date.now(),
+        });
+    }
     if (userId) {
         updateAccountProfile(userId, { displayName: name.trim() || null });
     }
@@ -6491,6 +6585,14 @@ export async function setOwnAvatarMxc(mxc: string): Promise<void> {
     );
     const live = ownedClient(owner);
     const userId = live?.getUserId();
+    const cached = currentOwnServerProfile();
+    if (live && cached) {
+        storeOwnServerProfile({
+            ...cached,
+            avatarMxc: mxc || null,
+            fetchedAt: Date.now(),
+        });
+    }
     if (userId) {
         updateAccountProfile(userId, {
             avatarUrl: mxcToHttp(mxc || null, 64, 64),

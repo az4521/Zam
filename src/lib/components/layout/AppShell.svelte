@@ -332,6 +332,7 @@
         isInitialSyncComplete,
         clearServiceWorkerAuth,
         fetchOwnProfile,
+        watchOwnServerProfile,
         mxcToHttp,
         onThreadReplyEvent,
         onDecryptedTimelineEvent,
@@ -3122,6 +3123,7 @@
                 // offline boot — cached values stay
             }
         })();
+        const unsubOwnProfile = watchOwnServerProfile();
         const unsubPrivateData = initPrivateAccountData();
         const unsubFavourites = initFavourites();
         const unsubRecentEmoji = initRecentEmoji();
@@ -3316,6 +3318,7 @@
             unsubMarkedUnread();
             unsubReadConfirmed();
             unsubFavourites();
+            unsubOwnProfile();
             unsubPrivateData();
             unsubRecentEmoji();
             unsubCustomization();
