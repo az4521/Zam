@@ -35,6 +35,7 @@ import type {
     UserActionItem,
     ProfileSectionRegistration,
     RoomActionItem,
+    MentionBadgeSpec,
     OverlayOptions,
     CallControl,
     CallPanelRegistration,
@@ -78,6 +79,7 @@ export interface PluginRegistryData {
     userActions: RegistryEntry<UserActionItem>[];
     profileSections: RegistryEntry<ProfileSectionRegistration>[];
     roomActions: RegistryEntry<RoomActionItem>[];
+    mentionBadges: RegistryEntry<MentionBadgeSpec>[];
     overlays: RegistryEntry<OverlayOptions>[];
     callControls: RegistryEntry<CallControl>[];
     callPanels: RegistryEntry<CallPanelRegistration>[];
@@ -120,6 +122,7 @@ export const EXTENSION_KINDS: ExtensionKind[] = [
     "userActions",
     "profileSections",
     "roomActions",
+    "mentionBadges",
     "overlays",
     "callControls",
     "callPanels",
@@ -156,6 +159,7 @@ export function createRegistryData(): PluginRegistryData {
         userActions: [],
         profileSections: [],
         roomActions: [],
+        mentionBadges: [],
         overlays: [],
         callControls: [],
         callPanels: [],

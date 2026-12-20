@@ -529,12 +529,6 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "notifications",
-        label: t("settingsSearch.bluePings"),
-        keywords: ["blue", "ping", "mention", "widget", "counter", "badge"],
-        anchor: "notif-blue-pings",
-    },
-    {
-        tab: "notifications",
         label: t("settingsSearch.quietOnMyOtherDevices"),
         keywords: ["active session", "grace", "suppress", "multi-device"],
         anchor: "notif-devices",

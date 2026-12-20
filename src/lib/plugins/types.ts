@@ -230,6 +230,33 @@ export interface RoomActionItem {
     onSelect(ctx: { roomId: string; isSpace: boolean }): void | Promise<void>;
 }
 
+/** A colour for a mention badge: "accent" (brand), "success", "warning" or
+ *  "muted". */
+export type MentionBadgeColor = "accent" | "success" | "warning" | "muted";
+
+/** What a mention badge's `match()` is given for one timeline event. */
+export interface MentionBadgeEvent {
+    /** The decrypted content. */
+    content: unknown;
+    sender: string;
+    /** Origin server timestamp, ms. */
+    ts: number;
+    /** The event type, e.g. "m.room.message". */
+    type: string;
+}
+
+/** A second counter beside the red mention badge. Zam counts the unread,
+ *  loaded events that mention you and that `match` accepts; those leave the
+ *  red count and show on this badge (`label` as the tooltip). An event counts
+ *  for the first badge that matches it. A throwing `match` counts as no
+ *  match. Needs the "messages:read" capability. */
+export interface MentionBadgeSpec {
+    id?: string;
+    label: string;
+    color: MentionBadgeColor;
+    match(event: MentionBadgeEvent): boolean;
+}
+
 /** Renders timeline events Zam has no view of its own for: a custom event
  *  type (`eventType`, e.g. "com.example.superreact"), or a custom `msgtype`
  *  of `m.room.message`. Zam's own types can't be taken over. */
@@ -956,6 +983,10 @@ export interface ZamPluginApi {
     rooms: {
         /** An entry in a room's context menu. */
         addAction(action: RoomActionItem): Disposable;
+        /** A counter beside the red mention badge in the room list and space
+         *  bar, for the mentions `match` accepts. Needs the "messages:read"
+         *  capability. */
+        addMentionBadge(spec: MentionBadgeSpec): Disposable;
     };
 
     /** The member list and profile cards. */

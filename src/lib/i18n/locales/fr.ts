@@ -1873,9 +1873,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.notificationSound": "Son des notifications",
     "notificationSettings.playASoundForLoudNotifications":
         "Jouer un son pour les notifications sonores",
-    "notificationSettings.bluePings": "Pings bleus",
-    "notificationSettings.bluePingsDescription":
-        "Les messages marqués comme pings bleus (utilisés par les widgets) ont leur propre compteur bleu au lieu du compteur rouge de mentions. Désactivez pour les compter comme des mentions normales.",
     "notificationSettings.desktopAlerts": "Alertes du bureau",
     "notificationSettings.popUpAndTaskbarFlash":
         "Fenêtre contextuelle et clignotement de la barre des tâches",
@@ -4994,7 +4991,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.desktopAlertsPopUpAndTaskbar":
         "Alertes du bureau (fenêtre et clignotement de la barre des tâches)",
     "settingsSearch.popUpNotifications": "Notifications contextuelles",
-    "settingsSearch.bluePings": "Pings bleus",
     "settingsSearch.quietOnMyOtherDevices": "Silence sur mes autres appareils",
     "settingsSearch.privateReadReceipts": "Accusés de lecture privés",
     "settingsSearch.hideMessageTextInNotifications":

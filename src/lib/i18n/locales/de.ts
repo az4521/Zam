@@ -1886,9 +1886,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.notificationSound": "Benachrichtigungston",
     "notificationSettings.playASoundForLoudNotifications":
         "Bei lauten Benachrichtigungen einen Ton abspielen",
-    "notificationSettings.bluePings": "Blaue Pings",
-    "notificationSettings.bluePingsDescription":
-        "Als blaue Pings markierte Nachrichten (von Widgets genutzt) bekommen einen eigenen blauen Zähler statt des roten Erwähnungszählers. Ausschalten, um sie als normale Erwähnungen zu zählen.",
     "notificationSettings.desktopAlerts": "Desktop-Hinweise",
     "notificationSettings.popUpAndTaskbarFlash":
         "Pop-up und Blinken der Taskleiste",
@@ -5019,7 +5016,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.desktopAlertsPopUpAndTaskbar":
         "Desktop-Hinweise (Pop-up und Blinken der Taskleiste)",
     "settingsSearch.popUpNotifications": "Pop-up-Benachrichtigungen",
-    "settingsSearch.bluePings": "Blaue Pings",
     "settingsSearch.quietOnMyOtherDevices": "Auf meinen anderen Geräten leise",
     "settingsSearch.privateReadReceipts": "Private Lesebestätigungen",
     "settingsSearch.hideMessageTextInNotifications":

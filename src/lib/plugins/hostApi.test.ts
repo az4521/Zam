@@ -689,3 +689,63 @@ describe("buildHostApi — call and midi capabilities", () => {
         );
     });
 });
+
+describe("buildHostApi — rooms.addMentionBadge", () => {
+    const spec = {
+        label: "Pings",
+        color: "accent" as const,
+        match: () => true,
+    };
+
+    it("needs the messages:read capability", () => {
+        const host = buildHostApi({
+            pluginId: "a",
+            manifest: manifest("a"),
+            registry: createRegistryData(),
+            appVersion: "1.2.3",
+        });
+        expect(() => host.zam.rooms.addMentionBadge(spec)).toThrow(
+            /messages:read/,
+        );
+    });
+
+    it("registers with the capability, and dispose removes it", () => {
+        const registry = createRegistryData();
+        const host = buildHostApi({
+            pluginId: "a",
+            manifest: { ...manifest("a"), capabilities: ["messages:read"] },
+            registry,
+            appVersion: "1.2.3",
+        });
+        const d = host.zam.rooms.addMentionBadge(spec);
+        expect(registry.mentionBadges.map((e) => e.value.label)).toEqual([
+            "Pings",
+        ]);
+        d.dispose();
+        expect(registry.mentionBadges.length).toBe(0);
+    });
+
+    it("rejects a bad colour, label or match", () => {
+        const host = buildHostApi({
+            pluginId: "a",
+            manifest: { ...manifest("a"), capabilities: ["messages:read"] },
+            registry: createRegistryData(),
+            appVersion: "1.2.3",
+        });
+        expect(() =>
+            host.zam.rooms.addMentionBadge({
+                ...spec,
+                color: "pink" as never,
+            }),
+        ).toThrow(/color/);
+        expect(() =>
+            host.zam.rooms.addMentionBadge({ ...spec, label: "" }),
+        ).toThrow(/label/);
+        expect(() =>
+            host.zam.rooms.addMentionBadge({
+                ...spec,
+                match: undefined as never,
+            }),
+        ).toThrow(/match/);
+    });
+});

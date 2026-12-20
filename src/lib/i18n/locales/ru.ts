@@ -2060,9 +2060,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.notificationSound": "Звук уведомления",
     "notificationSettings.playASoundForLoudNotifications":
         "Проигрывать звук для громких уведомлений",
-    "notificationSettings.bluePings": "Синие пинги",
-    "notificationSettings.bluePingsDescription":
-        "Сообщения, помеченные как синие пинги (используются виджетами), считаются отдельным синим счётчиком вместо красного счётчика упоминаний. Выключите, чтобы считать их обычными упоминаниями.",
     "notificationSettings.desktopAlerts": "Оповещения на рабочем столе",
     "notificationSettings.popUpAndTaskbarFlash":
         "Всплывающее окно и мигание на панели задач",
@@ -4979,7 +4976,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.desktopAlertsPopUpAndTaskbar":
         "Оповещения на рабочем столе (всплывающее окно и мигание на панели задач)",
     "settingsSearch.popUpNotifications": "Всплывающие уведомления",
-    "settingsSearch.bluePings": "Синие пинги",
     "settingsSearch.quietOnMyOtherDevices": "Тишина на моих других устройствах",
     "settingsSearch.privateReadReceipts": "Приватные отметки о прочтении",
     "settingsSearch.hideMessageTextInNotifications":

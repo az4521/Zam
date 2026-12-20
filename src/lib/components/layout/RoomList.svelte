@@ -13,7 +13,6 @@
         getRoomDisplayName,
         getHighlightCount,
         getRoomUnreadInfo,
-        getBluePingCount,
         roomHasThreadUnread,
         joinRoom,
         knockRoom,
@@ -63,6 +62,7 @@
         type SpaceChildInfo,
         isRoomListLoading,
         getCachedRoom,
+        getMentionBadgeCounts,
     } from "$lib/matrix/client";
     import SkeletonRows from "$lib/components/ui/SkeletonRows.svelte";
     import { joinCall, voiceCallState } from "$lib/stores/voiceCall.svelte";
@@ -151,7 +151,12 @@
         hasLoudInRoom,
     } from "$lib/stores/notifications.svelte";
     import { formatMentionBadge, mentionCount } from "$lib/utils/mentionCounts";
-    import { splitMentionCounts } from "$lib/utils/bluePing";
+    import {
+        badgePredicate,
+        mentionBadgeClass,
+        shownBadges,
+        splitMentionCounts,
+    } from "$lib/utils/mentionBadges";
     import {
         interfaceState,
         openModal,
@@ -170,7 +175,10 @@
     import { longPress } from "$lib/actions/longPress";
     import { focusTrap } from "$lib/actions/focusTrap";
     import { dismissOnOutsidePointer } from "$lib/actions/dismissOnOutsidePointer";
-    import { pluginRegistry } from "$lib/stores/plugins.svelte";
+    import {
+        mentionBadgeSpecs,
+        pluginRegistry,
+    } from "$lib/stores/plugins.svelte";
     import Portal from "$lib/components/ui/Portal.svelte";
     import BottomSheet from "$lib/components/ui/BottomSheet.svelte";
 
@@ -650,12 +658,12 @@
     );
 
     function roomSortFacts(room: Room): RoomSortFacts {
-        const { unread, mentions, blue } = roomButton(room);
+        const { unread, mentions, pings } = roomButton(room);
         return {
             lastMessageTs: activityOf(room).ts,
             unread,
-            // Blue pings are pings too: they sort with the mentions.
-            mentions: mentions + blue,
+            // Badge counts are pings too: they sort with the mentions.
+            mentions: mentions + pings.reduce((n, p) => n + p.count, 0),
             name: room.name,
             createdTs: getRoomCreatedTs(room),
         };
@@ -1332,18 +1340,22 @@
         const loud = hasLoudInRoom(room.roomId);
         const threadUnread = roomHasThreadUnread(room);
         // Mentions: server highlights, or local loud notifications where the
-        // server cannot count mentions (encrypted rooms). Blue pings are part
-        // of that total and get their own badge: red is the rest.
+        // server cannot count mentions (encrypted rooms). Plugin mention badges
+        // are part of that total and get their own badges: red is the rest.
+        const specs = mentionBadgeSpecs();
         const split = splitMentionCounts(
             mentionCount(highlight, getLoudCount(room.roomId)),
-            getBluePingCount(room),
+            getMentionBadgeCounts(
+                room,
+                specs.map((s) => badgePredicate(s.match)),
+            ),
         );
         return {
             isActive,
             unread: unread || loud || threadUnread,
             highlight,
             mentions: split.red,
-            blue: split.blue,
+            pings: shownBadges(split.badges, specs),
             loud,
             // Reads the push rules (reactive through their revision).
             muted: getRoomNotificationSetting(room.roomId) === "mute",
@@ -2017,11 +2029,11 @@
                 unread,
                 highlight,
                 mentions,
-                blue,
+                pings,
                 loud,
                 muted,
             } = roomButton(room)}
-            {@const pinged = mentions > 0 || blue > 0}
+            {@const pinged = mentions > 0 || pings.length > 0}
             {@const isVideo = (void roomsState.roomsTick, isVideoRoom(room))}
             {@const roomName =
                 (void roomsState.roomsTick, getRoomDisplayName(room))}
@@ -2178,14 +2190,16 @@
                                 {formatMentionBadge(mentions)}
                             </span>
                         {/if}
-                        {#if blue > 0}
+                        {#each pings as p (p.index)}
                             <span
-                                class="flex-shrink-0 bg-zam-accent text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
-                                title={t("notificationSettings.bluePings")}
+                                class="flex-shrink-0 {mentionBadgeClass(
+                                    p.color,
+                                )} text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
+                                title={p.label}
                             >
-                                {formatMentionBadge(blue)}
+                                {formatMentionBadge(p.count)}
                             </span>
-                        {/if}
+                        {/each}
                     {:else if classicRow && unread && !isActive}
                         <span
                             class="flex-shrink-0 w-2 h-2 me-1 rounded-full {loud ||
@@ -2248,11 +2262,11 @@
                 unread,
                 highlight,
                 mentions,
-                blue,
+                pings,
                 loud,
                 muted,
             } = roomButton(room)}
-            {@const pinged = mentions > 0 || blue > 0}
+            {@const pinged = mentions > 0 || pings.length > 0}
             {@const avatarSrc =
                 (void roomsState.roomsTick, getRoomAvatar(room))}
             {@const dmName =
@@ -2384,14 +2398,16 @@
                                     {formatMentionBadge(mentions)}
                                 </span>
                             {/if}
-                            {#if blue > 0}
+                            {#each pings as p (p.index)}
                                 <span
-                                    class="flex-shrink-0 bg-zam-accent text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
-                                    title={t("notificationSettings.bluePings")}
+                                    class="flex-shrink-0 {mentionBadgeClass(
+                                        p.color,
+                                    )} text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
+                                    title={p.label}
                                 >
-                                    {formatMentionBadge(blue)}
+                                    {formatMentionBadge(p.count)}
                                 </span>
-                            {/if}
+                            {/each}
                         {:else if unread && !isActive}
                             <span
                                 class="flex-shrink-0 w-2 h-2 me-1 rounded-full {loud

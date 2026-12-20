@@ -1773,9 +1773,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.notificationSound": "通知音",
     "notificationSettings.playASoundForLoudNotifications":
         "大きな通知で音を鳴らす",
-    "notificationSettings.bluePings": "青いピン",
-    "notificationSettings.bluePingsDescription":
-        "青いピンとしてマークされたメッセージ（ウィジェットが使用）は、赤いメンションカウンターではなく専用の青いカウンターで数えられます。オフにすると通常のメンションとして数えます。",
     "notificationSettings.desktopAlerts": "デスクトップのアラート",
     "notificationSettings.popUpAndTaskbarFlash":
         "ポップアップとタスクバーの点滅",
@@ -4403,7 +4400,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.desktopAlertsPopUpAndTaskbar":
         "デスクトップ通知(ポップアップとタスクバーの点滅)",
     "settingsSearch.popUpNotifications": "ポップアップ通知",
-    "settingsSearch.bluePings": "青いピン",
     "settingsSearch.quietOnMyOtherDevices": "他のデバイスでは静かに",
     "settingsSearch.privateReadReceipts": "プライベート既読通知",
     "settingsSearch.hideMessageTextInNotifications":

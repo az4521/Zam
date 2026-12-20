@@ -11,6 +11,7 @@
     import { Circle, Volume2 } from "lucide-svelte";
     import { untrack } from "svelte";
     import {
+        getMentionBadgeCounts,
         getRoomAvatar,
         getRoomDisplayName,
         getOwnDeviceId,
@@ -21,7 +22,6 @@
         leaveRoom,
         setSpaceLayout,
         getRoomUnreadInfo,
-        getBluePingCount,
         getRoomsInSpace,
         getSpaceChildIds,
         getNestedSpaceIds,
@@ -57,7 +57,14 @@
     } from "$lib/stores/notifications.svelte";
     import { mentionCount, sumMentionCounts } from "$lib/utils/mentionCounts";
     import { formatMentionBadge } from "$lib/utils/mentionCounts";
-    import { splitMentionCounts } from "$lib/utils/bluePing";
+    import {
+        badgePredicate,
+        mentionBadgeClass,
+        shownBadges,
+        splitMentionCounts,
+        sumBadgeCounts,
+    } from "$lib/utils/mentionBadges";
+    import { mentionBadgeSpecs } from "$lib/stores/plugins.svelte";
     import { openModal, closeModal } from "$lib/stores/interface.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import { voiceCallState } from "$lib/stores/voiceCall.svelte";
@@ -82,15 +89,31 @@
     import type { RoomFollowUp } from "$lib/utils/roomCreationOutcome";
 
     /** Per-room mention counts: server highlights or local loud notifications,
-     *  split into red mentions and blue pings (see bluePing.ts). */
-    function roomMentions(r: Room): { red: number; blue: number } {
-        return splitMentionCounts(
+     *  split into the red count and the plugin mention badges (mentionBadges.ts;
+     *  `pings` is aligned with mentionBadgeSpecs()). */
+    function roomMentions(r: Room): { red: number; pings: number[] } {
+        const specs = mentionBadgeSpecs();
+        const split = splitMentionCounts(
             mentionCount(
                 getRoomUnreadInfo(r).highlight,
                 getLoudCount(r.roomId),
             ),
-            getBluePingCount(r),
+            getMentionBadgeCounts(
+                r,
+                specs.map((s) => badgePredicate(s.match)),
+            ),
         );
+        return { red: split.red, pings: split.badges };
+    }
+
+    /** The shown badges (non-zero) for a per-badge count list. */
+    function badgesOf(counts: readonly number[]) {
+        return shownBadges(counts, mentionBadgeSpecs());
+    }
+
+    /** Badges sit at the same corner; each further one shifts along it. */
+    function badgeOffset(index: number): string {
+        return `inset-inline-start: ${-0.25 - index * 1.25}rem`;
     }
 
     /**
@@ -105,7 +128,7 @@
         highlight: boolean;
         loud: boolean;
         mentions: number;
-        blue: number;
+        pings: number[];
     } {
         void roomsState.unreadTick;
         if (visited.has(spaceId))
@@ -114,7 +137,7 @@
                 highlight: false,
                 loud: false,
                 mentions: 0,
-                blue: 0,
+                pings: [],
             };
         visited.add(spaceId);
         const rooms = getRoomsInSpace(spaceId);
@@ -122,7 +145,8 @@
         let highlight = false;
         let loud = false;
         const redCounts: number[] = [];
-        const blueCounts: number[] = [];
+        const pingCounts: number[][] = [];
+        const width = mentionBadgeSpecs().length;
         for (const r of rooms) {
             if (hasLoudInRoom(r.roomId)) {
                 loud = true;
@@ -135,7 +159,7 @@
             } else if (info.unread) unread = true;
             const m = roomMentions(r);
             redCounts.push(m.red);
-            blueCounts.push(m.blue);
+            pingCounts.push(m.pings);
         }
         for (const childId of getSpaceChildIds(spaceId)) {
             const child = getRoom(childId);
@@ -148,14 +172,14 @@
             if (info.highlight) highlight = true;
             if (info.unread) unread = true;
             redCounts.push(info.mentions);
-            blueCounts.push(info.blue);
+            pingCounts.push(info.pings);
         }
         return {
             unread,
             highlight,
             loud,
             mentions: sumMentionCounts(redCounts),
-            blue: sumMentionCounts(blueCounts),
+            pings: sumBadgeCounts(pingCounts, width),
         };
     }
 
@@ -164,7 +188,7 @@
         highlight: boolean;
         loud: boolean;
         mentions: number;
-        blue: number;
+        pings: number[];
     };
 
     /** Unread and mention state across some of Home's rooms. */
@@ -174,7 +198,7 @@
         let highlight = false;
         let loud = false;
         const redCounts: number[] = [];
-        const blueCounts: number[] = [];
+        const pingCounts: number[][] = [];
         for (const list of lists) {
             for (const r of list) {
                 if (hasLoudInRoom(r.roomId)) {
@@ -188,7 +212,7 @@
                 } else if (info.unread) unread = true;
                 const m = roomMentions(r);
                 redCounts.push(m.red);
-                blueCounts.push(m.blue);
+                pingCounts.push(m.pings);
             }
         }
         return {
@@ -196,7 +220,7 @@
             highlight,
             loud,
             mentions: sumMentionCounts(redCounts),
-            blue: sumMentionCounts(blueCounts),
+            pings: sumBadgeCounts(pingCounts, mentionBadgeSpecs().length),
         };
     }
 
@@ -822,7 +846,7 @@
     function getRoomRailNotifs(room: Room): {
         unread: boolean;
         highlight: number;
-        blue: number;
+        pings: number[];
         loud: boolean;
     } {
         void roomsState.unreadTick;
@@ -832,7 +856,7 @@
         return {
             unread: info.unread || loud,
             highlight: split.red,
-            blue: split.blue,
+            pings: split.pings,
             loud,
         };
     }
@@ -1429,12 +1453,16 @@
                         >{formatMentionBadge(hn.mentions)}</span
                     >
                 {/if}
-                {#if hn.blue > 0}
+                {#each badgesOf(hn.pings) as p (p.index)}
                     <span
-                        class="absolute -start-1 -top-1 min-w-[18px] h-[18px] px-1 text-[10px] leading-[18px] rounded-full bg-zam-accent text-white font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
-                        aria-hidden="true">{formatMentionBadge(hn.blue)}</span
+                        class="absolute -start-1 -top-1 min-w-[18px] h-[18px] px-1 text-[10px] leading-[18px] rounded-full {mentionBadgeClass(
+                            p.color,
+                        )} font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                        style={badgeOffset(p.index)}
+                        title={p.label}
+                        aria-hidden="true">{formatMentionBadge(p.count)}</span
                     >
-                {/if}
+                {/each}
             {/each}
             {#each [getVoice()] as hv}
                 {@render voiceBadge(hv, false)}
@@ -1516,13 +1544,16 @@
                     >{notifs.highlight > 99 ? "99+" : notifs.highlight}</span
                 >
             {/if}
-            {#if notifs.blue > 0}
+            {#each badgesOf(notifs.pings) as p (p.index)}
                 <span
-                    class="absolute -start-1 -top-1 min-w-[18px] h-[18px] px-1 rounded-full bg-zam-accent text-white text-[10px] font-bold leading-[18px] text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
-                    aria-hidden="true"
-                    >{notifs.blue > 99 ? "99+" : notifs.blue}</span
+                    class="absolute -start-1 -top-1 min-w-[18px] h-[18px] px-1 rounded-full {mentionBadgeClass(
+                        p.color,
+                    )} text-[10px] font-bold leading-[18px] text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                    style={badgeOffset(p.index)}
+                    title={p.label}
+                    aria-hidden="true">{formatMentionBadge(p.count)}</span
                 >
-            {/if}
+            {/each}
         </button>
     {/each}
     {#if pinnedRailRooms.length > 0}
@@ -1606,13 +1637,16 @@
                         >{formatMentionBadge(spaceNotifs.mentions)}</span
                     >
                 {/if}
-                {#if spaceNotifs.blue > 0}
+                {#each badgesOf(spaceNotifs.pings) as p (p.index)}
                     <span
-                        class="absolute -start-1 -top-1 min-w-[18px] h-[18px] px-1 text-[10px] leading-[18px] rounded-full bg-zam-accent text-white font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
-                        aria-hidden="true"
-                        >{formatMentionBadge(spaceNotifs.blue)}</span
+                        class="absolute -start-1 -top-1 min-w-[18px] h-[18px] px-1 text-[10px] leading-[18px] rounded-full {mentionBadgeClass(
+                            p.color,
+                        )} font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                        style={badgeOffset(p.index)}
+                        title={p.label}
+                        aria-hidden="true">{formatMentionBadge(p.count)}</span
                     >
-                {/if}
+                {/each}
                 {#if isActive}
                     <div
                         class="absolute start-0 top-1/2 -translate-y-1/2 -translate-x-3 mirror:translate-x-3 w-1 h-8 bg-zam-textPrimary rounded-e-full"
@@ -1655,7 +1689,10 @@
                         highlight: acc.highlight || n.highlight,
                         loud: acc.loud || n.loud,
                         mentions: acc.mentions + n.mentions,
-                        blue: acc.blue + n.blue,
+                        pings: sumBadgeCounts(
+                            [acc.pings, n.pings],
+                            mentionBadgeSpecs().length,
+                        ),
                     };
                 },
                 {
@@ -1663,7 +1700,7 @@
                     highlight: false,
                     loud: false,
                     mentions: 0,
-                    blue: 0,
+                    pings: [] as number[],
                 },
             )}
             {@const folderSpaceIds = item.spaces.map((s) => s.roomId)}
@@ -1864,13 +1901,17 @@
                                         )}</span
                                     >
                                 {/if}
-                                {#if isn.blue > 0}
+                                {#each badgesOf(isn.pings) as p (p.index)}
                                     <span
-                                        class="absolute -start-1 -top-1 min-w-[16px] h-[16px] px-0.5 text-[9px] leading-[16px] rounded-full bg-zam-accent text-white font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                                        class="absolute -start-1 -top-1 min-w-[16px] h-[16px] px-0.5 text-[9px] leading-[16px] rounded-full {mentionBadgeClass(
+                                            p.color,
+                                        )} font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                                        style={badgeOffset(p.index)}
+                                        title={p.label}
                                         aria-hidden="true"
-                                        >{formatMentionBadge(isn.blue)}</span
+                                        >{formatMentionBadge(p.count)}</span
                                     >
-                                {/if}
+                                {/each}
                                 {#if isActive}
                                     <div
                                         class="absolute start-0 top-1/2 -translate-y-1/2 -translate-x-3 mirror:translate-x-3 w-1 h-6 bg-zam-textPrimary rounded-e-full"

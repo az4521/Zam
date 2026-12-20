@@ -1983,9 +1983,6 @@ export const en = {
     "notificationSettings.notificationSound": "Notification sound",
     "notificationSettings.playASoundForLoudNotifications":
         "Play a sound for loud notifications",
-    "notificationSettings.bluePings": "Blue pings",
-    "notificationSettings.bluePingsDescription":
-        "Messages marked as blue pings (used by widgets) get their own blue counter instead of the red mention counter. Turn off to count them as normal mentions.",
     "notificationSettings.desktopAlerts": "Desktop alerts",
     "notificationSettings.popUpAndTaskbarFlash": "Pop-up and taskbar flash",
     "notificationSettings.whichNotificationsShowASystemPop":
@@ -4939,7 +4936,6 @@ export const en = {
     "settingsSearch.desktopAlertsPopUpAndTaskbar":
         "Desktop alerts (pop-up and taskbar flash)",
     "settingsSearch.popUpNotifications": "Pop-up notifications",
-    "settingsSearch.bluePings": "Blue pings",
     "settingsSearch.quietOnMyOtherDevices": "Quiet on my other devices",
     "settingsSearch.privateReadReceipts": "Private read receipts",
     "settingsSearch.hideMessageTextInNotifications":

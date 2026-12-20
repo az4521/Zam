@@ -29,6 +29,7 @@ import {
     styleElement,
 } from "./pluginDom";
 import { rendererProblem } from "./pluginRenderers";
+import { MENTION_BADGE_COLORS } from "../utils/mentionBadges";
 import { gifProviderProblem } from "./pluginGifs";
 import { closePluginPanelOf, openRegisteredPanel } from "./pluginPanel.svelte";
 import { navigateToRoom } from "../stores/rooms.svelte";
@@ -376,6 +377,29 @@ export function buildHostApi(opts: BuildHostApiOptions): PluginHost {
         rooms: {
             addAction: (a) =>
                 track(addEntry(registry, "roomActions", pluginId, a)),
+            addMentionBadge: (spec) => {
+                needCapability("messages:read", "rooms.addMentionBadge");
+                if (typeof spec?.label !== "string" || !spec.label)
+                    throw new Error(
+                        `[plugin ${pluginId}] rooms.addMentionBadge needs a label`,
+                    );
+                if (!MENTION_BADGE_COLORS.includes(spec.color))
+                    throw new Error(
+                        `[plugin ${pluginId}] rooms.addMentionBadge: unknown color "${String(spec.color)}"`,
+                    );
+                if (typeof spec.match !== "function")
+                    throw new Error(
+                        `[plugin ${pluginId}] rooms.addMentionBadge needs a match function`,
+                    );
+                return track(
+                    addEntry(registry, "mentionBadges", pluginId, {
+                        id: typeof spec.id === "string" ? spec.id : undefined,
+                        label: spec.label,
+                        color: spec.color,
+                        match: spec.match,
+                    }),
+                );
+            },
         },
 
         members: {

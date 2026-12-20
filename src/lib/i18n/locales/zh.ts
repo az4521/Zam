@@ -1925,9 +1925,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.sound": "声音",
     "notificationSettings.notificationSound": "通知声音",
     "notificationSettings.playASoundForLoudNotifications": "为响铃通知播放声音",
-    "notificationSettings.bluePings": "蓝色提醒",
-    "notificationSettings.bluePingsDescription":
-        "标记为蓝色提醒的消息（供小部件使用）会计入单独的蓝色计数，而不是红色提及计数。关闭后将其作为普通提及计数。",
     "notificationSettings.desktopAlerts": "桌面提醒",
     "notificationSettings.popUpAndTaskbarFlash": "弹窗和任务栏闪烁",
     "notificationSettings.whichNotificationsShowASystemPop":
@@ -4548,7 +4545,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.desktopAlertsPopUpAndTaskbar":
         "桌面提醒（弹窗和任务栏闪烁）",
     "settingsSearch.popUpNotifications": "弹窗通知",
-    "settingsSearch.bluePings": "蓝色提醒",
     "settingsSearch.quietOnMyOtherDevices": "我的其他设备保持安静",
     "settingsSearch.privateReadReceipts": "私密已读回执",
     "settingsSearch.hideMessageTextInNotifications": "在通知中隐藏消息文本",

@@ -22,6 +22,7 @@ import {
 import { buildHostApi, type PluginHost } from "$lib/plugins/hostApi";
 import { setMicFilterSource } from "$lib/audio/micFilters";
 import type { Manifest } from "$lib/plugins/manifest";
+import type { MentionBadgeSpec } from "$lib/plugins/types";
 
 /** `local`: loaded from a folder on this device (plugin development). */
 export type PluginSource = "builtin" | "repo" | "local";
@@ -42,6 +43,13 @@ export interface InstalledPluginRecord {
 /** The shared reactive registry all extension points read from. Never
  *  reassigned — only its fields mutate (see reactivity note above). */
 export const pluginRegistry: PluginRegistryData = $state(createRegistryData());
+
+/** The mention badges plugins registered, in registration order. Reading it
+ *  inside a derivation re-runs on every registry change. */
+export function mentionBadgeSpecs(): MentionBadgeSpec[] {
+    void pluginRegistry.tick;
+    return pluginRegistry.mentionBadges.map((e) => e.value);
+}
 
 // The mic chain reads plugin noise filters through $lib/audio/micFilters.
 setMicFilterSource(() => pluginRegistry.micFilters);

@@ -2090,9 +2090,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.notificationSound": "Звук сповіщення",
     "notificationSettings.playASoundForLoudNotifications":
         "Відтворювати звук для гучних сповіщень",
-    "notificationSettings.bluePings": "Сині пінги",
-    "notificationSettings.bluePingsDescription":
-        "Повідомлення, позначені як сині пінги (використовуються віджетами), рахуються окремим синім лічильником замість червоного лічильника згадок. Вимкніть, щоб рахувати їх як звичайні згадки.",
     "notificationSettings.desktopAlerts": "Сповіщення на комп’ютері",
     "notificationSettings.popUpAndTaskbarFlash":
         "Спливаюче вікно та мигання на панелі завдань",
@@ -4976,7 +4973,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.desktopAlertsPopUpAndTaskbar":
         "Сповіщення на комп’ютері (спливаюче вікно та мигання на панелі завдань)",
     "settingsSearch.popUpNotifications": "Спливаючі сповіщення",
-    "settingsSearch.bluePings": "Сині пінги",
     "settingsSearch.quietOnMyOtherDevices": "Тиша на моїх інших пристроях",
     "settingsSearch.privateReadReceipts": "Приватні підтвердження прочитання",
     "settingsSearch.hideMessageTextInNotifications":

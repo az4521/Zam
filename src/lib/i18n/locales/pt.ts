@@ -2054,9 +2054,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.notificationSound": "Som de notificação",
     "notificationSettings.playASoundForLoudNotifications":
         "Tocar um som para notificações com som",
-    "notificationSettings.bluePings": "Pings azuis",
-    "notificationSettings.bluePingsDescription":
-        "Mensagens marcadas como pings azuis (usadas por widgets) têm seu próprio contador azul em vez do contador vermelho de menções. Desative para contá-las como menções normais.",
     "notificationSettings.desktopAlerts": "Alertas do desktop",
     "notificationSettings.popUpAndTaskbarFlash":
         "Pop-up e piscar da barra de tarefas",
@@ -5009,7 +5006,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.desktopAlertsPopUpAndTaskbar":
         "Alertas do desktop (pop-up e piscar da barra de tarefas)",
     "settingsSearch.popUpNotifications": "Notificações em pop-up",
-    "settingsSearch.bluePings": "Pings azuis",
     "settingsSearch.quietOnMyOtherDevices":
         "Silêncio nos meus outros dispositivos",
     "settingsSearch.privateReadReceipts": "Confirmações de leitura privadas",

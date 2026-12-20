@@ -315,7 +315,10 @@ import {
     type DeviceInfo,
 } from "$lib/utils/deviceSessions";
 import { readPositions, receiptTypeForSetting } from "$lib/utils/readReceipts";
-import { countUnreadBluePings } from "$lib/utils/bluePing";
+import {
+    countBadgeMatches,
+    type BadgePredicate,
+} from "$lib/utils/mentionBadges";
 import {
     isRoomReceiptPrivate,
     receiptPrivacyExceptions,
@@ -7678,24 +7681,27 @@ export function getHighlightCount(room: Room): number {
 }
 
 /**
- * Unread blue pings (see bluePing.ts) in the room's loaded live timeline,
- * counted apart from red mentions. 0 when the Blue pings setting is off, so
- * they count as normal mentions. Best effort: sliding sync loads only some
- * events, so older blue pings may not be counted.
+ * Unread mention badge counts (see mentionBadges.ts) in the room's loaded
+ * live timeline, one per predicate, taken apart from red mentions. Best
+ * effort: sliding sync loads only some events, so older ones may not count.
  */
-export function getBluePingCount(room: Room): number {
-    if (!settingsState.bluePings) return 0;
+export function getMentionBadgeCounts(
+    room: Room,
+    predicates: readonly BadgePredicate[],
+): number[] {
+    const zeros = predicates.map(() => 0);
+    if (predicates.length === 0) return zeros;
     const userId = matrixClient?.getUserId();
-    if (!userId) return 0;
+    if (!userId) return zeros;
     // Like getRoomUnreadInfo: before receipts load, the read marker is unknown
-    // and every loaded blue ping would look unread.
+    // and every loaded match would look unread.
     if (
         roomListCache?.rooms.get(room.roomId) === room ||
         (room.getMyMembership() === "join" &&
             !receiptsLoaded.isLoaded(room.roomId))
     )
-        return 0;
-    return countUnreadBluePings(
+        return zeros;
+    return countBadgeMatches(
         room
             .getLiveTimeline()
             .getEvents()
@@ -7703,6 +7709,7 @@ export function getBluePingCount(room: Room): number {
                 id: event.getId() ?? null,
                 sender: event.getSender() ?? null,
                 ts: event.getTs(),
+                type: event.getType(),
                 redacted: event.isRedacted(),
                 content: event.getContent(),
             })),
@@ -7711,6 +7718,7 @@ export function getBluePingCount(room: Room): number {
             readUpToId: getReadUpToEventId(room),
             readUpToTs: ownReceiptTs(room, userId, true),
         },
+        predicates,
     );
 }
 

@@ -718,7 +718,7 @@ It is grouped into namespaces: `commands` (slash commands), `composer` (buttons,
 `startReply` / `startEdit` / `insertText`), `messages` (outgoing text and content transforms,
 double-tap handlers, action-menu items, decorators, custom embeds, `registerRenderer` for custom
 event types and msgtypes), `room` (header buttons, room settings tabs), `gifs` (`registerProvider`: a GIF picker tab fed by the plugin), `rooms` (room list context
-menu), `members` (member list decorations, profile card buttons and sections), `navigation` (the
+menu, and mention badges: `addMentionBadge` counts unread mentions that match a predicate on a colored badge beside the red count, `messages:read` capability; see `mentionBadges.ts`), `members` (member list decorations, profile card buttons and sections), `navigation` (the
 viewed room, `openRoom`), `dom` (see below), `shortcuts` (global hotkeys, conflict-checked against
 core), `ui` (`openPopover` with an optional accessible `label`, `registerPanel` / `openPanel`,
 full-window overlays, app settings pages, `notify`), `events` (a read-only bus with typed payloads,
@@ -757,7 +757,7 @@ of its own for (`pluginRenderers.ts`); `client.ts` lets those types into the tim
 
 **The registry** (`registry.ts` plus `stores/plugins.svelte.ts`) is a reactive `$state` store keyed
 per plugin, with one array per extension point — commands, composer buttons and actions, message
-actions, decorators, embeds, GIF providers, header buttons, shortcuts, panels, outgoing text and content
+actions, mention badges, decorators, embeds, GIF providers, header buttons, shortcuts, panels, outgoing text and content
 transforms, double-tap handlers, event subscriptions — plus a mutation tick. Core UI reads
 `[...core, ...pluginRegistry.x]` and re-derives on the tick. **Core always wins on a conflict**: a
 full-trust plugin can never shadow `/ban` or a reserved hotkey, because the merge drops the colliding
