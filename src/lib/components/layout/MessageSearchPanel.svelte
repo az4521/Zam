@@ -1,6 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
     import { t } from "$lib/i18n";
+    import { Menu, X } from "lucide-svelte";
     import type { Room, ISearchResults, MatrixEvent } from "matrix-js-sdk";
     import {
         searchRoomMessages,
@@ -15,6 +16,9 @@
         getRoomMembers,
         getRoom,
         getRooms,
+        getRoomsInSpace,
+        getSpaceChildIds,
+        getDirectParentSpaceIds,
         getRoomDisplayName,
     } from "$lib/matrix/client";
     import {
@@ -45,19 +49,33 @@
         type DatePreset,
     } from "$lib/utils/searchAutocomplete";
     import { createStaleGuard } from "$lib/utils/staleGuard";
+    import { resolveSpaceSearchScope } from "$lib/utils/searchScope";
     import { searchState } from "$lib/stores/search.svelte";
     import { navigateToRoom, roomsState } from "$lib/stores/rooms.svelte";
     import { interfaceState } from "$lib/stores/interface.svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import { compactDateTime } from "$lib/utils/timeFormat";
 
+    /**
+     * Two hosts share this panel:
+     *  - the in-room panel (MessageArea, `room` set): scope "room" (this room)
+     *    or "space" (every joined room of the room's space, sub-spaces
+     *    included);
+     *  - the global page (AppShell main area, `room` null): scope "all", every
+     *    joined room, with `onMenuOpen` for the mobile room-list button.
+     */
     interface Props {
-        room: Room;
+        room?: Room | null;
         onClose: () => void;
-        onJumpTo: (eventId: string) => void;
+        onJumpTo?: (eventId: string) => void;
+        onMenuOpen?: () => void;
     }
 
-    let { room, onClose, onJumpTo }: Props = $props();
+    let { room = null, onClose, onJumpTo, onMenuOpen }: Props = $props();
+
+    type SearchScope = "room" | "space" | "all";
+
+    const isGlobal = $derived(!room);
 
     let term = $state("");
     let searched = $state<string | null>(null);
@@ -81,12 +99,40 @@
     let peerStatus = $state<"idle" | "searching" | "responded" | "no-peer">(
         "idle",
     );
-    let scope = $state<"room" | "all">("room");
+    let scope = $state<SearchScope>(untrack(() => (room ? "room" : "all")));
     // Bumped per search and per room switch: only the latest local search
     // may write its results.
     let localGen = 0;
     let localAbort: AbortController | null = null;
     let selectedIdx = $state(0);
+
+    function isJoinedSpace(id: string): boolean {
+        const r = getRoom(id);
+        return !!r && r.isSpaceRoom() && r.getMyMembership() === "join";
+    }
+
+    /** "This space" scope for the current room: its direct parent space and
+     *  every joined room below it. Null when the room is in no space. */
+    const spaceScope = $derived.by(() => {
+        void roomsState.roomsTick;
+        if (!room) return null;
+        return resolveSpaceSearchScope({
+            directParentIds: getDirectParentSpaceIds(room.roomId),
+            activeSpaceId: roomsState.activeSpaceId,
+            parentsOf: (id) => getDirectParentSpaceIds(id),
+            getRoomIdsInSpace: (id) => getRoomsInSpace(id).map((r) => r.roomId),
+            getSubspaceIds: (id) => getSpaceChildIds(id).filter(isJoinedSpace),
+        });
+    });
+    const spaceName = $derived.by(() => {
+        if (!spaceScope) return "";
+        const s = getRoom(spaceScope.spaceId);
+        return s ? getRoomDisplayName(s) : spaceScope.spaceId;
+    });
+    // The scope that actually applies: a stale "space" falls back to the room.
+    const activeScope = $derived<SearchScope>(
+        isGlobal ? "all" : scope === "space" && spaceScope ? "space" : "room",
+    );
 
     // The panel is NOT keyed by room (MessageArea passes `room` as a plain
     // prop), so a room switch leaves the previous room's /search in flight.
@@ -113,11 +159,28 @@
         localGen++;
     }
 
-    // Reset when switching rooms in single-room mode; in "all" mode keep
-    // global results alive so clicking hits in other rooms works smoothly.
+    // Reset when switching rooms in single-room mode; in the wider scopes keep
+    // the results alive so clicking hits in other rooms works smoothly.
     $effect(() => {
-        void room.roomId;
+        void room?.roomId;
         if (untrack(() => scope) === "room") resetSearch();
+    });
+
+    // The global page closes when the user navigates elsewhere (a room, a
+    // space, the inbox, a DM), so it never hides the view they went to. The
+    // key is captured at mount: only a change after opening closes it.
+    function navKey(): string {
+        return [
+            roomsState.activeRoomId,
+            roomsState.activeSpaceId,
+            roomsState.showInbox,
+            roomsState.draftDm?.userId ?? "",
+        ].join("|");
+    }
+    const openedNavKey = untrack(navKey);
+    $effect(() => {
+        const key = navKey();
+        if (isGlobal && key !== openedNavKey) untrack(() => onClose());
     });
 
     $effect(() => {
@@ -154,13 +217,23 @@
         });
     }
 
+    /** Joined rooms among `ids`, in the given order. */
+    function joinedRoomsOf(ids: readonly string[]): Room[] {
+        const out: Room[] = [];
+        for (const id of ids) {
+            const r = getRoom(id);
+            if (r && r.getMyMembership() === "join") out.push(r);
+        }
+        return out;
+    }
+
     function mergeEvents(a: MatrixEvent[], b: MatrixEvent[]): MatrixEvent[] {
         const seenIds = new Set<string>();
         const seenKeys = new Set<string>();
         const out: MatrixEvent[] = [];
         for (const e of [...a, ...b]) {
             const id = e.getId();
-            const key = `${e.getRoomId() ?? room.roomId}|${e.getSender()}|${e.getTs()}`;
+            const key = `${e.getRoomId() ?? room?.roomId ?? ""}|${e.getSender()}|${e.getTs()}`;
             if ((id && seenIds.has(id)) || seenKeys.has(key)) continue;
             if (id) seenIds.add(id);
             seenKeys.add(key);
@@ -193,19 +266,26 @@
         localAbort = abort;
         const gen = ++localGen;
 
+        // The rooms this search covers. Server and on-device index both get
+        // exactly this list (never an empty list, which the server would read
+        // as "every room").
         const hasInFilter = parsed.rooms.length > 0;
-        const scopedRooms = hasInFilter
+        const scopedRooms: Room[] = hasInFilter
             ? matchingRoomsForFilters(parsed.rooms)
-            : scope === "all"
-              ? getRooms()
-              : [room];
+            : activeScope === "all"
+              ? joinedRoomsOf(getRooms().map((r) => r.roomId))
+              : activeScope === "space" && spaceScope
+                ? joinedRoomsOf(spaceScope.roomIds)
+                : room
+                  ? [room]
+                  : [];
         const encryptedIds = scopedRooms
             .filter((r) => r.hasEncryptionStateEvent())
             .map((r) => r.roomId);
         const hasLocalIndex = encryptedIds.length > 0 && isEventIndexActive();
         usedLocal = hasLocalIndex;
 
-        if (hasInFilter && scopedRooms.length === 0) {
+        if (scopedRooms.length === 0) {
             searching = false;
             searched = query;
             searchedQuery = parsed;
@@ -292,14 +372,20 @@
             local = Promise.resolve();
         }
 
-        const serverScope = hasInFilter
-            ? scopedRooms.map((r) => r.roomId)
-            : scope === "all"
-              ? null
-              : room.roomId;
+        // A single room goes as its id; any other scope as the explicit list
+        // of joined room ids the local index was given.
+        const singleRoomId =
+            !hasInFilter && activeScope === "room" && room ? room.roomId : null;
+        // Global search sends no rooms filter (the server searches every
+        // joined room) rather than a list that can run to hundreds of ids.
+        const serverScope: string | string[] | null =
+            singleRoomId ??
+            (!hasInFilter && activeScope === "all"
+                ? null
+                : scopedRooms.map((r) => r.roomId));
         const outcome = await requests.run(() =>
             searchRoomMessages(
-                Array.isArray(serverScope) ? null : serverScope,
+                singleRoomId,
                 parsed.term,
                 buildServerSearchFilter(serverScope, parsed),
             ),
@@ -391,7 +477,7 @@
         // A local hit the server also returned (same room, sender and time) is
         // shown once: the two carry different ids.
         const keyOf = (e: MatrixEvent) =>
-            `${e.getRoomId() ?? room.roomId}|${e.getSender()}|${e.getTs()}`;
+            `${e.getRoomId() ?? room?.roomId ?? ""}|${e.getSender()}|${e.getTs()}`;
         const serverKeys = new Set(server.map(keyOf));
         const local = localEvents.filter((e) => !serverKeys.has(keyOf(e)));
         const merged =
@@ -443,14 +529,15 @@
             }
             target = resolved;
         }
-        if (eventRoomId !== room.roomId) {
+        if (!room || eventRoomId !== room.roomId) {
             navigateToRoom(eventRoomId, target);
         } else {
-            onJumpTo(target);
+            onJumpTo?.(target);
         }
         // The panel overlays the whole chat on mobile — close it so the
-        // jumped-to message is visible. Desktop keeps it open for browsing.
-        if (interfaceState.isMobile) onClose();
+        // jumped-to message is visible. Desktop keeps the in-room panel open
+        // for browsing; the global page always closes once a result is chosen.
+        if (!room || interfaceState.isMobile) onClose();
     }
 
     // Autocomplete suggestions for operators and values.
@@ -503,7 +590,9 @@
                     completion: `in:${r.alias ?? r.roomId}`,
                 }));
             }
-            // kind === "from"
+            // kind === "from": the members of the room being searched. The
+            // global page has no single room to draw them from.
+            if (!room) return [];
             return filterMemberSuggestions(
                 getRoomMembers(room).map((m) => ({
                     userId: m.userId,
@@ -551,43 +640,82 @@
 </script>
 
 <div
-    class="{interfaceState.isMobile
+    class="{isGlobal
+        ? 'flex-1 min-w-0 bg-zam-background'
+        : interfaceState.isMobile
+          ? ''
+          : 'w-72'} h-full flex flex-col {isGlobal
         ? ''
-        : 'w-72'} h-full flex flex-col bg-zam-backgroundSecondary border-l border-zam-divider"
+        : 'bg-zam-backgroundSecondary border-l border-zam-divider'}"
 >
-    <div
-        class="h-12 flex items-center gap-2 px-4 py-3 border-b border-zam-divider flex-shrink-0"
-    >
-        <h3
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide flex-1 truncate"
-        >
-            {t("messageSearchPanel.searchMessages")}
-        </h3>
+    {#if isGlobal}
         <div
-            class="flex items-center rounded bg-zam-backgroundTertiary p-0.5 text-[11px]"
+            class="h-12 flex items-center gap-2 px-4 border-b border-zam-divider flex-shrink-0"
         >
+            {#if onMenuOpen && interfaceState.isMobile}
+                <button
+                    type="button"
+                    onclick={onMenuOpen}
+                    class="p-1.5 -ms-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                    aria-label={t("common.openRoomList")}
+                >
+                    <Menu size={20} />
+                </button>
+            {/if}
+            <h2 class="font-semibold text-zam-textPrimary flex-1 truncate">
+                {t("messageSearchPanel.allRooms")}
+            </h2>
             <button
                 type="button"
-                onclick={() => {
-                    if (scope !== "room") scope = "room";
-                }}
-                class="px-1.5 py-0.5 rounded transition-colors {scope === 'room'
-                    ? 'bg-zam-backgroundSecondary text-zam-textPrimary font-medium'
-                    : 'text-zam-textMuted hover:text-zam-textPrimary'}"
-                >{t("messageSearchPanel.thisRoom")}</button
+                onclick={onClose}
+                class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                aria-label={t("common.close")}
             >
-            <button
-                type="button"
-                onclick={() => {
-                    if (scope !== "all") scope = "all";
-                }}
-                class="px-1.5 py-0.5 rounded transition-colors {scope === 'all'
-                    ? 'bg-zam-backgroundSecondary text-zam-textPrimary font-medium'
-                    : 'text-zam-textMuted hover:text-zam-textPrimary'}"
-                >{t("messageSearchPanel.allRooms")}</button
-            >
+                <X size={18} />
+            </button>
         </div>
-    </div>
+    {:else}
+        <div
+            class="h-12 flex items-center gap-2 px-4 py-3 border-b border-zam-divider flex-shrink-0"
+        >
+            <h3
+                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide flex-1 truncate"
+            >
+                {t("messageSearchPanel.searchMessages")}
+            </h3>
+            <div
+                class="flex items-center rounded bg-zam-backgroundTertiary p-0.5 text-[11px]"
+            >
+                <button
+                    type="button"
+                    onclick={() => {
+                        if (scope !== "room") scope = "room";
+                    }}
+                    class="px-1.5 py-0.5 rounded transition-colors {activeScope ===
+                    'room'
+                        ? 'bg-zam-backgroundSecondary text-zam-textPrimary font-medium'
+                        : 'text-zam-textMuted hover:text-zam-textPrimary'}"
+                    >{t("messageSearchPanel.thisRoom")}</button
+                >
+                {#if spaceScope}
+                    <button
+                        type="button"
+                        title={t("messageSearchPanel.thisSpaceTitle", {
+                            name: spaceName,
+                        })}
+                        onclick={() => {
+                            if (scope !== "space") scope = "space";
+                        }}
+                        class="px-1.5 py-0.5 rounded transition-colors {activeScope ===
+                        'space'
+                            ? 'bg-zam-backgroundSecondary text-zam-textPrimary font-medium'
+                            : 'text-zam-textMuted hover:text-zam-textPrimary'}"
+                        >{t("messageSearchPanel.thisSpace")}</button
+                    >
+                {/if}
+            </div>
+        </div>
+    {/if}
 
     <form
         onsubmit={(e) => {
@@ -622,7 +750,10 @@
                         e.preventDefault();
                         commit(suggestions[selectedIdx]);
                     } else if (e.key === "Escape") {
+                        // Closes the suggestion list only; the window Escape
+                        // handler must not also dismiss the panel.
                         e.preventDefault();
+                        e.stopPropagation();
                         activeToken = null;
                     }
                 }
@@ -658,6 +789,16 @@
     </form>
 
     <div class="flex-1 overflow-y-auto">
+        {#if activeScope === "space"}
+            <p
+                class="text-[11px] text-zam-textMuted px-4 pt-2 truncate"
+                title={t("messageSearchPanel.thisSpaceTitle", {
+                    name: spaceName,
+                })}
+            >
+                {t("messageSearchPanel.thisSpaceTitle", { name: spaceName })}
+            </p>
+        {/if}
         {#if searching && rows.length === 0}
             <div class="flex flex-col items-center gap-2 mt-8 px-4">
                 <div
@@ -675,9 +816,13 @@
             </p>
         {:else if searched === null}
             <p class="text-sm text-zam-textMuted text-center mt-8 px-4">
-                {scope === "all"
+                {activeScope === "all"
                     ? t("messageSearchPanel.searchForMessagesAllRooms")
-                    : t("messageSearchPanel.searchForMessagesInThisRoom")}
+                    : activeScope === "space"
+                      ? t("messageSearchPanel.searchForMessagesInSpace", {
+                            name: spaceName,
+                        })
+                      : t("messageSearchPanel.searchForMessagesInThisRoom")}
             </p>
         {:else if rows.length === 0}
             <p class="text-sm text-zam-textMuted text-center mt-8 px-4">
@@ -726,15 +871,20 @@
             {/if}
             <div class="p-2 space-y-1">
                 {#each rows as event (event.getId())}
-                    {@const eventRoomId = event.getRoomId() ?? room.roomId}
-                    {@const eventRoom = getRoom(eventRoomId) ?? room}
+                    {@const eventRoomId =
+                        event.getRoomId() ?? room?.roomId ?? ""}
+                    {@const eventRoom = getRoom(eventRoomId)}
                     {@const sender = event.getSender() ?? ""}
-                    {@const avatarUrl = getMemberAvatar(eventRoom, sender)}
-                    {@const name = getMemberName(eventRoom, sender)}
+                    {@const avatarUrl = eventRoom
+                        ? getMemberAvatar(eventRoom, sender)
+                        : null}
+                    {@const name = eventRoom
+                        ? getMemberName(eventRoom, sender)
+                        : sender}
                     {@const showRoomTag =
-                        scope === "all" ||
+                        activeScope !== "room" ||
                         (searchedQuery?.rooms.length ?? 0) > 0 ||
-                        eventRoomId !== room.roomId}
+                        eventRoomId !== room?.roomId}
                     <button
                         onclick={() => void jumpTo(eventRoomId, event.getId()!)}
                         class="w-full text-start p-2 rounded-lg hover:bg-zam-messageHover transition-colors"
@@ -755,7 +905,7 @@
                                 >{compactDateTime(event.getTs())}</span
                             >
                         </div>
-                        {#if showRoomTag}
+                        {#if showRoomTag && eventRoom}
                             <div
                                 class="text-[11px] text-zam-textMuted truncate mb-0.5"
                             >

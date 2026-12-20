@@ -30,6 +30,7 @@
     } from "./messageActionIcons";
     import type { PluginMessageActionView } from "$lib/utils/pluginMessageActions";
     import { noteMenuRightDismiss } from "$lib/utils/messageContextMenu";
+    import { SquareCheckBig } from "lucide-svelte";
 
     interface Props {
         rows: MessageActionRow[];
@@ -43,6 +44,8 @@
         point?: { x: number; y: number } | null;
         onChoose: (key: MessageActionKey) => void;
         onChoosePlugin?: (key: string) => void;
+        /** Enter multi-select mode with this message. Unset hides the row. */
+        onSelectMessages?: () => void;
         onClose: () => void;
         /** A right-click on the menu itself (desktop: hand over to the
          *  native menu). Unset: the browser's own menu. */
@@ -56,6 +59,7 @@
         point = null,
         onChoose,
         onChoosePlugin,
+        onSelectMessages,
         onClose,
         onContextMenu,
     }: Props = $props();
@@ -100,6 +104,11 @@
         // Close first: an action that opens a dialog claims the modal slot.
         onClose();
         onChoose(key);
+    }
+
+    function selectMessages() {
+        onClose();
+        onSelectMessages?.();
     }
 
     function runPlugin(key: string) {
@@ -180,6 +189,14 @@
                 run(row.key),
             )}
         {/each}
+        {#if onSelectMessages}
+            {@render item(
+                t("messageActionsMenu.selectMessages"),
+                SquareCheckBig,
+                false,
+                selectMessages,
+            )}
+        {/if}
         {#if pluginRows.length > 0}
             <div class="h-px bg-zam-divider my-1"></div>
             {#each pluginRows as row (row.entryId)}

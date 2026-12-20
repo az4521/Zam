@@ -210,6 +210,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.showNameColours": "显示名称颜色",
     "appearanceSettings.drawPeopleSNamesInThe":
         "用每个人在个人资料中选择的颜色显示其名称。关闭后，所有人都使用普通文字颜色。",
+    "appearanceSettings.spaceClickOverview": "显示空间概览，而不是打开房间",
+    "appearanceSettings.spaceClickOverviewDesc":
+        "在空间栏中点击空间、主页或私信会显示其概览，而不会打开房间。键盘切换保持不变。",
     "appearanceSettings.splitHomeDms": "将私信与主页分开",
     "appearanceSettings.splitHomeDmsDesc":
         "在空间栏中为私信单独显示一个按钮，主页下只显示房间。",
@@ -626,6 +629,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.featureStatus": "功能状态",
     "gpuDebug.details": "详情",
     "settingsNav.keybinds": "快捷键",
+    "settingsSearch.spaceClickOverview": "显示空间概览，而不是打开房间",
     "settingsSearch.keyboardShortcuts": "键盘快捷键",
     "keybinds.intro":
         "点击一个快捷键进行更改，然后按下新的按键。快捷键在 Zam 处于焦点时生效。按键说话和按键静音也可以使用鼠标侧键或单个修饰键。",
@@ -1711,6 +1715,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "搜索 (from:, has:, before:, after:, in:)",
     "messageSearchPanel.searchForMessagesInThisRoom": "在此房间中搜索消息。",
     "messageSearchPanel.searchForMessagesAllRooms": "在所有房间中搜索消息。",
+    "messageSearchPanel.thisSpace": "此空间",
+    "messageSearchPanel.thisSpaceTitle": "空间：{name}",
+    "messageSearchPanel.searchForMessagesInSpace":
+        "在 {name} 的所有房间中搜索消息。",
     "messageSearchPanel.dateToday": "今天",
     "messageSearchPanel.dateYesterday": "昨天",
     "messageSearchPanel.dateWeekAgo": "7 天前",
@@ -2400,6 +2408,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.roomSortName": "名称（A–Z）",
     "roomList.roomSortCreatedOldest": "创建时间（最早优先）",
     "roomList.roomSortCreatedNewest": "创建时间（最新优先）",
+    "roomList.searchMessages": "搜索",
     "roomList.pendingInvites": "待处理的邀请",
     "roomList.inVoice": "{name} - 语音中",
     "roomList.orderValue": "排序值",
@@ -2965,6 +2974,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "shareTargetSheet.shareToARoom": "分享到房间",
 
     // src/lib/components/layout/SpaceLandingPanel.svelte
+    "homeLanding.title": "主页",
+    "homeLanding.swipeHint": "向右滑动或点按菜单以查看你的房间。",
     "spaceLandingPanel.yourRooms": "你的房间",
     "spaceLandingPanel.loadingRooms": "正在加载房间…",
     "spaceLandingPanel.browseRooms": "浏览房间",
@@ -4183,6 +4194,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "mediaGallery.of": "{value} / {length}{value2}",
 
     // src/lib/utils/messageActionsMenu.ts
+    "messageActionsMenu.selectMessages": "选择消息",
     "messageActionsMenu.edit": "编辑",
     "messageActionsMenu.unpin": "取消置顶",
     "messageActionsMenu.pin": "置顶",
@@ -4197,6 +4209,20 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageActionsMenu.markUnread": "标为未读",
     "messageActionsMenu.couldNotMarkUnread": "无法标为未读",
     "messageActionsMenu.report": "举报",
+    "messageSelection.count": "已选择 {count} 条",
+    "messageSelection.exit": "取消选择",
+    "messageSelection.toolbar": "消息选择",
+    "messageSelection.copied": "{count, plural, other {已复制 # 条消息}}",
+    "messageSelection.copyFailed": "无法复制所选消息",
+    "messageSelection.confirmDelete":
+        "{count, plural, other {要删除 # 条消息吗？此操作无法撤销。}}",
+    "messageSelection.confirmSkipped":
+        "{count, plural, other {其中 # 条你无法删除，将被跳过。}}",
+    "messageSelection.deleted": "{count, plural, other {已删除 # 条消息}}",
+    "messageSelection.deleteFailed":
+        "{count, plural, other {无法删除 # 条消息}}",
+    "messageSelection.skipped":
+        "{count, plural, other {已跳过 # 条你无法删除的消息}}",
 
     // src/lib/utils/messageDisplay.ts
     "messageDisplay.systemDefault": "系统默认",

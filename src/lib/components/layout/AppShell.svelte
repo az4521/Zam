@@ -70,11 +70,17 @@
     const loadCallView = lazy(
         () => import("$lib/components/layout/CallView.svelte"),
     );
+    const loadMessageSearchPanel = lazy(
+        () => import("$lib/components/layout/MessageSearchPanel.svelte"),
+    );
     const loadInboxPanel = lazy(
         () => import("$lib/components/layout/InboxPanel.svelte"),
     );
     const loadSpaceLandingPanel = lazy(
         () => import("./SpaceLandingPanel.svelte"),
+    );
+    const loadHomeLandingPanel = lazy(
+        () => import("./HomeLandingPanel.svelte"),
     );
     const loadQuickSwitcher = lazy(
         () => import("$lib/components/layout/QuickSwitcher.svelte"),
@@ -160,7 +166,9 @@
         closeThreadPanel,
         openAppSettingsTab,
         openSidebar,
+        closeGlobalSearch,
     } from "$lib/stores/interface.svelte";
+    import { messageSelection } from "$lib/stores/messageSelection.svelte";
     import { inviteDialogState } from "$lib/stores/inviteDialog.svelte";
     import { pollDialogState } from "$lib/stores/pollDialog.svelte";
     import { gameInviteDialogState } from "$lib/stores/gameInviteDialog.svelte";
@@ -706,6 +714,16 @@
         }
         if (interfaceState.sidebar) {
             closeSidebar();
+            return true;
+        }
+        if (interfaceState.globalSearchOpen) {
+            closeGlobalSearch();
+            return true;
+        }
+        // Multi-select mode in a room sits under anything opened on top of it,
+        // so it is the last thing dismissed.
+        if (messageSelection.active) {
+            messageSelection.clear();
             return true;
         }
         return false;
@@ -3603,7 +3621,14 @@
             dir={uiDir}
             class="flex flex-1 min-w-0 overflow-hidden bg-zam-background"
         >
-            {#if roomsState.showInbox}
+            {#if interfaceState.globalSearchOpen}
+                {#await loadMessageSearchPanel() then { default: MessageSearchPanel }}
+                    <MessageSearchPanel
+                        onClose={closeGlobalSearch}
+                        onMenuOpen={() => (interfaceState.leftOpen = true)}
+                    />
+                {/await}
+            {:else if roomsState.showInbox}
                 {#await loadInboxPanel() then { default: InboxPanel }}
                     <InboxPanel
                         isMobile={interfaceState.isMobile}
@@ -3651,56 +3676,17 @@
                     />
                 {/await}
             {:else}
-                <div
-                    class="flex-1 flex flex-col items-center justify-center text-center p-8"
-                >
-                    <div
-                        class="w-24 h-24 rounded-full bg-zam-backgroundSecondary flex items-center justify-center mb-6"
-                    >
-                        <span class="text-5xl font-bold text-zam-textMuted"
-                            >#</span
-                        >
-                    </div>
-                    <!-- Only a spaceless account is genuinely empty. With
-                         spaces joined, Home being empty just means every room
-                         lives in one — saying "no rooms yet" would be a lie. -->
-                    {#if settingsState.splitHomeDms && roomsState.homeSection === "dms"}
-                        <!-- The split DMs section is open, so the copy is about DMs. -->
-                        <h2
-                            class="text-2xl font-bold text-zam-textPrimary mb-2"
-                        >
-                            {t("appShell.noDmOpen")}
-                        </h2>
-                        <p class="text-zam-textMuted max-w-sm">
-                            {t("appShell.noDmOpenDesc")}
-                        </p>
-                    {:else if roomsState.spaces.length === 0}
-                        <h2
-                            class="text-2xl font-bold text-zam-textPrimary mb-2"
-                        >
-                            {t("appShell.noRoomsYet")}
-                        </h2>
-                        <p class="text-zam-textMuted max-w-sm">
-                            {t("appShell.createARoomOrStartA")}
-                        </p>
-                    {:else}
-                        <h2
-                            class="text-2xl font-bold text-zam-textPrimary mb-2"
-                        >
-                            {t("appShell.nothingInHome")}
-                        </h2>
-                        <p class="text-zam-textMuted max-w-sm">
-                            {t("appShell.allOfYourRoomsLiveIn")}
-                        </p>
-                    {/if}
-                    {#if interfaceState.isMobile}
-                        <button
-                            onclick={() => (interfaceState.leftOpen = true)}
-                            class="mt-6 px-5 py-2.5 bg-zam-accent hover:bg-zam-accentHover text-white rounded-lg text-sm font-semibold transition-colors"
-                            >{t("appShell.openRoomList")}</button
-                        >
-                    {/if}
-                </div>
+                <!-- Home with no room selected: Zam mark, context copy and
+                     big actions. Context copy and the mobile menu live in the
+                     panel. The lazy fallback is empty so nothing flashes. -->
+                {#await loadHomeLandingPanel() then { default: HomeLandingPanel }}
+                    <HomeLandingPanel
+                        isMobile={interfaceState.isMobile}
+                        onMenuOpen={() => (interfaceState.leftOpen = true)}
+                        onQuickAction={(mode) =>
+                            shortcutActions?.openMode(mode)}
+                    />
+                {/await}
             {/if}
         </main>
 

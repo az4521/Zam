@@ -1,0 +1,186 @@
+<script lang="ts">
+    import { t } from "$lib/i18n";
+    import {
+        ChevronRight,
+        Compass,
+        Link,
+        Menu,
+        MessageCircle,
+        Plus,
+    } from "lucide-svelte";
+    import { roomsState } from "$lib/stores/rooms.svelte";
+    import { settingsState } from "$lib/stores/settings.svelte";
+    import { openModal } from "$lib/stores/interface.svelte";
+    import Portal from "$lib/components/ui/Portal.svelte";
+    import RoomDirectory from "$lib/components/layout/RoomDirectory.svelte";
+
+    type QuickMode = "create-dm" | "create-room" | "join-room";
+
+    let {
+        isMobile,
+        onMenuOpen,
+        onQuickAction,
+    }: {
+        isMobile: boolean;
+        onMenuOpen: () => void;
+        /** Opens one of the QuickActions dialogs (AppShell's headless instance). */
+        onQuickAction: (mode: QuickMode) => void;
+    } = $props();
+
+    // The split DMs section gets its own title; everything else is Home.
+    const title = $derived(
+        settingsState.splitHomeDms && roomsState.homeSection === "dms"
+            ? t("spaceSidebar.directMessages")
+            : t("homeLanding.title"),
+    );
+
+    let exploreOpen = $state(false);
+
+    function openExplore() {
+        // Claim first; a same-id handover runs the outgoing close.
+        openModal("room-directory", () => (exploreOpen = false));
+        exploreOpen = true;
+    }
+
+    const actions = $derived([
+        {
+            key: "explore",
+            label: t("roomDirectory.exploreRooms"),
+            icon: Compass,
+            run: openExplore,
+        },
+        {
+            key: "dm",
+            label: t("quickActions.newDm"),
+            icon: MessageCircle,
+            run: () => onQuickAction("create-dm"),
+        },
+        {
+            key: "join",
+            label: t("quickActions.joinRoomByAddress"),
+            icon: Link,
+            run: () => onQuickAction("join-room"),
+        },
+        {
+            key: "create",
+            label: t("quickActions.createNewRoom"),
+            icon: Plus,
+            run: () => onQuickAction("create-room"),
+        },
+    ]);
+</script>
+
+<div class="relative flex-1 flex flex-col min-w-0 overflow-hidden">
+    {#if isMobile}
+        <div
+            class="h-12 flex items-center gap-2 px-3 border-b border-zam-backgroundTertiary shrink-0"
+        >
+            <button
+                onclick={onMenuOpen}
+                class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                aria-label={t("common.openRoomList")}
+            >
+                <Menu size={20} />
+            </button>
+            <span class="font-semibold text-zam-textPrimary truncate"
+                >{title}</span
+            >
+        </div>
+    {/if}
+
+    {#if isMobile}
+        <!-- Edge tab where the drawer swipe starts: points at the room list. -->
+        <button
+            onclick={onMenuOpen}
+            class="absolute start-0 top-1/2 -translate-y-1/2 z-10 h-16 w-6 flex items-center justify-center rounded-e-lg bg-zam-backgroundSecondary text-zam-accent shadow"
+            aria-label={t("common.openRoomList")}
+        >
+            <span class="home-swipe-nudge flex"><ChevronRight size={18} /></span
+            >
+        </button>
+    {/if}
+
+    <div class="flex-1 overflow-y-auto p-6 sm:p-8">
+        <div
+            class="min-h-full max-w-xl mx-auto flex flex-col items-center justify-center text-center gap-6"
+        >
+            <!-- Zam foreground mark, muted. Inline so it inherits currentColor. -->
+            <svg
+                class="w-24 h-24 sm:w-32 sm:h-32 text-zam-textMuted opacity-40 shrink-0"
+                viewBox="0 0 566.92913 566.92915"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+            >
+                <path
+                    fill-rule="evenodd"
+                    d="M 283.46456,60 C 126.91017,60 0,158.78512 0,280.6632 0,402.45054 126.72349,501.17672 283.11727,501.32356 v 0.006 h 0.34729 94.49007 188.97451 l -102.06,-51.12318 c 62.35818,-40.47611 102.06,-101.3911 102.06,-169.54284 0,-121.87812 -126.91019,-220.663242 -283.46458,-220.663242 z M 157.52015,186.06018 c 17.50204,0 31.68869,14.18668 31.68869,31.68869 0,17.50205 -14.18665,31.6887 -31.68869,31.6887 -17.50205,0 -31.68869,-14.18665 -31.68869,-31.6887 0,-17.50201 14.18664,-31.68869 31.68869,-31.68869 z m 252.0074,0 c 17.44424,0 31.57294,14.18665 31.57294,31.68869 0,17.50206 -14.1287,31.6887 -31.57294,31.6887 -17.44421,0 -31.57292,-14.18664 -31.57292,-31.6887 0,-17.50204 14.12871,-31.68869 31.57292,-31.68869 z M 189.21449,312.12035 H 377.949 c 8e-5,0.0389 0.006,0.0769 0.006,0.1158 0,34.6764 -42.25363,62.80137 -94.37431,62.80137 -52.12064,2e-5 -94.37149,-28.12497 -94.37149,-62.80137 0,-0.0389 0.006,-0.0769 0.006,-0.1158 z"
+                />
+            </svg>
+
+            <h1 class="text-3xl font-bold text-zam-textPrimary">{title}</h1>
+
+            {#if isMobile}
+                <button
+                    onclick={onMenuOpen}
+                    class="flex items-center gap-2 px-4 py-2 rounded-full bg-zam-backgroundSecondary text-sm text-zam-textMuted"
+                >
+                    <span class="home-swipe-nudge flex text-zam-accent">
+                        <ChevronRight size={18} />
+                    </span>
+                    {t("homeLanding.swipeHint")}
+                </button>
+            {/if}
+
+            <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {#each actions as action (action.key)}
+                    {@const Icon = action.icon}
+                    <button
+                        onclick={action.run}
+                        class="flex items-center gap-4 p-4 min-h-[4.5rem] rounded-lg bg-zam-backgroundSecondary hover:bg-zam-messageHover text-start transition-colors"
+                    >
+                        <span
+                            class="shrink-0 w-11 h-11 rounded-full bg-zam-background flex items-center justify-center text-zam-accent"
+                            aria-hidden="true"
+                        >
+                            <Icon size={22} />
+                        </span>
+                        <span class="font-semibold text-zam-textPrimary"
+                            >{action.label}</span
+                        >
+                    </button>
+                {/each}
+            </div>
+        </div>
+    </div>
+</div>
+
+{#if exploreOpen}
+    <Portal>
+        <RoomDirectory />
+    </Portal>
+{/if}
+
+<style>
+    .home-swipe-nudge {
+        animation: home-swipe-nudge 1.6s ease-in-out infinite;
+    }
+    :global([dir="rtl"]) .home-swipe-nudge {
+        transform: scaleX(-1);
+        animation: none;
+    }
+    @keyframes home-swipe-nudge {
+        0%,
+        100% {
+            transform: translateX(0);
+        }
+        50% {
+            transform: translateX(4px);
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .home-swipe-nudge {
+            animation: none;
+        }
+    }
+</style>

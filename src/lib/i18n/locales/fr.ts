@@ -223,6 +223,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.showNameColours": "Afficher les couleurs des noms",
     "appearanceSettings.drawPeopleSNamesInThe":
         "Afficher les noms dans la couleur choisie dans chaque profil. Désactivez pour utiliser la couleur de texte normale pour tout le monde.",
+    "appearanceSettings.spaceClickOverview":
+        "Afficher l'aperçu de l'espace au lieu d'ouvrir un salon",
+    "appearanceSettings.spaceClickOverviewDesc":
+        "Un clic sur un espace, sur l'accueil ou sur les messages privés de la barre des espaces affiche leur aperçu sans ouvrir de salon. La navigation au clavier ne change pas.",
     "appearanceSettings.splitHomeDms":
         "Séparer les messages privés de l'accueil",
     "appearanceSettings.splitHomeDmsDesc":
@@ -616,6 +620,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.nvidiaVideoVulkan": "Vulkan",
     "gpuDebug.nvidiaVideoOff": "Désactivé",
     "settingsNav.keybinds": "Raccourcis clavier",
+    "settingsSearch.spaceClickOverview":
+        "Afficher l'aperçu de l'espace au lieu d'ouvrir un salon",
     "settingsSearch.keyboardShortcuts": "Raccourcis clavier",
     "keybinds.intro":
         "Cliquez sur un raccourci pour le modifier, puis appuyez sur les nouvelles touches. Les raccourcis fonctionnent quand Zam est au premier plan. Appuyer pour parler et appuyer pour couper peuvent aussi utiliser un bouton latéral de souris ou une seule touche de modification.",
@@ -1674,6 +1680,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Rechercher des messages dans ce salon.",
     "messageSearchPanel.searchForMessagesAllRooms":
         "Rechercher des messages dans tous les salons.",
+    "messageSearchPanel.thisSpace": "Cet espace",
+    "messageSearchPanel.thisSpaceTitle": "Espace : {name}",
+    "messageSearchPanel.searchForMessagesInSpace":
+        "Rechercher des messages dans tous les salons de {name}.",
     "messageSearchPanel.dateToday": "Aujourd'hui",
     "messageSearchPanel.dateYesterday": "Hier",
     "messageSearchPanel.dateWeekAgo": "Il y a 7 jours",
@@ -2399,6 +2409,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.roomSortName": "Nom (A–Z)",
     "roomList.roomSortCreatedOldest": "Date de création (plus anciens d'abord)",
     "roomList.roomSortCreatedNewest": "Date de création (plus récents d'abord)",
+    "roomList.searchMessages": "Rechercher",
     "roomList.pendingInvites": "Invitations en attente",
     "roomList.inVoice": "{name} - en vocal",
     "roomList.orderValue": "Valeur d'ordre",
@@ -3134,6 +3145,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "shareTargetSheet.shareToARoom": "Partager dans un salon",
 
     // src/lib/components/layout/SpaceLandingPanel.svelte
+    "homeLanding.title": "Accueil",
+    "homeLanding.swipeHint":
+        "Balayez vers la droite ou appuyez sur le menu pour voir vos salons.",
     "spaceLandingPanel.yourRooms": "Vos salons",
     "spaceLandingPanel.loadingRooms": "Chargement des salons…",
     "spaceLandingPanel.browseRooms": "Parcourir les salons",
@@ -4583,6 +4597,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "mediaGallery.of": "{value} sur {length}{value2}",
 
     // src/lib/utils/messageActionsMenu.ts
+    "messageActionsMenu.selectMessages": "Sélectionner des messages",
     "messageActionsMenu.edit": "Modifier",
     "messageActionsMenu.unpin": "Désépingler",
     "messageActionsMenu.pin": "Épingler",
@@ -4599,6 +4614,23 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageActionsMenu.couldNotMarkUnread":
         "Impossible de marquer comme non lu",
     "messageActionsMenu.report": "Signaler",
+    "messageSelection.count": "{count} sélectionné(s)",
+    "messageSelection.exit": "Annuler la sélection",
+    "messageSelection.toolbar": "Sélection de messages",
+    "messageSelection.copied":
+        "{count, plural, one {# message copié} other {# messages copiés}}",
+    "messageSelection.copyFailed":
+        "Impossible de copier les messages sélectionnés",
+    "messageSelection.confirmDelete":
+        "{count, plural, one {Supprimer # message ? Cette action est irréversible.} other {Supprimer # messages ? Cette action est irréversible.}}",
+    "messageSelection.confirmSkipped":
+        "{count, plural, one {# d'entre eux ne peut pas être supprimé par vous et sera ignoré.} other {# d'entre eux ne peuvent pas être supprimés par vous et seront ignorés.}}",
+    "messageSelection.deleted":
+        "{count, plural, one {# message supprimé} other {# messages supprimés}}",
+    "messageSelection.deleteFailed":
+        "{count, plural, one {Impossible de supprimer # message} other {Impossible de supprimer # messages}}",
+    "messageSelection.skipped":
+        "{count, plural, one {# message que vous ne pouvez pas supprimer a été ignoré} other {# messages que vous ne pouvez pas supprimer ont été ignorés}}",
 
     // src/lib/utils/messageDisplay.ts
     "messageDisplay.systemDefault": "Police du système",

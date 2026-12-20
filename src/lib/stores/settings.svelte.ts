@@ -807,6 +807,9 @@ export const settingsState = $state({
     roomListStyle: readRoomListStyle(),
     /** Home's DMs get their own space-bar button (Appearance); per account. */
     splitHomeDms: readAccountBool("splitHomeDms", false),
+    /** Single-clicking a space or Home in the space bar shows its overview
+     *  instead of opening a room (Appearance); per account. */
+    spaceClickOverview: readAccountBool("spaceClickOverview", false),
     /** The presence status_msg we last mirrored our profile status into. A
      *  presence update without a status_msg clears it on some servers, so it
      *  is re-sent with every presence change. */
@@ -1392,6 +1395,10 @@ export function reloadAccountSettings(): void {
     settingsState.roomSortOrders = readRoomSortOrders();
     settingsState.roomListStyle = readRoomListStyle();
     settingsState.splitHomeDms = readAccountBool("splitHomeDms", false);
+    settingsState.spaceClickOverview = readAccountBool(
+        "spaceClickOverview",
+        false,
+    );
     settingsState.ownStatusMessage =
         readAccountString("ownStatusMessage") ?? "";
     settingsState.audioInputDeviceId =
@@ -2104,6 +2111,11 @@ export function setRoomSortOrder(
 export function setSplitHomeDms(value: boolean): void {
     settingsState.splitHomeDms = value;
     writeAccountBool("splitHomeDms", value);
+}
+
+export function setSpaceClickOverview(value: boolean): void {
+    settingsState.spaceClickOverview = value;
+    writeAccountBool("spaceClickOverview", value);
 }
 
 export function setRoomListStyle(value: RoomListStyle): void {

@@ -243,6 +243,10 @@ export const en = {
     "appearanceSettings.splitHomeDms": "Separate Direct Messages from Home",
     "appearanceSettings.splitHomeDmsDesc":
         "Show direct messages under their own button in the space bar, and only rooms under Home.",
+    "appearanceSettings.spaceClickOverview":
+        "Show space overview instead of opening a room",
+    "appearanceSettings.spaceClickOverviewDesc":
+        "Clicking a space, Home or Direct messages in the space bar shows its overview without opening a room. Keyboard switching is unchanged.",
     "appearanceSettings.keepRoomListOpen": "Keep room list open",
     "appearanceSettings.roomListStyle": "Room list style",
     "appearanceSettings.roomListStyleHint":
@@ -1787,6 +1791,10 @@ export const en = {
     // src/lib/components/layout/MessageSearchPanel.svelte
     "messageSearchPanel.searchMessages": "Search Messages",
     "messageSearchPanel.thisRoom": "This room",
+    "messageSearchPanel.thisSpace": "This space",
+    "messageSearchPanel.thisSpaceTitle": "Space: {name}",
+    "messageSearchPanel.searchForMessagesInSpace":
+        "Search for messages in every room of {name}.",
     "messageSearchPanel.allRooms": "All rooms",
     "messageSearchPanel.searchTryFromOrHasImage":
         "Search (from:, has:, before:, after:, in:)",
@@ -2591,6 +2599,7 @@ export const en = {
     "roomList.roomSortName": "Name (A–Z)",
     "roomList.roomSortCreatedOldest": "Date created (oldest first)",
     "roomList.roomSortCreatedNewest": "Date created (newest first)",
+    "roomList.searchMessages": "Search",
     "roomList.pendingInvites": "Pending Invites",
     "roomList.inVoice": "{name} - in voice",
     "roomList.orderValue": "Order value",
@@ -3185,6 +3194,8 @@ export const en = {
     "shareTargetSheet.shareToARoom": "Share to a room",
 
     // src/lib/components/layout/SpaceLandingPanel.svelte
+    "homeLanding.title": "Home",
+    "homeLanding.swipeHint": "Swipe right or tap the menu to see your rooms.",
     "spaceLandingPanel.yourRooms": "Your rooms",
     "spaceLandingPanel.loadingRooms": "Loading rooms…",
     "spaceLandingPanel.browseRooms": "Browse rooms",
@@ -4596,6 +4607,25 @@ export const en = {
     "messageActionsMenu.couldnTCopyText": "Couldn't copy the message text",
     "messageActionsMenu.selectHint":
         "Press and hold the text to select part of it",
+    "messageActionsMenu.selectMessages": "Select messages",
+
+    // src/lib/components/messages/MessageSelectionBar.svelte
+    "messageSelection.count": "{count} selected",
+    "messageSelection.exit": "Cancel selection",
+    "messageSelection.toolbar": "Message selection",
+    "messageSelection.copied":
+        "{count, plural, one {Copied # message} other {Copied # messages}}",
+    "messageSelection.copyFailed": "Couldn't copy the selected messages",
+    "messageSelection.confirmDelete":
+        "{count, plural, one {Delete # message? This can't be undone.} other {Delete # messages? This can't be undone.}}",
+    "messageSelection.confirmSkipped":
+        "{count, plural, one {# of them can't be deleted by you and will be skipped.} other {# of them can't be deleted by you and will be skipped.}}",
+    "messageSelection.deleted":
+        "{count, plural, one {Deleted # message} other {Deleted # messages}}",
+    "messageSelection.deleteFailed":
+        "{count, plural, one {Couldn't delete # message} other {Couldn't delete # messages}}",
+    "messageSelection.skipped":
+        "{count, plural, one {Skipped # message you can't delete} other {Skipped # messages you can't delete}}",
 
     // src/lib/utils/messageDisplay.ts
     "messageDisplay.systemDefault": "System default",
@@ -4859,6 +4889,8 @@ export const en = {
     "settingsSearch.proxy": "Proxy",
     "settingsSearch.reduceMotion": "Reduce motion",
     "settingsSearch.splitHomeDms": "Separate Direct Messages from Home",
+    "settingsSearch.spaceClickOverview":
+        "Show space overview instead of opening a room",
     "settingsSearch.keepRoomListOpen": "Keep room list open",
     "settingsSearch.roomListStyle": "Room list style",
     "settingsSearch.customEmotes": "Custom emotes",

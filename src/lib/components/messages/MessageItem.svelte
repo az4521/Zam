@@ -124,6 +124,7 @@
         Link as LinkIcon,
         Copy as CopyIcon,
         Download,
+        Check,
     } from "lucide-svelte";
     import {
         bridgedThreadForEvent,
@@ -239,6 +240,8 @@
     import { openWidgetLaunch } from "$lib/stores/widgetLaunch.svelte";
     import { isCallEventType, type CallSummary } from "$lib/utils/callSummary";
     import { mayRedactEvent } from "$lib/utils/redaction";
+    import { messageSelection } from "$lib/stores/messageSelection.svelte";
+    import { canSelectMessage } from "$lib/utils/messageSelection";
     import { isVerificationRequestMessage } from "$lib/utils/verificationMessage";
     import { stripFormattedFallback } from "$lib/utils/replyFallback";
     import { parseVoiceContent } from "$lib/utils/voiceMessage";
@@ -593,9 +596,22 @@
             : "",
     );
 
+    // Multi-select mode (the messageSelection store), per room. While it is on
+    // for this room a tap toggles this message, and the gestures that would open
+    // or act on it (hold menu, swipe, double-tap, hover bar) are off.
+    const selectionOn = $derived(messageSelection.roomId === room.roomId);
+    function startSelection() {
+        interfaceState.selectedMessageId = null;
+        messageSelection.enter(room.roomId, eventId);
+    }
+    function toggleSelection() {
+        messageSelection.toggle(room.roomId, eventId);
+    }
+
     const swipeEnabledHere = $derived(
         (void pluginRegistry.tick,
         interfaceState.isTouchscreen &&
+            !selectionOn &&
             pluginRegistry.swipeHandlers.length > 0 &&
             interfaceState.modal === null &&
             !interfaceState.lightboxOpen &&
@@ -742,6 +758,8 @@
     }
 
     function onMessageTouchEnd(e: TouchEvent) {
+        // Selection mode: leave the touch alone so the click (the toggle) fires.
+        if (selectionOn) return;
         if (!interfaceState.isTouchscreen || e.changedTouches.length !== 1)
             return;
 
@@ -787,7 +805,7 @@
     // is registered (the double-tap-reply plugin registers one only while an
     // action is configured). No handler → leave native word-select.
     function onMessageDblClick(e: MouseEvent) {
-        if (interfaceState.isTouchscreen) return;
+        if (interfaceState.isTouchscreen || selectionOn) return;
         if (pluginRegistry.doubleTapHandlers.length === 0) return;
         const target = e.target as Element | null;
         if (target?.closest(INTERACTIVE_TARGET_SELECTOR)) return;
@@ -1028,11 +1046,12 @@
             mobileSelected,
     );
     const mountActionBar = $derived(
-        shouldMountActionBar({
-            hovered: rowHovered,
-            focused: rowFocused,
-            pinned: actionBarPinned,
-        }),
+        !selectionOn &&
+            shouldMountActionBar({
+                hovered: rowHovered,
+                focused: rowFocused,
+                pinned: actionBarPinned,
+            }),
     );
 
     const menuMode: MessageMenuMode = $derived(
@@ -3165,6 +3184,8 @@
             eventId.startsWith("$") && getReactions(room, eventId).length > 0
         );
     });
+    const selected = $derived(selectionOn && messageSelection.has(eventId));
+    const selectable = $derived(canSelectMessage(eventId, isFailed));
     const overflowRows = $derived(
         messageActionsMenu({
             canReact: eventId.startsWith("$") && !isFailed && mayReact,
@@ -3612,7 +3633,9 @@
     bind:this={rootEl}
     class="group {interfaceState.isTouchscreen
         ? 'select-none [-webkit-touch-callout:none]'
-        : 'hover:bg-zam-messageHover'} relative px-4 py-0.5 rounded transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zam-accent {mentionHighlight
+        : 'hover:bg-zam-messageHover'} relative px-4 py-0.5 rounded transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zam-accent {selectionOn
+        ? '!ps-12 cursor-pointer'
+        : ''} {selected ? 'bg-zam-accent/10' : ''} {mentionHighlight
         ? 'bg-zam-warning/10 border-s-2 border-zam-warning'
         : isBeingEdited
           ? 'bg-zam-accent/10 border-s-2 border-zam-accent'
@@ -3640,6 +3663,14 @@
             if (rootEl && focusLeavesRow(rootEl, document.activeElement))
                 rowFocused = false;
         }, 0);
+    }}
+    onclickcapture={(e) => {
+        // Selection mode: the click is the toggle, and it must not reach a link,
+        // button or avatar inside the row. Capture phase stops it before them.
+        if (!selectionOn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        toggleSelection();
     }}
     onclick={(e) => {
         // Alt+click marks the room unread from here, as in Discord: the
@@ -3670,7 +3701,7 @@
             openActionsSheet();
         },
         shouldStart: (e) => {
-            if (!interfaceState.isTouchscreen) return false;
+            if (!interfaceState.isTouchscreen || selectionOn) return false;
             const t = e.target as Element | null;
             // An image embed is a tap target (it opens the viewer), but a
             // hold on it should still open the actions sheet like a hold on
@@ -3696,6 +3727,16 @@
         onCancel: onSwipeCancel,
     }}
 >
+    {#if selectionOn}
+        <span
+            aria-hidden="true"
+            class="absolute start-4 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border-2 grid place-items-center transition-colors {selected
+                ? 'bg-zam-accent border-zam-accent text-white'
+                : 'border-zam-textMuted'}"
+        >
+            {#if selected}<Check size={12} strokeWidth={3} />{/if}
+        </span>
+    {/if}
     <div class="swipe-shift flex gap-3 min-w-0 flex-1" style={swipeStyle}>
         <!-- Avatar column -->
         <div class="w-10 flex-shrink-0 mt-0.5" class:hidden={bubble.alignOwn}>
@@ -5646,6 +5687,7 @@
         onQuickReact={quickReact}
         onChoose={handleActionChoose}
         onChoosePlugin={handlePluginAction}
+        onSelectMessages={selectable ? startSelection : undefined}
         onClose={closeModal}
     />
 {/if}
@@ -5659,6 +5701,7 @@
         point={menuPoint}
         onChoose={handleActionChoose}
         onChoosePlugin={handlePluginAction}
+        onSelectMessages={selectable ? startSelection : undefined}
         onClose={closeModal}
         onContextMenu={menuPoint ? onMenuContextMenu : undefined}
     />

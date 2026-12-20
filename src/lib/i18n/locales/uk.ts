@@ -221,6 +221,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.showNameColours": "Показувати кольори імен",
     "appearanceSettings.drawPeopleSNamesInThe":
         "Малювати імена людей кольором, який вони вибрали у своєму профілі. Вимкніть, щоб для всіх використовувався звичайний колір тексту.",
+    "appearanceSettings.spaceClickOverview":
+        "Показувати огляд простору замість відкриття кімнати",
+    "appearanceSettings.spaceClickOverviewDesc":
+        "Клацання на простір, «Головна» або особисті повідомлення на панелі просторів показує їхній огляд без відкриття кімнати. Перемикання клавіатурою не змінюється.",
     "appearanceSettings.splitHomeDms":
         "Відокремити особисті повідомлення від головної",
     "appearanceSettings.splitHomeDmsDesc":
@@ -660,6 +664,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.featureStatus": "Стан функцій",
     "gpuDebug.details": "Подробиці",
     "settingsNav.keybinds": "Гарячі клавіші",
+    "settingsSearch.spaceClickOverview":
+        "Показувати огляд простору замість відкриття кімнати",
     "settingsSearch.keyboardShortcuts": "Комбінації клавіш",
     "keybinds.intro":
         "Клацніть комбінацію, щоб змінити її, а потім натисніть нові клавіші. Комбінації працюють, коли Zam у фокусі. «Натисни й говори» та «Натисни, щоб вимкнути мікрофон» також можуть використовувати бічну кнопку миші або одну клавішу-модифікатор.",
@@ -1849,6 +1855,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Шукайте повідомлення в цій кімнаті.",
     "messageSearchPanel.searchForMessagesAllRooms":
         "Шукайте повідомлення в усіх кімнатах.",
+    "messageSearchPanel.thisSpace": "Цей простір",
+    "messageSearchPanel.thisSpaceTitle": "Простір: {name}",
+    "messageSearchPanel.searchForMessagesInSpace":
+        "Пошук повідомлень у всіх кімнатах простору {name}.",
     "messageSearchPanel.dateToday": "Сьогодні",
     "messageSearchPanel.dateYesterday": "Учора",
     "messageSearchPanel.dateWeekAgo": "7 днів тому",
@@ -2607,6 +2617,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.roomSortName": "За ім'ям (А–Я)",
     "roomList.roomSortCreatedOldest": "За датою створення (спочатку старі)",
     "roomList.roomSortCreatedNewest": "За датою створення (спочатку нові)",
+    "roomList.searchMessages": "Пошук",
     "roomList.pendingInvites": "Запрошення в очікуванні",
     "roomList.inVoice": "{name} - у голосовому",
     "roomList.orderValue": "Значення порядку",
@@ -3227,6 +3238,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "shareTargetSheet.shareToARoom": "Поділитися в кімнаті",
 
     // src/lib/components/layout/SpaceLandingPanel.svelte
+    "homeLanding.title": "Головна",
+    "homeLanding.swipeHint":
+        "Проведіть праворуч або торкніться меню, щоб побачити свої кімнати.",
     "spaceLandingPanel.yourRooms": "Ваші кімнати",
     "spaceLandingPanel.loadingRooms": "Завантаження кімнат…",
     "spaceLandingPanel.browseRooms": "Огляд кімнат",
@@ -4581,6 +4595,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "mediaGallery.of": "{value} з {length}{value2}",
 
     // src/lib/utils/messageActionsMenu.ts
+    "messageActionsMenu.selectMessages": "Вибрати повідомлення",
     "messageActionsMenu.edit": "Редагувати",
     "messageActionsMenu.unpin": "Відкріпити",
     "messageActionsMenu.pin": "Закріпити",
@@ -4597,6 +4612,22 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageActionsMenu.couldNotMarkUnread":
         "Не вдалося позначити як непрочитане",
     "messageActionsMenu.report": "Поскаржитися",
+    "messageSelection.count": "Вибрано: {count}",
+    "messageSelection.exit": "Скасувати вибір",
+    "messageSelection.toolbar": "Вибір повідомлень",
+    "messageSelection.copied":
+        "{count, plural, one {Скопійовано # повідомлення} few {Скопійовано # повідомлення} many {Скопійовано # повідомлень} other {Скопійовано # повідомлення}}",
+    "messageSelection.copyFailed": "Не вдалося скопіювати вибрані повідомлення",
+    "messageSelection.confirmDelete":
+        "{count, plural, one {Видалити # повідомлення? Цю дію неможливо скасувати.} few {Видалити # повідомлення? Цю дію неможливо скасувати.} many {Видалити # повідомлень? Цю дію неможливо скасувати.} other {Видалити # повідомлення? Цю дію неможливо скасувати.}}",
+    "messageSelection.confirmSkipped":
+        "{count, plural, one {# з них ви не можете видалити, його буде пропущено.} few {# з них ви не можете видалити, їх буде пропущено.} many {# з них ви не можете видалити, їх буде пропущено.} other {# з них ви не можете видалити, їх буде пропущено.}}",
+    "messageSelection.deleted":
+        "{count, plural, one {Видалено # повідомлення} few {Видалено # повідомлення} many {Видалено # повідомлень} other {Видалено # повідомлення}}",
+    "messageSelection.deleteFailed":
+        "{count, plural, one {Не вдалося видалити # повідомлення} few {Не вдалося видалити # повідомлення} many {Не вдалося видалити # повідомлень} other {Не вдалося видалити # повідомлення}}",
+    "messageSelection.skipped":
+        "{count, plural, one {Пропущено # повідомлення, яке ви не можете видалити} few {Пропущено # повідомлення, які ви не можете видалити} many {Пропущено # повідомлень, які ви не можете видалити} other {Пропущено # повідомлення, які ви не можете видалити}}",
 
     // src/lib/utils/messageDisplay.ts
     "messageDisplay.systemDefault": "Системний типовий",

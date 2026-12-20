@@ -8,6 +8,8 @@
 //   - sidebar: the single open side panel (member list, pinned, notifications).
 //   - thread:  the open thread panel (MessageArea); mobile back only, after
 //              the slots above (not Escape).
+//   - global search: main-area page (globalSearchOpen), dismissed after the
+//              sidebar slot by Escape and mobile back.
 //
 // Each slot holds at most one owner, but the slots are not exclusive of one
 // another: a sub-page exists precisely while its modal is also open.
@@ -183,6 +185,11 @@ export const interfaceState = $state({
     sidebar: null as SidebarId | null,
     /** Closes the open sidebar (runs its cleanup). Set alongside `sidebar`. */
     sidebarClose: null as null | (() => void),
+    /** Global message search (all joined rooms) fills the main area, in place
+     *  of the room, inbox or home view. Opened from the Home menu; closed by
+     *  Escape/back, its own close button, or any navigation (AppShell and
+     *  MessageSearchPanel watch the room/space). Not a modal or sidebar. */
+    globalSearchOpen: false,
     /** Room currently shown as a call view instead of its timeline. The app
      *  shell renders CallView when this matches the active room. */
     callViewRoomId: null as string | null,
@@ -427,6 +434,18 @@ export function openSidebar(id: SidebarId, close: () => void): SlotToken {
     interfaceState.sidebar = id;
     interfaceState.sidebarClose = close;
     return token;
+}
+
+/** Show global message search in the main area. Mobile: also closes the room
+ *  drawer so the search is visible. */
+export function openGlobalSearch(): void {
+    interfaceState.globalSearchOpen = true;
+    if (interfaceState.isMobile) interfaceState.leftOpen = false;
+}
+
+/** Hide global message search, back to whatever the main area shows. */
+export function closeGlobalSearch(): void {
+    interfaceState.globalSearchOpen = false;
 }
 
 /** Dismiss the open sidebar, running its close handler. */

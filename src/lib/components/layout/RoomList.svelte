@@ -156,6 +156,7 @@
         closeModal,
         clearModalIfOwner,
         showCallView,
+        openGlobalSearch,
     } from "$lib/stores/interface.svelte";
     import { openInviteDialog } from "$lib/stores/inviteDialog.svelte";
     import { auth } from "$lib/stores/auth.svelte";
@@ -1804,6 +1805,20 @@
         <!-- Joins still running (or failed) after their dialog closed, shown
              in every view. -->
         <PendingJoins />
+
+        <!-- Message search across every joined room (home view only) -->
+        {#if !roomsState.activeSpaceId}
+            <button
+                onclick={() => openGlobalSearch()}
+                class="mb-2 w-full flex items-center gap-2 pe-2 py-1.5 transition-colors text-start text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary"
+                style="padding-inline-start: 0.5rem;"
+            >
+                <Search size={20} class="flex-shrink-0 opacity-70" />
+                <span class="flex-1 text-sm truncate"
+                    >{t("roomList.searchMessages")}</span
+                >
+            </button>
+        {/if}
 
         <!-- Inbox button (home view only) -->
         {#if !roomsState.activeSpaceId}

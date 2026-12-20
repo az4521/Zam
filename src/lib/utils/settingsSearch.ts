@@ -460,6 +460,20 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         keywords: ["dm", "direct", "messages", "home", "space bar", "split"],
         anchor: "appearance-splithomedms",
     },
+    {
+        tab: "appearance",
+        label: t("settingsSearch.spaceClickOverview"),
+        keywords: [
+            "space",
+            "home",
+            "dm",
+            "click",
+            "overview",
+            "landing",
+            "room",
+        ],
+        anchor: "appearance-spaceclickoverview",
+    },
     // emotes
     {
         tab: "emotes",

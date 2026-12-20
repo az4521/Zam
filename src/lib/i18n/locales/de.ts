@@ -227,6 +227,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.showNameColours": "Namensfarben anzeigen",
     "appearanceSettings.drawPeopleSNamesInThe":
         "Namen in der Farbe anzeigen, die im jeweiligen Profil gewählt wurde. Ausschalten, um für alle die normale Textfarbe zu verwenden.",
+    "appearanceSettings.spaceClickOverview":
+        "Space-Übersicht statt Raum öffnen",
+    "appearanceSettings.spaceClickOverviewDesc":
+        "Ein Klick auf einen Space, Start oder Direktnachrichten in der Space-Leiste zeigt deren Übersicht, ohne einen Raum zu öffnen. Die Tastaturnavigation bleibt unverändert.",
     "appearanceSettings.splitHomeDms": "Direktnachrichten von Start trennen",
     "appearanceSettings.splitHomeDmsDesc":
         "Direktnachrichten erscheinen unter einer eigenen Schaltfläche in der Serverleiste, unter Start nur Räume.",
@@ -621,6 +625,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.nvidiaVideoVulkan": "Vulkan",
     "gpuDebug.nvidiaVideoOff": "Aus",
     "settingsNav.keybinds": "Tastenkürzel",
+    "settingsSearch.spaceClickOverview": "Space-Übersicht statt Raum öffnen",
     "settingsSearch.keyboardShortcuts": "Tastenkürzel",
     "keybinds.intro":
         "Klicke auf ein Tastenkürzel, um es zu ändern, und drücke dann die neuen Tasten. Tastenkürzel funktionieren, solange Zam im Vordergrund ist. Push-to-Talk und Push-to-Mute können auch eine Maus-Seitentaste oder eine einzelne Modifikatortaste nutzen.",
@@ -1690,6 +1695,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Nachrichten in diesem Raum suchen.",
     "messageSearchPanel.searchForMessagesAllRooms":
         "Nachrichten in allen Räumen suchen.",
+    "messageSearchPanel.thisSpace": "Dieser Space",
+    "messageSearchPanel.thisSpaceTitle": "Space: {name}",
+    "messageSearchPanel.searchForMessagesInSpace":
+        "Nachrichten in allen Räumen von {name} durchsuchen.",
     "messageSearchPanel.dateToday": "Heute",
     "messageSearchPanel.dateYesterday": "Gestern",
     "messageSearchPanel.dateWeekAgo": "Vor 7 Tagen",
@@ -2420,6 +2429,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.roomSortName": "Name (A–Z)",
     "roomList.roomSortCreatedOldest": "Erstellungsdatum (älteste zuerst)",
     "roomList.roomSortCreatedNewest": "Erstellungsdatum (neueste zuerst)",
+    "roomList.searchMessages": "Suchen",
     "roomList.pendingInvites": "Ausstehende Einladungen",
     "roomList.inVoice": "{name} - im Sprachkanal",
     "roomList.orderValue": "Sortierwert",
@@ -3154,6 +3164,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "shareTargetSheet.shareToARoom": "In einem Raum teilen",
 
     // src/lib/components/layout/SpaceLandingPanel.svelte
+    "homeLanding.title": "Start",
+    "homeLanding.swipeHint":
+        "Wische nach rechts oder tippe auf das Menü, um deine Räume zu sehen.",
     "spaceLandingPanel.yourRooms": "Deine Räume",
     "spaceLandingPanel.loadingRooms": "Räume werden geladen…",
     "spaceLandingPanel.browseRooms": "Räume durchsuchen",
@@ -4609,6 +4622,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "mediaGallery.of": "{value} von {length}{value2}",
 
     // src/lib/utils/messageActionsMenu.ts
+    "messageActionsMenu.selectMessages": "Nachrichten auswählen",
     "messageActionsMenu.edit": "Bearbeiten",
     "messageActionsMenu.unpin": "Lösen",
     "messageActionsMenu.pin": "Anheften",
@@ -4626,6 +4640,23 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageActionsMenu.couldNotMarkUnread":
         "Konnte nicht als ungelesen markiert werden",
     "messageActionsMenu.report": "Melden",
+    "messageSelection.count": "{count} ausgewählt",
+    "messageSelection.exit": "Auswahl abbrechen",
+    "messageSelection.toolbar": "Nachrichtenauswahl",
+    "messageSelection.copied":
+        "{count, plural, one {# Nachricht kopiert} other {# Nachrichten kopiert}}",
+    "messageSelection.copyFailed":
+        "Die ausgewählten Nachrichten konnten nicht kopiert werden",
+    "messageSelection.confirmDelete":
+        "{count, plural, one {# Nachricht löschen? Dies kann nicht rückgängig gemacht werden.} other {# Nachrichten löschen? Dies kann nicht rückgängig gemacht werden.}}",
+    "messageSelection.confirmSkipped":
+        "{count, plural, one {# davon kannst du nicht löschen, sie wird übersprungen.} other {# davon kannst du nicht löschen, sie werden übersprungen.}}",
+    "messageSelection.deleted":
+        "{count, plural, one {# Nachricht gelöscht} other {# Nachrichten gelöscht}}",
+    "messageSelection.deleteFailed":
+        "{count, plural, one {# Nachricht konnte nicht gelöscht werden} other {# Nachrichten konnten nicht gelöscht werden}}",
+    "messageSelection.skipped":
+        "{count, plural, one {# Nachricht übersprungen, die du nicht löschen kannst} other {# Nachrichten übersprungen, die du nicht löschen kannst}}",
 
     // src/lib/utils/messageDisplay.ts
     "messageDisplay.systemDefault": "Systemstandard",

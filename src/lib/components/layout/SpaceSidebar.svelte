@@ -1514,7 +1514,9 @@
                         ? roomsState.showSpaceHome
                             ? restoreLastRoom()
                             : showSpaceHome()
-                        : setActiveSpace(item.space.roomId)}
+                        : setActiveSpace(item.space.roomId, undefined, {
+                              overview: settingsState.spaceClickOverview,
+                          })}
                 data-nav-space={item.space.roomId}
                 oncontextmenu={(e) =>
                     openSpaceContextMenu(e, item.space.roomId)}
@@ -1746,7 +1748,11 @@
                             {@const childVoice = getSpaceVoice([space.roomId])}
                             {@const childName = space.name || space.roomId}
                             <button
-                                onclick={() => setActiveSpace(space.roomId)}
+                                onclick={() =>
+                                    setActiveSpace(space.roomId, undefined, {
+                                        overview:
+                                            settingsState.spaceClickOverview,
+                                    })}
                                 data-nav-space={space.roomId}
                                 oncontextmenu={(e) =>
                                     openSpaceContextMenu(

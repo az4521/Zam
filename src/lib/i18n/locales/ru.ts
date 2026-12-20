@@ -223,6 +223,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.showNameColours": "Показывать цвета имён",
     "appearanceSettings.drawPeopleSNamesInThe":
         "Показывать имена людей цветом, выбранным в их профиле. Выключите, чтобы все имена были обычного цвета текста.",
+    "appearanceSettings.spaceClickOverview":
+        "Показывать обзор пространства вместо открытия комнаты",
+    "appearanceSettings.spaceClickOverviewDesc":
+        "Нажатие на пространство, «Главная» или личные сообщения на панели пространств показывает их обзор без открытия комнаты. Переключение с клавиатуры не меняется.",
     "appearanceSettings.splitHomeDms": "Отделить личные сообщения от главной",
     "appearanceSettings.splitHomeDmsDesc":
         "Личные сообщения показываются под отдельной кнопкой в панели пространств, а на главной только комнаты.",
@@ -636,6 +640,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.featureStatus": "Состояние функций",
     "gpuDebug.details": "Подробности",
     "settingsNav.keybinds": "Горячие клавиши",
+    "settingsSearch.spaceClickOverview":
+        "Показывать обзор пространства вместо открытия комнаты",
     "settingsSearch.keyboardShortcuts": "Сочетания клавиш",
     "keybinds.intro":
         "Нажмите на сочетание, чтобы изменить его, затем нажмите новые клавиши. Сочетания работают, пока Zam в фокусе. Для «рации» и «выключения по нажатию» можно использовать боковую кнопку мыши или одну клавишу-модификатор.",
@@ -1820,6 +1826,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Поиск сообщений в этой комнате.",
     "messageSearchPanel.searchForMessagesAllRooms":
         "Поиск сообщений во всех комнатах.",
+    "messageSearchPanel.thisSpace": "Это пространство",
+    "messageSearchPanel.thisSpaceTitle": "Пространство: {name}",
+    "messageSearchPanel.searchForMessagesInSpace":
+        "Поиск сообщений во всех комнатах пространства {name}.",
     "messageSearchPanel.dateToday": "Сегодня",
     "messageSearchPanel.dateYesterday": "Вчера",
     "messageSearchPanel.dateWeekAgo": "7 дней назад",
@@ -2579,6 +2589,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.roomSortName": "По имени (А–Я)",
     "roomList.roomSortCreatedOldest": "По дате создания (сначала старые)",
     "roomList.roomSortCreatedNewest": "По дате создания (сначала новые)",
+    "roomList.searchMessages": "Поиск",
     "roomList.pendingInvites": "Ожидающие приглашения",
     "roomList.inVoice": "{name} - в голосовой",
     "roomList.orderValue": "Значение порядка",
@@ -3200,6 +3211,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "shareTargetSheet.shareToARoom": "Отправить в комнату",
 
     // src/lib/components/layout/SpaceLandingPanel.svelte
+    "homeLanding.title": "Главная",
+    "homeLanding.swipeHint":
+        "Проведите вправо или нажмите на меню, чтобы увидеть свои комнаты.",
     "spaceLandingPanel.yourRooms": "Ваши комнаты",
     "spaceLandingPanel.loadingRooms": "Загрузка комнат…",
     "spaceLandingPanel.browseRooms": "Обзор комнат",
@@ -4583,6 +4597,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "mediaGallery.of": "{value} из {length}{value2}",
 
     // src/lib/utils/messageActionsMenu.ts
+    "messageActionsMenu.selectMessages": "Выбрать сообщения",
     "messageActionsMenu.edit": "Изменить",
     "messageActionsMenu.unpin": "Открепить",
     "messageActionsMenu.pin": "Закрепить",
@@ -4599,6 +4614,22 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageActionsMenu.couldNotMarkUnread":
         "Не удалось отметить как непрочитанное",
     "messageActionsMenu.report": "Пожаловаться",
+    "messageSelection.count": "Выбрано: {count}",
+    "messageSelection.exit": "Отменить выбор",
+    "messageSelection.toolbar": "Выбор сообщений",
+    "messageSelection.copied":
+        "{count, plural, one {Скопировано # сообщение} few {Скопировано # сообщения} many {Скопировано # сообщений} other {Скопировано # сообщения}}",
+    "messageSelection.copyFailed": "Не удалось скопировать выбранные сообщения",
+    "messageSelection.confirmDelete":
+        "{count, plural, one {Удалить # сообщение? Это нельзя отменить.} few {Удалить # сообщения? Это нельзя отменить.} many {Удалить # сообщений? Это нельзя отменить.} other {Удалить # сообщения? Это нельзя отменить.}}",
+    "messageSelection.confirmSkipped":
+        "{count, plural, one {# из них нельзя удалить вам, он будет пропущен.} few {# из них нельзя удалить вам, они будут пропущены.} many {# из них нельзя удалить вам, они будут пропущены.} other {# из них нельзя удалить вам, они будут пропущены.}}",
+    "messageSelection.deleted":
+        "{count, plural, one {Удалено # сообщение} few {Удалено # сообщения} many {Удалено # сообщений} other {Удалено # сообщения}}",
+    "messageSelection.deleteFailed":
+        "{count, plural, one {Не удалось удалить # сообщение} few {Не удалось удалить # сообщения} many {Не удалось удалить # сообщений} other {Не удалось удалить # сообщения}}",
+    "messageSelection.skipped":
+        "{count, plural, one {Пропущено # сообщение, которое нельзя удалить} few {Пропущено # сообщения, которые нельзя удалить} many {Пропущено # сообщений, которые нельзя удалить} other {Пропущено # сообщения, которые нельзя удалить}}",
 
     // src/lib/utils/messageDisplay.ts
     "messageDisplay.systemDefault": "Как в системе",

@@ -160,6 +160,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "accountSettings.lastDeviceNoBackup":
         "ログアウトすると、このデバイスに保存されている暗号化キーが完全に失われます。キーのバックアップや他の確認済みデバイスがない場合、暗号化されたメッセージ履歴は復元できません。",
     "accountSettings.logOutAnyway": "それでもログアウト",
+    "homeLanding.title": "ホーム",
+    "homeLanding.swipeHint":
+        "右にスワイプするか、メニューをタップしてルームを表示します。",
     "spaceLandingPanel.yourRooms": "参加中のルーム",
     "accountSettings.dangerZone": "危険な操作",
     "accountSettings.deactivateAccount": "アカウントを無効化…",
@@ -208,6 +211,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.showNameColours": "名前の色を表示",
     "appearanceSettings.drawPeopleSNamesInThe":
         "プロフィールで設定した色で名前を表示します。オフにすると全員が通常の文字色になります。",
+    "appearanceSettings.spaceClickOverview":
+        "ルームを開く代わりにスペースの概要を表示",
+    "appearanceSettings.spaceClickOverviewDesc":
+        "スペースバーでスペース、ホーム、ダイレクトメッセージをクリックすると、ルームを開かずに概要を表示します。キーボードでの切り替えは変わりません。",
     "appearanceSettings.splitHomeDms": "ホームからダイレクトメッセージを分ける",
     "appearanceSettings.splitHomeDmsDesc":
         "ダイレクトメッセージはスペースバーの専用ボタンに表示し、ホームにはルームだけを表示します。",
@@ -567,6 +574,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.featureStatus": "機能の状態",
     "gpuDebug.details": "詳細",
     "settingsNav.keybinds": "キー割り当て",
+    "settingsSearch.spaceClickOverview":
+        "ルームを開く代わりにスペースの概要を表示",
     "settingsSearch.keyboardShortcuts": "キーボードショートカット",
     "keybinds.intro":
         "ショートカットをクリックしてから新しいキーを押すと変更できます。ショートカットは Zam がアクティブなときだけ動作します。プッシュトゥトークとプッシュトゥミュートには、マウスのサイドボタンや単独の修飾キーも使えます。",
@@ -1572,6 +1581,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "このルームのメッセージを検索します。",
     "messageSearchPanel.searchForMessagesAllRooms":
         "すべてのルームからメッセージを検索します。",
+    "messageSearchPanel.thisSpace": "このスペース",
+    "messageSearchPanel.thisSpaceTitle": "スペース：{name}",
+    "messageSearchPanel.searchForMessagesInSpace":
+        "{name} のすべてのルームでメッセージを検索します。",
     "messageSearchPanel.dateToday": "今日",
     "messageSearchPanel.dateYesterday": "昨日",
     "messageSearchPanel.dateWeekAgo": "7日前",
@@ -2259,6 +2272,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.roomSortName": "名前順（A–Z）",
     "roomList.roomSortCreatedOldest": "作成日順（古い順）",
     "roomList.roomSortCreatedNewest": "作成日順（新しい順）",
+    "roomList.searchMessages": "検索",
     "roomList.pendingInvites": "保留中の招待",
     "roomList.inVoice": "{name} - 通話中",
     "roomList.orderValue": "並び順の値",
@@ -4067,6 +4081,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "liveShareStop.retryStop": "停止を再試行",
     "location.location": "位置情報",
     "mediaGallery.of": "{value} / {length}{value2}",
+    "messageActionsMenu.selectMessages": "メッセージを選択",
     "messageActionsMenu.edit": "編集",
     "messageActionsMenu.unpin": "ピン留めを解除",
     "messageActionsMenu.pin": "ピン留め",
@@ -4082,6 +4097,22 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageActionsMenu.markUnread": "未読にする",
     "messageActionsMenu.couldNotMarkUnread": "未読にできませんでした",
     "messageActionsMenu.report": "通報",
+    "messageSelection.count": "{count}件選択中",
+    "messageSelection.exit": "選択をキャンセル",
+    "messageSelection.toolbar": "メッセージの選択",
+    "messageSelection.copied":
+        "{count, plural, other {#件のメッセージをコピーしました}}",
+    "messageSelection.copyFailed": "選択したメッセージをコピーできませんでした",
+    "messageSelection.confirmDelete":
+        "{count, plural, other {#件のメッセージを削除しますか？この操作は取り消せません。}}",
+    "messageSelection.confirmSkipped":
+        "{count, plural, other {そのうち#件は削除できないため、スキップされます。}}",
+    "messageSelection.deleted":
+        "{count, plural, other {#件のメッセージを削除しました}}",
+    "messageSelection.deleteFailed":
+        "{count, plural, other {#件のメッセージを削除できませんでした}}",
+    "messageSelection.skipped":
+        "{count, plural, other {削除できない#件のメッセージをスキップしました}}",
     "messageDisplay.systemDefault": "システム設定に従う",
     "micErrorMessage.microphoneAccessIsBlockedAllowIt":
         "マイクへのアクセスがブロックされています - 話すにはブラウザーまたはシステムの設定で許可してください",

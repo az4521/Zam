@@ -8,6 +8,8 @@
     import MessageItem from "$lib/components/messages/MessageItem.svelte";
     import MembershipLine from "$lib/components/messages/MembershipLine.svelte";
     import MessageInput from "$lib/components/messages/MessageInput.svelte";
+    import MessageSelectionBar from "$lib/components/messages/MessageSelectionBar.svelte";
+    import { messageSelection } from "$lib/stores/messageSelection.svelte";
     import MemberList from "$lib/components/layout/MemberList.svelte";
     import DebugEventItem from "$lib/components/debug/DebugEventItem.svelte";
 
@@ -290,6 +292,17 @@
     // present" / "Searching…" pills always clear the input, however tall it
     // grows with multi-line drafts, replies or the attachment drawer.
     let composerHeight = $state(0);
+    // Multi-select mode for THIS room: the action bar takes the composer's
+    // place, and the composer stays mounted (hidden) so its draft and focus
+    // survive. Leaving the room drops the selection.
+    const selectionOn = $derived(
+        messageSelection.roomId !== null &&
+            messageSelection.roomId === room.roomId,
+    );
+    $effect(() => {
+        const rid = room.roomId;
+        untrack(() => messageSelection.leaveIfNotIn(rid));
+    });
     // True while the composer is showing a mention/emoji/slash suggestion list.
     // The "jump to present" pill is hidden under it (Discord-style: the list
     // takes that space — you're not jumping back mid-mention).
@@ -4360,27 +4373,32 @@
              has not delivered yet still gets the real composer: plain text
              sent there waits in the outbox until the room arrives. -->
         <div bind:clientHeight={composerHeight} class="flex-shrink-0">
-            <MessageInput
-                bind:this={messageInputEl}
-                bind:autocompleteOpen={composerAutocompleteOpen}
-                {roomId}
-                roomName={hideDmName ? "•••" : roomName}
-                {room}
-                {replyToEvent}
-                {editEvent}
-                onCancelEdit={() => {
-                    editEvent = null;
-                }}
-                {scrollEl}
-                keepScrollOnSend={isContextView}
-                onCancelReply={() => {
-                    replyToEvent = null;
-                }}
-                onRequestEditLast={requestEditLastMessage}
-                onSedEdit={(cmd) =>
-                    sedEditLastMessage(room, messages, auth.userId, cmd)}
-                onThreadCreated={openThread}
-            />
+            {#if selectionOn}
+                <MessageSelectionBar {room} />
+            {/if}
+            <div class:hidden={selectionOn}>
+                <MessageInput
+                    bind:this={messageInputEl}
+                    bind:autocompleteOpen={composerAutocompleteOpen}
+                    {roomId}
+                    roomName={hideDmName ? "•••" : roomName}
+                    {room}
+                    {replyToEvent}
+                    {editEvent}
+                    onCancelEdit={() => {
+                        editEvent = null;
+                    }}
+                    {scrollEl}
+                    keepScrollOnSend={isContextView}
+                    onCancelReply={() => {
+                        replyToEvent = null;
+                    }}
+                    onRequestEditLast={requestEditLastMessage}
+                    onSedEdit={(cmd) =>
+                        sedEditLastMessage(room, messages, auth.userId, cmd)}
+                    onThreadCreated={openThread}
+                />
+            </div>
         </div>
     </div>
 

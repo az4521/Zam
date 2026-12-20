@@ -219,6 +219,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.showNameColours": "Mostrar cores dos nomes",
     "appearanceSettings.drawPeopleSNamesInThe":
         "Exibe o nome das pessoas na cor que elas escolheram no perfil. Desative para usar a cor de texto normal para todos.",
+    "appearanceSettings.spaceClickOverview":
+        "Mostrar a visão geral do espaço em vez de abrir uma sala",
+    "appearanceSettings.spaceClickOverviewDesc":
+        "Clicar em um espaço, no Início ou em Mensagens diretas na barra de espaços mostra a visão geral dele sem abrir uma sala. A troca pelo teclado não muda.",
     "appearanceSettings.splitHomeDms": "Separar as mensagens diretas do Início",
     "appearanceSettings.splitHomeDmsDesc":
         "Mostra as mensagens diretas com botão próprio na barra de espaços, e apenas as salas no Início.",
@@ -632,6 +636,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.featureStatus": "Status dos recursos",
     "gpuDebug.details": "Detalhes",
     "settingsNav.keybinds": "Atalhos",
+    "settingsSearch.spaceClickOverview":
+        "Mostrar a visão geral do espaço em vez de abrir uma sala",
     "settingsSearch.keyboardShortcuts": "Atalhos de teclado",
     "keybinds.intro":
         "Clique em um atalho para alterá-lo e depois pressione as novas teclas. Os atalhos funcionam enquanto o Zam está em foco. Pressionar para falar e pressionar para silenciar também podem usar um botão lateral do mouse ou uma única tecla modificadora.",
@@ -1816,6 +1822,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Pesquise mensagens nesta sala.",
     "messageSearchPanel.searchForMessagesAllRooms":
         "Pesquise mensagens em todas as salas.",
+    "messageSearchPanel.thisSpace": "Este espaço",
+    "messageSearchPanel.thisSpaceTitle": "Espaço: {name}",
+    "messageSearchPanel.searchForMessagesInSpace":
+        "Pesquisar mensagens em todas as salas de {name}.",
     "messageSearchPanel.dateToday": "Hoje",
     "messageSearchPanel.dateYesterday": "Ontem",
     "messageSearchPanel.dateWeekAgo": "Há 7 dias",
@@ -2575,6 +2585,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.roomSortCreatedOldest": "Data de criação (mais antigas primeiro)",
     "roomList.roomSortCreatedNewest":
         "Data de criação (mais recentes primeiro)",
+    "roomList.searchMessages": "Pesquisar",
     "roomList.pendingInvites": "Convites pendentes",
     "roomList.inVoice": "{name} - em voz",
     "roomList.orderValue": "Valor de ordem",
@@ -3201,6 +3212,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "shareTargetSheet.shareToARoom": "Compartilhar em uma sala",
 
     // src/lib/components/layout/SpaceLandingPanel.svelte
+    "homeLanding.title": "Início",
+    "homeLanding.swipeHint":
+        "Deslize para a direita ou toque no menu para ver suas salas.",
     "spaceLandingPanel.yourRooms": "Suas salas",
     "spaceLandingPanel.loadingRooms": "Carregando salas…",
     "spaceLandingPanel.browseRooms": "Explorar salas",
@@ -4610,6 +4624,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "mediaGallery.of": "{value} de {length}{value2}",
 
     // src/lib/utils/messageActionsMenu.ts
+    "messageActionsMenu.selectMessages": "Selecionar mensagens",
     "messageActionsMenu.edit": "Editar",
     "messageActionsMenu.unpin": "Desafixar",
     "messageActionsMenu.pin": "Fixar",
@@ -4626,6 +4641,23 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageActionsMenu.couldNotMarkUnread":
         "Não foi possível marcar como não lida",
     "messageActionsMenu.report": "Denunciar",
+    "messageSelection.count": "{count} selecionado(s)",
+    "messageSelection.exit": "Cancelar seleção",
+    "messageSelection.toolbar": "Seleção de mensagens",
+    "messageSelection.copied":
+        "{count, plural, one {# mensagem copiada} other {# mensagens copiadas}}",
+    "messageSelection.copyFailed":
+        "Não foi possível copiar as mensagens selecionadas",
+    "messageSelection.confirmDelete":
+        "{count, plural, one {Excluir # mensagem? Isso não pode ser desfeito.} other {Excluir # mensagens? Isso não pode ser desfeito.}}",
+    "messageSelection.confirmSkipped":
+        "{count, plural, one {# delas não pode ser excluída por você e será ignorada.} other {# delas não podem ser excluídas por você e serão ignoradas.}}",
+    "messageSelection.deleted":
+        "{count, plural, one {# mensagem excluída} other {# mensagens excluídas}}",
+    "messageSelection.deleteFailed":
+        "{count, plural, one {Não foi possível excluir # mensagem} other {Não foi possível excluir # mensagens}}",
+    "messageSelection.skipped":
+        "{count, plural, one {# mensagem que você não pode excluir foi ignorada} other {# mensagens que você não pode excluir foram ignoradas}}",
 
     // src/lib/utils/messageDisplay.ts
     "messageDisplay.systemDefault": "Padrão do sistema",

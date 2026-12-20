@@ -16,6 +16,7 @@
         setKeepSidebarOpen,
         setRoomListStyle,
         setSplitHomeDms,
+        setSpaceClickOverview,
         type RoomListStyle,
         setCustomCss,
         setCustomCssEnabled,
@@ -232,6 +233,24 @@
                 checked={settingsState.splitHomeDms}
                 onChange={setSplitHomeDms}
                 label={t("appearanceSettings.splitHomeDms")}
+            />
+        </div>
+        <div
+            data-setting-anchor="appearance-spaceclickoverview"
+            class="flex items-center justify-between gap-3 py-2 border-b border-zam-divider"
+        >
+            <div class="min-w-0">
+                <p class="text-sm text-zam-textPrimary">
+                    {t("appearanceSettings.spaceClickOverview")}
+                </p>
+                <p class="text-xs text-zam-textMuted">
+                    {t("appearanceSettings.spaceClickOverviewDesc")}
+                </p>
+            </div>
+            <ToggleSwitch
+                checked={settingsState.spaceClickOverview}
+                onChange={setSpaceClickOverview}
+                label={t("appearanceSettings.spaceClickOverview")}
             />
         </div>
     </section>

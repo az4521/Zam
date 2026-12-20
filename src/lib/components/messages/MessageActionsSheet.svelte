@@ -12,7 +12,7 @@
     import type { PluginMessageActionView } from "$lib/utils/pluginMessageActions";
     import type { RecentEmoji } from "$lib/utils/recentEmoji";
     import QuickReactionGlyph from "./QuickReactionGlyph.svelte";
-    import { Smile } from "lucide-svelte";
+    import { Smile, SquareCheckBig } from "lucide-svelte";
 
     interface Props {
         /** Ordered rows from `messageActionsMenu`. */
@@ -55,6 +55,11 @@
         onChoose: (key: MessageActionKey) => void;
         /** Run the chosen plugin action. The sheet closes itself first. */
         onChoosePlugin?: (key: string) => void;
+        /**
+         * Enter multi-select mode with this message. Undefined hides the row
+         * (the message can't be selected). The sheet closes itself first.
+         */
+        onSelectMessages?: () => void;
         /** Dismiss the sheet (backdrop tap / Escape / after a choice). */
         onClose: () => void;
     }
@@ -68,6 +73,7 @@
         onQuickReact,
         onChoose,
         onChoosePlugin,
+        onSelectMessages,
         onClose,
     }: Props = $props();
 
@@ -103,6 +109,11 @@
         // sheet must release it before the action runs.
         onClose();
         onChoose(key);
+    }
+
+    function selectMessages() {
+        onClose();
+        onSelectMessages?.();
     }
 
     function runPlugin(key: string) {
@@ -258,6 +269,21 @@
                             <span class="flex-1 truncate">{row.label}</span>
                         </button>
                     {/each}
+                    {#if onSelectMessages}
+                        <button
+                            role="menuitem"
+                            onclick={selectMessages}
+                            class="w-full flex items-center gap-3 px-4 py-3 text-start text-sm transition-colors hover:bg-zam-messageHover text-zam-textPrimary"
+                        >
+                            <SquareCheckBig
+                                size={20}
+                                class="flex-shrink-0 text-zam-textMuted"
+                            />
+                            <span class="flex-1 truncate"
+                                >{t("messageActionsMenu.selectMessages")}</span
+                            >
+                        </button>
+                    {/if}
                     {#each pluginRows as row (row.entryId)}
                         <button
                             role="menuitem"

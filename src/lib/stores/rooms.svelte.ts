@@ -369,14 +369,28 @@ function showHomeSectionRoom(): void {
  * The space bar's Home and Direct messages buttons both come through here.
  */
 export function selectHome(section: HomeSection): void {
+    const overview = settingsState.spaceClickOverview;
     const changed = setHomeSection(section);
     if (roomsState.activeSpaceId === null) {
-        if (changed) showHomeSectionRoom();
+        if (changed) {
+            if (overview) showHomeOverview();
+            else {
+                roomsState.showSpaceHome = false;
+                showHomeSectionRoom();
+            }
+            return;
+        }
+        // Clicking the Home (or DMs) button already on screen toggles between
+        // its landing screen and its room, as clicking the active space does.
+        if (roomsState.showSpaceHome) {
+            roomsState.showSpaceHome = false;
+            showHomeSectionRoom();
+        } else showHomeOverview();
         return;
     }
     // From a space: set the section first so setActiveSpace(null) restores
-    // that section's room.
-    setActiveSpace(null);
+    // that section's room (or, with the overview setting, lands on Home).
+    setActiveSpace(null, undefined, { overview });
 }
 
 /**
@@ -435,18 +449,42 @@ export function resolveLandingSurface(): void {
     }
 }
 
+/**
+ * Show Home's overview (the no-room Home screen) without changing space or
+ * section. The Home counterpart of `showSpaceHome()`.
+ */
+export function showHomeOverview(): void {
+    if (roomsState.activeSpaceId !== null) return;
+    roomsState.draftDm = null;
+    roomsState.showInbox = false;
+    roomsState.showSpaceHome = true;
+    roomsState.activeRoomId = null;
+    applyDefaultSurface(null);
+    if (interfaceState.isMobile && !settingsState.keepSidebarOpen)
+        interfaceState.leftOpen = false;
+}
+
+/**
+ * Switch to a space (or Home when `spaceId` is null). With `overview` the
+ * switch lands on the space's overview page with no room opened, instead of
+ * its remembered room. Only the space bar passes it; keyboard switching and
+ * every other caller keep opening the room.
+ */
 export function setActiveSpace(
     spaceId: string | null,
     drill?: { parentId: string; name?: string; depth?: number },
+    options?: { overview?: boolean },
 ): void {
     if (spaceId === roomsState.activeSpaceId) return;
+    const overview = options?.overview === true;
     roomsState.draftDm = null;
-    roomsState.showSpaceHome = false;
+    roomsState.showSpaceHome = overview;
     roomsState.activeSpaceId = spaceId;
-    roomsState.activeRoomId =
-        spaceId === null
-            ? rememberedHomeRoom(roomsState.homeSection)
-            : getLastRoom(spaceId);
+    roomsState.activeRoomId = overview
+        ? null
+        : spaceId === null
+          ? rememberedHomeRoom(roomsState.homeSection)
+          : getLastRoom(spaceId);
     // Restoring a space's last room is a navigation too: if that room is a
     // video room it must land on the call surface, not a stale timeline.
     applyDefaultSurface(roomsState.activeRoomId);
