@@ -3344,11 +3344,20 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Impossible d'enregistrer le préréglage",
     "themeColorEditor.notAValidThemeCode": "Code de thème invalide",
     "themeColorEditor.imported": "Importé",
+    "themeColorEditor.fromRepo": "Depuis {repo} (v{version})",
     "themeCode.applyTheme": "Appliquer le thème",
     "themeCode.applied": "Thème {name} appliqué",
     "themeCode.undo": "Annuler",
     "themeCode.placeholder": "[Thème Zam : {name}]",
     "themeCode.placeholderUnnamed": "[Thème Zam]",
+    "themeRepo.apply": "Appliquer",
+    "themeRepo.fetchFailed":
+        "Impossible de télécharger le thème (HTTP {status}).",
+    "themeRepo.invalidTheme": "Ce fichier de thème n'est pas valide.",
+    "themeRepo.notInstalled": "Ce thème n'est plus installé.",
+    "themeRepo.updateHint":
+        "Remplace ce thème par la v{version} du dépôt. Les modifications locales sont perdues.",
+    "themeRepo.updated": "{name} mis à jour en v{version}.",
     "themeColorEditor.cannotImportPreset":
         "Impossible d'importer le préréglage",
     "themeColorEditor.copy": "{activePresetName} (copie)",
@@ -5908,9 +5917,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgetRepo.fetchFailed":
         "Impossible de télécharger le widget (HTTP {status}).",
     "widgetRepo.sizeMismatch":
-        "Le fichier du widget ne correspond pas à l'index du dépôt.",
+        "Le fichier téléchargé ne correspond pas à l'index du dépôt.",
     "widgetRepo.checksumMismatch":
-        "Le fichier du widget ne correspond pas à sa somme de contrôle publiée.",
+        "Le fichier téléchargé ne correspond pas à sa somme de contrôle publiée.",
     "widgetLaunch.open": "Ouvrir le widget",
     "widgetLaunch.notInRoom": "Ce salon n'a pas le widget qu'ouvre ce message.",
     "widgetLaunch.notInRepos":

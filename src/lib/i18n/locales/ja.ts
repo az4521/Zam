@@ -3040,11 +3040,20 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.cannotSavePreset": "プリセットを保存できません",
     "themeColorEditor.notAValidThemeCode": "有効なテーマコードではありません",
     "themeColorEditor.imported": "インポートしました",
+    "themeColorEditor.fromRepo": "{repo} から (v{version})",
     "themeCode.applyTheme": "テーマを適用",
     "themeCode.applied": "テーマ「{name}」を適用しました",
     "themeCode.undo": "元に戻す",
     "themeCode.placeholder": "[Zamのテーマ: {name}]",
     "themeCode.placeholderUnnamed": "[Zamのテーマ]",
+    "themeRepo.apply": "適用",
+    "themeRepo.fetchFailed":
+        "テーマをダウンロードできませんでした (HTTP {status})。",
+    "themeRepo.invalidTheme": "このテーマファイルは無効です。",
+    "themeRepo.notInstalled": "このテーマはもうインストールされていません。",
+    "themeRepo.updateHint":
+        "このテーマをリポジトリの v{version} で置き換えます。ローカルの変更は失われます。",
+    "themeRepo.updated": "{name} を v{version} に更新しました。",
     "themeColorEditor.cannotImportPreset": "プリセットをインポートできません",
     "themeColorEditor.copy": "{activePresetName} (コピー)",
     "threadPanel.thread": "スレッド",
@@ -5322,9 +5331,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgetRepo.fetchFailed":
         "ウィジェットをダウンロードできませんでした (HTTP {status})。",
     "widgetRepo.sizeMismatch":
-        "ウィジェットのファイルがリポジトリのインデックスと一致しません。",
+        "ダウンロードしたファイルがリポジトリのインデックスと一致しません。",
     "widgetRepo.checksumMismatch":
-        "ウィジェットのファイルが公開されたチェックサムと一致しません。",
+        "ダウンロードしたファイルが公開されたチェックサムと一致しません。",
     "widgetLaunch.open": "ウィジェットを開く",
     "widgetLaunch.notInRoom":
         "このルームには、このメッセージが開くウィジェットがありません。",

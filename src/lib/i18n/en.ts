@@ -2187,9 +2187,9 @@ export const en = {
     "widgetRepo.notFound": "That widget is no longer in the repository.",
     "widgetRepo.fetchFailed": "Couldn't download the widget (HTTP {status}).",
     "widgetRepo.sizeMismatch":
-        "The widget file doesn't match the repository index.",
+        "The downloaded file doesn't match the repository index.",
     "widgetRepo.checksumMismatch":
-        "The widget file doesn't match its published checksum.",
+        "The downloaded file doesn't match its published checksum.",
     "widgetLaunch.open": "Open widget",
     "widgetLaunch.notInRoom":
         "This room doesn't have the widget this message opens.",
@@ -3378,11 +3378,19 @@ export const en = {
     "themeColorEditor.cannotSavePreset": "Cannot save preset",
     "themeColorEditor.notAValidThemeCode": "Not a valid theme code",
     "themeColorEditor.imported": "Imported",
+    "themeColorEditor.fromRepo": "From {repo} (v{version})",
     "themeCode.applyTheme": "Apply theme",
     "themeCode.applied": "Applied theme {name}",
     "themeCode.undo": "Undo",
     "themeCode.placeholder": "[Zam theme: {name}]",
     "themeCode.placeholderUnnamed": "[Zam theme]",
+    "themeRepo.apply": "Apply",
+    "themeRepo.fetchFailed": "Couldn't download the theme (HTTP {status}).",
+    "themeRepo.invalidTheme": "That theme file isn't valid.",
+    "themeRepo.notInstalled": "That theme is no longer installed.",
+    "themeRepo.updateHint":
+        "Replaces this theme with v{version} from the repo. Local edits are lost.",
+    "themeRepo.updated": "Updated {name} to v{version}.",
     "themeColorEditor.cannotImportPreset": "Cannot import preset",
     "themeColorEditor.copy": "{activePresetName} (Copy)",
 

@@ -285,4 +285,51 @@ describe("themePreset", () => {
             expect(migrateThemeToPresetName("DARK")).toBe("Default Dark"); // Case-sensitive
         });
     });
+
+    describe("sanitizeCustomPreset source", () => {
+        const sha = "c".repeat(40);
+        const source = {
+            repo: "az4521/zam-plugins@main",
+            id: "com.zam.midnight",
+            version: "1.2.0",
+            sha,
+        };
+
+        it("keeps a valid repo source", () => {
+            expect(
+                sanitizeCustomPreset({ base: "dark", colors: {}, source }),
+            ).toEqual({ base: "dark", colors: {}, source });
+        });
+
+        it("drops a bad source and keeps the preset", () => {
+            const bad: unknown[] = [
+                { ...source, version: "1.0" },
+                { ...source, sha: "xyz" },
+                { ...source, sha: "C".repeat(40) },
+                { ...source, id: "../evil" },
+                { ...source, repo: "no-slash" },
+                { ...source, repo: "a/b".padEnd(300, "x") + "@main" },
+                { ...source, id: undefined },
+                "not an object",
+                ["array"],
+            ];
+            for (const s of bad) {
+                const out = sanitizeCustomPreset({
+                    base: "light",
+                    colors: { accent: "#123456" },
+                    source: s,
+                });
+                expect(out).toEqual({
+                    base: "light",
+                    colors: { accent: "#123456" },
+                });
+            }
+        });
+
+        it("sets no source when the field is absent", () => {
+            expect(
+                sanitizeCustomPreset({ base: "dark", colors: {} }),
+            ).not.toHaveProperty("source");
+        });
+    });
 });

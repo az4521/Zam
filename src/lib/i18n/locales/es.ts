@@ -3407,11 +3407,19 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.cannotSavePreset": "No se puede guardar el preajuste",
     "themeColorEditor.notAValidThemeCode": "No es un código de tema válido",
     "themeColorEditor.imported": "Importado",
+    "themeColorEditor.fromRepo": "Desde {repo} (v{version})",
     "themeCode.applyTheme": "Aplicar tema",
     "themeCode.applied": "Tema {name} aplicado",
     "themeCode.undo": "Deshacer",
     "themeCode.placeholder": "[Tema de Zam: {name}]",
     "themeCode.placeholderUnnamed": "[Tema de Zam]",
+    "themeRepo.apply": "Aplicar",
+    "themeRepo.fetchFailed": "No se pudo descargar el tema (HTTP {status}).",
+    "themeRepo.invalidTheme": "Ese archivo de tema no es válido.",
+    "themeRepo.notInstalled": "Ese tema ya no está instalado.",
+    "themeRepo.updateHint":
+        "Reemplaza este tema por la v{version} del repositorio. Los cambios locales se pierden.",
+    "themeRepo.updated": "{name} actualizado a v{version}.",
     "themeColorEditor.cannotImportPreset": "No se puede importar el preajuste",
     "themeColorEditor.copy": "{activePresetName} (copia)",
 
@@ -5887,9 +5895,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgetRepo.notFound": "Ese widget ya no está en el repositorio.",
     "widgetRepo.fetchFailed": "No se pudo descargar el widget (HTTP {status}).",
     "widgetRepo.sizeMismatch":
-        "El archivo del widget no coincide con el índice del repositorio.",
+        "El archivo descargado no coincide con el índice del repositorio.",
     "widgetRepo.checksumMismatch":
-        "El archivo del widget no coincide con su suma de comprobación publicada.",
+        "El archivo descargado no coincide con su suma de comprobación publicada.",
     "widgetLaunch.open": "Abrir widget",
     "widgetLaunch.notInRoom":
         "Esta sala no tiene el widget que abre este mensaje.",

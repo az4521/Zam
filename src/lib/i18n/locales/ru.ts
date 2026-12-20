@@ -3399,11 +3399,19 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.cannotSavePreset": "Не удаётся сохранить пресет",
     "themeColorEditor.notAValidThemeCode": "Недействительный код темы",
     "themeColorEditor.imported": "Импортировано",
+    "themeColorEditor.fromRepo": "Из {repo} (v{version})",
     "themeCode.applyTheme": "Применить тему",
     "themeCode.applied": "Тема «{name}» применена",
     "themeCode.undo": "Отменить",
     "themeCode.placeholder": "[Тема Zam: {name}]",
     "themeCode.placeholderUnnamed": "[Тема Zam]",
+    "themeRepo.apply": "Применить",
+    "themeRepo.fetchFailed": "Не удалось скачать тему (HTTP {status}).",
+    "themeRepo.invalidTheme": "Файл темы недействителен.",
+    "themeRepo.notInstalled": "Эта тема больше не установлена.",
+    "themeRepo.updateHint":
+        "Заменяет эту тему версией v{version} из репозитория. Локальные изменения будут потеряны.",
+    "themeRepo.updated": "{name} обновлена до v{version}.",
     "themeColorEditor.cannotImportPreset": "Не удаётся импортировать пресет",
     "themeColorEditor.copy": "{activePresetName} (копия)",
 
@@ -5809,9 +5817,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgetRepo.notFound": "Этого виджета больше нет в репозитории.",
     "widgetRepo.fetchFailed": "Не удалось скачать виджет (HTTP {status}).",
     "widgetRepo.sizeMismatch":
-        "Файл виджета не соответствует индексу репозитория.",
+        "Загруженный файл не соответствует индексу репозитория.",
     "widgetRepo.checksumMismatch":
-        "Файл виджета не соответствует опубликованной контрольной сумме.",
+        "Загруженный файл не соответствует опубликованной контрольной сумме.",
     "widgetLaunch.open": "Открыть виджет",
     "widgetLaunch.notInRoom":
         "В этой комнате нет виджета, который открывает это сообщение.",

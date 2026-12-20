@@ -208,6 +208,32 @@ function isObject(v: unknown): v is Record<string, unknown> {
     return !!v && typeof v === "object" && !Array.isArray(v);
 }
 
+/**
+ * Sanitise a plain theme object (a repo theme file, `{ name, base, colors,
+ * css }`) with the same rules as a share code. Unlike a share code, the base
+ * is required and a font is never read: a repo theme cannot bring a font from
+ * someone else's server. Returns null when the object is not a theme.
+ */
+export function sanitizeSharedPresetObject(
+    value: unknown,
+): SharedPreset | null {
+    if (!isObject(value)) return null;
+    const base = value.base;
+    if (
+        typeof base !== "string" ||
+        !["dark", "light", "amoled"].includes(base)
+    ) {
+        return null;
+    }
+    return buildPreset({
+        name: value.name,
+        base,
+        colors: value.colors,
+        font: undefined,
+        css: value.css,
+    });
+}
+
 /** v2: inflate with the fixed buffer, so a bomb is cut off at the cap. */
 function decodeV2(body: string): SharedPreset | null {
     if (body.length === 0 || body.length > MAX_CODE_CHARS) return null;

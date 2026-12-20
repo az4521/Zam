@@ -38,10 +38,23 @@
         normalizeRepoRef,
         repoKey,
         type PluginIndexEntry,
+        type ThemeIndexEntry,
         type WidgetIndexEntry,
     } from "$lib/plugins/repo";
     import { fetchRepoIndex } from "$lib/plugins/repoIndex";
     import { installRepoWidget } from "$lib/plugins/widgetRepo";
+    import {
+        findRepoThemePreset,
+        installRepoTheme,
+        updateRepoTheme,
+    } from "$lib/plugins/themeRepo";
+    import { compareVersions } from "$lib/plugins/semver";
+    import {
+        settingsState,
+        setActivePreset,
+        deleteCustomPreset,
+    } from "$lib/stores/settings.svelte";
+    import { resolveEffectiveColors } from "$lib/utils/themePalette";
     import { listWidgetTargetRooms } from "$lib/matrix/widgetHost";
     import { matrixErrorMessage } from "$lib/utils/knock";
     import { showErrorToast, showToast } from "$lib/stores/toasts.svelte";
@@ -409,21 +422,19 @@
         loading: boolean;
         entries: PluginIndexEntry[];
         widgets: WidgetIndexEntry[];
+        themes: ThemeIndexEntry[];
         error: string | null;
     };
     let browse = $state<Record<string, BrowseState>>({});
 
-    // Browse tabs: plugins and themes share the plugin list, split by category.
+    // Browse tabs: plugins, colour themes and room widgets, one list per repo.
     type BrowseTab = "plugins" | "themes" | "widgets";
     const BROWSE_TABS: BrowseTab[] = ["plugins", "themes", "widgets"];
     let browseTab = $state<BrowseTab>("plugins");
 
-    /** Entries shown under the current browse tab for one repo. */
-    function visibleEntries(ref: string): PluginIndexEntry[] {
-        const category = browseTab === "themes" ? "theme" : "plugin";
-        return (browse[ref]?.entries ?? []).filter(
-            (e) => e.category === category,
-        );
+    /** The plugins a repo publishes (every index plugin entry is a plugin). */
+    function repoPlugins(ref: string): PluginIndexEntry[] {
+        return browse[ref]?.entries ?? [];
     }
 
     // Joined rooms the user can add widgets to. Recomputed when the tab opens.
@@ -462,14 +473,87 @@
         }
     }
 
+    // Repo themes: install, apply and update (see plugins/themeRepo.ts).
+    let themeBusy = $state<Record<string, boolean>>({});
+
+    async function addRepoTheme(
+        repoRef: string,
+        entry: ThemeIndexEntry,
+        key: string,
+    ) {
+        if (themeBusy[key]) return;
+        themeBusy[key] = true;
+        try {
+            const applied = await installRepoTheme(repoRef, entry);
+            showToast(t("themeCode.applied", { name: applied.name }), {
+                tone: "accent",
+                action: {
+                    label: t("themeCode.undo"),
+                    run: () => {
+                        if (!applied.reuse) deleteCustomPreset(applied.name);
+                        setActivePreset(applied.prevActive);
+                    },
+                },
+            });
+        } catch (err) {
+            showErrorToast(
+                matrixErrorMessage(err, t("pluginsSettings.installFailed")),
+                {
+                    label: t("common.retry"),
+                    run: () => void addRepoTheme(repoRef, entry, key),
+                },
+            );
+        } finally {
+            themeBusy[key] = false;
+        }
+    }
+
+    async function refreshRepoTheme(
+        presetName: string,
+        repoRef: string,
+        entry: ThemeIndexEntry,
+        key: string,
+    ) {
+        if (themeBusy[key]) return;
+        themeBusy[key] = true;
+        try {
+            await updateRepoTheme(presetName, repoRef, entry);
+            showToast(
+                t("themeRepo.updated", {
+                    name: presetName,
+                    version: entry.version,
+                }),
+                { tone: "accent" },
+            );
+        } catch (err) {
+            showErrorToast(
+                matrixErrorMessage(err, t("pluginsSettings.updateFailed")),
+                {
+                    label: t("common.retry"),
+                    run: () =>
+                        void refreshRepoTheme(presetName, repoRef, entry, key),
+                },
+            );
+        } finally {
+            themeBusy[key] = false;
+        }
+    }
+
     async function loadRepo(ref: string) {
-        browse[ref] = { loading: true, entries: [], widgets: [], error: null };
+        browse[ref] = {
+            loading: true,
+            entries: [],
+            widgets: [],
+            themes: [],
+            error: null,
+        };
         try {
             const index = await fetchRepoIndex(ref);
             browse[ref] = {
                 loading: false,
                 entries: index.plugins,
                 widgets: index.widgets,
+                themes: index.themes,
                 error: null,
             };
         } catch (e) {
@@ -477,6 +561,7 @@
                 loading: false,
                 entries: [],
                 widgets: [],
+                themes: [],
                 error: (e as Error).message,
             };
         }
@@ -1101,17 +1186,141 @@
                                     {/each}
                                 </div>
                             {/if}
-                        {:else if !visibleEntries(repo.ref).length}
+                        {:else if browseTab === "themes"}
+                            {#if !browse[repo.ref]?.themes.length}
+                                <p class="text-xs text-zam-textMuted">
+                                    {t("pluginsSettings.noThemesInThisRepoYet")}
+                                </p>
+                            {:else}
+                                <div class="space-y-2">
+                                    {#each browse[repo.ref].themes as theme (theme.id)}
+                                        {@const key = `${repo.ref}|${theme.id}`}
+                                        {@const installedName =
+                                            findRepoThemePreset(
+                                                settingsState.themePresets,
+                                                repo.ref,
+                                                theme.id,
+                                            )}
+                                        {@const installedSource = installedName
+                                            ? settingsState.themePresets[
+                                                  installedName
+                                              ]?.source
+                                            : undefined}
+                                        {@const palette =
+                                            resolveEffectiveColors(
+                                                theme.base,
+                                                theme.colors,
+                                            )}
+                                        <div
+                                            class="flex items-start gap-3 p-2 rounded bg-zam-backgroundSecondary"
+                                        >
+                                            <div class="flex-1 min-w-0">
+                                                <p
+                                                    class="text-sm font-medium text-zam-textPrimary"
+                                                >
+                                                    {theme.name}
+                                                </p>
+                                                <p
+                                                    class="text-xs text-zam-textMuted"
+                                                >
+                                                    v{theme.version} · {theme.author}
+                                                </p>
+                                                <p
+                                                    class="text-xs text-zam-textSecondary mt-0.5"
+                                                >
+                                                    {theme.description}
+                                                </p>
+                                                <div
+                                                    class="flex gap-1 mt-1.5"
+                                                    aria-hidden="true"
+                                                >
+                                                    {#each [palette.accent, palette.background, palette.backgroundSecondary, palette.textPrimary] as swatch, i (i)}
+                                                        <span
+                                                            class="w-4 h-4 rounded-sm border border-zam-divider"
+                                                            style:background-color={swatch}
+                                                        ></span>
+                                                    {/each}
+                                                </div>
+                                            </div>
+                                            <div
+                                                class="flex flex-col items-end gap-1 shrink-0"
+                                            >
+                                                {#if !installedName}
+                                                    <button
+                                                        type="button"
+                                                        onclick={() =>
+                                                            addRepoTheme(
+                                                                repo.ref,
+                                                                theme,
+                                                                key,
+                                                            )}
+                                                        disabled={themeBusy[
+                                                            key
+                                                        ]}
+                                                        class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                                                        >{t(
+                                                            "pluginsSettings.install",
+                                                        )}</button
+                                                    >
+                                                {:else}
+                                                    <span
+                                                        class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundTertiary text-zam-textMuted"
+                                                        >{t(
+                                                            "pluginsSettings.installed",
+                                                        )}</span
+                                                    >
+                                                    {#if installedName !== settingsState.activePreset}
+                                                        <button
+                                                            type="button"
+                                                            onclick={() =>
+                                                                setActivePreset(
+                                                                    installedName,
+                                                                )}
+                                                            class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary transition-colors"
+                                                            >{t(
+                                                                "themeRepo.apply",
+                                                            )}</button
+                                                        >
+                                                    {/if}
+                                                    {#if installedSource && compareVersions(theme.version, installedSource.version) > 0}
+                                                        <button
+                                                            type="button"
+                                                            onclick={() =>
+                                                                refreshRepoTheme(
+                                                                    installedName,
+                                                                    repo.ref,
+                                                                    theme,
+                                                                    key,
+                                                                )}
+                                                            disabled={themeBusy[
+                                                                key
+                                                            ]}
+                                                            title={t(
+                                                                "themeRepo.updateHint",
+                                                                {
+                                                                    version:
+                                                                        theme.version,
+                                                                },
+                                                            )}
+                                                            class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                                                            >{t(
+                                                                "pluginsSettings.update",
+                                                            )}</button
+                                                        >
+                                                    {/if}
+                                                {/if}
+                                            </div>
+                                        </div>
+                                    {/each}
+                                </div>
+                            {/if}
+                        {:else if !repoPlugins(repo.ref).length}
                             <p class="text-xs text-zam-textMuted">
-                                {browseTab === "themes"
-                                    ? t("pluginsSettings.noThemesInThisRepoYet")
-                                    : t(
-                                          "pluginsSettings.noPluginsInThisRepoYet",
-                                      )}
+                                {t("pluginsSettings.noPluginsInThisRepoYet")}
                             </p>
                         {:else}
                             <div class="space-y-2">
-                                {#each visibleEntries(repo.ref) as entry (entry.id)}
+                                {#each repoPlugins(repo.ref) as entry (entry.id)}
                                     {@const alreadyInstalled =
                                         entry.id in installedPlugins}
                                     <div

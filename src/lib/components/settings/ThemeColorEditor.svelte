@@ -130,6 +130,10 @@
     const activeFont = $derived<ThemeFont | null>(
         settingsState.themePresets[activePresetName]?.font ?? null,
     );
+    /** The repo theme the active preset was installed from, if any. */
+    const activeSource = $derived(
+        settingsState.themePresets[activePresetName]?.source ?? null,
+    );
     const allPresetNames = $derived(
         orderedPresetNames(settingsState.themePresets),
     );
@@ -612,6 +616,18 @@
             {/each}
         </div>
     </div>
+
+    {#if activeSource}
+        <p
+            class="text-xs text-zam-textMuted mb-3"
+            title={t("themeRepo.updateHint", { version: activeSource.version })}
+        >
+            {t("themeColorEditor.fromRepo", {
+                repo: activeSource.repo,
+                version: activeSource.version,
+            })}
+        </p>
+    {/if}
 
     {#if activeIsBuiltin}
         <div

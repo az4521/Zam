@@ -14,12 +14,25 @@ import {
 } from "./themePalette";
 import { sanitizeThemeFont, type ThemeFont } from "./themeFont";
 import { sanitizeThemeCss } from "./themeCss";
+import { isValidSemver } from "$lib/plugins/semver";
 
 /**
  * Base theme determining structural CSS vars (data-theme attribute).
  * Defined locally to avoid dependency on theme.ts during the migration.
  */
 export type ThemeBase = keyof typeof DEFAULT_THEME_COLORS;
+
+/**
+ * Where a preset was installed from: a theme in a plugin repo. `repo` is the
+ * normalised owner/repo@branch, `id` the theme id, `version` its semver and
+ * `sha` the commit it was fetched from (40 lowercase hex).
+ */
+export interface ThemePresetSource {
+    repo: string;
+    id: string;
+    version: string;
+    sha: string;
+}
 
 /**
  * A custom preset: base theme + optional color overrides.
@@ -32,6 +45,9 @@ export interface CustomPreset {
     /** Optional custom CSS, applied while this preset is active. Sanitised
      *  (no URLs or external resources) wherever it is read or applied. */
     css?: string;
+    /** The repo theme this preset was installed from, if any. Local edits keep
+     *  it; an update from the repo overwrites the preset and sets it again. */
+    source?: ThemePresetSource;
     /** When this preset was last saved (ms since epoch). Absent on presets
      *  saved before sync existed; they count as 0 in the merge. */
     updatedAt?: number;
@@ -164,9 +180,11 @@ export function sanitizeCustomPreset(value: unknown): CustomPreset | null {
     const colors = sanitizeThemeColors(obj.colors);
     const font = sanitizeThemeFont(obj.font, { allowSource: true });
     const css = sanitizeThemeCss(obj.css);
+    const source = sanitizeThemePresetSource(obj.source);
     const fontPart = {
         ...(font ? { font } : {}),
         ...(css ? { css } : {}),
+        ...(source ? { source } : {}),
     };
 
     const updatedAt = obj.updatedAt;
@@ -187,6 +205,42 @@ export function sanitizeCustomPreset(value: unknown): CustomPreset | null {
         colors,
         ...fontPart,
     };
+}
+
+const SOURCE_REPO_MAX = 200;
+const SOURCE_ID_MAX = 128;
+const SOURCE_REPO_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9._-]+@\S+$/;
+const SOURCE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const COMMIT_SHA_PATTERN = /^[0-9a-f]{40}$/;
+
+/**
+ * Validate a preset's repo source from unknown input. Returns null when it is
+ * absent or any field is bad: a bad source only drops the source, never the
+ * preset. Length caps and shapes bound what a synced account can carry.
+ */
+export function sanitizeThemePresetSource(
+    value: unknown,
+): ThemePresetSource | null {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+        return null;
+    }
+    const s = value as Record<string, unknown>;
+    const { repo, id, version, sha } = s;
+    if (
+        typeof repo !== "string" ||
+        typeof id !== "string" ||
+        typeof version !== "string" ||
+        typeof sha !== "string"
+    ) {
+        return null;
+    }
+    if (repo.length > SOURCE_REPO_MAX || !SOURCE_REPO_PATTERN.test(repo)) {
+        return null;
+    }
+    if (id.length > SOURCE_ID_MAX || !SOURCE_ID_PATTERN.test(id)) return null;
+    if (version.length > 64 || !isValidSemver(version)) return null;
+    if (!COMMIT_SHA_PATTERN.test(sha)) return null;
+    return { repo, id, version, sha };
 }
 
 /**

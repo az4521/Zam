@@ -3362,11 +3362,20 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Vorlage kann nicht gespeichert werden",
     "themeColorEditor.notAValidThemeCode": "Kein gültiger Designcode",
     "themeColorEditor.imported": "Importiert",
+    "themeColorEditor.fromRepo": "Aus {repo} (v{version})",
     "themeCode.applyTheme": "Design anwenden",
     "themeCode.applied": "Design {name} angewendet",
     "themeCode.undo": "Rückgängig",
     "themeCode.placeholder": "[Zam-Design: {name}]",
     "themeCode.placeholderUnnamed": "[Zam-Design]",
+    "themeRepo.apply": "Anwenden",
+    "themeRepo.fetchFailed":
+        "Das Design konnte nicht heruntergeladen werden (HTTP {status}).",
+    "themeRepo.invalidTheme": "Diese Designdatei ist ungültig.",
+    "themeRepo.notInstalled": "Dieses Design ist nicht mehr installiert.",
+    "themeRepo.updateHint":
+        "Ersetzt dieses Design durch v{version} aus dem Repo. Lokale Änderungen gehen verloren.",
+    "themeRepo.updated": "{name} auf v{version} aktualisiert.",
     "themeColorEditor.cannotImportPreset":
         "Vorlage kann nicht importiert werden",
     "themeColorEditor.copy": "{activePresetName} (Kopie)",
@@ -5934,9 +5943,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgetRepo.fetchFailed":
         "Widget konnte nicht geladen werden (HTTP {status}).",
     "widgetRepo.sizeMismatch":
-        "Die Widget-Datei passt nicht zum Repository-Index.",
+        "Die heruntergeladene Datei passt nicht zum Repository-Index.",
     "widgetRepo.checksumMismatch":
-        "Die Widget-Datei passt nicht zur veröffentlichten Prüfsumme.",
+        "Die heruntergeladene Datei passt nicht zur veröffentlichten Prüfsumme.",
     "widgetLaunch.open": "Widget öffnen",
     "widgetLaunch.notInRoom":
         "Dieser Raum hat das Widget nicht, das diese Nachricht öffnet.",

@@ -8,6 +8,8 @@
 import { t } from "$lib/i18n";
 import { BUNDLE_MAX_BYTES } from "$lib/utils/widgetBundle";
 import { MAX_ICON_BYTES } from "$lib/utils/widgetPresence";
+import { sanitizeThemeColors, type ThemeColors } from "$lib/utils/themePalette";
+import type { ThemeBase } from "$lib/utils/themePreset";
 import { isValidSemver } from "./semver";
 
 const VALID_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -41,8 +43,28 @@ export interface PluginIndexEntry {
     description: string;
     author: string;
     path: string;
-    /** "theme" entries are installed like plugins; the UI lists them separately. */
-    category: "plugin" | "theme";
+}
+
+/** Largest theme file accepted, in bytes (also the index's size cap). */
+export const THEME_MAX_BYTES = 65536;
+
+/** A colour theme published in a repo's index.json `themes` list. */
+export interface ThemeIndexEntry {
+    id: string;
+    name: string;
+    version: string;
+    description: string;
+    author: string;
+    /** Repo-relative path, always "themes/<id>/theme.json". */
+    path: string;
+    /** Lowercase hex SHA-256 of the file bytes at the pinned commit. */
+    sha256: string;
+    /** Exact byte length of the file, at most THEME_MAX_BYTES. */
+    size: number;
+    /** The base the colours are laid over. */
+    base: ThemeBase;
+    /** Colour overrides, sanitised. Drawn as swatches before install. */
+    colors: ThemeColors;
 }
 
 /** A single-file room widget published in a repo's index.json `widgets` list. */
@@ -76,6 +98,7 @@ export interface WidgetIconEntry {
 export interface ParsedIndex {
     plugins: PluginIndexEntry[];
     widgets: WidgetIndexEntry[];
+    themes: ThemeIndexEntry[];
 }
 
 /**
@@ -264,9 +287,9 @@ export function repoKey(refOrString: RepoRef | string): string {
 }
 
 /**
- * Parse a repo index.json (schema 1) into its plugins and widgets.
+ * Parse a repo index.json (schema 1) into its plugins, widgets and themes.
  * Throws on bad top-level structure (not object, missing/wrong schema, plugins not array,
- * widgets present but not an array). A missing `widgets` field yields [].
+ * widgets or themes present but not an array). Missing `widgets` or `themes` yield [].
  * Drops individual invalid entries (missing fields, invalid semver, unsafe paths,
  * bad hashes or sizes) rather than throwing.
  */
@@ -294,13 +317,20 @@ export function parseIndex(input: unknown): ParsedIndex {
         throw new Error("Index 'plugins' must be an array");
     }
 
-    // Widgets are optional; when present they must be an array.
+    // Widgets and themes are optional; when present they must be arrays.
     if (
         "widgets" in obj &&
         obj.widgets !== undefined &&
         !Array.isArray(obj.widgets)
     ) {
         throw new Error("Index 'widgets' must be an array");
+    }
+    if (
+        "themes" in obj &&
+        obj.themes !== undefined &&
+        !Array.isArray(obj.themes)
+    ) {
+        throw new Error("Index 'themes' must be an array");
     }
 
     // Filter and validate individual entries
@@ -354,15 +384,7 @@ export function parseIndex(input: unknown): ParsedIndex {
         }
 
         // Entry is valid
-        result.push({
-            id,
-            name,
-            version,
-            description,
-            author,
-            path,
-            category: e.category === "theme" ? "theme" : "plugin",
-        });
+        result.push({ id, name, version, description, author, path });
     }
 
     return {
@@ -370,7 +392,75 @@ export function parseIndex(input: unknown): ParsedIndex {
         widgets: Array.isArray(obj.widgets)
             ? parseWidgetEntries(obj.widgets)
             : [],
+        themes: Array.isArray(obj.themes) ? parseThemeEntries(obj.themes) : [],
     };
+}
+
+/**
+ * Validate the `themes` array of a repo index. Invalid entries are dropped.
+ * Same id/semver rules as plugins, plus: path is exactly
+ * "themes/<id>/theme.json", sha256 is 64 lowercase hex, size is an integer in
+ * 1..THEME_MAX_BYTES, and base is dark, light or amoled. Colours are sanitised.
+ */
+function parseThemeEntries(list: unknown[]): ThemeIndexEntry[] {
+    const out: ThemeIndexEntry[] = [];
+    for (const entry of list) {
+        if (
+            typeof entry !== "object" ||
+            entry === null ||
+            Array.isArray(entry)
+        ) {
+            continue;
+        }
+        const e = entry as Record<string, unknown>;
+        const strs = [
+            e.id,
+            e.name,
+            e.version,
+            e.description,
+            e.author,
+            e.path,
+            e.sha256,
+        ];
+        if (strs.some((v) => typeof v !== "string" || v.trim() === "")) {
+            continue;
+        }
+        const id = e.id as string;
+        const version = e.version as string;
+        const path = e.path as string;
+        const sha256 = e.sha256 as string;
+        const size = e.size;
+        const base = e.base;
+
+        if (!isValidSemver(version)) continue;
+        if (!isSafeRelPath(path) || path !== `themes/${id}/theme.json`) {
+            continue;
+        }
+        if (!SHA256_HEX.test(sha256)) continue;
+        if (
+            typeof size !== "number" ||
+            !Number.isInteger(size) ||
+            size <= 0 ||
+            size > THEME_MAX_BYTES
+        ) {
+            continue;
+        }
+        if (base !== "dark" && base !== "light" && base !== "amoled") continue;
+
+        out.push({
+            id,
+            name: e.name as string,
+            version,
+            description: e.description as string,
+            author: e.author as string,
+            path,
+            sha256,
+            size,
+            base,
+            colors: sanitizeThemeColors(e.colors),
+        });
+    }
+    return out;
 }
 
 const SHA256_HEX = /^[0-9a-f]{64}$/;

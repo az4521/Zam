@@ -3400,11 +3400,19 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.cannotSavePreset": "Не вдалося зберегти шаблон",
     "themeColorEditor.notAValidThemeCode": "Недійсний код теми",
     "themeColorEditor.imported": "Імпортовано",
+    "themeColorEditor.fromRepo": "З {repo} (v{version})",
     "themeCode.applyTheme": "Застосувати тему",
     "themeCode.applied": "Тему «{name}» застосовано",
     "themeCode.undo": "Скасувати",
     "themeCode.placeholder": "[Тема Zam: {name}]",
     "themeCode.placeholderUnnamed": "[Тема Zam]",
+    "themeRepo.apply": "Застосувати",
+    "themeRepo.fetchFailed": "Не вдалося завантажити тему (HTTP {status}).",
+    "themeRepo.invalidTheme": "Файл теми недійсний.",
+    "themeRepo.notInstalled": "Цю тему більше не встановлено.",
+    "themeRepo.updateHint":
+        "Замінює цю тему версією v{version} з репозиторію. Локальні зміни буде втрачено.",
+    "themeRepo.updated": "{name} оновлено до v{version}.",
     "themeColorEditor.cannotImportPreset": "Не вдалося імпортувати шаблон",
     "themeColorEditor.copy": "{activePresetName} (копія)",
 
@@ -5807,9 +5815,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgetRepo.notFound": "Цього віджета більше немає в репозиторії.",
     "widgetRepo.fetchFailed": "Не вдалося завантажити віджет (HTTP {status}).",
     "widgetRepo.sizeMismatch":
-        "Файл віджета не відповідає індексу репозиторію.",
+        "Завантажений файл не відповідає індексу репозиторію.",
     "widgetRepo.checksumMismatch":
-        "Файл віджета не відповідає опублікованій контрольній сумі.",
+        "Завантажений файл не відповідає опублікованій контрольній сумі.",
     "widgetLaunch.open": "Відкрити віджет",
     "widgetLaunch.notInRoom":
         "У цій кімнаті немає віджета, який відкриває це повідомлення.",

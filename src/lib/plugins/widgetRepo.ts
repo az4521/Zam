@@ -127,6 +127,18 @@ async function downloadPinnedWidget(
     if (!res.ok) {
         throw new Error(t("widgetRepo.fetchFailed", { status: res.status }));
     }
+    return readVerifiedFile(res, entry);
+}
+
+/**
+ * Reads a pinned file's response and verifies it against the index entry's
+ * size and SHA-256. Shared by widget and theme installs. Throws on any
+ * mismatch, or when the body is over the declared size.
+ */
+export async function readVerifiedFile(
+    res: Response,
+    entry: Pick<WidgetIndexEntry, "size" | "sha256">,
+): Promise<ArrayBuffer> {
     // Content-Length is the compressed size when the response is encoded (for
     // example gzip on raw.githubusercontent.com), so only use it to reject early
     // for an identity-encoded body. The streaming read below is the real cap.

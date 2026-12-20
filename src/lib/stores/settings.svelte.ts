@@ -112,6 +112,7 @@ import {
     migrateThemeToPresetName,
     type CustomPreset,
     type ThemeBase,
+    type ThemePresetSource,
 } from "$lib/utils/themePreset";
 import {
     resolveMessageFont,
@@ -2509,13 +2510,16 @@ export function setActivePreset(name: string): void {
  *  `font`: a font to set, `null` to remove it, or omitted to keep the preset's
  *  current font (the live colour editor saves without one).
  *  `css`: theme CSS to set (sanitised), `null` or "" to remove it, or omitted to
- *  keep the current CSS. */
+ *  keep the current CSS.
+ *  `options.source`: the repo theme it came from, `null` to clear it, or omitted
+ *  to keep the current source (a local edit keeps it). */
 export function saveCustomPreset(
     name: string,
     base: ThemeBase,
     colors: Partial<Record<string, string>>,
     font?: ThemeFont | null,
     css?: string | null,
+    options: { source?: ThemePresetSource | null } = {},
 ): void {
     if (!name) return;
     if (isBuiltinPreset(name)) {
@@ -2534,11 +2538,16 @@ export function saveCustomPreset(
             : css === null
               ? undefined
               : sanitizeThemeCss(css) || undefined;
+    const keptSource =
+        options.source === undefined
+            ? settingsState.themePresets[name]?.source
+            : (options.source ?? undefined);
     savePresetLocally(name, {
         base,
         colors: clean,
         ...(kept ? { font: kept } : {}),
         ...(keptCss ? { css: keptCss } : {}),
+        ...(keptSource ? { source: keptSource } : {}),
     });
     if (settingsState.activePreset === name) {
         reapplyActivePreset();

@@ -16,6 +16,27 @@ export interface PresetNameEntry {
     font?: ThemeFont;
     /** Optional theme CSS, compared as text. */
     css?: string;
+    /** The repo theme installed, as repo and theme id (the version and commit
+     *  are not compared, so the same theme at a later commit still reuses). */
+    source?: { repo: string; id: string };
+}
+
+/**
+ * Whether an existing preset can stand for the shared one on the source
+ * axis. A shared preset with no source (a plain share code) matches any
+ * existing preset. A shared repo theme only matches a preset installed from
+ * that same repo theme, so an identical hand-made preset is not taken over.
+ */
+export function sameSource(
+    existing: PresetNameEntry["source"],
+    shared: PresetNameEntry["source"],
+): boolean {
+    if (shared === undefined) return true;
+    return (
+        existing !== undefined &&
+        existing.repo === shared.repo &&
+        existing.id === shared.id
+    );
 }
 
 export interface PresetNameChoice {
@@ -69,6 +90,7 @@ export function pickThemePresetName(
             sameColors(entry.colors, shared.colors) &&
             themeFontIdentity(entry.font) === themeFontIdentity(shared.font) &&
             (entry.css ?? "") === (shared.css ?? "") &&
+            sameSource(entry.source, shared.source) &&
             (match === null || n < match.n)
         ) {
             match = { name: key, n };
