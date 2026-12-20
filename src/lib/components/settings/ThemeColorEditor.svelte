@@ -943,6 +943,9 @@
             <p class="mt-1 text-xs text-zam-textMuted">
                 {t("themeColorEditor.themeCssHint")}
             </p>
+            <p class="mt-1 text-xs text-zam-textMuted">
+                {t("themeColorEditor.themeCssRecovery")}
+            </p>
             {#if themeCssWasChanged(themeCss)}
                 <p class="mt-1 text-xs text-zam-danger">
                     {t("themeColorEditor.themeCssRemoved")}

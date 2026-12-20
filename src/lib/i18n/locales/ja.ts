@@ -3002,6 +3002,17 @@ const messages: Partial<Record<MessageKey, string>> = {
         "共有するテーマのリンクや同期されたテーマに含まれます。リンク、インポート、外部のフォントや画像は削除されます。",
     "themeColorEditor.themeCssRemoved":
         "一部のルールは破棄されます。外部リソースを読み込むか、CSS が不完全です。",
+    "themeCss.migrated":
+        "カスタム CSS をテーマ「{name}」に移動しました（設定 > 外観 > テーマエディター）。",
+    "themeCss.migratedPartly":
+        "カスタム CSS をテーマ「{name}」に移動しました（設定 > 外観 > テーマエディター）。外部リソースを読み込むルールは削除されました。",
+    "themeCss.migrateDropped":
+        "以前のカスタム CSS は、外部リソースだけを読み込むか読み取れないため、テーマに移せませんでした。このデバイスには残っています。",
+    "themeCss.migrateTooLarge":
+        "以前のカスタム CSS はテーマに移すには大きすぎるため、このデバイスに残しました。",
+    "themeCss.migratedName": "マイテーマ",
+    "themeColorEditor.themeCssRecovery":
+        "ルールのせいで Zam が使えなくなったら、アドレスに ?nocustomcss を付けて開くと、テーマの CSS がオフになって元に戻せます。",
     "themeColorEditor.themeFontHint":
         "テーマコードに含まれます。テーマを保存すると、ご自身のサーバーに保存されます。",
     "themeColorEditor.chooseFont": "フォントを選択",
@@ -4766,12 +4777,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "richPresence.autoRestart": "Discord を自動で再起動",
     "richPresence.autoRestartHint":
         "Zam の起動時に Discord がすでに先に起動している場合、Discord を閉じて開き直し、アプリが Zam に報告するようにします。通話や配信中の場合は終了します。Zam の起動ごとに 1 回だけ行います。",
-    "appearanceSettings.customCss": "カスタム CSS",
-    "appearanceSettings.customCssEnable": "カスタム CSS を使う",
-    "appearanceSettings.customCssHint":
-        "テーマの上にリアルタイムで適用される独自のスタイルです。テーマの色はページに設定された変数なので、!important で上書きしてください。",
-    "appearanceSettings.customCssRecovery":
-        "ルールのせいで Zam が使えなくなったら、アドレスに ?nocustomcss を付けて開く (またはスイッチをオフにする) と元に戻せます。",
     "gpuDebug.memoryReport": "メモリレポート",
     "gpuDebug.memoryReportHint":
         "Zam のプロセスが使っているメモリ (GPU プロセスのビデオメモリを含む) を、何が保持しているかごとに内訳表示します。問題が表示されている状態で測定し、レポートをバグ報告にコピーしてください。",

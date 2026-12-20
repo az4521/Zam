@@ -18,8 +18,6 @@
         setSplitHomeDms,
         setSpaceClickOverview,
         type RoomListStyle,
-        setCustomCss,
-        setCustomCssEnabled,
         settingsState,
     } from "$lib/stores/settings.svelte";
     import {
@@ -56,8 +54,6 @@
         if (previewDatePattern(customDraft) !== null)
             setCustomDatePattern(customDraft);
     }
-
-    const CSS_PLACEHOLDER = ":root {\n    --zam-accent: #e91e63 !important;\n}";
 
     const currentLocale = getLocale();
 
@@ -255,45 +251,6 @@
         </div>
     </section>
     <ThemeColorEditor />
-
-    <section data-setting-anchor="appearance-custom-css">
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-3"
-        >
-            {t("appearanceSettings.customCss")}
-        </p>
-        <div
-            class="flex items-center justify-between gap-3 py-2 border-b border-zam-divider"
-        >
-            <div class="min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("appearanceSettings.customCssEnable")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("appearanceSettings.customCssHint")}
-                </p>
-            </div>
-            <ToggleSwitch
-                checked={settingsState.customCssEnabled}
-                onChange={setCustomCssEnabled}
-                label={t("appearanceSettings.customCssEnable")}
-            />
-        </div>
-        <textarea
-            class="mt-3 w-full min-h-40 rounded border border-zam-divider bg-zam-backgroundTertiary p-2 font-mono text-xs text-zam-textPrimary focus:outline-none focus:ring-2 focus:ring-zam-accent"
-            spellcheck="false"
-            autocapitalize="off"
-            autocomplete="off"
-            dir="ltr"
-            placeholder={CSS_PLACEHOLDER}
-            aria-label={t("appearanceSettings.customCss")}
-            value={settingsState.customCss}
-            oninput={(e) => setCustomCss(e.currentTarget.value)}
-        ></textarea>
-        <p class="mt-1 text-xs text-zam-textMuted">
-            {t("appearanceSettings.customCssRecovery")}
-        </p>
-    </section>
 
     <section data-setting-anchor="cust-timestamps">
         <p

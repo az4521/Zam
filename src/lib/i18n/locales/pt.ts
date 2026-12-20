@@ -251,12 +251,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.reduceMotion": "Reduzir movimento",
     "appearanceSettings.minimizeAnimationsAndTransitionsYourDevice":
         "Minimiza animações e transições. A configuração de “reduzir movimento” do sistema do seu dispositivo também é sempre respeitada.",
-    "appearanceSettings.customCss": "CSS personalizado",
-    "appearanceSettings.customCssEnable": "Usar CSS personalizado",
-    "appearanceSettings.customCssHint":
-        "Seus próprios estilos, aplicados em tempo real sobre o tema. As cores do tema são variáveis definidas na página, então substitua-as com !important.",
-    "appearanceSettings.customCssRecovery":
-        "Se uma regra tornar o Zam inutilizável, abra-o com ?nocustomcss adicionado ao endereço (ou desative a opção) para voltar.",
     "appearanceSettings.custom": "Personalizado",
     "appearanceSettings.12Hour": "12 horas",
     "appearanceSettings.24Hour": "24 horas",
@@ -3375,6 +3369,17 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Vai junto com os links de temas compartilhados e os temas sincronizados. Links, importações e fontes ou imagens externas são removidos.",
     "themeColorEditor.themeCssRemoved":
         "Algumas regras serão descartadas: carregam recursos externos ou o CSS está incompleto.",
+    "themeCss.migrated":
+        "Seu CSS personalizado foi movido para o tema “{name}” (Configurações > Aparência > editor de tema).",
+    "themeCss.migratedPartly":
+        "Seu CSS personalizado foi movido para o tema “{name}” (Configurações > Aparência > editor de tema). Regras que carregam recursos externos foram removidas.",
+    "themeCss.migrateDropped":
+        "Seu CSS personalizado antigo não pôde ser movido para um tema, porque só carrega recursos externos ou não pôde ser lido. Ele continua guardado neste dispositivo.",
+    "themeCss.migrateTooLarge":
+        "Seu CSS personalizado antigo é grande demais para ser movido para um tema, então ficou neste dispositivo.",
+    "themeCss.migratedName": "Meu tema",
+    "themeColorEditor.themeCssRecovery":
+        "Se uma regra tornar o Zam inutilizável, abra-o com ?nocustomcss adicionado ao endereço para desativar o CSS do tema e voltar.",
     "themeColorEditor.themeFontHint":
         "Vai junto com o código do tema. É salva no seu próprio servidor ao salvar o tema.",
     "themeColorEditor.chooseFont": "Escolher fonte",

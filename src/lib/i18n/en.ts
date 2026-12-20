@@ -271,12 +271,6 @@ export const en = {
     "appearanceSettings.reduceMotion": "Reduce motion",
     "appearanceSettings.minimizeAnimationsAndTransitionsYourDevice":
         'Minimize animations and transitions. Your device\'s system "reduce motion" setting is always respected as well.',
-    "appearanceSettings.customCss": "Custom CSS",
-    "appearanceSettings.customCssEnable": "Use custom CSS",
-    "appearanceSettings.customCssHint":
-        "Your own styles, applied live on top of the theme. Theme colours are variables set on the page, so override them with !important.",
-    "appearanceSettings.customCssRecovery":
-        "If a rule makes Zam unusable, open it with ?nocustomcss added to the address (or turn the switch off) to get back in.",
     "appearanceSettings.custom": "Custom",
     "appearanceSettings.12Hour": "12-hour",
     "appearanceSettings.24Hour": "24-hour",
@@ -3348,6 +3342,17 @@ export const en = {
         "Travels with shared theme links and synced themes. Links, imports and external fonts or images are removed.",
     "themeColorEditor.themeCssRemoved":
         "Some rules will be dropped: they load external resources, or the CSS is incomplete.",
+    "themeCss.migrated":
+        "Your custom CSS moved into the theme “{name}” (Settings > Appearance > theme editor).",
+    "themeCss.migratedPartly":
+        "Your custom CSS moved into the theme “{name}” (Settings > Appearance > theme editor). Rules that load external resources were removed.",
+    "themeCss.migrateDropped":
+        "Your old custom CSS couldn't move into a theme because it only loads external resources or can't be read. It is still kept on this device.",
+    "themeCss.migrateTooLarge":
+        "Your old custom CSS is too large to move into a theme, so it was left on this device.",
+    "themeCss.migratedName": "My theme",
+    "themeColorEditor.themeCssRecovery":
+        "If a rule makes Zam unusable, open it with ?nocustomcss added to the address to turn theme CSS off and get back in.",
     "themeColorEditor.themeFontHint":
         "Travels with the theme code. Saved to your own server when you save the theme.",
     "themeColorEditor.chooseFont": "Choose font",

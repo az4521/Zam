@@ -3370,6 +3370,17 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Viaja con los enlaces de temas compartidos y los temas sincronizados. Se eliminan los enlaces, las importaciones y las fuentes o imágenes externas.",
     "themeColorEditor.themeCssRemoved":
         "Se descartarán algunas reglas: cargan recursos externos o el CSS está incompleto.",
+    "themeCss.migrated":
+        "Tu CSS personalizado se ha movido al tema “{name}” (Ajustes > Apariencia > editor de temas).",
+    "themeCss.migratedPartly":
+        "Tu CSS personalizado se ha movido al tema “{name}” (Ajustes > Apariencia > editor de temas). Se han eliminado las reglas que cargan recursos externos.",
+    "themeCss.migrateDropped":
+        "Tu CSS personalizado anterior no se pudo mover a un tema porque solo carga recursos externos o no se pudo leer. Sigue guardado en este dispositivo.",
+    "themeCss.migrateTooLarge":
+        "Tu CSS personalizado anterior es demasiado grande para moverlo a un tema, así que se quedó en este dispositivo.",
+    "themeCss.migratedName": "Mi tema",
+    "themeColorEditor.themeCssRecovery":
+        "Si una regla deja Zam inutilizable, ábrelo añadiendo ?nocustomcss a la dirección para desactivar el CSS del tema y volver a entrar.",
     "themeColorEditor.themeFontHint":
         "Viaja con el código del tema. Se guarda en tu propio servidor al guardar el tema.",
     "themeColorEditor.chooseFont": "Elegir fuente",
@@ -5315,12 +5326,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "richPresence.autoRestart": "Reiniciar Discord automáticamente",
     "richPresence.autoRestartHint":
         "Cuando Zam se inicia y Discord ya se está ejecutando antes, cierra y vuelve a abrir Discord para que las aplicaciones informen a Zam. Esto termina cualquier llamada o transmisión en curso. Ocurre una vez cada vez que se inicia Zam.",
-    "appearanceSettings.customCss": "CSS personalizado",
-    "appearanceSettings.customCssEnable": "Usar CSS personalizado",
-    "appearanceSettings.customCssHint":
-        "Tus propios estilos, aplicados en vivo sobre el tema. Los colores del tema son variables definidas en la página, así que sobrescríbelos con !important.",
-    "appearanceSettings.customCssRecovery":
-        "Si una regla deja Zam inutilizable, ábrelo añadiendo ?nocustomcss a la dirección (o desactiva el interruptor) para volver a entrar.",
     "gpuDebug.memoryReport": "Informe de memoria",
     "gpuDebug.memoryReportHint":
         "Desglosa la memoria que usan los procesos de Zam, incluida la memoria de vídeo del proceso de la GPU, según lo que la ocupa. Mide con la pantalla mostrando el problema y luego copia el informe en un informe de errores.",

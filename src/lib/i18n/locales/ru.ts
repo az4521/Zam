@@ -255,12 +255,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.reduceMotion": "Уменьшить анимацию",
     "appearanceSettings.minimizeAnimationsAndTransitionsYourDevice":
         "Свести к минимуму анимации и переходы. Системная настройка «уменьшить движение» на вашем устройстве тоже всегда учитывается.",
-    "appearanceSettings.customCss": "Свой CSS",
-    "appearanceSettings.customCssEnable": "Использовать свой CSS",
-    "appearanceSettings.customCssHint":
-        "Ваши собственные стили, применяемые сразу поверх темы. Цвета темы - это переменные на странице, поэтому переопределяйте их с помощью !important.",
-    "appearanceSettings.customCssRecovery":
-        "Если какое-то правило делает Zam непригодным для использования, откройте его, добавив к адресу ?nocustomcss (или выключите переключатель), чтобы вернуться.",
     "appearanceSettings.custom": "Свой",
     "appearanceSettings.12Hour": "12-часовой",
     "appearanceSettings.24Hour": "24-часовой",
@@ -3368,6 +3362,17 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Передаётся вместе со ссылками на темы и синхронизированными темами. Ссылки, импорты и внешние шрифты или изображения удаляются.",
     "themeColorEditor.themeCssRemoved":
         "Некоторые правила будут отброшены: они загружают внешние ресурсы, или CSS не завершён.",
+    "themeCss.migrated":
+        "Ваш пользовательский CSS перенесён в тему «{name}» (Настройки > Оформление > редактор тем).",
+    "themeCss.migratedPartly":
+        "Ваш пользовательский CSS перенесён в тему «{name}» (Настройки > Оформление > редактор тем). Правила, загружающие внешние ресурсы, удалены.",
+    "themeCss.migrateDropped":
+        "Ваш прежний пользовательский CSS не удалось перенести в тему: он загружает только внешние ресурсы или его не удалось прочитать. Он сохранён на этом устройстве.",
+    "themeCss.migrateTooLarge":
+        "Ваш прежний пользовательский CSS слишком большой, чтобы перенести его в тему, поэтому он остался на этом устройстве.",
+    "themeCss.migratedName": "Моя тема",
+    "themeColorEditor.themeCssRecovery":
+        "Если какое-то правило делает Zam непригодным для использования, откройте его, добавив к адресу ?nocustomcss, чтобы отключить CSS темы и вернуться.",
     "themeColorEditor.themeFontHint":
         "Передаётся вместе с кодом темы. Сохраняется на вашем сервере при сохранении темы.",
     "themeColorEditor.chooseFont": "Выбрать шрифт",

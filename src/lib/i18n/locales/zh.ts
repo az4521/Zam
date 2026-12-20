@@ -240,12 +240,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.reduceMotion": "减少动态效果",
     "appearanceSettings.minimizeAnimationsAndTransitionsYourDevice":
         "尽量减少动画和过渡效果。同时始终遵循你设备系统的“减少动态效果”设置。",
-    "appearanceSettings.customCss": "自定义 CSS",
-    "appearanceSettings.customCssEnable": "使用自定义 CSS",
-    "appearanceSettings.customCssHint":
-        "你自己的样式，会实时叠加在主题之上。主题颜色是设置在页面上的变量，因此请用 !important 来覆盖它们。",
-    "appearanceSettings.customCssRecovery":
-        "如果某条规则导致 Zam 无法使用，请在地址后加上 ?nocustomcss 打开它（或关闭此开关）以重新进入。",
     "appearanceSettings.custom": "自定义",
     "appearanceSettings.12Hour": "12 小时制",
     "appearanceSettings.24Hour": "24 小时制",
@@ -3099,6 +3093,17 @@ const messages: Partial<Record<MessageKey, string>> = {
         "随分享的主题链接和同步的主题一起传递。链接、导入以及外部字体或图片会被移除。",
     "themeColorEditor.themeCssRemoved":
         "部分规则将被丢弃：它们会加载外部资源，或 CSS 不完整。",
+    "themeCss.migrated":
+        "你的自定义 CSS 已移入主题“{name}”（设置 > 外观 > 主题编辑器）。",
+    "themeCss.migratedPartly":
+        "你的自定义 CSS 已移入主题“{name}”（设置 > 外观 > 主题编辑器）。加载外部资源的规则已被移除。",
+    "themeCss.migrateDropped":
+        "你之前的自定义 CSS 无法移入主题，因为它只加载外部资源，或无法读取。它仍保存在此设备上。",
+    "themeCss.migrateTooLarge":
+        "你之前的自定义 CSS 太大，无法移入主题，因此仍保留在此设备上。",
+    "themeCss.migratedName": "我的主题",
+    "themeColorEditor.themeCssRecovery":
+        "如果某条规则导致 Zam 无法使用，请在地址后加上 ?nocustomcss 打开它，以关闭主题 CSS 并重新进入。",
     "themeColorEditor.themeFontHint":
         "随主题代码一起分享。保存主题时会存到你自己的服务器上。",
     "themeColorEditor.chooseFont": "选择字体",

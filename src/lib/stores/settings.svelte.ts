@@ -32,6 +32,7 @@ import {
 } from "$lib/utils/theme";
 import { customCssBlockedByUrl, setStyleSheet } from "$lib/utils/customCss";
 import { sanitizeThemeCss } from "$lib/utils/themeCss";
+import { planThemeCssMigration } from "$lib/utils/themeCssMigration";
 import {
     normalizeTimeClock,
     normalizeDateStyle,
@@ -655,10 +656,6 @@ export const settingsState = $state({
      *  Deliberately device-local (readBool/writeBool, no customization sync):
      *  motion/battery is a per-device call, like the OS setting it augments. */
     reduceMotion: readBool("reduceMotion", false),
-    /** The user's own CSS (Settings > Appearance), applied on top of the
-     *  theme. Empty by default; the switch lets it be paused without losing it. */
-    customCss: readString("customCss") ?? "",
-    customCssEnabled: readBool("customCssEnabled", true),
     /** Device-local whole-UI scale in percent (75-150, step 5, default 100).
      *  Drives the root font-size. Falls back to migrating the legacy
      *  `messageFontSize` px key when `interfaceScale` was never written. NOT synced. */
@@ -968,9 +965,6 @@ applyReduceMotion(settingsState.reduceMotion);
 applyStreamerMode(settingsState.streamerMode);
 if (settingsState.hideFromCapture) setCaptureProtection(true);
 
-// Boot apply: the user's own stylesheet, unless the URL asks for none.
-applyCustomCss();
-
 // Boot apply: turn spellcheck off globally for text fields that don't set
 // their own attribute. The message editors set theirs explicitly.
 applySpellCheck(settingsState.spellCheckEnabled);
@@ -1225,12 +1219,68 @@ function reapplyActivePreset(): void {
 /**
  * Apply the active preset's CSS, or remove it. Sanitised again here (the
  * stored copy was already, but a preset may come from anywhere). Off under
- * ?nocustomcss, the same escape hatch that turns off the user's own CSS. The
- * sheet goes just below the user's CSS, so the user's rules keep precedence.
+ * ?nocustomcss, the escape hatch for a rule that locks the app.
  */
 function applyThemePresetCss(css: string | undefined): void {
     const safe = customCssBlockedByUrl() ? "" : sanitizeThemeCss(css);
-    setStyleSheet("zam-theme", safe, "user");
+    setStyleSheet("zam-theme", safe);
+}
+
+/** Device-wide custom CSS the settings box used to write. Kept in localStorage
+ *  as a backup; read only by the one-time move below. */
+const LEGACY_CUSTOM_CSS_KEY = "customCss";
+const LEGACY_CUSTOM_CSS_ENABLED_KEY = "customCssEnabled";
+const CUSTOM_CSS_MIGRATED_KEY = "customCssMigrated";
+
+/**
+ * Move the retired global custom CSS into this account's theme CSS, once per
+ * account. Runs after the account's presets are loaded. The old key is never
+ * deleted, so it stays as a backup.
+ */
+function migrateLegacyCustomCss(): void {
+    if (!auth.userId) return;
+    if (readAccountString(CUSTOM_CSS_MIGRATED_KEY) !== null) return;
+    writeAccountString(CUSTOM_CSS_MIGRATED_KEY, "1");
+
+    let oldCss: string | null = null;
+    try {
+        oldCss = localStorage.getItem(STORAGE_PREFIX + LEGACY_CUSTOM_CSS_KEY);
+    } catch {
+        oldCss = null;
+    }
+    const plan = planThemeCssMigration({
+        oldCss,
+        enabled: readBool(LEGACY_CUSTOM_CSS_ENABLED_KEY, true),
+        activePreset: settingsState.activePreset,
+        presets: settingsState.themePresets,
+        newThemeName: t("themeCss.migratedName"),
+    });
+
+    if (plan.kind === "none") return;
+    if (plan.kind === "dropped") {
+        showToast(t("themeCss.migrateDropped"));
+        return;
+    }
+    if (plan.kind === "tooLarge") {
+        showToast(t("themeCss.migrateTooLarge"));
+        return;
+    }
+
+    const name = plan.name;
+    if (plan.kind === "update") {
+        const preset = settingsState.themePresets[name];
+        saveCustomPreset(name, preset.base, preset.colors, undefined, plan.css);
+    } else if (!plan.reuse) {
+        saveCustomPreset(name, plan.base, {}, undefined, plan.css);
+    }
+    if (plan.kind === "create") setActivePreset(name);
+
+    showToast(
+        t(plan.partly ? "themeCss.migratedPartly" : "themeCss.migrated", {
+            name,
+        }),
+        { tone: "accent" },
+    );
 }
 
 /**
@@ -1373,6 +1423,7 @@ export function applyCustomization(c: ClientCustomization): void {
 /** Reload settings whose meaning belongs to the active Matrix account. */
 export function reloadAccountSettings(): void {
     reloadPresetCache();
+    migrateLegacyCustomCss();
     settingsState.privateReadReceipts = readAccountBool(
         "privateReadReceipts",
         false,
@@ -1620,27 +1671,6 @@ export function setUpdateNagDisabled(value: boolean): void {
 export function setMinimizeToTrayOnClose(value: boolean): void {
     settingsState.minimizeToTrayOnClose = value;
     writeBool("minimizeToTrayOnClose", value);
-}
-
-export function applyCustomCss(): void {
-    setStyleSheet(
-        "user",
-        settingsState.customCssEnabled && !customCssBlockedByUrl()
-            ? settingsState.customCss
-            : "",
-    );
-}
-
-export function setCustomCss(value: string): void {
-    settingsState.customCss = value;
-    writeString("customCss", value);
-    applyCustomCss();
-}
-
-export function setCustomCssEnabled(value: boolean): void {
-    settingsState.customCssEnabled = value;
-    writeBool("customCssEnabled", value);
-    applyCustomCss();
 }
 
 export function setRichPresenceEnabled(value: boolean): void {
