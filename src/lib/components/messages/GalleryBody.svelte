@@ -29,6 +29,7 @@
         type RoomMediaItem,
     } from "$lib/utils/roomMedia";
     import { galleryNav, galleryPositionLabel } from "$lib/utils/mediaGallery";
+    import GalleryAudioPlayer from "$lib/components/messages/GalleryAudioPlayer.svelte";
     import {
         justifyGallery,
         layoutAspect,
@@ -63,6 +64,8 @@
         media: RoomMediaItem;
         /** The item's `info` block, for its intrinsic dimensions. */
         info: Record<string, unknown>;
+        /** The item's whole content block, for an audio entry's player. */
+        raw: Record<string, unknown>;
     }
 
     // `items` is already galleryItems() output, so passing it back as the
@@ -83,7 +86,7 @@
                 typeof raw?.info === "object" && raw.info !== null
                     ? (raw.info as Record<string, unknown>)
                     : {};
-            return { key: mediaItemKey(media), media, info };
+            return { key: mediaItemKey(media), media, info, raw: raw ?? {} };
         }),
     );
 
@@ -592,33 +595,42 @@
                 {@const media = entry.media}
                 {@const sizeLabel = formatMediaSize(media.size)}
                 <li
-                    class="flex items-center gap-2 p-2 rounded-lg bg-zam-backgroundSecondary max-w-sm min-w-0"
+                    class="flex flex-col gap-2 p-2 rounded-lg bg-zam-backgroundSecondary max-w-sm min-w-0"
                 >
-                    {#if media.kind === "audio"}
-                        <Music class="w-5 h-5 shrink-0 text-zam-textMuted" />
-                    {:else}
-                        <FileIcon class="w-5 h-5 shrink-0 text-zam-textMuted" />
-                    {/if}
-                    <div class="min-w-0 flex-1">
-                        <p class="text-sm text-zam-textPrimary truncate">
-                            {media.name}
-                        </p>
-                        {#if sizeLabel}
-                            <p class="text-xs text-zam-textMuted">
-                                {sizeLabel}
-                            </p>
+                    <div class="flex items-center gap-2 min-w-0">
+                        {#if media.kind === "audio"}
+                            <Music
+                                class="w-5 h-5 shrink-0 text-zam-textMuted"
+                            />
+                        {:else}
+                            <FileIcon
+                                class="w-5 h-5 shrink-0 text-zam-textMuted"
+                            />
                         {/if}
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm text-zam-textPrimary truncate">
+                                {media.name}
+                            </p>
+                            {#if sizeLabel}
+                                <p class="text-xs text-zam-textMuted">
+                                    {sizeLabel}
+                                </p>
+                            {/if}
+                        </div>
+                        <button
+                            type="button"
+                            onclick={() => download(media)}
+                            aria-label={t("messageItem.galleryDownload", {
+                                name: media.name,
+                            })}
+                            class="shrink-0 p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                        >
+                            <Download class="w-4 h-4" />
+                        </button>
                     </div>
-                    <button
-                        type="button"
-                        onclick={() => download(media)}
-                        aria-label={t("messageItem.galleryDownload", {
-                            name: media.name,
-                        })}
-                        class="shrink-0 p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                    >
-                        <Download class="w-4 h-4" />
-                    </button>
+                    {#if media.kind === "audio"}
+                        <GalleryAudioPlayer item={entry.raw} />
+                    {/if}
                 </li>
             {/each}
         </ul>

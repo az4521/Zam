@@ -374,7 +374,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callPopout.returnToMain": "Вернуть в главное окно",
     "callPopout.windowTitle": "{room} (звонок)",
     "callView.ringing": "Вызов…",
-    "callView.showChat": "Показать чат",
+    "callView.closeCallView": "Закрыть экран звонка",
     "callView.noOneIsInThisCall": "В этом звонке никого нет",
     "callView.backToGrid": "Назад к сетке",
     "callView.widgets": "Виджеты",
@@ -1820,6 +1820,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageSearchPanel.searchMessages": "Поиск сообщений",
     "messageSearchPanel.thisRoom": "Эта комната",
     "messageSearchPanel.allRooms": "Все комнаты",
+    "messageSearchPanel.searchSpace": "Поиск в {name}",
     "messageSearchPanel.searchTryFromOrHasImage":
         "Поиск (from:, has:, before:, after:, in:)",
     "messageSearchPanel.searchForMessagesInThisRoom":
@@ -2065,6 +2066,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.notificationSound": "Звук уведомления",
     "notificationSettings.playASoundForLoudNotifications":
         "Проигрывать звук для громких уведомлений",
+    "notificationSettings.bluePings": "Синие пинги",
+    "notificationSettings.bluePingsDescription":
+        "Сообщения, помеченные как синие пинги (используются виджетами), считаются отдельным синим счётчиком вместо красного счётчика упоминаний. Выключите, чтобы считать их обычными упоминаниями.",
     "notificationSettings.desktopAlerts": "Оповещения на рабочем столе",
     "notificationSettings.popUpAndTaskbarFlash":
         "Всплывающее окно и мигание на панели задач",
@@ -3214,6 +3218,18 @@ const messages: Partial<Record<MessageKey, string>> = {
     "homeLanding.title": "Главная",
     "homeLanding.swipeHint":
         "Проведите вправо или нажмите на меню, чтобы увидеть свои комнаты.",
+    "homeLanding.homeserver.heading": "Ваш домашний сервер",
+    "homeLanding.homeserver.url": "Адрес",
+    "homeLanding.homeserver.software": "ПО сервера",
+    "homeLanding.homeserver.liveKitCalling": "Звонки через LiveKit",
+    "homeLanding.homeserver.delayedEvents":
+        "Надёжный выход из звонка (отложенные события)",
+    "homeLanding.homeserver.slidingSync": "Sliding sync",
+    "homeLanding.homeserver.authenticatedMedia": "Аутентифицированные медиа",
+    "homeLanding.homeserver.signIn": "Вход",
+    "homeLanding.homeserver.signInOAuth": "OAuth (новая аутентификация)",
+    "homeLanding.homeserver.signInPassword": "Пароль",
+    "homeLanding.homeserver.moreDetails": "Подробнее",
     "spaceLandingPanel.yourRooms": "Ваши комнаты",
     "spaceLandingPanel.loadingRooms": "Загрузка комнат…",
     "spaceLandingPanel.browseRooms": "Обзор комнат",
@@ -4168,6 +4184,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "doubleTapReply.swipeToReplyEdit": "Свайп для ответа / изменения",
     "doubleTapReply.swipeAMessageLeftToReply":
         "Проведите по сообщению влево, чтобы ответить; проведите по своему дальше, чтобы изменить.",
+    "doubleTapReply.swipeDistanceToEdit":
+        "Расстояние свайпа для редактирования",
+    "doubleTapReply.swipeEditDistanceDesc":
+        "Насколько далеко нужно провести своё сообщение влево, чтобы отредактировать его, в доле ширины экрана. Более короткий свайп отвечает.",
     "doubleTapReply.failedToReact": "Не удалось отреагировать",
 
     // src/lib/plugins/builtins/slash-fun/index.ts
@@ -4939,6 +4959,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.desktopAlertsPopUpAndTaskbar":
         "Оповещения на рабочем столе (всплывающее окно и мигание на панели задач)",
     "settingsSearch.popUpNotifications": "Всплывающие уведомления",
+    "settingsSearch.bluePings": "Синие пинги",
     "settingsSearch.quietOnMyOtherDevices": "Тишина на моих других устройствах",
     "settingsSearch.privateReadReceipts": "Приватные отметки о прочтении",
     "settingsSearch.hideMessageTextInNotifications":

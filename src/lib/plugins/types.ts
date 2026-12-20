@@ -319,6 +319,13 @@ export type SwipeHandler = (ctx: {
     threshold: SwipeThreshold;
 }) => void;
 
+export interface SwipeOptions {
+    /** Share of the screen width (0-100) a leftward swipe must reach to count as
+     *  the far (edit) threshold. Read at each gesture start; core falls back to
+     *  its default when no plugin supplies one. */
+    editDistancePercent?: () => number;
+}
+
 export type PluginEventName =
     | "message"
     | "message-sent"
@@ -916,7 +923,7 @@ export interface ZamPluginApi {
         /** Fired when a message row is swiped left past a threshold (item 6).
          *  short = reply intent, far = edit intent (gated on canEdit: your own
          *  editable text message). Detection stays core; the action is the plugin's. */
-        onSwipe(handler: SwipeHandler): Disposable;
+        onSwipe(handler: SwipeHandler, options?: SwipeOptions): Disposable;
         addAction(action: MessageActionItem): Disposable;
         decorate(fn: MessageDecorator): Disposable;
         /** Text under a voice message (`m.audio`) with the sender's waveform,

@@ -310,8 +310,28 @@ export function buildHostApi(opts: BuildHostApiOptions): PluginHost {
                 track(addEntry(registry, "previewUrlTransforms", pluginId, fn)),
             onDoubleTap: (h) =>
                 track(addEntry(registry, "doubleTapHandlers", pluginId, h)),
-            onSwipe: (h) =>
-                track(addEntry(registry, "swipeHandlers", pluginId, h)),
+            onSwipe: (h, options) => {
+                const handler = addEntry(
+                    registry,
+                    "swipeHandlers",
+                    pluginId,
+                    h,
+                );
+                const distance = options?.editDistancePercent
+                    ? addEntry(
+                          registry,
+                          "swipeEditDistances",
+                          pluginId,
+                          options.editDistancePercent,
+                      )
+                    : null;
+                return track({
+                    dispose() {
+                        handler.dispose();
+                        distance?.dispose();
+                    },
+                });
+            },
             addAction: (a) =>
                 track(addEntry(registry, "messageActions", pluginId, a)),
             decorate: (fn) =>

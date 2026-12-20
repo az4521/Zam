@@ -3624,6 +3624,7 @@
             {#if interfaceState.globalSearchOpen}
                 {#await loadMessageSearchPanel() then { default: MessageSearchPanel }}
                     <MessageSearchPanel
+                        spaceId={interfaceState.globalSearchSpaceId}
                         onClose={closeGlobalSearch}
                         onMenuOpen={() => (interfaceState.leftOpen = true)}
                     />

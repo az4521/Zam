@@ -368,7 +368,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callPopout.returnToMain": "Revenir à la fenêtre principale",
     "callPopout.windowTitle": "{room} (appel)",
     "callView.ringing": "Sonnerie…",
-    "callView.showChat": "Afficher la discussion",
+    "callView.closeCallView": "Fermer la vue d'appel",
     "callView.noOneIsInThisCall": "Personne n'est dans cet appel",
     "callView.backToGrid": "Retour à la grille",
     "callView.widgets": "Widgets",
@@ -1674,6 +1674,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageSearchPanel.searchMessages": "Rechercher des messages",
     "messageSearchPanel.thisRoom": "Ce salon",
     "messageSearchPanel.allRooms": "Tous les salons",
+    "messageSearchPanel.searchSpace": "Rechercher dans {name}",
     "messageSearchPanel.searchTryFromOrHasImage":
         "Rechercher (from:, has:, before:, after:, in:)",
     "messageSearchPanel.searchForMessagesInThisRoom":
@@ -1872,6 +1873,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.notificationSound": "Son des notifications",
     "notificationSettings.playASoundForLoudNotifications":
         "Jouer un son pour les notifications sonores",
+    "notificationSettings.bluePings": "Pings bleus",
+    "notificationSettings.bluePingsDescription":
+        "Les messages marqués comme pings bleus (utilisés par les widgets) ont leur propre compteur bleu au lieu du compteur rouge de mentions. Désactivez pour les compter comme des mentions normales.",
     "notificationSettings.desktopAlerts": "Alertes du bureau",
     "notificationSettings.popUpAndTaskbarFlash":
         "Fenêtre contextuelle et clignotement de la barre des tâches",
@@ -3148,6 +3152,19 @@ const messages: Partial<Record<MessageKey, string>> = {
     "homeLanding.title": "Accueil",
     "homeLanding.swipeHint":
         "Balayez vers la droite ou appuyez sur le menu pour voir vos salons.",
+    "homeLanding.homeserver.heading": "Votre serveur d'accueil",
+    "homeLanding.homeserver.url": "Adresse",
+    "homeLanding.homeserver.software": "Logiciel du serveur",
+    "homeLanding.homeserver.liveKitCalling": "Appels LiveKit",
+    "homeLanding.homeserver.delayedEvents":
+        "Départ d'appel fiable (événements différés)",
+    "homeLanding.homeserver.slidingSync": "Sliding sync",
+    "homeLanding.homeserver.authenticatedMedia": "Médias authentifiés",
+    "homeLanding.homeserver.signIn": "Connexion",
+    "homeLanding.homeserver.signInOAuth":
+        "OAuth (authentification nouvelle génération)",
+    "homeLanding.homeserver.signInPassword": "Mot de passe",
+    "homeLanding.homeserver.moreDetails": "Plus de détails",
     "spaceLandingPanel.yourRooms": "Vos salons",
     "spaceLandingPanel.loadingRooms": "Chargement des salons…",
     "spaceLandingPanel.browseRooms": "Parcourir les salons",
@@ -4166,6 +4183,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "doubleTapReply.swipeToReplyEdit": "Balayer pour répondre / modifier",
     "doubleTapReply.swipeAMessageLeftToReply":
         "Balayez un message vers la gauche pour répondre ; balayez plus loin les vôtres pour les modifier.",
+    "doubleTapReply.swipeDistanceToEdit": "Distance de balayage pour modifier",
+    "doubleTapReply.swipeEditDistanceDesc":
+        "Jusqu'où balayer votre propre message vers la gauche pour le modifier, en part de la largeur de l'écran. Les balayages plus courts répondent.",
     "doubleTapReply.failedToReact": "Impossible de réagir",
 
     // src/lib/plugins/builtins/slash-fun/index.ts
@@ -4947,6 +4967,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.desktopAlertsPopUpAndTaskbar":
         "Alertes du bureau (fenêtre et clignotement de la barre des tâches)",
     "settingsSearch.popUpNotifications": "Notifications contextuelles",
+    "settingsSearch.bluePings": "Pings bleus",
     "settingsSearch.quietOnMyOtherDevices": "Silence sur mes autres appareils",
     "settingsSearch.privateReadReceipts": "Accusés de lecture privés",
     "settingsSearch.hideMessageTextInNotifications":

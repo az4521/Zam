@@ -370,7 +370,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callPopout.returnToMain": "Zum Hauptfenster zurückkehren",
     "callPopout.windowTitle": "{room} (Anruf)",
     "callView.ringing": "Klingelt…",
-    "callView.showChat": "Chat anzeigen",
+    "callView.closeCallView": "Anrufansicht schließen",
     "callView.noOneIsInThisCall": "Niemand ist in diesem Anruf",
     "callView.backToGrid": "Zurück zum Raster",
     "callView.widgets": "Widgets",
@@ -1689,6 +1689,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageSearchPanel.searchMessages": "Nachrichten durchsuchen",
     "messageSearchPanel.thisRoom": "Dieser Raum",
     "messageSearchPanel.allRooms": "Alle Räume",
+    "messageSearchPanel.searchSpace": "{name} durchsuchen",
     "messageSearchPanel.searchTryFromOrHasImage":
         "Suche (from:, has:, before:, after:, in:)",
     "messageSearchPanel.searchForMessagesInThisRoom":
@@ -1885,6 +1886,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.notificationSound": "Benachrichtigungston",
     "notificationSettings.playASoundForLoudNotifications":
         "Bei lauten Benachrichtigungen einen Ton abspielen",
+    "notificationSettings.bluePings": "Blaue Pings",
+    "notificationSettings.bluePingsDescription":
+        "Als blaue Pings markierte Nachrichten (von Widgets genutzt) bekommen einen eigenen blauen Zähler statt des roten Erwähnungszählers. Ausschalten, um sie als normale Erwähnungen zu zählen.",
     "notificationSettings.desktopAlerts": "Desktop-Hinweise",
     "notificationSettings.popUpAndTaskbarFlash":
         "Pop-up und Blinken der Taskleiste",
@@ -3167,6 +3171,18 @@ const messages: Partial<Record<MessageKey, string>> = {
     "homeLanding.title": "Start",
     "homeLanding.swipeHint":
         "Wische nach rechts oder tippe auf das Menü, um deine Räume zu sehen.",
+    "homeLanding.homeserver.heading": "Dein Homeserver",
+    "homeLanding.homeserver.url": "Adresse",
+    "homeLanding.homeserver.software": "Server-Software",
+    "homeLanding.homeserver.liveKitCalling": "LiveKit-Anrufe",
+    "homeLanding.homeserver.delayedEvents":
+        "Zuverlässiges Verlassen von Anrufen (verzögerte Events)",
+    "homeLanding.homeserver.slidingSync": "Sliding Sync",
+    "homeLanding.homeserver.authenticatedMedia": "Authentifizierte Medien",
+    "homeLanding.homeserver.signIn": "Anmeldung",
+    "homeLanding.homeserver.signInOAuth": "OAuth (Next-Gen-Auth)",
+    "homeLanding.homeserver.signInPassword": "Passwort",
+    "homeLanding.homeserver.moreDetails": "Mehr Details",
     "spaceLandingPanel.yourRooms": "Deine Räume",
     "spaceLandingPanel.loadingRooms": "Räume werden geladen…",
     "spaceLandingPanel.browseRooms": "Räume durchsuchen",
@@ -4183,6 +4199,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "doubleTapReply.swipeToReplyEdit": "Wischen zum Antworten / Bearbeiten",
     "doubleTapReply.swipeAMessageLeftToReply":
         "Wische eine Nachricht nach links, um zu antworten; wische eigene weiter, um sie zu bearbeiten.",
+    "doubleTapReply.swipeDistanceToEdit": "Wischweite zum Bearbeiten",
+    "doubleTapReply.swipeEditDistanceDesc":
+        "Wie weit du deine eigene Nachricht nach links wischst, um sie zu bearbeiten, als Anteil der Bildschirmbreite. Kürzere Wischbewegungen antworten.",
     "doubleTapReply.failedToReact": "Reaktion fehlgeschlagen",
 
     // src/lib/plugins/builtins/slash-fun/index.ts
@@ -4973,6 +4992,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.desktopAlertsPopUpAndTaskbar":
         "Desktop-Hinweise (Pop-up und Blinken der Taskleiste)",
     "settingsSearch.popUpNotifications": "Pop-up-Benachrichtigungen",
+    "settingsSearch.bluePings": "Blaue Pings",
     "settingsSearch.quietOnMyOtherDevices": "Auf meinen anderen Geräten leise",
     "settingsSearch.privateReadReceipts": "Private Lesebestätigungen",
     "settingsSearch.hideMessageTextInNotifications":

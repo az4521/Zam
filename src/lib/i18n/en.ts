@@ -390,7 +390,7 @@ export const en = {
     "callPopout.returnToMain": "Return to main window",
     "callPopout.windowTitle": "{room} (call)",
     "callView.ringing": "Ringing…",
-    "callView.showChat": "Show chat",
+    "callView.closeCallView": "Close call view",
     "callView.noOneIsInThisCall": "No one is in this call",
     "callView.backToGrid": "Back to grid",
     "callView.widgets": "Widgets",
@@ -1796,6 +1796,7 @@ export const en = {
     "messageSearchPanel.searchForMessagesInSpace":
         "Search for messages in every room of {name}.",
     "messageSearchPanel.allRooms": "All rooms",
+    "messageSearchPanel.searchSpace": "Search {name}",
     "messageSearchPanel.searchTryFromOrHasImage":
         "Search (from:, has:, before:, after:, in:)",
     "messageSearchPanel.searchForMessagesInThisRoom":
@@ -1988,6 +1989,9 @@ export const en = {
     "notificationSettings.notificationSound": "Notification sound",
     "notificationSettings.playASoundForLoudNotifications":
         "Play a sound for loud notifications",
+    "notificationSettings.bluePings": "Blue pings",
+    "notificationSettings.bluePingsDescription":
+        "Messages marked as blue pings (used by widgets) get their own blue counter instead of the red mention counter. Turn off to count them as normal mentions.",
     "notificationSettings.desktopAlerts": "Desktop alerts",
     "notificationSettings.popUpAndTaskbarFlash": "Pop-up and taskbar flash",
     "notificationSettings.whichNotificationsShowASystemPop":
@@ -3196,6 +3200,18 @@ export const en = {
     // src/lib/components/layout/SpaceLandingPanel.svelte
     "homeLanding.title": "Home",
     "homeLanding.swipeHint": "Swipe right or tap the menu to see your rooms.",
+    "homeLanding.homeserver.heading": "Your homeserver",
+    "homeLanding.homeserver.url": "Address",
+    "homeLanding.homeserver.software": "Server software",
+    "homeLanding.homeserver.liveKitCalling": "LiveKit calling",
+    "homeLanding.homeserver.delayedEvents":
+        "Reliable call leave (delayed events)",
+    "homeLanding.homeserver.slidingSync": "Sliding sync",
+    "homeLanding.homeserver.authenticatedMedia": "Authenticated media",
+    "homeLanding.homeserver.signIn": "Sign-in",
+    "homeLanding.homeserver.signInOAuth": "OAuth (next-gen auth)",
+    "homeLanding.homeserver.signInPassword": "Password",
+    "homeLanding.homeserver.moreDetails": "More details",
     "spaceLandingPanel.yourRooms": "Your rooms",
     "spaceLandingPanel.loadingRooms": "Loading rooms…",
     "spaceLandingPanel.browseRooms": "Browse rooms",
@@ -4129,6 +4145,9 @@ export const en = {
     "doubleTapReply.swipeToReplyEdit": "Swipe to reply / edit",
     "doubleTapReply.swipeAMessageLeftToReply":
         "Swipe a message left to reply; swipe your own further to edit.",
+    "doubleTapReply.swipeDistanceToEdit": "Swipe distance to edit",
+    "doubleTapReply.swipeEditDistanceDesc":
+        "How far you swipe your own message left to edit it, as a share of the screen width. Shorter swipes reply.",
     "doubleTapReply.failedToReact": "Failed to react",
 
     // src/lib/plugins/builtins/slash-fun/index.ts
@@ -4900,6 +4919,7 @@ export const en = {
     "settingsSearch.desktopAlertsPopUpAndTaskbar":
         "Desktop alerts (pop-up and taskbar flash)",
     "settingsSearch.popUpNotifications": "Pop-up notifications",
+    "settingsSearch.bluePings": "Blue pings",
     "settingsSearch.quietOnMyOtherDevices": "Quiet on my other devices",
     "settingsSearch.privateReadReceipts": "Private read receipts",
     "settingsSearch.hideMessageTextInNotifications":

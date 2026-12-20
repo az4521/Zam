@@ -810,6 +810,9 @@ export const settingsState = $state({
     /** Single-clicking a space or Home in the space bar shows its overview
      *  instead of opening a room (Appearance); per account. */
     spaceClickOverview: readAccountBool("spaceClickOverview", false),
+    /** Messages tagged as blue pings count on their own blue badge, not the
+     *  red mention badge (Notifications); per account, on by default. */
+    bluePings: readAccountBool("bluePings", true),
     /** The presence status_msg we last mirrored our profile status into. A
      *  presence update without a status_msg clears it on some servers, so it
      *  is re-sent with every presence change. */
@@ -1399,6 +1402,7 @@ export function reloadAccountSettings(): void {
         "spaceClickOverview",
         false,
     );
+    settingsState.bluePings = readAccountBool("bluePings", true);
     settingsState.ownStatusMessage =
         readAccountString("ownStatusMessage") ?? "";
     settingsState.audioInputDeviceId =
@@ -2116,6 +2120,11 @@ export function setSplitHomeDms(value: boolean): void {
 export function setSpaceClickOverview(value: boolean): void {
     settingsState.spaceClickOverview = value;
     writeAccountBool("spaceClickOverview", value);
+}
+
+export function setBluePings(value: boolean): void {
+    settingsState.bluePings = value;
+    writeAccountBool("bluePings", value);
 }
 
 export function setRoomListStyle(value: RoomListStyle): void {

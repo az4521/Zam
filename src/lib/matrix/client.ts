@@ -314,6 +314,7 @@ import {
     type DeviceInfo,
 } from "$lib/utils/deviceSessions";
 import { readPositions, receiptTypeForSetting } from "$lib/utils/readReceipts";
+import { countUnreadBluePings } from "$lib/utils/bluePing";
 import {
     isRoomReceiptPrivate,
     receiptPrivacyExceptions,
@@ -6597,6 +6598,55 @@ export async function getServerCapabilities(): Promise<
     }
 }
 
+/** Per-client cache of the server software. Only a successful read is cached. */
+const serverSoftwareCache = new WeakMap<
+    MatrixClient,
+    { name: string; version: string }
+>();
+
+/**
+ * The homeserver software and version from the unauthenticated federation
+ * endpoint `/_matrix/federation/v1/version`. Many servers do not serve federation
+ * on the client host, or block it by CORS, so every failure (404, CORS, timeout,
+ * non-JSON, missing fields) resolves to null rather than throwing.
+ */
+export async function getServerSoftware(): Promise<{
+    name: string;
+    version: string;
+} | null> {
+    if (!matrixClient) return null;
+    const owner = captureClient();
+    const client = owner.client;
+    const cached = serverSoftwareCache.get(client);
+    if (cached) return cached;
+    const base = client.getHomeserverUrl().replace(/\/+$/, "");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+        const res = await fetch(`${base}/_matrix/federation/v1/version`, {
+            signal: controller.signal,
+            credentials: "omit",
+        });
+        if (!res.ok) return null;
+        const body = (await res.json()) as {
+            server?: { name?: unknown; version?: unknown };
+        } | null;
+        const name = body?.server?.name;
+        if (typeof name !== "string" || !name.trim()) return null;
+        const version = body?.server?.version;
+        const result = {
+            name: name.trim(),
+            version: typeof version === "string" ? version.trim() : "",
+        };
+        if (ownedClient(owner)) serverSoftwareCache.set(client, result);
+        return result;
+    } catch {
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 /**
  * Upgrade a room to `version`. Creates a replacement room, tombstones this one,
  * and auto-joins the caller to the successor. Returns the new room id.
@@ -7619,6 +7669,43 @@ export function getUnreadCount(room: Room): number {
 export function getHighlightCount(room: Room): number {
     return (
         room.getUnreadNotificationCount(NotificationCountType.Highlight) ?? 0
+    );
+}
+
+/**
+ * Unread blue pings (see bluePing.ts) in the room's loaded live timeline,
+ * counted apart from red mentions. 0 when the Blue pings setting is off, so
+ * they count as normal mentions. Best effort: sliding sync loads only some
+ * events, so older blue pings may not be counted.
+ */
+export function getBluePingCount(room: Room): number {
+    if (!settingsState.bluePings) return 0;
+    const userId = matrixClient?.getUserId();
+    if (!userId) return 0;
+    // Like getRoomUnreadInfo: before receipts load, the read marker is unknown
+    // and every loaded blue ping would look unread.
+    if (
+        roomListCache?.rooms.get(room.roomId) === room ||
+        (room.getMyMembership() === "join" &&
+            !receiptsLoaded.isLoaded(room.roomId))
+    )
+        return 0;
+    return countUnreadBluePings(
+        room
+            .getLiveTimeline()
+            .getEvents()
+            .map((event) => ({
+                id: event.getId() ?? null,
+                sender: event.getSender() ?? null,
+                ts: event.getTs(),
+                redacted: event.isRedacted(),
+                content: event.getContent(),
+            })),
+        {
+            userId,
+            readUpToId: getReadUpToEventId(room),
+            readUpToTs: ownReceiptTs(room, userId, true),
+        },
     );
 }
 

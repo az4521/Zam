@@ -6,7 +6,6 @@
     import { scale } from "svelte/transition";
     import type { Room } from "matrix-js-sdk";
     import {
-        MessageSquare,
         Mic,
         MicOff,
         Headphones,
@@ -29,6 +28,7 @@
         ExternalLink,
         PictureInPicture2,
         LayoutGrid,
+        X,
     } from "lucide-svelte";
     import { longPress } from "$lib/actions/longPress";
     import Avatar from "$lib/components/ui/Avatar.svelte";
@@ -585,13 +585,15 @@
                     <LayoutGrid size={20} />
                 </button>
             {/if}
+            <!-- Back to the chat. The call (if any) keeps running in the
+                 banner; this only closes the call screen. -->
             <button
                 onclick={showChatView}
                 class="p-1.5 rounded transition-colors text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
-                title={t("callView.showChat")}
-                aria-label={t("callView.showChat")}
+                title={t("callView.closeCallView")}
+                aria-label={t("callView.closeCallView")}
             >
-                <MessageSquare size={20} />
+                <X size={20} />
             </button>
         {/if}
     </div>

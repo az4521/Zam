@@ -373,7 +373,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callPopout.returnToMain": "Повернути в головне вікно",
     "callPopout.windowTitle": "{room} (дзвінок)",
     "callView.ringing": "Дзвінок…",
-    "callView.showChat": "Показати чат",
+    "callView.closeCallView": "Закрити екран дзвінка",
     "callView.noOneIsInThisCall": "У цьому виклику нікого немає",
     "callView.backToGrid": "Назад до сітки",
     "callView.widgets": "Віджети",
@@ -1849,6 +1849,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageSearchPanel.searchMessages": "Пошук повідомлень",
     "messageSearchPanel.thisRoom": "Ця кімната",
     "messageSearchPanel.allRooms": "Усі кімнати",
+    "messageSearchPanel.searchSpace": "Пошук у {name}",
     "messageSearchPanel.searchTryFromOrHasImage":
         "Пошук (from:, has:, before:, after:, in:)",
     "messageSearchPanel.searchForMessagesInThisRoom":
@@ -2095,6 +2096,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.notificationSound": "Звук сповіщення",
     "notificationSettings.playASoundForLoudNotifications":
         "Відтворювати звук для гучних сповіщень",
+    "notificationSettings.bluePings": "Сині пінги",
+    "notificationSettings.bluePingsDescription":
+        "Повідомлення, позначені як сині пінги (використовуються віджетами), рахуються окремим синім лічильником замість червоного лічильника згадок. Вимкніть, щоб рахувати їх як звичайні згадки.",
     "notificationSettings.desktopAlerts": "Сповіщення на комп’ютері",
     "notificationSettings.popUpAndTaskbarFlash":
         "Спливаюче вікно та мигання на панелі завдань",
@@ -3241,6 +3245,18 @@ const messages: Partial<Record<MessageKey, string>> = {
     "homeLanding.title": "Головна",
     "homeLanding.swipeHint":
         "Проведіть праворуч або торкніться меню, щоб побачити свої кімнати.",
+    "homeLanding.homeserver.heading": "Ваш домашній сервер",
+    "homeLanding.homeserver.url": "Адреса",
+    "homeLanding.homeserver.software": "ПЗ сервера",
+    "homeLanding.homeserver.liveKitCalling": "Дзвінки через LiveKit",
+    "homeLanding.homeserver.delayedEvents":
+        "Надійний вихід із дзвінка (відкладені події)",
+    "homeLanding.homeserver.slidingSync": "Sliding sync",
+    "homeLanding.homeserver.authenticatedMedia": "Автентифіковані медіа",
+    "homeLanding.homeserver.signIn": "Вхід",
+    "homeLanding.homeserver.signInOAuth": "OAuth (нова автентифікація)",
+    "homeLanding.homeserver.signInPassword": "Пароль",
+    "homeLanding.homeserver.moreDetails": "Докладніше",
     "spaceLandingPanel.yourRooms": "Ваші кімнати",
     "spaceLandingPanel.loadingRooms": "Завантаження кімнат…",
     "spaceLandingPanel.browseRooms": "Огляд кімнат",
@@ -4165,6 +4181,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "doubleTapReply.swipeToReplyEdit": "Свайп для відповіді / редагування",
     "doubleTapReply.swipeAMessageLeftToReply":
         "Проведіть повідомлення ліворуч, щоб відповісти; проведіть своє далі, щоб відредагувати.",
+    "doubleTapReply.swipeDistanceToEdit": "Відстань свайпу для редагування",
+    "doubleTapReply.swipeEditDistanceDesc":
+        "Наскільки далеко провести власне повідомлення вліво, щоб його відредагувати, як частка ширини екрана. Коротший свайп відповідає.",
     "doubleTapReply.failedToReact": "Не вдалося відреагувати",
 
     // src/lib/plugins/builtins/slash-fun/index.ts
@@ -4937,6 +4956,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.desktopAlertsPopUpAndTaskbar":
         "Сповіщення на комп’ютері (спливаюче вікно та мигання на панелі завдань)",
     "settingsSearch.popUpNotifications": "Спливаючі сповіщення",
+    "settingsSearch.bluePings": "Сині пінги",
     "settingsSearch.quietOnMyOtherDevices": "Тиша на моїх інших пристроях",
     "settingsSearch.privateReadReceipts": "Приватні підтвердження прочитання",
     "settingsSearch.hideMessageTextInNotifications":

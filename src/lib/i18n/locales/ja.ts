@@ -163,6 +163,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     "homeLanding.title": "ホーム",
     "homeLanding.swipeHint":
         "右にスワイプするか、メニューをタップしてルームを表示します。",
+    "homeLanding.homeserver.heading": "あなたのホームサーバー",
+    "homeLanding.homeserver.url": "アドレス",
+    "homeLanding.homeserver.software": "サーバーソフトウェア",
+    "homeLanding.homeserver.liveKitCalling": "LiveKit通話",
+    "homeLanding.homeserver.delayedEvents": "確実な通話退出（遅延イベント）",
+    "homeLanding.homeserver.slidingSync": "スライディング同期",
+    "homeLanding.homeserver.authenticatedMedia": "認証付きメディア",
+    "homeLanding.homeserver.signIn": "サインイン",
+    "homeLanding.homeserver.signInOAuth": "OAuth（次世代認証）",
+    "homeLanding.homeserver.signInPassword": "パスワード",
+    "homeLanding.homeserver.moreDetails": "詳細",
     "spaceLandingPanel.yourRooms": "参加中のルーム",
     "accountSettings.dangerZone": "危険な操作",
     "accountSettings.deactivateAccount": "アカウントを無効化…",
@@ -341,7 +352,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callPopout.returnToMain": "メインウィンドウに戻す",
     "callPopout.windowTitle": "{room}（通話）",
     "callView.ringing": "呼び出し中…",
-    "callView.showChat": "チャットを表示",
+    "callView.closeCallView": "通話画面を閉じる",
     "callView.noOneIsInThisCall": "この通話には誰もいません",
     "callView.backToGrid": "グリッドに戻る",
     "callView.widgets": "ウィジェット",
@@ -1575,6 +1586,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageSearchPanel.searchMessages": "メッセージを検索",
     "messageSearchPanel.thisRoom": "このルーム",
     "messageSearchPanel.allRooms": "すべてのルーム",
+    "messageSearchPanel.searchSpace": "{name} を検索",
     "messageSearchPanel.searchTryFromOrHasImage":
         "検索 (from:, has:, before:, after:, in:)",
     "messageSearchPanel.searchForMessagesInThisRoom":
@@ -1761,6 +1773,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.notificationSound": "通知音",
     "notificationSettings.playASoundForLoudNotifications":
         "大きな通知で音を鳴らす",
+    "notificationSettings.bluePings": "青いピン",
+    "notificationSettings.bluePingsDescription":
+        "青いピンとしてマークされたメッセージ（ウィジェットが使用）は、赤いメンションカウンターではなく専用の青いカウンターで数えられます。オフにすると通常のメンションとして数えます。",
     "notificationSettings.desktopAlerts": "デスクトップのアラート",
     "notificationSettings.popUpAndTaskbarFlash":
         "ポップアップとタスクバーの点滅",
@@ -3736,6 +3751,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "doubleTapReply.swipeToReplyEdit": "スワイプで返信/編集",
     "doubleTapReply.swipeAMessageLeftToReply":
         "メッセージを左にスワイプして返信、自分のメッセージはさらにスワイプして編集します。",
+    "doubleTapReply.swipeDistanceToEdit": "編集するスワイプ距離",
+    "doubleTapReply.swipeEditDistanceDesc":
+        "自分のメッセージを左にスワイプして編集するまでの距離（画面幅に対する割合）。短いスワイプは返信になります。",
     "doubleTapReply.failedToReact": "リアクションできませんでした",
     "slashFun.sendAnActionMessage": "アクションメッセージを送信",
     "slashFun.appendToYourMessage": "メッセージに ¯\\_(ツ)_/¯ を追加",
@@ -4358,6 +4376,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.desktopAlertsPopUpAndTaskbar":
         "デスクトップ通知(ポップアップとタスクバーの点滅)",
     "settingsSearch.popUpNotifications": "ポップアップ通知",
+    "settingsSearch.bluePings": "青いピン",
     "settingsSearch.quietOnMyOtherDevices": "他のデバイスでは静かに",
     "settingsSearch.privateReadReceipts": "プライベート既読通知",
     "settingsSearch.hideMessageTextInNotifications":

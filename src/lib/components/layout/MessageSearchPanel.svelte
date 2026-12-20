@@ -49,7 +49,10 @@
         type DatePreset,
     } from "$lib/utils/searchAutocomplete";
     import { createStaleGuard } from "$lib/utils/staleGuard";
-    import { resolveSpaceSearchScope } from "$lib/utils/searchScope";
+    import {
+        resolveSpaceSearchRooms,
+        resolveSpaceSearchScope,
+    } from "$lib/utils/searchScope";
     import { searchState } from "$lib/stores/search.svelte";
     import { navigateToRoom, roomsState } from "$lib/stores/rooms.svelte";
     import { interfaceState } from "$lib/stores/interface.svelte";
@@ -62,16 +65,25 @@
      *    or "space" (every joined room of the room's space, sub-spaces
      *    included);
      *  - the global page (AppShell main area, `room` null): scope "all", every
-     *    joined room, with `onMenuOpen` for the mobile room-list button.
+     *    joined room, or with `spaceId` the rooms of that space (sub-spaces
+     *    included), with `onMenuOpen` for the mobile room-list button.
      */
     interface Props {
         room?: Room | null;
+        /** Global page only: restrict the search to this space's rooms. */
+        spaceId?: string | null;
         onClose: () => void;
         onJumpTo?: (eventId: string) => void;
         onMenuOpen?: () => void;
     }
 
-    let { room = null, onClose, onJumpTo, onMenuOpen }: Props = $props();
+    let {
+        room = null,
+        spaceId = null,
+        onClose,
+        onJumpTo,
+        onMenuOpen,
+    }: Props = $props();
 
     type SearchScope = "room" | "space" | "all";
 
@@ -124,14 +136,32 @@
             getSubspaceIds: (id) => getSpaceChildIds(id).filter(isJoinedSpace),
         });
     });
+    /** Global page opened from a space: that space and its joined rooms. */
+    const globalSpaceScope = $derived.by(() => {
+        void roomsState.roomsTick;
+        if (!isGlobal || !spaceId) return null;
+        return resolveSpaceSearchRooms(
+            spaceId,
+            (id) => getRoomsInSpace(id).map((r) => r.roomId),
+            (id) => getSpaceChildIds(id).filter(isJoinedSpace),
+        );
+    });
+    /** The space whose rooms the search covers, in either host. */
+    const spaceScopeRooms = $derived(isGlobal ? globalSpaceScope : spaceScope);
     const spaceName = $derived.by(() => {
-        if (!spaceScope) return "";
-        const s = getRoom(spaceScope.spaceId);
-        return s ? getRoomDisplayName(s) : spaceScope.spaceId;
+        if (!spaceScopeRooms) return "";
+        const s = getRoom(spaceScopeRooms.spaceId);
+        return s ? getRoomDisplayName(s) : spaceScopeRooms.spaceId;
     });
     // The scope that actually applies: a stale "space" falls back to the room.
     const activeScope = $derived<SearchScope>(
-        isGlobal ? "all" : scope === "space" && spaceScope ? "space" : "room",
+        isGlobal
+            ? globalSpaceScope
+                ? "space"
+                : "all"
+            : scope === "space" && spaceScope
+              ? "space"
+              : "room",
     );
 
     // The panel is NOT keyed by room (MessageArea passes `room` as a plain
@@ -274,8 +304,8 @@
             ? matchingRoomsForFilters(parsed.rooms)
             : activeScope === "all"
               ? joinedRoomsOf(getRooms().map((r) => r.roomId))
-              : activeScope === "space" && spaceScope
-                ? joinedRoomsOf(spaceScope.roomIds)
+              : activeScope === "space" && spaceScopeRooms
+                ? joinedRoomsOf(spaceScopeRooms.roomIds)
                 : room
                   ? [room]
                   : [];
@@ -663,7 +693,9 @@
                 </button>
             {/if}
             <h2 class="font-semibold text-zam-textPrimary flex-1 truncate">
-                {t("messageSearchPanel.allRooms")}
+                {globalSpaceScope
+                    ? t("messageSearchPanel.searchSpace", { name: spaceName })
+                    : t("messageSearchPanel.allRooms")}
             </h2>
             <button
                 type="button"
@@ -789,7 +821,7 @@
     </form>
 
     <div class="flex-1 overflow-y-auto">
-        {#if activeScope === "space"}
+        {#if activeScope === "space" && !isGlobal}
             <p
                 class="text-[11px] text-zam-textMuted px-4 pt-2 truncate"
                 title={t("messageSearchPanel.thisSpaceTitle", {

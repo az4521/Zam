@@ -347,7 +347,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callPopout.returnToMain": "返回主窗口",
     "callPopout.windowTitle": "{room}（通话）",
     "callView.ringing": "正在响铃…",
-    "callView.showChat": "显示聊天",
+    "callView.closeCallView": "关闭通话界面",
     "callView.noOneIsInThisCall": "此通话中没有人",
     "callView.backToGrid": "返回网格",
     "callView.widgets": "小组件",
@@ -1711,6 +1711,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageSearchPanel.searchMessages": "搜索消息",
     "messageSearchPanel.thisRoom": "当前房间",
     "messageSearchPanel.allRooms": "全部房间",
+    "messageSearchPanel.searchSpace": "搜索 {name}",
     "messageSearchPanel.searchTryFromOrHasImage":
         "搜索 (from:, has:, before:, after:, in:)",
     "messageSearchPanel.searchForMessagesInThisRoom": "在此房间中搜索消息。",
@@ -1930,6 +1931,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.sound": "声音",
     "notificationSettings.notificationSound": "通知声音",
     "notificationSettings.playASoundForLoudNotifications": "为响铃通知播放声音",
+    "notificationSettings.bluePings": "蓝色提醒",
+    "notificationSettings.bluePingsDescription":
+        "标记为蓝色提醒的消息（供小部件使用）会计入单独的蓝色计数，而不是红色提及计数。关闭后将其作为普通提及计数。",
     "notificationSettings.desktopAlerts": "桌面提醒",
     "notificationSettings.popUpAndTaskbarFlash": "弹窗和任务栏闪烁",
     "notificationSettings.whichNotificationsShowASystemPop":
@@ -2976,6 +2980,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/layout/SpaceLandingPanel.svelte
     "homeLanding.title": "主页",
     "homeLanding.swipeHint": "向右滑动或点按菜单以查看你的房间。",
+    "homeLanding.homeserver.heading": "你的主服务器",
+    "homeLanding.homeserver.url": "地址",
+    "homeLanding.homeserver.software": "服务器软件",
+    "homeLanding.homeserver.liveKitCalling": "LiveKit 通话",
+    "homeLanding.homeserver.delayedEvents": "可靠离开通话（延迟事件）",
+    "homeLanding.homeserver.slidingSync": "滑动同步",
+    "homeLanding.homeserver.authenticatedMedia": "已认证媒体",
+    "homeLanding.homeserver.signIn": "登录方式",
+    "homeLanding.homeserver.signInOAuth": "OAuth（新一代认证）",
+    "homeLanding.homeserver.signInPassword": "密码",
+    "homeLanding.homeserver.moreDetails": "更多详情",
     "spaceLandingPanel.yourRooms": "你的房间",
     "spaceLandingPanel.loadingRooms": "正在加载房间…",
     "spaceLandingPanel.browseRooms": "浏览房间",
@@ -3821,6 +3836,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "doubleTapReply.swipeToReplyEdit": "滑动以回复 / 编辑",
     "doubleTapReply.swipeAMessageLeftToReply":
         "向左滑动消息可回复；向左滑得更远可编辑你自己的消息。",
+    "doubleTapReply.swipeDistanceToEdit": "编辑的滑动距离",
+    "doubleTapReply.swipeEditDistanceDesc":
+        "向左滑动你自己的消息多远才会进入编辑，按屏幕宽度的比例计算。较短的滑动为回复。",
     "doubleTapReply.failedToReact": "回应失败",
 
     // src/lib/plugins/builtins/slash-fun/index.ts
@@ -4510,6 +4528,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.desktopAlertsPopUpAndTaskbar":
         "桌面提醒（弹窗和任务栏闪烁）",
     "settingsSearch.popUpNotifications": "弹窗通知",
+    "settingsSearch.bluePings": "蓝色提醒",
     "settingsSearch.quietOnMyOtherDevices": "我的其他设备保持安静",
     "settingsSearch.privateReadReceipts": "私密已读回执",
     "settingsSearch.hideMessageTextInNotifications": "在通知中隐藏消息文本",

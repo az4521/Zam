@@ -54,3 +54,23 @@ export function resolveSpaceSearchScope(
         ),
     };
 }
+
+/**
+ * The search scope for a space picked directly (the space overview's Search
+ * button), not derived from a room: the space itself and every joined room
+ * below it, recursively. Pure, like resolveSpaceSearchScope.
+ */
+export function resolveSpaceSearchRooms(
+    spaceId: string,
+    getRoomIdsInSpace: (spaceId: string) => string[],
+    getSubspaceIds: (spaceId: string) => string[],
+): SpaceSearchScope {
+    return {
+        spaceId,
+        roomIds: collectSpaceDescendantRoomIds(
+            spaceId,
+            getRoomIdsInSpace,
+            getSubspaceIds,
+        ),
+    };
+}

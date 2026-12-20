@@ -270,4 +270,33 @@ describe("swipePan", () => {
         handle.destroy();
         scrollable.remove();
     });
+
+    it("uses the edit threshold read at touch start for the far stage", () => {
+        let threshold = 120;
+        const editThresholdPx = vi.fn(() => threshold);
+        const { node, calls } = setup({ editThresholdPx });
+        node.dispatchEvent(touchEvent("touchstart", 300, 100));
+        expect(editThresholdPx).toHaveBeenCalledTimes(1);
+        // 130px is past a 120px edit threshold, short of the default 200px.
+        node.dispatchEvent(touchEvent("touchmove", 300 - 130, 100));
+        expect(calls.move.mock.calls.at(-1)![1]).toBe("far");
+        node.dispatchEvent(touchEvent("touchend", 300 - 130, 100));
+        expect(calls.release).toHaveBeenCalledWith("far");
+    });
+
+    it("keeps the far threshold for a gesture already in progress", () => {
+        let threshold = 120;
+        const { node, calls } = setup({ editThresholdPx: () => threshold });
+        node.dispatchEvent(touchEvent("touchstart", 300, 100));
+        threshold = 80;
+        node.dispatchEvent(touchEvent("touchmove", 300 - 100, 100));
+        expect(calls.move.mock.calls.at(-1)![1]).toBe("short");
+    });
+
+    it("falls back to SWIPE_FAR_PX when no edit threshold is supplied", () => {
+        const { node, calls } = setup();
+        node.dispatchEvent(touchEvent("touchstart", 300, 100));
+        node.dispatchEvent(touchEvent("touchmove", 300 - 130, 100));
+        expect(calls.move.mock.calls.at(-1)![1]).toBe("short");
+    });
 });

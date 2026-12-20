@@ -13,6 +13,7 @@
         getRoomDisplayName,
         getHighlightCount,
         getRoomUnreadInfo,
+        getBluePingCount,
         roomHasThreadUnread,
         joinRoom,
         knockRoom,
@@ -150,6 +151,7 @@
         hasLoudInRoom,
     } from "$lib/stores/notifications.svelte";
     import { formatMentionBadge, mentionCount } from "$lib/utils/mentionCounts";
+    import { splitMentionCounts } from "$lib/utils/bluePing";
     import {
         interfaceState,
         openModal,
@@ -648,11 +650,12 @@
     );
 
     function roomSortFacts(room: Room): RoomSortFacts {
-        const { unread, mentions } = roomButton(room);
+        const { unread, mentions, blue } = roomButton(room);
         return {
             lastMessageTs: activityOf(room).ts,
             unread,
-            mentions,
+            // Blue pings are pings too: they sort with the mentions.
+            mentions: mentions + blue,
             name: room.name,
             createdTs: getRoomCreatedTs(room),
         };
@@ -1328,13 +1331,19 @@
         const { unread, highlight } = getRoomUnreadInfo(room);
         const loud = hasLoudInRoom(room.roomId);
         const threadUnread = roomHasThreadUnread(room);
+        // Mentions: server highlights, or local loud notifications where the
+        // server cannot count mentions (encrypted rooms). Blue pings are part
+        // of that total and get their own badge: red is the rest.
+        const split = splitMentionCounts(
+            mentionCount(highlight, getLoudCount(room.roomId)),
+            getBluePingCount(room),
+        );
         return {
             isActive,
             unread: unread || loud || threadUnread,
             highlight,
-            // Server highlights, or local loud notifications where the server
-            // cannot count mentions (encrypted rooms).
-            mentions: mentionCount(highlight, getLoudCount(room.roomId)),
+            mentions: split.red,
+            blue: split.blue,
             loud,
             // Reads the push rules (reactive through their revision).
             muted: getRoomNotificationSetting(room.roomId) === "mute",
@@ -2003,8 +2012,16 @@
             section: Section | null,
             depth: number = 0,
         )}
-            {@const { isActive, unread, highlight, mentions, loud, muted } =
-                roomButton(room)}
+            {@const {
+                isActive,
+                unread,
+                highlight,
+                mentions,
+                blue,
+                loud,
+                muted,
+            } = roomButton(room)}
+            {@const pinged = mentions > 0 || blue > 0}
             {@const isVideo = (void roomsState.roomsTick, isVideoRoom(room))}
             {@const roomName =
                 (void roomsState.roomsTick, getRoomDisplayName(room))}
@@ -2038,7 +2055,7 @@
                 data-list={draggable ? "main" : undefined}
                 data-nav-room={room.roomId}
                 data-nav-unread={unread ? "" : undefined}
-                data-nav-mention={mentions > 0 ? "" : undefined}
+                data-nav-mention={pinged ? "" : undefined}
                 ondblclick={isVideo
                     ? () => onVoiceRowDoubleClick(room)
                     : undefined}
@@ -2143,7 +2160,7 @@
                         <span
                             class="flex-shrink-0 flex items-center"
                             class:me-1={!(
-                                (mentions > 0 || (classicRow && unread)) &&
+                                (pinged || (classicRow && unread)) &&
                                 !isActive
                             )}
                             role="img"
@@ -2153,12 +2170,22 @@
                             <BellOff size={14} class="text-zam-textMuted" />
                         </span>
                     {/if}
-                    {#if mentions > 0 && !isActive}
-                        <span
-                            class="flex-shrink-0 bg-zam-danger text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
-                        >
-                            {formatMentionBadge(mentions)}
-                        </span>
+                    {#if pinged && !isActive}
+                        {#if mentions > 0}
+                            <span
+                                class="flex-shrink-0 bg-zam-danger text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
+                            >
+                                {formatMentionBadge(mentions)}
+                            </span>
+                        {/if}
+                        {#if blue > 0}
+                            <span
+                                class="flex-shrink-0 bg-zam-accent text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
+                                title={t("notificationSettings.bluePings")}
+                            >
+                                {formatMentionBadge(blue)}
+                            </span>
+                        {/if}
                     {:else if classicRow && unread && !isActive}
                         <span
                             class="flex-shrink-0 w-2 h-2 me-1 rounded-full {loud ||
@@ -2216,8 +2243,16 @@
         {/snippet}
 
         {#snippet dmRow(room: Room)}
-            {@const { isActive, unread, highlight, mentions, loud, muted } =
-                roomButton(room)}
+            {@const {
+                isActive,
+                unread,
+                highlight,
+                mentions,
+                blue,
+                loud,
+                muted,
+            } = roomButton(room)}
+            {@const pinged = mentions > 0 || blue > 0}
             {@const avatarSrc =
                 (void roomsState.roomsTick, getRoomAvatar(room))}
             {@const dmName =
@@ -2245,7 +2280,7 @@
                 data-list={dmDraggable ? "dm" : undefined}
                 data-nav-room={room.roomId}
                 data-nav-unread={unread ? "" : undefined}
-                data-nav-mention={mentions > 0 ? "" : undefined}
+                data-nav-mention={pinged ? "" : undefined}
                 use:roomPrefetchRow={room.roomId}
                 onpointerdown={dmDraggable
                     ? (e) => onRowPointerDown(e, room, dmSection!)
@@ -2333,10 +2368,7 @@
                         {#if muted}
                             <span
                                 class="flex-shrink-0 flex items-center"
-                                class:me-1={!(
-                                    (mentions > 0 || unread) &&
-                                    !isActive
-                                )}
+                                class:me-1={!((pinged || unread) && !isActive)}
                                 role="img"
                                 title={t("roomList.muted")}
                                 aria-label={t("roomList.muted")}
@@ -2344,12 +2376,22 @@
                                 <BellOff size={14} class="text-zam-textMuted" />
                             </span>
                         {/if}
-                        {#if mentions > 0 && !isActive}
-                            <span
-                                class="flex-shrink-0 bg-zam-danger text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
-                            >
-                                {formatMentionBadge(mentions)}
-                            </span>
+                        {#if pinged && !isActive}
+                            {#if mentions > 0}
+                                <span
+                                    class="flex-shrink-0 bg-zam-danger text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
+                                >
+                                    {formatMentionBadge(mentions)}
+                                </span>
+                            {/if}
+                            {#if blue > 0}
+                                <span
+                                    class="flex-shrink-0 bg-zam-accent text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
+                                    title={t("notificationSettings.bluePings")}
+                                >
+                                    {formatMentionBadge(blue)}
+                                </span>
+                            {/if}
                         {:else if unread && !isActive}
                             <span
                                 class="flex-shrink-0 w-2 h-2 me-1 rounded-full {loud

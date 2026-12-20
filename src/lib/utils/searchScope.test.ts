@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { resolveSpaceSearchScope, type SpaceSearchInput } from "./searchScope";
+import {
+    resolveSpaceSearchRooms,
+    resolveSpaceSearchScope,
+    type SpaceSearchInput,
+} from "./searchScope";
 
 // Graph used below:
 //   G (grandparent)  rooms: !gRoom          subs: P
@@ -100,5 +104,54 @@ describe("resolveSpaceSearchScope", () => {
         // G's path is just G (no parents of G are on the list), so neither
         // candidate is on it and the first one is used.
         expect(scope?.spaceId).toBe("Q");
+    });
+});
+
+describe("resolveSpaceSearchRooms", () => {
+    const lookups = {
+        getRoomIdsInSpace: (id: string) => rooms[id] ?? [],
+        getSubspaceIds: (id: string) => subs[id] ?? [],
+    };
+
+    it("covers the space and every nested sub-space, recursively", () => {
+        const scope = resolveSpaceSearchRooms(
+            "P",
+            lookups.getRoomIdsInSpace,
+            lookups.getSubspaceIds,
+        );
+        expect(scope.spaceId).toBe("P");
+        expect(new Set(scope.roomIds)).toEqual(
+            new Set(["!pRoom", "!s1Room", "!shared", "!deep", "!s2Room"]),
+        );
+    });
+
+    it("excludes the parent space's own rooms", () => {
+        const scope = resolveSpaceSearchRooms(
+            "S1",
+            lookups.getRoomIdsInSpace,
+            lookups.getSubspaceIds,
+        );
+        expect(new Set(scope.roomIds)).toEqual(
+            new Set(["!s1Room", "!shared", "!deep"]),
+        );
+    });
+
+    it("returns no rooms for an empty space", () => {
+        const scope = resolveSpaceSearchRooms(
+            "Empty",
+            lookups.getRoomIdsInSpace,
+            lookups.getSubspaceIds,
+        );
+        expect(scope.roomIds).toEqual([]);
+    });
+
+    it("terminates on a space cycle", () => {
+        const cyc: Record<string, string[]> = { A: ["B"], B: ["A"] };
+        const scope = resolveSpaceSearchRooms(
+            "A",
+            (id) => (id === "B" ? ["!b"] : ["!a"]),
+            (id) => cyc[id] ?? [],
+        );
+        expect(new Set(scope.roomIds)).toEqual(new Set(["!a", "!b"]));
     });
 });

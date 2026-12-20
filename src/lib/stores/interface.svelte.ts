@@ -190,6 +190,9 @@ export const interfaceState = $state({
      *  Escape/back, its own close button, or any navigation (AppShell and
      *  MessageSearchPanel watch the room/space). Not a modal or sidebar. */
     globalSearchOpen: false,
+    /** Space the global search is scoped to (its joined rooms and nested
+     *  sub-spaces), or null for every joined room. Set by openGlobalSearch. */
+    globalSearchSpaceId: null as string | null,
     /** Room currently shown as a call view instead of its timeline. The app
      *  shell renders CallView when this matches the active room. */
     callViewRoomId: null as string | null,
@@ -437,8 +440,10 @@ export function openSidebar(id: SidebarId, close: () => void): SlotToken {
 }
 
 /** Show global message search in the main area. Mobile: also closes the room
- *  drawer so the search is visible. */
-export function openGlobalSearch(): void {
+ *  drawer so the search is visible. With a space id, the search covers only
+ *  that space's rooms (and nested sub-spaces). */
+export function openGlobalSearch(spaceId?: string): void {
+    interfaceState.globalSearchSpaceId = spaceId ?? null;
     interfaceState.globalSearchOpen = true;
     if (interfaceState.isMobile) interfaceState.leftOpen = false;
 }
@@ -446,6 +451,7 @@ export function openGlobalSearch(): void {
 /** Hide global message search, back to whatever the main area shows. */
 export function closeGlobalSearch(): void {
     interfaceState.globalSearchOpen = false;
+    interfaceState.globalSearchSpaceId = null;
 }
 
 /** Dismiss the open sidebar, running its close handler. */

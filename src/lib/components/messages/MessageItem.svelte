@@ -396,6 +396,7 @@
     import { longPress } from "$lib/actions/longPress";
     import { swipePan } from "$lib/actions/swipePan";
     import {
+        editThresholdFromPercent,
         resolveSwipeAction,
         swipeRevealStyle,
         type SwipeStage,
@@ -709,6 +710,19 @@
         if (!shouldOpenMessageMenu(menuMode, kind)) return;
         interfaceState.selectedMessageId =
             interfaceState.selectedMessageId === eventId ? null : eventId;
+    }
+
+    // Edit threshold for the gesture starting now, from the first plugin that
+    // supplies a share of the screen width (see zam.messages.onSwipe options).
+    function currentEditThresholdPx(): number {
+        const provider = pluginRegistry.swipeEditDistances[0]?.value;
+        let percent: number | undefined;
+        try {
+            percent = provider?.();
+        } catch (e) {
+            console.error("[zam] swipe edit distance threw", e);
+        }
+        return editThresholdFromPercent(percent, window.innerWidth);
     }
 
     function onSwipeEngage() {
@@ -3721,6 +3735,7 @@
     }}
     use:swipePan={{
         enabled: swipeEnabledHere,
+        editThresholdPx: currentEditThresholdPx,
         onEngage: onSwipeEngage,
         onMove: onSwipeMove,
         onRelease: onSwipeRelease,

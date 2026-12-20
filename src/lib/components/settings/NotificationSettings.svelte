@@ -32,6 +32,7 @@
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import {
         setActiveSessionGraceMs,
+        setBluePings,
         setDesktopAlertMode,
         setDeviceNotifications,
         settingsState,
@@ -1077,6 +1078,24 @@
             </p>
         </section>
     {/if}
+
+    <section data-setting-anchor="notif-blue-pings">
+        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
+            <div class="flex-1 min-w-0">
+                <p class="text-sm text-zam-textPrimary">
+                    {t("notificationSettings.bluePings")}
+                </p>
+                <p class="text-xs text-zam-textMuted">
+                    {t("notificationSettings.bluePingsDescription")}
+                </p>
+            </div>
+            <ToggleSwitch
+                checked={settingsState.bluePings}
+                onChange={setBluePings}
+                label={t("notificationSettings.bluePings")}
+            />
+        </div>
+    </section>
 
     <section data-setting-anchor="notif-sound">
         <p

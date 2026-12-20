@@ -21,6 +21,7 @@
         leaveRoom,
         setSpaceLayout,
         getRoomUnreadInfo,
+        getBluePingCount,
         getRoomsInSpace,
         getSpaceChildIds,
         getNestedSpaceIds,
@@ -56,6 +57,7 @@
     } from "$lib/stores/notifications.svelte";
     import { mentionCount, sumMentionCounts } from "$lib/utils/mentionCounts";
     import { formatMentionBadge } from "$lib/utils/mentionCounts";
+    import { splitMentionCounts } from "$lib/utils/bluePing";
     import { openModal, closeModal } from "$lib/stores/interface.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import { voiceCallState } from "$lib/stores/voiceCall.svelte";
@@ -79,11 +81,15 @@
     } from "$lib/utils/spaceVoice";
     import type { RoomFollowUp } from "$lib/utils/roomCreationOutcome";
 
-    /** Per-room mention count: server highlights or local loud notifications. */
-    function roomMentions(r: Room): number {
-        return mentionCount(
-            getRoomUnreadInfo(r).highlight,
-            getLoudCount(r.roomId),
+    /** Per-room mention counts: server highlights or local loud notifications,
+     *  split into red mentions and blue pings (see bluePing.ts). */
+    function roomMentions(r: Room): { red: number; blue: number } {
+        return splitMentionCounts(
+            mentionCount(
+                getRoomUnreadInfo(r).highlight,
+                getLoudCount(r.roomId),
+            ),
+            getBluePingCount(r),
         );
     }
 
@@ -99,6 +105,7 @@
         highlight: boolean;
         loud: boolean;
         mentions: number;
+        blue: number;
     } {
         void roomsState.unreadTick;
         if (visited.has(spaceId))
@@ -107,13 +114,15 @@
                 highlight: false,
                 loud: false,
                 mentions: 0,
+                blue: 0,
             };
         visited.add(spaceId);
         const rooms = getRoomsInSpace(spaceId);
         let unread = false;
         let highlight = false;
         let loud = false;
-        const mentionCounts: number[] = [];
+        const redCounts: number[] = [];
+        const blueCounts: number[] = [];
         for (const r of rooms) {
             if (hasLoudInRoom(r.roomId)) {
                 loud = true;
@@ -124,7 +133,9 @@
                 highlight = true;
                 unread = true;
             } else if (info.unread) unread = true;
-            mentionCounts.push(roomMentions(r));
+            const m = roomMentions(r);
+            redCounts.push(m.red);
+            blueCounts.push(m.blue);
         }
         for (const childId of getSpaceChildIds(spaceId)) {
             const child = getRoom(childId);
@@ -136,13 +147,15 @@
             }
             if (info.highlight) highlight = true;
             if (info.unread) unread = true;
-            mentionCounts.push(info.mentions);
+            redCounts.push(info.mentions);
+            blueCounts.push(info.blue);
         }
         return {
             unread,
             highlight,
             loud,
-            mentions: sumMentionCounts(mentionCounts),
+            mentions: sumMentionCounts(redCounts),
+            blue: sumMentionCounts(blueCounts),
         };
     }
 
@@ -151,6 +164,7 @@
         highlight: boolean;
         loud: boolean;
         mentions: number;
+        blue: number;
     };
 
     /** Unread and mention state across some of Home's rooms. */
@@ -159,7 +173,8 @@
         let unread = false;
         let highlight = false;
         let loud = false;
-        const mentionCounts: number[] = [];
+        const redCounts: number[] = [];
+        const blueCounts: number[] = [];
         for (const list of lists) {
             for (const r of list) {
                 if (hasLoudInRoom(r.roomId)) {
@@ -171,14 +186,17 @@
                     highlight = true;
                     unread = true;
                 } else if (info.unread) unread = true;
-                mentionCounts.push(roomMentions(r));
+                const m = roomMentions(r);
+                redCounts.push(m.red);
+                blueCounts.push(m.blue);
             }
         }
         return {
             unread,
             highlight,
             loud,
-            mentions: sumMentionCounts(mentionCounts),
+            mentions: sumMentionCounts(redCounts),
+            blue: sumMentionCounts(blueCounts),
         };
     }
 
@@ -804,14 +822,17 @@
     function getRoomRailNotifs(room: Room): {
         unread: boolean;
         highlight: number;
+        blue: number;
         loud: boolean;
     } {
         void roomsState.unreadTick;
         const info = getRoomUnreadInfo(room);
         const loud = hasLoudInRoom(room.roomId);
+        const split = roomMentions(room);
         return {
             unread: info.unread || loud,
-            highlight: mentionCount(info.highlight, getLoudCount(room.roomId)),
+            highlight: split.red,
+            blue: split.blue,
             loud,
         };
     }
@@ -1408,6 +1429,12 @@
                         >{formatMentionBadge(hn.mentions)}</span
                     >
                 {/if}
+                {#if hn.blue > 0}
+                    <span
+                        class="absolute -start-1 -top-1 min-w-[18px] h-[18px] px-1 text-[10px] leading-[18px] rounded-full bg-zam-accent text-white font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                        aria-hidden="true">{formatMentionBadge(hn.blue)}</span
+                    >
+                {/if}
             {/each}
             {#each [getVoice()] as hv}
                 {@render voiceBadge(hv, false)}
@@ -1487,6 +1514,13 @@
                     class="absolute -end-1 -top-1 min-w-[18px] h-[18px] px-1 rounded-full bg-zam-danger text-white text-[10px] font-bold leading-[18px] text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
                     aria-hidden="true"
                     >{notifs.highlight > 99 ? "99+" : notifs.highlight}</span
+                >
+            {/if}
+            {#if notifs.blue > 0}
+                <span
+                    class="absolute -start-1 -top-1 min-w-[18px] h-[18px] px-1 rounded-full bg-zam-accent text-white text-[10px] font-bold leading-[18px] text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                    aria-hidden="true"
+                    >{notifs.blue > 99 ? "99+" : notifs.blue}</span
                 >
             {/if}
         </button>
@@ -1572,6 +1606,13 @@
                         >{formatMentionBadge(spaceNotifs.mentions)}</span
                     >
                 {/if}
+                {#if spaceNotifs.blue > 0}
+                    <span
+                        class="absolute -start-1 -top-1 min-w-[18px] h-[18px] px-1 text-[10px] leading-[18px] rounded-full bg-zam-accent text-white font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                        aria-hidden="true"
+                        >{formatMentionBadge(spaceNotifs.blue)}</span
+                    >
+                {/if}
                 {#if isActive}
                     <div
                         class="absolute start-0 top-1/2 -translate-y-1/2 -translate-x-3 mirror:translate-x-3 w-1 h-8 bg-zam-textPrimary rounded-e-full"
@@ -1614,9 +1655,16 @@
                         highlight: acc.highlight || n.highlight,
                         loud: acc.loud || n.loud,
                         mentions: acc.mentions + n.mentions,
+                        blue: acc.blue + n.blue,
                     };
                 },
-                { unread: false, highlight: false, loud: false, mentions: 0 },
+                {
+                    unread: false,
+                    highlight: false,
+                    loud: false,
+                    mentions: 0,
+                    blue: 0,
+                },
             )}
             {@const folderSpaceIds = item.spaces.map((s) => s.roomId)}
             {@const folderVoice = getSpaceVoice(folderSpaceIds)}
@@ -1814,6 +1862,13 @@
                                         >{formatMentionBadge(
                                             isn.mentions,
                                         )}</span
+                                    >
+                                {/if}
+                                {#if isn.blue > 0}
+                                    <span
+                                        class="absolute -start-1 -top-1 min-w-[16px] h-[16px] px-0.5 text-[9px] leading-[16px] rounded-full bg-zam-accent text-white font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                                        aria-hidden="true"
+                                        >{formatMentionBadge(isn.blue)}</span
                                     >
                                 {/if}
                                 {#if isActive}

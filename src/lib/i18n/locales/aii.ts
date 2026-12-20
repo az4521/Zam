@@ -265,7 +265,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callEncryption.notEncrypted":
         "Not end-to-end encrypted: the call server can see and hear this call. Calls in encrypted rooms are encrypted.",
     "callView.ringing": "ܒܩܪܝܐ…",
-    "callView.showChat": "ܚܘܝ ܡܡܠܠܐ",
     "callView.noOneIsInThisCall": "ܠܝܬ ܚܕ ܢܫܐ ܓܘ ܗܕܐ ܩܪܝܬܐ",
     "callView.backToGrid": "ܠܒܣܬܪܐ ܠܡܨܝܕܬܐ",
     "callView.screenShareQuality": "ܐܝܢܝܘܬܐ ܕܫܘܬܦܘܬܐ ܕܡܚܙܝܬܐ",

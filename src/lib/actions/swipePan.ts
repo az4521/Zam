@@ -9,6 +9,8 @@ import {
     swipeStage,
     clampSwipeTranslate,
     shouldClaimLeftward,
+    SWIPE_SHORT_PX,
+    SWIPE_FAR_PX,
     type SwipeStage,
 } from "$lib/utils/swipeGesture";
 import { targetCanScrollHoriz } from "$lib/utils/scrollHoriz";
@@ -26,6 +28,9 @@ const SWIPE_TOUCH_ACTION = "pan-y pinch-zoom";
 
 export interface SwipePanParams {
     enabled: boolean;
+    /** Edit threshold in px, read once per gesture at touch start. Omitted:
+     *  SWIPE_FAR_PX. */
+    editThresholdPx?: () => number;
     onEngage?: () => void;
     onMove?: (translateX: number, stage: SwipeStage, dx: number) => void;
     onRelease?: (stage: SwipeStage) => void;
@@ -39,6 +44,7 @@ export function swipePan(node: HTMLElement, params: SwipePanParams) {
     let startTarget: Element | null = null;
     let armed = false;
     let engaged = false;
+    let farPx = SWIPE_FAR_PX;
 
     function applyTouchAction() {
         node.style.touchAction = p.enabled ? SWIPE_TOUCH_ACTION : "";
@@ -71,6 +77,7 @@ export function swipePan(node: HTMLElement, params: SwipePanParams) {
         startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
         startTarget = e.target as Element | null;
+        farPx = p.editThresholdPx?.() ?? SWIPE_FAR_PX;
         armed = true;
         engaged = false;
     }
@@ -117,12 +124,22 @@ export function swipePan(node: HTMLElement, params: SwipePanParams) {
         }
         // No preventDefault: the listener is passive, and SWIPE_TOUCH_ACTION
         // already keeps a horizontal drag from scrolling anything.
-        p.onMove?.(clampSwipeTranslate(dx), swipeStage(dx), dx);
+        p.onMove?.(
+            clampSwipeTranslate(dx, farPx),
+            swipeStage(dx, SWIPE_SHORT_PX, farPx),
+            dx,
+        );
     }
 
     function onTouchEnd(e: TouchEvent) {
         if (engaged) {
-            p.onRelease?.(swipeStage(e.changedTouches[0].clientX - startX));
+            p.onRelease?.(
+                swipeStage(
+                    e.changedTouches[0].clientX - startX,
+                    SWIPE_SHORT_PX,
+                    farPx,
+                ),
+            );
             e.preventDefault();
         }
         reset();

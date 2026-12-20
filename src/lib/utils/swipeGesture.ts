@@ -5,8 +5,14 @@
 
 export const SWIPE_ENGAGE_PX = 12;
 export const SWIPE_SHORT_PX = 64;
-export const SWIPE_FAR_PX = 128;
-export const SWIPE_MAX_PX = 152;
+// Far enough past reply (64) that a firm reply swipe on your own message
+// does not land on edit by accident.
+export const SWIPE_FAR_PX = 200;
+// The edit threshold never comes closer to the reply threshold than this gap,
+// so a user-chosen short edit swipe cannot collapse into the reply stage.
+export const SWIPE_EDIT_MIN_GAP_PX = 32;
+// How far the row may travel past the translate value at the edit threshold.
+const SWIPE_MAX_HEADROOM_PX = 30;
 
 // Lower than SWIPE_ENGAGE_PX on purpose: the ancestor members/pinned drawers
 // decide direction at their own 6px deadzone (MessageArea drag handlers), so
@@ -62,22 +68,44 @@ export function resolveSwipeAction(
     return "reply";
 }
 
+/** The edit threshold in px for a user's share of the screen width. Falls back to
+ *  SWIPE_FAR_PX when no plugin supplies a percentage; never below the reply
+ *  threshold plus SWIPE_EDIT_MIN_GAP_PX. */
+export function editThresholdFromPercent(
+    percent: number | undefined,
+    widthPx: number,
+): number {
+    if (percent === undefined || !Number.isFinite(percent)) return SWIPE_FAR_PX;
+    const clamped = Math.min(100, Math.max(0, percent));
+    const px = (clamped / 100) * Math.max(0, widthPx);
+    return Math.max(SWIPE_SHORT_PX + SWIPE_EDIT_MIN_GAP_PX, px);
+}
+
+/** Unclamped translate magnitude for a leftward drag of `mag` px: 1:1 to the
+ *  reply threshold, 0.6x to the edit threshold, 0.3x beyond it. */
+function translateMagnitude(mag: number, farPx: number): number {
+    if (mag <= SWIPE_SHORT_PX) return mag;
+    if (mag <= farPx) return SWIPE_SHORT_PX + (mag - SWIPE_SHORT_PX) * 0.6;
+    return (
+        SWIPE_SHORT_PX + (farPx - SWIPE_SHORT_PX) * 0.6 + (mag - farPx) * 0.3
+    );
+}
+
+/** The hard clamp on the row translate for a given edit threshold. Derived from
+ *  the threshold so the row can always visibly reach the edit stage. */
+export function swipeMaxTranslate(farPx: number = SWIPE_FAR_PX): number {
+    return translateMagnitude(farPx, farPx) + SWIPE_MAX_HEADROOM_PX;
+}
+
 /** Signed translateX (<= 0) to apply to the row. Tracks the finger 1:1 up to the
- *  reply threshold, then diminishing returns (0.6x to the far threshold, 0.3x
- *  beyond), hard-clamped at -maxPx. */
+ *  reply threshold, then diminishing returns, hard-clamped at swipeMaxTranslate. */
 export function clampSwipeTranslate(
     dx: number,
-    maxPx: number = SWIPE_MAX_PX,
+    farPx: number = SWIPE_FAR_PX,
 ): number {
     if (dx >= 0) return 0;
-    const mag = -dx;
-    const mid = (SWIPE_FAR_PX - SWIPE_SHORT_PX) * 0.6;
-    let out: number;
-    if (mag <= SWIPE_SHORT_PX) out = mag;
-    else if (mag <= SWIPE_FAR_PX)
-        out = SWIPE_SHORT_PX + (mag - SWIPE_SHORT_PX) * 0.6;
-    else out = SWIPE_SHORT_PX + mid + (mag - SWIPE_FAR_PX) * 0.3;
-    return -Math.min(out, maxPx);
+    const out = translateMagnitude(-dx, farPx);
+    return -Math.min(out, swipeMaxTranslate(farPx));
 }
 
 export function easeOutCubic(t: number): number {

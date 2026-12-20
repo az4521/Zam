@@ -65,6 +65,9 @@ export interface PluginRegistryData {
     previewUrlTransforms: RegistryEntry<PreviewUrlTransform>[];
     doubleTapHandlers: RegistryEntry<DoubleTapHandler>[];
     swipeHandlers: RegistryEntry<SwipeHandler>[];
+    /** Per-plugin edit-distance providers (percent of screen width) paired with
+     *  onSwipe handlers; core reads the first at each gesture start. */
+    swipeEditDistances: RegistryEntry<() => number>[];
     eventSubs: RegistryEntry<EventSubscription>[];
     micFilters: RegistryEntry<MicFilter>[];
     messageRenderers: RegistryEntry<MessageRenderer>[];
@@ -106,6 +109,7 @@ export const EXTENSION_KINDS: ExtensionKind[] = [
     "previewUrlTransforms",
     "doubleTapHandlers",
     "swipeHandlers",
+    "swipeEditDistances",
     "eventSubs",
     "micFilters",
     "messageRenderers",
@@ -141,6 +145,7 @@ export function createRegistryData(): PluginRegistryData {
         previewUrlTransforms: [],
         doubleTapHandlers: [],
         swipeHandlers: [],
+        swipeEditDistances: [],
         eventSubs: [],
         micFilters: [],
         messageRenderers: [],

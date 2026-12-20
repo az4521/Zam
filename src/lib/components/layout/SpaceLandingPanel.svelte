@@ -1,8 +1,9 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
-    import { Hash, Menu } from "lucide-svelte";
+    import { Hash, Menu, Search } from "lucide-svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import { roomsState, setActiveRoom } from "$lib/stores/rooms.svelte";
+    import { openGlobalSearch } from "$lib/stores/interface.svelte";
     import {
         getRoomAvatar,
         getRoomsInSpace,
@@ -95,6 +96,17 @@
     }
 </script>
 
+{#snippet searchButton()}
+    <button
+        type="button"
+        onclick={() => openGlobalSearch(roomsState.activeSpaceId ?? undefined)}
+        class="inline-flex items-center gap-2 px-3 py-1.5 rounded bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary text-sm font-semibold transition-colors shrink-0"
+    >
+        <Search size={16} />
+        {t("roomList.searchMessages")}
+    </button>
+{/snippet}
+
 <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
     {#if isMobile}
         <div
@@ -107,13 +119,21 @@
             >
                 <Menu size={20} />
             </button>
-            <span class="font-semibold text-zam-textPrimary truncate"
+            <span class="font-semibold text-zam-textPrimary truncate min-w-0"
                 >{spaceName}</span
             >
+            <div class="ms-auto shrink-0">
+                {@render searchButton()}
+            </div>
         </div>
     {/if}
 
     <div class="flex-1 overflow-y-auto p-8">
+        {#if !isMobile}
+            <div class="max-w-2xl mx-auto mb-4 flex justify-end">
+                {@render searchButton()}
+            </div>
+        {/if}
         {#if roomsState.showSpaceHome}
             <div class="max-w-2xl mx-auto mb-8">
                 <h1 class="text-3xl font-bold text-zam-textPrimary">
