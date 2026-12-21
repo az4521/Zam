@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.69.8
+
+🐛 **Fixed**
+
+- **Images in encrypted rooms load at full quality in the chat.** Photos that show a quick low-quality preview first now go on to load the full image and sharpen on their own, instead of staying blurry until you opened them.
+
 ## v1.69.7
 
 🐛 **Fixed**
