@@ -4,6 +4,17 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.69.9
+
+✨ **New**
+
+- **Start minimised to tray.** A new switch under Run at startup (Settings > General) keeps Zam in the system tray when it starts at login. Opening Zam yourself still shows the window.
+
+🐛 **Fixed**
+
+- **Updates no longer pop Zam up.** After installing an update, Zam reopens the way you left it: in the tray or minimised, instead of opening its window over whatever you were doing.
+- **The icons at the top of the room list are centred** in their buttons.
+
 ## v1.69.8
 
 🐛 **Fixed**
