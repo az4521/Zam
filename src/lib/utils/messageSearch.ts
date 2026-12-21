@@ -407,3 +407,62 @@ export function parsedQueryNeedsClientRefine(
     }
     return parsed.senders.some((s) => !isFullMxid(s));
 }
+
+/** One search hit, as foldEditHits reads it. */
+export interface SearchHitInput {
+    id: string;
+    roomId: string;
+    content: Record<string, unknown>;
+    /** `m.relates_to`, read from wherever the event carries it (an encrypted
+     *  edit keeps it outside the ciphertext). */
+    relatesTo?: { rel_type?: unknown; event_id?: unknown } | null;
+}
+
+/** A hit as the results list shows it. */
+export interface FoldedSearchHit {
+    /** Index of the hit this row came from. */
+    index: number;
+    /** The message to jump to: the edited message, for an edit. */
+    jumpId: string;
+    /** The text to show: an edit's new text, without the "* " fallback. */
+    body: string;
+}
+
+/**
+ * Edits are separate events, so search returns them as hits of their own:
+ * "* new text", whose id the timeline never draws a row for, so a jump to it
+ * went nowhere. Each edit stands in for the message it changed instead, with
+ * its new text, and a message appears once however many of its versions
+ * matched: the first hit for it in the given order (newest first) wins.
+ * Hits without a string body are dropped.
+ */
+export function foldEditHits(hits: SearchHitInput[]): FoldedSearchHit[] {
+    const out: FoldedSearchHit[] = [];
+    const seen = new Set<string>();
+    hits.forEach((hit, index) => {
+        let jumpId = hit.id;
+        let body = hit.content.body;
+        const rel = hit.relatesTo;
+        if (
+            rel?.rel_type === "m.replace" &&
+            typeof rel.event_id === "string" &&
+            rel.event_id
+        ) {
+            jumpId = rel.event_id;
+            const next = hit.content["m.new_content"] as
+                Record<string, unknown> | undefined;
+            body =
+                typeof next?.body === "string"
+                    ? next.body
+                    : typeof body === "string"
+                      ? body.replace(/^\* /, "")
+                      : body;
+        }
+        if (typeof body !== "string") return;
+        const key = `${hit.roomId}|${jumpId}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push({ index, jumpId, body });
+    });
+    return out;
+}

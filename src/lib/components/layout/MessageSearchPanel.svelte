@@ -23,6 +23,7 @@
     } from "$lib/matrix/client";
     import {
         buildSnippetSegments,
+        foldEditHits,
         hasHtmlLink,
         isQueryEmpty,
         isSearchUnsupportedError,
@@ -491,9 +492,9 @@
         };
     }
 
-    const rows = $derived.by(() => {
+    const folded = $derived.by(() => {
         void resultsTick;
-        if (!results && localEvents.length === 0) return [];
+        if (!results && localEvents.length === 0) return { rows: [], hits: 0 };
         const seen = new Set<string>();
         const refineServer =
             !!searchedQuery && parsedQueryNeedsClientRefine(searchedQuery);
@@ -514,19 +515,31 @@
             usedLocal || usedPeer
                 ? [...server, ...local].sort((a, b) => b.getTs() - a.getTs())
                 : server;
-        return merged.filter((e) => {
+        const hits = merged.filter((e) => {
             const id = e.getId();
-            if (
-                !id ||
-                seen.has(id) ||
-                typeof e.getContent()?.body !== "string" ||
-                e.isRedacted()
-            )
-                return false;
+            if (!id || seen.has(id) || e.isRedacted()) return false;
             seen.add(id);
             return true;
         });
+        // An edit shows as the message it changed (utils/messageSearch).
+        const rows = foldEditHits(
+            hits.map((e) => ({
+                id: e.getId()!,
+                roomId: e.getRoomId() ?? room?.roomId ?? "",
+                content: (e.getContent() ?? {}) as Record<string, unknown>,
+                relatesTo:
+                    e.getWireContent()?.["m.relates_to"] ??
+                    e.getContent()?.["m.relates_to"],
+            })),
+        ).map((row) => ({
+            event: hits[row.index],
+            jumpId: row.jumpId,
+            body: row.body,
+            key: `${hits[row.index].getRoomId() ?? ""}|${row.jumpId}`,
+        }));
+        return { rows, hits: hits.length };
     });
+    const rows = $derived(folded.rows);
     const highlights = $derived.by(() => {
         void resultsTick;
         const server = results ? results.highlights : [];
@@ -544,7 +557,10 @@
         usedPeer ||
         (searchedQuery && parsedQueryNeedsClientRefine(searchedQuery))
             ? rows.length
-            : (results?.count ?? rows.length)),
+            : // Edits folded into their messages are not results of their own.
+              results?.count !== undefined
+              ? results.count - (folded.hits - rows.length)
+              : rows.length),
     );
 
     async function jumpTo(eventRoomId: string, eventId: string) {
@@ -902,7 +918,8 @@
                 </p>
             {/if}
             <div class="p-2 space-y-1">
-                {#each rows as event (event.getId())}
+                {#each rows as row (row.key)}
+                    {@const event = row.event}
                     {@const eventRoomId =
                         event.getRoomId() ?? room?.roomId ?? ""}
                     {@const eventRoom = getRoom(eventRoomId)}
@@ -918,7 +935,7 @@
                         (searchedQuery?.rooms.length ?? 0) > 0 ||
                         eventRoomId !== room?.roomId}
                     <button
-                        onclick={() => void jumpTo(eventRoomId, event.getId()!)}
+                        onclick={() => void jumpTo(eventRoomId, row.jumpId)}
                         class="w-full text-start p-2 rounded-lg hover:bg-zam-messageHover transition-colors"
                     >
                         <div class="flex items-center gap-2 mb-1">
@@ -947,7 +964,7 @@
                         <p
                             class="text-xs text-zam-textMuted line-clamp-3 break-words"
                         >
-                            {#each buildSnippetSegments(event.getContent().body, highlights) as segment, i (i)}
+                            {#each buildSnippetSegments(row.body, highlights) as segment, i (i)}
                                 {#if segment.highlight}<mark
                                         class="bg-zam-accent/40 text-zam-textPrimary rounded-sm px-px"
                                         >{segment.text}</mark
