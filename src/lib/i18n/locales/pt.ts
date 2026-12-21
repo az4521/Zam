@@ -2583,7 +2583,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.roomSortCreatedOldest": "Data de criação (mais antigas primeiro)",
     "roomList.roomSortCreatedNewest":
         "Data de criação (mais recentes primeiro)",
-    "roomList.searchMessages": "Pesquisar",
+    "roomList.searchMessages": "Pesquisar mensagens",
     "roomList.pendingInvites": "Convites pendentes",
     "roomList.inVoice": "{name} - em voz",
     "roomList.orderValue": "Valor de ordem",

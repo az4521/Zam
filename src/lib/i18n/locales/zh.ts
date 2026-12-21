@@ -2405,7 +2405,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.roomSortName": "名称（A–Z）",
     "roomList.roomSortCreatedOldest": "创建时间（最早优先）",
     "roomList.roomSortCreatedNewest": "创建时间（最新优先）",
-    "roomList.searchMessages": "搜索",
+    "roomList.searchMessages": "搜索消息",
     "roomList.pendingInvites": "待处理的邀请",
     "roomList.inVoice": "{name} - 语音中",
     "roomList.orderValue": "排序值",

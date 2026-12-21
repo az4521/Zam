@@ -2587,7 +2587,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.roomSortName": "По имени (А–Я)",
     "roomList.roomSortCreatedOldest": "По дате создания (сначала старые)",
     "roomList.roomSortCreatedNewest": "По дате создания (сначала новые)",
-    "roomList.searchMessages": "Поиск",
+    "roomList.searchMessages": "Поиск сообщений",
     "roomList.pendingInvites": "Ожидающие приглашения",
     "roomList.inVoice": "{name} - в голосовой",
     "roomList.orderValue": "Значение порядка",

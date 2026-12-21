@@ -85,6 +85,7 @@
         MonitorSmartphone,
         BellOff,
         Search,
+        Funnel,
         X,
     } from "lucide-svelte";
     import { matchScore } from "$lib/keybinds/quickSwitcherMatch";
@@ -1608,7 +1609,7 @@
             aria-label={t("roomList.search")}
             aria-pressed={filterOpen}
         >
-            <Search size={16} />
+            <Funnel size={16} />
         </button>
         <!-- Reorder-mode toggle -->
         {#if canReorderAnything}
@@ -1787,7 +1788,7 @@
             <div
                 class="flex items-center gap-1 rounded bg-zam-backgroundTertiary px-2 focus-within:ring-1 focus-within:ring-zam-accent"
             >
-                <Search size={14} class="flex-shrink-0 text-zam-textMuted" />
+                <Funnel size={14} class="flex-shrink-0 text-zam-textMuted" />
                 <input
                     bind:value={filterText}
                     use:focusOnOpen

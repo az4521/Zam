@@ -2287,7 +2287,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.roomSortName": "名前順（A–Z）",
     "roomList.roomSortCreatedOldest": "作成日順（古い順）",
     "roomList.roomSortCreatedNewest": "作成日順（新しい順）",
-    "roomList.searchMessages": "検索",
+    "roomList.searchMessages": "メッセージを検索",
     "roomList.pendingInvites": "保留中の招待",
     "roomList.inVoice": "{name} - 通話中",
     "roomList.orderValue": "並び順の値",

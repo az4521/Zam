@@ -2597,7 +2597,7 @@ export const en = {
     "roomList.roomSortName": "Name (A–Z)",
     "roomList.roomSortCreatedOldest": "Date created (oldest first)",
     "roomList.roomSortCreatedNewest": "Date created (newest first)",
-    "roomList.searchMessages": "Search",
+    "roomList.searchMessages": "Search Messages",
     "roomList.pendingInvites": "Pending Invites",
     "roomList.inVoice": "{name} - in voice",
     "roomList.orderValue": "Order value",
