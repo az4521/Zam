@@ -1601,7 +1601,7 @@
         <!-- Filter this view's rooms by name. -->
         <button
             onclick={() => (filterOpen ? closeFilter() : (filterOpen = true))}
-            class="p-1 rounded transition-colors flex-shrink-0 hover:bg-zam-messageHover {filterOpen
+            class="p-1 rounded flex items-center justify-center transition-colors flex-shrink-0 hover:bg-zam-messageHover {filterOpen
                 ? 'text-zam-accent'
                 : 'text-zam-textMuted hover:text-zam-textPrimary'}"
             title={t("roomList.search")}
@@ -1614,7 +1614,7 @@
         {#if canReorderAnything}
             <button
                 onclick={toggleReorderMode}
-                class="p-1 rounded transition-colors flex-shrink-0 hover:bg-zam-messageHover {reorderMode
+                class="p-1 rounded flex items-center justify-center transition-colors flex-shrink-0 hover:bg-zam-messageHover {reorderMode
                     ? 'text-zam-accent'
                     : 'text-zam-textMuted hover:text-zam-textPrimary'}"
                 title={reorderMode
@@ -1653,7 +1653,7 @@
                     interfaceState.modal === "room-header-menu"
                         ? closeModal()
                         : openModal("room-header-menu", () => {})}
-                class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                class="p-1 rounded flex items-center justify-center text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
                 title={t("common.actions")}
             >
                 <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
