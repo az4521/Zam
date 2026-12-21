@@ -19,7 +19,11 @@
     import { ownIndicatorPresence } from "$lib/stores/presence.svelte";
     import { openModal, closeModal } from "$lib/stores/interface.svelte";
     import { openProfileCard } from "$lib/stores/profileCard.svelte";
-    import { getOwnAvatarUrl, mxcToHttp } from "$lib/matrix/client";
+    import {
+        getOwnAvatarUrl,
+        getOwnDisplayName,
+        mxcToHttp,
+    } from "$lib/matrix/client";
     import { accountsState } from "$lib/stores/accounts.svelte";
     import {
         cachedAccountMediaBlobUrl,
@@ -60,6 +64,13 @@
     const ownAvatarSrc = $derived.by(() => {
         roomsState.roomsTick;
         return getOwnAvatarUrl();
+    });
+    // The global display name (server profile), falling back to the localpart.
+    const ownName = $derived.by(() => {
+        roomsState.roomsTick;
+        const id = auth.userId;
+        if (!id) return null;
+        return getOwnDisplayName()?.trim() || id.split(":")[0].replace("@", "");
     });
 
     const dndOn = $derived(
@@ -300,7 +311,7 @@
                 {auth.userId
                     ? settingsState.streamerMode
                         ? aliasUserLocalpart(auth.userId)
-                        : auth.userId.split(":")[0].replace("@", "")
+                        : ownName
                     : t("profileFooter.unknown")}
             </p>
             <p class="text-xs text-zam-textSecondary truncate streamer-hide">
