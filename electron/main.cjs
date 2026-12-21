@@ -68,6 +68,10 @@ const { fetchLinkPage, netRequestFetch } = require("./linkPage.cjs");
 const dns = require("dns");
 const { createUpdateGuard } = require("./updateGuard.cjs");
 const {
+    createRestartWindowState,
+    windowMode,
+} = require("./restartWindowState.cjs");
+const {
     createFlatpakShellUpdate,
     AFTER_UPDATE_FLAG,
 } = require("./flatpakShellUpdate.cjs");
@@ -512,6 +516,13 @@ const updateGuard = createUpdateGuard({
     currentVersion: app.getVersion(),
     log: (level, text) => updaterLog[level](text),
 });
+// Opens the window after a self-restart the way it was before (in the tray,
+// minimised), so an update does not pop Zam up (restartWindowState.cjs).
+const restartWindowState = createRestartWindowState({
+    userDataDir: app.getPath("userData"),
+});
+const recordRestartWindow = () =>
+    restartWindowState.record(windowMode(mainWindow));
 
 // Post a status object to the current window (reassigned by createWindow).
 // The latest status, so a check asked for mid-download (opening About) can
@@ -838,10 +849,13 @@ function setupFlatpakUpdater() {
 async function restartIntoFlatpakUpdate() {
     if (!flatpakShell?.isInstalled()) return;
     let started;
+    // Before the new version starts: it reads this on its way up.
+    recordRestartWindow();
     try {
         started = await flatpakShell.restart();
     } catch (err) {
         updaterLog.error("[flatpak] could not start the update:", err);
+        restartWindowState.clear();
         sendUpdateStatus(mapUpdateError(err));
         return;
     }
@@ -849,6 +863,7 @@ async function restartIntoFlatpakUpdate() {
         updaterLog.error(
             "[flatpak] the new version did not start; asking for a manual reopen",
         );
+        restartWindowState.clear();
         if (lastUpdateStatus?.phase === "downloaded")
             sendUpdateStatus(lastUpdateStatus);
         return;
@@ -1339,6 +1354,7 @@ ipcMain.on("updates:quit-and-install", () => {
     // start already under way) neither leaves a marker that reads as a failed
     // install next launch nor leaves the window set to quit on close.
     let started = false;
+    recordRestartWindow();
     try {
         started = autoUpdater.install(silent, true);
     } catch (err) {
@@ -1347,6 +1363,7 @@ ipcMain.on("updates:quit-and-install", () => {
     if (!started) {
         updaterLog.warn(`installer for ${version} did not start`);
         if (version) updateGuard.cancelInstall();
+        restartWindowState.clear();
         isQuitting = wasQuitting;
         sendUpdateStatus({
             phase: "error",
@@ -2044,6 +2061,7 @@ async function detectNvidiaVideo() {
     if (active?.vendorId !== 0x10de) return;
     writeGpuPrefs({ nvidiaDetected: true });
     console.log("NVIDIA GPU detected; restarting for hardware video decode");
+    recordRestartWindow();
     app.relaunch({ execPath: "/app/bin/zam", args: process.argv.slice(1) });
     isQuitting = true;
     app.quit();
@@ -2495,6 +2513,7 @@ app.on("child-process-gone", (_e, details) => {
 });
 
 function relaunchApp() {
+    recordRestartWindow();
     // In Flatpak, start over through the launcher so zypak and the libva
     // setup in zam.sh apply again; process.execPath is the bare Electron.
     app.relaunch(
@@ -2907,8 +2926,10 @@ async function createWindow() {
     const url = await startServer();
     appServerOrigin = new URL(url).origin;
     const savedState = loadWindowState();
+    const openAs = restartWindowState.take();
 
     mainWindow = new BrowserWindow({
+        show: openAs === "shown",
         width: savedState.width,
         height: savedState.height,
         ...(savedState.x !== undefined
@@ -2937,7 +2958,29 @@ async function createWindow() {
     });
     proxyManager.applyIpPolicy();
 
-    if (savedState.maximized) mainWindow.maximize();
+    // maximize() shows a hidden window, so a window restarted out of sight is
+    // maximised once it comes back instead.
+    if (savedState.maximized) {
+        if (openAs === "shown") mainWindow.maximize();
+        else {
+            const maximizeOnReturn = () => {
+                if (!mainWindow || mainWindow.isDestroyed()) return;
+                mainWindow.off("show", maximizeOnReturn);
+                mainWindow.off("restore", maximizeOnReturn);
+                mainWindow.maximize();
+            };
+            mainWindow.on("show", maximizeOnReturn);
+            mainWindow.on("restore", maximizeOnReturn);
+        }
+    }
+    // Restarted from the tray: stays there (the tray icon brings it back).
+    // Restarted minimised: a taskbar button, not a window over the user's.
+    // Windows and macOS minimise a never-shown window straight to the taskbar
+    // or Dock; Linux window managers may ignore that for an unmapped window.
+    if (openAs === "minimized") {
+        if (process.platform === "linux") mainWindow.showInactive();
+        mainWindow.minimize();
+    }
 
     // Save on every size/position change (debounced: resize and move fire
     // continuously while dragging), and once more on close below.
