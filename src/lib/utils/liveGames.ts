@@ -19,6 +19,31 @@ export const GAME_MARKER_KEY = "moe.crafty.game";
 /** The relation type that links a game event to its genesis event. */
 export const GAME_RELATION_TYPE = "moe.crafty.game";
 
+/** Where the SDK puts an event in the room (Room.eventShouldLiveIn). */
+export interface EventPlacement {
+    shouldLiveInRoom: boolean;
+    shouldLiveInThread: boolean;
+    threadId?: string;
+}
+
+/**
+ * The SDK places a relation whose parent it has not loaded nowhere: not in the
+ * room, not in a thread. A game move relates to its genesis event, which is
+ * often far back in the room, so our own move's remote echo left the pending
+ * list and vanished, and history pages dropped moves the same way. Game moves
+ * always belong to the main timeline (games are never started in threads), so
+ * they go there; every other placement is the SDK's own.
+ */
+export function placeGameRelation(
+    placement: EventPlacement,
+    relType: string | undefined,
+): EventPlacement {
+    if (placement.shouldLiveInRoom || placement.shouldLiveInThread)
+        return placement;
+    if (relType !== GAME_RELATION_TYPE) return placement;
+    return { shouldLiveInRoom: true, shouldLiveInThread: false };
+}
+
 /** A game with no activity for this long is no longer listed as live. */
 export const LIVE_GAME_WINDOW_MS = 12 * 60 * 60 * 1000;
 

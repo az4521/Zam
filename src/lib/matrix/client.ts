@@ -6,7 +6,8 @@ import {
     type ReactionDetailGroup,
 } from "$lib/utils/reactionDetails";
 import type { Sound, SoundPackContent } from "$lib/utils/soundboard";
-import type { GameEventInput } from "$lib/utils/liveGames";
+import type { EventPlacement, GameEventInput } from "$lib/utils/liveGames";
+import { placeGameRelation } from "$lib/utils/liveGames";
 import { soundMessageContent } from "$lib/utils/soundMessage";
 import { AUDIT_EVENT_TYPES, type RawAuditEvent } from "$lib/utils/auditLog";
 import type { DelayedEventItem } from "$lib/utils/scheduledMessages";
@@ -1014,6 +1015,7 @@ async function createAuthenticatedClient(opts: {
 
     addOrderHints(client, bottomEventId, () => settingsState.orderHints);
     letPolicyRefusalsPassSendGate();
+    keepGameMovesInRoom();
     installClient(client);
 
     // Warm the /versions cache. The SDK's getVersions keeps its promise
@@ -2281,6 +2283,37 @@ export async function startSync(
     if (!ownedClient(owner)) dispose();
 
     return dispose;
+}
+
+let gameMovesPatched = false;
+
+/**
+ * Game moves whose genesis event is not loaded go in the room timeline instead
+ * of nowhere (utils/liveGames placeGameRelation). Without this our own move's
+ * remote echo dropped out of the pending list into no timeline at all.
+ * Patched on the Room prototype, once, since rooms are created by the SDK.
+ */
+function keepGameMovesInRoom(): void {
+    if (gameMovesPatched) return;
+    gameMovesPatched = true;
+    const proto = RoomClass.prototype as unknown as {
+        eventShouldLiveIn: (
+            this: Room,
+            event: MatrixEvent,
+            ...rest: unknown[]
+        ) => EventPlacement;
+    };
+    const original = proto.eventShouldLiveIn;
+    proto.eventShouldLiveIn = function (
+        this: Room,
+        event: MatrixEvent,
+        ...rest: unknown[]
+    ): EventPlacement {
+        return placeGameRelation(
+            original.call(this, event, ...rest),
+            event.getRelation()?.rel_type,
+        );
+    };
 }
 
 /** Retry a failed (NOT_SENT) local echo. */

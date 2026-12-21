@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+    placeGameRelation,
     LIVE_GAME_WINDOW_MS,
     collectLiveGames,
     matchLiveGames,
@@ -272,5 +273,27 @@ describe("matchLiveGames", () => {
     it("leaves out games whose bundle the room does not have", () => {
         const games = collectLiveGames([genesis("$g1", A, NOW)], NOW);
         expect(matchLiveGames(games, [widget("plain", null)])).toEqual([]);
+    });
+});
+
+describe("placeGameRelation", () => {
+    const nowhere = { shouldLiveInRoom: false, shouldLiveInThread: false };
+    it("puts a game move with no loaded genesis in the room", () => {
+        expect(placeGameRelation(nowhere, "moe.crafty.game")).toEqual({
+            shouldLiveInRoom: true,
+            shouldLiveInThread: false,
+        });
+    });
+    it("leaves other unplaced relations alone", () => {
+        expect(placeGameRelation(nowhere, "m.annotation")).toBe(nowhere);
+        expect(placeGameRelation(nowhere, undefined)).toBe(nowhere);
+    });
+    it("keeps the SDK's placement when it found one", () => {
+        const thread = {
+            shouldLiveInRoom: false,
+            shouldLiveInThread: true,
+            threadId: "$root",
+        };
+        expect(placeGameRelation(thread, "moe.crafty.game")).toBe(thread);
     });
 });
