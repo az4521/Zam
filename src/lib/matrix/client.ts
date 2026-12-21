@@ -64,6 +64,7 @@ import type {
     RegisterResponse,
 } from "matrix-js-sdk";
 import { VerificationMethod } from "matrix-js-sdk/lib/types";
+import { RelationsContainer } from "matrix-js-sdk/lib/models/relations-container";
 import { DecryptionFailureCode } from "matrix-js-sdk/lib/crypto-api";
 import { installSharedReEmitter } from "$lib/matrix/sharedReEmitter";
 import {
@@ -1016,6 +1017,7 @@ async function createAuthenticatedClient(opts: {
     addOrderHints(client, bottomEventId, () => settingsState.orderHints);
     letPolicyRefusalsPassSendGate();
     keepGameMovesInRoom();
+    applyEditsInJumpViews();
     installClient(client);
 
     // Warm the /versions cache. The SDK's getVersions keeps its promise
@@ -2314,6 +2316,75 @@ function keepGameMovesInRoom(): void {
             event.getRelation()?.rel_type,
         );
     };
+}
+
+let jumpViewEditsPatched = false;
+
+/**
+ * Edits (and other relations) of a message open only in a jump view (a search
+ * hit, a reply or link far back) find their target there. The jump view has
+ * its own timeline set (contextTimelineSets) that the SDK does not know, so
+ * the SDK looked for the edit's target in the room's timelines, found none,
+ * and never applied the edit: the message kept its old text, ours and other
+ * people's alike. The room's own timelines and the SDK's other lookups are
+ * untouched; only a target found nowhere else is taken from the jump view.
+ */
+function applyEditsInJumpViews(): void {
+    if (jumpViewEditsPatched) return;
+    jumpViewEditsPatched = true;
+    const proto = RelationsContainer.prototype as unknown as {
+        aggregateChildEvent: (
+            this: { room?: Room },
+            event: MatrixEvent,
+            timelineSet?: EventTimelineSet,
+            targetEvent?: MatrixEvent,
+        ) => Promise<void> | void;
+    };
+    const original = proto.aggregateChildEvent;
+    proto.aggregateChildEvent = function (
+        this: { room?: Room },
+        event: MatrixEvent,
+        timelineSet?: EventTimelineSet,
+        targetEvent?: MatrixEvent,
+    ): Promise<void> | void {
+        if (!targetEvent) {
+            const target = jumpViewOnlyTarget(
+                this.room ?? timelineSet?.room,
+                event,
+                timelineSet,
+            );
+            if (target) {
+                // With a target the SDK hands back the promise instead of
+                // catching it itself.
+                void Promise.resolve(
+                    original.call(this, event, timelineSet, target),
+                ).catch((err) =>
+                    console.warn("Could not apply a jump-view edit:", err),
+                );
+                return;
+            }
+        }
+        return original.call(this, event, timelineSet, targetEvent);
+    };
+}
+
+/** The relation's target when only the room's jump view holds it. */
+function jumpViewOnlyTarget(
+    room: Room | undefined,
+    event: MatrixEvent,
+    timelineSet: EventTimelineSet | undefined,
+): MatrixEvent | undefined {
+    const targetId = event.getRelation()?.event_id;
+    if (!room || !targetId) return undefined;
+    const jumpSet = contextTimelineSets.get(room.roomId);
+    if (!jumpSet || jumpSet === timelineSet) return undefined;
+    if (
+        timelineSet?.findEventById(targetId) ||
+        room.findEventById(targetId) ||
+        room.getPendingEvent(targetId)
+    )
+        return undefined;
+    return jumpSet.findEventById(targetId);
 }
 
 /** Retry a failed (NOT_SENT) local echo. */
