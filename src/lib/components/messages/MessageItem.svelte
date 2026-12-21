@@ -2573,19 +2573,26 @@
                     ? { maxBytes: tileByteCap }
                     : {}),
             });
-        // A prefix thumbnail (utils/thumbnailPrefix.ts): the tile is the
-        // decrypted prefix, and the full image is fetched from where the prefix
-        // ends only once the viewer asks for it. Skipped when a kept tile
-        // exists, and null when the event has no usable prefix (ordinary path).
+        // A prefix thumbnail (utils/thumbnailPrefix.ts): the tile shows the
+        // decrypted prefix at once, then the rest of the file is fetched from
+        // where the prefix ends and the tile is swapped for one cut from the
+        // full image. A file over the tile's byte limit waits for the viewer
+        // instead. Skipped when a kept tile exists, and null when the event has
+        // no usable prefix (ordinary path).
         const prefixLen =
             cachedTile || oversized
                 ? null
                 : thumbnailPrefixLength(snapshot?.info);
+        const prefixWaits =
+            prefixLen !== null &&
+            tileByteCap > 0 &&
+            (typeof info?.size === "number" ? info.size : Infinity) >
+                tileByteCap;
         let prefixBytes: Uint8Array | null = null;
         // Tile-only modes wait here until the viewer asks for the full image.
         // Set now, not once the prefix has arrived, so an early open is kept.
         const viewer =
-            cachedTile || prefixLen !== null || oversized
+            cachedTile || prefixWaits || oversized
                 ? new Promise<void>(
                       (resolve) =>
                           (requestFullImage = () => {
@@ -2624,18 +2631,24 @@
                       })
                       .catch(() => false);
         // One download serves the inline image, its tile and the viewer.
-        const start: Promise<unknown> = viewer
-            ? prefixReady.then((ok) =>
-                  cachedTile || ok || oversized ? viewer : null,
-              )
-            : Promise.resolve();
+        const start: Promise<unknown> = prefixReady.then((ok) =>
+            cachedTile || oversized || (ok && prefixWaits) ? viewer : null,
+        );
         // Big images preview as they arrive when the browser can decode the
         // format incrementally; anything else, or any failure of that route,
         // takes the plain download-verify-show path.
         const load = async (): Promise<Blob> => {
             if (prefixBytes) {
                 const held = prefixBytes;
-                if (httpUrl && mime && (await canPreviewImage(mime))) {
+                // Previewing the rest is only for the viewer: the tile already
+                // shows the prefix, and a decode pass every 150 ms per image
+                // in the timeline is wasted work.
+                if (
+                    viewerAsked &&
+                    httpUrl &&
+                    mime &&
+                    (await canPreviewImage(mime))
+                ) {
                     try {
                         return await loadImageProgressively(httpUrl, {
                             mimetype: mime,
@@ -2703,11 +2716,13 @@
                 full = held;
                 imagePreviewing = false;
                 encryptedImageFullUrl = held.url;
-                // The kept tile (or the prefix tile, or an oversized image's
-                // stand-in) stays as the tile; only the viewer needed this.
-                if (cachedTile || prefixBytes || oversized) return;
+                // The kept tile (or an oversized image's stand-in) stays as
+                // the tile; only the viewer needed this. A prefix tile is
+                // replaced by one cut from the full image.
+                if (cachedTile || oversized) return;
                 const tile = await tileCopyOf(blob, file.url);
                 if (cancelled) return;
+                if (tileUrl) URL.revokeObjectURL(tileUrl);
                 tileUrl = tile ? URL.createObjectURL(tile) : null;
                 encryptedImageThumbUrl = tileUrl ?? held.url;
                 imageDecrypting = false;
