@@ -4,6 +4,15 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.69.7
+
+🐛 **Fixed**
+
+- **Your display name shows in the bottom-left corner** instead of your username.
+- **Game moves no longer vanish after sending.** A move in a game started long ago (8-Ball and the other game widgets) dropped out of the chat right after it went out.
+- **Editing an old message works.** Editing a message you reached through search, a reply or a link now updates it, where before it kept its old text.
+- **Edits in search results open the message.** An edit shows as the message it changed, with its new text, and opens that message. A message appears once however many of its versions match, and the result count no longer includes the edits.
+
 ## v1.69.6
 
 ✨ **New**
