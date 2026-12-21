@@ -313,6 +313,8 @@ contextBridge.exposeInMainWorld("desktop", {
     autostart: {
         info: () => ipcRenderer.invoke("autostart:info"),
         set: (enabled) => ipcRenderer.invoke("autostart:set", !!enabled),
+        setStartMinimized: (on) =>
+            ipcRenderer.invoke("autostart:set-start-minimized", !!on),
     },
     // Settings > General > Network: Zam's proxy setting and call routing
     // (proxy.cjs). callTargets names the call servers about to be used so

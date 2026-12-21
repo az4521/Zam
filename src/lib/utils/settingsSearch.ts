@@ -371,6 +371,13 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "general",
+        label: t("settingsSearch.startMinimized"),
+        keywords: ["autostart", "login", "hidden", "system tray", "desktop"],
+        anchor: "cust-behavior",
+        available: (p) => p.desktopTray,
+    },
+    {
+        tab: "general",
         label: t("settingsSearch.minimiseToTrayOnClose"),
         keywords: ["system tray", "background", "desktop"],
         anchor: "cust-behavior",

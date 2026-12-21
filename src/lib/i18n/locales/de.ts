@@ -1023,6 +1023,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Zam starten, wenn du dich an deinem Computer anmeldest.",
     "generalSettings.runAtStartupFailed":
         "Dein System hat dies nicht zugelassen.",
+    "generalSettings.startMinimized": "Minimiert im Infobereich starten",
+    "generalSettings.startMinimizedDesc":
+        "Beim Start mit der Anmeldung öffnet sich Zam im Infobereich.",
     "generalSettings.noGeneralSettingsAreAvailableOn":
         "Auf dieser Plattform sind keine allgemeinen Einstellungen verfügbar.",
 
@@ -5004,6 +5007,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.minimiseToTrayOnClose":
         "Beim Schließen in den Infobereich minimieren",
     "settingsSearch.runAtStartup": "Beim Systemstart ausführen",
+    "settingsSearch.startMinimized": "Minimiert im Infobereich starten",
     "settingsSearch.proxy": "Proxy",
     "settingsSearch.reduceMotion": "Bewegung reduzieren",
     "settingsSearch.splitHomeDms": "Direktnachrichten von Start trennen",

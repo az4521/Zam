@@ -1021,6 +1021,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Démarrer Zam lorsque vous ouvrez votre session.",
     "generalSettings.runAtStartupFailed":
         "Votre système n'a pas autorisé cette action.",
+    "generalSettings.startMinimized":
+        "Démarrer réduit dans la zone de notification",
+    "generalSettings.startMinimizedDesc":
+        "Au lancement à la connexion, Zam s'ouvre dans la zone de notification.",
     "generalSettings.noGeneralSettingsAreAvailableOn":
         "Aucun paramètre général n'est disponible sur cette plateforme.",
 
@@ -4979,6 +4983,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.minimiseToTrayOnClose":
         "Réduire dans la zone de notification à la fermeture",
     "settingsSearch.runAtStartup": "Lancer au démarrage",
+    "settingsSearch.startMinimized":
+        "Démarrer réduit dans la zone de notification",
     "settingsSearch.proxy": "Proxy",
     "settingsSearch.reduceMotion": "Réduire les animations",
     "settingsSearch.splitHomeDms": "Séparer les messages privés de l'accueil",

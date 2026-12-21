@@ -990,6 +990,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "generalSettings.runAtStartup": "开机启动",
     "generalSettings.startZamWhenYouLogIn": "登录电脑时启动 Zam。",
     "generalSettings.runAtStartupFailed": "你的系统不允许此操作。",
+    "generalSettings.startMinimized": "启动时最小化到托盘",
+    "generalSettings.startMinimizedDesc": "登录时启动的 Zam 会留在系统托盘中。",
     "generalSettings.noGeneralSettingsAreAvailableOn":
         "此平台上没有可用的常规设置。",
 
@@ -4534,6 +4536,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.minimiseToTrayOnClose": "关闭时最小化到托盘",
     "settingsSearch.richPresence": "Rich Presence",
     "settingsSearch.runAtStartup": "开机启动",
+    "settingsSearch.startMinimized": "启动时最小化到托盘",
     "settingsSearch.proxy": "代理",
     "settingsSearch.reduceMotion": "减少动态效果",
     "settingsSearch.splitHomeDms": "将私信与主页分开",

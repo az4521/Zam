@@ -1030,6 +1030,9 @@ export const en = {
     "generalSettings.startZamWhenYouLogIn":
         "Start Zam when you log in to your computer.",
     "generalSettings.runAtStartupFailed": "Your system didn't allow this.",
+    "generalSettings.startMinimized": "Start minimised to tray",
+    "generalSettings.startMinimizedDesc":
+        "Open in the system tray when Zam starts at login.",
     "generalSettings.noGeneralSettingsAreAvailableOn":
         "No general settings are available on this platform.",
 
@@ -4922,6 +4925,7 @@ export const en = {
     "settingsSearch.minimiseToTrayOnClose": "Minimise to tray on close",
     "settingsSearch.richPresence": "Rich presence",
     "settingsSearch.runAtStartup": "Run at startup",
+    "settingsSearch.startMinimized": "Start minimised to tray",
     "settingsSearch.proxy": "Proxy",
     "settingsSearch.reduceMotion": "Reduce motion",
     "settingsSearch.splitHomeDms": "Separate Direct Messages from Home",

@@ -48,6 +48,13 @@ declare global {
         callModes?: DesktopProxyPrefs["calls"][];
     }
 
+    interface DesktopAutostartInfo {
+        available: boolean;
+        enabled: boolean;
+        /** Older desktop builds leave it out. */
+        startMinimized?: boolean;
+    }
+
     interface DesktopRichPresenceStatus {
         msc4544: {
             listening: boolean;
@@ -563,12 +570,14 @@ declare global {
                 ) => () => void;
             };
             /** Run at startup (electron/autostart.cjs). `available` is false
-             *  in an unpacked build. `set` rejects if the system refuses. */
+             *  in an unpacked build. `set` rejects if the system refuses.
+             *  `startMinimized`: a login launch stays in the tray. */
             autostart?: {
-                info: () => Promise<{ available: boolean; enabled: boolean }>;
-                set: (
-                    enabled: boolean,
-                ) => Promise<{ available: boolean; enabled: boolean }>;
+                info: () => Promise<DesktopAutostartInfo>;
+                set: (enabled: boolean) => Promise<DesktopAutostartInfo>;
+                setStartMinimized?: (
+                    on: boolean,
+                ) => Promise<DesktopAutostartInfo>;
             };
             /** Write bytes into the Downloads folder with no save dialog;
              *  resolves to the path written. */

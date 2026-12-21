@@ -958,6 +958,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "generalSettings.startZamWhenYouLogIn":
         "コンピューターにログインしたときに Zam を起動します。",
     "generalSettings.runAtStartupFailed": "システムで許可されませんでした。",
+    "generalSettings.startMinimized": "トレイに最小化して起動",
+    "generalSettings.startMinimizedDesc":
+        "ログイン時の起動ではシステムトレイに表示します。",
     "generalSettings.noGeneralSettingsAreAvailableOn":
         "このプラットフォームで利用できる一般設定はありません。",
     "favourites.locked":
@@ -4389,6 +4392,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.gifDefaultTab": "GIFの既定タブ",
     "settingsSearch.minimiseToTrayOnClose": "閉じるときにトレイへ最小化",
     "settingsSearch.runAtStartup": "起動時に実行",
+    "settingsSearch.startMinimized": "トレイに最小化して起動",
     "settingsSearch.proxy": "プロキシ",
     "settingsSearch.reduceMotion": "モーションを減らす",
     "settingsSearch.splitHomeDms": "ホームからダイレクトメッセージを分ける",

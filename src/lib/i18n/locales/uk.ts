@@ -1052,6 +1052,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "generalSettings.startZamWhenYouLogIn":
         "Запускати Zam, коли ви входите на комп’ютер.",
     "generalSettings.runAtStartupFailed": "Ваша система цього не дозволила.",
+    "generalSettings.startMinimized": "Запускати згорнутим у трей",
+    "generalSettings.startMinimizedDesc":
+        "Під час запуску разом із системою Zam відкривається в системному треї.",
     "generalSettings.noGeneralSettingsAreAvailableOn":
         "На цій платформі немає загальних налаштувань.",
 
@@ -4961,6 +4964,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.minimiseToTrayOnClose": "Згортати в трей під час закриття",
     "settingsSearch.richPresence": "Розширена присутність",
     "settingsSearch.runAtStartup": "Запускати разом із системою",
+    "settingsSearch.startMinimized": "Запускати згорнутим у трей",
     "settingsSearch.proxy": "Проксі",
     "settingsSearch.reduceMotion": "Зменшити анімацію",
     "settingsSearch.splitHomeDms":

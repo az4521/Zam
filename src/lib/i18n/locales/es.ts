@@ -1019,6 +1019,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "generalSettings.startZamWhenYouLogIn":
         "Inicia Zam cuando inicias sesión en tu ordenador.",
     "generalSettings.runAtStartupFailed": "Tu sistema no lo ha permitido.",
+    "generalSettings.startMinimized": "Iniciar minimizado en la bandeja",
+    "generalSettings.startMinimizedDesc":
+        "Al iniciarse con la sesión, Zam se abre en la bandeja del sistema.",
     "generalSettings.noGeneralSettingsAreAvailableOn":
         "No hay ajustes generales disponibles en esta plataforma.",
 
@@ -5032,6 +5035,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.gifDefaultTab": "Pestaña de GIF predeterminada",
     "settingsSearch.minimiseToTrayOnClose": "Minimizar a la bandeja al cerrar",
     "settingsSearch.runAtStartup": "Ejecutar al iniciar",
+    "settingsSearch.startMinimized": "Iniciar minimizado en la bandeja",
     "settingsSearch.proxy": "Proxy",
     "settingsSearch.reduceMotion": "Reducir el movimiento",
     "settingsSearch.splitHomeDms": "Separar los mensajes directos de Inicio",

@@ -1025,6 +1025,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "generalSettings.startZamWhenYouLogIn":
         "Inicia o Zam quando você entra no computador.",
     "generalSettings.runAtStartupFailed": "Seu sistema não permitiu isso.",
+    "generalSettings.startMinimized": "Iniciar minimizado na bandeja",
+    "generalSettings.startMinimizedDesc":
+        "Ao iniciar com o login, o Zam abre na bandeja do sistema.",
     "generalSettings.noGeneralSettingsAreAvailableOn":
         "Não há configurações gerais disponíveis nesta plataforma.",
 
@@ -4994,6 +4997,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Minimizar para a bandeja ao fechar",
     "settingsSearch.richPresence": "Presença detalhada",
     "settingsSearch.runAtStartup": "Executar na inicialização",
+    "settingsSearch.startMinimized": "Iniciar minimizado na bandeja",
     "settingsSearch.proxy": "Proxy",
     "settingsSearch.reduceMotion": "Reduzir movimento",
     "settingsSearch.splitHomeDms": "Separar as mensagens diretas do Início",

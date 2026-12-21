@@ -1420,6 +1420,11 @@ app.on("will-quit", () => vault?.close());
 const autostart = createAutostart({ app, inFlatpak: IN_FLATPAK });
 ipcMain.handle("autostart:info", () => autostart.info());
 ipcMain.handle("autostart:set", (_e, enabled) => autostart.set(enabled));
+ipcMain.handle("autostart:set-start-minimized", (_e, on) =>
+    autostart.setStartMinimized(on),
+);
+// Read once: a later window (macOS re-activate) is the user asking for it.
+let startHiddenAtLogin = null;
 
 // --- Rich presence (Settings > General) -----------------------------------
 
@@ -2926,7 +2931,12 @@ async function createWindow() {
     const url = await startServer();
     appServerOrigin = new URL(url).origin;
     const savedState = loadWindowState();
-    const openAs = restartWindowState.take();
+    let openAs = restartWindowState.take();
+    // "Start minimised to tray": a login launch stays in the tray.
+    if (startHiddenAtLogin === null) {
+        startHiddenAtLogin = autostart.startHidden(process.argv);
+        if (startHiddenAtLogin && openAs === "shown") openAs = "hidden";
+    }
 
     mainWindow = new BrowserWindow({
         show: openAs === "shown",
