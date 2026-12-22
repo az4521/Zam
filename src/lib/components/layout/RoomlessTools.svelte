@@ -1,0 +1,72 @@
+<script lang="ts">
+    // Header buttons that work without a room, for the screens shown when none
+    // is open: message search and the notifications list. Rooms have their own
+    // in the header (MessageArea).
+    import { Bell, Search } from "lucide-svelte";
+    import { t } from "$lib/i18n";
+    import { searchState } from "$lib/stores/search.svelte";
+    import { roomsState } from "$lib/stores/rooms.svelte";
+    import {
+        closeSidebar,
+        interfaceState,
+        openGlobalSearch,
+        openSidebar,
+    } from "$lib/stores/interface.svelte";
+
+    let {
+        search = "icon",
+    }: {
+        /** How to show search; "none" on the search page itself. */
+        search?: "icon" | "label" | "none";
+    } = $props();
+
+    const notificationsOpen = $derived(
+        interfaceState.sidebar === "notifications",
+    );
+
+    function startSearch() {
+        openGlobalSearch(roomsState.activeSpaceId ?? undefined);
+    }
+
+    function toggleNotifications() {
+        if (notificationsOpen) closeSidebar();
+        else openSidebar("notifications", () => {});
+    }
+</script>
+
+<div class="ms-auto shrink-0 flex items-center gap-2">
+    {#if search !== "none" && !searchState.unsupported}
+        {#if search === "label"}
+            <button
+                type="button"
+                onclick={startSearch}
+                class="inline-flex items-center gap-2 px-3 py-1.5 rounded bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary text-sm font-semibold transition-colors shrink-0"
+            >
+                <Search size={16} />
+                {t("roomList.searchMessages")}
+            </button>
+        {:else}
+            <button
+                type="button"
+                onclick={startSearch}
+                title={t("messageArea.searchMessages")}
+                aria-label={t("messageArea.searchMessages")}
+                class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+            >
+                <Search size={20} />
+            </button>
+        {/if}
+    {/if}
+    <button
+        type="button"
+        onclick={toggleNotifications}
+        aria-pressed={notificationsOpen}
+        title={t("messageArea.notificationsInbox")}
+        aria-label={t("messageArea.notificationsInbox")}
+        class="p-1.5 rounded transition-colors {notificationsOpen
+            ? 'text-zam-accent bg-zam-messageHover'
+            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
+    >
+        <Bell size={20} />
+    </button>
+</div>

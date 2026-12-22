@@ -79,6 +79,9 @@
     const loadSpaceLandingPanel = lazy(
         () => import("./SpaceLandingPanel.svelte"),
     );
+    const loadRoomlessNotifications = lazy(
+        () => import("./RoomlessNotifications.svelte"),
+    );
     const loadHomeLandingPanel = lazy(
         () => import("./HomeLandingPanel.svelte"),
     );
@@ -3458,6 +3461,14 @@
     // A string, so the effect below only re-runs for a different room: it read
     // `activeRoom` itself, whose object changes when sync swaps the saved
     // stand-in for the live room, and that replayed the fade as a flash.
+    // No room on screen: the main area shows search, the inbox, a new DM or an
+    // overview. MessageArea renders the notifications panel otherwise.
+    const roomlessView = $derived(
+        interfaceState.globalSearchOpen ||
+            roomsState.showInbox ||
+            !!roomsState.draftDm ||
+            !activeRoom,
+    );
     const activeRoomIdForFade = $derived(activeRoom?.roomId);
     $effect(() => {
         const rid = activeRoomIdForFade;
@@ -3622,7 +3633,9 @@
 
         <main
             dir={uiDir}
-            class="flex flex-1 min-w-0 overflow-hidden bg-zam-background"
+            class="flex flex-1 min-w-0 overflow-hidden bg-zam-background {roomlessView
+                ? 'relative'
+                : ''}"
         >
             {#if interfaceState.globalSearchOpen}
                 {#await loadMessageSearchPanel() then { default: MessageSearchPanel }}
@@ -3690,6 +3703,11 @@
                         onQuickAction={(mode) =>
                             shortcutActions?.openMode(mode)}
                     />
+                {/await}
+            {/if}
+            {#if roomlessView && interfaceState.sidebar === "notifications"}
+                {#await loadRoomlessNotifications() then { default: RoomlessNotifications }}
+                    <RoomlessNotifications />
                 {/await}
             {/if}
         </main>

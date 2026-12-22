@@ -51,27 +51,30 @@
     } from "$lib/utils/searchAutocomplete";
     import { createStaleGuard } from "$lib/utils/staleGuard";
     import {
+        availableScopes,
+        resolveActiveScope,
         resolveSpaceSearchRooms,
         resolveSpaceSearchScope,
+        type SearchScope,
     } from "$lib/utils/searchScope";
     import { searchState } from "$lib/stores/search.svelte";
     import { navigateToRoom, roomsState } from "$lib/stores/rooms.svelte";
     import { interfaceState } from "$lib/stores/interface.svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
+    import RoomlessTools from "$lib/components/layout/RoomlessTools.svelte";
     import { compactDateTime } from "$lib/utils/timeFormat";
 
     /**
      * Two hosts share this panel:
-     *  - the in-room panel (MessageArea, `room` set): scope "room" (this room)
-     *    or "space" (every joined room of the room's space, sub-spaces
-     *    included);
-     *  - the global page (AppShell main area, `room` null): scope "all", every
-     *    joined room, or with `spaceId` the rooms of that space (sub-spaces
-     *    included), with `onMenuOpen` for the mobile room-list button.
+     *  - the in-room panel (MessageArea, `room` set): this room, its space
+     *    (sub-spaces included) or every joined room;
+     *  - the global page (AppShell main area, `room` null): every joined room,
+     *    or with `spaceId` that space first (sub-spaces included), with
+     *    `onMenuOpen` for the mobile room-list button.
      */
     interface Props {
         room?: Room | null;
-        /** Global page only: restrict the search to this space's rooms. */
+        /** Global page only: offer this space's rooms, selected at first. */
         spaceId?: string | null;
         onClose: () => void;
         onJumpTo?: (eventId: string) => void;
@@ -85,8 +88,6 @@
         onJumpTo,
         onMenuOpen,
     }: Props = $props();
-
-    type SearchScope = "room" | "space" | "all";
 
     const isGlobal = $derived(!room);
 
@@ -112,7 +113,9 @@
     let peerStatus = $state<"idle" | "searching" | "responded" | "no-peer">(
         "idle",
     );
-    let scope = $state<SearchScope>(untrack(() => (room ? "room" : "all")));
+    let scope = $state<SearchScope>(
+        untrack(() => (room ? "room" : spaceId ? "space" : "all")),
+    );
     // Bumped per search and per room switch: only the latest local search
     // may write its results.
     let localGen = 0;
@@ -154,16 +157,54 @@
         const s = getRoom(spaceScopeRooms.spaceId);
         return s ? getRoomDisplayName(s) : spaceScopeRooms.spaceId;
     });
-    // The scope that actually applies: a stale "space" falls back to the room.
+    // The scope that actually applies: a stale "space" falls back to the room,
+    // or to every room on the global page.
     const activeScope = $derived<SearchScope>(
-        isGlobal
-            ? globalSpaceScope
-                ? "space"
-                : "all"
-            : scope === "space" && spaceScope
-              ? "space"
-              : "room",
+        resolveActiveScope(scope, !!room, !!spaceScopeRooms),
     );
+    const scopeOptions = $derived.by(() => {
+        const labels: Record<SearchScope, { label: string; title: string }> = {
+            room: {
+                label: t("messageSearchPanel.thisRoom"),
+                title: t("messageSearchPanel.thisRoom"),
+            },
+            space: {
+                label: t("messageSearchPanel.thisSpace"),
+                title: t("messageSearchPanel.thisSpaceTitle", {
+                    name: spaceName,
+                }),
+            },
+            all: {
+                label: t("messageSearchPanel.allRooms"),
+                title: t("messageSearchPanel.allRooms"),
+            },
+        };
+        return availableScopes(!!room, !!spaceScopeRooms).map((id) => ({
+            id,
+            ...labels[id],
+        }));
+    });
+
+    /** Switch scope. Results on screen belong to the old one, so run the
+     *  search again. */
+    function setScope(next: SearchScope) {
+        if (next === activeScope) return;
+        scope = next;
+        if (
+            (searching || searched !== null) &&
+            !isQueryEmpty(parseSearchQuery(term.trim()))
+        ) {
+            // The newer request makes the running one stale.
+            searching = false;
+            void runSearch();
+        }
+    }
+
+    // The global page can be pointed at another space while it is open.
+    $effect(() => {
+        const next = spaceId ? "space" : "all";
+        if (untrack(() => isGlobal)) scope = next;
+    });
 
     // The panel is NOT keyed by room (MessageArea passes `room` as a plain
     // prop), so a room switch leaves the previous room's /search in flight.
@@ -709,10 +750,11 @@
                 </button>
             {/if}
             <h2 class="font-semibold text-zam-textPrimary flex-1 truncate">
-                {globalSpaceScope
+                {activeScope === "space"
                     ? t("messageSearchPanel.searchSpace", { name: spaceName })
                     : t("messageSearchPanel.allRooms")}
             </h2>
+            <RoomlessTools search="none" />
             <button
                 type="button"
                 onclick={onClose}
@@ -731,36 +773,31 @@
             >
                 {t("messageSearchPanel.searchMessages")}
             </h3>
+        </div>
+    {/if}
+
+    <!-- Which rooms to search. Hidden when only one choice applies. -->
+    {#if scopeOptions.length > 1}
+        <div class="px-2 pt-2 flex-shrink-0">
             <div
-                class="flex items-center rounded bg-zam-backgroundTertiary p-0.5 text-[11px]"
+                role="group"
+                class="{isGlobal
+                    ? 'max-w-md'
+                    : ''} flex rounded bg-zam-backgroundTertiary p-0.5 text-[11px]"
             >
-                <button
-                    type="button"
-                    onclick={() => {
-                        if (scope !== "room") scope = "room";
-                    }}
-                    class="px-1.5 py-0.5 rounded transition-colors {activeScope ===
-                    'room'
-                        ? 'bg-zam-backgroundSecondary text-zam-textPrimary font-medium'
-                        : 'text-zam-textMuted hover:text-zam-textPrimary'}"
-                    >{t("messageSearchPanel.thisRoom")}</button
-                >
-                {#if spaceScope}
+                {#each scopeOptions as option (option.id)}
                     <button
                         type="button"
-                        title={t("messageSearchPanel.thisSpaceTitle", {
-                            name: spaceName,
-                        })}
-                        onclick={() => {
-                            if (scope !== "space") scope = "space";
-                        }}
-                        class="px-1.5 py-0.5 rounded transition-colors {activeScope ===
-                        'space'
+                        title={option.title}
+                        aria-pressed={activeScope === option.id}
+                        onclick={() => setScope(option.id)}
+                        class="flex-auto min-w-0 truncate px-1.5 py-1 rounded transition-colors {activeScope ===
+                        option.id
                             ? 'bg-zam-backgroundSecondary text-zam-textPrimary font-medium'
                             : 'text-zam-textMuted hover:text-zam-textPrimary'}"
-                        >{t("messageSearchPanel.thisSpace")}</button
+                        >{option.label}</button
                     >
-                {/if}
+                {/each}
             </div>
         </div>
     {/if}

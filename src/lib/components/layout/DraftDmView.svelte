@@ -24,6 +24,7 @@
     import { matrixErrorMessage } from "$lib/utils/knock";
     import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import Avatar from "$lib/components/ui/Avatar.svelte";
+    import RoomlessTools from "$lib/components/layout/RoomlessTools.svelte";
     import MessageInput from "$lib/components/messages/MessageInput.svelte";
 
     interface Props {
@@ -216,9 +217,10 @@
                 <Lock size={16} />
             </span>
         {/if}
+        <RoomlessTools />
         <button
             onclick={closeDraftDm}
-            class="ms-auto p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors flex-shrink-0"
+            class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors flex-shrink-0"
             title={t("draftDm.discard")}
             aria-label={t("draftDm.discard")}
         >

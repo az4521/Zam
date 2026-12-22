@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
+    availableScopes,
+    resolveActiveScope,
     resolveSpaceSearchRooms,
     resolveSpaceSearchScope,
     type SpaceSearchInput,
@@ -153,5 +155,21 @@ describe("resolveSpaceSearchRooms", () => {
             (id) => cyc[id] ?? [],
         );
         expect(new Set(scope.roomIds)).toEqual(new Set(["!a", "!b"]));
+    });
+});
+
+describe("search scopes", () => {
+    it("offers only the scopes that apply, always with every room", () => {
+        expect(availableScopes(true, true)).toEqual(["room", "space", "all"]);
+        expect(availableScopes(true, false)).toEqual(["room", "all"]);
+        expect(availableScopes(false, true)).toEqual(["space", "all"]);
+        expect(availableScopes(false, false)).toEqual(["all"]);
+    });
+
+    it("keeps the chosen scope while it applies, else falls back", () => {
+        expect(resolveActiveScope("all", true, true)).toBe("all");
+        expect(resolveActiveScope("space", true, true)).toBe("space");
+        expect(resolveActiveScope("space", true, false)).toBe("room");
+        expect(resolveActiveScope("space", false, false)).toBe("all");
     });
 });

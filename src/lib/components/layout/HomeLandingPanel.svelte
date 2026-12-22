@@ -29,6 +29,7 @@
         type SummaryRow,
     } from "$lib/utils/homeserverSummary";
     import Portal from "$lib/components/ui/Portal.svelte";
+    import RoomlessTools from "$lib/components/layout/RoomlessTools.svelte";
     import RoomDirectory from "$lib/components/layout/RoomDirectory.svelte";
 
     type QuickMode = "create-dm" | "create-room" | "join-room";
@@ -138,9 +139,14 @@
             >
                 <Menu size={20} />
             </button>
-            <span class="font-semibold text-zam-textPrimary truncate"
+            <span class="font-semibold text-zam-textPrimary truncate min-w-0"
                 >{title}</span
             >
+            <RoomlessTools />
+        </div>
+    {:else}
+        <div class="flex px-4 pt-3 shrink-0">
+            <RoomlessTools search="label" />
         </div>
     {/if}
 

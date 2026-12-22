@@ -3,6 +3,32 @@
 import { collectSpaceDescendantRoomIds } from "./spaceDescendants";
 import { spacePathIds } from "./spaceTree";
 
+/** This room, its space, or every joined room. */
+export type SearchScope = "room" | "space" | "all";
+
+/** The scopes to offer, narrowest first. */
+export function availableScopes(
+    hasRoom: boolean,
+    hasSpace: boolean,
+): SearchScope[] {
+    const out: SearchScope[] = [];
+    if (hasRoom) out.push("room");
+    if (hasSpace) out.push("space");
+    out.push("all");
+    return out;
+}
+
+/** The chosen scope, or the narrowest other one when it no longer applies. */
+export function resolveActiveScope(
+    chosen: SearchScope,
+    hasRoom: boolean,
+    hasSpace: boolean,
+): SearchScope {
+    const scopes = availableScopes(hasRoom, hasSpace);
+    if (scopes.includes(chosen)) return chosen;
+    return hasRoom ? "room" : "all";
+}
+
 export interface SpaceSearchInput {
     /** Joined spaces whose m.space.child list names the current room directly. */
     directParentIds: readonly string[];

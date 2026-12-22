@@ -67,7 +67,12 @@ import {
     setGlobalVoiceKeybinds,
     setKeybind,
 } from "$lib/stores/keybinds.svelte";
-import { closeModal } from "$lib/stores/interface.svelte";
+import {
+    closeGlobalSearch,
+    closeModal,
+    closeSidebar,
+    interfaceState,
+} from "$lib/stores/interface.svelte";
 
 function key(
     k: string,
@@ -97,6 +102,8 @@ beforeEach(() => {
     resetGlobalInput();
     setGlobalVoiceKeybinds(false);
     closeModal();
+    closeSidebar();
+    closeGlobalSearch();
     vi.clearAllMocks();
     rooms.state.activeRoomId = "b";
     rooms.state.showInbox = false;
@@ -174,6 +181,37 @@ describe("channel navigation", () => {
         // Ctrl+B: the room before this one.
         handleKeybindDown(key("b", { ctrlKey: true }, "KeyB"));
         expect(rooms.navigateToRoom).toHaveBeenLastCalledWith("b");
+    });
+});
+
+describe("without a room", () => {
+    const search = () => key("f", { ctrlKey: true }, "KeyF");
+
+    it("search opens the room's panel, or the search page when no room is open", () => {
+        expect(handleKeybindDown(search())).toBe(true);
+        expect(interfaceState.sidebar).toBe("search");
+        expect(interfaceState.globalSearchOpen).toBe(false);
+        closeSidebar();
+
+        rooms.state.activeRoomId = null;
+        rooms.state.activeSpaceId = "!s1";
+        expect(handleKeybindDown(search())).toBe(true);
+        expect(interfaceState.sidebar).toBeNull();
+        expect(interfaceState.globalSearchOpen).toBe(true);
+        expect(interfaceState.globalSearchSpaceId).toBe("!s1");
+        handleKeybindDown(search());
+        expect(interfaceState.globalSearchOpen).toBe(false);
+        rooms.state.activeSpaceId = null;
+    });
+
+    it("the notifications list opens, a room's own panels don't", () => {
+        rooms.state.activeRoomId = null;
+        setKeybind("toggleInbox", parseBinding("Mod+Alt+I")!);
+        setKeybind("togglePins", parseBinding("Mod+Alt+P")!);
+        const mods = { ctrlKey: true, altKey: true };
+        expect(handleKeybindDown(key("p", mods, "KeyP"))).toBe(false);
+        expect(handleKeybindDown(key("i", mods, "KeyI"))).toBe(true);
+        expect(interfaceState.sidebar).toBe("notifications");
     });
 });
 

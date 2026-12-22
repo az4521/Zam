@@ -1,6 +1,7 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
     import Avatar from "$lib/components/ui/Avatar.svelte";
+    import RoomlessTools from "$lib/components/layout/RoomlessTools.svelte";
     import {
         getRoomAvatar,
         getRoomDisplayName,
@@ -94,6 +95,7 @@
         <h2 class="font-semibold text-zam-textPrimary">
             {t("inboxPanel.inbox")}
         </h2>
+        <RoomlessTools />
     </div>
 
     <div class="flex-1 overflow-y-auto p-4">

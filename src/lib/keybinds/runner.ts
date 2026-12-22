@@ -34,6 +34,8 @@ import {
     openComposerPicker,
     openSidebar,
     closeSidebar,
+    openGlobalSearch,
+    closeGlobalSearch,
     type SidebarId,
 } from "$lib/stores/interface.svelte";
 import {
@@ -188,10 +190,18 @@ function goRoom(id: string | null): boolean {
 
 const roomOpen = () => !!roomsState.activeRoomId && !roomsState.showInbox;
 
-function toggleSidebar(id: SidebarId): boolean {
-    if (!roomOpen()) return false;
+function toggleSidebar(id: SidebarId, needsRoom = true): boolean {
+    if (needsRoom && !roomOpen()) return false;
     if (interfaceState.sidebar === id) closeSidebar();
     else openSidebar(id, () => {});
+    return true;
+}
+
+/** The room's search panel, or the search page when no room is showing. */
+function toggleSearch(): boolean {
+    if (interfaceState.globalSearchOpen) closeGlobalSearch();
+    else if (roomOpen()) return toggleSidebar("search");
+    else openGlobalSearch(roomsState.activeSpaceId ?? undefined);
     return true;
 }
 
@@ -273,11 +283,11 @@ function run(id: KeybindAction): boolean {
             interfaceState.composerUpload();
             return true;
         case "search":
-            return toggleSidebar("search");
+            return toggleSearch();
         case "togglePins":
             return toggleSidebar("pinned");
         case "toggleInbox":
-            return toggleSidebar("notifications");
+            return toggleSidebar("notifications", false);
         case "toggleMembers":
             return toggleSidebar("members");
         case "toggleMute":
