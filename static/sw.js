@@ -3219,6 +3219,7 @@ function claimShownEvent(key, now = Date.now()) {
 	return false;
 }
 
+// #region pushPayload
 function unwrapPushPayload(json) {
 	if (!json || typeof json !== "object") return {};
 	const n =
@@ -3252,8 +3253,31 @@ function unwrapPushPayload(json) {
 			}
 		}
 	}
+	// Sygnal's webpush pushkin flattens the counts to the top level
+	// (`unread`, `missed_calls`); the raw Matrix shape nests them.
+	if (!n.counts || typeof n.counts !== "object") {
+		const counts = {};
+		if (typeof n.unread === "number") counts.unread = n.unread;
+		if (typeof n.missed_calls === "number") {
+			counts.missed_calls = n.missed_calls;
+		}
+		if (Object.keys(counts).length > 0) n.counts = counts;
+		else delete n.counts;
+	}
 	return n;
 }
+
+// A push naming no room and no event is a badge refresh, never a message.
+// Synapse and tuwunel send one after a read receipt moves. An unread count of
+// 0 may be left out on the way, so a push that only names our account counts.
+function isBadgePush(data) {
+	return (
+		!data.room_id &&
+		!data.event_id &&
+		!!(data.counts || data.zam_tag || data.zam_account)
+	);
+}
+// #endregion pushPayload
 
 self.addEventListener("push", (event) => {
 	let data = {};
@@ -3284,7 +3308,7 @@ self.addEventListener("push", (event) => {
 	// which rooms still showing a notification are read now and close those.
 	// The silent placeholder keeps iOS Safari from revoking the subscription
 	// over a push that showed nothing (it sends one per read).
-	if (!data.room_id && !data.event_id && data.counts) {
+	if (isBadgePush(data)) {
 		event.waitUntil(
 			(async () => {
 				await Promise.race([
@@ -3315,7 +3339,10 @@ self.addEventListener("push", (event) => {
 	// cost of the feature, not a bug: a popup for a message the user already
 	// read is the worse outcome. This path returned without showing anything
 	// before the change too — the precedent is already here.
-	if (data.counts && data.counts.unread === 0) {
+	// A push that names an event is a message: its count can be 0 for other
+	// reasons, so it takes the normal path, which skips it once it is
+	// confirmed read.
+	if (!data.event_id && data.counts && data.counts.unread === 0) {
 		// Scoped to the room and account the push names. A clear push without
 		// a room_id tells us nothing about WHICH notification is stale, and
 		// closing all of them would hide genuinely unread rooms.

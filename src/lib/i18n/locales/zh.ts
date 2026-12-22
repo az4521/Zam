@@ -154,6 +154,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "accountSettings.phone": "手机",
     "accountSettings.thisServerDoesNotAllowManaging":
         "此服务器不允许在本应用中管理它们。",
+    "accountSettings.threePidsManagedByProvider":
+        "它们由你的登录提供方在其账户页面中管理。",
     "accountSettings.logOut": "登出",
     "accountSettings.lastDeviceTitle": "这是你唯一已登录的设备",
     "accountSettings.lastDeviceBackedUp":
@@ -2984,14 +2986,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "homeLanding.homeserver.signInOAuth": "OAuth（新一代认证）",
     "homeLanding.homeserver.signInPassword": "密码",
     "homeLanding.homeserver.moreDetails": "更多详情",
+    "spaceLandingPanel.subspaces": "子空间",
     "spaceLandingPanel.yourRooms": "你的房间",
     "spaceLandingPanel.loadingRooms": "正在加载房间…",
     "spaceLandingPanel.browseRooms": "浏览房间",
     "spaceLandingPanel.youHavenTJoinedARoom":
         "你还没有加入 {spaceName} 中的任何房间。选一个开始吧。",
-    "spaceLandingPanel.nothingJoinedHereYet": "这里还没有加入任何内容",
-    "spaceLandingPanel.onlyOtherSpacesLiveInsideOpen":
-        "{spaceName} 内只有其他空间，请从房间列表中打开一个来浏览其房间。",
     "spaceLandingPanel.thereAreNoRoomsInYet": "{spaceName} 中还没有房间。",
     "spaceLandingPanel.thisSpace": "此空间",
     "spaceLandingPanel.couldnTJoinTryItFrom":

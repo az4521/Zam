@@ -162,6 +162,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "accountSettings.phone": "Телефон",
     "accountSettings.thisServerDoesNotAllowManaging":
         "Цей сервер не дозволяє керувати ними з цього застосунку.",
+    "accountSettings.threePidsManagedByProvider":
+        "Ними можна керувати на сторінці облікового запису вашого постачальника входу.",
     "accountSettings.logOut": "Вийти",
     "accountSettings.lastDeviceTitle":
         "Це ваш єдиний пристрій із виконаним входом",
@@ -3251,14 +3253,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "homeLanding.homeserver.signInOAuth": "OAuth (нова автентифікація)",
     "homeLanding.homeserver.signInPassword": "Пароль",
     "homeLanding.homeserver.moreDetails": "Докладніше",
+    "spaceLandingPanel.subspaces": "Підпростори",
     "spaceLandingPanel.yourRooms": "Ваші кімнати",
     "spaceLandingPanel.loadingRooms": "Завантаження кімнат…",
     "spaceLandingPanel.browseRooms": "Огляд кімнат",
     "spaceLandingPanel.youHavenTJoinedARoom":
         "Ви ще не приєдналися до жодної кімнати в {spaceName}. Виберіть одну, щоб почати.",
-    "spaceLandingPanel.nothingJoinedHereYet": "Тут ще нічого не приєднано",
-    "spaceLandingPanel.onlyOtherSpacesLiveInsideOpen":
-        "У {spaceName} містяться лише інші простори; відкрийте один зі списку кімнат, щоб переглянути його кімнати.",
     "spaceLandingPanel.thereAreNoRoomsInYet": "У {spaceName} ще немає кімнат.",
     "spaceLandingPanel.thisSpace": "цей простір",
     "spaceLandingPanel.couldnTJoinTryItFrom":

@@ -1367,18 +1367,22 @@
      on the left edge, so the two never overlap). A live screen share swaps the
      speaker glyph for a red LIVE pill. `ring` matches the rail background so
      the badge reads as a cut-out. -->
+<!-- Kept above the button's bottom edge: one hanging below it is covered by
+     the mention badge of the next button. -->
 {#snippet voiceBadge(v: SpaceVoiceSummary, small: boolean)}
     {#if v.active}
         {#if v.live}
             <span
-                class="absolute -end-1.5 -bottom-1.5 h-4 px-1 rounded bg-zam-danger text-white text-[9px] font-bold leading-4 tracking-wide ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                class="absolute -end-1.5 h-4 px-1 rounded bg-zam-danger text-white text-[9px] font-bold leading-4 tracking-wide ring-[3px] ring-zam-backgroundTertiary pointer-events-none {small
+                    ? 'bottom-[3px]'
+                    : 'bottom-0'}"
                 aria-hidden="true">{t("spaceSidebar.liveBadge")}</span
             >
         {:else}
             <span
-                class="absolute -end-1.5 -bottom-1.5 rounded-full bg-zam-textPositive text-white flex items-center justify-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none {small
-                    ? 'w-4 h-4'
-                    : 'w-[18px] h-[18px]'}"
+                class="absolute -end-1.5 rounded-full bg-zam-textPositive text-white flex items-center justify-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none {small
+                    ? 'bottom-[3px] w-4 h-4'
+                    : 'bottom-0 w-[18px] h-[18px]'}"
                 aria-hidden="true"
             >
                 <Volume2 size={small ? 10 : 11} />

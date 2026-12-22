@@ -157,6 +157,12 @@
     const canManageThreePids = $derived(
         serverSupports("change3pid", capabilities),
     );
+    // The account belongs to an external sign-in provider (MAS). A session
+    // signed in with a password or SSO on such a server counts too: the
+    // homeserver refuses password changes and advertises the account page.
+    const providerManaged = $derived(
+        oauthSession || (accountUrl !== null && !canChangePassword),
+    );
     const passwordProblem = $derived(
         validatePasswordChange({
             current: currentPassword,
@@ -170,12 +176,10 @@
     );
 
     async function load() {
-        if (oauthSession) {
-            void getAccountManagementUrl().then((u) => (accountUrl = u));
-            void getAccountManagementUrl("org.matrix.account_deactivate").then(
-                (u) => (deactivateUrl = u),
-            );
-        }
+        void getAccountManagementUrl().then((u) => (accountUrl = u));
+        void getAccountManagementUrl("org.matrix.account_deactivate").then(
+            (u) => (deactivateUrl = u),
+        );
         try {
             const profile = await fetchOwnProfile();
             displayName = profile.displayName ?? "";
@@ -548,7 +552,7 @@
         >
             {t("accountSettings.password")}
         </p>
-        {#if oauthSession}
+        {#if providerManaged}
             <p class="text-sm text-zam-textMuted mb-3">
                 {t("accountSettings.managedByProvider")}
             </p>
@@ -630,9 +634,13 @@
         {#if !securityLoaded}
             <p class="text-sm text-zam-textMuted">{t("common.loading")}</p>
         {:else if threePids.length === 0}
-            <p class="text-sm text-zam-textMuted">
-                {t("accountSettings.noEmailAddressesOrPhoneNumbers")}
-            </p>
+            <!-- The provider keeps its own list, so an empty one here says
+                 nothing: only the line below is shown. -->
+            {#if canManageThreePids || !providerManaged}
+                <p class="text-sm text-zam-textMuted">
+                    {t("accountSettings.noEmailAddressesOrPhoneNumbers")}
+                </p>
+            {/if}
         {:else}
             {#each threePids as identifier (identifier.medium + identifier.address)}
                 <div
@@ -651,7 +659,9 @@
         {/if}
         {#if securityLoaded && !canManageThreePids}
             <p class="mt-2 text-xs text-zam-textMuted">
-                {t("accountSettings.thisServerDoesNotAllowManaging")}
+                {providerManaged
+                    ? t("accountSettings.threePidsManagedByProvider")
+                    : t("accountSettings.thisServerDoesNotAllowManaging")}
             </p>
         {/if}
     </section>
@@ -691,14 +701,14 @@
         >
     {/if}
 
-    {#if !oauthSession || deactivateUrl || accountUrl}
+    {#if !providerManaged || deactivateUrl || accountUrl}
         <section class="pt-4 border-t border-zam-divider space-y-3">
             <p
                 class="text-xs font-semibold text-zam-danger uppercase tracking-wide"
             >
                 {t("accountSettings.dangerZone")}
             </p>
-            {#if oauthSession}
+            {#if providerManaged}
                 {#if deactivateUrl ?? accountUrl}
                     <a
                         href={deactivateUrl ?? accountUrl}

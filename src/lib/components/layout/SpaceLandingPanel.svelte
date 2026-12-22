@@ -2,7 +2,12 @@
     import { t } from "$lib/i18n";
     import { Hash, Menu, Search } from "lucide-svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
-    import { roomsState, setActiveRoom } from "$lib/stores/rooms.svelte";
+    import {
+        roomsState,
+        setActiveRoom,
+        setActiveSpace,
+    } from "$lib/stores/rooms.svelte";
+    import { matrixErrorMessage } from "$lib/utils/knock";
     import { openGlobalSearch } from "$lib/stores/interface.svelte";
     import {
         getRoomAvatar,
@@ -70,6 +75,22 @@
         roomsState.hierarchyLoading && roomsState.spaceHierarchy.length === 0,
     );
 
+    /** Open a child space, keeping this one as the way back to its rooms. */
+    function openSubspace(child: SpaceChildInfo) {
+        const parentId = roomsState.activeSpaceId;
+        setActiveSpace(
+            child.roomId,
+            parentId
+                ? {
+                      parentId: roomsState.spaceDrillParentId ?? parentId,
+                      name: child.name,
+                      depth: roomsState.spaceDrillDepth + 1,
+                  }
+                : undefined,
+            { overview: true },
+        );
+    }
+
     async function handleJoin(child: SpaceChildInfo) {
         const roomId = child.roomId;
         joiningIds = new Set(joiningIds).add(roomId);
@@ -78,9 +99,14 @@
             roomsState.spaceHierarchy = roomsState.spaceHierarchy.map((r) =>
                 r.roomId === roomId ? { ...r, isJoined: true } : r,
             );
-            setActiveRoom(roomId);
+            // A joined subspace stays listed here, now with an Open button.
+            if (!child.isSpace) setActiveRoom(roomId);
         } catch (err) {
             console.error("Failed to join room:", err);
+            if (child.isSpace) {
+                showErrorToast(matrixErrorMessage(err, t("joins.failed")));
+                return;
+            }
             // The sidebar's Browse Channels list owns the knock/request flow —
             // point at it rather than growing a second copy here.
             showErrorToast(
@@ -258,21 +284,8 @@
                     {/each}
                 </ul>
             </div>
-        {:else if joinedRooms.length > 0}
-            <!-- The home page above already lists everything. -->
-        {:else if childSpaces.length > 0}
-            <div
-                class="h-full flex flex-col items-center justify-center text-center"
-            >
-                <h2 class="text-xl font-bold text-zam-textPrimary mb-2">
-                    {t("spaceLandingPanel.nothingJoinedHereYet")}
-                </h2>
-                <p class="text-zam-textMuted max-w-sm">
-                    {t("spaceLandingPanel.onlyOtherSpacesLiveInsideOpen", {
-                        spaceName,
-                    })}
-                </p>
-            </div>
+        {:else if joinedRooms.length > 0 || childSpaces.length > 0}
+            <!-- Already listed above, or in the subspaces below. -->
         {:else}
             <div
                 class="h-full flex flex-col items-center justify-center text-center"
@@ -280,6 +293,72 @@
                 <p class="text-zam-textMuted max-w-sm">
                     {t("spaceLandingPanel.thereAreNoRoomsInYet", { spaceName })}
                 </p>
+            </div>
+        {/if}
+        {#if childSpaces.length > 0}
+            <div class="max-w-2xl mx-auto mt-8 first:mt-0">
+                <h2
+                    class="mb-2 text-sm font-semibold uppercase tracking-wide text-zam-textMuted"
+                >
+                    {t("spaceLandingPanel.subspaces")}
+                </h2>
+                <ul class="flex flex-col gap-2">
+                    {#each childSpaces as child (child.roomId)}
+                        {@const joined =
+                            (void roomsState.roomsTick, isJoinedNow(child))}
+                        <li
+                            class="flex items-center gap-3 p-3 rounded-lg bg-zam-backgroundSecondary"
+                        >
+                            <div class="shrink-0" aria-hidden="true">
+                                <Avatar
+                                    src={child.avatarUrl}
+                                    name={child.name || child.roomId}
+                                    id={child.roomId}
+                                    size={32}
+                                    rounded="lg"
+                                />
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p
+                                    class="font-semibold text-zam-textPrimary truncate"
+                                >
+                                    {child.name || child.roomId}
+                                </p>
+                                {#if child.topic}
+                                    <p
+                                        class="text-sm text-zam-textMuted truncate"
+                                    >
+                                        {child.topic}
+                                    </p>
+                                {/if}
+                            </div>
+                            <span
+                                class="text-xs text-zam-textMuted shrink-0 hidden sm:inline"
+                                >{t("common.memberCount", {
+                                    count: child.numMembers,
+                                })}</span
+                            >
+                            {#if joined}
+                                <button
+                                    onclick={() => openSubspace(child)}
+                                    class="px-4 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary text-sm font-semibold transition-colors shrink-0"
+                                >
+                                    {t("roomDirectory.open")}
+                                </button>
+                            {:else}
+                                <button
+                                    onclick={() => handleJoin(child)}
+                                    disabled={joiningIds.has(child.roomId)}
+                                    class="px-4 py-1.5 rounded bg-zam-accent hover:bg-zam-accentHover disabled:opacity-50 text-white text-sm font-semibold transition-colors shrink-0"
+                                >
+                                    {joiningIds.has(child.roomId)
+                                        ? t("common.joining")
+                                        : t("common.join")}
+                                </button>
+                            {/if}
+                        </li>
+                    {/each}
+                </ul>
             </div>
         {/if}
     </div>

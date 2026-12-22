@@ -5,7 +5,7 @@
     import {
         pushDebug,
         verifyPushGateways,
-        PUSH_GATEWAY_NOTIFY_URL,
+        activePushGatewayUrl,
     } from "$lib/push";
     import { isIos } from "$lib/utils/mobileNative";
     import { IOS_PUSH_PWA_URL } from "$lib/utils/iosSideloadPush";
@@ -40,7 +40,7 @@
                 ? pushDebug.upGateway
                 : isIos() && pushDebug.provider === "pwa"
                   ? IOS_PUSH_PWA_URL
-                  : PUSH_GATEWAY_NOTIFY_URL}
+                  : activePushGatewayUrl()}
         </p>
         {#if gatewayStatus?.status === "mismatch"}
             <p class="text-xs text-zam-danger mt-1">

@@ -1305,6 +1305,9 @@
             isThread: bridgedThreadParent(room.roomId) !== null,
         });
     });
+    const headerAvatar = $derived(
+        (void roomsState.roomsTick, getRoomAvatar(room)),
+    );
     // Re-reads the live Room's state; depends on roomsTick to refresh when the
     // m.room.encryption state event lands (the Room mutates in place).
     const roomEncrypted = $derived(
@@ -3716,7 +3719,15 @@
             {#if dmPartner}
                 <!-- A DM shows its partner's avatar with their presence dot,
                      like Discord's header. -->
-                <div class="relative flex-shrink-0">
+                <!-- The icon opens the room info like the name beside it, which
+                     is the control keyboards and screen readers use. -->
+                <button
+                    type="button"
+                    tabindex="-1"
+                    aria-label={roomName}
+                    onclick={openRoomInfo}
+                    class="relative flex-shrink-0"
+                >
                     <Avatar
                         src={getRoomAvatar(room)}
                         name={roomName}
@@ -3729,13 +3740,28 @@
                             presenceDot(dmState),
                         )}"
                     ></span>
-                </div>
+                </button>
             {:else}
-                <ChannelTypeIcon
-                    kind={headerIconKind}
-                    size={20}
-                    class="text-zam-textMuted flex-shrink-0"
-                />
+                <!-- The Classic room list shows room pictures, so its header
+                     does too. -->
+                <button
+                    type="button"
+                    tabindex="-1"
+                    aria-label={roomName}
+                    onclick={openRoomInfo}
+                    class="flex-shrink-0 text-zam-textMuted hover:text-zam-textPrimary"
+                >
+                    {#if settingsState.roomListStyle === "classic"}
+                        <Avatar
+                            src={headerAvatar}
+                            name={roomName}
+                            id={room.roomId}
+                            size={28}
+                        />
+                    {:else}
+                        <ChannelTypeIcon kind={headerIconKind} size={20} />
+                    {/if}
+                </button>
             {/if}
             <!-- The name keeps its natural width (flex: 0 1 auto) so it is shown
                  in full whenever it fits; the topic takes only the space left over

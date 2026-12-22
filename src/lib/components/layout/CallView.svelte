@@ -92,7 +92,10 @@
         callControlMode,
         isRecentlyLeftHere,
     } from "$lib/utils/voiceCall";
-    import { screenShareSupportedHere } from "$lib/utils/videoTiles";
+    import {
+        assignCameras,
+        screenShareSupportedHere,
+    } from "$lib/utils/videoTiles";
     import { widgetIdFromTileKey } from "$lib/utils/callWidgets";
     import {
         canManageWidgets,
@@ -206,22 +209,26 @@
     // here. Split so a camera can replace a participant's avatar while their
     // screenshare gets its own tile. Gated on voiceTick like every other
     // live-object read.
-    const cameraByIdentity = $derived(
+    const cameras = $derived(
         (void voiceCallState.voiceTick,
-        new Map(
+        assignCameras(
+            participants,
             inThisCall
-                ? voiceCallState.videoTiles
-                      .filter((t) => t.source === "camera")
-                      .map((t) => [t.identity, t])
+                ? voiceCallState.videoTiles.filter((t) => t.source === "camera")
                 : [],
         )),
     );
+    // Tiles of their own: screenshares, and the cameras of a participant's
+    // further devices.
     const screenTiles = $derived(
         (void voiceCallState.voiceTick,
         inThisCall
-            ? voiceCallState.videoTiles.filter(
-                  (t) => t.source === "screenshare",
-              )
+            ? [
+                  ...voiceCallState.videoTiles.filter(
+                      (t) => t.source === "screenshare",
+                  ),
+                  ...cameras.extra,
+              ]
             : []),
     );
     const focusedTile = $derived(
@@ -301,18 +308,28 @@
         identity: string,
         source: "camera" | "screenshare",
     ): string {
-        const userId = identity.slice(0, identity.lastIndexOf(":"));
-        if (userId === auth.userId)
-            return source === "screenshare"
-                ? t("callView.yourScreen")
-                : t("callView.you");
+        const split = identity.lastIndexOf(":");
+        const userId = identity.slice(0, split);
         const name = getMemberName(room, userId);
-        return source === "screenshare"
-            ? t("callView.sScreen", { name })
-            : name;
-    }
-    function isLocalIdentity(identity: string): boolean {
-        return identity.slice(0, identity.lastIndexOf(":")) === auth.userId;
+        const label =
+            userId === auth.userId
+                ? source === "screenshare"
+                    ? t("callView.yourScreen")
+                    : t("callView.you")
+                : source === "screenshare"
+                  ? t("callView.sScreen", { name })
+                  : name;
+        // Joined from several devices: say which one this is.
+        const devices = devicesOf.get(userId) ?? [];
+        if (devices.length < 2) return label;
+        const [device] = callDeviceLabelsFor(
+            userId,
+            devices.filter((d) => d.deviceId === identity.slice(split + 1)),
+            auth.userId,
+            getOwnDeviceId(),
+            t("callView.thisDevice"),
+        );
+        return device ? `${label} (${device})` : label;
     }
 
     // A tile's primary action lives on its wrapper <div> (click, contextmenu,
@@ -648,7 +665,7 @@
                             focusedTile.source,
                         )}
                         mirror={focusedTile.source === "camera" &&
-                            isLocalIdentity(focusedTile.identity) &&
+                            focusedTile.isLocal &&
                             settingsState.mirrorCamera}
                     />
                     <button
@@ -705,8 +722,11 @@
                             {tile}
                             label={tileLabel(tile.identity, tile.source)}
                             compact
+                            mirror={tile.source === "camera" &&
+                                tile.isLocal &&
+                                settingsState.mirrorCamera}
                         />
-                        {#if isLocalIdentity(tile.identity)}
+                        {#if tile.isLocal && tile.source === "screenshare"}
                             <button
                                 type="button"
                                 class="{TILE_MENU_BTN} top-0.5 start-0.5 p-1"
@@ -743,8 +763,7 @@
                     </div>
                 {/each}
                 {#each participants as p (p.userId)}
-                    {@const identity = `${p.userId}:${p.deviceId}`}
-                    {@const cam = cameraByIdentity.get(identity)}
+                    {@const cam = cameras.byUser.get(p.userId)}
                     {@const name =
                         (void roomsState.roomsTick,
                         getMemberName(room, p.userId))}
@@ -785,7 +804,7 @@
                                 tile={cam}
                                 label={name}
                                 compact
-                                mirror={isLocalIdentity(identity) &&
+                                mirror={cam.isLocal &&
                                     settingsState.mirrorCamera}
                             />
                             <button
@@ -867,8 +886,11 @@
                         <VideoTile
                             {tile}
                             label={tileLabel(tile.identity, tile.source)}
+                            mirror={tile.source === "camera" &&
+                                tile.isLocal &&
+                                settingsState.mirrorCamera}
                         />
-                        {#if isLocalIdentity(tile.identity)}
+                        {#if tile.isLocal && tile.source === "screenshare"}
                             <button
                                 type="button"
                                 class="{TILE_MENU_BTN} top-0.5 start-0.5 p-1"
@@ -907,8 +929,7 @@
                 {/each}
 
                 {#each participants as p (p.userId)}
-                    {@const identity = `${p.userId}:${p.deviceId}`}
-                    {@const cam = cameraByIdentity.get(identity)}
+                    {@const cam = cameras.byUser.get(p.userId)}
                     {@const name =
                         (void roomsState.roomsTick,
                         getMemberName(room, p.userId))}
@@ -916,7 +937,7 @@
                         (void roomsState.roomsTick,
                         getMemberAvatar(room, p.userId))}
                     {@const status = callTileStatus({
-                        isOwn: isLocalIdentity(identity),
+                        isOwn: p.userId === auth.userId,
                         remoteMuted: muted.has(p.userId),
                         speaking: speaking.has(p.userId),
                         locallyMuted: participantAudioFor(p.userId).muted,
@@ -964,7 +985,7 @@
                             <VideoTile
                                 tile={cam}
                                 label={name}
-                                mirror={isLocalIdentity(identity) &&
+                                mirror={cam.isLocal &&
                                     settingsState.mirrorCamera}
                             />
                             <button

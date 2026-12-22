@@ -19,7 +19,7 @@ import {
     mergeGatewayStatus,
     type PusherGatewayStatus,
 } from "$lib/utils/pusherVerification";
-import { webPushAppId } from "$lib/webPush";
+import { webPushAppId, webPushGatewayUrl } from "$lib/webPush";
 import { nativeNotificationIds } from "$lib/utils/nativeNotificationId";
 import { ensurePushTag } from "$lib/stores/accounts.svelte";
 import { pushTagPayload } from "$lib/utils/pushTag";
@@ -903,18 +903,32 @@ export async function verifyPushGateways(
                     p.device_display_name === ownDevice),
         );
         const appIds = isIos()
-            ? [APP_ID, IOS_BARK_APP_ID, IOS_NTFY_APP_ID, webPushAppId()]
-            : [APP_ID, webPushAppId()];
+            ? [APP_ID, IOS_BARK_APP_ID, IOS_NTFY_APP_ID]
+            : [APP_ID];
         const allowFullFormat = isIos()
             ? getIosSideloadPushConfig().sendUnencryptedThroughGateway
             : false;
-        const sygnal = checkPusherGateway(
+        const viaSygnal = pushers.filter((p) => !isUnifiedPush(p));
+        const native = checkPusherGateway(
             PUSH_GATEWAY_URL,
             appIds,
-            pushers.filter((p) => !isUnifiedPush(p)),
+            viaSygnal,
             null,
             allowFullFormat,
         );
+        // Web pushers go through their own gateway: a self-hosted deployment
+        // sets it in config.json. First in the merge on the web, so the
+        // expected URL is the one this app uses.
+        const web = checkPusherGateway(
+            webPushGatewayUrl(),
+            [webPushAppId()],
+            viaSygnal,
+            null,
+            allowFullFormat,
+        );
+        const sygnal = Capacitor.isNativePlatform()
+            ? mergeGatewayStatus(native, web)
+            : mergeGatewayStatus(web, native);
         // The pushers list is account-wide and each device keeps its own
         // zam_tag, so the tag is not compared here (it would flag every other
         // device). Our UnifiedPush pushers are only checkable once this device
@@ -928,7 +942,7 @@ export async function verifyPushGateways(
         return {
             status: "none",
             ours: 0,
-            expectedUrl: PUSH_GATEWAY_URL,
+            expectedUrl: activePushGatewayUrl(),
             mismatchedUrls: [],
         };
     }
@@ -947,7 +961,7 @@ export interface GatewayHealth {
 export async function checkGatewayHealth(): Promise<GatewayHealth> {
     let healthUrl: string;
     try {
-        const u = new URL(PUSH_GATEWAY_URL);
+        const u = new URL(activePushGatewayUrl());
         healthUrl = `${u.origin}/health`;
     } catch {
         return {
@@ -997,6 +1011,15 @@ export async function checkGatewayHealth(): Promise<GatewayHealth> {
     }
 }
 
-/** The configured gateway notify endpoint (for display). */
-export const PUSH_GATEWAY_NOTIFY_URL = PUSH_GATEWAY_URL;
-export const PUSH_APP_ID = APP_ID;
+/** The gateway notify endpoint this app's pushes go through: the web build's
+ *  can be set by the deployment's config.json. */
+export function activePushGatewayUrl(): string {
+    return Capacitor.isNativePlatform()
+        ? PUSH_GATEWAY_URL
+        : webPushGatewayUrl();
+}
+
+/** The app_id this app registers its pusher under. */
+export function activePushAppId(): string {
+    return Capacitor.isNativePlatform() ? APP_ID : webPushAppId();
+}

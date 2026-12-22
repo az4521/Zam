@@ -522,6 +522,21 @@ body {
 .own-bubble .reply-quote .text-zam-textMuted {
     color: rgb(255 255 255 / 0.82);
 }
+/* Inside a bubble the quote shares the message's background, so it gets a
+   frame of its own. Outside bubbles it stays a plain line. */
+.own-bubble .reply-quote,
+.other-bubble .reply-quote {
+    padding: 0.375rem 0.5rem;
+    border-radius: 0.5rem;
+}
+.own-bubble .reply-quote {
+    border: 1px solid rgb(255 255 255 / 0.3);
+    background: rgb(0 0 0 / 0.15);
+}
+.other-bubble .reply-quote {
+    border: 1px solid var(--zam-divider);
+    background: rgb(128 128 128 / 0.12);
+}
 /* Links in own bubbles: white + underline (computed link colour is ~1.8:1 on the bubble). */
 .own-bubble .message-body .room-mention,
 .own-bubble .message-body .group-mention,

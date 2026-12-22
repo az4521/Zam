@@ -153,6 +153,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "accountSettings.phone": "電話番号",
     "accountSettings.thisServerDoesNotAllowManaging":
         "このサーバーでは、このアプリから管理できません。",
+    "accountSettings.threePidsManagedByProvider":
+        "これらはサインインプロバイダのアカウントページで管理されています。",
     "accountSettings.logOut": "ログアウト",
     "accountSettings.lastDeviceTitle": "これは唯一のサインイン済みデバイスです",
     "accountSettings.lastDeviceBackedUp":
@@ -174,6 +176,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "homeLanding.homeserver.signInOAuth": "OAuth（次世代認証）",
     "homeLanding.homeserver.signInPassword": "パスワード",
     "homeLanding.homeserver.moreDetails": "詳細",
+    "spaceLandingPanel.subspaces": "サブスペース",
     "spaceLandingPanel.yourRooms": "参加中のルーム",
     "accountSettings.dangerZone": "危険な操作",
     "accountSettings.deactivateAccount": "アカウントを無効化…",
@@ -2878,10 +2881,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceLandingPanel.browseRooms": "ルームを探す",
     "spaceLandingPanel.youHavenTJoinedARoom":
         "{spaceName} のルームにまだ参加していません。1つ選んで始めてください。",
-    "spaceLandingPanel.nothingJoinedHereYet":
-        "ここにはまだ参加しているものがありません",
-    "spaceLandingPanel.onlyOtherSpacesLiveInsideOpen":
-        "{spaceName} には他のスペースしかないため、ルーム一覧から開いてルームを探してください。",
     "spaceLandingPanel.thereAreNoRoomsInYet":
         "{spaceName} にはまだルームがありません。",
     "spaceLandingPanel.thisSpace": "このスペース",

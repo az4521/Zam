@@ -21,8 +21,8 @@
     import {
         checkGatewayHealth,
         fetchRegisteredPushers,
-        PUSH_APP_ID,
-        PUSH_GATEWAY_NOTIFY_URL,
+        activePushAppId,
+        activePushGatewayUrl,
         pushDebug,
         type GatewayHealth,
         type RegisteredPusher,
@@ -421,8 +421,8 @@
                 ? t("debugSettings.yes")
                 : t("debugSettings.no"),
         ],
-        [t("debugSettings.gatewayUrl"), PUSH_GATEWAY_NOTIFY_URL],
-        [t("debugSettings.appId2"), PUSH_APP_ID],
+        [t("debugSettings.gatewayUrl"), activePushGatewayUrl()],
+        [t("debugSettings.appId2"), activePushAppId()],
         [t("debugSettings.notificationPermission"), pushDebug.permission],
         [
             t("debugSettings.fcmToken"),
@@ -460,8 +460,8 @@
     const matchingPusher = $derived(
         pushers?.find(
             (pusher) =>
-                pusher.app_id === PUSH_APP_ID &&
-                (pusher.url === PUSH_GATEWAY_NOTIFY_URL ||
+                pusher.app_id === activePushAppId() &&
+                (pusher.url === activePushGatewayUrl() ||
                     (!!pushDebug.upGateway &&
                         pusher.url === pushDebug.upGateway)),
         ) ?? null,

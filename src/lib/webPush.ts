@@ -39,7 +39,8 @@ const BUILD_VAPID_PUBLIC_KEY =
 // app_id for the Sygnal webpush app (distinct from the FCM/Android one).
 const BUILD_APP_ID = "moe.crafty.matrix.webpush";
 
-function pushGatewayUrl(): string {
+/** The notify endpoint this deployment's web push pushers use. */
+export function webPushGatewayUrl(): string {
     return runtimeConfig().pushGatewayUrl ?? BUILD_PUSH_GATEWAY_URL;
 }
 
@@ -201,7 +202,7 @@ async function registerWebPusher(
             pushkey: p256dh,
             lang: navigator.language || "en",
             data: {
-                url: pushGatewayUrl(),
+                url: webPushGatewayUrl(),
                 format: "event_id_only",
                 // Sygnal's webpush pushkin reads endpoint/auth from data and
                 // the p256dh key from the Matrix pusher pushkey.
@@ -233,7 +234,7 @@ async function registerWebPusher(
                 default_payload: p.data?.default_payload as unknown,
             }));
             const status = checkPusherGateway(
-                pushGatewayUrl(),
+                webPushGatewayUrl(),
                 [webPushAppId()],
                 list,
             );
@@ -241,7 +242,7 @@ async function registerWebPusher(
                 console.warn(
                     `[webpush] Push gateway mismatch: the homeserver routes this device's pushes to ${status.mismatchedUrls.join(
                         ", ",
-                    )} instead of ${pushGatewayUrl()}`,
+                    )} instead of ${webPushGatewayUrl()}`,
                 );
             }
         } catch {

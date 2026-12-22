@@ -162,6 +162,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "accountSettings.phone": "Teléfono",
     "accountSettings.thisServerDoesNotAllowManaging":
         "Este servidor no permite gestionarlos desde esta aplicación.",
+    "accountSettings.threePidsManagedByProvider":
+        "Se gestionan en la página de cuenta de tu proveedor de inicio de sesión.",
     "accountSettings.logOut": "Cerrar sesión",
     "accountSettings.lastDeviceTitle":
         "Este es tu único dispositivo con sesión iniciada",
@@ -3229,15 +3231,12 @@ const messages: Partial<Record<MessageKey, string>> = {
         "OAuth (autenticación de nueva generación)",
     "homeLanding.homeserver.signInPassword": "Contraseña",
     "homeLanding.homeserver.moreDetails": "Más detalles",
+    "spaceLandingPanel.subspaces": "Subespacios",
     "spaceLandingPanel.yourRooms": "Tus salas",
     "spaceLandingPanel.loadingRooms": "Cargando salas…",
     "spaceLandingPanel.browseRooms": "Explorar salas",
     "spaceLandingPanel.youHavenTJoinedARoom":
         "Todavía no te has unido a ninguna sala de {spaceName}. Elige una para empezar.",
-    "spaceLandingPanel.nothingJoinedHereYet":
-        "Todavía no te has unido a nada aquí",
-    "spaceLandingPanel.onlyOtherSpacesLiveInsideOpen":
-        "Dentro de {spaceName} solo hay otros espacios; abre uno desde la lista de salas para explorar sus salas.",
     "spaceLandingPanel.thereAreNoRoomsInYet":
         "Todavía no hay salas en {spaceName}.",
     "spaceLandingPanel.thisSpace": "este espacio",

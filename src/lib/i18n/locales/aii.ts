@@ -2220,9 +2220,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceLandingPanel.browseRooms": "ܒܨܝ ܓܘܡ̈ܐ",
     "spaceLandingPanel.youHavenTJoinedARoom":
         "ܗܠ ܗܫܐ ܠܐ ܥܠܝܠܘܟ ܠܓܘܡܐ ܓܘ {spaceName}. ܓܒܝ ܚܕ ܩܐ ܫܘܪܝܐ.",
-    "spaceLandingPanel.nothingJoinedHereYet": "ܗܠ ܗܫܐ ܠܐ ܥܠܝܠܘܟ ܠܡܕܡ ܗܪܟܐ",
-    "spaceLandingPanel.onlyOtherSpacesLiveInsideOpen":
-        "ܒܣ ܚܘܕܪ̈ܐ ܐܚܪ̈ܢܐ ܐܝܬ ܓܘ {spaceName}، ܦܬܘܚ ܚܕ ܡܢ ܪܫܝܡܬܐ ܕܓܘܡ̈ܐ ܩܐ ܒܨܝܐ ܕܓܘܡ̈ܐ ܕܝܗܝ.",
     "spaceLandingPanel.thereAreNoRoomsInYet": "ܠܝܬ ܓܘܡ̈ܐ ܓܘ {spaceName} ܗܠ ܗܫܐ.",
     "spaceLandingPanel.thisSpace": "ܗܢܐ ܚܘܕܪܐ",
     "spaceLandingPanel.couldnTJoinTryItFrom":

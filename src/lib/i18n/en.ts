@@ -183,6 +183,8 @@ export const en = {
     "accountSettings.phone": "Phone",
     "accountSettings.thisServerDoesNotAllowManaging":
         "This server does not allow managing them from this app.",
+    "accountSettings.threePidsManagedByProvider":
+        "These are managed on your sign-in provider's account page.",
     "accountSettings.logOut": "Log Out",
     "accountSettings.lastDeviceTitle": "This is your only signed-in device",
     "accountSettings.lastDeviceBackedUp":
@@ -3206,14 +3208,12 @@ export const en = {
     "homeLanding.homeserver.signInOAuth": "OAuth (next-gen auth)",
     "homeLanding.homeserver.signInPassword": "Password",
     "homeLanding.homeserver.moreDetails": "More details",
+    "spaceLandingPanel.subspaces": "Subspaces",
     "spaceLandingPanel.yourRooms": "Your rooms",
     "spaceLandingPanel.loadingRooms": "Loading rooms…",
     "spaceLandingPanel.browseRooms": "Browse rooms",
     "spaceLandingPanel.youHavenTJoinedARoom":
         "You haven't joined a room in {spaceName} yet. Pick one to get started.",
-    "spaceLandingPanel.nothingJoinedHereYet": "Nothing joined here yet",
-    "spaceLandingPanel.onlyOtherSpacesLiveInsideOpen":
-        "Only other spaces live inside {spaceName}, open one from the room list to browse its rooms.",
     "spaceLandingPanel.thereAreNoRoomsInYet":
         "There are no rooms in {spaceName} yet.",
     "spaceLandingPanel.thisSpace": "this space",

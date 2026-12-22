@@ -382,6 +382,9 @@ export function selectHome(section: HomeSection): void {
         }
         // Clicking the Home (or DMs) button already on screen toggles between
         // its landing screen and its room, as clicking the active space does.
+        // With the overview setting the landing screen is what the button
+        // opens, so it stays there.
+        if (roomsState.showSpaceHome && overview) return;
         if (roomsState.showSpaceHome) {
             roomsState.showSpaceHome = false;
             showHomeSectionRoom();

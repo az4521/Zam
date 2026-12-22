@@ -61,6 +61,33 @@ export function buildVideoTiles(
     );
 }
 
+/**
+ * Which camera each participant's own tile shows, and the cameras left over.
+ * A user joined from several devices has one tile (`deviceId` is the earliest
+ * joined): it shows that device's camera, or another device's when that one
+ * has none on. Their further cameras come back in `extra` for separate tiles.
+ */
+export function assignCameras(
+    participants: { userId: string; deviceId: string }[],
+    cameras: VideoTileDescriptor[],
+): {
+    byUser: Map<string, VideoTileDescriptor>;
+    extra: VideoTileDescriptor[];
+} {
+    const byUser = new Map<string, VideoTileDescriptor>();
+    for (const p of participants) {
+        const own = cameras.filter((c) => c.userId === p.userId);
+        const cam =
+            own.find((c) => c.identity === `${p.userId}:${p.deviceId}`) ??
+            own[0];
+        if (cam) byUser.set(p.userId, cam);
+    }
+    const extra = cameras.filter(
+        (c) => byUser.has(c.userId) && byUser.get(c.userId) !== c,
+    );
+    return { byUser, extra };
+}
+
 /** Spotlight selection. Manual focus (a non-null `current` still present)
  *  always wins; a focus that left falls back to the grid; an unfocused grid
  *  auto-promotes the first screenshare that has just appeared, unless it is
