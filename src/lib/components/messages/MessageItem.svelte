@@ -5870,7 +5870,9 @@
     }
     :global(.message-body pre > .code-block-toggle) {
         position: sticky;
-        bottom: 0;
+        /* Sticky insets count from inside the pre's padding, so 0 would leave
+           a strip of text showing below the bar. */
+        bottom: -0.75rem;
         display: flex;
         justify-content: center;
         margin: 0 -0.75rem -0.75rem;
