@@ -3690,6 +3690,7 @@
                     <SpaceLandingPanel
                         isMobile={interfaceState.isMobile}
                         onMenuOpen={() => (interfaceState.leftOpen = true)}
+                        onOpenSettings={openRoomSettings}
                     />
                 {/await}
             {:else}

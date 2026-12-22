@@ -1,6 +1,6 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
-    import { Hash, Menu } from "lucide-svelte";
+    import { Hash, Menu, Settings } from "lucide-svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import RoomlessTools from "$lib/components/layout/RoomlessTools.svelte";
     import {
@@ -10,6 +10,8 @@
     } from "$lib/stores/rooms.svelte";
     import { matrixErrorMessage } from "$lib/utils/knock";
     import {
+        canOpenSpaceSettings,
+        getRoom,
         getRoomAvatar,
         getRoomsInSpace,
         getRoomTopic,
@@ -23,7 +25,13 @@
     let {
         isMobile,
         onMenuOpen,
-    }: { isMobile: boolean; onMenuOpen: () => void } = $props();
+        onOpenSettings,
+    }: {
+        isMobile: boolean;
+        onMenuOpen: () => void;
+        /** Open the settings of a room or space. */
+        onOpenSettings: (room: Room) => void;
+    } = $props();
 
     let joiningIds = $state(new Set<string>());
 
@@ -70,6 +78,18 @@
     const childSpaces = $derived(
         roomsState.spaceHierarchy.filter((r) => r.isSpace),
     );
+    /** This space or a joined subspace, when I may change its settings. A
+     *  drilled subspace is not in `spaces`, so look the room up directly. */
+    function manageableSpace(spaceId: string | null): Room | null {
+        void roomsState.roomsTick;
+        const space = spaceId ? getRoom(spaceId) : null;
+        return space?.getMyMembership() === "join" &&
+            canOpenSpaceSettings(space)
+            ? space
+            : null;
+    }
+    const settingsSpace = $derived(manageableSpace(roomsState.activeSpaceId));
+
     // Only claim emptiness once the hierarchy has actually answered.
     const stillLoading = $derived(
         roomsState.hierarchyLoading && roomsState.spaceHierarchy.length === 0,
@@ -122,6 +142,20 @@
     }
 </script>
 
+{#snippet spaceSettings()}
+    {#if settingsSpace}
+        {@const space = settingsSpace}
+        <button
+            onclick={() => onOpenSettings(space)}
+            class="p-2 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors shrink-0"
+            title={t("roomList.spaceSettings")}
+            aria-label={t("roomList.spaceSettings")}
+        >
+            <Settings size={18} />
+        </button>
+    {/if}
+{/snippet}
+
 <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
     {#if isMobile}
         <div
@@ -138,6 +172,7 @@
                 >{spaceName}</span
             >
             <RoomlessTools search="label" />
+            {@render spaceSettings()}
         </div>
     {/if}
 
@@ -145,6 +180,7 @@
         {#if !isMobile}
             <div class="max-w-2xl mx-auto mb-4 flex">
                 <RoomlessTools search="label" />
+                {@render spaceSettings()}
             </div>
         {/if}
         {#if roomsState.showSpaceHome}
@@ -167,10 +203,10 @@
                     </h2>
                     <ul class="flex flex-col gap-2">
                         {#each joinedRooms as room (room.roomId)}
-                            <li>
+                            <li class="flex items-center gap-1">
                                 <button
                                     onclick={() => setActiveRoom(room.roomId)}
-                                    class="w-full flex items-center gap-3 p-3 rounded-lg bg-zam-backgroundSecondary hover:bg-zam-messageHover text-left transition-colors"
+                                    class="flex-1 min-w-0 flex items-center gap-3 p-3 rounded-lg bg-zam-backgroundSecondary hover:bg-zam-messageHover text-left transition-colors"
                                 >
                                     {#if roomAvatarOf(room)}
                                         <div
@@ -194,6 +230,14 @@
                                         class="font-semibold text-zam-textPrimary truncate"
                                         >{room.name || room.roomId}</span
                                     >
+                                </button>
+                                <button
+                                    onclick={() => onOpenSettings(room)}
+                                    class="p-2 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors shrink-0"
+                                    title={t("roomList.roomSettings")}
+                                    aria-label={t("roomList.roomSettings")}
+                                >
+                                    <Settings size={18} />
                                 </button>
                             </li>
                         {/each}
@@ -293,6 +337,7 @@
                     {#each childSpaces as child (child.roomId)}
                         {@const joined =
                             (void roomsState.roomsTick, isJoinedNow(child))}
+                        {@const manageable = manageableSpace(child.roomId)}
                         <li
                             class="flex items-center gap-3 p-3 rounded-lg bg-zam-backgroundSecondary"
                         >
@@ -325,6 +370,16 @@
                                     count: child.numMembers,
                                 })}</span
                             >
+                            {#if manageable}
+                                <button
+                                    onclick={() => onOpenSettings(manageable)}
+                                    class="p-2 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors shrink-0"
+                                    title={t("roomList.spaceSettings")}
+                                    aria-label={t("roomList.spaceSettings")}
+                                >
+                                    <Settings size={18} />
+                                </button>
+                            {/if}
                             {#if joined}
                                 <button
                                     onclick={() => openSubspace(child)}

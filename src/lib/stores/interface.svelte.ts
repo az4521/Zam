@@ -186,7 +186,7 @@ export const interfaceState = $state({
     /** Closes the open sidebar (runs its cleanup). Set alongside `sidebar`. */
     sidebarClose: null as null | (() => void),
     /** Global message search (all joined rooms) fills the main area, in place
-     *  of the room, inbox or home view. Opened from the Home menu; closed by
+     *  of the room, inbox or home view. Opened from RoomlessTools; closed by
      *  Escape/back, its own close button, or any navigation (AppShell and
      *  MessageSearchPanel watch the room/space). Not a modal or sidebar. */
     globalSearchOpen: false,

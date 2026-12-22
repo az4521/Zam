@@ -13665,6 +13665,13 @@ export function getRoomPowerLevels(room: Room): PowerLevels {
     return normalizePowerLevels(content ?? null, creatorId);
 }
 
+/** Whether my power level lets me change anything in a space's settings. */
+export function canOpenSpaceSettings(space: Room): boolean {
+    const mine = getMyPowerLevel(space);
+    const pl = getRoomPowerLevels(space);
+    return mine >= pl.state_default || mine >= pl.kick || mine >= pl.ban;
+}
+
 /**
  * Keep the usage-limit store in step with the server-notice room(s): rooms
  * tagged m.server_notice, where Synapse pins an
