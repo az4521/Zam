@@ -39,19 +39,20 @@ Pick one:
 1. **Environment variables.** On start the container writes `config.json` from
    these (unset ones are left out):
 
-    | Variable                        | `config.json` key                                      |
-    | ------------------------------- | ------------------------------------------------------ |
-    | `ZAM_DEFAULT_HOMESERVER`        | `default_homeserver`                                   |
-    | `ZAM_DISABLE_CUSTOM_HOMESERVER` | `disable_custom_homeserver` (`true`/`false`)           |
-    | `ZAM_PUSH_GATEWAY_URL`          | `push_gateway_url`                                     |
-    | `ZAM_WEBPUSH_VAPID_PUBLIC_KEY`  | `webpush_vapid_public_key` (set it empty to turn off)  |
-    | `ZAM_WEBPUSH_APP_ID`            | `webpush_app_id`                                       |
-    | `ZAM_UPDATE_CHECK`              | `update_check` (`true`/`false`)                        |
-    | `ZAM_KLIPY_API_KEY`             | `klipy_api_key`                                        |
-    | `ZAM_TELEGRAM_PROXY_URL`        | `telegram_proxy_url`                                   |
-    | `ZAM_DISCORD_REFRESH_URL`       | `discord_refresh_url`                                  |
-    | `ZAM_SERVICE_KEY`               | `service_key`                                          |
-    | `ZAM_CONFIG_JSON`               | the whole file as one JSON string (overrides the rest) |
+    | Variable                        | `config.json` key                                           |
+    | ------------------------------- | ----------------------------------------------------------- |
+    | `ZAM_DEFAULT_HOMESERVER`        | `default_homeserver`                                        |
+    | `ZAM_DISABLE_CUSTOM_HOMESERVER` | `disable_custom_homeserver` (`true`/`false`)                |
+    | `ZAM_PUSH_GATEWAY_URL`          | `push_gateway_url`                                          |
+    | `ZAM_WEBPUSH_VAPID_PUBLIC_KEY`  | `webpush_vapid_public_key` (set it empty to turn off)       |
+    | `ZAM_WEBPUSH_APP_ID`            | `webpush_app_id`                                            |
+    | `ZAM_UPDATE_CHECK`              | `update_check` (`true`/`false`)                             |
+    | `ZAM_KLIPY_API_KEY`             | `klipy_api_key`                                             |
+    | `ZAM_TELEGRAM_PROXY_URL`        | `telegram_proxy_url`                                        |
+    | `ZAM_DISCORD_REFRESH_URL`       | `discord_refresh_url`                                       |
+    | `ZAM_SERVICE_KEY`               | `service_key`                                               |
+    | `ZAM_APPEARANCE`                | `appearance` (a JSON object, see [Appearance](#appearance)) |
+    | `ZAM_CONFIG_JSON`               | the whole file as one JSON string (overrides the rest)      |
 
 2. **A mounted file.** Mount it read-only and the variables are ignored:
 
@@ -165,9 +166,54 @@ stricter than the meta tag (or leave the header off).
 | `telegram_proxy_url`        | URL or `"off"` | off in the Docker image and in builds with `VITE_TG_PROXY_URL=off`        | Your own Telegram sticker proxy for the sticker pack importer ([docs/telegram-proxy.md](docs/telegram-proxy.md)). Off, users paste their own bot token.                                                    |
 | `discord_refresh_url`       | URL or `"off"` | off in the Docker image and in builds with `VITE_DISCORD_REFRESH_URL=off` | Your own Discord link refresh service (`services/discord-refresh-proxy`) for the desktop app's Discord favourites import. Off, users can enter their own in Settings.                                      |
 | `service_key`               | string         | none                                                                      | Shared key sent to the two services above. The official deployment's key is never sent to a service set here.                                                                                              |
+| `appearance`                | object         | none                                                                      | Default theme and appearance settings, see [Appearance](#appearance).                                                                                                                                      |
 
 Invalid values are ignored (that key keeps its default) rather than breaking the
 client.
+
+### Appearance
+
+`appearance` sets what users see until they choose something else in Settings >
+Appearance. Their own choice always wins, on every device their settings sync
+to, and changing a default later only affects users who never touched that
+setting.
+
+```json
+{
+    "appearance": {
+        "theme": "light",
+        "bubble_all_messages": true,
+        "right_align_own_messages": true,
+        "room_list_style": "classic"
+    }
+}
+```
+
+| Key                        | Values                                                 | Without it             |
+| -------------------------- | ------------------------------------------------------ | ---------------------- |
+| `theme`                    | `"dark"`, `"light"`, `"amoled"` or a `zam-theme:` code | `"dark"`               |
+| `language`                 | a language code such as `"de"`                         | the browser's language |
+| `right_align_own_messages` | `true`/`false`                                         | `false`                |
+| `bubble_all_messages`      | `true`/`false`                                         | `false`                |
+| `highlight_mentions`       | `true`/`false`                                         | `true`                 |
+| `show_name_colors`         | `true`/`false`                                         | `true`                 |
+| `keep_room_list_open`      | `true`/`false`                                         | `false`                |
+| `room_list_style`          | `"channels"` or `"classic"`                            | `"channels"`           |
+| `split_home_dms`           | `true`/`false`                                         | `false`                |
+| `open_overview_on_click`   | `true`/`false`                                         | `false`                |
+| `interface_scale`          | percent, 75 to 150                                     | `100`                  |
+| `message_text_scale`       | percent, 80 to 200                                     | `100`                  |
+| `message_font`             | `"system"`, `"inter"` or `"atkinson"`                  | `"system"`             |
+| `time_format`              | `"12h"` or `"24h"`                                     | `"12h"`                |
+| `date_format`              | `"default"`, `"iso"`, `"dmy"`, `"mdy"` or `"custom"`   | `"default"`            |
+| `custom_date_pattern`      | a pattern such as `"d MMM yyyy"`, for `"custom"`       | `"yyyy-MM-dd"`         |
+| `always_absolute_dates`    | `true`/`false`                                         | `false`                |
+| `reduce_motion`            | `true`/`false`                                         | `false`                |
+
+To use your own theme, make it in Settings > Appearance, press Copy next to the
+theme code and paste the code as `theme`. It is listed first in the theme list,
+read-only, as "Default" plus its name. A theme font is loaded from the
+homeserver it was uploaded to, through the user's own.
 
 ### When changes apply
 

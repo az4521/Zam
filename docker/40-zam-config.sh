@@ -49,6 +49,8 @@ add() {
 [ -n "${ZAM_TELEGRAM_PROXY_URL:-}" ] && add telegram_proxy_url "$(json_string "$ZAM_TELEGRAM_PROXY_URL")"
 [ -n "${ZAM_DISCORD_REFRESH_URL:-}" ] && add discord_refresh_url "$(json_string "$ZAM_DISCORD_REFRESH_URL")"
 [ -n "${ZAM_SERVICE_KEY:-}" ] && add service_key "$(json_string "$ZAM_SERVICE_KEY")"
+# Already JSON: an object of appearance defaults.
+[ -n "${ZAM_APPEARANCE:-}" ] && add appearance "$ZAM_APPEARANCE"
 
 if [ -n "$entries" ]; then
     printf '{\n%s\n}\n' "$entries" > "$target"

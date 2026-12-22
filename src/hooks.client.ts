@@ -6,7 +6,8 @@ installAndroidScriptTransform();
 // First, so everything logged from here on (crypto init included) is kept
 // for Settings > Debug Info > Client logs.
 import { installLogCapture } from "$lib/logCapture";
-import { initI18n } from "$lib/i18n";
+import { detectLocale, initI18n } from "$lib/i18n";
+import { loadRuntimeConfig } from "$lib/runtimeConfig";
 import {
     installStorageErrorHandlers,
     startStorageMonitor,
@@ -64,7 +65,10 @@ export const handleError: HandleClientError = async ({ error, status }) => {
 
 // Runs before the app starts and before any route module is imported, so
 // the active language's catalogue is in place for every `t()` call,
-// including module-level constants.
+// including module-level constants. Deployment settings (config.json) come
+// first: they can set the default language, and the settings store reads its
+// defaults from them the moment it is imported.
 export async function init(): Promise<void> {
-    await initI18n();
+    const { appearance } = await loadRuntimeConfig();
+    await initI18n(detectLocale(appearance?.language));
 }

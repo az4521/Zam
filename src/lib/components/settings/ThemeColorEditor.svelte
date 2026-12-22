@@ -62,7 +62,12 @@
         orderedPresetNames,
         isBuiltinPreset,
         defaultActivePresetName,
+        resolveActivePreset,
     } from "$lib/utils/themePreset";
+
+    /** A preset's look; the deployment's own theme is not in themePresets. */
+    const lookOf = (name: string) =>
+        resolveActivePreset(name, settingsState.themePresets);
 
     // Current edit state
     let draft = $state<ThemeColors>({
@@ -70,9 +75,7 @@
     });
     /** The theme CSS as shown in the editor. Saved on blur, shared with the
      *  theme code, and applied while the preset is active. */
-    let themeCss = $state(
-        settingsState.themePresets[settingsState.activePreset]?.css ?? "",
-    );
+    let themeCss = $state(lookOf(settingsState.activePreset).css ?? "");
     let saveNameInput = $state("");
     let importText = $state("");
     let importError = $state("");
@@ -124,11 +127,11 @@
     $effect(() => {
         const name = activePresetName;
         draft = untrack(() => ({ ...getPresetColors(name) }));
-        themeCss = untrack(() => settingsState.themePresets[name]?.css ?? "");
+        themeCss = untrack(() => lookOf(name).css ?? "");
     });
     const activeIsBuiltin = $derived(isBuiltinPreset(activePresetName));
     const activeFont = $derived<ThemeFont | null>(
-        settingsState.themePresets[activePresetName]?.font ?? null,
+        lookOf(activePresetName).font ?? null,
     );
     /** The repo theme the active preset was installed from, if any. */
     const activeSource = $derived(
@@ -162,7 +165,7 @@
     function selectPreset(name: string) {
         setActivePreset(name);
         draft = { ...getPresetColors(name) };
-        themeCss = settingsState.themePresets[name]?.css ?? "";
+        themeCss = lookOf(name).css ?? "";
         clearStagedFont();
     }
 

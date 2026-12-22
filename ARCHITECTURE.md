@@ -898,10 +898,12 @@ file can leave every test green.
   service-worker and web-push work needs.
 - `npm run build` — static output in `build/`. Deploy anywhere; SPA fallback is **`index.html`**
   (e.g. nginx `try_files $uri $uri/ /index.html;`). This is also the only place the CSP is applied.
-- Runtime deployment settings: the web build fetches `/config.json` in the root `+layout.ts`
-  `load` (`src/lib/runtimeConfig.ts`; cached copy first, refreshed in the background). Getters
-  in `config.ts`, `webPush.ts`, `klipy.ts` and `update.ts` prefer it over the build-time
-  defaults. Electron/Capacitor never read it. `Dockerfile` + `docker/` package the build with
+- Runtime deployment settings: the web build fetches `/config.json` in the client `init` hook
+  (`src/hooks.client.ts`, `src/lib/runtimeConfig.ts`; cached copy first, refreshed in the
+  background), before any route module is imported. Getters in `config.ts`, `webPush.ts`,
+  `klipy.ts` and `update.ts` prefer it over the build-time defaults. Its `appearance` object
+  (`appearanceDefaults.ts`) supplies `settings.svelte.ts` with fallbacks for settings nobody has
+  stored; `customizationSnapshot()` leaves those out so they never sync as the user's choice. Electron/Capacitor never read it. `Dockerfile` + `docker/` package the build with
   nginx; the release workflow's `docker` job pushes it to GHCR. See `SELF_HOSTING.md`.
 - `npm run check` — svelte-check. `npm run test` — Vitest, run-once. `npm run format` — Prettier.
 - `npm run lint` — `prettier --check .` (no ESLint). It must pass. `.prettierignore` excludes the

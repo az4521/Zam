@@ -53,10 +53,13 @@ export interface CustomPreset {
     updatedAt?: number;
 }
 
-interface BuiltinPreset {
+export interface BuiltinPreset {
     name: string;
     base: ThemeBase;
     colors: Partial<Record<ThemeTokenKey, string>>;
+    /** Only a deployment's own theme has these. */
+    font?: ThemeFont;
+    css?: string;
 }
 
 /**
@@ -69,20 +72,33 @@ export const BUILTIN_PRESETS: readonly BuiltinPreset[] = [
     { name: "Default AMOLED", base: "amoled", colors: {} },
 ] as const;
 
-const BUILTIN_NAMES = new Set(BUILTIN_PRESETS.map((p) => p.name));
+/** The preset used until the user picks one. A deployment can change it. */
+let defaultPreset: BuiltinPreset = BUILTIN_PRESETS[0];
+
+/** Set the default preset (config.json's theme), or null for Default Dark. A
+ *  preset that is not one of the built-ins is listed with them, read-only. */
+export function setDefaultPreset(preset: BuiltinPreset | null): void {
+    defaultPreset = preset ?? BUILTIN_PRESETS[0];
+}
+
+function findBuiltin(name: string): BuiltinPreset | undefined {
+    if (name === defaultPreset.name) return defaultPreset;
+    return BUILTIN_PRESETS.find((p) => p.name === name);
+}
 
 /**
- * Check if a name is one of the 3 reserved built-in preset names.
+ * Check if a name is one of the reserved, read-only preset names: the 3
+ * built-ins, and the deployment's own theme if it has one.
  */
 export function isBuiltinPreset(name: string): boolean {
-    return BUILTIN_NAMES.has(name);
+    return findBuiltin(name) !== undefined;
 }
 
 /**
  * The default active preset for new users.
  */
 export function defaultActivePresetName(): string {
-    return "Default Dark";
+    return defaultPreset.name;
 }
 
 /**
@@ -92,7 +108,11 @@ export function orderedPresetNames(
     customPresets: Record<string, CustomPreset>,
 ): string[] {
     const builtinNames = BUILTIN_PRESETS.map((p) => p.name);
-    const customNames = Object.keys(customPresets).sort();
+    if (!builtinNames.includes(defaultPreset.name))
+        builtinNames.unshift(defaultPreset.name);
+    const customNames = Object.keys(customPresets)
+        .filter((n) => !builtinNames.includes(n))
+        .sort();
     return [...builtinNames, ...customNames];
 }
 
@@ -100,7 +120,7 @@ export function orderedPresetNames(
  * Resolve a preset name to its base + colors.
  * For built-ins: returns { base, colors: {} }.
  * For known custom: returns that preset.
- * For unknown: falls back to Default Dark.
+ * For unknown (or none chosen): the default preset.
  */
 export function resolveActivePreset(
     name: string,
@@ -112,10 +132,8 @@ export function resolveActivePreset(
     css?: string;
 } {
     // Check built-ins first
-    const builtin = BUILTIN_PRESETS.find((p) => p.name === name);
-    if (builtin) {
-        return { base: builtin.base, colors: {} };
-    }
+    const builtin = findBuiltin(name);
+    if (builtin) return presetLook(builtin);
 
     // Check custom presets
     const custom = customPresets[name];
@@ -123,8 +141,16 @@ export function resolveActivePreset(
         return custom;
     }
 
-    // Fall back to Default Dark
-    return { base: "dark", colors: {} };
+    return presetLook(defaultPreset);
+}
+
+function presetLook({ base, colors, font, css }: BuiltinPreset) {
+    return {
+        base,
+        colors: { ...colors },
+        ...(font ? { font } : {}),
+        ...(css ? { css } : {}),
+    };
 }
 
 /**
@@ -246,7 +272,7 @@ export function sanitizeThemePresetSource(
 /**
  * Migrate a legacy theme setting to a built-in preset name.
  * Maps "dark"/"light"/"amoled" to their corresponding Default preset.
- * Anything else (null, undefined, unknown) defaults to "Default Dark".
+ * Anything else (null, undefined, unknown) gives the default preset.
  */
 export function migrateThemeToPresetName(
     theme: string | null | undefined,
@@ -260,5 +286,5 @@ export function migrateThemeToPresetName(
     if (theme === "amoled") {
         return BUILTIN_PRESETS[2].name; // "Default AMOLED"
     }
-    return defaultActivePresetName(); // "Default Dark"
+    return defaultActivePresetName();
 }

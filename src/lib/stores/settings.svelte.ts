@@ -50,6 +50,8 @@ import {
     serializeAudioMap,
     type ParticipantAudio,
 } from "$lib/utils/participantAudio";
+import { runtimeConfig } from "$lib/runtimeConfig";
+import { parseDeploymentTheme } from "$lib/utils/deploymentTheme";
 import { auth } from "$lib/stores/auth.svelte";
 import { accountsState, getActiveAccount } from "$lib/stores/accounts.svelte";
 import { showToast } from "$lib/stores/toasts.svelte";
@@ -106,6 +108,7 @@ import { sanitizeThemeColors, type ThemeColors } from "$lib/utils/themePalette";
 import {
     sanitizeCustomPreset,
     isBuiltinPreset,
+    setDefaultPreset,
     defaultActivePresetName,
     resolveActivePreset,
     forkFromEdit,
@@ -167,6 +170,15 @@ import {
 } from "$lib/utils/recentEmoji";
 
 const STORAGE_PREFIX = "settings:";
+
+/** The deployment's default appearance (config.json), loaded before this
+ *  module is. Each is used only while nothing is stored for that setting. */
+const appearance = runtimeConfig().appearance ?? {};
+const deploymentTheme = parseDeploymentTheme(appearance.theme);
+if (appearance.theme && !deploymentTheme) {
+    console.warn("config.json: appearance.theme is not a theme, ignoring it");
+}
+setDefaultPreset(deploymentTheme);
 
 /** A non-negative number setting (local-only), or `fallback`. */
 function readNonNegative(key: string, fallback: number): number {
@@ -295,10 +307,16 @@ function readSoundInterval(): number {
  *  latest activity, each row with its avatar and newest message). */
 export type RoomListStyle = "channels" | "classic";
 
+/** A pattern date-fns rejects would blank every timestamp in the app. */
+function defaultDatePattern(): string {
+    const p = appearance.customDatePattern;
+    return p && previewDatePattern(p) !== null ? p : "yyyy-MM-dd";
+}
+
 function readRoomListStyle(): RoomListStyle {
-    return readAccountString("roomListStyle") === "classic"
-        ? "classic"
-        : "channels";
+    const style =
+        readAccountString("roomListStyle") ?? appearance.roomListStyle;
+    return style === "classic" ? "classic" : "channels";
 }
 
 function readDmSortOrder(): DmSortOrder {
@@ -457,16 +475,23 @@ export const settingsState = $state({
         return resolved.base as Theme;
     },
     /** Timestamp display (device-global, like theme). See utils/timeFormat. */
-    timeClock: normalizeTimeClock(readString("timeClock")),
-    dateStyle: normalizeDateStyle(readString("dateStyle")),
+    timeClock: normalizeTimeClock(
+        readString("timeClock") ?? appearance.timeClock ?? null,
+    ),
+    dateStyle: normalizeDateStyle(
+        readString("dateStyle") ?? appearance.dateStyle ?? null,
+    ),
     /** Which tab the GIF picker opens on (device-global, like theme). */
     gifDefaultTab: normalizeGifTab(readString("gifDefaultTab")),
     /** Base URL of the user's own Discord link refresh service
      *  (services/discord-refresh-proxy), used by the Discord favourites
      *  import for GIFs uploaded to Discord. Device-global; "" when unset. */
     discordRefreshServiceUrl: readString("discordRefreshServiceUrl") ?? "",
-    customDatePattern: readString("customDatePattern") || "yyyy-MM-dd",
-    alwaysAbsolute: readBool("alwaysAbsolute", false),
+    customDatePattern: readString("customDatePattern") || defaultDatePattern(),
+    alwaysAbsolute: readBool(
+        "alwaysAbsolute",
+        appearance.alwaysAbsolute ?? false,
+    ),
     /** Show full Matrix ids (@user:server) instead of display names across
      *  the UI. Default OFF (display names). Rides customization sync so it
      *  follows the account across devices, like alwaysAbsolute. */
@@ -474,15 +499,27 @@ export const settingsState = $state({
     /** Right-align own message bubbles in a distinct coloured bubble (Discord/
      *  iMessage convention). Default OFF (Discord uniform-left). Rides
      *  customization sync so it follows the account across devices. */
-    rightAlignOwnBubbles: readBool("rightAlignOwnBubbles", false),
+    rightAlignOwnBubbles: readBool(
+        "rightAlignOwnBubbles",
+        appearance.rightAlignOwnBubbles ?? false,
+    ),
     /** Render everyone's messages in bubbles, not only own right-aligned ones. */
-    bubbleAllMessages: readBool("bubbleAllMessages", false),
+    bubbleAllMessages: readBool(
+        "bubbleAllMessages",
+        appearance.bubbleAllMessages ?? false,
+    ),
     /** Yellow highlight on mentions, replies and highlight-rule matches in the
      *  timeline. Default ON. Rides customization sync. */
-    highlightMentions: readBool("highlightMentions", true),
+    highlightMentions: readBool(
+        "highlightMentions",
+        appearance.highlightMentions ?? true,
+    ),
     /** Draw senders' names in the colour they chose in their profile
      *  (MSC4522). Default ON. Rides customization sync. */
-    showNameColours: readBool("showNameColours", true),
+    showNameColours: readBool(
+        "showNameColours",
+        appearance.showNameColours ?? true,
+    ),
     /** Show a compact line in the timeline when someone joins the room (a real
      *  join, not a name or avatar change). Default ON. Rides customization sync. */
     showJoinEvents: readBool("showJoinEvents", true),
@@ -656,20 +693,25 @@ export const settingsState = $state({
      *  regardless of this toggle (see utils/motionPreference resolveReducedMotion).
      *  Deliberately device-local (readBool/writeBool, no customization sync):
      *  motion/battery is a per-device call, like the OS setting it augments. */
-    reduceMotion: readBool("reduceMotion", false),
+    reduceMotion: readBool("reduceMotion", appearance.reduceMotion ?? false),
     /** Device-local whole-UI scale in percent (75-150, step 5, default 100).
      *  Drives the root font-size. Falls back to migrating the legacy
      *  `messageFontSize` px key when `interfaceScale` was never written. NOT synced. */
     interfaceScale: resolveStoredInterfaceScale(
         readString("interfaceScale"),
         readString("messageFontSize"),
+        appearance.interfaceScale,
     ),
     /** Device-local chat message + composer text scale in percent (80-200,
      *  step 10, default 100). Drives --message-text-scale. NOT synced. */
-    messageTextScale: resolveMessageTextScale(readString("messageTextScale")),
+    messageTextScale: resolveMessageTextScale(
+        readString("messageTextScale") ?? appearance.messageTextScale,
+    ),
     /** Device-local message font family key ("system" | "inter" | "atkinson").
      *  NOT synced: a bundled font binary cannot ride the JSON theme sync. */
-    messageFont: resolveMessageFont(readString("messageFont")),
+    messageFont: resolveMessageFont(
+        readString("messageFont") ?? appearance.messageFont,
+    ),
     /** Device-local display name of the uploaded custom message font, or null.
      *  The font BINARY lives in IndexedDB (never synced — a font file cannot
      *  ride the JSON theme). Registered as a FontFace at boot (initCustomFont).
@@ -743,7 +785,10 @@ export const settingsState = $state({
     desktopAlertMode: normalizeDesktopAlertMode(readString("desktopAlertMode")),
     /** Keep the mobile room-list drawer open after navigating (Home, spaces,
      *  rooms) instead of auto-closing it. */
-    keepSidebarOpen: readBool("keepSidebarOpen", false),
+    keepSidebarOpen: readBool(
+        "keepSidebarOpen",
+        appearance.keepSidebarOpen ?? false,
+    ),
     /** Hide widget launch messages (game and widget invites) from the room
      *  media browser. Device-local: readBool/writeBool, never customization sync. */
     hideWidgetLaunchesInMedia: readBool("hideWidgetLaunchesInMedia", false),
@@ -805,10 +850,16 @@ export const settingsState = $state({
     /** Room list layout (Appearance); per account. */
     roomListStyle: readRoomListStyle(),
     /** Home's DMs get their own space-bar button (Appearance); per account. */
-    splitHomeDms: readAccountBool("splitHomeDms", false),
+    splitHomeDms: readAccountBool(
+        "splitHomeDms",
+        appearance.splitHomeDms ?? false,
+    ),
     /** Single-clicking a space or Home in the space bar shows its overview
      *  instead of opening a room (Appearance); per account. */
-    spaceClickOverview: readAccountBool("spaceClickOverview", false),
+    spaceClickOverview: readAccountBool(
+        "spaceClickOverview",
+        appearance.spaceClickOverview ?? false,
+    ),
     /** The presence status_msg we last mirrored our profile status into. A
      *  presence update without a status_msg clears it on some servers, so it
      *  is re-sent with every presence change. */
@@ -949,11 +1000,11 @@ export function activeBase(): ThemeBase {
     ).base;
 }
 
-/** COMPAT SHIM: Get just the colors from a preset by name. Returns empty object if preset not found.
+/** COMPAT SHIM: Get just the colors from a preset by name. A name that is not
+ * a preset gets the default preset's (none, unless the deployment set one).
  * Use this in components that were written for the old colors-only themePresets. */
 export function getPresetColors(name: string): ThemeColors {
-    const preset = settingsState.themePresets[name];
-    return preset?.colors ?? {};
+    return resolveActivePreset(name, settingsState.themePresets).colors;
 }
 
 // Boot apply: reflect the stored reduce-motion preference onto the root
@@ -1025,9 +1076,10 @@ function syncActiveThemeFont(): void {
 
 /** Returns the colors for the active preset, or null if none is active or it has no overrides. */
 export function activePresetColors(): ThemeColors | null {
-    const name = settingsState.activePreset;
-    if (!name) return null;
-    const resolved = resolveActivePreset(name, settingsState.themePresets);
+    const resolved = resolveActivePreset(
+        settingsState.activePreset,
+        settingsState.themePresets,
+    );
     if (!resolved.colors || Object.keys(resolved.colors).length === 0)
         return null;
     return resolved.colors;
@@ -1049,9 +1101,20 @@ function customizationChanged(): void {
     customizationListener?.();
 }
 
-/** The Customization panel's settings, in account-data wire form. */
+/** Whether a setting is showing the deployment's default rather than the
+ *  user's choice. A synced value is stored too, so nothing stored means that
+ *  neither this device nor the account has one. */
+function isDeploymentDefault(key: keyof ClientCustomization): boolean {
+    if (key === "theme")
+        return !!deploymentTheme && !settingsState.activePreset;
+    return key in appearance && readString(key) === null;
+}
+
+/** The Customization panel's settings, in account-data wire form. The
+ *  deployment's defaults are left out: they are not the user's choices, so
+ *  they must not follow the account to other clients. */
 export function customizationSnapshot(): ClientCustomization {
-    return {
+    const snapshot: ClientCustomization = {
         theme: settingsState.theme,
         timeClock: settingsState.timeClock,
         dateStyle: settingsState.dateStyle,
@@ -1076,6 +1139,10 @@ export function customizationSnapshot(): ClientCustomization {
         themePresetTombstones: { ...settingsState.themePresetTombstones },
         activePreset: settingsState.activePreset,
     };
+    for (const key of Object.keys(snapshot) as (keyof ClientCustomization)[]) {
+        if (isDeploymentDefault(key)) delete snapshot[key];
+    }
+    return snapshot;
 }
 
 /** This device's preset collection (presets and tombstones), as merged. */
@@ -1337,10 +1404,11 @@ export function reloadPresetCache(): void {
  * fields keep their current value.
  */
 export function applyCustomization(c: ClientCustomization): void {
-    // Legacy theme field: migrate to activePreset if activePreset is not already set
+    // Legacy theme field, from a build without presets. A build with them
+    // writes activePreset too, empty when the user has not picked a theme.
     if (
         c.theme !== undefined &&
-        !c.activePreset &&
+        c.activePreset === undefined &&
         !settingsState.activePreset
     ) {
         const migrated = migrateThemeToPresetName(c.theme);
@@ -1459,10 +1527,13 @@ export function reloadAccountSettings(): void {
     settingsState.dmSortOrder = readDmSortOrder();
     settingsState.roomSortOrders = readRoomSortOrders();
     settingsState.roomListStyle = readRoomListStyle();
-    settingsState.splitHomeDms = readAccountBool("splitHomeDms", false);
+    settingsState.splitHomeDms = readAccountBool(
+        "splitHomeDms",
+        appearance.splitHomeDms ?? false,
+    );
     settingsState.spaceClickOverview = readAccountBool(
         "spaceClickOverview",
-        false,
+        appearance.spaceClickOverview ?? false,
     );
     settingsState.ownStatusMessage =
         readAccountString("ownStatusMessage") ?? "";
@@ -2563,9 +2634,18 @@ export function forkActivePreset(
     newName: string,
     editedColors: Partial<Record<string, string>>,
 ): void {
-    const sourceBase = activeBase();
-    const forked = forkFromEdit(sourceBase, editedColors, newName);
-    saveCustomPreset(forked.name, forked.preset.base, forked.preset.colors);
+    const source = resolveActivePreset(
+        settingsState.activePreset,
+        settingsState.themePresets,
+    );
+    const forked = forkFromEdit(source.base, editedColors, newName);
+    saveCustomPreset(
+        forked.name,
+        forked.preset.base,
+        forked.preset.colors,
+        source.font,
+        source.css,
+    );
 }
 
 /** Rename a custom preset. Returns true on success, false if the rename was rejected.
