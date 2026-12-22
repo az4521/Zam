@@ -87,6 +87,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "common.memberCount": "{count, plural, other {#人のメンバー}}",
     "common.replyCount": "{count, plural, other {#件の返信}}",
     "aboutSettings.automaticUpdates": "自動更新",
+    "aboutSettings.updateOnMetered": "従量制接続でも更新",
+    "aboutSettings.updateOnMeteredHint":
+        "モバイルデータなどの従量制接続でもアップデートを自動でダウンロードします。オフの場合は、代わりにダウンロードボタンが表示されます。",
     "aboutSettings.version": "バージョン",
     "aboutSettings.currentVersionV": "現在のバージョン v{APP_VERSION}",
     "aboutSettings.checkForUpdates": "アップデートを確認",

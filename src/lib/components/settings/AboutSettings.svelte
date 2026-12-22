@@ -36,15 +36,18 @@
         apkDownloadInFlight,
         installApk,
         installedBy,
+        downloadedApk,
         canInstall,
         openUnknownSourcesSettings,
     } from "$lib/androidUpdater";
     import {
         settingsState,
         setAutoUpdateEnabled,
+        setAutoUpdateOnMetered,
     } from "$lib/stores/settings.svelte";
     import {
         androidBundleStep,
+        mayAutoDownloadUpdate,
         updateBannerState,
     } from "$lib/stores/updateBanner.svelte";
     import { webBundleApply, webBundleSetAuto } from "$lib/androidWebBundle";
@@ -116,7 +119,10 @@
         // check's events while unsubscribed), then subscribe. The callback only
         // assigns `desktopStatus` (which this body never reads), so there is no
         // reactive loop; the returned unsub is the cleanup.
-        desktopSetAutoDownload(settingsState.autoUpdateEnabled);
+        desktopSetAutoDownload(
+            settingsState.autoUpdateEnabled,
+            settingsState.autoUpdateOnMetered,
+        );
         desktopCheck();
         // Merge, don't replace: the main process omits `version` on the
         // `downloading` event, so carrying the prior status forward keeps the
@@ -153,7 +159,8 @@
         try {
             // A release that only changes the web UI updates as a bundle; the
             // APK flow below must not also offer it.
-            if (await androidBundleStep(manual ? "offer" : "auto")) return;
+            const auto = !manual && (await mayAutoDownloadUpdate());
+            if (await androidBundleStep(auto ? "download" : "offer")) return;
             const result = await checkForUpdate();
             info = result;
             if (!result.updateAvailable) {
@@ -176,16 +183,29 @@
                 };
                 return;
             }
+            // Downloaded before the app was last closed: ready to install.
+            const ready = await downloadedApk(
+                versionCodeFromSemver(result.latest ?? ""),
+            );
+            if (ready) {
+                androidApkPath = ready;
+                androidStatus = {
+                    ...androidStatus,
+                    phase: "downloaded",
+                    version: result.latest,
+                };
+                return;
+            }
             androidStatus = {
                 ...androidStatus,
                 phase: "available",
                 version: result.latest,
             };
             // Auto-download only on a background (app-open) check when the
-            // toggle is on — a manual "Check for updates" tap stays confirm-
+            // toggles allow it on this connection. A manual "Check for updates" tap stays confirm-
             // gated: it just shows the "Download" choice. (Android still ends in
             // a manual Install tap; it can't self-install a sideloaded APK.)
-            if (!manual && settingsState.autoUpdateEnabled) {
+            if (auto) {
                 await androidDownload();
             }
         } catch (checkError) {
@@ -287,8 +307,13 @@
         // "available" keeps its explicit "Download & install" choice, so
         // flipping this setting never starts an unconfirmed download.
         setAutoUpdateEnabled(next);
-        desktopSetAutoDownload(next);
+        desktopSetAutoDownload(next, settingsState.autoUpdateOnMetered);
         webBundleSetAuto(next);
+    }
+
+    function onToggleMetered(next: boolean): void {
+        setAutoUpdateOnMetered(next);
+        desktopSetAutoDownload(settingsState.autoUpdateEnabled, next);
     }
 
     function clearCache() {
@@ -373,6 +398,23 @@
             label={t("aboutSettings.automaticUpdates")}
         />
     </div>
+    {#if settingsState.autoUpdateEnabled}
+        <div class="flex items-center gap-3 py-2">
+            <div class="flex-1 min-w-0">
+                <p class="text-sm text-zam-textPrimary">
+                    {t("aboutSettings.updateOnMetered")}
+                </p>
+                <p class="text-xs text-zam-textMuted">
+                    {t("aboutSettings.updateOnMeteredHint")}
+                </p>
+            </div>
+            <ToggleSwitch
+                checked={settingsState.autoUpdateOnMetered}
+                onChange={onToggleMetered}
+                label={t("aboutSettings.updateOnMetered")}
+            />
+        </div>
+    {/if}
 {/snippet}
 
 <div class="space-y-6">

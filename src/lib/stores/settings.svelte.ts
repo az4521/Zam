@@ -543,6 +543,10 @@ export const settingsState = $state({
     /** Device-global: whether the packaged desktop/Android build auto-downloads
      *  updates. Default ON; the escape hatch is this toggle. */
     autoUpdateEnabled: readBool("autoUpdateEnabled", true),
+    /** Device-global: with autoUpdateEnabled, also auto-download updates on a
+     *  metered connection or mobile data. Default OFF: the update prompt
+     *  offers a Download button there instead. */
+    autoUpdateOnMetered: readBool("autoUpdateOnMetered", false),
     /** Debug: hide the update banner and toast. The checker still runs, and
      *  automatic updates still apply. Default OFF (prompts shown). */
     updateNagDisabled: readBool("updateNagDisabled", false),
@@ -1729,6 +1733,11 @@ export function setStickyCallMembership(value: boolean): void {
 export function setAutoUpdateEnabled(value: boolean): void {
     settingsState.autoUpdateEnabled = value;
     writeBool("autoUpdateEnabled", value);
+}
+
+export function setAutoUpdateOnMetered(value: boolean): void {
+    settingsState.autoUpdateOnMetered = value;
+    writeBool("autoUpdateOnMetered", value);
 }
 
 export function setUpdateNagDisabled(value: boolean): void {

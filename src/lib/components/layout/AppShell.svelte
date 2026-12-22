@@ -1991,7 +1991,10 @@
         // auto-update preference at boot, so the ~10s launch update-check
         // honours a previously-set OFF before it fires. No-op off Electron.
         if (isDesktopUpdater()) {
-            desktopSetAutoDownload(settingsState.autoUpdateEnabled);
+            desktopSetAutoDownload(
+                settingsState.autoUpdateEnabled,
+                settingsState.autoUpdateOnMetered,
+            );
             // This page loaded, so a web bundle that was just applied is good.
             desktopBundleReady();
         }

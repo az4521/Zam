@@ -6,6 +6,7 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.content.pm.SigningInfo;
+import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -222,6 +223,49 @@ public class ApkUpdaterPlugin extends Plugin {
                 DOWNLOAD_IN_FLIGHT.set(false);
             }
         }).start();
+    }
+
+    /**
+     * Resolves { path } of an archive an earlier download left behind, also
+     * from before the app was last closed, or { path: null }. It must pass the
+     * same checks as a fresh download; installApk verifies it again. A staged
+     * archive (the user dismissed the installer) is adopted for the retry, but
+     * never written to or renamed.
+     */
+    @PluginMethod
+    public void downloadedApk(final PluginCall call) {
+        final int minVersionCode = call.getInt("minVersionCode", 0);
+        File ready = null;
+        // While a download runs, whatever is on disk is about to be replaced.
+        if (!DOWNLOAD_IN_FLIGHT.get()) {
+            File downloaded = updateFile();
+            if (downloaded.isFile()) {
+                if (verifyApk(downloaded, minVersionCode) == null) ready = downloaded;
+            } else {
+                File[] files = updateDir().listFiles();
+                if (files != null) {
+                    for (File f : files) {
+                        if (f.getName().startsWith(STAGED_PREFIX) && verifyApk(f, minVersionCode) == null) {
+                            stagedApk = f;
+                            ready = f;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        JSObject ret = new JSObject();
+        ret.put("path", ready != null ? ready.getAbsolutePath() : JSONObject.NULL);
+        call.resolve(ret);
+    }
+
+    /** Resolves { metered }: mobile data, or Wi-Fi that Android treats as metered. */
+    @PluginMethod
+    public void isMetered(final PluginCall call) {
+        ConnectivityManager cm = getContext().getSystemService(ConnectivityManager.class);
+        JSObject ret = new JSObject();
+        ret.put("metered", cm != null && cm.isActiveNetworkMetered());
+        call.resolve(ret);
     }
 
     /**

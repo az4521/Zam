@@ -95,6 +95,9 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/settings/AboutSettings.svelte
     "aboutSettings.automaticUpdates": "Автоматичні оновлення",
+    "aboutSettings.updateOnMetered": "Оновлювати на лімітних з'єднаннях",
+    "aboutSettings.updateOnMeteredHint":
+        "Автоматично завантажувати оновлення також через мобільний інтернет та інші лімітні з'єднання. Якщо вимкнено, натомість з'явиться кнопка завантаження.",
     "aboutSettings.version": "Версія",
     "aboutSettings.currentVersionV": "Поточна версія v{APP_VERSION}",
     "aboutSettings.checkForUpdates": "Перевірити наявність оновлень",

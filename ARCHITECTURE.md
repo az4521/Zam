@@ -534,6 +534,12 @@ GitHub Releases **on demand** against a build-time-injected version (`initUpdate
 web — there is no background poll), desktop streams `electron-updater` events over IPC, and Android
 drives the custom APK plugin. `UpdateBanner.svelte` renders only the actionable phases.
 
+"Automatic updates" lets a background check download what it finds. On a metered connection it only does so
+with "Update on metered networks" on (default off); otherwise the update stays `available` and the banner or
+toast offers the download. Metered comes from the system: `electron/meteredNetwork.cjs` on desktop (always
+unmetered on macOS) and `ApkUpdaterPlugin.isMetered` on Android, where a held download resumes once the
+phone is on an unmetered network. An APK downloaded earlier is found again after a restart (`downloadedApk`).
+
 **Desktop web bundles (no reinstall).** The desktop shell serves `build/` from a folder, so a release
 that only changes the web UI ships it as a signed bundle (`scripts/build-bundle.mjs` → `zam-bundle.json`
 

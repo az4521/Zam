@@ -94,6 +94,9 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/settings/AboutSettings.svelte
     "aboutSettings.automaticUpdates": "Automatische Updates",
+    "aboutSettings.updateOnMetered": "Updates bei getakteten Verbindungen",
+    "aboutSettings.updateOnMeteredHint":
+        "Lädt Updates auch über mobile Daten und andere getaktete Verbindungen automatisch herunter. Wenn deaktiviert, erscheint stattdessen eine Schaltfläche zum Herunterladen.",
     "aboutSettings.version": "Version",
     "aboutSettings.currentVersionV": "Aktuelle Version v{APP_VERSION}",
     "aboutSettings.checkForUpdates": "Nach Updates suchen",

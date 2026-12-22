@@ -89,6 +89,9 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/settings/AboutSettings.svelte
     "aboutSettings.automaticUpdates": "自动更新",
+    "aboutSettings.updateOnMetered": "在按流量计费的网络上更新",
+    "aboutSettings.updateOnMeteredHint":
+        "使用移动数据或其他按流量计费的网络时也自动下载更新。关闭后会改为显示下载按钮。",
     "aboutSettings.version": "版本",
     "aboutSettings.currentVersionV": "当前版本 v{APP_VERSION}",
     "aboutSettings.checkForUpdates": "检查更新",

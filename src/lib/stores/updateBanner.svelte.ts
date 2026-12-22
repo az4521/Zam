@@ -26,6 +26,8 @@ import {
     downloadApk,
     installApk,
     installedBy,
+    downloadedApk,
+    isMeteredNetwork,
 } from "$lib/androidUpdater";
 import {
     isAndroidWebBundle,
@@ -95,9 +97,19 @@ export function dismissUpdateBanner(): void {
 }
 
 /**
+ * Android: whether a background check may download what it finds. On a metered
+ * connection only with "Update on metered networks" on; otherwise the update
+ * is offered with a Download button.
+ */
+export async function mayAutoDownloadUpdate(): Promise<boolean> {
+    if (!settingsState.autoUpdateEnabled) return false;
+    return settingsState.autoUpdateOnMetered || !(await isMeteredNetwork());
+}
+
+/**
  * Android: a release that only changes the web UI updates through a signed
- * bundle (WebBundlePlugin), not the APK. "offer" reports it, "auto" also
- * downloads it when automatic updates are on, "download" always does. Native
+ * bundle (WebBundlePlugin), not the APK. "offer" only reports it,
+ * "download" also downloads it. Native
  * applies a staged bundle itself, at launch or the moment the app goes to the
  * background (the app is frozen about 30 seconds after that, so JS cannot
  * wait for a quiet moment); the banner's Reload applies it on request.
@@ -105,7 +117,7 @@ export function dismissUpdateBanner(): void {
  * not also offer it; false for anything else, including any trouble.
  */
 export async function androidBundleStep(
-    mode: "offer" | "auto" | "download",
+    mode: "offer" | "download",
 ): Promise<boolean> {
     if (!isAndroidWebBundle()) return false;
     try {
@@ -121,11 +133,7 @@ export async function androidBundleStep(
             return true;
         }
         setStatus({ phase: "available", ...base });
-        if (
-            mode === "offer" ||
-            (mode === "auto" && !settingsState.autoUpdateEnabled)
-        )
-            return true;
+        if (mode === "offer") return true;
         setStatus({ phase: "downloading", percent: 0, ...base });
         await webBundleDownload((percent) =>
             setStatus({ phase: "downloading", percent }),
@@ -141,6 +149,9 @@ export async function androidBundleStep(
 // can re-check without doing it on every switch.
 let lastAndroidCheckAt = 0;
 const ANDROID_RECHECK_MS = 4 * 60 * 60 * 1000;
+// The last check found the connection metered and left the download to the
+// user; it resumes by itself once the phone is on an unmetered network.
+let heldForMetered = false;
 
 // Android has no background process, so the "auto" check runs here at boot.
 // `force` downloads even with the toggle off (the banner's manual Download).
@@ -148,7 +159,11 @@ async function androidFlow(force: boolean): Promise<void> {
     lastAndroidCheckAt = Date.now();
     try {
         setStatus({ phase: "checking", platform: "android", kind: "shell" });
-        if (await androidBundleStep(force ? "download" : "auto")) return;
+        // Asked before anything is announced, so an update that downloads by
+        // itself never flashes a Download prompt first.
+        const download = force || (await mayAutoDownloadUpdate());
+        heldForMetered = !download && settingsState.autoUpdateEnabled;
+        if (await androidBundleStep(download ? "download" : "offer")) return;
         const info = await checkForUpdate();
         updateBannerState.releaseUrl = info.url || RELEASES_URL;
         if (!info.updateAvailable) {
@@ -166,17 +181,24 @@ async function androidFlow(force: boolean): Promise<void> {
             });
             return;
         }
+        // Floor = the version the user was shown, so native also refuses a
+        // rolled-back-but-still-signed archive.
+        const minVersionCode = versionCodeFromSemver(info.latest ?? "");
+        // Downloaded before the app was last closed: ready to install.
+        const ready = await downloadedApk(minVersionCode);
+        if (ready) {
+            updateBannerState.apkPath = ready;
+            setStatus({ phase: "downloaded", version: info.latest });
+            return;
+        }
         setStatus({ phase: "available", version: info.latest });
-        if (!force && !settingsState.autoUpdateEnabled) return;
+        if (!download) return;
         const url = pickApkAsset(info.assets ?? []);
         if (!url) {
             setStatus({ phase: "unsupported", version: info.latest });
             return;
         }
         setStatus({ phase: "downloading", version: info.latest, percent: 0 });
-        // Floor = the version the user was shown, so native also refuses a
-        // rolled-back-but-still-signed archive.
-        const minVersionCode = versionCodeFromSemver(info.latest ?? "");
         const path = await downloadApk(url, minVersionCode, (percent) =>
             setStatus({ phase: "downloading", percent }),
         );
@@ -218,6 +240,18 @@ export function initUpdateWatch(): () => void {
         void androidFlow(false);
         // The app is frozen in the background, so a long-open session never
         // re-checks by itself; coming back after a while does.
+        const resumeHeld = async () => {
+            const held = () =>
+                heldForMetered &&
+                updateBannerState.status.phase === "available";
+            if (!held() || !(await mayAutoDownloadUpdate()) || !held()) return;
+            heldForMetered = false;
+            void androidFlow(false);
+        };
+        const onNetworkChange = () => void resumeHeld();
+        const connection = (navigator as { connection?: EventTarget })
+            .connection;
+        connection?.addEventListener("change", onNetworkChange);
         const onVisible = () => {
             const phase = updateBannerState.status.phase;
             if (
@@ -225,13 +259,17 @@ export function initUpdateWatch(): () => void {
                 phase === "downloading" ||
                 phase === "downloaded" ||
                 Date.now() - lastAndroidCheckAt < ANDROID_RECHECK_MS
-            )
+            ) {
+                if (document.visibilityState === "visible") void resumeHeld();
                 return;
+            }
             void androidFlow(false);
         };
         document.addEventListener("visibilitychange", onVisible);
-        return () =>
+        return () => {
             document.removeEventListener("visibilitychange", onVisible);
+            connection?.removeEventListener("change", onNetworkChange);
+        };
     }
     return () => {};
 }

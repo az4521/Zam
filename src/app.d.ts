@@ -403,7 +403,7 @@ declare global {
                 check: () => void;
                 download: () => void;
                 restartToInstall: () => void;
-                setAutoDownload: (enabled: boolean) => void;
+                setAutoDownload: (enabled: boolean, onMetered: boolean) => void;
                 /** The page loaded, so a web bundle just applied is good. */
                 bundleReady: () => void;
                 onStatus: (

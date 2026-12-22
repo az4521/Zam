@@ -9,6 +9,7 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { PluginListenerHandle } from "@capacitor/core";
 import { rememberCallForUpdate } from "$lib/updateRejoin";
 import { UPDATE_REJOIN_APK_MAX_AGE_MS } from "$lib/utils/updateRejoin";
+import { isMeteredConnection } from "$lib/utils/networkMetered";
 
 /** Progress event payload emitted by the native downloader. */
 export interface ApkDownloadProgress {
@@ -25,6 +26,14 @@ export interface ApkUpdaterPlugin {
         url: string;
         minVersionCode: number;
     }): Promise<{ path: string }>;
+    /** The path of an APK an earlier download left behind, when it verifies
+     *  and is at least `minVersionCode`; null when there is none. */
+    downloadedApk(options: {
+        minVersionCode: number;
+    }): Promise<{ path: string | null }>;
+    /** Whether the active network is metered (mobile data, or a Wi-Fi network
+     *  that Android treats as metered). */
+    isMetered(): Promise<{ metered: boolean }>;
     /** Hand the verified downloaded APK to the OS package installer. Takes no
      *  path: native re-derives its own private file so a compromised renderer
      *  cannot choose what gets installed. */
@@ -140,6 +149,29 @@ function startDownload(
         }
     })();
     return download;
+}
+
+/**
+ * The path of an APK that was already downloaded, by an earlier run of the app
+ * included, and is at least `minVersionCode`; null when there is none.
+ */
+export async function downloadedApk(
+    minVersionCode: number,
+): Promise<string | null> {
+    try {
+        return (await ApkUpdater.downloadedApk({ minVersionCode })).path;
+    } catch {
+        return null;
+    }
+}
+
+/** Whether the phone is on mobile data or a metered Wi-Fi network. */
+export async function isMeteredNetwork(): Promise<boolean> {
+    try {
+        return (await ApkUpdater.isMetered()).metered;
+    } catch {
+        return isMeteredConnection();
+    }
 }
 
 /** Fire the OS package installer for the verified downloaded APK. */

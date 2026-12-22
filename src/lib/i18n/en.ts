@@ -118,6 +118,9 @@ export const en = {
 
     // src/lib/components/settings/AboutSettings.svelte
     "aboutSettings.automaticUpdates": "Automatic updates",
+    "aboutSettings.updateOnMetered": "Update on metered networks",
+    "aboutSettings.updateOnMeteredHint":
+        "Also download updates automatically on mobile data and other metered connections. When off, you get a Download button instead.",
     "aboutSettings.version": "Version",
     "aboutSettings.currentVersionV": "Current version v{APP_VERSION}",
     "aboutSettings.checkForUpdates": "Check for updates",

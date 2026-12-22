@@ -94,6 +94,9 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/settings/AboutSettings.svelte
     "aboutSettings.automaticUpdates": "Actualizaciones automáticas",
+    "aboutSettings.updateOnMetered": "Actualizar en conexiones medidas",
+    "aboutSettings.updateOnMeteredHint":
+        "Descarga también las actualizaciones automáticamente con datos móviles y otras conexiones medidas. Si está desactivado, verás un botón de descarga.",
     "aboutSettings.version": "Versión",
     "aboutSettings.currentVersionV": "Versión actual v{APP_VERSION}",
     "aboutSettings.checkForUpdates": "Buscar actualizaciones",

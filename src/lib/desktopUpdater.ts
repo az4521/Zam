@@ -38,8 +38,12 @@ export function desktopBundleReady(): void {
     bridge()?.bundleReady?.();
 }
 
-export function desktopSetAutoDownload(enabled: boolean): void {
-    bridge()?.setAutoDownload(enabled);
+/** `onMetered`: also download by itself on a metered connection. */
+export function desktopSetAutoDownload(
+    enabled: boolean,
+    onMetered: boolean,
+): void {
+    bridge()?.setAutoDownload(enabled, onMetered);
 }
 
 /**

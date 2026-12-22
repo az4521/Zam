@@ -180,8 +180,9 @@ contextBridge.exposeInMainWorld("desktop", {
         // Applies what was downloaded: a restart into a new installer, or just
         // a reload for a web bundle (the status says which).
         restartToInstall: () => ipcRenderer.send("updates:quit-and-install"),
-        setAutoDownload: (enabled) =>
-            ipcRenderer.send("updates:set-auto", !!enabled),
+        // onMetered: also download by itself on a metered connection.
+        setAutoDownload: (enabled, onMetered) =>
+            ipcRenderer.send("updates:set-auto", !!enabled, !!onMetered),
         // The page loaded, so a web bundle just applied is good.
         bundleReady: () => ipcRenderer.send("updates:bundle-ready"),
         onStatus: (cb) => {

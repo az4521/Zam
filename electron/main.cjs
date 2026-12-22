@@ -51,6 +51,7 @@ const { registerPluginFrames } = require("./pluginFrames.cjs");
 const { registerPluginSockets } = require("./pluginSockets.cjs");
 const { registerGlobalHotkeys } = require("./globalHotkeys.cjs");
 const { createUpdateSchedule } = require("./updateSchedule.cjs");
+const { isMeteredNetwork } = require("./meteredNetwork.cjs");
 const { createCallPriority } = require("./callPriority.cjs");
 const { createGameGpuPause } = require("./gameGpuPause.cjs");
 const { createProxyManager } = require("./proxy.cjs");
@@ -483,6 +484,9 @@ registerPluginSockets(ipcMain);
 // and never auto-downloads — the renderer offers a "Download & install" choice
 // and only then asks for the download.
 let autoUpdatePref = false;
+// Whether that check may also download on a metered connection
+// (meteredNetwork.cjs). Off unless the user turned it on.
+let autoUpdateMeteredPref = false;
 
 // Inside Flatpak electron-updater has nothing it can replace (it only updates
 // AppImages on Linux). The web UI updates through bundles as everywhere else,
@@ -597,20 +601,25 @@ const UPDATE_PREFS_FILE = () =>
 
 // The renderer's "automatic updates" choice, kept here too so a launch can
 // apply a staged bundle before any page exists to tell us. On unless turned off.
-function readAutoUpdatePref() {
+function readUpdatePrefs() {
     try {
-        return (
-            JSON.parse(fs.readFileSync(UPDATE_PREFS_FILE(), "utf8")).auto !==
-            false
-        );
+        return JSON.parse(fs.readFileSync(UPDATE_PREFS_FILE(), "utf8")) ?? {};
     } catch {
-        return true;
+        return {};
     }
 }
 
-function writeAutoUpdatePref(auto) {
+const readAutoUpdatePref = () => readUpdatePrefs().auto !== false;
+
+function writeUpdatePrefs() {
     try {
-        fs.writeFileSync(UPDATE_PREFS_FILE(), JSON.stringify({ auto }));
+        fs.writeFileSync(
+            UPDATE_PREFS_FILE(),
+            JSON.stringify({
+                auto: autoUpdatePref,
+                autoMetered: autoUpdateMeteredPref,
+            }),
+        );
     } catch {
         /* best-effort: the renderer re-sends it every launch */
     }
@@ -683,6 +692,16 @@ async function downloadToFile(url, dest, { maxBytes, onProgress }) {
 }
 
 async function checkBundleThenInstaller(manual) {
+    // Asked before the check, so an update that may download goes straight to
+    // "downloading" without flashing a Download button first.
+    const metered =
+        !manual &&
+        autoUpdatePref &&
+        !autoUpdateMeteredPref &&
+        (await isMeteredNetwork());
+    // The toggles are read at the last moment: the check itself takes a while.
+    const mayAutoDownload = () =>
+        !manual && autoUpdatePref && (autoUpdateMeteredPref || !metered);
     let shellVersion = null;
     if (bundleUpdater) {
         sendUpdateStatus({ phase: "checking" });
@@ -698,7 +717,7 @@ async function checkBundleThenInstaller(manual) {
                 sendUpdateStatus({ phase: "available", ...status });
                 // A manual check only offers the download; the background check
                 // takes it when automatic updates are on.
-                if (!manual && autoUpdatePref) await downloadFoundBundle();
+                if (mayAutoDownload()) await downloadFoundBundle();
                 return;
             }
             if (found.kind === "current") {
@@ -717,7 +736,7 @@ async function checkBundleThenInstaller(manual) {
         }
     }
     if (IN_FLATPAK && shellVersion && flatpakShell) {
-        flatpakShell.offer(shellVersion, { manual, auto: autoUpdatePref });
+        flatpakShell.offer(shellVersion, { manual, auto: mayAutoDownload() });
         return;
     }
     if (IN_FLATPAK || NO_SHELL_INSTALL) {
@@ -748,7 +767,7 @@ async function checkBundleThenInstaller(manual) {
         );
         return;
     }
-    runInstallerCheck(manual);
+    runInstallerCheck(mayAutoDownload());
 }
 
 async function downloadFoundBundle() {
@@ -876,9 +895,9 @@ async function restartIntoFlatpakUpdate() {
     app.quit();
 }
 
-function runInstallerCheck(manual) {
+function runInstallerCheck(autoDownload) {
     if (IN_FLATPAK || NO_SHELL_INSTALL) return;
-    autoUpdater.autoDownload = manual ? false : autoUpdatePref;
+    autoUpdater.autoDownload = autoDownload;
     try {
         const p = autoUpdater.checkForUpdates();
         if (p && typeof p.catch === "function") {
@@ -987,6 +1006,7 @@ function setupAutoUpdater() {
     // The saved choice (on unless turned off) governs from the first check; the
     // renderer re-sends it at boot.
     autoUpdatePref = readAutoUpdatePref();
+    autoUpdateMeteredPref = readUpdatePrefs().autoMetered === true;
     // Flatpak builds take their shell through the Flatpak portal, and portable
     // ones cannot install one (IS_PORTABLE); both still check for web bundles
     // below.
@@ -1028,12 +1048,13 @@ ipcMain.on("updates:download", () => {
     }
 });
 
-ipcMain.on("updates:set-auto", (_e, enabled) => {
+ipcMain.on("updates:set-auto", (_e, enabled, onMetered) => {
     if (!app.isPackaged) return;
     // Stored, not applied to autoDownload directly: each check sets autoDownload
     // from its own manual/background context (a manual check always stays off).
     autoUpdatePref = !!enabled;
-    writeAutoUpdatePref(autoUpdatePref);
+    autoUpdateMeteredPref = !!onMetered;
+    writeUpdatePrefs();
 });
 
 // The page finished loading: a web bundle that was just applied is good.
