@@ -18,68 +18,59 @@ describe("isHlsUrl", () => {
 });
 
 describe("pickVideoSource", () => {
-    it("keeps a plain mp4 as it is", () => {
-        expect(pickVideoSource({ url: mp4 })).toEqual({
+    const formats = [
+        { container: "m3u8" as const, url: m3u8 },
+        {
+            container: "mp4" as const,
+            url: "https://video.twimg.com/low.mp4",
+            bitrate: 320000,
+        },
+        {
+            container: "mp4" as const,
+            url: "https://video.twimg.com/high.mp4",
+            bitrate: 2176000,
+        },
+    ];
+
+    it("plays the mp4 when no HLS is listed", () => {
+        expect(pickVideoSource({ kind: "video", url: mp4 })).toEqual({
             kind: "mp4",
             url: mp4,
         });
     });
 
-    it("prefers the highest-bitrate mp4 over an HLS top-level url", () => {
-        expect(
-            pickVideoSource({
-                url: m3u8,
-                formats: [
-                    { container: "m3u8", url: m3u8 },
-                    {
-                        container: "mp4",
-                        url: "https://video.twimg.com/low.mp4",
-                        bitrate: 320000,
-                    },
-                    {
-                        container: "mp4",
-                        url: "https://video.twimg.com/high.mp4",
-                        bitrate: 2176000,
-                    },
-                ],
-            }),
-        ).toEqual({ kind: "mp4", url: "https://video.twimg.com/high.mp4" });
-    });
-
-    it("falls back to HLS when no mp4 is listed", () => {
-        expect(
-            pickVideoSource({
-                url: m3u8,
-                formats: [
-                    {
-                        container: "webm",
-                        url: "https://video.twimg.com/a.webm",
-                    },
-                    { container: "m3u8", url: m3u8 },
-                ],
-            }),
-        ).toEqual({ kind: "hls", url: m3u8 });
-    });
-
-    it("plays an HLS top-level url when there are no formats", () => {
-        expect(pickVideoSource({ url: m3u8 })).toEqual({
+    it("prefers listed HLS, falling back to the top-level mp4", () => {
+        expect(pickVideoSource({ kind: "video", url: mp4, formats })).toEqual({
             kind: "hls",
             url: m3u8,
+            fallback: mp4,
         });
     });
 
-    it("keeps the top-level mp4 even when formats list other mp4s", () => {
-        expect(
-            pickVideoSource({
-                url: mp4,
-                formats: [
-                    {
-                        container: "mp4",
-                        url: "https://video.twimg.com/x.mp4",
-                        bitrate: 9e6,
-                    },
-                ],
-            }),
-        ).toEqual({ kind: "mp4", url: mp4 });
+    it("falls back to the best mp4 when the top-level url is HLS", () => {
+        expect(pickVideoSource({ kind: "video", url: m3u8, formats })).toEqual({
+            kind: "hls",
+            url: m3u8,
+            fallback: "https://video.twimg.com/high.mp4",
+        });
+    });
+
+    it("has no fallback when there is no mp4", () => {
+        expect(pickVideoSource({ kind: "video", url: m3u8 })).toEqual({
+            kind: "hls",
+            url: m3u8,
+            fallback: null,
+        });
+    });
+
+    it("keeps GIFs as mp4", () => {
+        expect(pickVideoSource({ kind: "gif", url: mp4, formats })).toEqual({
+            kind: "mp4",
+            url: mp4,
+        });
+        expect(pickVideoSource({ kind: "gif", url: m3u8, formats })).toEqual({
+            kind: "mp4",
+            url: "https://video.twimg.com/high.mp4",
+        });
     });
 });

@@ -40,7 +40,7 @@ function status(media: unknown[]) {
 }
 
 describe("FxTwitter v2 video shape", () => {
-    it("takes the top-level mp4 and lists the HLS playlist only in formats", () => {
+    it("plays the HLS playlist from formats, with the top-level mp4 as fallback", () => {
         const top =
             "https://video.twimg.com/amplify_video/1/vid/avc1/1920x1080/a.mp4?tag=21";
         const tweet = parseFxStatusResponse(
@@ -61,8 +61,12 @@ describe("FxTwitter v2 video shape", () => {
             "mp4",
             "mp4",
         ]);
-        // mp4 always wins, so HLS is never chosen for responses like this.
-        expect(pickVideoSource(item)).toEqual({ kind: "mp4", url: top });
+        // HLS adapts to the connection, so it plays; the mp4 is the fallback.
+        expect(pickVideoSource(item)).toEqual({
+            kind: "hls",
+            url: "https://video.twimg.com/pl/1.m3u8",
+            fallback: top,
+        });
     });
 });
 

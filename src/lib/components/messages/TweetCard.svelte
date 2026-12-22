@@ -357,9 +357,7 @@
                     <!-- svelte-ignore a11y_media_has_caption -->
                     <video
                         src={source.kind === "mp4" ? source.url : undefined}
-                        use:hlsSource={source.kind === "hls"
-                            ? source.url
-                            : null}
+                        use:hlsSource={source.kind === "hls" ? source : null}
                         poster={item.thumbnail}
                         width={box?.width}
                         height={box?.height}
