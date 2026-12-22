@@ -1,5 +1,6 @@
 <script lang="ts">
     import { t, type MessageKey } from "$lib/i18n";
+    import { placeBelow } from "$lib/actions/placeBelow";
     import Portal from "$lib/components/ui/Portal.svelte";
     import BottomSheet from "$lib/components/ui/BottomSheet.svelte";
     import { focusTrap } from "$lib/actions/focusTrap";
@@ -69,25 +70,6 @@
     const plugins = $derived(
         pluginRows.filter((r) => !keys || keys.has(r.key)),
     );
-
-    // Below the anchor, its end edge lined up with the anchor's, clamped into
-    // the viewport.
-    function placeBelow(node: HTMLElement, el: HTMLElement) {
-        const place = () => {
-            const r = el.getBoundingClientRect();
-            const vw = window.innerWidth;
-            const rtl = getComputedStyle(el).direction === "rtl";
-            let left = rtl ? r.left : r.right - node.offsetWidth;
-            left = Math.max(4, Math.min(left, vw - node.offsetWidth - 4));
-            const top = r.bottom + 4;
-            node.style.left = left + "px";
-            node.style.top = top + "px";
-            node.style.maxHeight = window.innerHeight - top - 4 + "px";
-        };
-        place();
-        window.addEventListener("resize", place);
-        return { destroy: () => window.removeEventListener("resize", place) };
-    }
 
     // The same lucide outline icons the desktop header buttons use, so the two
     // layouts read as the same controls.

@@ -181,6 +181,8 @@
         pluginRegistry,
     } from "$lib/stores/plugins.svelte";
     import Portal from "$lib/components/ui/Portal.svelte";
+    import { activeFocusTrap } from "$lib/actions/focusTrap";
+    import { placeBelow } from "$lib/actions/placeBelow";
     import BottomSheet from "$lib/components/ui/BottomSheet.svelte";
 
     interface Props {
@@ -1581,6 +1583,11 @@
             );
         }
     }
+
+    let headerMenuButton = $state<HTMLButtonElement | null>(null);
+    const headerMenuOpen = $derived(
+        interfaceState.modal === "room-header-menu",
+    );
 </script>
 
 <div
@@ -1648,14 +1655,16 @@
         {/if}
         <!-- Actions menu (burger): always shown, it holds the sort order. -->
         <!-- Dropdown trigger -->
-        <div class="relative flex-shrink-0">
+        <div class="flex-shrink-0">
             <button
+                bind:this={headerMenuButton}
                 onclick={() =>
-                    interfaceState.modal === "room-header-menu"
+                    headerMenuOpen
                         ? closeModal()
                         : openModal("room-header-menu", () => {})}
                 class="p-1 rounded flex items-center justify-center text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
                 title={t("common.actions")}
+                aria-expanded={headerMenuOpen}
             >
                 <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                     <path
@@ -1663,123 +1672,136 @@
                     />
                 </svg>
             </button>
-            {#if interfaceState.modal === "room-header-menu"}
-                <button
-                    type="button"
-                    aria-label={t("common.closeMenu")}
-                    class="fixed inset-0 z-40"
-                    onclick={closeModal}
-                ></button>
-            {/if}
-            <div
-                class="absolute end-0 top-full mt-1 z-50 bg-zam-backgroundTertiary border border-zam-divider rounded-lg shadow-xl py-1 min-w-44 {interfaceState.modal ===
-                'room-header-menu'
-                    ? ''
-                    : 'hidden'}"
-            >
-                {#if quickActionsVisible}
-                    <QuickActions
-                        spaceId={roomsState.activeSpaceId ?? undefined}
-                    />
-                {/if}
-                <!-- The channel layout's DM list sorts by its own menu. -->
-                {#if !(dmHomeView && !classicList)}
-                    {#if quickActionsVisible}
-                        <div class="w-full h-px bg-zam-divider my-1"></div>
-                    {/if}
-                    <p
-                        class="px-2 pt-1 pb-0.5 text-xs font-semibold uppercase tracking-wide text-zam-textMuted"
-                    >
-                        {t("roomList.sortRoomsBy")}
-                    </p>
-                    <div
-                        role="radiogroup"
-                        aria-label={t("roomList.sortRoomsBy")}
-                    >
-                        {#each roomSortChoices as order (order)}
-                            {@const selected = storedRoomSortOrder === order}
-                            <button
-                                role="radio"
-                                aria-checked={selected}
-                                onclick={() =>
-                                    setRoomSortOrder(
-                                        listView,
-                                        sortScope,
-                                        order,
-                                    )}
-                                class="w-full flex items-center gap-2 pe-2 py-1.5 text-start text-sm hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors {selected
-                                    ? 'text-zam-textPrimary'
-                                    : 'text-zam-textMuted'}"
-                                style="padding-inline-start: 0.5rem;"
-                            >
-                                <span
-                                    class="w-4 h-4 flex-shrink-0 flex items-center justify-center"
-                                >
-                                    {#if selected}<Check size={14} />{/if}
-                                </span>
-                                <span class="flex-1 truncate"
-                                    >{ROOM_SORT_LABELS[order]()}</span
-                                >
-                            </button>
-                        {/each}
-                    </div>
-                {/if}
-                {#if !roomsState.activeSpaceId && !classicList && (!splitHome || dmHomeView)}
-                    <div class="w-full h-px bg-zam-divider my-1"></div>
-                    <p
-                        class="px-2 pt-1 pb-0.5 text-xs font-semibold uppercase tracking-wide text-zam-textMuted"
-                    >
-                        {t("roomList.sortDmsBy")}
-                    </p>
-                    <div role="radiogroup" aria-label={t("roomList.sortDmsBy")}>
-                        {#each DM_SORT_ORDERS as order (order)}
-                            {@const selected =
-                                settingsState.dmSortOrder === order}
-                            <button
-                                role="radio"
-                                aria-checked={selected}
-                                onclick={() => setDmSortOrder(order)}
-                                class="w-full flex items-center gap-2 pe-2 py-1.5 text-start text-sm hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors {selected
-                                    ? 'text-zam-textPrimary'
-                                    : 'text-zam-textMuted'}"
-                                style="padding-inline-start: 0.5rem;"
-                            >
-                                <span
-                                    class="w-4 h-4 flex-shrink-0 flex items-center justify-center"
-                                >
-                                    {#if selected}<Check size={14} />{/if}
-                                </span>
-                                <span class="flex-1 truncate"
-                                    >{DM_SORT_LABELS[order]()}</span
-                                >
-                            </button>
-                        {/each}
-                    </div>
-                {/if}
-                {#if canAccessSpaceSettings}
-                    <div class="w-full h-px bg-zam-divider my-1"></div>
+            <!-- Portaled and `fixed`: the sidebar clips its overflow, and the menu
+                 can be wider than the room list. Stays mounted (class-toggled)
+                 so QuickActions' form modal survives the menu closing. -->
+            <Portal>
+                {#if headerMenuOpen}
                     <button
-                        onclick={() =>
-                            activeSpaceRoom &&
-                            onOpenSpaceSettings?.(activeSpaceRoom)}
-                        class="w-full flex items-center gap-2 pe-2 py-1.5 text-start text-sm text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                        style="padding-inline-start: 0.5rem;"
-                    >
-                        <svg
-                            class="w-4 h-4 flex-shrink-0 opacity-70"
-                            fill="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.01 7.01 0 0 0-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.37 1.04.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.57 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"
-                            />
-                        </svg>
-                        <span class="flex-1 truncate"
-                            >{t("roomList.spaceSettings")}</span
-                        >
-                    </button>
+                        type="button"
+                        aria-label={t("common.closeMenu")}
+                        class="fixed inset-0 z-40"
+                        onclick={closeModal}
+                    ></button>
                 {/if}
-            </div>
+                <div
+                    use:placeBelow={headerMenuButton}
+                    use:activeFocusTrap={{
+                        active: headerMenuOpen,
+                        onEscape: closeModal,
+                    }}
+                    class="fixed z-50 bg-zam-backgroundTertiary border border-zam-divider rounded-lg shadow-xl py-1 min-w-44 max-w-[calc(100vw-8px)] overflow-y-auto {headerMenuOpen
+                        ? ''
+                        : 'hidden'}"
+                >
+                    {#if quickActionsVisible}
+                        <QuickActions
+                            spaceId={roomsState.activeSpaceId ?? undefined}
+                        />
+                    {/if}
+                    <!-- The channel layout's DM list sorts by its own menu. -->
+                    {#if !(dmHomeView && !classicList)}
+                        {#if quickActionsVisible}
+                            <div class="w-full h-px bg-zam-divider my-1"></div>
+                        {/if}
+                        <p
+                            class="px-2 pt-1 pb-0.5 text-xs font-semibold uppercase tracking-wide text-zam-textMuted"
+                        >
+                            {t("roomList.sortRoomsBy")}
+                        </p>
+                        <div
+                            role="radiogroup"
+                            aria-label={t("roomList.sortRoomsBy")}
+                        >
+                            {#each roomSortChoices as order (order)}
+                                {@const selected =
+                                    storedRoomSortOrder === order}
+                                <button
+                                    role="radio"
+                                    aria-checked={selected}
+                                    onclick={() =>
+                                        setRoomSortOrder(
+                                            listView,
+                                            sortScope,
+                                            order,
+                                        )}
+                                    class="w-full flex items-center gap-2 pe-2 py-1.5 text-start text-sm hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors {selected
+                                        ? 'text-zam-textPrimary'
+                                        : 'text-zam-textMuted'}"
+                                    style="padding-inline-start: 0.5rem;"
+                                >
+                                    <span
+                                        class="w-4 h-4 flex-shrink-0 flex items-center justify-center"
+                                    >
+                                        {#if selected}<Check size={14} />{/if}
+                                    </span>
+                                    <span class="flex-1 truncate"
+                                        >{ROOM_SORT_LABELS[order]()}</span
+                                    >
+                                </button>
+                            {/each}
+                        </div>
+                    {/if}
+                    {#if !roomsState.activeSpaceId && !classicList && (!splitHome || dmHomeView)}
+                        <div class="w-full h-px bg-zam-divider my-1"></div>
+                        <p
+                            class="px-2 pt-1 pb-0.5 text-xs font-semibold uppercase tracking-wide text-zam-textMuted"
+                        >
+                            {t("roomList.sortDmsBy")}
+                        </p>
+                        <div
+                            role="radiogroup"
+                            aria-label={t("roomList.sortDmsBy")}
+                        >
+                            {#each DM_SORT_ORDERS as order (order)}
+                                {@const selected =
+                                    settingsState.dmSortOrder === order}
+                                <button
+                                    role="radio"
+                                    aria-checked={selected}
+                                    onclick={() => setDmSortOrder(order)}
+                                    class="w-full flex items-center gap-2 pe-2 py-1.5 text-start text-sm hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors {selected
+                                        ? 'text-zam-textPrimary'
+                                        : 'text-zam-textMuted'}"
+                                    style="padding-inline-start: 0.5rem;"
+                                >
+                                    <span
+                                        class="w-4 h-4 flex-shrink-0 flex items-center justify-center"
+                                    >
+                                        {#if selected}<Check size={14} />{/if}
+                                    </span>
+                                    <span class="flex-1 truncate"
+                                        >{DM_SORT_LABELS[order]()}</span
+                                    >
+                                </button>
+                            {/each}
+                        </div>
+                    {/if}
+                    {#if canAccessSpaceSettings}
+                        <div class="w-full h-px bg-zam-divider my-1"></div>
+                        <button
+                            onclick={() =>
+                                activeSpaceRoom &&
+                                onOpenSpaceSettings?.(activeSpaceRoom)}
+                            class="w-full flex items-center gap-2 pe-2 py-1.5 text-start text-sm text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                            style="padding-inline-start: 0.5rem;"
+                        >
+                            <svg
+                                class="w-4 h-4 flex-shrink-0 opacity-70"
+                                fill="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path
+                                    d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.01 7.01 0 0 0-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.37 1.04.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.57 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"
+                                />
+                            </svg>
+                            <span class="flex-1 truncate"
+                                >{t("roomList.spaceSettings")}</span
+                            >
+                        </button>
+                    {/if}
+                </div>
+            </Portal>
         </div>
     </div>
 
