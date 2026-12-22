@@ -4,6 +4,36 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.69.10
+
+✨ **New**
+
+- **No automatic update downloads on metered networks.** On mobile data or another metered connection, Zam now offers the update with a Download button instead of fetching it. To download anyway, turn on "Update on metered networks" under Automatic updates in Settings > About. On Android, a held download resumes once you're on an unmetered network, and an update that was already downloaded is offered for install instead of being fetched again. Zam on macOS can't detect metered networks yet.
+- **Search and notifications without a room open.** Home, space overviews, pending invites and new direct messages now have search and notifications buttons, and their shortcuts work there too.
+- **Search all rooms from anywhere.** Message search offers this room, this space or all rooms, and changing the scope runs the search again.
+- **Subspaces on the space overview**, with buttons to join or open them.
+- **Settings buttons on the space overview.**
+- **Default appearance for self-hosters.** `config.json` can set the default theme and appearance settings for a deployment. Users' own choices always win. See SELF_HOSTING.md.
+
+🔄 **Changed**
+
+- **The Search row in the Home room list is gone.** Use the search button at the top of the main area instead.
+- **The room filter has a funnel icon** instead of a magnifying glass, so it no longer looks like message search.
+- **Room pictures in the header** when you use the Classic room list. Clicking the picture or icon opens the room info.
+- **Replies inside message bubbles** have a frame around the quoted message.
+
+🐛 **Fixed**
+
+- **Slow notification replies on Android are no longer lost.** Replies and other notification actions keep running when the connection is slow, where Android used to stop them after 10 seconds.
+- **Tweet videos stall less.** Their quality now adapts to your connection.
+- **No more generic web notifications** when you read messages on another device.
+- **Cameras from someone's other devices show in calls**, with the device named on the tile. Your own other devices are no longer mistaken for the one you're using.
+- **Clicking Home again stays on Home** when spaces are set to open their overview.
+- **The room list's header menu stays inside the window.**
+- **Call badges in the space bar** no longer sit under the next space's mention badge.
+- **Code no longer shows below the "Show more" bar** on collapsed code blocks.
+- **Account settings say when your sign-in provider manages** your password, email and phone numbers.
+
 ## v1.69.9
 
 ✨ **New**
