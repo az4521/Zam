@@ -442,7 +442,7 @@
         ></div>
     {/if}
     <div
-        class="h-12 flex items-center gap-2 px-4 py-3 border-b border-zam-divider flex-shrink-0"
+        class="h-12 flex items-center gap-1 px-4 py-3 border-b border-zam-divider flex-shrink-0"
     >
         {#if activeWidget}
             <button
@@ -462,28 +462,22 @@
                 rounded="md"
                 person={false}
             />
-            <div class="flex items-baseline gap-1.5 flex-1 min-w-0">
+            <div
+                class="flex items-baseline gap-1.5 flex-1 min-w-0 overflow-hidden"
+            >
                 <h3
                     class="text-xs font-semibold text-zam-textPrimary truncate min-w-0"
                 >
                     {activeWidget.name}
                 </h3>
                 {#if activeWidget.bundle?.source?.version}
-                    <span class="shrink-0 text-xs text-zam-textMuted"
+                    <!-- Gives way before the name when space is short. -->
+                    <span
+                        class="shrink-[99] min-w-0 truncate text-xs text-zam-textMuted"
                         >v{activeWidget.bundle.source.version}</span
                     >
                 {/if}
             </div>
-            {#if activeWidget && offeredUpdate(activeWidget)}
-                <button
-                    type="button"
-                    disabled={updatingKey !== null}
-                    onclick={() => applyUpdate(activeWidget!)}
-                    class="rounded px-2 py-1 text-xs font-medium text-zam-accent hover:underline disabled:opacity-50 whitespace-nowrap"
-                >
-                    {updateLabel(activeWidget)}
-                </button>
-            {/if}
             {#if inThisRoomCall && !inCallHere && activeWidget}
                 <button
                     type="button"
@@ -631,6 +625,18 @@
             <X size={20} />
         </button>
     </div>
+    {#if activeWidget && offeredUpdate(activeWidget)}
+        <!-- On its own row: the header's icons leave no room for it beside the
+             widget's name and version. -->
+        <button
+            type="button"
+            disabled={updatingKey !== null}
+            onclick={() => applyUpdate(activeWidget!)}
+            class="flex-shrink-0 w-full px-4 py-2 border-b border-zam-divider text-xs font-medium text-center text-zam-accent hover:bg-zam-messageHover disabled:opacity-50 transition-colors"
+        >
+            {updateLabel(activeWidget)}
+        </button>
+    {/if}
 
     <div class="flex-1 min-h-0 flex flex-col overflow-y-auto">
         {#if activeWidget}
