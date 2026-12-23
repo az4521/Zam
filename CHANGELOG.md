@@ -4,6 +4,28 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.69.11
+
+✨ **New**
+
+- **Collapse the sections of the room list.** Favourites, Rooms, Direct messages and the other headings now fold up when you click them, like a space's categories. The room you have open stays visible, and a dot on the heading shows hidden unread messages (red for mentions).
+- **See who is in an ongoing call from the chat.** The call card in the chat now shows the pictures of the people in the call.
+- **Open someone's profile from the top of a DM.** Clicking their picture or name opens their profile card. Clicking the topic still opens the room info.
+- **Lattice users count as viewers.** People watching a screen share from Lattice show up in its viewer list, and Lattice users can see when you are watching theirs.
+- **Home page links for self-hosters.** `config.json` can list links, such as your website or webmail, to show on the home page. See SELF_HOSTING.md.
+
+🔄 **Changed**
+
+- **Encrypted videos, GIFs and audio of any size play while they download.** Small files used to wait for the whole download. Short videos no longer download again when you replay them, and large videos use less bandwidth while paused.
+- **Lower memory use.** Zam frees the memory used by message search when you aren't searching, and the desktop app cleans up after itself when its window is open but unused.
+
+🐛 **Fixed**
+
+- **Camera and screen share work together again.** With the GPU H.264 profile fix on, the second video you started showed as a black tile for everyone else.
+- **The viewer count on a screen share no longer stays at 0** in calls with Element Call or Element X. Those apps don't say what they are watching, so their users are listed as "may be watching".
+- **Numbered lists keep the numbers you typed** when there are blank lines between the items.
+- **The update button on a widget** no longer covers its name and version.
+
 ## v1.69.10
 
 ✨ **New**
