@@ -135,12 +135,12 @@ export class SilentDevices {
     }
 }
 
-/** The first `max` viewers to draw as avatars, and how many are left over for
+/** The first `max` people to draw as avatars, and how many are left over for
  *  a "+N". Keeps a small thumbnail's stack inside its box. */
-export function watcherSlots(
-    viewers: readonly string[],
+export function watcherSlots<T>(
+    viewers: readonly T[],
     max: number,
-): { shown: string[]; extra: number } {
+): { shown: T[]; extra: number } {
     const cap = Math.max(0, Math.floor(max));
     const shown = viewers.slice(0, cap);
     return { shown, extra: viewers.length - shown.length };
