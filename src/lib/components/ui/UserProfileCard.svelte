@@ -500,6 +500,8 @@
             anchor,
             { width: cardW || 288, height: cardH || 380 },
             { width: innerWidth, height: innerHeight },
+            undefined,
+            profileCardState.placement,
         );
     });
     const asSheet = $derived(!preview && interfaceState.isTouchscreen);

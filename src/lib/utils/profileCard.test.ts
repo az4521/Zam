@@ -43,6 +43,26 @@ describe("popoutPosition", () => {
     });
 });
 
+describe("popoutPosition below the anchor", () => {
+    const card = { width: 288, height: 360 };
+    const viewport = { width: 1280, height: 720 };
+    const below = (anchor: Parameters<typeof popoutPosition>[0]) =>
+        popoutPosition(anchor, card, viewport, 8, "below");
+
+    it("drops down from the anchor with left edges aligned", () => {
+        expect(below({ top: 10, left: 320, right: 348, bottom: 38 })).toEqual({
+            left: 320,
+            top: 46,
+        });
+    });
+
+    it("stays inside the right edge", () => {
+        const pos = below({ top: 10, left: 1200, right: 1228, bottom: 38 });
+        expect(pos.left).toBe(1280 - 8 - 288);
+        expect(pos.top).toBe(46);
+    });
+});
+
 describe("summarizeMutualRooms", () => {
     it("sorts names case-insensitively and caps the list", () => {
         const res = summarizeMutualRooms(["zeta", "Alpha", "beta", "Gamma"], 3);

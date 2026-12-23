@@ -14,24 +14,32 @@ export interface Size {
 
 const MARGIN = 8;
 
+/** Where a card goes relative to its anchor. */
+export type PopoutPlacement = "beside" | "below";
+
 /**
  * Position a popout card beside its anchor: to the right when it fits, flipped
- * to the left otherwise, top-aligned with the anchor and clamped so the card
- * stays inside the viewport (with an 8px margin).
+ * to the left otherwise, top-aligned with the anchor. With "below" it drops
+ * down from the anchor instead, left edges aligned. Either way it is clamped
+ * so the card stays inside the viewport (with an 8px margin).
  */
 export function popoutPosition(
     anchor: AnchorRect,
     card: Size,
     viewport: Size,
     gap = MARGIN,
+    placement: PopoutPlacement = "beside",
 ): { left: number; top: number } {
-    let left = anchor.right + gap;
+    const below = placement === "below";
+    let left = below ? anchor.left : anchor.right + gap;
     if (left + card.width > viewport.width - MARGIN) {
-        left = anchor.left - card.width - gap;
+        left = below
+            ? viewport.width - MARGIN - card.width
+            : anchor.left - card.width - gap;
     }
     left = Math.max(MARGIN, left);
 
-    let top = anchor.top;
+    let top = below ? anchor.bottom + gap : anchor.top;
     if (top + card.height > viewport.height - MARGIN) {
         top = viewport.height - MARGIN - card.height;
     }

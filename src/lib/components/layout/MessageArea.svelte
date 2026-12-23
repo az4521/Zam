@@ -145,6 +145,7 @@
     } from "$lib/stores/liveGames.svelte";
     import { searchState } from "$lib/stores/search.svelte";
     import UserProfileCard from "$lib/components/ui/UserProfileCard.svelte";
+    import { openProfileCard } from "$lib/stores/profileCard.svelte";
     import {
         getPinnedEventIds,
         findEventById,
@@ -742,12 +743,21 @@
     }
 
     // Tapping the room name or topic in the header opens the room info popup
-    // (a bottom sheet on mobile, a centred card on desktop). Same shared modal
+    // (a bottom sheet on mobile, a centred card on desktop); a DM's name and
+    // avatar open its partner's profile card instead. Same shared modal
     // slot (and same stranding guard, via releaseOverflowSlot) as the overflow
     // menu.
     const topicOpen = $derived(interfaceState.modal === "room-topic");
     function openRoomInfo() {
         openModal("room-topic", () => {});
+    }
+    // The card drops down from the avatar whichever of the two was clicked, so
+    // it never covers the status line under the name.
+    let dmAvatarEl = $state<HTMLElement | null>(null);
+    function onHeaderNameClick() {
+        if (dmPartner && dmAvatarEl)
+            openProfileCard(dmPartner, dmAvatarEl, "below");
+        else openRoomInfo();
     }
 
     // Tracks `isMobile` and nothing else — the interfaceState read AND write
@@ -3719,13 +3729,15 @@
             {#if dmPartner}
                 <!-- A DM shows its partner's avatar with their presence dot,
                      like Discord's header. -->
-                <!-- The icon opens the room info like the name beside it, which
-                     is the control keyboards and screen readers use. -->
+                <!-- The avatar opens the partner's profile card like the name
+                     beside it, which is the control keyboards and screen
+                     readers use. -->
                 <button
+                    bind:this={dmAvatarEl}
                     type="button"
                     tabindex="-1"
                     aria-label={roomName}
-                    onclick={openRoomInfo}
+                    onclick={onHeaderNameClick}
                     class="relative flex-shrink-0"
                 >
                     <Avatar
@@ -3772,7 +3784,7 @@
                 <h2 class="min-w-0 font-semibold truncate">
                     <button
                         type="button"
-                        onclick={openRoomInfo}
+                        onclick={onHeaderNameClick}
                         aria-haspopup="dialog"
                         title={hideDmName ? undefined : roomName}
                         class="block max-w-full truncate text-start text-zam-textPrimary hover:text-zam-textPrimary"
