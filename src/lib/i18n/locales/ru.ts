@@ -3217,6 +3217,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "homeLanding.title": "Главная",
     "homeLanding.swipeHint":
         "Проведите вправо или нажмите на меню, чтобы увидеть свои комнаты.",
+    "homeLanding.links": "Ссылки",
     "homeLanding.homeserver.heading": "Ваш домашний сервер",
     "homeLanding.homeserver.url": "Адрес",
     "homeLanding.homeserver.software": "ПО сервера",

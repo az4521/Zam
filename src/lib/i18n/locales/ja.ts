@@ -168,6 +168,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "homeLanding.title": "ホーム",
     "homeLanding.swipeHint":
         "右にスワイプするか、メニューをタップしてルームを表示します。",
+    "homeLanding.links": "リンク",
     "homeLanding.homeserver.heading": "あなたのホームサーバー",
     "homeLanding.homeserver.url": "アドレス",
     "homeLanding.homeserver.software": "サーバーソフトウェア",

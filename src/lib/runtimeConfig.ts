@@ -13,6 +13,7 @@ import {
     parseAppearanceDefaults,
     type AppearanceDefaults,
 } from "./appearanceDefaults";
+import { parseHomeLinks, type HomeLink } from "./homeLinks";
 
 export interface RuntimeConfig {
     /** Homeserver pre-filled on the login screen. */
@@ -37,6 +38,8 @@ export interface RuntimeConfig {
     serviceKey?: string;
     /** Appearance for users who have not chosen their own. */
     appearance?: AppearanceDefaults;
+    /** Links shown on the home page. */
+    homeLinks?: HomeLink[];
 }
 
 const CACHE_KEY = "zam_runtime_config";
@@ -115,6 +118,9 @@ export function parseRuntimeConfig(raw: unknown): RuntimeConfig {
 
     const appearance = parseAppearanceDefaults(r.appearance);
     if (Object.keys(appearance).length > 0) out.appearance = appearance;
+
+    const homeLinks = parseHomeLinks(r.home_links);
+    if (homeLinks.length > 0) out.homeLinks = homeLinks;
 
     return out;
 }

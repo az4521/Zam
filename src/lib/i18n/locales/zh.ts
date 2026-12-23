@@ -2978,6 +2978,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/layout/SpaceLandingPanel.svelte
     "homeLanding.title": "主页",
     "homeLanding.swipeHint": "向右滑动或点按菜单以查看你的房间。",
+    "homeLanding.links": "链接",
     "homeLanding.homeserver.heading": "你的主服务器",
     "homeLanding.homeserver.url": "地址",
     "homeLanding.homeserver.software": "服务器软件",

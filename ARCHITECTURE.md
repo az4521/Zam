@@ -918,7 +918,7 @@ file can leave every test green.
   background), before any route module is imported. Getters in `config.ts`, `webPush.ts`,
   `klipy.ts` and `update.ts` prefer it over the build-time defaults. Its `appearance` object
   (`appearanceDefaults.ts`) supplies `settings.svelte.ts` with fallbacks for settings nobody has
-  stored; `customizationSnapshot()` leaves those out so they never sync as the user's choice. Electron/Capacitor never read it. `Dockerfile` + `docker/` package the build with
+  stored; `customizationSnapshot()` leaves those out so they never sync as the user's choice. `home_links` (`homeLinks.ts`) are shown by `HomeLandingPanel`. Electron/Capacitor never read it. `Dockerfile` + `docker/` package the build with
   nginx; the release workflow's `docker` job pushes it to GHCR. See `SELF_HOSTING.md`.
 - `npm run check` — svelte-check. `npm run test` — Vitest, run-once. `npm run format` — Prettier.
 - `npm run lint` — `prettier --check .` (no ESLint). It must pass. `.prettierignore` excludes the

@@ -51,6 +51,8 @@ add() {
 [ -n "${ZAM_SERVICE_KEY:-}" ] && add service_key "$(json_string "$ZAM_SERVICE_KEY")"
 # Already JSON: an object of appearance defaults.
 [ -n "${ZAM_APPEARANCE:-}" ] && add appearance "$ZAM_APPEARANCE"
+# Already JSON: an array of links.
+[ -n "${ZAM_HOME_LINKS:-}" ] && add home_links "$ZAM_HOME_LINKS"
 
 if [ -n "$entries" ]; then
     printf '{\n%s\n}\n' "$entries" > "$target"

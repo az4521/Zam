@@ -3199,6 +3199,7 @@ export const en = {
     // src/lib/components/layout/SpaceLandingPanel.svelte
     "homeLanding.title": "Home",
     "homeLanding.swipeHint": "Swipe right or tap the menu to see your rooms.",
+    "homeLanding.links": "Links",
     "homeLanding.homeserver.heading": "Your homeserver",
     "homeLanding.homeserver.url": "Address",
     "homeLanding.homeserver.software": "Server software",

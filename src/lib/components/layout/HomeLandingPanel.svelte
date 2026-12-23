@@ -5,12 +5,15 @@
         Check,
         ChevronRight,
         Compass,
+        ExternalLink,
         Link,
         Menu,
         MessageCircle,
         Plus,
         X,
     } from "lucide-svelte";
+    import { runtimeConfig } from "$lib/runtimeConfig";
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { roomsState } from "$lib/stores/rooms.svelte";
     import { settingsState } from "$lib/stores/settings.svelte";
     import { auth, isOAuthSession } from "$lib/stores/auth.svelte";
@@ -51,6 +54,9 @@
             ? t("spaceSidebar.directMessages")
             : t("homeLanding.title"),
     );
+
+    // Set by the deployment in config.json, loaded before the app starts.
+    const homeLinks = runtimeConfig().homeLinks ?? [];
 
     let exploreOpen = $state(false);
 
@@ -204,6 +210,53 @@
                     </button>
                 {/each}
             </div>
+
+            {#if homeLinks.length > 0}
+                <section
+                    class="w-full text-start"
+                    aria-labelledby="home-links-heading"
+                >
+                    <h2
+                        id="home-links-heading"
+                        class="text-xs font-semibold uppercase tracking-wide text-zam-textMuted mb-3"
+                    >
+                        {t("homeLanding.links")}
+                    </h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {#each homeLinks as link, i (i)}
+                            <a
+                                href={link.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="flex items-center gap-4 p-3 min-w-0 rounded-lg bg-zam-backgroundSecondary hover:bg-zam-messageHover transition-colors"
+                            >
+                                <span
+                                    class="shrink-0 w-11 h-11 rounded-full overflow-hidden bg-zam-background flex items-center justify-center text-xl text-zam-accent"
+                                    aria-hidden="true"
+                                >
+                                    {#if link.icon}
+                                        {@html renderPlainTextWithTwemoji(
+                                            link.icon,
+                                        )}
+                                    {:else}
+                                        <ExternalLink size={20} />
+                                    {/if}
+                                </span>
+                                <span class="min-w-0">
+                                    <span
+                                        class="block truncate font-semibold text-zam-textPrimary"
+                                        >{link.name}</span
+                                    >
+                                    <span
+                                        class="block truncate text-sm text-zam-textMuted"
+                                        >{link.host}</span
+                                    >
+                                </span>
+                            </a>
+                        {/each}
+                    </div>
+                </section>
+            {/if}
 
             <div class="flex-1" aria-hidden="true"></div>
 

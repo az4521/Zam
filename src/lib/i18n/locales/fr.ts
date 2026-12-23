@@ -3159,6 +3159,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "homeLanding.title": "Accueil",
     "homeLanding.swipeHint":
         "Balayez vers la droite ou appuyez sur le menu pour voir vos salons.",
+    "homeLanding.links": "Liens",
     "homeLanding.homeserver.heading": "Votre serveur d'accueil",
     "homeLanding.homeserver.url": "Adresse",
     "homeLanding.homeserver.software": "Logiciel du serveur",

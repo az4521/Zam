@@ -39,20 +39,21 @@ Pick one:
 1. **Environment variables.** On start the container writes `config.json` from
    these (unset ones are left out):
 
-    | Variable                        | `config.json` key                                           |
-    | ------------------------------- | ----------------------------------------------------------- |
-    | `ZAM_DEFAULT_HOMESERVER`        | `default_homeserver`                                        |
-    | `ZAM_DISABLE_CUSTOM_HOMESERVER` | `disable_custom_homeserver` (`true`/`false`)                |
-    | `ZAM_PUSH_GATEWAY_URL`          | `push_gateway_url`                                          |
-    | `ZAM_WEBPUSH_VAPID_PUBLIC_KEY`  | `webpush_vapid_public_key` (set it empty to turn off)       |
-    | `ZAM_WEBPUSH_APP_ID`            | `webpush_app_id`                                            |
-    | `ZAM_UPDATE_CHECK`              | `update_check` (`true`/`false`)                             |
-    | `ZAM_KLIPY_API_KEY`             | `klipy_api_key`                                             |
-    | `ZAM_TELEGRAM_PROXY_URL`        | `telegram_proxy_url`                                        |
-    | `ZAM_DISCORD_REFRESH_URL`       | `discord_refresh_url`                                       |
-    | `ZAM_SERVICE_KEY`               | `service_key`                                               |
-    | `ZAM_APPEARANCE`                | `appearance` (a JSON object, see [Appearance](#appearance)) |
-    | `ZAM_CONFIG_JSON`               | the whole file as one JSON string (overrides the rest)      |
+    | Variable                        | `config.json` key                                                    |
+    | ------------------------------- | -------------------------------------------------------------------- |
+    | `ZAM_DEFAULT_HOMESERVER`        | `default_homeserver`                                                 |
+    | `ZAM_DISABLE_CUSTOM_HOMESERVER` | `disable_custom_homeserver` (`true`/`false`)                         |
+    | `ZAM_PUSH_GATEWAY_URL`          | `push_gateway_url`                                                   |
+    | `ZAM_WEBPUSH_VAPID_PUBLIC_KEY`  | `webpush_vapid_public_key` (set it empty to turn off)                |
+    | `ZAM_WEBPUSH_APP_ID`            | `webpush_app_id`                                                     |
+    | `ZAM_UPDATE_CHECK`              | `update_check` (`true`/`false`)                                      |
+    | `ZAM_KLIPY_API_KEY`             | `klipy_api_key`                                                      |
+    | `ZAM_TELEGRAM_PROXY_URL`        | `telegram_proxy_url`                                                 |
+    | `ZAM_DISCORD_REFRESH_URL`       | `discord_refresh_url`                                                |
+    | `ZAM_SERVICE_KEY`               | `service_key`                                                        |
+    | `ZAM_APPEARANCE`                | `appearance` (a JSON object, see [Appearance](#appearance))          |
+    | `ZAM_HOME_LINKS`                | `home_links` (a JSON array, see [Home page links](#home-page-links)) |
+    | `ZAM_CONFIG_JSON`               | the whole file as one JSON string (overrides the rest)               |
 
 2. **A mounted file.** Mount it read-only and the variables are ignored:
 
@@ -167,6 +168,7 @@ stricter than the meta tag (or leave the header off).
 | `discord_refresh_url`       | URL or `"off"` | off in the Docker image and in builds with `VITE_DISCORD_REFRESH_URL=off` | Your own Discord link refresh service (`services/discord-refresh-proxy`) for the desktop app's Discord favourites import. Off, users can enter their own in Settings.                                      |
 | `service_key`               | string         | none                                                                      | Shared key sent to the two services above. The official deployment's key is never sent to a service set here.                                                                                              |
 | `appearance`                | object         | none                                                                      | Default theme and appearance settings, see [Appearance](#appearance).                                                                                                                                      |
+| `home_links`                | array          | none                                                                      | Links shown on the home page, see [Home page links](#home-page-links).                                                                                                                                     |
 
 Invalid values are ignored (that key keeps its default) rather than breaking the
 client.
@@ -214,6 +216,24 @@ To use your own theme, make it in Settings > Appearance, press Copy next to the
 theme code and paste the code as `theme`. It is listed first in the theme list,
 read-only, as "Default" plus its name. A theme font is loaded from the
 homeserver it was uploaded to, through the user's own.
+
+### Home page links
+
+`home_links` adds a Links section to the home page (shown when no room is open),
+for your website, webmail or anything else you host:
+
+```json
+{
+    "home_links": [
+        { "name": "Website", "url": "https://example.org", "icon": "🌐" },
+        { "name": "Mail", "url": "https://mail.example.org", "icon": "✉️" }
+    ]
+}
+```
+
+`url` must be a full `http://` or `https://` address. `icon` is an emoji and can
+be left out. Up to 24 links are shown, in the order given, and they open in a
+new tab.
 
 ### When changes apply
 
