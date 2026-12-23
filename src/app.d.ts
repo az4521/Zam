@@ -419,6 +419,14 @@ declare global {
                     ) => void,
                 ) => () => void;
                 onCancel: (cb: (requestId: number) => void) => () => void;
+                /** The open picker's applications, looked up again. Missing
+                 *  on older shells. */
+                onAudioApps?: (
+                    cb: (update: {
+                        requestId: number;
+                        apps: import("$lib/utils/displaySources").ShareAudioOffer["apps"];
+                    }) => void,
+                ) => () => void;
                 respond: (
                     requestId: number,
                     sourceId: string | null,

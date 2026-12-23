@@ -4,6 +4,7 @@ import {
     shapeDisplaySources,
     groupDisplaySources,
     shareAudioOptions,
+    withShareApps,
     defaultShareAudioChoice,
 } from "./displaySources";
 
@@ -149,5 +150,20 @@ describe("shareAudioOptions", () => {
             apps: [{ id: "pw:mpv", name: "mpv", active: false }],
         });
         expect(defaultShareAudioChoice(appsOnly, true)).toBe("none");
+    });
+});
+
+describe("withShareApps", () => {
+    const app = (id: string) => ({ id, name: id, active: false });
+    const offer = {
+        system: "exclude-self" as const,
+        windowApp: false,
+        apps: [app("a"), app("b")],
+    };
+    it("takes the new list but keeps the picked app", () => {
+        const ids = (choice: string) =>
+            withShareApps(offer, [app("c")], choice).apps.map((a) => a.id);
+        expect(ids("app:a")).toEqual(["c", "a"]);
+        expect(ids("system")).toEqual(["c"]);
     });
 });

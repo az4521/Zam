@@ -12,6 +12,7 @@
     import {
         onScreenShareRequest,
         onScreenShareCancel,
+        onScreenShareAudioApps,
         respondToScreenShare,
     } from "$lib/desktopScreenShare";
     import {
@@ -20,7 +21,8 @@
         shareAudioOptions,
         defaultShareAudioChoice,
         type DisplaySource,
-        type ShareAudioOption,
+        withShareApps,
+        type ShareAudioOffer,
     } from "$lib/utils/displaySources";
     import { settingsState } from "$lib/stores/settings.svelte";
     import { syncNativeShareConfig } from "$lib/matrix/livekitCall";
@@ -35,7 +37,8 @@
     let requestId = $state<number | null>(null);
     let sources = $state<DisplaySource[]>([]);
     // The share's audio, chosen before clicking a source (a click shares).
-    let audioOptions = $state<ShareAudioOption[]>([]);
+    let audioOffer = $state<ShareAudioOffer | null>(null);
+    const audioOptions = $derived(shareAudioOptions(audioOffer));
     let audioChoice = $state("none");
 
     const groups = $derived(groupDisplaySources(sources));
@@ -47,7 +50,7 @@
         const unsubRequest = onScreenShareRequest((req) => {
             requestId = req.requestId;
             sources = shapeDisplaySources(req.sources);
-            audioOptions = shareAudioOptions(req.audio);
+            audioOffer = req.audio ?? null;
             audioChoice = defaultShareAudioChoice(
                 audioOptions,
                 settingsState.shareSystemAudio,
@@ -56,7 +59,12 @@
         const unsubCancel = onScreenShareCancel((id) => {
             if (requestId === id) close();
         });
+        const unsubApps = onScreenShareAudioApps((update) => {
+            if (requestId !== update.requestId || !audioOffer) return;
+            audioOffer = withShareApps(audioOffer, update.apps, audioChoice);
+        });
         return () => {
+            unsubApps();
             unsubRequest();
             unsubCancel();
         };
@@ -65,7 +73,7 @@
     function close() {
         requestId = null;
         sources = [];
-        audioOptions = [];
+        audioOffer = null;
     }
 
     function pick(source: DisplaySource) {

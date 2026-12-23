@@ -27,6 +27,7 @@ const { MessageChannelMain } = require("electron");
 const {
     windowSourceHwnd,
     groupPipewireApps,
+    pipewireLinkOptions,
     parseWindowsSessions,
 } = require("./shareAudio.cjs");
 
@@ -222,20 +223,13 @@ function createPipewireBackend(app) {
     let linked = false;
     const bay = () => (patchbay ??= new PatchBay());
 
-    // Zam's own audio. Chromium's PulseAudio streams carry the pid of the
-    // audio service process and the app's name.
-    const selfPids = () =>
-        new Set([
-            String(process.pid),
-            ...app.getAppMetrics().map((m) => String(m.pid)),
-        ]);
-    const selfNames = () => new Set([app.getName()]);
-    const selfExclusions = () => [
-        ...[...selfPids()].map((pid) => ({ "application.process.id": pid })),
-        ...[...selfNames()].map((name) => ({ "application.name": name })),
-        // Recording streams (someone's microphone input) are not playback.
-        { "media.class": "Stream/Input/Audio" },
-    ];
+    // Zam's own audio. Chromium's PulseAudio streams carry the app's name and
+    // the pid and binary of the audio service process.
+    const self = () => ({
+        pids: new Set([process.pid, ...app.getAppMetrics().map((m) => m.pid)]),
+        names: new Set([app.getName()]),
+        binary: path.basename(process.execPath),
+    });
 
     function stop() {
         if (!linked) return;
@@ -255,11 +249,7 @@ function createPipewireBackend(app) {
         windowTarget: () => null,
         async listApps() {
             try {
-                return groupPipewireApps(
-                    bay().list(["application.name"]),
-                    selfPids(),
-                    selfNames(),
-                );
+                return groupPipewireApps(bay().list([]), self());
             } catch (err) {
                 console.error("app audio: list failed:", err.message);
                 return [];
@@ -269,27 +259,8 @@ function createPipewireBackend(app) {
             stop();
             if (target.mode !== "pipewire") return false;
             const include = Array.isArray(target.include) ? target.include : [];
-            // A chosen app is captured wherever it plays (venmic otherwise
-            // skips streams that don't go to a speaker). Everything-but-Zam
-            // keeps to the default speakers, so audio routed through a
-            // virtual device (an equalizer) isn't picked up twice.
-            const data = include.length
-                ? {
-                      include,
-                      exclude: selfExclusions(),
-                      ignore_devices: true,
-                      only_speakers: false,
-                      only_default_speakers: false,
-                  }
-                : {
-                      include: [],
-                      exclude: selfExclusions(),
-                      ignore_devices: true,
-                      only_speakers: true,
-                      only_default_speakers: true,
-                  };
             try {
-                linked = !!bay().link(data);
+                linked = !!bay().link(pipewireLinkOptions(include, self()));
             } catch (err) {
                 console.error("app audio: link failed:", err.message);
                 linked = false;

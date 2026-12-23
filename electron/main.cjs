@@ -2685,6 +2685,33 @@ app.on("web-contents-created", (_e, contents) => {
 });
 let nextShareRequestId = 1;
 
+// While the picker is open, the applications with audio are looked up again: an
+// app only has a stream while it plays, so one started (or resumed) after the
+// picker opened would otherwise be missing from the list.
+const SHARE_APPS_REFRESH_MS = 2000;
+function shareAppList(apps) {
+    return apps.map((a) => ({ id: a.id, name: a.name, active: a.active }));
+}
+function refreshShareApps(requestId, backend) {
+    setTimeout(async () => {
+        if (!pendingShareRequests.has(requestId)) return;
+        try {
+            const apps = await backend.listApps();
+            const pending = pendingShareRequests.get(requestId);
+            if (!pending || !mainWindow || mainWindow.isDestroyed()) return;
+            // Kept, not replaced: a pick may name an app that just went quiet.
+            for (const a of apps) pending.appTargets.set(a.id, a.target);
+            mainWindow.webContents.send("screenshare:audio-apps", {
+                requestId,
+                apps: shareAppList(apps),
+            });
+        } catch (err) {
+            console.error("share audio app refresh failed:", err);
+        }
+        refreshShareApps(requestId, backend);
+    }, SHARE_APPS_REFRESH_MS);
+}
+
 // Granting nothing makes getDisplayMedia() reject with NotAllowedError, which
 // the renderer already treats as "the user dismissed the picker" (no toast).
 function denyShareRequest(pending) {
@@ -2835,11 +2862,7 @@ function setupDisplayMediaHandler() {
                 ? {
                       system: systemAudioMode(backend),
                       windowApp: !!backend && backend.name === "wasapi",
-                      apps: apps.map((a) => ({
-                          id: a.id,
-                          name: a.name,
-                          active: a.active,
-                      })),
+                      apps: shareAppList(apps),
                   }
                 : null;
             if (!sources.length || !mainWindow || mainWindow.isDestroyed()) {
@@ -2897,6 +2920,7 @@ function setupDisplayMediaHandler() {
                             : s.thumbnail.toDataURL(),
                     })),
                 });
+                if (backend) refreshShareApps(requestId, backend);
             } catch (err) {
                 console.error("screen-share picker dispatch failed:", err);
                 const pending = pendingShareRequests.get(requestId);

@@ -89,6 +89,23 @@ export function shareAudioOptions(
     return out;
 }
 
+/** The offer after the applications were looked up again. The picked one stays
+ *  listed when it has gone quiet (a paused video), so the choice isn't lost. */
+export function withShareApps(
+    offer: ShareAudioOffer,
+    apps: ShareAudioOffer["apps"],
+    choice: string,
+): ShareAudioOffer {
+    const picked = offer.apps.find((a) => `app:${a.id}` === choice);
+    return {
+        ...offer,
+        apps:
+            picked && !apps.some((a) => a.id === picked.id)
+                ? [...apps, picked]
+                : apps,
+    };
+}
+
 /** Where the audio menu starts: no audio when the user turned share audio
  *  off, otherwise the broadest automatic choice there is. */
 export function defaultShareAudioChoice(

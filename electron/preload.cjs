@@ -204,6 +204,13 @@ contextBridge.exposeInMainWorld("desktop", {
             ipcRenderer.on("screenshare:cancel", h);
             return () => ipcRenderer.removeListener("screenshare:cancel", h);
         },
+        // The applications with audio, looked up again while the picker is open.
+        onAudioApps: (cb) => {
+            const h = (_e, update) => cb(update);
+            ipcRenderer.on("screenshare:audio-apps", h);
+            return () =>
+                ipcRenderer.removeListener("screenshare:audio-apps", h);
+        },
         // sourceId null = the user cancelled.
         // audio: the picker's audio choice (electron/shareAudio.cjs).
         respond: (requestId, sourceId, sourceName, audio) =>
