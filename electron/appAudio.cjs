@@ -13,8 +13,12 @@
 //    the chosen applications into a virtual microphone, "vencord-screen-
 //    share", which the page opens with getUserMedia. The Flatpak needs
 //    --filesystem=xdg-run/pipewire-0 for it.
-//  - Anything else (macOS, older Windows, Linux without PipeWire) gets no
-//    backend; main.cjs falls back to what Electron offers.
+//  - Linux otherwise (a real PulseAudio server, or venmic can't load): each
+//    playing stream is recorded with `parec --monitor-stream` and mixed here
+//    (pulseAudio.cjs); the PCM takes the same way to the page as on Windows.
+//    Needs pactl and parec.
+//  - Anything else (macOS, older Windows) gets no backend; main.cjs falls
+//    back to what Electron offers.
 //
 // One capture runs at a time. It stops when the page closes its port or
 // asks (share-audio:stop), when the page goes away, and on quit.
@@ -22,7 +26,7 @@
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
-const { spawn, execFile } = require("child_process");
+const { spawn, execFile, execFileSync } = require("child_process");
 const { MessageChannelMain } = require("electron");
 const {
     windowSourceHwnd,
@@ -30,6 +34,13 @@ const {
     pipewireLinkOptions,
     parseWindowsSessions,
 } = require("./shareAudio.cjs");
+const {
+    RATE,
+    parseSinkInputs,
+    groupPulseApps,
+    wantedInputs,
+    PcmMixer,
+} = require("./pulseAudio.cjs");
 
 const LIST_TIMEOUT_MS = 3000;
 const START_TIMEOUT_MS = 5000;
@@ -205,6 +216,16 @@ function createWindowsBackend(app) {
     };
 }
 
+// What tells Zam's own streams apart. Chromium's PulseAudio streams carry the
+// app's name and the pid and binary of the audio service process.
+function linuxSelf(app) {
+    return {
+        pids: new Set([process.pid, ...app.getAppMetrics().map((m) => m.pid)]),
+        names: new Set([app.getName()]),
+        binary: path.basename(process.execPath),
+    };
+}
+
 function createPipewireBackend(app) {
     let PatchBay;
     try {
@@ -223,13 +244,7 @@ function createPipewireBackend(app) {
     let linked = false;
     const bay = () => (patchbay ??= new PatchBay());
 
-    // Zam's own audio. Chromium's PulseAudio streams carry the app's name and
-    // the pid and binary of the audio service process.
-    const self = () => ({
-        pids: new Set([process.pid, ...app.getAppMetrics().map((m) => m.pid)]),
-        names: new Set([app.getName()]),
-        binary: path.basename(process.execPath),
-    });
+    const self = () => linuxSelf(app);
 
     function stop() {
         if (!linked) return;
@@ -283,6 +298,184 @@ function createPipewireBackend(app) {
     };
 }
 
+const PULSE_TICK_MS = 10;
+const PULSE_RELIST_MS = 100;
+
+function createPulseBackend(app) {
+    // pactl's output is translated; the parser reads the English one.
+    const env = { ...process.env, LC_ALL: "C" };
+    try {
+        execFileSync("pactl", ["info"], {
+            env,
+            timeout: 1500,
+            stdio: "ignore",
+        });
+        execFileSync("parec", ["--version"], {
+            env,
+            timeout: 1500,
+            stdio: "ignore",
+        });
+    } catch (err) {
+        console.log("app audio: PulseAudio unavailable:", err.message);
+        return null;
+    }
+
+    let session = null;
+
+    function listInputs() {
+        return new Promise((resolve, reject) => {
+            execFile(
+                "pactl",
+                ["list", "sink-inputs"],
+                { env, timeout: LIST_TIMEOUT_MS, maxBuffer: 8 * 1024 * 1024 },
+                (err, stdout) =>
+                    err ? reject(err) : resolve(parseSinkInputs(stdout)),
+            );
+        });
+    }
+
+    function stop() {
+        const s = session;
+        if (!s) return;
+        session = null;
+        clearInterval(s.ticker);
+        clearTimeout(s.relist);
+        s.events?.kill();
+        for (const p of s.recorders.values()) p.kill();
+        try {
+            s.port.close();
+        } catch {}
+    }
+
+    // Record the streams the target covers now, and drop those that ended.
+    async function sync(s) {
+        const wanted = new Set(
+            wantedInputs(await listInputs(), s.target, linuxSelf(app)),
+        );
+        if (session !== s) return;
+        for (const [index, p] of s.recorders) if (!wanted.has(index)) p.kill();
+        for (const index of wanted) {
+            if (s.recorders.has(index)) continue;
+            const p = spawn(
+                "parec",
+                [
+                    "--raw",
+                    "--format=float32le",
+                    `--rate=${RATE}`,
+                    "--channels=2",
+                    "--latency-msec=20",
+                    `--monitor-stream=${index}`,
+                ],
+                { env, stdio: ["ignore", "pipe", "ignore"] },
+            );
+            s.recorders.set(index, p);
+            s.mixer.add(index);
+            p.stdout.on("data", (chunk) => s.mixer.push(index, chunk));
+            const ended = () => {
+                if (s.recorders.get(index) !== p) return;
+                s.recorders.delete(index);
+                s.mixer.remove(index);
+            };
+            p.on("error", (err) => {
+                console.error("app audio: parec failed:", err.message);
+                ended();
+            });
+            p.on("exit", ended);
+        }
+    }
+
+    function scheduleSync(s) {
+        if (session !== s || s.relist) return;
+        s.relist = setTimeout(() => {
+            s.relist = null;
+            sync(s).catch((err) =>
+                console.error("app audio: list failed:", err.message),
+            );
+        }, PULSE_RELIST_MS);
+    }
+
+    return {
+        name: "pulse",
+        systemTarget: { mode: "pulse", app: null },
+        windowTarget: () => null,
+        async listApps() {
+            try {
+                return groupPulseApps(await listInputs(), linuxSelf(app));
+            } catch (err) {
+                console.error("app audio: list failed:", err.message);
+                return [];
+            }
+        },
+        async start(target, webContents, shareId) {
+            stop();
+            if (target.mode !== "pulse") return false;
+            const { port1, port2 } = new MessageChannelMain();
+            const s = {
+                target,
+                port: port1,
+                mixer: new PcmMixer(),
+                recorders: new Map(),
+                events: null,
+                relist: null,
+                ticker: null,
+            };
+            session = s;
+            // Before the first list, so no stream falls in between.
+            s.events = spawn("pactl", ["subscribe"], {
+                env,
+                stdio: ["ignore", "pipe", "ignore"],
+            });
+            s.events.on("error", (err) =>
+                console.error("app audio: subscribe failed:", err.message),
+            );
+            s.events.stdout.setEncoding("utf8");
+            s.events.stdout.on("data", (text) => {
+                // "change" too: a stream may get its name, or move to
+                // another output (which ends its recording), later.
+                if (text.includes("sink-input")) scheduleSync(s);
+            });
+            try {
+                await sync(s);
+                if (session !== s) return false;
+                // The page closing its end (share stopped, reload) ends it.
+                port1.on("close", () => {
+                    if (session === s) stop();
+                });
+                port1.start();
+                webContents.postMessage(
+                    "share-audio:ready",
+                    { id: shareId, kind: "pcm" },
+                    [port2],
+                );
+            } catch (err) {
+                console.error("app audio: capture failed:", err.message);
+                if (session === s) stop();
+                return false;
+            }
+            // Paced by the clock, not by the ticks, which run late.
+            const began = performance.now();
+            let sent = 0;
+            s.ticker = setInterval(() => {
+                const due = Math.floor(
+                    ((performance.now() - began) * RATE) / 1000,
+                );
+                // After a long stall, skip ahead rather than catch up.
+                if (due - sent > RATE / 5) sent = due - RATE / 100;
+                if (due <= sent) return;
+                const pcm = s.mixer.pull(due - sent);
+                sent = due;
+                try {
+                    port1.postMessage(pcm.buffer);
+                } catch {
+                    if (session === s) stop();
+                }
+            }, PULSE_TICK_MS);
+            return true;
+        },
+        stop,
+    };
+}
+
 function createAppAudio(app) {
     let backend;
     const get = () => {
@@ -292,12 +485,19 @@ function createAppAudio(app) {
                 if (process.platform === "win32") {
                     backend = createWindowsBackend(app);
                 } else if (process.platform === "linux") {
-                    backend = createPipewireBackend(app);
+                    backend =
+                        createPipewireBackend(app) ?? createPulseBackend(app);
                 }
             } catch (err) {
                 console.error("app audio: backend setup failed:", err);
                 backend = null;
             }
+        }
+        // Looked for again at the next share: on Linux the sound server may
+        // simply not have been running yet.
+        if (!backend && process.platform === "linux") {
+            backend = undefined;
+            return null;
         }
         return backend;
     };

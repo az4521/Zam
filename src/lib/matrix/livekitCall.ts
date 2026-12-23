@@ -307,6 +307,7 @@ import {
     nativeStartsBeforeGrant,
     relaunchNativeShare,
     pickerOffersShareAudio,
+    isMacDesktop,
     takeShareAudio,
     cancelShareAudioWait,
     releaseShareAudio,
@@ -4979,6 +4980,41 @@ function screenShareQualityKey(): string {
     return `${settingsState.screenShareResolution}|${settingsState.screenShareFps}|${screenShareBitratePicked()}`;
 }
 
+function shareAudioCapture(): boolean | LivekitClient.AudioCaptureOptions {
+    const audio = pickerOffersShareAudio() || settingsState.shareSystemAudio;
+    if (!audio || !isMacDesktop()) return audio;
+    return {
+        // Leaves Zam out, so the others don't hear themselves.
+        restrictOwnAudio: true,
+        // Naming any option turns on the voice processing of the rest.
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        voiceIsolation: false,
+    };
+}
+
+/** macOS hands over an already ended audio track when it doesn't allow Zam to
+ *  record system audio, with no error: say so, as the share looks fine. */
+function warnIfShareAudioDenied(call: ActiveVoiceCall): void {
+    if (!isMacDesktop()) return;
+    const source = call.lk.Track.Source;
+    const audio = call.local.getTrack(
+        source.ScreenShareAudio,
+    )?.mediaStreamTrack;
+    if (!audio) return;
+    const warn = () => {
+        audio.removeEventListener("ended", warn);
+        const video = call.local.getTrack(source.ScreenShare)?.mediaStreamTrack;
+        if (activeVoice === call && video?.readyState === "live")
+            notifyVoiceNotice(t("client.couldNotShareScreenAudio"));
+    };
+    if (audio.readyState === "ended") return warn();
+    // The permission prompt, or the capture failing, takes a moment.
+    audio.addEventListener("ended", warn);
+    setTimeout(() => audio.removeEventListener("ended", warn), 60_000);
+}
+
 /** The capture options of a screen share (the picker's audio choice, the
  *  resolution, and the content hint). Shared by the start and the source
  *  change, so both open the picker the same way. */
@@ -4986,7 +5022,7 @@ function screenShareCapture(): LivekitClient.ScreenShareCaptureOptions {
     return {
         // The desktop picker asks about audio itself (defaulting to this
         // setting), and per-application choices need it asked.
-        audio: pickerOffersShareAudio() || settingsState.shareSystemAudio,
+        audio: shareAudioCapture(),
         resolution: screenShareCaptureResolution(
             settingsState.screenShareResolution,
             Number(settingsState.screenShareFps),
@@ -5130,6 +5166,7 @@ async function runSetScreenShareEnabled(on: boolean): Promise<boolean> {
         else shareSupervision++;
         if (on) void publishShareAudio(call);
         else stopShareAudio();
+        if (on) warnIfShareAudioDenied(call);
         if (on && screenShareQualityKey() !== startedWith)
             void setScreenShareQuality(
                 settingsState.screenShareResolution,

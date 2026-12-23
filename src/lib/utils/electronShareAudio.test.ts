@@ -10,6 +10,8 @@ const {
     resolveShareAudio,
     groupPipewireApps,
     pipewireLinkOptions,
+    macSystemAudio,
+    macHasSystemPicker,
     parseWindowsSessions,
 } = require(join(__dirname, "../../../electron/shareAudio.cjs"));
 
@@ -258,5 +260,25 @@ describe("parseWindowsSessions", () => {
         ).toEqual([]);
         expect(parseWindowsSessions("not json")).toEqual([]);
         expect(parseWindowsSessions("")).toEqual([]);
+    });
+});
+
+describe("macOS system audio", () => {
+    it("leaves Zam out from 14.2, and has none before 13", () => {
+        expect(macSystemAudio("25.1.0")).toBe("exclude-self");
+        expect(macSystemAudio("23.2.0")).toBe("exclude-self");
+        expect(macSystemAudio("23.1.0")).toBe("loopback");
+        expect(macSystemAudio("22.6.0")).toBe("loopback");
+        expect(macSystemAudio("21.6.0")).toBeNull();
+    });
+    it("is Electron's loopback, as there is no capture of our own", () => {
+        const mac = { system: "exclude-self", systemTarget: null };
+        expect(
+            resolveShareAudio("system", "screen:0:0", mac, new Map()),
+        ).toEqual({ kind: "loopback" });
+    });
+    it("has Apple's picker from macOS 15", () => {
+        expect(macHasSystemPicker("23.6.0")).toBe(false);
+        expect(macHasSystemPicker("24.0.0")).toBe(true);
     });
 });

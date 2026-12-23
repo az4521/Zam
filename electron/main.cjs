@@ -31,6 +31,7 @@ const { detectInstallSource } = require("./installSource.cjs");
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const os = require("os");
 const { execFileSync } = require("child_process");
 const {
     resolveStaticPath,
@@ -62,7 +63,11 @@ const { linuxExeIconAsync, windowsSteamIcon } = require("./exeIcon.cjs");
 const { createAppAudio } = require("./appAudio.cjs");
 const { createNativeShare } = require("./nativeShare.cjs");
 const { createObsHook } = require("./obsHook.cjs");
-const { resolveShareAudio } = require("./shareAudio.cjs");
+const {
+    resolveShareAudio,
+    macSystemAudio,
+    macHasSystemPicker,
+} = require("./shareAudio.cjs");
 const { createFileLog } = require("./fileLog.cjs");
 const { createVault } = require("./vault.cjs");
 const { fetchLinkPage, netRequestFetch } = require("./linkPage.cjs");
@@ -2726,10 +2731,11 @@ function denyShareRequest(pending) {
 }
 
 // What "system" means here: Zam's own capture that leaves Zam out, else
-// Electron's loopback (Windows only; asking for it elsewhere would fail the
-// whole request), else nothing.
+// Electron's loopback (Windows and macOS; asking for it elsewhere would fail
+// the whole request), else nothing.
 function systemAudioMode(backend) {
     if (backend) return "exclude-self";
+    if (process.platform === "darwin") return macSystemAudio(os.release());
     return process.platform === "win32" ? "loopback" : null;
 }
 
@@ -2826,7 +2832,40 @@ function startGrantedShareAudio(pending, plan, backend, requestId) {
         });
 }
 
+// Apple's picker (macOS 15+), which needs no screen recording permission.
+// Electron's useSystemPicker answers with this same source but never with
+// audio, so it is granted by hand: "window:-4:<n>" is Chromium's id for "ask
+// the system picker" (kMacOsNativePickerId, Electron lib/browser/api/
+// session.ts), with a new number for each share.
+let nextMacPickerId = -1;
+function grantMacPicker(request, callback) {
+    const streams = {
+        video: { id: `window:-4:${nextMacPickerId--}`, name: "" },
+    };
+    // Apple's picker doesn't mention audio, so only Zam's own shares carry
+    // it (there it's a setting), never a widget's.
+    const own =
+        displayRequesterOrigin(
+            request.frame ? request.frame.origin : request.securityOrigin,
+            appOrigins(),
+        ) === null;
+    if (request.audioRequested && own && systemAudioMode(null))
+        streams.audio = "loopback";
+    callback(streams);
+}
+
 function setupDisplayMediaHandler() {
+    if (process.platform === "darwin" && macHasSystemPicker(os.release())) {
+        session.defaultSession.setDisplayMediaRequestHandler((request, cb) => {
+            try {
+                grantMacPicker(request, cb);
+            } catch (err) {
+                console.error("screen-share grant failed:", err);
+                cb({});
+            }
+        });
+        return;
+    }
     session.defaultSession.setDisplayMediaRequestHandler(
         async (request, callback) => {
             let sources = [];
@@ -2930,9 +2969,6 @@ function setupDisplayMediaHandler() {
                 }
             }
         },
-        // macOS only (and Experimental there): when the OS picker is available
-        // Electron uses it and never calls our handler.
-        { useSystemPicker: true },
     );
 }
 

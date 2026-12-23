@@ -11,8 +11,9 @@
 //   "app:<id>"  one application from the list this request was offered
 // and gets back a plan for main.cjs:
 //   { kind: "none" }
-//   { kind: "loopback" }          Electron's own full system loopback
-//                                 (Windows before 10 2004: it includes Zam)
+//   { kind: "loopback" }          Electron's own system loopback (Windows
+//                                 before 10 2004, where it includes Zam, and
+//                                 macOS, see macSystemAudio)
 //   { kind: "capture", target }   per-application capture (appAudio.cjs)
 
 /** The HWND inside a Windows desktopCapturer window id ("window:<hwnd>:0"),
@@ -27,7 +28,7 @@ function windowSourceHwnd(sourceId) {
  * @param {string} choice  the picker's answer (untrusted: from the renderer)
  * @param {string} sourceId  the granted video source
  * @param {{ system: "exclude-self" | "loopback" | null,
- *           systemTarget: object | null,
+ *           systemTarget: object | null,  (null: Electron's loopback does it)
  *           windowTarget: (sourceId: string) => object | null }} caps
  * @param {Map<string, object>} appTargets  id -> target, as offered
  */
@@ -36,7 +37,7 @@ function resolveShareAudio(choice, sourceId, caps, appTargets) {
         if (caps.system === "exclude-self" && caps.systemTarget) {
             return { kind: "capture", target: caps.systemTarget };
         }
-        if (caps.system === "loopback") return { kind: "loopback" };
+        if (caps.system) return { kind: "loopback" };
         return { kind: "none" };
     };
     if (choice === "system") return system();
@@ -49,6 +50,23 @@ function resolveShareAudio(choice, sourceId, caps, appTargets) {
         return target ? { kind: "capture", target } : { kind: "none" };
     }
     return { kind: "none" };
+}
+
+/**
+ * What Electron's loopback carries on a macOS, from its Darwin version
+ * (os.release()): from 14.2 a Core Audio tap that leaves Zam out when the
+ * page asks with restrictOwnAudio, on 13 and 14.0 to 14.1 ScreenCaptureKit
+ * with everything, before that nothing.
+ */
+function macSystemAudio(release) {
+    const [major, minor] = String(release).split(".").map(Number);
+    if (major > 23 || (major === 23 && minor >= 2)) return "exclude-self";
+    return major >= 22 ? "loopback" : null;
+}
+
+/** macOS 15 and later have Apple's own picker. */
+function macHasSystemPicker(release) {
+    return Number(String(release).split(".")[0]) >= 24;
 }
 
 /** Streams an application plays, as PipeWire describes them: ordinary
@@ -195,5 +213,7 @@ module.exports = {
     resolveShareAudio,
     groupPipewireApps,
     pipewireLinkOptions,
+    macSystemAudio,
+    macHasSystemPicker,
     parseWindowsSessions,
 };

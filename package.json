@@ -92,6 +92,9 @@
                 "dmg"
             ],
             "icon": "static/favicon.png",
+            "extendInfo": {
+                "NSAudioCaptureUsageDescription": "Zam shares your computer's sound when you share your screen in a call."
+            },
             "extraResources": [
                 {
                     "from": "native/mediaremote-adapter/MediaRemoteAdapter.framework",

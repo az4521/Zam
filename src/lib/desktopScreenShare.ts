@@ -30,6 +30,14 @@ export function pickerOffersShareAudio(): boolean {
     );
 }
 
+/** The macOS app, where a share's sound comes from Electron's own loopback. */
+export function isMacDesktop(): boolean {
+    return (
+        typeof window !== "undefined" &&
+        (window.desktop?.pluginNative?.platform ?? "").startsWith("darwin")
+    );
+}
+
 /** Subscribe to source-list pushes. Returns an unsubscribe function (a no-op
  *  when no bridge is present). */
 export function onScreenShareRequest(
