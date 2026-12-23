@@ -341,6 +341,13 @@ components into its own document, so it is the same JS realm, mirrors the main c
 controls. The pop-out copies the app's styles and root attributes, forwards its key events to the
 main window, and closes when the call ends (`watchCallPopout`) or the window is closed.
 
+**Who is watching a share.** Shares are opt-in, and each client says which ones it watches. Zam sends
+it over the call (`zam.watching` in the `moe.crafty.attributes` data message, `shareWatchers.ts`,
+`peerAttributes.ts`). Lattice, an Element Call fork, sends it as an Olm-encrypted to-device message
+(`io.intercom.watching`, `latticeWatching.ts`); we send that to call devices that have not announced
+themselves over the call, and read it only when it arrived encrypted. Someone who does both counts by
+what they said over the call. Element Call and Element X report nothing, so they are never counted.
+
 **Transports.** Each member publishes on one transport, the first of its membership's `transports`:
 the LiveKit SFU (`livekitTransport.ts`), the full mesh (MSC4575, `call/fullMesh/`, behind the
 `CallTransport` interface in `call/transport.ts`), or a plugin transport (`call/pluginTransport.ts`,

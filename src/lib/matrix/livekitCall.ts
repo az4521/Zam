@@ -16,6 +16,7 @@ import {
     Method,
     type MatrixClient,
     type MatrixEvent,
+    type ReceivedToDeviceMessage,
     type Room,
 } from "matrix-js-sdk";
 import { waitForRoomArrival } from "$lib/utils/roomArrival";
@@ -235,6 +236,16 @@ import {
     encodeWatchingAttribute,
     type WatchingMap,
 } from "$lib/utils/shareWatchers";
+import {
+    LATTICE_WATCHING_TYPE,
+    LatticeAnnouncer,
+    LatticeWatchers,
+    decodeLatticeWatching,
+    deviceIdentity,
+    encodeLatticeWatching,
+    shareNumberOfTrack,
+    type CallDevice,
+} from "$lib/utils/latticeWatching";
 import {
     PEER_ATTRIBUTES_TOPIC,
     PeerAttributeBook,
@@ -915,6 +926,7 @@ const watchingSent = new WeakMap<LivekitRoom, string>();
 /** Tell the call which shares we watch (mesh viewers are not reported).
  *  Sends only when the value changes. */
 function announceWatching(call: ActiveVoiceCall): void {
+    latticeWatching.get(call)?.announcer.update();
     if (activeVoice !== call || !call.lkRoom) return;
     announceWatchingTo(call, call.lkRoom);
 }
@@ -984,6 +996,144 @@ function callAttribute(
     return peerAttribute(undefined, p, key);
 }
 
+// Viewers on Lattice, which says who watches what in to-device messages
+// instead of over the call (utils/latticeWatching).
+const latticeWatching = new WeakMap<
+    ActiveVoiceCall,
+    { watchers: LatticeWatchers; announcer: LatticeAnnouncer }
+>();
+
+/** The other devices in the call, by membership. */
+function otherCallDevices(call: ActiveVoiceCall): CallDevice[] {
+    const me = matrixClient?.getUserId();
+    const myDevice = matrixClient?.getDeviceId();
+    return call.session.memberships
+        .filter((m) => !(m.userId === me && m.deviceId === myDevice))
+        .map((m) => ({ userId: m.userId, deviceId: m.deviceId }));
+}
+
+/** Whether `identity` tells us what it watches over the call, as Zam does. */
+function announcesOverCall(call: ActiveVoiceCall, identity: string): boolean {
+    return callLkRooms(call).some((room) => {
+        const p = room.remoteParticipants.get(identity);
+        return !!p && callAttribute(call, p, WATCHING_ATTRIBUTE) !== undefined;
+    });
+}
+
+/** The numbers of the shares `identity` runs; share 1 when none is known. */
+function shareNumbersOf(call: ActiveVoiceCall, identity: string): number[] {
+    const numbers = callLkRooms(call).flatMap((room) =>
+        [
+            ...(room.remoteParticipants
+                .get(identity)
+                ?.videoTrackPublications.values() ?? []),
+        ]
+            .filter((pub) => pub.source === call.lk.Track.Source.ScreenShare)
+            .map((pub) => shareNumberOfTrack(pub.trackName)),
+    );
+    return numbers.length > 0 ? numbers : [1];
+}
+
+/** Trade watching state with Lattice users for the length of the call. */
+function startLatticeWatching(
+    call: ActiveVoiceCall,
+    client: MatrixClient,
+): void {
+    const deviceId = client.getDeviceId();
+    const userId = client.getUserId();
+    if (!client.getCrypto() || !deviceId || !userId) return;
+    const live = () => activeVoice === call && matrixClient === client;
+    const send = async (
+        to: CallDevice[],
+        content: ReturnType<typeof encodeLatticeWatching>,
+    ) => {
+        // In an unencrypted room nobody's devices are known until asked for.
+        await client
+            .getCrypto()
+            ?.getUserDeviceInfo([...new Set(to.map((d) => d.userId))], true);
+        if (!live()) return;
+        await client.encryptAndSendToDevice(LATTICE_WATCHING_TYPE, to, {
+            ...content,
+        });
+    };
+    const watchers = new LatticeWatchers();
+    const announcer = new LatticeAnnouncer({
+        joined: () =>
+            live() &&
+            call.session.memberships.some(
+                (m) => m.userId === userId && m.deviceId === deviceId,
+            ),
+        members: () => otherCallDevices(call),
+        knowsZam: (d) => announcesOverCall(call, deviceIdentity(d)),
+        content: () => {
+            const watched = new Set(watchedShareIds(call));
+            return encodeLatticeWatching(
+                call.roomId,
+                deviceId,
+                otherCallDevices(call)
+                    .filter((d) => watched.has(deviceIdentity(d)))
+                    .map((d) => ({
+                        ...d,
+                        shares: shareNumbersOf(call, deviceIdentity(d)),
+                    })),
+            );
+        },
+        send: (to, content) =>
+            void send(to, content).catch((err: unknown) =>
+                console.warn("Couldn't tell Lattice what we watch:", err),
+            ),
+    });
+    latticeWatching.set(call, { watchers, announcer });
+
+    const onMembers = () => {
+        if (!live()) return;
+        watchers.setPresent(otherCallDevices(call).map(deviceIdentity));
+        announcer.update();
+        notifyCallWatchers(call);
+    };
+    const onToDevice = ({
+        message,
+        encryptionInfo,
+    }: ReceivedToDeviceMessage) => {
+        if (message.type !== LATTICE_WATCHING_TYPE || !live()) return;
+        // Who watches is the sender, never what the content claims.
+        if (!encryptionInfo || encryptionInfo.sender !== message.sender) return;
+        const said = decodeLatticeWatching(message.content, call.roomId);
+        if (!said) return;
+        const from = encryptionInfo.senderDevice;
+        if (from && from !== said.deviceId) return;
+        watchers.receive(
+            deviceIdentity({
+                userId: message.sender,
+                deviceId: said.deviceId,
+            }),
+            said.watching,
+        );
+        notifyCallWatchers(call);
+    };
+    call.session.on("memberships_changed" as never, onMembers as never);
+    client.on(ClientEvent.ReceivedToDeviceMessage, onToDevice);
+    call.cleanups.push(() => {
+        announcer.stop();
+        call.session.off("memberships_changed" as never, onMembers as never);
+        client.off(ClientEvent.ReceivedToDeviceMessage, onToDevice);
+    });
+    onMembers();
+}
+
+/** Lattice users' watching lists, as buildWatchingMap takes them. Someone who
+ *  also announces over the call is left out: that is the fresher word. */
+function latticeSnapshots(call: ActiveVoiceCall) {
+    const watchers = latticeWatching.get(call)?.watchers;
+    if (!watchers) return [];
+    return otherCallDevices(call).flatMap((d) => {
+        const identity = deviceIdentity(d);
+        const shares = watchers.watchedBy(identity);
+        if (!shares || announcesOverCall(call, identity)) return [];
+        return [{ identity, attribute: encodeWatchingAttribute(shares) }];
+    });
+}
+
 const watchersSubscribers = new Set<(watching: WatchingMap) => void>();
 
 /** Fires with the current watching map whenever it may have changed. */
@@ -1008,7 +1158,7 @@ function notifyCallWatchers(call: ActiveVoiceCall): void {
         call.lkRoom?.localParticipant.identity ||
         (me && myDevice ? `${me}:${myDevice}` : "");
     const watching = buildWatchingMap(
-        rooms,
+        [...rooms, latticeSnapshots(call)],
         ownIdentity
             ? { identity: ownIdentity, shares: watchedShareIds(call) }
             : null,
@@ -2183,6 +2333,10 @@ function wireCallMedia(call: ActiveVoiceCall, lkRoom: LivekitRoom): void {
     const watchersChanged = () => notifyCallWatchers(call);
     lkRoom.on(lk.RoomEvent.ParticipantConnected, watchersChanged);
     lkRoom.on(lk.RoomEvent.ParticipantDisconnected, watchersChanged);
+    // Lattice names a device's shares by number, known once published.
+    const sharesChanged = () => latticeWatching.get(call)?.announcer.update();
+    lkRoom.on(lk.RoomEvent.TrackPublished, sharesChanged);
+    lkRoom.on(lk.RoomEvent.TrackUnpublished, sharesChanged);
     // The same values over data messages (utils/peerAttributes): a newcomer
     // gets our record, and whoever we hear from first gets it back, in case
     // they joined before their data channel could take ours.
@@ -3610,6 +3764,7 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
     // Who was asked about at join counts as asked.
     for (const m of session.memberships) call.meshAsked.add(m.memberId);
     activeVoice = call;
+    startLatticeWatching(call, matrixClient);
     callFilterLease?.();
     callFilterLease = acquireVoiceFilters();
     installDecodePreferences();
