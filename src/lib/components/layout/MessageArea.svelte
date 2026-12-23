@@ -49,6 +49,7 @@
         getLatestTimelineEvent,
         resolveQuickReplyThreadRoot,
         onTimelineEvent,
+        onCallTimelineEvent,
         onEventDecrypted,
         onDecryptedTimelineEvent,
         onLocalEchoUpdated,
@@ -2396,43 +2397,47 @@
         const currentRoom = room;
         let decryptFlushQueued = false;
         let cancelled = false;
-        const unsub = onEventDecrypted(
-            (_event: MatrixEvent, eventRoom: Room) => {
-                if (eventRoom.roomId !== currentRoomId || decryptFlushQueued)
+        const reread = (eventRoom: Room) => {
+            if (eventRoom.roomId !== currentRoomId || decryptFlushQueued)
+                return;
+            decryptFlushQueued = true;
+            queueMicrotask(() => {
+                decryptFlushQueued = false;
+                if (cancelled || room.roomId !== currentRoomId) return;
+                if (isContextView) {
+                    if (loadingOlder || loadingNewer || !contextWindow) return;
+                    const next = getContextWindowEvents(contextWindow);
+                    if (
+                        !contextMessages ||
+                        !sameEventList(next, contextMessages)
+                    ) {
+                        contextMessages = next;
+                    }
                     return;
-                decryptFlushQueued = true;
-                queueMicrotask(() => {
-                    decryptFlushQueued = false;
-                    if (cancelled || room.roomId !== currentRoomId) return;
-                    if (isContextView) {
-                        if (loadingOlder || loadingNewer || !contextWindow)
-                            return;
-                        const next = getContextWindowEvents(contextWindow);
-                        if (
-                            !contextMessages ||
-                            !sameEventList(next, contextMessages)
-                        ) {
-                            contextMessages = next;
-                        }
-                        return;
-                    }
-                    if (loadingOlder) {
-                        decryptedWhileLoading = true;
-                        return;
-                    }
-                    const next = getTimelineMessages(currentRoom);
-                    const prev = getMessages(currentRoomId);
-                    if (sameEventList(next, prev)) return;
-                    setMessages(currentRoomId, next);
-                    if (isAtBottom) {
-                        tick().then(() => scrollToBottom(false));
-                    }
-                });
-            },
+                }
+                if (loadingOlder) {
+                    decryptedWhileLoading = true;
+                    return;
+                }
+                const next = getTimelineMessages(currentRoom);
+                const prev = getMessages(currentRoomId);
+                if (sameEventList(next, prev)) return;
+                setMessages(currentRoomId, next);
+                if (isAtBottom) {
+                    tick().then(() => scrollToBottom(false));
+                }
+            });
+        };
+        const unsub = onEventDecrypted((_event, eventRoom) =>
+            reread(eventRoom),
         );
+        // Call joins, leaves and rings are left out of onTimelineEvent too, so
+        // the call card only showed once the room was reopened.
+        const unsubCall = onCallTimelineEvent(reread);
         return () => {
             cancelled = true;
             unsub();
+            unsubCall();
         };
     });
 

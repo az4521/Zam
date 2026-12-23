@@ -389,6 +389,7 @@ import {
 import {
     isCallEventType,
     isCallMemberEventType,
+    membershipExpiryTs,
     isMembershipLeave,
     summariseCallEvents,
     memberDeviceId,
@@ -8161,6 +8162,28 @@ export function onTimelineEvent(
         ) {
             callback(event, room, isLiveAppend);
         }
+    };
+    matrixClient.on(RoomEvent.Timeline, handler as never);
+    return () => matrixClient?.off(RoomEvent.Timeline, handler as never);
+}
+
+/**
+ * Call joins, leaves and rings reaching a room's timeline. onTimelineEvent
+ * leaves them out: they are not messages, and must not notify or count as
+ * unread, but the chat's call card is anchored to them.
+ */
+export function onCallTimelineEvent(
+    callback: (room: Room) => void,
+): () => void {
+    if (!matrixClient) return () => {};
+    const handler = (
+        event: MatrixEvent,
+        room: Room | undefined,
+        toStartOfTimeline?: boolean,
+        removed?: boolean,
+    ) => {
+        if (toStartOfTimeline || removed || !room) return;
+        if (isCallEventType(event.getType())) callback(room);
     };
     matrixClient.on(RoomEvent.Timeline, handler as never);
     return () => matrixClient?.off(RoomEvent.Timeline, handler as never);
@@ -16364,7 +16387,11 @@ function callSummaryMap(
             const base = toCallEventInputBasic(e);
             if (isCallMemberEventType(base.type)) {
                 const device = memberDeviceId(base.content);
-                base.live = liveKeys.has(`${base.sender}|${device}`);
+                // An expired join is from an earlier call, even when the
+                // same device is in the current one.
+                base.live =
+                    liveKeys.has(`${base.sender}|${device}`) &&
+                    membershipExpiryTs(base) > Date.now();
             }
             return base;
         });

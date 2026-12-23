@@ -82,6 +82,17 @@ export function memberDeviceId(
     return undefined;
 }
 
+/** When a join stops counting if nobody renews it: `expires` ms after
+ *  `created_ts`, which a renewal keeps and the first join leaves out. Infinity
+ *  when the event sets no expiry. */
+export function membershipExpiryTs(
+    input: Pick<CallEventInput, "ts" | "content">,
+): number {
+    const { expires, created_ts: created } = input.content;
+    if (typeof expires !== "number") return Infinity;
+    return (typeof created === "number" ? created : input.ts) + expires;
+}
+
 /** Grouping key for a call: explicit call_id / slot_id when present, else "". */
 export function callEventGroupKey(input: CallEventInput): string {
     const c = input.content;
@@ -184,7 +195,8 @@ const DEFAULT_RING_PAIR_WINDOW_MS = 60_000;
 /** Group a room's call events into per-call buckets. Events with a non-empty
  *  call_id/slot_id are bucketed by that key. Room-scoped (empty-key) events are
  *  segmented sequentially: a session stays open from its first event until all
- *  joined devices have left; a ring (notify) with no join within
+ *  joined devices have left or expired (a crashed client may never send its
+ *  leave, and would otherwise pull every later call into its session); a ring (notify) with no join within
  *  ringPairWindowMs is its own (missed) session. */
 export function segmentCallSessions(
     events: CallEventInput[],
@@ -213,7 +225,8 @@ export function segmentCallSessions(
 
     // Sequential segmentation for empty-key events.
     let current: CallEventInput[] | null = null;
-    const openDevices = new Set<string>();
+    /** Joined devices, with when each one's membership expires. */
+    const openDevices = new Map<string, number>();
     let hadJoin = false;
     let firstNotifyTs = 0;
     const flush = () => {
@@ -227,6 +240,8 @@ export function segmentCallSessions(
 
     for (const e of roomScoped) {
         const device = e.stateKey ?? e.eventId;
+        for (const [open, expiry] of openDevices)
+            if (expiry <= e.ts) openDevices.delete(open);
         if (isCallMemberEventType(e.type) && !isMembershipLeave(e.content)) {
             // JOIN
             if (
@@ -238,7 +253,7 @@ export function segmentCallSessions(
             )
                 (flush(), (current = []));
             current!.push(e);
-            openDevices.add(device);
+            openDevices.set(device, membershipExpiryTs(e));
             hadJoin = true;
         } else if (isCallMemberEventType(e.type)) {
             // LEAVE
