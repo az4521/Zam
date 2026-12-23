@@ -211,15 +211,21 @@ export function parseMarkdown(input: string): {
         }
 
         // Ordered list (lines starting with "N. ")
-        if (!blockEscaped && /^\d+\.\s/.test(line)) {
+        if (!blockEscaped && /^\d{1,9}\.\s/.test(line)) {
+            // Blank lines or text between items split them into separate lists,
+            // so each one carries the number it was typed with. Longer
+            // numbers than nine digits stay plain text: browsers ignore them as
+            // a start value and would show 1.
+            const start = parseInt(line, 10);
+            const startAttr = start !== 1 ? ` start="${start}"` : "";
             const items: string[] = [];
-            while (i < lines.length && /^\d+\.\s/.test(lines[i])) {
+            while (i < lines.length && /^\d{1,9}\.\s/.test(lines[i])) {
                 const content = lines[i].replace(/^\d+\.\s+/, "");
                 const { html } = processInline(content);
                 items.push(`<li>${html}</li>`);
                 i++;
             }
-            parts.push(`<ol>${items.join("")}</ol>`);
+            parts.push(`<ol${startAttr}>${items.join("")}</ol>`);
             hasFormatting = true;
             continue;
         }

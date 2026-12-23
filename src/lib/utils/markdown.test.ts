@@ -228,6 +228,21 @@ describe("parseMarkdown — block formatting", () => {
         );
     });
 
+    it("keeps the typed numbers when blank lines split an ordered list", () => {
+        const { formattedBody } = parseMarkdown("1. a\n\n\n2. b\n\n3. c\n4. d");
+        expect(formattedBody.match(/<ol.*?<\/ol>/g)).toEqual([
+            "<ol><li>a</li></ol>",
+            '<ol start="2"><li>b</li></ol>',
+            '<ol start="3"><li>c</li><li>d</li></ol>',
+        ]);
+    });
+
+    it("leaves a number too large for a list start as typed", () => {
+        expect(parseMarkdown("99999999999. a").formattedBody).toBe(
+            "99999999999. a",
+        );
+    });
+
     it("renders -# subtext as <small>", () => {
         const result = parseMarkdown("-# muted helper text");
         expect(result.formattedBody).toBe("<small>muted helper text</small>");
