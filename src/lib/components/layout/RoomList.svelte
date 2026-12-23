@@ -1079,6 +1079,37 @@
         }
     }
 
+    // Plain list sections (Favourites, Rooms, Direct messages, ...) collapse
+    // the same way, separately in Home, in each half of a split Home and in
+    // each space.
+    function sectionKey(name: string): string {
+        const view =
+            roomsState.activeSpaceId ??
+            (splitHome ? `home-${roomsState.homeSection}` : "home");
+        return `section:${view}:${name}`;
+    }
+    /** A section's rows: like Discord, a collapsed one keeps the open room. */
+    function sectionRooms(key: string, rooms: Room[]): Room[] {
+        return collapsedSubspaces.has(key)
+            ? rooms.filter((r) => roomButton(r).isActive)
+            : rooms;
+    }
+    /** Unread among the rooms a collapsed section hides. */
+    function hiddenUnread(
+        key: string,
+        rooms: Room[],
+    ): { unread: boolean; alert: boolean } {
+        const out = { unread: false, alert: false };
+        if (!collapsedSubspaces.has(key)) return out;
+        for (const room of rooms) {
+            const b = roomButton(room);
+            if (b.isActive) continue;
+            if (b.unread) out.unread = true;
+            if (b.mentions > 0 || b.pings.length > 0) out.alert = true;
+        }
+        return out;
+    }
+
     // Per-sub-space /hierarchy results (for their unjoined rooms and unjoined
     // nested sub-spaces), fetched lazily the first time a category is expanded
     // and dropped whenever the active space changes.
@@ -2460,6 +2491,55 @@
             {/if}
         {/snippet}
 
+        <!-- A section heading that collapses its rows. `gap` sets it apart from
+             the rows above it. px-2 matches the channel rows' 8px left inset
+             (the row button's padding-left: 0.5rem). MemberList and the context
+             menus use other values on purpose: a heading's inset tracks the
+             rows it labels, so don't collapse the three panels onto one
+             number. -->
+        {#snippet sectionHeader(
+            key: string,
+            label: string,
+            rooms: Room[],
+            gap: boolean,
+        )}
+            {@const expanded = !collapsedSubspaces.has(key)}
+            {@const hidden = hiddenUnread(key, rooms)}
+            <button
+                type="button"
+                onclick={() => toggleSubspace(key)}
+                aria-expanded={expanded}
+                title={label}
+                class="w-full flex items-center gap-1 px-2 {gap
+                    ? 'pt-3'
+                    : 'pt-1'} pb-1 text-xs font-semibold uppercase tracking-wide text-start transition-colors {hidden.unread ||
+                hidden.alert
+                    ? 'text-zam-textPrimary'
+                    : 'text-zam-textMuted hover:text-zam-textSecondary'}"
+            >
+                <svg
+                    class="w-3 h-3 flex-shrink-0 transition-transform {expanded
+                        ? ''
+                        : '-rotate-90'}"
+                    fill="currentColor"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                >
+                    <path d="M7 10l5 5 5-5z" />
+                </svg>
+                <span class="flex-1 min-w-0 truncate"
+                    >{@html renderPlainTextWithTwemoji(label)}</span
+                >
+                {#if hidden.unread || hidden.alert}
+                    <span
+                        class="w-2 h-2 flex-shrink-0 rounded-full {hidden.alert
+                            ? 'bg-zam-danger'
+                            : 'bg-zam-textPrimary'}"
+                    ></span>
+                {/if}
+            </button>
+        {/snippet}
+
         {#if filterQuery}
             <!-- Matches from this view, flat: DMs as DM rows. -->
             {#each filteredRooms as room (room.roomId)}
@@ -2477,103 +2557,53 @@
             {#if listRooms.length > 0}
                 <div class="mb-2">
                     {#if roomGroups.favourites.length > 0}
-                        <!-- px-2 matches the channel rows' 8px left inset (the row
-                         button's padding-left: 0.5rem). MemberList and the
-                         context menus use other values on purpose: a heading's
-                         inset tracks the rows it labels, so don't collapse the
-                         three panels onto one number. -->
-                        <p
-                            class="px-2 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                        >
-                            {t("roomList.favourites")}
-                        </p>
-                        {#each nestRooms(roomGroups.favourites) as row (row.item.roomId)}
+                        {@const key = sectionKey("favourites")}
+                        {@render sectionHeader(
+                            key,
+                            t("roomList.favourites"),
+                            roomGroups.favourites,
+                            false,
+                        )}
+                        {#each nestRooms(sectionRooms(key, roomGroups.favourites)) as row (row.item.roomId)}
                             {@render listRow(row.item, "favourite", row.depth)}
                         {/each}
                     {/if}
                     {#if categoryGroups}
                         {#each categoryGroups as group (group.category?.id ?? "")}
-                            {@const rows = nestRooms(group.items)}
+                            {@const key = group.category
+                                ? categoryKey(group.category)
+                                : ""}
                             {#if group.category}
-                                {@const cat = group.category}
-                                {@const expanded = !collapsedSubspaces.has(
-                                    categoryKey(cat),
+                                {@render sectionHeader(
+                                    key,
+                                    group.category.name,
+                                    group.items,
+                                    true,
                                 )}
-                                <!-- Collapsed like Discord: only the open channel
-                                 stays visible; the header shows hidden unread. -->
-                                {@const shown = expanded
-                                    ? rows
-                                    : rows.filter(
-                                          (r) => roomButton(r.item).isActive,
-                                      )}
-                                {@const hiddenUnread =
-                                    !expanded &&
-                                    rows.some(
-                                        (r) =>
-                                            !roomButton(r.item).isActive &&
-                                            roomButton(r.item).unread,
-                                    )}
-                                <button
-                                    type="button"
-                                    onclick={() =>
-                                        toggleSubspace(categoryKey(cat))}
-                                    aria-expanded={expanded}
-                                    title={cat.name}
-                                    class="w-full flex items-center gap-1 px-2 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-start transition-colors {hiddenUnread
-                                        ? 'text-zam-textPrimary'
-                                        : 'text-zam-textMuted hover:text-zam-textSecondary'}"
-                                >
-                                    <svg
-                                        class="w-3 h-3 flex-shrink-0 transition-transform {expanded
-                                            ? ''
-                                            : '-rotate-90'}"
-                                        fill="currentColor"
-                                        viewBox="0 0 24 24"
-                                        aria-hidden="true"
-                                    >
-                                        <path d="M7 10l5 5 5-5z" />
-                                    </svg>
-                                    <span class="flex-1 min-w-0 truncate"
-                                        >{@html renderPlainTextWithTwemoji(
-                                            cat.name,
-                                        )}</span
-                                    >
-                                    {#if hiddenUnread}
-                                        <span
-                                            class="w-2 h-2 flex-shrink-0 rounded-full bg-zam-textPrimary"
-                                        ></span>
-                                    {/if}
-                                </button>
-                                {#each shown as row (row.item.roomId)}
-                                    {@render listRow(
-                                        row.item,
-                                        "channels",
-                                        row.depth,
-                                    )}
-                                {/each}
-                            {:else}
-                                {#each rows as row (row.item.roomId)}
-                                    {@render listRow(
-                                        row.item,
-                                        "channels",
-                                        row.depth,
-                                    )}
-                                {/each}
                             {/if}
+                            {#each nestRooms(sectionRooms(key, group.items)) as row (row.item.roomId)}
+                                {@render listRow(
+                                    row.item,
+                                    "channels",
+                                    row.depth,
+                                )}
+                            {/each}
                         {/each}
                     {:else if roomGroups.normal.length > 0}
-                        <p
-                            class="px-2 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                        >
-                            {roomsState.activeSpaceId
+                        {@const key = sectionKey("rooms")}
+                        {@render sectionHeader(
+                            key,
+                            roomsState.activeSpaceId
                                 ? t("roomList.channels")
                                 : dmHomeView
                                   ? t("roomList.directMessages")
                                   : classicHome
                                     ? t("roomList.conversations")
-                                    : t("roomList.rooms")}
-                        </p>
-                        {#each nestRooms(roomGroups.normal) as row (row.item.roomId)}
+                                    : t("roomList.rooms"),
+                            roomGroups.normal,
+                            false,
+                        )}
+                        {#each nestRooms(sectionRooms(key, roomGroups.normal)) as row (row.item.roomId)}
                             {@render listRow(
                                 row.item,
                                 roomsState.activeSpaceId ? "channels" : null,
@@ -2582,12 +2612,14 @@
                         {/each}
                     {/if}
                     {#if roomGroups.lowPriority.length > 0}
-                        <p
-                            class="px-2 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                        >
-                            {t("roomList.lowPriority")}
-                        </p>
-                        {#each nestRooms(roomGroups.lowPriority) as row (row.item.roomId)}
+                        {@const key = sectionKey("lowPriority")}
+                        {@render sectionHeader(
+                            key,
+                            t("roomList.lowPriority"),
+                            roomGroups.lowPriority,
+                            false,
+                        )}
+                        {#each nestRooms(sectionRooms(key, roomGroups.lowPriority)) as row (row.item.roomId)}
                             {@render listRow(
                                 row.item,
                                 "lowPriority",
@@ -2596,32 +2628,15 @@
                         {/each}
                     {/if}
                     {#if roomGroups.old.length > 0}
-                        {@const oldOpen = !collapsedSubspaces.has("old-rooms")}
-                        <button
-                            type="button"
-                            onclick={() => toggleSubspace("old-rooms")}
-                            aria-expanded={oldOpen}
-                            class="w-full flex items-center gap-1 px-2 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-start text-zam-textMuted hover:text-zam-textSecondary transition-colors"
-                        >
-                            <svg
-                                class="w-3 h-3 flex-shrink-0 transition-transform {oldOpen
-                                    ? ''
-                                    : '-rotate-90'}"
-                                fill="currentColor"
-                                viewBox="0 0 24 24"
-                                aria-hidden="true"
-                            >
-                                <path d="M7 10l5 5 5-5z" />
-                            </svg>
-                            <span class="flex-1 min-w-0 truncate"
-                                >{t("roomList.oldRooms")}</span
-                            >
-                        </button>
-                        {#if oldOpen}
-                            {#each roomGroups.old as room (room.roomId)}
-                                {@render listRow(room, null, 0)}
-                            {/each}
-                        {/if}
+                        {@render sectionHeader(
+                            "old-rooms",
+                            t("roomList.oldRooms"),
+                            roomGroups.old,
+                            true,
+                        )}
+                        {#each sectionRooms("old-rooms", roomGroups.old) as room (room.roomId)}
+                            {@render listRow(room, null, 0)}
+                        {/each}
                     {/if}
                 </div>
             {/if}
@@ -2917,13 +2932,15 @@
 
             <!-- Direct messages -->
             {#if showDMs}
+                {@const key = sectionKey("dms")}
                 <div class="mb-2">
-                    <p
-                        class="px-2 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                    >
-                        {t("roomList.directMessages")}
-                    </p>
-                    {#each sortedDirectRooms as room (room.roomId)}
+                    {@render sectionHeader(
+                        key,
+                        t("roomList.directMessages"),
+                        sortedDirectRooms,
+                        false,
+                    )}
+                    {#each sectionRooms(key, sortedDirectRooms) as room (room.roomId)}
                         {@render dmRow(room)}
                     {/each}
                 </div>
