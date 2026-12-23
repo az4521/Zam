@@ -166,7 +166,11 @@ already bypasses the WKWebView HTTP/SOCKS proxy).
 3. Strips `NotificationService.appex` and ad-hoc signs the frameworks, `ShareExtension.appex`, and the app.
 4. Zips `Payload/App.app` into `Zam-<version>.ipa` and uploads it as the `ios` artifact.
 
-`release.yml` calls it on master pushes with the release version. The IPA is not a release gate: a
+`release.yml` calls it only for a release whose native iOS code changed since the last release with an
+IPA (`scripts/reusable-ios-release.mjs` compares `ios/App` and the Capacitor plugin versions). Every
+other push repacks that release's IPA with the new web build and version on Linux
+(`scripts/repack-ios-ipa.py`), so native changes are first compiled at release time: run `ios.yml` by
+hand to check them earlier. The IPA is not a release gate: a
 failed iOS build leaves the release without an IPA (`altstore` skips and the release download table keeps the bolded **Web app (PWA)** link). The `altstore` job writes `altstore/source.json` with
 `scripts/gen-altstore-source.mjs` (icon from `altstore/icon.png`, IPA URL on the GitHub release, notes from
 the CHANGELOG section). The `pages` job publishes it at `<pages-url>/altstore/source.json`.

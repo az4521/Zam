@@ -13,6 +13,7 @@ commit list is appended below it.
 - **Open someone's profile from the top of a DM.** Clicking their picture or name opens their profile card. Clicking the topic still opens the room info.
 - **Lattice users count as viewers.** People watching a screen share from Lattice show up in its viewer list, and Lattice users can see when you are watching theirs.
 - **Home page links for self-hosters.** `config.json` can list links, such as your website or webmail, to show on the home page. See SELF_HOSTING.md.
+- **Share sound with your screen on macOS and PulseAudio.** Screen shares can now carry sound on macOS 13 and later, and on Linux systems that use PulseAudio instead of PipeWire.
 
 🔄 **Changed**
 
@@ -23,6 +24,8 @@ commit list is appended below it.
 
 - **Camera and screen share work together again.** With the GPU H.264 profile fix on, the second video you started showed as a black tile for everyone else.
 - **The viewer count on a screen share no longer stays at 0** in calls with Element Call or Element X. Those apps don't say what they are watching, so their users are listed as "may be watching".
+- **Linux screen shares no longer miss some apps' sound.** Flatpak apps such as Waterfox could be left out of the share and the app list, and sharing all sound could be silent with a virtual audio output.
+- **The iPhone app can update itself without a new IPA.** It never recognised the updates made for it. This works from the version after this one.
 - **Numbered lists keep the numbers you typed** when there are blank lines between the items.
 - **The update button on a widget** no longer covers its name and version.
 

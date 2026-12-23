@@ -1,8 +1,9 @@
 name: iOS build
 
-# The iOS IPA. Called by release.yml for every master push; also runnable by
-# hand (Actions -> iOS build -> Run workflow) on any branch to check that the
-# Xcode project still compiles.
+# Compiles the iOS IPA on a macOS runner. release.yml calls it only for a
+# release whose native iOS code changed (otherwise it repacks the last IPA on
+# Linux). Run it by hand (Actions -> iOS build -> Run workflow) on any branch
+# to check that the Xcode project still compiles.
 on:
     workflow_call:
         inputs:

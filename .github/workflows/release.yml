@@ -225,7 +225,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                os: [ubuntu-latest, windows-latest, macos-latest]
+                os: [ubuntu-latest, windows-latest]
         runs-on: ${{ matrix.os }}
         steps:
             - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -254,11 +254,6 @@ jobs:
             # windows runner has. A no-op on the other runners.
             - name: Build media session helper
               run: npm run build:media-session
-            # macOS: the MediaRemote now-playing adapter
-            # (native/mediaremote-adapter), packed by build.mac.extraResources.
-            # A no-op on the other runners.
-            - name: Build MediaRemote adapter
-              run: npm run build:mediaremote
             # The shell's fingerprint, packed into the app so it only accepts
             # web bundles built for it (scripts/shell-hash-lib.mjs).
             - name: Fingerprint the desktop shell
@@ -274,22 +269,134 @@ jobs:
                   if-no-files-found: ignore
                   path: |
                       dist-electron/*.exe
-                      dist-electron/*.dmg
                       dist-electron/*.zip
                       dist-electron/*.AppImage
                       dist-electron/*.deb
                       dist-electron/latest*.yml
                       dist-electron/*.blockmap
 
+    # macOS, built on Linux (scripts/build-mac-on-linux.mjs): GitHub's macOS
+    # runners are slow to get and sometimes never arrive, which used to hold
+    # back whole releases.
+    desktop-mac:
+        needs: [check, verify, bundle]
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+            - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+              with:
+                  node-version: 22
+                  cache: npm
+            - run: npm ci
+            # Linux only (PipeWire audio); npm skips it on a Mac.
+            - run: npm uninstall --no-save @vencord/venmic
+            - name: Download web build
+              uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+              with:
+                  name: web-build
+                  path: build
+            - name: Install DMG tooling
+              env:
+                  LIBDMG_COMMIT: fa1f1561cad074f5bd75811d3914a4d6191679e1
+              run: |
+                  set -euo pipefail
+                  sudo apt-get update
+                  sudo apt-get install -y hfsprogs cmake zlib1g-dev libbz2-dev liblzma-dev libssl-dev
+                  SRC="$RUNNER_TEMP/libdmg"
+                  git init -q "$SRC"
+                  git -C "$SRC" fetch -q --depth=1 https://github.com/mozilla/libdmg-hfsplus "$LIBDMG_COMMIT"
+                  git -C "$SRC" checkout -q FETCH_HEAD
+                  cmake -S "$SRC" -B "$SRC/out" -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXE_LINKER_FLAGS=-no-pie
+                  cmake --build "$SRC/out" --target dmg-bin hfsplus -j "$(nproc)"
+                  echo "$SRC/out/dmg" >> "$GITHUB_PATH"
+                  echo "$SRC/out/hfs" >> "$GITHUB_PATH"
+            - name: Fingerprint the desktop shell
+              run: node scripts/gen-shell-hash.mjs
+            - name: Build the DMG
+              run: npm run build:mac-on-linux
+            - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+              with:
+                  name: desktop-macos
+                  if-no-files-found: error
+                  path: |
+                      dist-electron/*.dmg
+                      dist-electron/latest-mac.yml
+
     # iOS: an IPA for AltStore / SideStore, which re-sign it under the
-    # installer's Apple ID. Built without signing, then signed ad hoc with each
-    # target's entitlements so the sideloading tool sees what the app asks
-    # for (the App Group shared with ShareExtension). Sideloaded builds use
-    # Bark, ntfy, or the Companion Push PWA instead of native APNs. Not a
-    # release gate: a failed iOS build leaves the release without an IPA while
-    # `altstore` skips and the release table falls back to the Web app (PWA) row.
+    # installer's Apple ID. Sideloaded builds use Bark, ntfy, or the Companion
+    # Push PWA instead of native APNs. The app is a native shell around the web
+    # build, so while the native code is the same as in an earlier release this
+    # repacks that release's IPA on Linux. Not a release gate: a failed iOS
+    # build leaves the release without an IPA while `altstore` skips and the
+    # release table falls back to the Web app (PWA) row.
+    ios-repack:
+        needs: [check, verify, bundle]
+        runs-on: ubuntu-latest
+        outputs:
+            reused: ${{ steps.find.outputs.tag != '' }}
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+            - name: Look for a release with the same native code
+              id: find
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  set -euo pipefail
+                  TAG=$(node scripts/reusable-ios-release.mjs)
+                  echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+                  echo "Reusing the native app from: ${TAG:-none, it needs Xcode}"
+            - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+              if: steps.find.outputs.tag != ''
+              with:
+                  node-version: 22
+                  cache: npm
+            - run: npm ci
+              if: steps.find.outputs.tag != ''
+            - name: Download web build
+              if: steps.find.outputs.tag != ''
+              uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+              with:
+                  name: web-build
+                  path: build
+            - name: Install rcodesign
+              if: steps.find.outputs.tag != ''
+              env:
+                  FILE: apple-codesign-0.29.0-x86_64-unknown-linux-musl
+                  SHA256: "dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002"
+              run: |
+                  set -euo pipefail
+                  curl -fsSL --retry 3 -o "$RUNNER_TEMP/rcodesign.tar.gz" \
+                    "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/$FILE.tar.gz"
+                  echo "$SHA256  $RUNNER_TEMP/rcodesign.tar.gz" | sha256sum -c
+                  tar xzf "$RUNNER_TEMP/rcodesign.tar.gz" -C "$RUNNER_TEMP"
+                  echo "$RUNNER_TEMP/$FILE" >> "$GITHUB_PATH"
+            - name: Repack the IPA
+              if: steps.find.outputs.tag != ''
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  TAG: ${{ steps.find.outputs.tag }}
+                  VERSION: ${{ needs.check.outputs.version }}
+              run: |
+                  set -euo pipefail
+                  gh release download "$TAG" --pattern '*.ipa' --output "$RUNNER_TEMP/old.ipa"
+                  npx cap sync ios
+                  node scripts/gen-ios-shell-hash.mjs
+                  python3 scripts/repack-ios-ipa.py --ipa "$RUNNER_TEMP/old.ipa" \
+                    --version "$VERSION" --build "$GITHUB_RUN_NUMBER" \
+                    --out "release-files/Zam-$VERSION.ipa"
+            - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+              if: steps.find.outputs.tag != ''
+              with:
+                  name: ios
+                  path: release-files/*.ipa
+                  if-no-files-found: error
+
+    # The one job on a macOS runner: a release whose native iOS code changed.
+    # Other pushes with native changes are not compiled; run the "iOS build"
+    # workflow by hand to check one before releasing.
     ios:
-        needs: [check, verify]
+        needs: [check, ios-repack]
+        if: needs.check.outputs.release == 'true' && needs.ios-repack.outputs.reused == 'false'
         uses: ./.github/workflows/ios.yml
         with:
             version: ${{ needs.check.outputs.version }}
@@ -299,8 +406,12 @@ jobs:
     # at this release's IPA. Published by the `pages` job with the rest of the
     # site; users add the source URL once and get updates from it.
     altstore:
-        needs: [check, ios]
-        if: needs.check.outputs.release == 'true' && needs.ios.result == 'success'
+        needs: [check, ios-repack, ios]
+        # !cancelled(): one of the two iOS jobs has always skipped its work.
+        if: >-
+            !cancelled() && needs.check.outputs.release == 'true' &&
+            (needs.ios.result == 'success' ||
+            (needs.ios-repack.result == 'success' && needs.ios-repack.outputs.reused == 'true'))
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -615,10 +726,22 @@ jobs:
         # fdroid is only waited for, to know whether to link its repo; a failed
         # F-Droid build must not stop the release, so every other job is checked
         # by hand (a plain needs would skip the release when any of them fail).
-        needs: [check, android, desktop, flatpak, bundle, fdroid, ios]
+        needs:
+            [
+                check,
+                android,
+                desktop,
+                desktop-mac,
+                flatpak,
+                bundle,
+                fdroid,
+                ios-repack,
+                ios,
+            ]
         if: >-
             !cancelled() && needs.check.outputs.release == 'true' &&
             needs.android.result == 'success' && needs.desktop.result == 'success' &&
+            needs.desktop-mac.result == 'success' &&
             needs.flatpak.result == 'success' && needs.bundle.result == 'success'
         runs-on: ubuntu-latest
         # The only job that writes to the repo. The workflow-level group is per

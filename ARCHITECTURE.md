@@ -652,8 +652,11 @@ the app's plugins, the iOS counterpart of `MainActivity.java`. Layout, build and
   native code inside Zam plugins (`PluginNative`).
 - **Build and CI.** `npx cap sync ios`, then open `ios/App/App.xcodeproj`. New Swift files must be added
   to their target in Xcode. `.github/workflows/ios.yml` builds an unsigned IPA on macOS, ad-hoc signs
-  each target with its entitlements and packages `Zam-<version>.ipa`. It runs from `release.yml` on
-  master pushes (not a release gate) and by hand on any branch. The `altstore` job writes
+  each target with its entitlements and packages `Zam-<version>.ipa`. `release.yml` calls it only for a
+  release whose native iOS code changed since the last release with an IPA
+  (`scripts/reusable-ios-release.mjs`). Otherwise `ios-repack` puts the new web build and version into
+  that IPA on Linux (`scripts/repack-ios-ipa.py`). Neither is a release gate. The macOS DMG is also
+  built on Linux (`scripts/build-mac-on-linux.mjs`). The `altstore` job writes
   `altstore/source.json` and the `pages` job publishes it at `<pages>/altstore/source.json`.
 - **APNs needs a store build.** Sideloaded builds are re-signed under the installer's team, so APNs
   pushes sent by the project's Sygnal cannot reach them, hence Bark / ntfy / the push PWA. The APNs

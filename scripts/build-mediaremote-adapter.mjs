@@ -11,6 +11,12 @@
  * A no-op on other platforms: macOS is the only one that needs it. Needs git,
  * cmake and the Xcode command line tools. The adapter is BSD-3-Clause; see
  * THIRD_PARTY_NOTICES.md.
+ *
+ * `--prebuilt` unpacks native/mediaremote-prebuilt/<version>.tar.gz instead, on
+ * any platform with tar (scripts/build-mac-on-linux.mjs uses it). To bump
+ * VERSION, build on a Mac and commit a new archive:
+ *   tar czf ../mediaremote-prebuilt/<version>.tar.gz \
+ *     MediaRemoteAdapter.framework mediaremote-adapter.pl
  */
 import { execFileSync } from "node:child_process";
 import {
@@ -27,7 +33,8 @@ import { fileURLToPath } from "node:url";
 const VERSION = "v0.7.7";
 const REPO = "https://github.com/ungive/mediaremote-adapter.git";
 
-if (process.platform !== "darwin") {
+const prebuilt = process.argv.includes("--prebuilt");
+if (process.platform !== "darwin" && !prebuilt) {
     console.log("build-mediaremote-adapter: not macOS, nothing to build");
     process.exit(0);
 }
@@ -62,6 +69,21 @@ rmSync(script, { force: true });
 rmSync(srcDir, { recursive: true, force: true });
 rmSync(buildDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
+
+if (prebuilt) {
+    const archive = join(
+        root,
+        "native",
+        "mediaremote-prebuilt",
+        `${VERSION}.tar.gz`,
+    );
+    execFileSync("tar", ["xzf", archive, "-C", outDir], { stdio: "inherit" });
+    if (!existsSync(frameworkBinary) || !existsSync(script))
+        throw new Error(`build-mediaremote-adapter: ${archive} is incomplete`);
+    writeFileSync(versionFile, `${VERSION}\n`);
+    console.log(`build-mediaremote-adapter: unpacked ${archive}`);
+    process.exit(0);
+}
 
 execFileSync(
     "git",

@@ -122,9 +122,9 @@ export function computeAndroidShellHash(root) {
     });
 }
 
-// Committed iOS shell sources only. Generated public/ assets and
-// shell-hash.json are excluded so the release bundle job and the iOS CI job
-// agree whether or not cap sync has run yet.
+// Committed iOS shell sources only. What cap sync generates (public/,
+// capacitor.config.json, config.xml) and shell-hash.json are excluded so the
+// release bundle job and the iOS CI job agree whether or not it has run yet.
 const IOS_FILES = [
     "ios/App/App/Info.plist",
     "ios/App/App/App.entitlements",
@@ -137,6 +137,11 @@ const IOS_DIRS = [
     "ios/App/ShareExtension",
     "ios/App/ScreenShareExtension",
 ];
+const IOS_GENERATED = new Set([
+    "ios/App/App/public",
+    "ios/App/App/capacitor.config.json",
+    "ios/App/App/config.xml",
+]);
 
 function walkIos(root, dir) {
     const out = [];
@@ -147,11 +152,7 @@ function walkIos(root, dir) {
     for (const e of entries) {
         const full = join(dir, e.name);
         const rel = relative(root, full).split(sep).join("/");
-        if (
-            rel === "ios/App/App/public" ||
-            rel.startsWith("ios/App/App/public/")
-        )
-            continue;
+        if (IOS_GENERATED.has(rel)) continue;
         if (e.name === OUTPUT_FILE) continue;
         if (e.isDirectory()) out.push(...walkIos(root, full));
         else if (e.isFile()) out.push(full);
