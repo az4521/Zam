@@ -90,6 +90,11 @@ const {
     createMemoryGuard,
     formatMemoryBreakdown,
 } = require("./gpuMemoryGuard.cjs");
+const {
+    idleInSight,
+    heapBytes,
+    worthCollecting,
+} = require("./idleCollect.cjs");
 
 // userData/main.log: what a packaged app would otherwise lose (crashes, renderer
 // and GPU exits). Capped at start by fileLog.cjs.
@@ -2237,6 +2242,58 @@ async function trimRendererIfIdle() {
     }
 }
 
+// The same collection for a window in sight that nobody is using
+// (idleCollect.cjs says when).
+const IDLE_COLLECT_CHECK_MS = 60_000;
+let unfocusedSince = Date.now();
+let idleCollectFloor = null;
+let idleCollecting = false;
+
+function idleInSightNow() {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    const focused = mainWindow.isFocused();
+    return idleInSight({
+        outOfSight: windowOutOfSight(),
+        callActive,
+        videoPlaying,
+        systemIdleMs: powerMonitor.getSystemIdleTime() * 1000,
+        unfocusedMs: focused ? null : Date.now() - unfocusedSince,
+    });
+}
+
+async function collectIfIdleInSight() {
+    if (idleCollecting || !idleInSightNow()) return;
+    const dbg = mainWindow.webContents.debugger;
+    // Someone else's session (trimRendererIfIdle, a debugging tool): next time.
+    if (dbg.isAttached()) return;
+    idleCollecting = true;
+    let attachedHere = false;
+    try {
+        dbg.attach("1.3");
+        attachedHere = true;
+        const before = heapBytes(await dbg.sendCommand("Runtime.getHeapUsage"));
+        // A reload starts a smaller heap than the last one was left with.
+        if (idleCollectFloor !== null && before < idleCollectFloor) {
+            idleCollectFloor = before;
+        }
+        if (!worthCollecting(before, idleCollectFloor)) return;
+        if (!idleInSightNow()) return;
+        await dbg.sendCommand("HeapProfiler.collectGarbage");
+        idleCollectFloor = heapBytes(
+            await dbg.sendCommand("Runtime.getHeapUsage"),
+        );
+    } catch (err) {
+        console.error("idle collection failed:", err);
+    } finally {
+        idleCollecting = false;
+        if (attachedHere) {
+            try {
+                dbg.detach();
+            } catch {}
+        }
+    }
+}
+
 // Any enumerateDevices() (voice settings, self menu, sessions panel) starts
 // Chromium's "video_capture" utility process, and it stays until the app quits:
 // measured 15-42 MB private, 67-104 MB working set, idle. Killing it while idle
@@ -2393,6 +2450,7 @@ function startMemoryGuard() {
     if (memoryGuardTimer) return;
     memoryGuardTimer = setInterval(runMemoryGuard, MEMORY_GUARD_INTERVAL_MS);
     memoryGuardTimer.unref?.();
+    setInterval(collectIfIdleInSight, IDLE_COLLECT_CHECK_MS).unref?.();
 }
 
 app.on("will-quit", () => {
@@ -3055,6 +3113,9 @@ async function createWindow() {
     // focus or show was still queued); those must not touch it.
     const liveWindow = () =>
         mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+    mainWindow.on("blur", () => {
+        unfocusedSince = Date.now();
+    });
     mainWindow.on("focus", () => {
         const win = liveWindow();
         if (!win) return;
