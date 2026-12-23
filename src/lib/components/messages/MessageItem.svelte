@@ -49,7 +49,6 @@
     import { rimFraction } from "$lib/utils/mediaRim";
     import { authedVideoSrc } from "$lib/actions/authedVideoSrc";
     import { rememberVolume } from "$lib/actions/rememberVolume";
-    import { STREAM_ENCRYPTED_MIN_BYTES } from "$lib/utils/streamThresholds";
     import {
         canPreviewImage,
         loadImageProgressively,
@@ -2871,9 +2870,7 @@
     );
 
     // Audio that plays while it downloads (videoStream.ts). Not for MIDI, which
-    // has to be synthesized from the whole file; not for a small encrypted file,
-    // where waiting for the integrity check costs little (see
-    // STREAM_ENCRYPTED_MIN_BYTES). A stream that breaks flips
+    // has to be synthesized from the whole file. A stream that breaks flips
     // audioStreamFailed, which hands the file to the download path below.
     let audioStreamFailed = $state(false);
     let audioStreamReady = $state(false);
@@ -2952,14 +2949,7 @@
             return null;
         if (typeof MediaSource === "undefined") return null;
         const file = content?.file as EncryptedFile | undefined;
-        if (file) {
-            const size = (content?.info as { size?: number } | undefined)?.size;
-            return typeof size === "number" &&
-                size >= STREAM_ENCRYPTED_MIN_BYTES
-                ? mxcToHttp(file.url)
-                : null;
-        }
-        return mxcToHttp(content?.url as string);
+        return mxcToHttp(file ? file.url : (content?.url as string));
     });
 
     $effect(() => {

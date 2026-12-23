@@ -128,7 +128,6 @@
         fallbackDecodedUrl,
     } from "$lib/stores/mediaAuth.svelte";
     import { isSvg } from "$lib/utils/attachmentMime";
-    import { STREAM_ENCRYPTED_MIN_BYTES } from "$lib/utils/streamThresholds";
     import type { EncryptedFileInfo } from "$lib/utils/decryptAttachment";
     import { saveBlob, saveObjectUrl } from "$lib/utils/saveFile";
     import { showErrorToast, showToast } from "$lib/stores/toasts.svelte";
@@ -448,15 +447,11 @@
     const videoStreamUrl = $derived(
         isVideo && !videoFailed && !isDirectVideo(src) ? src : null,
     );
-    // Encrypted files too small to be worth playing on unverified bytes (see
-    // STREAM_ENCRYPTED_MIN_BYTES), or a browser with no MediaSource, take the
-    // download-verify-play route.
+    // An encrypted file in a browser with no MediaSource, or whose stream broke,
+    // takes the download-verify-play route.
     const videoForceBlob = $derived(
         videoStreamBroke ||
-            (!!encryptedFile &&
-                (typeof MediaSource === "undefined" ||
-                    sizeHint === null ||
-                    sizeHint < STREAM_ENCRYPTED_MIN_BYTES)),
+            (!!encryptedFile && typeof MediaSource === "undefined"),
     );
 
     function onVideoBroke() {

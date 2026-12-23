@@ -28,17 +28,15 @@
     import { authedVideoSrc } from "$lib/actions/authedVideoSrc";
     import { releaseDecoder } from "$lib/actions/releaseDecoder";
     import { rememberVolume } from "$lib/actions/rememberVolume";
-    import {
-        videoNeedsAuthedStream,
-        STREAM_ENCRYPTED_MIN_BYTES,
-    } from "$lib/matrix/videoStream";
+    import { videoNeedsAuthedStream } from "$lib/matrix/videoStream";
     import LoadingRim from "$lib/components/ui/LoadingRim.svelte";
     import { rimFraction } from "$lib/utils/mediaRim";
     import type { DownloadProgress } from "$lib/utils/downloadProgress";
+    import { safeAttachmentMimeType } from "$lib/utils/attachmentMime";
     import { isGifVideoInfo } from "$lib/utils/gifVideo";
     import { reducedMotionActive } from "$lib/utils/motionPreference";
     import { playWhenVisible, whenNear } from "$lib/actions/playWhenVisible";
-    import { GIF_STREAM_MIN_BYTES } from "$lib/utils/streamThresholds";
+    import { STREAM_KEEP_MAX_BYTES } from "$lib/utils/streamThresholds";
     import {
         needsCanvasWebmPlayer,
         skipVideoElementForWebm,
@@ -85,8 +83,8 @@
     let videoDecryptFailed = $state(false);
     let videoDecryptAttempt = $state(0);
     let videoPlayRequested = $state(false);
-    // Encrypted video big enough to be worth playing while it downloads: the
-    // bytes are decrypted on the fly instead of waiting for the whole file
+    // An encrypted video plays while it downloads: the bytes are decrypted on
+    // the fly instead of waiting for the whole file
     // (see videoStream.ts for what that does to integrity checking).
     let videoStreamEncrypted = $state(false);
     // True once the element has enough data to start; until then a streamed
@@ -148,11 +146,38 @@
         expectedSize: videoSize,
         forceBlob: videoForceBlob,
         onProgress: (p: DownloadProgress) => (videoProgress = p),
+        onData: keepStreamedChunk,
+        onDownloaded: keepStreamedVideo,
         onError: () =>
             encryptedStreamUrl
                 ? fallBackToVerifiedDownload()
                 : onPlainStreamBroke(),
     });
+
+    // The bytes of a small encrypted video being streamed, kept so it does not
+    // have to download again (see STREAM_KEEP_MAX_BYTES). They only become a
+    // blob once the whole file has passed its integrity check. Null: not kept.
+    let streamedChunks: Uint8Array<ArrayBuffer>[] | null = null;
+    let streamedBytes = 0;
+    let streamedBlobUrl: string | null = null;
+    function keepStreamedChunk(chunk: Uint8Array) {
+        if (!streamedChunks) return;
+        streamedBytes += chunk.length;
+        if (streamedBytes > STREAM_KEEP_MAX_BYTES) streamedChunks = null;
+        else streamedChunks.push(chunk.slice());
+    }
+    function keepStreamedVideo() {
+        const chunks = streamedChunks;
+        streamedChunks = null;
+        if (!chunks || encryptedVideoUrl) return;
+        streamedBlobUrl = URL.createObjectURL(
+            new Blob(chunks, {
+                type: safeAttachmentMimeType(videoMimetype),
+            }),
+        );
+        encryptedVideoUrl = streamedBlobUrl;
+    }
+
     function onVideoError() {
         if (videoSrc?.kind === "plain" && !videoUseStream) {
             videoUseStream = true;
@@ -196,6 +221,11 @@
         if (!videoStreamEncrypted) return;
         videoStreamEncrypted = false;
         videoStreamReady = false;
+        // The file did arrive whole and verified: play that copy.
+        if (encryptedVideoUrl) {
+            videoAttempt += 1;
+            return;
+        }
         videoPlayRequested = true;
         videoDecrypting = true;
     }
@@ -226,16 +256,18 @@
         if (
             videoSrc?.kind === "encrypted" &&
             !encryptedVideoUrl &&
-            videoSize !== null &&
-            videoSize >=
-                (gifCandidate
-                    ? GIF_STREAM_MIN_BYTES
-                    : STREAM_ENCRYPTED_MIN_BYTES) &&
             typeof MediaSource !== "undefined"
         ) {
             videoStreamEncrypted = true;
             videoStreamReady = false;
             videoProgress = null;
+            streamedChunks = [];
+            streamedBytes = 0;
+            return;
+        }
+        // Streamed to the end earlier and kept: play the copy.
+        if (streamedBlobUrl && encryptedVideoUrl === streamedBlobUrl) {
+            videoStreamEncrypted = false;
             return;
         }
         if (videoSrc?.kind === "encrypted") {
@@ -299,6 +331,18 @@
         };
     });
 
+    // The kept copy of a streamed video goes with the source it came from.
+    $effect(() => {
+        void encryptedVideoKey;
+        return () => {
+            streamedChunks = null;
+            if (!streamedBlobUrl) return;
+            URL.revokeObjectURL(streamedBlobUrl);
+            if (encryptedVideoUrl === streamedBlobUrl) encryptedVideoUrl = null;
+            streamedBlobUrl = null;
+        };
+    });
+
     /**
      * Save the video as sent. The element's own download control can't do it:
      * the player holds a MediaSource or blob URL, which mobile browsers fail to
@@ -321,7 +365,7 @@
             try {
                 await saveObjectUrl(blobUrl, filename || "video", { quiet });
             } finally {
-                // The playing copy is owned by the decrypt effect.
+                // The held copy is owned by the effects above.
                 if (blobUrl !== encryptedVideoUrl) revokeLater(blobUrl);
             }
         } catch (err) {
@@ -345,6 +389,13 @@
             : posterSrc.kind === "plain"
               ? mxcToHttp(posterSrc.mxc)
               : encryptedPosterUrl,
+    );
+
+    // What a streaming player shows until its first frame is in.
+    const streamPoster = $derived(
+        encryptedStreamUrl && !videoThumbFailed
+            ? (videoThumbnailUrl ?? undefined)
+            : undefined,
     );
 
     // Decrypt the encrypted poster on mount (a small thumbnail). Keyed on the
@@ -383,7 +434,7 @@
     });
     // GIF-like clips (mautrix fi.mau.gif and friends) play muted and looping,
     // with no controls, so they never make sound (see playWhenVisible). They
-    // load exactly like any other video (same source, streamed when large) and
+    // load exactly like any other video (same source, streamed) and
     // start by themselves near the viewport, except under reduced motion or
     // with the "Autoplay GIF videos" setting off, where a click starts them as
     // for every video. The setting is read when the tile comes near, so a
@@ -620,6 +671,7 @@
             <video
                 bind:this={gifEl}
                 src={playerSrc}
+                poster={streamPoster}
                 use:authedVideoSrc={authedVideoParams}
                 use:releaseDecoder
                 muted
@@ -648,6 +700,7 @@
         {:else}
             <video
                 src={playerSrc}
+                poster={streamPoster}
                 use:authedVideoSrc={authedVideoParams}
                 use:releaseDecoder
                 use:rememberVolume
@@ -805,7 +858,7 @@
             >
                 {@render player("")}
                 {#if !videoStreamReady}
-                    <!-- Streaming: the box stays black until the first
+                    <!-- Streaming: the box holds the poster until the first
                      seconds are in, so the download shows as a rim round it. -->
                     <span class="sr-only"
                         >{t("messageItem.decryptingVideo")}</span
