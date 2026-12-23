@@ -81,6 +81,60 @@ export function shareViewers(
     return [...users].sort();
 }
 
+/** Every viewer of the share of `shareIdentity`: those who say so, plus the
+ *  users behind `silent` devices (SilentDevices), whose app receives every
+ *  share without saying so. `assumed` are the ones only there for that. */
+export function shareAudience(
+    watching: WatchingMap,
+    silent: readonly string[],
+    shareIdentity: string,
+): { viewers: string[]; assumed: string[] } {
+    const known = shareViewers(watching, shareIdentity);
+    const sharerUser = identityToUserId(shareIdentity);
+    const assumed = [...new Set(silent.map(identityToUserId))]
+        .filter((user) => user !== sharerUser && !known.includes(user))
+        .sort();
+    return { viewers: [...known, ...assumed].sort(), assumed };
+}
+
+/** How long a device may say nothing about what it watches before we take it
+ *  for an app that never does (Element Call, Element X). Zam and Lattice both
+ *  speak up within a second or two. Lattice waits as long. */
+export const SILENT_AFTER_MS = 10_000;
+
+/** Which connected devices have had long enough to say what they watch. */
+export class SilentDevices {
+    private since = new Map<string, number>();
+
+    constructor(private readonly now: () => number = Date.now) {}
+
+    /** The devices connected to the call's media now. */
+    setConnected(identities: Iterable<string>): void {
+        const connected = new Set(identities);
+        for (const id of this.since.keys())
+            if (!connected.has(id)) this.since.delete(id);
+        for (const id of connected)
+            if (!this.since.has(id)) this.since.set(id, this.now());
+    }
+
+    /** The devices taken for silent apps, and how long until the next one
+     *  would be (null when none is waiting). */
+    read(hasSpoken: (identity: string) => boolean): {
+        silent: string[];
+        nextInMs: number | null;
+    } {
+        const silent: string[] = [];
+        let nextInMs: number | null = null;
+        for (const [id, since] of this.since) {
+            if (hasSpoken(id)) continue;
+            const left = since + SILENT_AFTER_MS - this.now();
+            if (left <= 0) silent.push(id);
+            else nextInMs = Math.min(nextInMs ?? Infinity, left);
+        }
+        return { silent: silent.sort(), nextInMs };
+    }
+}
+
 /** The first `max` viewers to draw as avatars, and how many are left over for
  *  a "+N". Keeps a small thumbnail's stack inside its box. */
 export function watcherSlots(

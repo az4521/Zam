@@ -3584,6 +3584,7 @@ export const en = {
     "videoTile.watchingCount": "{count} watching",
     "videoTile.watchers": "Watching",
     "videoTile.noWatchers": "Nobody is watching",
+    "videoTile.maybeWatching": "{name} (may be watching)",
     "videoTile.muteShareAudio": "Mute screen share audio",
     "videoTile.unmuteShareAudio": "Unmute screen share audio",
     "videoTile.shareVocalCut": "Keep voices clear over share audio",

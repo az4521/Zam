@@ -3316,6 +3316,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "videoTile.watchingCount": "{count} 人正在观看",
     "videoTile.watchers": "正在观看",
     "videoTile.noWatchers": "没有人在观看",
+    "videoTile.maybeWatching": "{name}(可能正在观看)",
     "videoTile.muteShareAudio": "静音屏幕共享声音",
     "videoTile.unmuteShareAudio": "取消静音屏幕共享声音",
     "videoTile.shareVocalCut": "在共享音频上保持人声清晰",

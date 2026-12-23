@@ -224,6 +224,8 @@ class VoiceCallState {
     );
     /** Who watches which screen share (see utils/shareWatchers). */
     shareWatchers = $state<WatchingMap>({});
+    /** Devices whose app never says what it watches: counted as watching. */
+    silentDevices = $state<string[]>([]);
     /** Our own screen share has system audio published. */
     ownShareAudio = $state(false);
     /** Our own share's sound is muted (reset when a share starts or ends). */
@@ -745,6 +747,7 @@ export function initVoiceCall(): () => void {
             voiceCallState.mutedByDeafen = false;
             voiceCallState.speakingMemberIds = [];
             voiceCallState.shareWatchers = {};
+            voiceCallState.silentDevices = [];
             voiceCallState.ownShareAudio = false;
             voiceCallState.shareAudioMuted = false;
             voiceCallState.mutedIdentities = [];
@@ -822,8 +825,9 @@ export function initVoiceCall(): () => void {
     const unsubSpeakers = onActiveSpeakersChanged((ids) => {
         voiceCallState.speakingMemberIds = ids;
     });
-    const unsubWatchers = onShareWatchersChanged((watching) => {
+    const unsubWatchers = onShareWatchersChanged((watching, silent) => {
         voiceCallState.shareWatchers = watching;
+        voiceCallState.silentDevices = silent;
     });
     const unsubMutes = onParticipantMuteChanged((ids) => {
         const prev = new Set(voiceCallState.mutedIdentities);

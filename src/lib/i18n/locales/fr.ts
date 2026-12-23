@@ -3563,6 +3563,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "videoTile.watchingCount": "{count} regardent",
     "videoTile.watchers": "Regardent",
     "videoTile.noWatchers": "Personne ne regarde",
+    "videoTile.maybeWatching": "{name} (regarde peut-être)",
     "videoTile.muteShareAudio": "Couper le son du partage d'écran",
     "videoTile.unmuteShareAudio": "Réactiver le son du partage d'écran",
     "videoTile.shareVocalCut":

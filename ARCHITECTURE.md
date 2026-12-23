@@ -346,7 +346,9 @@ it over the call (`zam.watching` in the `moe.crafty.attributes` data message, `s
 `peerAttributes.ts`). Lattice, an Element Call fork, sends it as an Olm-encrypted to-device message
 (`io.intercom.watching`, `latticeWatching.ts`); we send that to call devices that have not announced
 themselves over the call, and read it only when it arrived encrypted. Someone who does both counts by
-what they said over the call. Element Call and Element X report nothing, so they are never counted.
+what they said over the call. Element Call and Element X report nothing and receive
+every share, so a connected device that has said nothing for 10 s counts as watching all of them
+(`SilentDevices`); the tooltip marks those names as "may be watching".
 
 **Transports.** Each member publishes on one transport, the first of its membership's `transports`:
 the LiveKit SFU (`livekitTransport.ts`), the full mesh (MSC4575, `call/fullMesh/`, behind the

@@ -12,7 +12,7 @@
     } from "lucide-svelte";
     import { videoTrack } from "$lib/actions/videoTrack";
     import type { VideoTileDescriptor } from "$lib/utils/videoTiles";
-    import { shareViewers } from "$lib/utils/shareWatchers";
+    import { shareAudience } from "$lib/utils/shareWatchers";
     import WatcherStack from "$lib/components/layout/WatcherStack.svelte";
     import FileShareBar from "$lib/components/layout/FileShareBar.svelte";
     import { fileShareState } from "$lib/stores/fileShare.svelte";
@@ -109,8 +109,12 @@
     const fileBar = $derived(
         tile.isLocal && isShare && !tile.unwatched && fileShareState.active,
     );
-    const viewers = $derived(
-        shareViewers(voiceCallState.shareWatchers, tile.identity),
+    const audience = $derived(
+        shareAudience(
+            voiceCallState.shareWatchers,
+            voiceCallState.silentDevices,
+            tile.identity,
+        ),
     );
 
     // Someone else's share sound can be muted for us alone, as in the menu.
@@ -172,7 +176,7 @@
                 ? 'top-10'
                 : 'top-1'}"
         >
-            <WatcherStack {viewers} max={compact ? 3 : 5} />
+            <WatcherStack {...audience} max={compact ? 3 : 5} />
         </div>
     {/if}
     {#if fileBar}

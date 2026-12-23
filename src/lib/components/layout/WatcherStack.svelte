@@ -14,12 +14,14 @@
     interface Props {
         /** User ids of whoever is watching the share, sorted. */
         viewers: string[];
+        /** Those of `viewers` whose app does not say what it watches. */
+        assumed?: string[];
         /** Avatars drawn before collapsing the rest into "+N". */
         max?: number;
         /** Avatar diameter in px. */
         size?: number;
     }
-    let { viewers, max = 3, size = 16 }: Props = $props();
+    let { viewers, assumed = [], max = 3, size = 16 }: Props = $props();
 
     const slots = $derived(watcherSlots(viewers, max));
     const room = $derived.by(() => {
@@ -39,7 +41,14 @@
     const fullList = $derived(
         viewers.length === 0
             ? t("videoTile.noWatchers")
-            : [t("videoTile.watchers"), ...viewers.map(nameOf)].join("\n"),
+            : [
+                  t("videoTile.watchers"),
+                  ...viewers.map((id) =>
+                      assumed.includes(id)
+                          ? t("videoTile.maybeWatching", { name: nameOf(id) })
+                          : nameOf(id),
+                  ),
+              ].join("\n"),
     );
     const countLabel = $derived(
         t("videoTile.watchingCount", { count: viewers.length }),

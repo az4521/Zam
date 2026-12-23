@@ -3230,6 +3230,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "videoTile.watchingCount": "{count}人が視聴中",
     "videoTile.watchers": "視聴中",
     "videoTile.noWatchers": "視聴者はいません",
+    "videoTile.maybeWatching": "{name}(視聴中の可能性あり)",
     "videoTile.muteShareAudio": "画面共有の音声をミュート",
     "videoTile.unmuteShareAudio": "画面共有の音声のミュートを解除",
     "videoTile.shareVocalCut": "共有音声の上でも声を聞き取りやすくする",

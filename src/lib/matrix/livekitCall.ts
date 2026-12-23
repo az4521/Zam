@@ -231,6 +231,7 @@ import {
     type VideoCodec,
 } from "$lib/utils/videoCodecs";
 import {
+    SilentDevices,
     WATCHING_ATTRIBUTE,
     buildWatchingMap,
     encodeWatchingAttribute,
@@ -1134,12 +1135,41 @@ function latticeSnapshots(call: ActiveVoiceCall) {
     });
 }
 
-const watchersSubscribers = new Set<(watching: WatchingMap) => void>();
+// Devices whose app never says what it watches (Element Call, Element X).
+// They receive every share, so they count as viewers of each.
+const silentDevices = new WeakMap<ActiveVoiceCall, SilentDevices>();
+let silentTimer: ReturnType<typeof setTimeout> | null = null;
 
-/** Fires with the current watching map whenever it may have changed. */
-export function onShareWatchersChanged(
-    cb: (watching: WatchingMap) => void,
-): () => void {
+/** The silent devices now; looks again when the next one's time is up. Only
+ *  members connected to a call server count: nobody else is receiving. */
+function readSilentDevices(call: ActiveVoiceCall): string[] {
+    let devices = silentDevices.get(call);
+    if (!devices) silentDevices.set(call, (devices = new SilentDevices()));
+    const rooms = callLkRooms(call);
+    devices.setConnected(
+        otherCallDevices(call)
+            .map(deviceIdentity)
+            .filter((id) => rooms.some((r) => r.remoteParticipants.has(id))),
+    );
+    const { silent, nextInMs } = devices.read(
+        (id) =>
+            announcesOverCall(call, id) ||
+            latticeWatching.get(call)?.watchers.watchedBy(id) !== undefined,
+    );
+    if (silentTimer) clearTimeout(silentTimer);
+    silentTimer =
+        nextInMs === null
+            ? null
+            : setTimeout(() => notifyCallWatchers(call), nextInMs);
+    return silent;
+}
+
+type WatchersListener = (watching: WatchingMap, silent: string[]) => void;
+const watchersSubscribers = new Set<WatchersListener>();
+
+/** Fires with the current watching map, and the devices whose app never says
+ *  what it watches, whenever either may have changed. */
+export function onShareWatchersChanged(cb: WatchersListener): () => void {
     watchersSubscribers.add(cb);
     return () => watchersSubscribers.delete(cb);
 }
@@ -1163,7 +1193,8 @@ function notifyCallWatchers(call: ActiveVoiceCall): void {
             ? { identity: ownIdentity, shares: watchedShareIds(call) }
             : null,
     );
-    for (const cb of watchersSubscribers) cb(watching);
+    const silent = readSilentDevices(call);
+    for (const cb of watchersSubscribers) cb(watching, silent);
 }
 
 /** Whether our own screen share has system audio published (SFU or mesh). */
@@ -4179,6 +4210,8 @@ async function leaveVoiceCallInternal(): Promise<void> {
     const run = (async () => {
         activeVoice = null;
         for (const undo of call.cleanups.splice(0)) undo();
+        if (silentTimer) clearTimeout(silentTimer);
+        silentTimer = null;
         callFilterLease?.();
         callFilterLease = null;
         // Ends plugins' data tracks while the rooms are still up to unpublish.

@@ -1,11 +1,61 @@
 import { describe, it, expect } from "vitest";
 import {
+    SILENT_AFTER_MS,
+    SilentDevices,
+    shareAudience,
     buildWatchingMap,
     encodeWatchingAttribute,
     parseWatchingAttribute,
     shareViewers,
     watcherSlots,
 } from "./shareWatchers";
+
+describe("shareAudience", () => {
+    const share = "@a:x:A1";
+
+    it("adds silent apps to those who say they watch", () => {
+        expect(
+            shareAudience({ "@c:x:C": [share] }, ["@b:x:B1", "@b:x:B2"], share),
+        ).toEqual({ viewers: ["@b:x", "@c:x"], assumed: ["@b:x"] });
+    });
+
+    it("leaves out the sharer's own silent device", () => {
+        expect(shareAudience({}, ["@a:x:A2"], share).viewers).toEqual([]);
+    });
+
+    it("does not call someone assumed whose other device says so", () => {
+        expect(
+            shareAudience({ "@b:x:B1": [share] }, ["@b:x:B2"], share),
+        ).toEqual({ viewers: ["@b:x"], assumed: [] });
+    });
+});
+
+describe("SilentDevices", () => {
+    it("waits before taking a device for a silent app", () => {
+        let now = 0;
+        const s = new SilentDevices(() => now);
+        s.setConnected(["a", "b"]);
+        now = 4000;
+        s.setConnected(["a", "b", "c"]);
+        const spoke = (id: string) => id === "b";
+        expect(s.read(spoke)).toEqual({ silent: [], nextInMs: 6000 });
+        now = SILENT_AFTER_MS;
+        expect(s.read(spoke)).toEqual({ silent: ["a"], nextInMs: 4000 });
+        now += 4000;
+        expect(s.read(spoke)).toEqual({ silent: ["a", "c"], nextInMs: null });
+        expect(s.read(() => true).silent).toEqual([]);
+    });
+
+    it("starts over for a device that left and came back", () => {
+        let now = 0;
+        const s = new SilentDevices(() => now);
+        s.setConnected(["a"]);
+        now = SILENT_AFTER_MS;
+        s.setConnected([]);
+        s.setConnected(["a"]);
+        expect(s.read(() => false).silent).toEqual([]);
+    });
+});
 
 describe("watcherSlots", () => {
     it("shows everyone when they fit", () => {
