@@ -41,6 +41,7 @@ import {
     sendExistingMedia,
     sendFile,
     sendGallery,
+    setOutgoingFileTransform,
 } from "./media";
 import { encryptAttachment } from "$lib/utils/encryptAttachment";
 import { GIF_VIDEO_INFO_FLAGS } from "$lib/utils/gifVideo";
@@ -357,6 +358,52 @@ describe("sendFile video faststart", () => {
         await send(doc);
         expect(faststart.fn).not.toHaveBeenCalled();
         expect(uploaded()).toBe(doc);
+    });
+});
+
+describe("sendFile file transform", () => {
+    const client = () => slot.client as ReturnType<typeof makeClient>;
+    afterEach(() => setOutgoingFileTransform(null));
+
+    it("uploads and describes the file the transform returns", async () => {
+        const small = new File(["s"], "small.txt", { type: "text/plain" });
+        setOutgoingFileTransform(async () => small);
+        await sendFile("!r:s", new File(["large"], "large.bin"));
+        const uploaded = client().uploadContent.mock.calls[0][0] as File;
+        expect(uploaded.name).toBe("small.txt");
+        expect(sentContent(client())).toMatchObject({
+            body: "small.txt",
+            info: { mimetype: "text/plain", size: 1 },
+        });
+    });
+
+    it("checks the upload limit against the transformed file", async () => {
+        client().getMediaConfig.mockResolvedValue({ "m.upload.size": 2 });
+        setOutgoingFileTransform(async () => new File(["s"], "small.txt"));
+        await sendFile("!r:s", new File(["large"], "large.bin"));
+        expect(client().sendMessage).toHaveBeenCalledOnce();
+    });
+
+    it("uploads nothing when cancelled during the transform", async () => {
+        const abort = new AbortController();
+        setOutgoingFileTransform(async (file) => {
+            abort.abort();
+            return file;
+        });
+        await expect(
+            sendFile(
+                "!r:s",
+                new File(["x"], "x.bin"),
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                abort.signal,
+            ),
+        ).rejects.toMatchObject({ name: "AbortError" });
+        expect(client().uploadContent).not.toHaveBeenCalled();
     });
 });
 

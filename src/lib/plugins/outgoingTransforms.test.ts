@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import {
     applyTextTransforms,
     applyContentTransforms,
+    applyFileTransforms,
     applyPreviewUrlTransforms,
 } from "./outgoingTransforms";
 
@@ -34,6 +35,52 @@ describe("applyTextTransforms", () => {
         const bad = () => 42 as unknown as string;
         const bang = (t: string) => t + "!";
         expect(applyTextTransforms("hi", [bad, bang], ctx)).toBe("hi!");
+    });
+});
+
+describe("applyFileTransforms", () => {
+    const file = new File(["raw"], "a.mp4", { type: "video/mp4" });
+    const append = (suffix: string) => (f: File) =>
+        new File([f], f.name + suffix, { type: f.type });
+    const fileCtx = (signal = new AbortController().signal) => ({
+        roomId: "!r:server",
+        signal,
+        onProgress: () => {},
+    });
+
+    it("returns the same file with no transforms", async () => {
+        expect(await applyFileTransforms(file, [], fileCtx())).toBe(file);
+    });
+    it("awaits transforms in order, each feeding the next", async () => {
+        const slow = async (f: File) => append("1")(f);
+        const out = await applyFileTransforms(
+            file,
+            [slow, append("2")],
+            fileCtx(),
+        );
+        expect(out.name).toBe("a.mp412");
+    });
+    it("keeps the prior file when a transform rejects or returns no File", async () => {
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        error.mockClear();
+        const boom = async () => {
+            throw new Error("boom");
+        };
+        const bad = () => undefined as unknown as File;
+        expect(await applyFileTransforms(file, [boom, bad], fileCtx())).toBe(
+            file,
+        );
+        expect(error).toHaveBeenCalledTimes(1);
+    });
+    it("runs no further transforms once cancelled", async () => {
+        const abort = new AbortController();
+        const cancel = (f: File) => {
+            abort.abort();
+            return f;
+        };
+        const after = vi.fn((f: File) => f);
+        await applyFileTransforms(file, [cancel, after], fileCtx(abort.signal));
+        expect(after).not.toHaveBeenCalled();
     });
 });
 

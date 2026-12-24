@@ -733,7 +733,8 @@ available for third-party plugins to use; the app's own pickers just don't route
 
 **The `zam` host API.** `types.ts` is the full contract; `hostApi.ts` builds a per-plugin instance.
 It is grouped into namespaces: `commands` (slash commands), `composer` (buttons, "+" actions,
-`startReply` / `startEdit` / `insertText`), `messages` (outgoing text and content transforms,
+`startReply` / `startEdit` / `insertText`), `messages` (outgoing text and content transforms, `transformOutgoingFile`
+for attachments, which `pluginBoot.ts` hands to `media.ts` through `setOutgoingFileTransform`,
 double-tap handlers, action-menu items, decorators, custom embeds, `registerRenderer` for custom
 event types and msgtypes), `room` (header buttons, room settings tabs), `gifs` (`registerProvider`: a GIF picker tab fed by the plugin), `rooms` (room list context
 menu, and mention badges: `addMentionBadge` counts unread mentions that match a predicate on a colored badge beside the red count, `messages:read` capability; see `mentionBadges.ts`), `members` (member list decorations, profile card buttons and sections), `navigation` (the

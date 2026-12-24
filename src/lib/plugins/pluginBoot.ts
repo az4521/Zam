@@ -104,9 +104,11 @@ import {
     onSyncReconnected,
     setPluginTimelineTypes,
 } from "../matrix/client";
+import { setOutgoingFileTransform } from "../matrix/media";
 import type { MatrixEvent, Room } from "matrix-js-sdk";
 import type { PluginEventMap, PluginEventName } from "./types";
 import { rendererEventTypes } from "./pluginRenderers";
+import { applyFileTransforms } from "./outgoingTransforms";
 import { belongsToMainTimeline } from "../utils/threadModel";
 import { isPollStartEventType } from "../utils/pollContent";
 import { isFileOfferEventType } from "../utils/fileTransfer";
@@ -501,6 +503,14 @@ export function initPlugins(): () => void {
         }
         return types;
     });
+
+    setOutgoingFileTransform((file, ctx) =>
+        applyFileTransforms(
+            file,
+            pluginRegistry.outgoingFileTransforms.map((e) => e.value),
+            ctx,
+        ),
+    );
 
     // Fan client events out to plugin events.on(...) handlers (no-ops safely if
     // the client is not ready yet; the on* helpers guard internally).

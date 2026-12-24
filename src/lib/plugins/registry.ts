@@ -22,6 +22,7 @@ import type {
     PanelRegistration,
     OutgoingTextTransform,
     OutgoingContentTransform,
+    OutgoingFileTransform,
     PreviewUrlTransform,
     DoubleTapHandler,
     SwipeHandler,
@@ -63,6 +64,7 @@ export interface PluginRegistryData {
     panels: RegistryEntry<PanelRegistration>[];
     outgoingTextTransforms: RegistryEntry<OutgoingTextTransform>[];
     outgoingContentTransforms: RegistryEntry<OutgoingContentTransform>[];
+    outgoingFileTransforms: RegistryEntry<OutgoingFileTransform>[];
     previewUrlTransforms: RegistryEntry<PreviewUrlTransform>[];
     doubleTapHandlers: RegistryEntry<DoubleTapHandler>[];
     swipeHandlers: RegistryEntry<SwipeHandler>[];
@@ -108,6 +110,7 @@ export const EXTENSION_KINDS: ExtensionKind[] = [
     "panels",
     "outgoingTextTransforms",
     "outgoingContentTransforms",
+    "outgoingFileTransforms",
     "previewUrlTransforms",
     "doubleTapHandlers",
     "swipeHandlers",
@@ -145,6 +148,7 @@ export function createRegistryData(): PluginRegistryData {
         panels: [],
         outgoingTextTransforms: [],
         outgoingContentTransforms: [],
+        outgoingFileTransforms: [],
         previewUrlTransforms: [],
         doubleTapHandlers: [],
         swipeHandlers: [],
