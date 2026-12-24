@@ -4022,6 +4022,7 @@
                         dir="auto"
                         class="message-body text-sm text-zam-textPrimary leading-relaxed break-words"
                         class:opacity-50={isPending}
+                        class:emoji-only={emojiOnly}
                         class:text-zam-textMuted={awaitingHiddenEdit}
                         aria-label={awaitingHiddenEdit
                             ? t("messageItem.messageLoading")
