@@ -4,6 +4,23 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.69.12
+
+🔄 **Changed**
+
+- **Bigger emoji.** Emoji beside text and in emoji-only messages are now about the size Discord uses. Lines with emoji stay as tall as plain text.
+- **Photos and screenshots you send look sharp sooner while they load.** Text and edges in a JPEG come first, and colour detail follows. The finished picture is the same.
+- **Samsung screenshots are cleaned too.** Removing metadata from images you send now works on them. Motion photos are still left as they are.
+
+🐛 **Fixed**
+
+- **Cameras from someone's second device show up** when that device joins the call with Element Call.
+- **Element Call no longer gets kicked from a call** by joining the same call server twice, and Zam no longer shows you to yourself as another person.
+- **The camera button keeps working when someone joins from another app.** It could show your camera as off while it was still on, and pressing it started a second camera you couldn't stop.
+- **The call card appears as soon as a call starts** in the room you have open. Old calls that never ended properly no longer mix with new ones.
+- **YouTube videos and maps work on self-hosted Zam.** With the Docker image, YouTube showed error 153 and maps showed "Access blocked".
+- **A picture's caption made only of emoji** uses the large emoji size.
+
 ## v1.69.11
 
 ✨ **New**
