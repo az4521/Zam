@@ -70,7 +70,7 @@ describe("applyFileTransforms", () => {
         expect(await applyFileTransforms(file, [boom, bad], fileCtx())).toBe(
             file,
         );
-        expect(error).toHaveBeenCalledTimes(1);
+        expect(error).toHaveBeenCalledTimes(2);
     });
     it("runs no further transforms once cancelled", async () => {
         const abort = new AbortController();

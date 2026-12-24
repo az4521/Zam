@@ -1,8 +1,8 @@
 /**
  * Pure fold of plugin outgoing transforms (spec §6/§7). Text transforms run
  * over the composed message text; content transforms run over the fully-built
- * event content; file transforms run over an attachment before its upload — all sender-side, both interop-safe (sent content stays
- * spec-standard). A transform that throws or returns the wrong type is skipped
+ * event content; file transforms run over an attachment before its upload.
+ * All are sender-side and interop-safe (sent content stays spec-standard). A transform that throws or returns the wrong type is skipped
  * (keep the prior value) so one bad plugin never breaks the send path. Types
  * only — no SDK/DOM imports.
  */
@@ -61,6 +61,11 @@ export async function applyFileTransforms(
         try {
             const next = await fn(out, ctx);
             if (next instanceof File) out = next;
+            else
+                console.error(
+                    "[zam] outgoing file transform did not return a File",
+                    next,
+                );
         } catch (e) {
             // A cancelled transform is expected to throw.
             if (!ctx.signal.aborted)

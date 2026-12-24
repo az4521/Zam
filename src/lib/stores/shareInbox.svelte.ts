@@ -14,7 +14,11 @@ import { sendShare } from "$lib/matrix/client";
 import { planShareSend, shareRemainder } from "$lib/utils/shareSend";
 import { auth } from "$lib/stores/auth.svelte";
 import { shouldQueueSend } from "$lib/utils/sendGating";
-import { showErrorToast } from "$lib/stores/toasts.svelte";
+import {
+    retireToast,
+    showErrorToast,
+    showToast,
+} from "$lib/stores/toasts.svelte";
 import { matrixErrorMessage } from "$lib/utils/knock";
 
 /** The single pending share payload, or null. */
@@ -24,6 +28,9 @@ export const shareInboxState = $state<{ payload: NormalizedShare | null }>({
 
 /** Module-level slot token tracking which open modal owns the share. */
 let token = 0;
+
+/** A file share still sending after this long gets a notice with a cancel. */
+const SENDING_NOTICE_DELAY_MS = 1000;
 
 /**
  * Receive a share from a host platform (Web Share Target, Android share
@@ -123,6 +130,23 @@ export async function deliverShareToRoom(
         });
         let sentCount = 0;
 
+        // The share dialog is gone by now, and a big file can take minutes
+        // (a plugin may compress it first): say so, and allow a cancel.
+        const abort = new AbortController();
+        let notice: number | undefined;
+        const noticeTimer = filesSnapshot.length
+            ? setTimeout(() => {
+                  notice = showToast(t("shareInbox.sendingTheShare"), {
+                      tone: "accent",
+                      sticky: true,
+                      action: {
+                          label: t("messageInput.cancelSendingAttachments"),
+                          run: () => abort.abort(),
+                      },
+                  });
+              }, SENDING_NOTICE_DELAY_MS)
+            : undefined;
+
         try {
             await sendShare(
                 roomId,
@@ -130,14 +154,22 @@ export async function deliverShareToRoom(
                 (i) => {
                     sentCount = i + 1;
                 },
+                abort.signal,
             );
         } catch (err) {
             // Partial or total failure: stage what remains unsent
             const remainder = shareRemainder(steps, sentCount);
             stageShare(roomId, remainder.text, remainder.files);
-            showErrorToast(
-                matrixErrorMessage(err, t("shareInbox.couldnTSendTheShare")),
-            );
+            if (!abort.signal.aborted)
+                showErrorToast(
+                    matrixErrorMessage(
+                        err,
+                        t("shareInbox.couldnTSendTheShare"),
+                    ),
+                );
+        } finally {
+            clearTimeout(noticeTimer);
+            if (notice !== undefined) retireToast(notice);
         }
 
         return;

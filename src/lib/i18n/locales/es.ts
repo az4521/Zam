@@ -4396,6 +4396,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/stores/shareInbox.svelte.ts
     "shareInbox.youReOfflineTheShareWas":
         "No tienes conexión: el contenido compartido se ha añadido al editor",
+    "shareInbox.sendingTheShare": "Enviando el contenido compartido…",
     "shareInbox.couldnTSendTheShare":
         "No se pudo enviar el contenido compartido",
 

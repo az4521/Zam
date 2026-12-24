@@ -504,13 +504,18 @@ export function initPlugins(): () => void {
         return types;
     });
 
-    setOutgoingFileTransform((file, ctx) =>
-        applyFileTransforms(
-            file,
-            pluginRegistry.outgoingFileTransforms.map((e) => e.value),
-            ctx,
-        ),
-    );
+    setOutgoingFileTransform({
+        run: (file, ctx) =>
+            applyFileTransforms(
+                file,
+                pluginRegistry.outgoingFileTransforms.map((e) => e.value),
+                ctx,
+            ),
+        key: () =>
+            pluginRegistry.outgoingFileTransforms
+                .map((e) => e.entryId)
+                .join(","),
+    });
 
     // Fan client events out to plugin events.on(...) handlers (no-ops safely if
     // the client is not ready yet; the on* helpers guard internally).

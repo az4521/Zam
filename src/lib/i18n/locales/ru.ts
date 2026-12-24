@@ -4338,6 +4338,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/stores/shareInbox.svelte.ts
     "shareInbox.youReOfflineTheShareWas":
         "Вы не в сети: содержимое добавлено в поле ввода",
+    "shareInbox.sendingTheShare": "Отправка общего содержимого…",
     "shareInbox.couldnTSendTheShare": "Не удалось отправить содержимое",
 
     // src/lib/stores/verification.svelte.ts

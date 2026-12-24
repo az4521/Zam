@@ -4360,6 +4360,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/stores/shareInbox.svelte.ts
     "shareInbox.youReOfflineTheShareWas":
         "Você está offline: o compartilhamento foi adicionado ao campo de mensagem",
+    "shareInbox.sendingTheShare": "Enviando o compartilhamento…",
     "shareInbox.couldnTSendTheShare":
         "Não foi possível enviar o compartilhamento",
 

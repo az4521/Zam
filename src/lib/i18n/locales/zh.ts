@@ -3973,6 +3973,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/stores/shareInbox.svelte.ts
     "shareInbox.youReOfflineTheShareWas":
         "你处于离线状态：分享内容已添加到输入框",
+    "shareInbox.sendingTheShare": "正在发送分享内容…",
     "shareInbox.couldnTSendTheShare": "无法发送分享内容",
 
     // src/lib/stores/verification.svelte.ts

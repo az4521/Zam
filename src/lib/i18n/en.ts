@@ -4289,6 +4289,7 @@ export const en = {
     // src/lib/stores/shareInbox.svelte.ts
     "shareInbox.youReOfflineTheShareWas":
         "You're offline: the share was added to the composer",
+    "shareInbox.sendingTheShare": "Sending the share…",
     "shareInbox.couldnTSendTheShare": "Couldn't send the share",
 
     // src/lib/stores/verification.svelte.ts
