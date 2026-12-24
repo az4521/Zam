@@ -8,7 +8,7 @@ commit list is appended below it.
 
 🔄 **Changed**
 
-- **Bigger emoji.** Emoji beside text and in emoji-only messages are now about the size Discord uses. Lines with emoji stay as tall as plain text.
+- **Bigger emoji.** Emoji beside text and in emoji-only messages are now larger. Lines with emoji stay as tall as plain text.
 - **Photos and screenshots you send look sharp sooner while they load.** Text and edges in a JPEG come first, and colour detail follows. The finished picture is the same.
 - **Samsung screenshots are cleaned too.** Removing metadata from images you send now works on them. Motion photos are still left as they are.
 
