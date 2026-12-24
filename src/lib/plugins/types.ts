@@ -330,6 +330,20 @@ export type OutgoingContentTransform = (
     ctx: { roomId: string },
 ) => Record<string, unknown>;
 
+export interface OutgoingFileContext {
+    roomId: string;
+    /** Aborted when the user removes the attachment or cancels the send. Stop
+     *  working then; whatever the transform returns is dropped. */
+    signal: AbortSignal;
+    /** Moves the attachment's progress bar. `fraction` is 0 to 1. */
+    onProgress(fraction: number): void;
+}
+
+export type OutgoingFileTransform = (
+    file: File,
+    ctx: OutgoingFileContext,
+) => File | Promise<File>;
+
 export type DoubleTapHandler = (ctx: {
     roomId: string;
     eventId: string;
@@ -943,6 +957,12 @@ export interface ZamPluginApi {
     messages: {
         transformOutgoing(fn: OutgoingTextTransform): Disposable;
         transformOutgoingContent(fn: OutgoingContentTransform): Disposable;
+        /** Replace an attachment before it is uploaded, e.g. with a smaller
+         *  copy. Return the same file to leave it alone; it is also kept when
+         *  the transform throws. Runs as soon as the file is attached, before
+         *  Zam's upload size check, metadata removal and encryption. Files
+         *  sent directly to someone's device are not passed. */
+        transformOutgoingFile(fn: OutgoingFileTransform): Disposable;
         /** Rewrite the URL a link preview is requested for, e.g. to route a
          *  site the homeserver cannot reach through a mirror. */
         transformPreviewUrl(fn: PreviewUrlTransform): Disposable;

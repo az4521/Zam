@@ -307,6 +307,10 @@ export function buildHostApi(opts: BuildHostApiOptions): PluginHost {
                         fn,
                     ),
                 ),
+            transformOutgoingFile: (fn) =>
+                track(
+                    addEntry(registry, "outgoingFileTransforms", pluginId, fn),
+                ),
             transformPreviewUrl: (fn) =>
                 track(addEntry(registry, "previewUrlTransforms", pluginId, fn)),
             onDoubleTap: (h) =>

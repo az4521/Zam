@@ -43,6 +43,7 @@ import {
     safeAttachmentMimeType,
     safeMediaBlob,
 } from "$lib/utils/attachmentMime";
+import { splitProgress } from "$lib/utils/splitProgress";
 import { exceedsUploadLimit, FileTooLargeError } from "$lib/utils/uploadLimits";
 import { parseMxc, isSameOrigin } from "$lib/utils/mxcUri";
 import { markPickerThumb, swControlsPage } from "$lib/utils/pickerThumbCache";
@@ -339,6 +340,23 @@ export async function prepareFileContent(
     return mediaEventContent(p.msgtype, p.name, p.uploadResult, info, caption);
 }
 
+type FileTransform = (
+    file: File,
+    ctx: {
+        roomId: string;
+        signal: AbortSignal;
+        onProgress: (fraction: number) => void;
+    },
+) => Promise<File>;
+
+let outgoingFileTransform: FileTransform | null = null;
+
+/** Set by pluginBoot: runs the plugins' file transforms (transformOutgoingFile)
+ *  over every attachment before it is uploaded. */
+export function setOutgoingFileTransform(fn: FileTransform | null): void {
+    outgoingFileTransform = fn;
+}
+
 /**
  * The upload half of prepareFileContent: everything that goes to the media repo
  * (the file, its thumbnails), with the event fields that depend on them, but
@@ -355,6 +373,16 @@ export async function prepareMediaUpload(
     forceFaststart = false,
 ): Promise<PreparedMedia> {
     const owner = captureClient();
+    let onUploadProgress = onProgress;
+    if (outgoingFileTransform) {
+        const progress = splitProgress(file.size, onProgress);
+        onUploadProgress = progress.onUpload;
+        file = await outgoingFileTransform(file, {
+            roomId,
+            signal: signal ?? new AbortController().signal,
+            onProgress: progress.onPrepare,
+        });
+    }
     // An animated GIF sent as a GIF video (setting) becomes a WebM first, so
     // everything below treats it as the video it now is (msgtype m.video).
     const original = file;
@@ -428,7 +456,7 @@ export async function prepareMediaUpload(
         name: toUpload.name,
         type: uploadType,
         msgtype,
-        onProgress,
+        onProgress: onUploadProgress,
         signal,
     });
 
