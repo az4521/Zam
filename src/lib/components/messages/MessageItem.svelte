@@ -5823,23 +5823,26 @@
         vertical-align: -0.4em;
     }
 
-    /* Beside text in a message: 22px at our 14px text. Aligned to the line's
-       bottom, so an emoji leaves the line as tall as its text. */
+    /* Beside text in a message: 22px at our 14px text. Lowered so its middle
+       meets the middle of a capital letter, which also keeps the line as tall
+       as plain text. */
     :global(.message-body .twemoji) {
         height: 1.5714em;
         width: 1.5714em;
-        vertical-align: bottom;
+        vertical-align: -0.43em;
     }
     :global(.message-body [data-mx-emoticon]) {
         height: 1.5714em !important;
-        vertical-align: bottom;
+        vertical-align: -0.43em;
     }
     :global(.message-body :is(h1, h2, h3) .twemoji) {
         height: 1.375em;
         width: 1.375em;
+        vertical-align: -0.33em;
     }
     :global(.message-body :is(h1, h2, h3) [data-mx-emoticon]) {
         height: 1.375em !important;
+        vertical-align: -0.33em;
     }
 
     /* Prevent server-sent HTML content from overflowing on mobile */
