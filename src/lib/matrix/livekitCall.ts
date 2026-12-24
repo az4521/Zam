@@ -1405,7 +1405,11 @@ function currentVideoInputs(call: ActiveVoiceCall): VideoPublicationInput[] {
     const ownIdentity =
         call.lkRoom?.localParticipant.identity ||
         (me && myDevice ? `${me}:${myDevice}` : "");
-    for (const track of call.local.tracks()) {
+    const localTracks = call.local.tracks();
+    for (const [source, r] of republishing)
+        if (r.call === call && !localTracks.some((t) => t.source === source))
+            localTracks.push(r.track);
+    for (const track of localTracks) {
         if (track.kind !== lk.Track.Kind.Video || track.isMuted) continue;
         const source =
             track.source === lk.Track.Source.Camera
@@ -3821,7 +3825,7 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
         // its separately published audio ends with it.
         if (
             track.source === lk.Track.Source.ScreenShare &&
-            republishingSource !== track.source
+            !republishing.has(track.source)
         ) {
             stopShareAudio();
             // A file share that is unpublished from outside ends with its
@@ -5111,6 +5115,8 @@ export function setScreenShareEnabled(on: boolean): Promise<boolean> {
 async function runSetScreenShareEnabled(on: boolean): Promise<boolean> {
     const call = activeVoice;
     if (!call) return false;
+    await republishSettled(call.lk.Track.Source.ScreenShare);
+    if (activeVoice !== call) return false;
     // A file share is a share too: a new screen share replaces it, and
     // turning the share off ends it.
     if (fileShareRun) {
@@ -5650,8 +5656,7 @@ async function republishShareSource(
 ): Promise<void> {
     const source = call.lk.Track.Source.ScreenShare;
     if (nativeShare?.call === call) endNativeShare(nativeShare.handle);
-    republishingSource = source;
-    try {
+    await whileRepublishing(call, source, cur, async () => {
         await call.local.unpublishTrack(cur);
         progress.oldGone = true;
         if (activeVoice !== call) {
@@ -5665,9 +5670,7 @@ async function republishShareSource(
             newVideo,
             await sharePublishOptions(call, newVideo, nativePick),
         );
-    } finally {
-        republishingSource = null;
-    }
+    });
     if (nativeShare?.call === call) {
         const ns = nativeShare;
         const pc =
@@ -6102,6 +6105,8 @@ export async function setCameraEnabled(on: boolean): Promise<boolean> {
         notifyVoiceNotice(t("client.cameraIsDisabledInSettings"));
         return false;
     }
+    await republishSettled(call.lk.Track.Source.Camera);
+    if (activeVoice !== call) return false;
     try {
         await call.local.setCameraEnabled(
             on,
@@ -6110,7 +6115,12 @@ export async function setCameraEnabled(on: boolean): Promise<boolean> {
         );
         // Disabled while it was starting (its permission prompt, say).
         if (on && settingsState.cameraDisabled) return setCameraEnabled(false);
-        if (activeVoice === call) desiredCameraOn = on;
+        if (activeVoice === call) {
+            desiredCameraOn = on;
+            // Someone may have joined while it was starting who can't watch
+            // the codec picked before. A no-op when it still fits.
+            if (on && call.e2ee) void queueVideoRepublish();
+        }
         return on;
     } catch (err) {
         console.error("Camera enable failed:", err);
@@ -6128,6 +6138,8 @@ export async function setVideoInputDevice(
 ): Promise<void> {
     const call = activeVoice;
     if (!call || !deviceId) return;
+    await republishSettled(call.lk.Track.Source.Camera);
+    if (activeVoice !== call) return;
     await switchInputWithRecovery(
         call,
         "videoinput",
@@ -6889,26 +6901,26 @@ async function superviseShareEncoder(call: ActiveVoiceCall): Promise<void> {
             const backup = call.e2ee
                 ? null
                 : backupCodecFor(codec, sendableCodecs(call));
-            republishingSource = source;
             try {
-                await lp.unpublishTrack(track, false);
-                if (activeVoice !== call) {
-                    track.stop();
-                    return;
-                }
-                await publishWithRetry(lp, track, {
-                    ...pub.options,
-                    source,
-                    videoCodec: codec,
-                    backupCodec: backup ? { codec: backup } : false,
-                    simulcast: shareSimulcast(codec),
+                await whileRepublishing(call, source, track, async () => {
+                    await lp.unpublishTrack(track, false);
+                    if (activeVoice !== call) {
+                        track.stop();
+                        return;
+                    }
+                    await publishWithRetry(lp, track, {
+                        ...pub.options,
+                        source,
+                        videoCodec: codec,
+                        backupCodec: backup ? { codec: backup } : false,
+                        simulcast: shareSimulcast(codec),
+                    });
                 });
             } catch (err) {
                 console.error("Screen share encoder fallback failed:", err);
                 return;
-            } finally {
-                republishingSource = null;
             }
+            if (activeVoice !== call) return;
         }
         if (await shareEncoderWorks(track, codec, live)) return;
         if (!live()) return;
@@ -7261,9 +7273,49 @@ function notifyCallCodecs(call: ActiveVoiceCall): void {
     if (call.e2ee) queueVideoRepublish();
 }
 
-// Set while a video track is unpublished to come straight back with another
-// codec, so LocalTrackUnpublished doesn't take it for the share ending.
-let republishingSource: string | null = null;
+/** Our video tracks being unpublished to come straight back (another codec,
+ *  another captured source), by source. Until they are back the camera or
+ *  share still counts as on, and turning it on or off waits: a toggle in
+ *  between found nothing published, so "off" was undone when the track came
+ *  back and "on" published a second camera that no button could stop. */
+const republishing = new Map<
+    string,
+    {
+        call: ActiveVoiceCall;
+        track: LivekitClient.LocalTrack;
+        done: Promise<void>;
+    }
+>();
+
+/** Run `swap`, which unpublishes `track` and publishes it (or what replaces
+ *  it) again. */
+async function whileRepublishing(
+    call: ActiveVoiceCall,
+    source: LivekitClient.Track.Source,
+    track: LivekitClient.LocalTrack,
+    swap: () => Promise<void>,
+): Promise<void> {
+    let finish = () => {};
+    const done = new Promise<void>((resolve) => (finish = resolve));
+    const entry = { call, track, done };
+    republishing.set(source, entry);
+    try {
+        await swap();
+    } finally {
+        if (republishing.get(source) === entry) republishing.delete(source);
+        finish();
+        notifyCallVideo(call);
+    }
+}
+
+/** Resolves once no track of `source` is being republished. */
+async function republishSettled(
+    source: LivekitClient.Track.Source,
+): Promise<void> {
+    for (let r = republishing.get(source); r; r = republishing.get(source))
+        await r.done;
+}
+
 let codecSwitchChain: Promise<void> = Promise.resolve();
 
 /** Pick the codec for the camera and screen share, and move whatever is
@@ -7336,32 +7388,34 @@ async function republishVideo(
             Number(settingsState.screenShareFps),
         );
     }
-    republishingSource = source;
-    try {
-        await lp.unpublishTrack(track, false);
-        if (activeVoice !== call) {
-            track.stop();
-            return;
-        }
-        await publishWithRetry(lp, track, options);
-        if (source === call.lk.Track.Source.ScreenShare)
-            void superviseShareEncoder(call);
-    } catch (err) {
-        console.error("Video codec switch failed:", err);
-        if (activeVoice === call) {
-            // The old publication is already gone, so a failure here would
-            // end the share. Put it back the way it was while the capture
-            // still runs.
-            try {
-                await publishWithRetry(lp, track, previous);
-            } catch (restoreErr) {
-                console.error("Couldn't restore the video track:", restoreErr);
+    await whileRepublishing(call, source, track, async () => {
+        try {
+            await lp.unpublishTrack(track, false);
+            if (activeVoice !== call) {
+                track.stop();
+                return;
             }
-            notifyVoiceNotice(t("client.couldNotSwitchVideoCodec"));
+            await publishWithRetry(lp, track, options);
+            if (source === call.lk.Track.Source.ScreenShare)
+                void superviseShareEncoder(call);
+        } catch (err) {
+            console.error("Video codec switch failed:", err);
+            if (activeVoice === call) {
+                // The old publication is already gone, so a failure here would
+                // end the share. Put it back the way it was while the capture
+                // still runs.
+                try {
+                    await publishWithRetry(lp, track, previous);
+                } catch (restoreErr) {
+                    console.error(
+                        "Couldn't restore the video track:",
+                        restoreErr,
+                    );
+                }
+                notifyVoiceNotice(t("client.couldNotSwitchVideoCodec"));
+            }
         }
-    } finally {
-        republishingSource = null;
-    }
+    });
 }
 
 // Viewer health and redundancy run every UPLOAD_SAMPLE_MS. The upload itself
