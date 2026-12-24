@@ -2215,9 +2215,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pluginsSettings.working": "Processando...",
     "pluginsSettings.autoUpdateThisPlugin":
         "Atualizar este plugin automaticamente",
-    "pluginsSettings.autoDefault": "Auto: padrão",
-    "pluginsSettings.autoOn": "Auto: ativado",
-    "pluginsSettings.autoOff": "Auto: desativado",
+    "pluginsSettings.autoDefault": "Padrão ({value})",
+    "pluginsSettings.autoOn": "Ativado",
+    "pluginsSettings.autoOff": "Desativado",
     "pluginsSettings.confirmRemove": "Confirmar remoção de {name}",
     "pluginsSettings.removePlugin": "Remover plugin",
     "pluginsSettings.remove": "Remover {name}",
