@@ -4342,6 +4342,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/stores/shareInbox.svelte.ts
     "shareInbox.youReOfflineTheShareWas":
         "Vous êtes hors ligne : le partage a été ajouté à la zone de saisie",
+    "shareInbox.sendingTheShare": "Envoi du partage…",
     "shareInbox.couldnTSendTheShare": "Impossible d'envoyer le partage",
 
     // src/lib/stores/verification.svelte.ts

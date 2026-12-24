@@ -4336,6 +4336,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/stores/shareInbox.svelte.ts
     "shareInbox.youReOfflineTheShareWas":
         "Ви поза мережею: надсилання додано до поля введення",
+    "shareInbox.sendingTheShare": "Надсилання спільного вмісту…",
     "shareInbox.couldnTSendTheShare": "Не вдалося надіслати",
 
     // src/lib/stores/verification.svelte.ts

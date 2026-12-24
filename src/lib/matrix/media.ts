@@ -44,6 +44,7 @@ import {
     safeMediaBlob,
 } from "$lib/utils/attachmentMime";
 import { splitProgress } from "$lib/utils/splitProgress";
+import { untilAborted } from "$lib/utils/queuedFileSend";
 import { exceedsUploadLimit, FileTooLargeError } from "$lib/utils/uploadLimits";
 import { parseMxc, isSameOrigin } from "$lib/utils/mxcUri";
 import { markPickerThumb, swControlsPage } from "$lib/utils/pickerThumbCache";
@@ -340,16 +341,46 @@ export async function prepareFileContent(
     return mediaEventContent(p.msgtype, p.name, p.uploadResult, info, caption);
 }
 
-type FileTransform = (
-    file: File,
-    ctx: {
-        roomId: string;
-        signal: AbortSignal;
-        onProgress: (fraction: number) => void;
-    },
-) => Promise<File>;
+interface FileTransform {
+    run(
+        file: File,
+        ctx: {
+            roomId: string;
+            signal: AbortSignal;
+            onProgress: (fraction: number) => void;
+        },
+    ): Promise<File>;
+    /** Names the transforms registered right now: changes when one is added
+     *  or removed. */
+    key(): string;
+}
 
 let outgoingFileTransform: FileTransform | null = null;
+
+/** What the transforms made of a file, so an upload that fails afterwards
+ *  (a dropped connection, a pre-upload Send cannot use) does not repeat work
+ *  that can take minutes. */
+const transformedFiles = new WeakMap<File, { key: string; result: File }>();
+
+async function transformFile(
+    transform: FileTransform,
+    roomId: string,
+    file: File,
+    signal: AbortSignal,
+    onProgress: (fraction: number) => void,
+): Promise<File> {
+    const key = `${transform.key()} ${roomId}`;
+    const known = transformedFiles.get(file);
+    if (known?.key === key) return known.result;
+    // Not every transform watches the signal: a cancel must not wait for it.
+    const result = await untilAborted(
+        transform.run(file, { roomId, signal, onProgress }),
+        signal,
+    );
+    // An unchanged file may be a transform that failed: let it try again.
+    if (result !== file) transformedFiles.set(file, { key, result });
+    return result;
+}
 
 /** Set by pluginBoot: runs the plugins' file transforms (transformOutgoingFile)
  *  over every attachment before it is uploaded. */
@@ -373,15 +404,21 @@ export async function prepareMediaUpload(
     forceFaststart = false,
 ): Promise<PreparedMedia> {
     const owner = captureClient();
+    const attached = file;
     let onUploadProgress = onProgress;
+    let reusedTransform = false;
     if (outgoingFileTransform) {
         const progress = splitProgress(file.size, onProgress);
         onUploadProgress = progress.onUpload;
-        file = await outgoingFileTransform(file, {
+        const known = transformedFiles.get(attached)?.result;
+        file = await transformFile(
+            outgoingFileTransform,
             roomId,
-            signal: signal ?? new AbortController().signal,
-            onProgress: progress.onPrepare,
-        });
+            attached,
+            signal ?? new AbortController().signal,
+            progress.onPrepare,
+        );
+        reusedTransform = file === known;
     }
     // An animated GIF sent as a GIF video (setting) becomes a WebM first, so
     // everything below treats it as the video it now is (msgtype m.video).
@@ -400,6 +437,9 @@ export async function prepareMediaUpload(
     // file's limit, and the rejection below would surface in its UI.
     ownedClientOrThrow(owner);
     if (exceedsUploadLimit(file.size, maxUploadSize)) {
+        // Send has now failed on the kept result too: the next try runs the
+        // transforms again, as the plugin's settings may have changed.
+        if (reusedTransform) transformedFiles.delete(attached);
         throw new FileTooLargeError(
             file.name,
             file.size,
@@ -900,7 +940,7 @@ export interface PreparedMedia {
 /** The settings that change what gets uploaded. A pre-upload made under other
  *  settings is not the file that Send would post, so it is never claimed. */
 function uploadSettingsKey(): string {
-    return [
+    const switches = [
         settingsState.stripMetadata,
         settingsState.faststartVideos,
         settingsState.progressiveJpegs,
@@ -909,6 +949,7 @@ function uploadSettingsKey(): string {
     ]
         .map((on) => (on ? "1" : "0"))
         .join("");
+    return `${switches} ${outgoingFileTransform?.key() ?? ""}`;
 }
 
 async function preUploadFingerprint(

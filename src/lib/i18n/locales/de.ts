@@ -4358,6 +4358,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/stores/shareInbox.svelte.ts
     "shareInbox.youReOfflineTheShareWas":
         "Du bist offline: Die Freigabe wurde zum Eingabefeld hinzugefügt",
+    "shareInbox.sendingTheShare": "Geteilter Inhalt wird gesendet…",
     "shareInbox.couldnTSendTheShare": "Freigabe konnte nicht gesendet werden",
 
     // src/lib/stores/verification.svelte.ts

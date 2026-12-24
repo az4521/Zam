@@ -959,9 +959,12 @@ export interface ZamPluginApi {
         transformOutgoingContent(fn: OutgoingContentTransform): Disposable;
         /** Replace an attachment before it is uploaded, e.g. with a smaller
          *  copy. Return the same file to leave it alone; it is also kept when
-         *  the transform throws. Runs as soon as the file is attached, before
-         *  Zam's upload size check, metadata removal and encryption. Files
-         *  sent directly to someone's device are not passed. */
+         *  the transform throws or returns anything but a File. Runs as soon
+         *  as the file is attached (on send for shares, in a chat with no room
+         *  yet, or with pre-uploads off), before Zam's upload size check,
+         *  metadata removal and encryption. The result can be reused if the
+         *  upload is retried. Files sent directly to someone's device are not
+         *  passed. */
         transformOutgoingFile(fn: OutgoingFileTransform): Disposable;
         /** Rewrite the URL a link preview is requested for, e.g. to route a
          *  site the homeserver cannot reach through a mirror. */

@@ -5595,16 +5595,24 @@ export async function sendShare(
     roomId: string,
     share: { caption: string; files: File[] },
     onStepSent?: (i: number) => void,
+    signal?: AbortSignal,
 ): Promise<void> {
     const steps = planShareSend(share);
 
     for (let i = 0; i < steps.length; i++) {
+        signal?.throwIfAborted();
         const step = steps[i];
         if (step.kind === "file") {
             await sendFile(
                 roomId,
                 step.file,
                 step.caption ? { body: step.caption } : undefined,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                signal,
             );
         } else {
             await sendTextMessage(roomId, step.text);

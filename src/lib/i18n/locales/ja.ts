@@ -3886,6 +3886,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "組み込み名ではプリセットを保存できません: {name}",
     "shareInbox.youReOfflineTheShareWas":
         "オフラインです: 共有内容を入力欄に追加しました",
+    "shareInbox.sendingTheShare": "共有を送信中…",
     "shareInbox.couldnTSendTheShare": "共有を送信できませんでした",
     "verification.finishingAnotherVerificationFirstTryAgain":
         "別の検証を完了しています。もう一度お試しください。",
