@@ -1976,14 +1976,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             if (conn.getResponseCode() != 200) return null;
             if (conn.getContentLengthLong() > IMAGE_MAX_BYTES) return null;
             try (InputStream is = conn.getInputStream()) {
-                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = is.read(buf)) != -1) {
-                    out.write(buf, 0, n);
-                    if (out.size() > IMAGE_MAX_BYTES) return null;
-                }
-                return out.toByteArray();
+                return readCapped(is);
             }
         } catch (Exception e) {
             return null;
@@ -1992,12 +1985,26 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         }
     }
 
-    /** Decode no larger than IMAGE_MAX_PX on a side (first frame of a GIF). */
+    /** The whole stream, or null when it is larger than IMAGE_MAX_BYTES. */
+    private static byte[] readCapped(InputStream is) throws java.io.IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = is.read(buf)) != -1) {
+            out.write(buf, 0, n);
+            if (out.size() > IMAGE_MAX_BYTES) return null;
+        }
+        return out.toByteArray();
+    }
+
+    /** Decode to about IMAGE_MAX_PX on a side (first frame of a GIF; SVG is drawn). */
     private static Bitmap decodeScaled(byte[] data) {
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            return SvgBitmap.decode(data, IMAGE_MAX_PX);
+        }
         int sample = 1;
         while (Math.max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= IMAGE_MAX_PX) {
             sample *= 2;
@@ -2019,9 +2026,11 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             long cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000;
             java.io.File[] old = dir.listFiles();
             if (old != null) for (java.io.File f : old) if (f.lastModified() < cutoff) f.delete();
-            java.io.File out = java.io.File.createTempFile("img", ".jpg", dir);
+            // PNG: a JPEG turned transparent pictures black and smeared the
+            // text and edges of small graphics such as game invites.
+            java.io.File out = java.io.File.createTempFile("img", ".png", dir);
             try (java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
-                bmp.compress(Bitmap.CompressFormat.JPEG, 85, fos);
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, fos);
             }
             Uri uri = androidx.core.content.FileProvider.getUriForFile(
                 ctx, ctx.getPackageName() + ".fileprovider", out);
@@ -2049,10 +2058,17 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             conn.setConnectTimeout(CONNECT_TIMEOUT);
             conn.setReadTimeout(READ_TIMEOUT);
             conn.setRequestProperty("Authorization", "Bearer " + token);
-            if (conn.getResponseCode() != 200) return null;
-            try (InputStream is = conn.getInputStream()) {
-                return circleCrop(BitmapFactory.decodeStream(is), size);
+            int status = conn.getResponseCode();
+            byte[] data = null;
+            if (status == 200) {
+                try (InputStream is = conn.getInputStream()) {
+                    data = readCapped(is);
+                }
+            } else if (status >= 400 && status < 500) {
+                // Some servers refuse to thumbnail an SVG.
+                data = downloadMxc(hs, token, mxc);
             }
+            return data != null ? circleCrop(decodeScaled(data), size) : null;
         } catch (Exception e) {
             return null;
         } finally {
@@ -2801,7 +2817,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                         msgBody != null ? msgBody : body, ts, authorPerson);
                     if (msgImage != null) {
                         Uri imageUri = saveNotificationImage(ctx, msgImage);
-                        if (imageUri != null) line.setData("image/jpeg", imageUri);
+                        if (imageUri != null) line.setData("image/png", imageUri);
                     }
                     // Extras travel with the line through the notification's own
                     // bundle (androidx writes and reads them in Message.toBundle /

@@ -86,6 +86,8 @@ dependencies {
     // Plugins' native code (PluginNativePlugin): binary WebMessagePorts
     // between the page and a plugin's host.
     implementation "androidx.webkit:webkit:$androidxWebkitVersion"
+    // Android cannot decode SVG; this draws the ones in notifications.
+    implementation "com.caverock:androidsvg-aar:1.4"
     testImplementation "junit:junit:$junitVersion"
     // Android ships org.json; the unit-test JVM does not.
     testImplementation "org.json:json:20240303"
