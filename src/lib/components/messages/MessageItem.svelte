@@ -5803,9 +5803,9 @@
 
     /* Larger emoji when the message is emoji-only */
     :global(.emoji-only.message-body .twemoji) {
-        height: 48px;
-        width: 48px;
-        vertical-align: bottom;
+        height: 36px;
+        width: 36px;
+        vertical-align: -0.4em;
     }
 
     /* Custom emoji (data-mx-emoticon) inline size */
@@ -5818,14 +5818,13 @@
     }
 
     :global(.emoji-only.message-body [data-mx-emoticon]) {
-        height: 48px !important;
+        height: 36px !important;
         width: auto;
-        vertical-align: bottom;
+        vertical-align: -0.4em;
     }
 
-    /* In a message, Discord's sizes: 22px beside our 14px text (it draws
-       1.375em of its own 16px), 48px alone. Aligned to the line's bottom, so
-       an emoji leaves the line as tall as its text. */
+    /* Beside text in a message: 22px at our 14px text. Aligned to the line's
+       bottom, so an emoji leaves the line as tall as its text. */
     :global(.message-body .twemoji) {
         height: 1.5714em;
         width: 1.5714em;
