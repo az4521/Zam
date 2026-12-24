@@ -2222,9 +2222,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pluginsSettings.working": "Выполняется...",
     "pluginsSettings.autoUpdateThisPlugin":
         "Автоматически обновлять этот плагин",
-    "pluginsSettings.autoDefault": "Авто: по умолчанию",
-    "pluginsSettings.autoOn": "Авто: вкл.",
-    "pluginsSettings.autoOff": "Авто: выкл.",
+    "pluginsSettings.autoDefault": "По умолчанию ({value})",
+    "pluginsSettings.autoOn": "Вкл.",
+    "pluginsSettings.autoOff": "Выкл.",
     "pluginsSettings.confirmRemove": "Подтвердите удаление {name}",
     "pluginsSettings.removePlugin": "Удалить плагин",
     "pluginsSettings.remove": "Удалить {name}",
