@@ -298,6 +298,71 @@ function suppressNextWindowClick(): void {
     window.addEventListener("click", swallow, true);
 }
 
+/**
+ * Keeps touches that begin during a sticker drag away from whatever lies under
+ * the finger, so no long press, double tap or swipe starts there. A swallowed
+ * touch stays swallowed until it lifts: `pointerup` ends the drag before
+ * `touchend` arrives. Returns a function that ends the guard.
+ */
+function guardDragTouches(onLift: (e: TouchEvent) => void): () => void {
+    const owned = new Set<number>();
+    let dragging = true;
+
+    const retireIfDone = () => {
+        if (dragging || owned.size > 0) return;
+        window.removeEventListener("touchstart", onStart, true);
+        window.removeEventListener("touchend", onEnd, true);
+        window.removeEventListener("touchcancel", onEnd, true);
+    };
+    const onStart = (e: TouchEvent) => {
+        // Identifiers are reused, and a touch whose target left the DOM never
+        // reports its end here, so forget any that are no longer down.
+        const down = new Set(Array.from(e.touches, (t) => t.identifier));
+        for (const t of Array.from(e.changedTouches)) down.delete(t.identifier);
+        for (const id of [...owned]) if (!down.has(id)) owned.delete(id);
+        if (!dragging) {
+            retireIfDone();
+            return;
+        }
+        if (
+            (e.target as Element | null)?.closest?.(
+                "[data-sticker-drag-cancel]",
+            )
+        ) {
+            return;
+        }
+        for (const t of Array.from(e.changedTouches)) owned.add(t.identifier);
+        e.stopPropagation();
+    };
+    const onEnd = (e: TouchEvent) => {
+        if (dragging) onLift(e);
+        let swallowed = false;
+        for (const t of Array.from(e.changedTouches)) {
+            if (owned.delete(t.identifier)) swallowed = true;
+        }
+        if (swallowed) {
+            // Also stops the click a still press would produce.
+            if (e.cancelable) e.preventDefault();
+            e.stopPropagation();
+        }
+        retireIfDone();
+    };
+
+    window.addEventListener("touchstart", onStart, {
+        capture: true,
+        passive: true,
+    });
+    window.addEventListener("touchend", onEnd, {
+        capture: true,
+        passive: false,
+    });
+    window.addEventListener("touchcancel", onEnd, true);
+    return () => {
+        dragging = false;
+        retireIfDone();
+    };
+}
+
 function commitActiveDrop(): void {
     const active = stickerDragState.active;
     if (!active) return;
@@ -458,9 +523,24 @@ export function startStickerDrag(input: {
     };
 
     const onContextMenu = (e: MouseEvent) => {
-        if (stickerDragState.active?.mode !== "pick") return;
+        const active = stickerDragState.active;
+        if (!active) return;
+        // Android raises this for a finger held still, which is part of
+        // placing the sticker: no menu, and the drag goes on.
+        if (active.pointerType === "touch") {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+        }
+        if (active.mode !== "pick") return;
         e.preventDefault();
         cancelStickerDrag();
+    };
+
+    // A held finger would otherwise select the message text under it.
+    const onSelectStart = (e: Event) => {
+        if (stickerDragState.active?.pointerType === "touch")
+            e.preventDefault();
     };
 
     const onTouchMove = (e: TouchEvent) => {
@@ -560,8 +640,9 @@ export function startStickerDrag(input: {
     window.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("touchmove", onTouchMove, { passive: false });
-    window.addEventListener("touchend", onTouchEnd);
-    window.addEventListener("touchcancel", onTouchEnd);
+    const releaseTouchGuard = guardDragTouches(onTouchEnd);
+    window.addEventListener("contextmenu", onContextMenu, true);
+    window.addEventListener("selectstart", onSelectStart, true);
     const touchTarget = input.touchTarget ?? null;
     touchTarget?.addEventListener("touchmove", onTouchMove as EventListener, {
         passive: false,
@@ -570,7 +651,6 @@ export function startStickerDrag(input: {
     touchTarget?.addEventListener("touchcancel", onTouchEnd as EventListener);
     if (pickCapture) {
         window.addEventListener("pointerdown", onPointerDown, true);
-        window.addEventListener("contextmenu", onContextMenu, true);
     }
 
     cleanupListeners = () => {
@@ -580,8 +660,9 @@ export function startStickerDrag(input: {
         window.removeEventListener("wheel", onWheel);
         window.removeEventListener("keydown", onKeyDown, true);
         window.removeEventListener("touchmove", onTouchMove);
-        window.removeEventListener("touchend", onTouchEnd);
-        window.removeEventListener("touchcancel", onTouchEnd);
+        releaseTouchGuard();
+        window.removeEventListener("contextmenu", onContextMenu, true);
+        window.removeEventListener("selectstart", onSelectStart, true);
         touchTarget?.removeEventListener(
             "touchmove",
             onTouchMove as EventListener,
@@ -596,7 +677,6 @@ export function startStickerDrag(input: {
         );
         if (pickCapture) {
             window.removeEventListener("pointerdown", onPointerDown, true);
-            window.removeEventListener("contextmenu", onContextMenu, true);
         }
     };
 }
