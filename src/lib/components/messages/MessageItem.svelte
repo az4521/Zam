@@ -5801,10 +5801,10 @@
     }
 
     /* Larger emoji when the message is emoji-only */
-    :global(.emoji-only .twemoji) {
-        height: 36px;
-        width: 36px;
-        vertical-align: -0.4em;
+    :global(.emoji-only.message-body .twemoji) {
+        height: 48px;
+        width: 48px;
+        vertical-align: bottom;
     }
 
     /* Custom emoji (data-mx-emoticon) inline size */
@@ -5816,10 +5816,30 @@
         object-fit: contain;
     }
 
-    :global(.emoji-only [data-mx-emoticon]) {
-        height: 36px !important;
+    :global(.emoji-only.message-body [data-mx-emoticon]) {
+        height: 48px !important;
         width: auto;
-        vertical-align: -0.4em;
+        vertical-align: bottom;
+    }
+
+    /* In a message, Discord's sizes: 22px beside our 14px text (it draws
+       1.375em of its own 16px), 48px alone. Aligned to the line's bottom, so
+       an emoji leaves the line as tall as its text. */
+    :global(.message-body .twemoji) {
+        height: 1.5714em;
+        width: 1.5714em;
+        vertical-align: bottom;
+    }
+    :global(.message-body [data-mx-emoticon]) {
+        height: 1.5714em !important;
+        vertical-align: bottom;
+    }
+    :global(.message-body :is(h1, h2, h3) .twemoji) {
+        height: 1.375em;
+        width: 1.375em;
+    }
+    :global(.message-body :is(h1, h2, h3) [data-mx-emoticon]) {
+        height: 1.375em !important;
     }
 
     /* Prevent server-sent HTML content from overflowing on mobile */
