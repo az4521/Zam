@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { jpegToProgressive } from "./jpegProgressive";
 import { FIXTURES } from "./jpegProgressive.fixtures";
-import { choosePrefix } from "./jpegScans";
+import { choosePrefix, progressiveScanEnds } from "./jpegScans";
 import {
     JPEG_EOI,
     PREFIX_MAX_BYTES,
@@ -29,8 +29,8 @@ describe("prefixBudget", () => {
 });
 
 describe("chooseThumbnailPrefix", () => {
-    // The fixtures are tiny, so the real budget (30% of the file) is too small
-    // for their first scans; these pass a generous budget to reach the cut.
+    // The fixtures are tiny, so the real budget (30% of the file) may not fit
+    // their first scans; these pass a generous budget to reach the cut.
     const ANY = Number.MAX_SAFE_INTEGER;
 
     it("takes the leading scans of a progressive JPEG within the budget", () => {
@@ -48,8 +48,14 @@ describe("chooseThumbnailPrefix", () => {
     it("is null when the first scans do not fit the budget", () => {
         const jpeg = progressive("ycc420");
         expect(chooseThumbnailPrefix(jpeg, "image/jpeg", 1)).toBeNull();
-        // And with the real budget, which is 30% of this small file.
-        expect(chooseThumbnailPrefix(jpeg, "image/jpeg")).toBeNull();
+        // The smallest usable cut is the DC scan plus the first luma scan.
+        const smallest = progressiveScanEnds(jpeg)![1];
+        expect(
+            chooseThumbnailPrefix(jpeg, "image/jpeg", smallest - 1),
+        ).toBeNull();
+        expect(chooseThumbnailPrefix(jpeg, "image/jpeg", smallest)).toEqual({
+            length: smallest,
+        });
     });
 
     it("accepts a mimetype with parameters and any case", () => {

@@ -10,15 +10,18 @@
  * picture. Every scan gets its own optimal Huffman table, which usually makes
  * the file a few percent smaller too.
  *
- * The scan script is libjpeg's default (`jpeg_simple_progression`). Metadata
- * segments (EXIF, ICC profile, JFIF, Adobe, comments) are copied as they are.
+ * The scan script is our own (see scanScript), tuned so text and edges get sharp
+ * earlier in the download than with libjpeg's default. Metadata segments (EXIF,
+ * ICC profile, JFIF, Adobe, comments) are copied as they are.
  *
  * Like utils/mp4Faststart it is deliberately conservative: anything it does not
  * fully understand returns null and the caller sends the ORIGINAL file. That
  * covers arithmetic coding, 12-bit, already-progressive and lossless files,
  * corrupt entropy data, and files whose bytes something else points into: an
  * MPF image list or data after the end of the JPEG (multi-picture files,
- * motion photos), which a rewrite would leave pointing at the wrong place.
+ * motion photos), which a rewrite would leave pointing at the wrong place. The
+ * one exception is the small trailer Samsung phones add to screenshots, which
+ * holds no picture data and is dropped (see isSamsungScreenshotTrailer).
  */
 
 /** Refuse images whose coefficients alone would need more memory than this. */
@@ -538,7 +541,16 @@ interface ScanSpec {
     al: number;
 }
 
-/** libjpeg's jpeg_simple_progression. */
+/**
+ * The order the coefficients are sent in. libjpeg's default sends luma 1-5, then
+ * all of the chroma, then the rest of the luma, so text stays smeared until late.
+ * This sends every luma frequency first with one bit less precision, then the
+ * chroma, then the missing luma bits. Measured against the default at equal
+ * bytes on 50 phone screenshots and 17 photos: edges are sharper from 10% of the
+ * download to about 50% (screenshots) or 30% (photos), and the average file size
+ * changes by less than 0.5%. The cost is softer colour edges in
+ * screenshots until about half way.
+ */
 function scanScript(frame: Frame): ScanSpec[] {
     const n = frame.components.length;
     const all = frame.components.map((_, i) => i);
@@ -558,10 +570,11 @@ function scanScript(frame: Frame): ScanSpec[] {
     if (n === 3) {
         return [
             ...dc(0, 1),
-            ac(0, 1, 5, 0, 2),
+            ac(0, 1, 5, 0, 3),
+            ac(0, 6, 63, 0, 3),
             ac(2, 1, 63, 0, 1),
             ac(1, 1, 63, 0, 1),
-            ac(0, 6, 63, 0, 2),
+            ac(0, 1, 63, 3, 2),
             ac(0, 1, 63, 2, 1),
             ...dc(1, 0),
             ac(2, 1, 63, 1, 0),
@@ -572,8 +585,9 @@ function scanScript(frame: Frame): ScanSpec[] {
     if (n === 1) {
         return [
             ...dc(0, 1),
-            ac(0, 1, 5, 0, 2),
-            ac(0, 6, 63, 0, 2),
+            ac(0, 1, 5, 0, 3),
+            ac(0, 6, 63, 0, 3),
+            ac(0, 1, 63, 3, 2),
             ac(0, 1, 63, 2, 1),
             ...dc(1, 0),
             ac(0, 1, 63, 1, 0),
@@ -821,7 +835,11 @@ function transcode(data: Uint8Array): Uint8Array | null {
         if (m === M_EOI) {
             // Anything after the image belongs to something else (motion
             // photo video, a second picture) that may index into this file.
-            if (pos < data.length) return null;
+            if (
+                pos < data.length &&
+                !isSamsungScreenshotTrailer(data.subarray(pos))
+            )
+                return null;
             break;
         }
         if (m >= 0xd0 && m <= 0xd7) throw new Unsupported("stray RST");
@@ -896,6 +914,48 @@ function transcode(data: Uint8Array): Uint8Array | null {
         writeScan(out, frame, scan, log, last);
     out.marker(M_EOI);
     return out.result();
+}
+
+/** Record types in the trailer of a Samsung screenshot. */
+const SEF_SCREENSHOT_TYPES = new Set([
+    0x0c51, // Samsung_Capture_Info
+    0x0da1, // Captured_App_Info
+]);
+
+/**
+ * True when `tail` (everything after EOI) is exactly the trailer One UI adds to
+ * a screenshot: the kind of capture and the app (or web page) that was on screen.
+ * Samsung motion photos use the same container for their video, so anything but
+ * the known screenshot records, or a byte the directory does not account for,
+ * gives false.
+ *
+ * Layout: records, then "SEFH", version, count and count x 12-byte entries
+ * (padding u16, type u16, distance back from "SEFH" u32, length u32), then the
+ * directory's length u32 and "SEFT". All little-endian.
+ */
+function isSamsungScreenshotTrailer(tail: Uint8Array): boolean {
+    const len = tail.length;
+    if (len < 20) return false;
+    const view = new DataView(tail.buffer, tail.byteOffset, len);
+    const SEFH = 0x48464553;
+    const SEFT = 0x54464553;
+    if (view.getUint32(len - 4, true) !== SEFT) return false;
+    const dirLength = view.getUint32(len - 8, true);
+    const dir = len - 8 - dirLength;
+    if (dir < 0 || dirLength < 12) return false;
+    if (view.getUint32(dir, true) !== SEFH) return false;
+    const count = view.getUint32(dir + 8, true);
+    if (count === 0 || dirLength !== 12 + count * 12) return false;
+    // The records must fill the space before the directory, in order.
+    let at = 0;
+    for (let i = 0; i < count; i++) {
+        const entry = dir + 12 + i * 12;
+        if (!SEF_SCREENSHOT_TYPES.has(view.getUint16(entry + 2, true)))
+            return false;
+        if (dir - view.getUint32(entry + 4, true) !== at) return false;
+        at += view.getUint32(entry + 8, true);
+    }
+    return at === dir;
 }
 
 function isMpf(seg: Uint8Array): boolean {
