@@ -61,7 +61,11 @@
         {/if}
     </div>
     {#if playing}
+        <!-- YouTube refuses to play without a Referer (error 153), so send one
+             even where the server that hosts Zam sets Referrer-Policy:
+             no-referrer. Before src, so it applies to the first load. -->
         <iframe
+            referrerpolicy="strict-origin-when-cross-origin"
             src={playerSrc}
             class="w-full {sizeClass} rounded-lg block"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"

@@ -52,6 +52,10 @@
             leaflet
                 .tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
                     maxZoom: 19,
+                    // OSM answers requests with no Referer with an "Access
+                    // blocked" tile, so send one even where the server that
+                    // hosts Zam sets Referrer-Policy: no-referrer.
+                    referrerPolicy: "strict-origin-when-cross-origin",
                     attribution:
                         '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
                 })
