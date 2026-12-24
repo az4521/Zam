@@ -611,8 +611,8 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                             boolean caption = !fileName.isEmpty() && !fileName.equals(preview);
                             if (!caption) preview = "";
                             if (preview.isEmpty()) {
-                                msgBody = "Sent an image";
-                                text = dm || name.isEmpty() ? "Sent an image"
+                                msgBody = SENT_IMAGE;
+                                text = dm || name.isEmpty() ? SENT_IMAGE
                                     : name + " sent an image";
                             }
                         }
@@ -1900,6 +1900,8 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(body).find();
     }
 
+    /** Stands in for the text of a picture sent without a caption. */
+    private static final String SENT_IMAGE = "Sent an image";
     private static final int IMAGE_MAX_PX = 800;
     private static final int IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 
@@ -2504,6 +2506,25 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         return icon != 0 ? IconCompat.createWithResource(ctx, icon) : null;
     }
 
+    /**
+     * One line of a conversation notification, stamped with its event. The
+     * extras travel with the line through the notification's own bundle
+     * (androidx writes and reads them in Message.toBundle /
+     * getMessageFromBundle), so the next push can find this event. A captioned
+     * picture has two lines with the same event.
+     */
+    private static NotificationCompat.MessagingStyle.Message messageLine(
+            CharSequence text, long ts, Person author, String eventId) {
+        NotificationCompat.MessagingStyle.Message line =
+            new NotificationCompat.MessagingStyle.Message(text, ts, author);
+        Bundle extras = line.getExtras();
+        if (eventId != null && extras != null) {
+            extras.putString(LINE_EVENT_ID, eventId);
+            extras.putBoolean(LINE_PLACEHOLDER, false);
+        }
+        return line;
+    }
+
     /** The event id a MessagingStyle line was posted for (its extras), or null. */
     private static String lineEventId(NotificationCompat.MessagingStyle.Message m) {
         Bundle extras = m.getExtras();
@@ -2807,28 +2828,27 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                     if (eventId != null && eventId.equals(lineEventId(m))) continue;
                     rebuilt.addMessage(m);
                 }
-                NotificationCompat.MessagingStyle.Message line;
                 if (placeholder) {
-                    line = placeholderLine(pendingIds, ts, authorPerson);
+                    rebuilt.addMessage(placeholderLine(pendingIds, ts, authorPerson));
                 } else {
                     // The message itself when there is one (the "sent a message"
                     // placeholder when its text is hidden).
-                    line = new NotificationCompat.MessagingStyle.Message(
-                        msgBody != null ? msgBody : body, ts, authorPerson);
-                    if (msgImage != null) {
-                        Uri imageUri = saveNotificationImage(ctx, msgImage);
-                        if (imageUri != null) line.setData("image/png", imageUri);
-                    }
-                    // Extras travel with the line through the notification's own
-                    // bundle (androidx writes and reads them in Message.toBundle /
-                    // getMessageFromBundle), so the next push can find this event.
-                    Bundle lineExtras = line.getExtras();
-                    if (eventId != null && lineExtras != null) {
-                        lineExtras.putString(LINE_EVENT_ID, eventId);
-                        lineExtras.putBoolean(LINE_PLACEHOLDER, false);
+                    CharSequence lineText = msgBody != null ? msgBody : body;
+                    Uri imageUri = msgImage != null ? saveNotificationImage(ctx, msgImage) : null;
+                    if (imageUri == null) {
+                        rebuilt.addMessage(messageLine(lineText, ts, authorPerson, eventId));
+                    } else {
+                        // Android draws a line's picture INSTEAD of its text, so
+                        // a caption gets a line of its own. It goes last: the
+                        // collapsed notification shows the last line's text,
+                        // beside a square crop of the picture.
+                        rebuilt.addMessage(messageLine(SENT_IMAGE, ts, authorPerson, eventId)
+                            .setData("image/png", imageUri));
+                        if (!SENT_IMAGE.contentEquals(lineText)) {
+                            rebuilt.addMessage(messageLine(lineText, ts, authorPerson, eventId));
+                        }
                     }
                 }
-                rebuilt.addMessage(line);
                 style = rebuilt;
                 // Keep the tray notification short: the newest 12.
                 java.util.List<NotificationCompat.MessagingStyle.Message> all = style.getMessages();
