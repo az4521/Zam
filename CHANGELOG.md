@@ -4,6 +4,19 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.69.14
+
+✨ **New**
+
+- **Plugins can change a file before it is uploaded.** This makes the new Video compressor plugin possible, which shrinks large videos on your device before they are sent. The first half of the progress bar shows the plugin's work, and the second half the upload.
+- **Cancel a share that is taking a while.** Sharing files to Zam from another app now shows a notice while they send. Cancelling puts whatever wasn't sent in the message box.
+
+🐛 **Fixed**
+
+- **Scrolling no longer gets stuck after you open a room from a notification.**
+- **Rooms are marked as read when they open with the newest message on screen.** They could stay unread until you scrolled or touched the chat.
+- **Dragging a sticker on mobile no longer opens the menu of the message under your finger**, and a long press no longer interrupts the drag.
+
 ## v1.69.13
 
 🔄 **Changed**
