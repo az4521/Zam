@@ -64,6 +64,11 @@ import {
     nativeSenderBitrate,
 } from "$lib/utils/nativeShareBitrate";
 import { shareEncoderSteps } from "$lib/utils/shareCrop";
+import {
+    livekitRoomKey,
+    memberIdentity,
+    rememberRtcMembers,
+} from "$lib/utils/rtcIdentity";
 import { matrixClient } from "./runtime";
 import {
     getDirectRoomIds,
@@ -118,6 +123,10 @@ import {
     isWsSfuUrl,
     getTokenUnsupported,
     screenShareCaptureResolution,
+    withSfuUrls,
+    urlOnlySfu,
+    sameSfuUrl,
+    ownLivekitMembership,
 } from "$lib/utils/voiceCall";
 import {
     screenShareEncodingFor,
@@ -458,6 +467,10 @@ interface ActiveVoiceCall {
     memberStateAtJoin: Set<string>;
     /** Remote SFUs that removed us (PARTICIPANT_REMOVED): not retried. */
     remotesRemoved: Set<string>;
+    /** Remote SFUs that turned out to be a LiveKit room we are already in
+     *  (one server reached by its lk-jwt-service and by its own URL), with
+     *  the connection that covers them. */
+    remotesCovered: Map<string, LivekitRoom>;
     /** What this device can send and decode (localVideoCodecs). */
     codecs: LocalVideoCodecs;
     /** End-to-end encryption, when the room is encrypted (setupCallE2EE). */
@@ -471,6 +484,8 @@ interface ActiveVoiceCall {
 
 /** The SFU URL each connection was opened to (debug panel). */
 const sfuUrlOf = new WeakMap<LivekitRoom, string>();
+/** Which LiveKit room each connection is in (livekitRoomKey). */
+const roomKeyOf = new WeakMap<LivekitRoom, string | null>();
 
 let activeVoice: ActiveVoiceCall | null = null;
 
@@ -495,9 +510,84 @@ function callTransports(call: ActiveVoiceCall): CallTransport[] {
     return out;
 }
 
-/** Everyone we receive, over any transport. */
+/** Our own device, "@user:server:DEVICE". */
+function ownDeviceIdentity(): string {
+    const me = matrixClient?.getUserId();
+    const device = matrixClient?.getDeviceId();
+    return me && device ? `${me}:${device}` : "";
+}
+
+/** Everyone we receive, over any transport. Never ourselves: a second
+ *  connection to the room we publish in shows us our own device. */
 function callParticipants(call: ActiveVoiceCall): RemoteParticipantView[] {
-    return callTransports(call).flatMap((t) => t.participants());
+    const own = ownDeviceIdentity();
+    return callTransports(call)
+        .flatMap((t) => t.participants())
+        .filter((p) => p.identity !== own);
+}
+
+/** The participants of `room` that are this device ("@user:server:DEVICE"):
+ *  two when it also listens there under its other kind of identity. */
+function remotesNamed(room: LivekitRoom, identity: string) {
+    return [...room.remoteParticipants.values()].filter(
+        (p) => memberIdentity(p.identity) === identity,
+    );
+}
+
+/** Learn who the call's members are on LiveKit (utils/rtcIdentity). What was
+ *  filed under a hash before its membership arrived moves to its device. */
+function rememberCallMembers(call: ActiveVoiceCall): void {
+    const slot = callSlot(call);
+    const learned = rememberRtcMembers([
+        {
+            userId: matrixClient?.getUserId() ?? "",
+            deviceId: matrixClient?.getDeviceId() ?? "",
+            memberId: slot.memberId,
+        },
+        ...call.session.memberships.map((m) => ({
+            userId: m.userId,
+            deviceId: m.deviceId,
+            memberId: m.memberId,
+        })),
+    ]);
+    if (!learned) return;
+    const own = ownDeviceIdentity();
+    for (const [raw, els] of [...call.elsByIdentity]) {
+        const identity = memberIdentity(raw);
+        if (identity === raw) continue;
+        call.elsByIdentity.delete(raw);
+        if (identity === own) {
+            for (const [track, el] of [...call.elByTrack])
+                if (els.has(el)) detachRemoteAudio(call, track);
+            continue;
+        }
+        const known = call.elsByIdentity.get(identity) ?? new Set();
+        call.elsByIdentity.set(identity, known);
+        for (const el of els) {
+            known.add(el);
+            applyElementVolume(el, identity);
+        }
+    }
+    for (const [userId, audio] of participantAudio)
+        if (audio.videoHidden) applyVideoHiddenForUser(userId, true);
+    if (activeVoice !== call) return;
+    for (const room of callLkRooms(call))
+        for (const p of room.remoteParticipants.values()) {
+            const identity = memberIdentity(p.identity);
+            if (identity !== p.identity) notifyPeerConnected(identity);
+        }
+}
+
+function notifyPeerConnected(identity: string): void {
+    if (identity === ownDeviceIdentity()) return;
+    const userId = userIdFromIdentity(identity);
+    for (const cb of peerConnectedSubscribers) {
+        try {
+            cb(userId);
+        } catch (err) {
+            console.warn("[voice] peer connected listener failed", err);
+        }
+    }
 }
 // Monotonic token for joinVoiceCall: a newer join bumps it, and any older
 // in-flight invocation bails out at its next staleness check instead of
@@ -902,14 +992,14 @@ export function setShareWatched(identity: string, watched: boolean): void {
             if (track.source === "screen_share") track.setEnabled(watched);
     }
     for (const lkRoom of callLkRooms(call)) {
-        const p = lkRoom.remoteParticipants.get(identity);
-        if (!p) continue;
-        for (const pub of p.videoTrackPublications.values()) {
+        for (const pub of remotesNamed(lkRoom, identity).flatMap((p) => [
+            ...p.videoTrackPublications.values(),
+        ])) {
             if (pub.source !== call.lk.Track.Source.ScreenShare) continue;
             layerHolds.delete(pub);
             shareLayerMemories
                 .get(call)
-                ?.forget(`${p.identity}\u0000${String(pub.source)}`);
+                ?.forget(`${identity}\u0000${String(pub.source)}`);
             if (watched) pub.setVideoQuality(call.lk.VideoQuality.HIGH);
         }
     }
@@ -992,8 +1082,10 @@ function callAttribute(
     key: string,
 ): string | undefined {
     for (const room of callLkRooms(call)) {
-        const v = peerAttributeBooks.get(room)?.get(p.identity, key);
-        if (v !== undefined) return v;
+        for (const q of remotesNamed(room, memberIdentity(p.identity))) {
+            const v = peerAttributeBooks.get(room)?.get(q.identity, key);
+            if (v !== undefined) return v;
+        }
     }
     return peerAttribute(undefined, p, key);
 }
@@ -1016,20 +1108,18 @@ function otherCallDevices(call: ActiveVoiceCall): CallDevice[] {
 
 /** Whether `identity` tells us what it watches over the call, as Zam does. */
 function announcesOverCall(call: ActiveVoiceCall, identity: string): boolean {
-    return callLkRooms(call).some((room) => {
-        const p = room.remoteParticipants.get(identity);
-        return !!p && callAttribute(call, p, WATCHING_ATTRIBUTE) !== undefined;
-    });
+    return callLkRooms(call).some((room) =>
+        remotesNamed(room, identity).some(
+            (p) => callAttribute(call, p, WATCHING_ATTRIBUTE) !== undefined,
+        ),
+    );
 }
 
 /** The numbers of the shares `identity` runs; share 1 when none is known. */
 function shareNumbersOf(call: ActiveVoiceCall, identity: string): number[] {
     const numbers = callLkRooms(call).flatMap((room) =>
-        [
-            ...(room.remoteParticipants
-                .get(identity)
-                ?.videoTrackPublications.values() ?? []),
-        ]
+        remotesNamed(room, identity)
+            .flatMap((p) => [...p.videoTrackPublications.values()])
             .filter((pub) => pub.source === call.lk.Track.Source.ScreenShare)
             .map((pub) => shareNumberOfTrack(pub.trackName)),
     );
@@ -1150,7 +1240,7 @@ function readSilentDevices(call: ActiveVoiceCall): string[] {
     devices.setConnected(
         otherCallDevices(call)
             .map(deviceIdentity)
-            .filter((id) => rooms.some((r) => r.remoteParticipants.has(id))),
+            .filter((id) => rooms.some((r) => remotesNamed(r, id).length > 0)),
     );
     const { silent, nextInMs } = devices.read(
         (id) =>
@@ -1179,15 +1269,11 @@ function notifyCallWatchers(call: ActiveVoiceCall): void {
     if (activeVoice !== call) return;
     const rooms = callLkRooms(call).map((room) =>
         [...room.remoteParticipants.values()].map((p) => ({
-            identity: p.identity,
+            identity: memberIdentity(p.identity),
             attribute: callAttribute(call, p, WATCHING_ATTRIBUTE),
         })),
     );
-    const me = matrixClient?.getUserId();
-    const myDevice = matrixClient?.getDeviceId();
-    const ownIdentity =
-        call.lkRoom?.localParticipant.identity ||
-        (me && myDevice ? `${me}:${myDevice}` : "");
+    const ownIdentity = ownDeviceIdentity();
     const watching = buildWatchingMap(
         [...rooms, latticeSnapshots(call)],
         ownIdentity
@@ -1400,11 +1486,7 @@ function currentVideoInputs(call: ActiveVoiceCall): VideoPublicationInput[] {
                 ...(unwatched ? { unwatched: true } : {}),
             });
         }
-    const me = matrixClient?.getUserId();
-    const myDevice = matrixClient?.getDeviceId();
-    const ownIdentity =
-        call.lkRoom?.localParticipant.identity ||
-        (me && myDevice ? `${me}:${myDevice}` : "");
+    const ownIdentity = ownDeviceIdentity();
     const localTracks = call.local.tracks();
     for (const [source, r] of republishing)
         if (r.call === call && !localTracks.some((t) => t.source === source))
@@ -1665,29 +1747,83 @@ export async function configuredRtcFoci(): Promise<unknown[]> {
         })) as Record<string, unknown> | undefined;
     }
     const foci = wk?.["org.matrix.msc4143.rtc_foci"];
-    if (Array.isArray(foci) && foci.length > 0) return foci;
+    // The homeserver's own list adds the SFU's URL (withSfuUrls); one that is
+    // slow to answer doesn't hold up the call.
+    if (Array.isArray(foci) && foci.length > 0)
+        return withSfuUrls(foci, await promptRtcTransports());
     // No well-known (the fetch failed, or the delegation lives elsewhere):
     // ask the homeserver itself (MSC4143, stable on matrix.org). Treating
     // "couldn't find out" as "no SFU" would put a call on the full mesh
     // although the homeserver has one.
+    return homeserverRtcTransports();
+}
+
+const RTC_TRANSPORTS_WAIT_MS = 3000;
+const RTC_TRANSPORTS_TTL_MS = 10 * 60_000;
+const rtcTransports = new WeakMap<
+    MatrixClient,
+    { at: number; list: Promise<unknown[]> }
+>();
+
+/** The transports our homeserver lists (MSC4143), kept a while; a server
+ *  without the endpoint lists none. A failed request is asked again. */
+function homeserverRtcTransports(): Promise<unknown[]> {
+    const client = matrixClient;
+    if (!client) return Promise.resolve([]);
+    const cached = rtcTransports.get(client);
+    if (cached && Date.now() - cached.at < RTC_TRANSPORTS_TTL_MS)
+        return cached.list;
+    const list = (async () => {
+        try {
+            const res = await client.http.authedRequest<{
+                rtc_transports?: unknown;
+                transports?: unknown;
+            }>(Method.Get, "/rtc/transports", undefined, undefined, {
+                prefix: ClientPrefix.V1,
+            });
+            // MSC4143 names the list `rtc_transports`; tuwunel and matrix.org
+            // answer with `transports`.
+            const found = res.rtc_transports ?? res.transports;
+            return Array.isArray(found) ? found : [];
+        } catch (err) {
+            const status = (err as { httpStatus?: number }).httpStatus;
+            if (status !== 404 && status !== 405) {
+                rtcTransports.delete(client);
+                console.warn(
+                    "[call] couldn't read the homeserver's RTC transports",
+                    err,
+                );
+            }
+            return [];
+        }
+    })();
+    rtcTransports.set(client, { at: Date.now(), list });
+    return list;
+}
+
+/** homeserverRtcTransports, or none when it takes too long. */
+function promptRtcTransports(): Promise<unknown[]> {
+    return Promise.race([
+        homeserverRtcTransports(),
+        new Promise<unknown[]>((done) =>
+            setTimeout(done, RTC_TRANSPORTS_WAIT_MS, []),
+        ),
+    ]);
+}
+
+/** Name the SFU's own URL in `target` when the homeserver offers the SFU by
+ *  that URL alone: only a token says whether it is the one our
+ *  lk-jwt-service serves. */
+async function findSfuUrl(target: LivekitTarget, slot: SlotRef): Promise<void> {
+    if (target.sfuUrl || isWsSfuUrl(target.serviceUrl)) return;
+    const url = urlOnlySfu(await promptRtcTransports());
+    if (!url) return;
     try {
-        const res = await matrixClient.http.authedRequest<{
-            rtc_transports?: unknown;
-            transports?: unknown;
-        }>(Method.Get, "/rtc/transports", undefined, undefined, {
-            prefix: ClientPrefix.V1,
-        });
-        // MSC4143 names the list `rtc_transports`; tuwunel and matrix.org
-        // answer with `transports`.
-        const list = res.rtc_transports ?? res.transports;
-        if (Array.isArray(list)) return list;
+        const token = await fetchSfuJwt(target, slot);
+        if (sameSfuUrl(token.url, url)) target.sfuUrl = url;
     } catch (err) {
-        console.warn(
-            "[call] couldn't read the homeserver's RTC transports",
-            err,
-        );
+        console.warn("[call] couldn't check the homeserver's SFU URL", err);
     }
-    return [];
 }
 
 const ADVERTISED_SFU_TTL_MS = 10 * 60_000;
@@ -1949,10 +2085,10 @@ function notifyCallSpeakers(call: ActiveVoiceCall): void {
     if (activeVoice !== call) return;
     const ids = new Set<string>();
     for (const list of call.speakersByRoom.values())
-        for (const id of list) ids.add(id);
+        for (const id of list) ids.add(memberIdentity(id));
     // Our own speaking state comes from our mic, not the SFU's report of it,
     // which lags a round trip plus the server's smoothing.
-    const own = call.lkRoom?.localParticipant.identity;
+    const own = call.lkRoom ? ownDeviceIdentity() : "";
     if (own) {
         ids.delete(own);
         if (localSpeaking.call === call && localSpeaking.speaking) ids.add(own);
@@ -2207,6 +2343,8 @@ function callListener(
 ): CallTransportListener {
     return {
         audioSubscribed: (track, source, identity) => {
+            // Our own voice, heard over a second connection to our room.
+            if (identity === ownDeviceIdentity()) return;
             if (source === "screen_share_audio") applyShareSmoothing(track);
             attachRemoteAudio(
                 call,
@@ -2323,8 +2461,8 @@ function wireCallMedia(call: ActiveVoiceCall, lkRoom: LivekitRoom): void {
     lkRoom.on(
         lk.RoomEvent.EncryptionError,
         (_err: Error, participant?: { identity: string }) => {
-            const id = participant?.identity;
-            if (!id || participant === lkRoom.localParticipant) return;
+            if (!participant || participant === lkRoom.localParticipant) return;
+            const id = memberIdentity(participant.identity);
             call.decryptErrors.set(id, (call.decryptErrors.get(id) ?? 0) + 1);
         },
     );
@@ -2379,14 +2517,7 @@ function wireCallMedia(call: ActiveVoiceCall, lkRoom: LivekitRoom): void {
     lkRoom.on(lk.RoomEvent.ParticipantConnected, (p: { identity: string }) => {
         if (activeVoice !== call) return;
         sendOwnAttributes(lkRoom, p.identity);
-        const userId = userIdFromIdentity(p.identity);
-        for (const cb of peerConnectedSubscribers) {
-            try {
-                cb(userId);
-            } catch (err) {
-                console.warn("[voice] peer connected listener failed", err);
-            }
-        }
+        notifyPeerConnected(memberIdentity(p.identity));
     });
     lkRoom.on(
         lk.RoomEvent.ParticipantDisconnected,
@@ -2733,8 +2864,9 @@ const subscriptionsCutForKick = new WeakSet<object>();
 function applyKickedSubscriptions(call: ActiveVoiceCall): void {
     for (const room of callLkRooms(call)) {
         for (const p of room.remoteParticipants.values()) {
-            const userId = userIdFromIdentity(p.identity);
-            const deviceId = p.identity.slice(p.identity.lastIndexOf(":") + 1);
+            const identity = memberIdentity(p.identity);
+            const userId = userIdFromIdentity(identity);
+            const deviceId = identity.slice(identity.lastIndexOf(":") + 1);
             const kicked = isCallDeviceKicked(call.roomId, userId, deviceId);
             for (const pub of p.trackPublications.values()) {
                 if (kicked && pub.isSubscribed) {
@@ -3027,6 +3159,7 @@ async function syncRemoteSfus(call: ActiveVoiceCall): Promise<void> {
     if (activeVoice !== call || !matrixClient) return;
     const run = (remoteSyncRun.get(call) ?? 0) + 1;
     remoteSyncRun.set(call, run);
+    rememberCallMembers(call);
     const memberships = [...call.session.memberships];
     const sendersMatch = await meshSendersMatch(memberships);
     if (
@@ -3104,9 +3237,14 @@ async function syncRemoteSfus(call: ActiveVoiceCall): Promise<void> {
         dropLkTransport(call, lkRoom);
         void lkRoom.disconnect().catch(() => {});
     }
+    const open = callLkRooms(call);
+    for (const [key, covering] of call.remotesCovered)
+        if (!wanted.has(key) || !open.includes(covering))
+            call.remotesCovered.delete(key);
     for (const [key, target] of wanted)
         if (
             !call.remotes.has(key) &&
+            !call.remotesCovered.has(key) &&
             !call.remotesConnecting.has(key) &&
             !call.remotesRemoved.has(key)
         )
@@ -3386,6 +3524,24 @@ onPluginTransportsChange(() => {
     if (activeVoice) void syncRemoteSfus(activeVoice);
 });
 
+/** The connection we already have to the room `lkRoom` just joined, when its
+ *  address didn't give that away. */
+async function sameRoom(
+    call: ActiveVoiceCall,
+    lkRoom: LivekitRoom,
+): Promise<LivekitRoom | null> {
+    const sidOf = (r: LivekitRoom) =>
+        Promise.race([
+            r.getSid().catch(() => ""),
+            new Promise<string>((done) => setTimeout(done, 2000, "")),
+        ]);
+    const sid = await sidOf(lkRoom);
+    if (!sid) return null;
+    for (const r of callLkRooms(call))
+        if (r !== lkRoom && (await sidOf(r)) === sid) return r;
+    return null;
+}
+
 async function connectRemoteSfu(
     call: ActiveVoiceCall,
     key: string,
@@ -3405,6 +3561,22 @@ async function connectRemoteSfu(
             dropLkTransport(call, lkRoom, true);
             return;
         }
+        // The room we are in already, by its other address: a second
+        // connection would play everyone twice.
+        const roomKey = livekitRoomKey(url, jwt);
+        const covering = callLkRooms(call).find(
+            (r) => roomKey !== null && roomKeyOf.get(r) === roomKey,
+        );
+        if (covering) {
+            call.remotesCovered.set(key, covering);
+            const worker = roomWorkers.get(lkRoom);
+            if (worker) {
+                roomWorkers.delete(lkRoom);
+                call.e2ee?.releaseWorker(worker, true);
+            }
+            return;
+        }
+        roomKeyOf.set(lkRoom, roomKey);
         wireCallMedia(call, lkRoom);
         lkRoom.on(call.lk.RoomEvent.Disconnected, (reason) => {
             // Dropped by the SFU or the network (our own disconnects remove
@@ -3429,6 +3601,13 @@ async function connectRemoteSfu(
         if (activeVoice !== call) {
             await lkRoom.disconnect().catch(() => {});
             dropLkTransport(call, lkRoom);
+            return;
+        }
+        const twin = await sameRoom(call, lkRoom);
+        if (activeVoice !== call || twin) {
+            if (twin) call.remotesCovered.set(key, twin);
+            dropLkTransport(call, lkRoom);
+            await lkRoom.disconnect().catch(() => {});
             return;
         }
         call.remotes.set(key, lkRoom);
@@ -3764,6 +3943,7 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
         remotesConnecting: new Set(),
         remoteFailuresNotified: new Set(),
         remotesRemoved: new Set(),
+        remotesCovered: new Map(),
         speakersByRoom: new Map(),
         onMembershipsChanged: () => void syncRemoteSfus(call),
         lk,
@@ -3845,14 +4025,12 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
             getDirectRoomIds().has(roomId),
             callPeersBeforeJoin,
         );
+        if (target) {
+            await findSfuUrl(target, callSlot(call));
+            if (seq !== voiceJoinSeq) return;
+        }
         const transport = target
-            ? isWsSfuUrl(target.serviceUrl)
-                ? { type: "livekit", url: target.serviceUrl }
-                : {
-                      type: "livekit",
-                      livekit_service_url: target.serviceUrl,
-                      livekit_alias: target.alias,
-                  }
+            ? ownLivekitMembership(target)
             : viaPlugin
               ? ownPluginTransport(
                     viaPlugin.entry.pluginId,
@@ -3968,6 +4146,8 @@ async function connectPublishingRoom(
     let connected = false;
     const { url, jwt } = await fetchSfuJwt(target, callSlot(call));
     if (seq !== voiceJoinSeq) return;
+    roomKeyOf.set(lkRoom, livekitRoomKey(url, jwt));
+    rememberCallMembers(call);
 
     wireCallMedia(call, lkRoom);
     lkRoom.on(lk.RoomEvent.Reconnecting, () => {
@@ -6376,7 +6556,11 @@ function connectionVideos(
     for (const p of lkRoom.remoteParticipants.values())
         for (const pub of p.videoTrackPublications.values())
             out.push(
-                videoTrackDebug(call, pub as TrackPublication, p.identity),
+                videoTrackDebug(
+                    call,
+                    pub as TrackPublication,
+                    memberIdentity(p.identity),
+                ),
             );
     return out;
 }
@@ -6405,7 +6589,7 @@ function trackOwners(lkRoom: LivekitRoom): Record<string, StreamOwner> {
         add(pub.track, pub.source, null);
     for (const p of lkRoom.remoteParticipants.values())
         for (const pub of p.trackPublications.values())
-            add(pub.track, pub.source, p.identity);
+            add(pub.track, pub.source, memberIdentity(p.identity));
     return owners;
 }
 
@@ -6560,7 +6744,9 @@ function notifyCallEncryption(call: ActiveVoiceCall): void {
             for (const p of lkRoom.remoteParticipants.values())
                 for (const pub of p.trackPublications.values())
                     if (!pub.isEncrypted)
-                        unencrypted.add(userIdFromIdentity(p.identity));
+                        unencrypted.add(
+                            userIdFromIdentity(memberIdentity(p.identity)),
+                        );
     }
     const state: CallEncryptionState = {
         encrypted: call.e2ee !== null,
@@ -7607,7 +7793,7 @@ async function holdShareLayers(call: ActiveVoiceCall): Promise<void> {
                 if (!pub.simulcasted) continue;
                 // Per share, not per publication: a republished share is a
                 // new publication, and resumes the layer held for it before.
-                const memoryKey = `${p.identity}\u0000${String(pub.source)}`;
+                const memoryKey = `${memberIdentity(p.identity)}\u0000${String(pub.source)}`;
                 const memory = shareLayerMemoryOf(call);
                 let state = layerHolds.get(pub);
                 if (!state) {
@@ -8148,8 +8334,10 @@ export async function getCallDebugStats(): Promise<
                             call.lk.Track.Source.Microphone,
                         );
                         return {
-                            identity: p.identity,
-                            userId: userIdFromIdentity(p.identity),
+                            identity: memberIdentity(p.identity),
+                            userId: userIdFromIdentity(
+                                memberIdentity(p.identity),
+                            ),
                             quality: String(p.connectionQuality),
                             audio: pub?.track
                                 ? await reportValues(

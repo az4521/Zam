@@ -190,6 +190,9 @@ export interface LivekitTarget {
     alias: string;
     /** MSC4195 `server_name`: the homeserver of the SFU, when not our own. */
     serverName?: string;
+    /** The SFU's own WebSocket URL, when the homeserver offers that way in
+     *  beside the lk-jwt-service (withSfuUrls). */
+    sfuUrl?: string;
 }
 
 /** Whether an SFU URL is a WebSocket URL (an MSC4195 transport, token from
@@ -253,6 +256,67 @@ export function pickLivekitTransport(
     return null;
 }
 
+/**
+ * `foci` (from .well-known) with the SFU's own `url` added where the
+ * homeserver's transport list (`transports`) has it for the same
+ * lk-jwt-service. Element Call goes by that `url`; seeing only the service in
+ * our membership it takes ours for another SFU, joins the same LiveKit room a
+ * second time as itself, and LiveKit then drops the connection its camera and
+ * microphone are on.
+ */
+export function withSfuUrls(foci: unknown[], transports: unknown[]): unknown[] {
+    return foci.map((f) => {
+        const service = asLivekit(f)?.livekit_service_url;
+        if (!service || isWsSfuUrl(service) || sfuUrlOfTransport(f)) return f;
+        for (const t of transports) {
+            const url = sfuUrlOfTransport(t);
+            const other = asLivekit(t)?.livekit_service_url;
+            if (url && other && trimUrl(other) === trimUrl(service))
+                return { ...(f as object), url };
+        }
+        return f;
+    });
+}
+
+const trimUrl = (url: string) => url.replace(/\/+$/, "").toLowerCase();
+
+/** The WebSocket `url` of a LiveKit transport, if it names one. */
+function sfuUrlOfTransport(t: unknown): string | undefined {
+    if (!asLivekit(t)) return undefined;
+    const { url } = t as { url?: unknown };
+    return typeof url === "string" && url.startsWith("wss://")
+        ? url
+        : undefined;
+}
+
+/** The SFU the homeserver offers by its own URL alone, with no
+ *  lk-jwt-service named: what Element Call publishes on there. */
+export function urlOnlySfu(transports: unknown[]): string | null {
+    const first = transports.find((t) => asLivekit(t));
+    const url = asLivekit(first)?.livekit_service_url;
+    return url && isWsSfuUrl(url) ? url : null;
+}
+
+/** Whether two WebSocket URLs are the same SFU. */
+export function sameSfuUrl(a: string, b: string): boolean {
+    const norm = (u: string) => trimUrl(u.replace(/^http/i, "ws"));
+    return norm(a) === norm(b);
+}
+
+/** The transport our call membership names for the SFU we publish on. */
+export function ownLivekitMembership(
+    target: LivekitTarget,
+): { type: string } & Record<string, unknown> {
+    if (isWsSfuUrl(target.serviceUrl))
+        return { type: "livekit", url: target.serviceUrl };
+    return {
+        type: "livekit",
+        ...(target.sfuUrl ? { url: target.sfuUrl } : {}),
+        livekit_service_url: target.serviceUrl,
+        livekit_alias: target.alias,
+    };
+}
+
 /** The LiveKit service URLs among a homeserver's advertised foci. */
 export function livekitServiceUrls(foci: unknown): string[] {
     if (!Array.isArray(foci)) return [];
@@ -309,7 +373,14 @@ export function pickOwnLivekitTransport(
 ): LivekitTarget | null {
     for (const t of configuredFoci) {
         const lk = asLivekit(t);
-        if (lk) return { serviceUrl: lk.livekit_service_url, alias: roomId };
+        if (!lk) continue;
+        const target: LivekitTarget = {
+            serviceUrl: lk.livekit_service_url,
+            alias: roomId,
+        };
+        const sfuUrl = sfuUrlOfTransport(t);
+        if (sfuUrl && !isWsSfuUrl(target.serviceUrl)) target.sfuUrl = sfuUrl;
+        return target;
     }
     return null;
 }
