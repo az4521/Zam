@@ -4,6 +4,19 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.69.13
+
+🔄 **Changed**
+
+- **Emoji-only messages are back to their earlier size.** Emoji beside text keep the larger size from 1.69.12.
+
+🐛 **Fixed**
+
+- **Emoji beside text line up with it** instead of sitting slightly low.
+- **SVG pictures show in Android notifications**, including stickers and avatars.
+- **Captions show in Android notifications.** A picture with a caption, such as a game invite, showed only the picture.
+- **Transparent pictures no longer turn black in Android notifications**, and small graphics stay sharp.
+
 ## v1.69.12
 
 🔄 **Changed**
