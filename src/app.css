@@ -744,6 +744,33 @@ details[open] > summary > .disclosure-arrow {
         padding: 4px 12px;
     }
 
+    /* Grouped rows: 2px apart, large corners outside the group and small ones
+       inside. A row keeps its corners whatever its state. */
+    .row-group {
+        display: grid;
+        gap: 2px;
+    }
+
+    .row-group > * {
+        min-width: 0;
+        border-radius: 4px;
+        background-color: var(--zam-bg-raised);
+    }
+
+    .row-group > :first-child {
+        border-start-start-radius: 16px;
+        border-start-end-radius: 16px;
+    }
+
+    .row-group > :last-child {
+        border-end-start-radius: 16px;
+        border-end-end-radius: 16px;
+    }
+
+    [data-bottom-sheet] .row-group > * {
+        background-color: var(--zam-bg-raised-in-sheet);
+    }
+
     [data-bottom-sheet] .menu-row {
         padding: 7px 16px;
         font-size: 15px;
@@ -775,6 +802,10 @@ details[open] > summary > .disclosure-arrow {
        Define it once here. */
     .pb-safe {
         padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    .pt-safe {
+        padding-top: env(safe-area-inset-top, 0px);
     }
 }
 

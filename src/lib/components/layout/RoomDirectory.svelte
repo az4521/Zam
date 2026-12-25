@@ -1,6 +1,7 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
     import Avatar from "$lib/components/ui/Avatar.svelte";
+    import FullPage from "$lib/components/ui/FullPage.svelte";
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
     import {
         getPublicRooms,
@@ -16,7 +17,8 @@
     } from "$lib/utils/roomDirectory";
     import { roomsState } from "$lib/stores/rooms.svelte";
     import { landInJoinedRoom } from "$lib/stores/joins.svelte";
-    import { closeModal } from "$lib/stores/interface.svelte";
+    import { closeModal, interfaceState } from "$lib/stores/interface.svelte";
+    import { Search } from "lucide-svelte";
 
     let searchInput = $state("");
     let serverInput = $state("");
@@ -29,6 +31,7 @@
     let joiningId = $state<string | null>(null);
     let joinError = $state<{ roomId: string; message: string } | null>(null);
     let searched = $state(false);
+    let editingServer = $state(false);
 
     function errorMessage(e: unknown): string {
         const err = e as { data?: { error?: string }; message?: string };
@@ -127,81 +130,60 @@
     search();
 </script>
 
-<ModalDialog
-    onClose={closeModal}
-    labelledBy="room-directory-title"
-    panelClass="relative bg-zam-background rounded-lg shadow-xl w-full max-w-2xl mx-4 p-6 flex flex-col gap-4 max-h-[85vh]"
->
-    <div class="flex items-start justify-between">
-        <div>
-            <h2
-                id="room-directory-title"
-                class="text-lg font-bold text-zam-textPrimary"
+{#snippet publicRoomsLabel()}
+    {t("roomDirectory.publicRooms", {
+        value: serverInput.trim()
+            ? `on ${normalizeServerInput(serverInput)}`
+            : t("roomDirectory.onYourHomeserver"),
+    })}
+    {#if totalEstimate !== null}
+        {t("roomDirectory.rooms", { totalEstimate })}
+    {/if}
+{/snippet}
+
+<!-- Join, its spinner and Joined take turns in one box, which is as wide as the
+     longest of them, so nothing moves after a tap. -->
+{#snippet joinBox(entry: DirectoryRoom)}
+    {@const joined = isJoined(entry.roomId)}
+    {@const joining = joiningId === entry.roomId}
+    <span class="grid min-w-[68px] h-8 flex-shrink-0 text-sm font-medium">
+        <span
+            aria-hidden="true"
+            class="invisible [grid-area:1/1] flex flex-col px-3 overflow-hidden"
+        >
+            <span>{t("common.join")}</span>
+            <span>{t("roomDirectory.joined")}</span>
+        </span>
+        {#if joined}
+            <span
+                class="[grid-area:1/1] grid place-items-center text-zam-textMuted"
+                >{t("roomDirectory.joined")}</span
             >
-                {t("roomDirectory.exploreRooms")}
-            </h2>
-            <p class="text-sm text-zam-textMuted">
-                {t("roomDirectory.publicRooms", {
-                    value: serverInput.trim()
-                        ? `on ${normalizeServerInput(serverInput)}`
-                        : t("roomDirectory.onYourHomeserver"),
-                })}
-                {#if totalEstimate !== null}
-                    {t("roomDirectory.rooms", { totalEstimate })}
+        {:else}
+            <button
+                onclick={() => join(entry)}
+                disabled={joiningId !== null}
+                aria-busy={joining}
+                class="[grid-area:1/1] relative grid place-items-center rounded bg-zam-accent hover:bg-zam-accentHover text-white transition-colors after:absolute after:-inset-y-1.5 after:inset-x-0 {joiningId !==
+                    null && !joining
+                    ? 'opacity-50'
+                    : ''}"
+            >
+                {#if joining}
+                    <span
+                        role="status"
+                        aria-label={t("common.join")}
+                        class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"
+                    ></span>
+                {:else}
+                    {t("common.join")}
                 {/if}
-            </p>
-        </div>
-        <!-- svelte-ignore a11y_consider_explicit_label -->
-        <button
-            onclick={closeModal}
-            class="text-zam-textMuted hover:text-zam-textPrimary transition-colors p-1"
-            title={t("common.close")}
-        >
-            <svg
-                class="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-            >
-                <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M6 18L18 6M6 6l12 12"
-                />
-            </svg>
-        </button>
-    </div>
+            </button>
+        {/if}
+    </span>
+{/snippet}
 
-    <!-- Enter anywhere in the search row runs the search. The row is a plain
-         layout wrapper, not a control, so it gets no role of its own; the
-         ignore used to ride on the hand-rolled panel div that wrapped it. -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div
-        class="flex gap-2"
-        onkeydown={(e) => {
-            if (e.key === "Enter") search();
-        }}
-    >
-        <input
-            data-autofocus
-            bind:value={searchInput}
-            placeholder={t("roomDirectory.searchRooms")}
-            class="flex-1 px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
-        />
-        <input
-            bind:value={serverInput}
-            placeholder={t("roomDirectory.serverOptional")}
-            class="w-44 px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
-        />
-        <button
-            onclick={search}
-            disabled={loading}
-            class="px-4 py-2 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
-            >{t("roomDirectory.search")}</button
-        >
-    </div>
-
+{#snippet results()}
     {#if error}
         <p class="text-sm text-zam-danger">{error}</p>
     {/if}
@@ -219,8 +201,21 @@
             </p>
         {:else}
             {#each rooms as entry (entry.roomId)}
+                {@const opensOnTap =
+                    interfaceState.isMobile && isJoined(entry.roomId)}
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
                 <div
-                    class="flex items-center gap-3 px-3 py-2 rounded hover:bg-zam-messageHover transition-colors"
+                    role={opensOnTap ? "button" : undefined}
+                    tabindex={opensOnTap ? 0 : undefined}
+                    onclick={opensOnTap ? () => openJoined(entry) : undefined}
+                    onkeydown={opensOnTap
+                        ? (e) => {
+                              if (e.key === "Enter") openJoined(entry);
+                          }
+                        : undefined}
+                    class="flex items-center rounded hover:bg-zam-messageHover transition-colors {interfaceState.isMobile
+                        ? 'gap-2.5 py-[7px]'
+                        : 'gap-3 px-3 py-2'}"
                 >
                     <Avatar
                         src={mxcToHttp(entry.avatarMxc, 64)}
@@ -256,7 +251,9 @@
                             </p>
                         {/if}
                     </div>
-                    {#if isJoined(entry.roomId)}
+                    {#if interfaceState.isMobile && entry.joinRule !== "knock"}
+                        {@render joinBox(entry)}
+                    {:else if isJoined(entry.roomId)}
                         <button
                             onclick={() => openJoined(entry)}
                             class="px-3 py-1.5 rounded text-sm font-medium bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary transition-colors flex-shrink-0"
@@ -308,4 +305,127 @@
             {/if}
         {/if}
     </div>
-</ModalDialog>
+{/snippet}
+
+{#if interfaceState.isMobile}
+    <FullPage title={t("roomDirectory.exploreRooms")} onClose={closeModal}>
+        <form
+            onsubmit={(e) => {
+                e.preventDefault();
+                search();
+            }}
+        >
+            <label
+                class="flex items-center gap-2 h-9 px-2.5 rounded bg-zam-raised text-zam-textMuted"
+            >
+                <Search size={16} class="flex-shrink-0" />
+                <input
+                    type="search"
+                    enterkeyhint="search"
+                    bind:value={searchInput}
+                    placeholder={t("roomDirectory.searchRooms")}
+                    class="flex-1 min-w-0 bg-transparent text-base text-zam-textPrimary placeholder-zam-textMuted outline-none focus-visible:outline-none"
+                />
+            </label>
+            <div
+                class="flex items-baseline gap-3 pt-2 pb-1 text-xs text-zam-textMuted"
+            >
+                <span class="flex-1 min-w-0 truncate"
+                    >{@render publicRoomsLabel()}</span
+                >
+                <button
+                    type="button"
+                    onclick={() => (editingServer = !editingServer)}
+                    aria-expanded={editingServer}
+                    class="relative flex-shrink-0 text-zam-accent after:absolute after:-inset-3"
+                    >{t("roomDirectory.changeServer")}</button
+                >
+            </div>
+            {#if editingServer}
+                <!-- svelte-ignore a11y_autofocus -->
+                <input
+                    autofocus
+                    type="text"
+                    inputmode="url"
+                    autocapitalize="off"
+                    enterkeyhint="search"
+                    bind:value={serverInput}
+                    placeholder={t("roomDirectory.serverOptional")}
+                    class="w-full h-9 px-2.5 mb-1 rounded bg-zam-raised border border-zam-divider focus:border-zam-accent text-base text-zam-textPrimary placeholder-zam-textMuted"
+                />
+            {/if}
+        </form>
+        {@render results()}
+    </FullPage>
+{:else}
+    <ModalDialog
+        onClose={closeModal}
+        labelledBy="room-directory-title"
+        panelClass="relative bg-zam-background rounded-lg shadow-xl w-full max-w-2xl mx-4 p-6 flex flex-col gap-4 max-h-[85vh]"
+    >
+        <div class="flex items-start justify-between">
+            <div>
+                <h2
+                    id="room-directory-title"
+                    class="text-lg font-bold text-zam-textPrimary"
+                >
+                    {t("roomDirectory.exploreRooms")}
+                </h2>
+                <p class="text-sm text-zam-textMuted">
+                    {@render publicRoomsLabel()}
+                </p>
+            </div>
+            <!-- svelte-ignore a11y_consider_explicit_label -->
+            <button
+                onclick={closeModal}
+                class="text-zam-textMuted hover:text-zam-textPrimary transition-colors p-1"
+                title={t("common.close")}
+            >
+                <svg
+                    class="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M6 18L18 6M6 6l12 12"
+                    />
+                </svg>
+            </button>
+        </div>
+
+        <!-- Enter anywhere in the search row runs the search. The row is a plain
+         layout wrapper, not a control, so it gets no role of its own; the
+         ignore used to ride on the hand-rolled panel div that wrapped it. -->
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+            class="flex gap-2"
+            onkeydown={(e) => {
+                if (e.key === "Enter") search();
+            }}
+        >
+            <input
+                data-autofocus
+                bind:value={searchInput}
+                placeholder={t("roomDirectory.searchRooms")}
+                class="flex-1 px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
+            />
+            <input
+                bind:value={serverInput}
+                placeholder={t("roomDirectory.serverOptional")}
+                class="w-44 px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
+            />
+            <button
+                onclick={search}
+                disabled={loading}
+                class="px-4 py-2 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                >{t("roomDirectory.search")}</button
+            >
+        </div>
+
+        {@render results()}
+    </ModalDialog>
+{/if}
