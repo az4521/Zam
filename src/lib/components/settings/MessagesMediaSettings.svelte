@@ -906,6 +906,7 @@
                           )}
                 </p>
                 <input
+                    enterkeyhint="done"
                     id="discord-refresh-service"
                     type="url"
                     value={refreshServiceDraft}

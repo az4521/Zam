@@ -297,6 +297,7 @@
                         >{t("mentionGroups.name")}</label
                     >
                     <input
+                        enterkeyhint="done"
                         id="mention-group-name"
                         type="text"
                         value={draft.name}
@@ -372,6 +373,7 @@
                         >{t("mentionGroups.addMember")}</label
                     >
                     <input
+                        enterkeyhint="search"
                         id="mention-group-add"
                         type="text"
                         bind:value={memberQuery}

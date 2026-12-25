@@ -1494,6 +1494,7 @@
                 </p>
                 <div class="flex gap-2">
                     <input
+                        enterkeyhint="done"
                         type="text"
                         bind:value={repoInput}
                         placeholder={t("pluginsSettings.ownerRepoOrGithubUrl")}

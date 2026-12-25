@@ -531,6 +531,7 @@
                         </Select>
                         {#if selectedEmotePackKey === "__new"}
                             <input
+                                enterkeyhint="done"
                                 bind:value={newEmotePackName}
                                 disabled={!canAdd || emoteUploading}
                                 placeholder={t("imagePackEditor.packName")}
@@ -669,11 +670,13 @@
                         class="grid gap-2 px-3 py-2 border-b border-zam-divider sm:grid-cols-2"
                     >
                         <input
+                            enterkeyhint="next"
                             bind:value={editName}
                             placeholder={t("imagePackEditor.packName")}
                             class="field min-w-0"
                         />
                         <input
+                            enterkeyhint="done"
                             bind:value={editAttribution}
                             placeholder={t(
                                 "imagePackEditor.attributionPlaceholder",

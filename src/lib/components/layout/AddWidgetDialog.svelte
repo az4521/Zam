@@ -189,6 +189,7 @@
                     >{t("widgets.addDialog.url")}</span
                 >
                 <input
+                    enterkeyhint="next"
                     bind:this={urlEl}
                     bind:value={url}
                     type="text"
@@ -203,6 +204,7 @@
                     >{t("widgets.addDialog.name")}</span
                 >
                 <input
+                    enterkeyhint="done"
                     bind:value={name}
                     type="text"
                     autocomplete="off"

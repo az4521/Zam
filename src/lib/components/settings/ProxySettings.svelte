@@ -140,6 +140,7 @@
                     >{t("proxySettings.server")}</label
                 >
                 <input
+                    enterkeyhint="next"
                     id="proxy-rules"
                     type="text"
                     class={inputClass}
@@ -160,6 +161,7 @@
                     >{t("proxySettings.bypass")}</label
                 >
                 <input
+                    enterkeyhint="done"
                     id="proxy-bypass"
                     type="text"
                     class={inputClass}
@@ -175,6 +177,7 @@
                     >{t("proxySettings.pacUrl")}</label
                 >
                 <input
+                    enterkeyhint="done"
                     id="proxy-pac"
                     type="text"
                     class={inputClass}

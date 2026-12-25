@@ -148,6 +148,7 @@
             {t("quickSwitcher.title")}
         </h2>
         <input
+            enterkeyhint="go"
             bind:this={inputEl}
             bind:value={query}
             type="text"

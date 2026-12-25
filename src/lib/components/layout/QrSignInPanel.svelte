@@ -332,6 +332,7 @@
             </label>
             <!-- svelte-ignore a11y_autofocus -->
             <input
+                enterkeyhint="done"
                 id="qr-number"
                 bind:value={typed}
                 inputmode="numeric"

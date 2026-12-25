@@ -418,6 +418,7 @@
         </div>
         <div class="mt-4 flex gap-2">
             <input
+                enterkeyhint="done"
                 bind:value={displayName}
                 maxlength="255"
                 placeholder={t("accountSettings.yourDisplayName")}
@@ -554,6 +555,7 @@
         {:else if canChangePassword}
             <div class="space-y-3 max-w-sm">
                 <input
+                    enterkeyhint="next"
                     type="password"
                     bind:value={currentPassword}
                     autocomplete="current-password"
@@ -561,6 +563,7 @@
                     class="field w-full"
                 />
                 <input
+                    enterkeyhint="next"
                     type="password"
                     bind:value={newPassword}
                     autocomplete="new-password"
@@ -568,6 +571,7 @@
                     class="field w-full"
                 />
                 <input
+                    enterkeyhint="done"
                     type="password"
                     bind:value={confirmPassword}
                     autocomplete="new-password"
@@ -711,11 +715,13 @@
                         )}
                     </p>
                     <input
+                        enterkeyhint="next"
                         bind:value={deactivateTyped}
                         placeholder={auth.userId ?? ""}
                         class="field w-full"
                     />
                     <input
+                        enterkeyhint="done"
                         type="password"
                         bind:value={deactivatePassword}
                         autocomplete="current-password"

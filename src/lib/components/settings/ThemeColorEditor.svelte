@@ -425,6 +425,7 @@
             >
             <div class="flex items-center gap-2">
                 <input
+                    enterkeyhint="done"
                     type="text"
                     bind:value={saveNameInput}
                     placeholder={t("themeColorEditor.presetName")}
@@ -448,6 +449,7 @@
             >
             <div class="flex flex-wrap items-center gap-2">
                 <input
+                    enterkeyhint="done"
                     type="text"
                     bind:value={importText}
                     placeholder={t("themeColorEditor.pasteThemeCode")}
@@ -524,6 +526,7 @@
                 >
                     {#if isRenaming}
                         <input
+                            enterkeyhint="done"
                             type="text"
                             bind:value={renameValue}
                             class="field flex-1 min-w-0"

@@ -325,6 +325,7 @@
                     {t("screenShareQualityChips.uploadOverride")}
                 </label>
                 <input
+                    enterkeyhint="done"
                     id="upload-speed-override"
                     type="text"
                     inputmode="decimal"

@@ -180,6 +180,7 @@
                     {t("shareLocationDialog.descriptionOptional")}
                 </label>
                 <input
+                    enterkeyhint="done"
                     id="location-description"
                     type="text"
                     bind:value={description}

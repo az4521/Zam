@@ -167,6 +167,7 @@
                             </p>
                         {/if}
                         <input
+                            enterkeyhint="done"
                             id="pf-{field.key}"
                             type="text"
                             class={inputClass}
@@ -188,6 +189,7 @@
                             </p>
                         {/if}
                         <input
+                            enterkeyhint="done"
                             id="pf-{field.key}"
                             type="number"
                             class={inputClass}
@@ -297,6 +299,7 @@
                                                 {@const numberField =
                                                     sub as NumberField}
                                                 <input
+                                                    enterkeyhint="done"
                                                     type="number"
                                                     class={inputClass}
                                                     aria-label={numberField.label}
@@ -327,6 +330,7 @@
                                                 {@const textField =
                                                     sub as TextField}
                                                 <input
+                                                    enterkeyhint="done"
                                                     type="text"
                                                     class={inputClass}
                                                     aria-label={textField.label}

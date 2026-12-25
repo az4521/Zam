@@ -223,6 +223,7 @@
 
     <!-- svelte-ignore a11y_autofocus -->
     <input
+        enterkeyhint="done"
         bind:value={input}
         onkeydown={onKeydown}
         oninput={() => (activeIndexRaw = -1)}

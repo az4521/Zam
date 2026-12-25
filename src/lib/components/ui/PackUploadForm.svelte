@@ -405,6 +405,7 @@
             {nameLabel}
         </span>
         <input
+            enterkeyhint="done"
             bind:value={name}
             disabled={disabled || uploading}
             placeholder={namePlaceholder}

@@ -141,12 +141,14 @@
         </p>
         <div class="grid gap-2 sm:grid-cols-2">
             <input
+                enterkeyhint="next"
                 value={nameDraft ?? view.mine.name}
                 oninput={(e) => (nameDraft = e.currentTarget.value)}
                 placeholder={t("imagePackEditor.packName")}
                 class="field min-w-0"
             />
             <input
+                enterkeyhint="done"
                 value={attributionDraft ?? view.mine.attribution ?? ""}
                 oninput={(e) => (attributionDraft = e.currentTarget.value)}
                 placeholder={t("imagePackEditor.attributionPlaceholder")}
@@ -248,6 +250,7 @@
             {t("sharedPackSettings.availableInYourRooms")}
         </p>
         <input
+            enterkeyhint="search"
             bind:value={query}
             placeholder={t("sharedPackSettings.searchPacks")}
             class="field w-full"

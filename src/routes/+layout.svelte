@@ -4,6 +4,7 @@
     import { onMount } from "svelte";
     import { Capacitor } from "@capacitor/core";
     import { openInAppBrowser } from "$lib/matrix/loginRedirect";
+    import { followEnterKeyHint } from "$lib/utils/enterKey";
     import { initInstallPrompt } from "$lib/stores/installPrompt.svelte";
 
     let { children } = $props();
@@ -59,6 +60,11 @@
         document.body.appendChild(el);
         setTimeout(() => (el.style.opacity = "0"), 1200);
         setTimeout(() => el.remove(), 1600);
+    }
+
+    // The key on the on-screen keyboard says what Enter does (enterkeyhint).
+    function onKeydown(event: KeyboardEvent) {
+        if (matchMedia("(pointer: coarse)").matches) followEnterKeyHint(event);
     }
 
     onMount(() => {
@@ -160,5 +166,8 @@
         };
     });
 </script>
+
+<!-- iOS Safari only applies `:active` to pages that listen for touches. -->
+<svelte:window onkeydown={onKeydown} ontouchstart={() => {}} />
 
 {@render children()}

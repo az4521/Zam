@@ -118,6 +118,7 @@
                     >{t("renameAttachmentDialog.filename")}</span
                 >
                 <input
+                    enterkeyhint="done"
                     bind:this={inputEl}
                     bind:value
                     type="text"

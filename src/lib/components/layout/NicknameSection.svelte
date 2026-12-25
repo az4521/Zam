@@ -72,6 +72,7 @@
         >{t("nicknameSection.title")}</label
     >
     <input
+        enterkeyhint="done"
         id="room-settings-nickname"
         bind:value={input}
         placeholder={globalName}

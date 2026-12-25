@@ -841,6 +841,7 @@
                         {t("notificationSettings.iosPushBarkUrlLabel")}
                     </p>
                     <input
+                        enterkeyhint="done"
                         type="url"
                         class="field w-full"
                         placeholder="https://api.day.app/your-key"
@@ -872,6 +873,7 @@
                         {t("notificationSettings.iosPushNtfyUrlLabel")}
                     </p>
                     <input
+                        enterkeyhint="next"
                         type="url"
                         class="field w-full"
                         placeholder="https://ntfy.sh/your-topic"
@@ -891,6 +893,7 @@
                         {t("notificationSettings.iosPushNtfyTokenLabel")}
                     </p>
                     <input
+                        enterkeyhint="done"
                         type="password"
                         class="field w-full"
                         placeholder="tk_..."
@@ -1121,6 +1124,7 @@
         {#if graceIsCustom}
             <div class="flex items-center justify-end gap-2 mt-2">
                 <input
+                    enterkeyhint="done"
                     type="number"
                     min="1"
                     max={MAX_CUSTOM_GRACE_MINUTES}
@@ -1241,6 +1245,7 @@
             }}
         >
             <input
+                enterkeyhint="done"
                 bind:value={newKeyword}
                 type="text"
                 placeholder={t("notificationSettings.addAKeyword")}

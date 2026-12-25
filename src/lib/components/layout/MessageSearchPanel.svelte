@@ -810,6 +810,7 @@
         class="p-2 border-b border-zam-divider flex-shrink-0"
     >
         <input
+            enterkeyhint="search"
             bind:this={inputEl}
             bind:value={term}
             type="text"

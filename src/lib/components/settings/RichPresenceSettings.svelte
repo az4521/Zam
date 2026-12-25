@@ -691,6 +691,7 @@
                     <label class="block text-xs text-zam-textMuted">
                         {t("richPresence.gameName")}
                         <input
+                            enterkeyhint="done"
                             type="text"
                             maxlength="64"
                             bind:value={gameName}
@@ -717,6 +718,7 @@
                 {:else}
                     <div class="flex items-center gap-2">
                         <input
+                            enterkeyhint="search"
                             type="search"
                             bind:value={query}
                             placeholder={t("richPresence.searchPrograms")}

@@ -582,6 +582,7 @@
             </p>
             {#if effectiveMode === "key"}
                 <input
+                    enterkeyhint="done"
                     type="text"
                     bind:value={unlockKey}
                     placeholder="EsTx xxxx xxxx …"
@@ -595,6 +596,7 @@
                 />
             {:else}
                 <input
+                    enterkeyhint="done"
                     type="password"
                     bind:value={unlockPassphrase}
                     placeholder={t("securitySettings.recoveryPassphrase")}
@@ -735,6 +737,7 @@
                         {t("encryptionSetup.passwordBody")}
                     </p>
                     <input
+                        enterkeyhint="done"
                         id="setup-password"
                         type="password"
                         bind:value={password}

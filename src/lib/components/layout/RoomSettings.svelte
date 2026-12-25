@@ -1891,6 +1891,7 @@
                     >{t("roomSettings.roomName")}</label
                 >
                 <input
+                    enterkeyhint="done"
                     id="room-settings-name"
                     bind:value={nameInput}
                     disabled={!canEditState}
@@ -2293,6 +2294,7 @@
                                 >#</span
                             >
                             <input
+                                enterkeyhint="done"
                                 type="text"
                                 bind:value={newAliasLocalpart}
                                 placeholder={t("roomSettings.myRoom")}
@@ -2676,6 +2678,7 @@
                             })}</label
                         >
                         <input
+                            enterkeyhint="done"
                             id="room-settings-enc-confirm"
                             bind:value={encConfirmInput}
                             placeholder={ENABLE_ENCRYPTION_CONFIRM_PHRASE}
@@ -2723,6 +2726,7 @@
                 disabled: boolean,
             )}
                 <input
+                    enterkeyhint="done"
                     type="number"
                     min="0"
                     max="100"
@@ -3044,6 +3048,7 @@
                         <div class="space-y-1">
                             <div class="flex flex-wrap items-center gap-2">
                                 <input
+                                    enterkeyhint="done"
                                     type="text"
                                     value={customTypeDraft}
                                     placeholder={t(
@@ -3130,6 +3135,7 @@
                     class="flex flex-wrap items-center gap-2 p-2 rounded bg-zam-raised"
                 >
                     <input
+                        enterkeyhint="next"
                         type="number"
                         step="1"
                         aria-label={t("roomSettings.roleTagLevel")}
@@ -3144,6 +3150,7 @@
                         class="field w-16 text-center"
                     />
                     <input
+                        enterkeyhint="done"
                         type="text"
                         maxlength="64"
                         placeholder={t("roomSettings.roleTagName")}
@@ -3246,6 +3253,7 @@
                             {/if}
                         </div>
                         <input
+                            enterkeyhint="done"
                             type="text"
                             maxlength="256"
                             placeholder={t("roomSettings.roleTagIcon")}
@@ -3579,6 +3587,7 @@
                                     >
                                         {#if canActOnMember && (canKick || canBan)}
                                             <input
+                                                enterkeyhint="done"
                                                 bind:value={
                                                     reasonInputs[member.userId]
                                                 }
@@ -3618,6 +3627,7 @@
                                                     {/each}
                                                 </Select>
                                                 <input
+                                                    enterkeyhint="done"
                                                     type="number"
                                                     min="-1"
                                                     max={myPowerLevel}
@@ -3784,6 +3794,7 @@
                         {/if}
                         {#if canEditState}
                             <input
+                                enterkeyhint="done"
                                 bind:value={orderEdits[child.roomId]}
                                 placeholder={t("roomSettings.order")}
                                 class="field w-24 font-mono"

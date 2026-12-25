@@ -12,7 +12,9 @@
     );
 </script>
 
-<div class="whats-new-prose text-sm leading-relaxed text-zam-textPrimary">
+<div
+    class="whats-new-prose select-text text-sm leading-relaxed text-zam-textPrimary"
+>
     {@html html}
 </div>
 

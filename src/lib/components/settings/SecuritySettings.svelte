@@ -655,6 +655,7 @@
             </p>
             {#if effectiveUnlockMode === "key"}
                 <input
+                    enterkeyhint="done"
                     type="text"
                     bind:value={unlockKey}
                     placeholder={t("securitySettings.recoveryKey2")}
@@ -667,6 +668,7 @@
                 />
             {:else}
                 <input
+                    enterkeyhint="done"
                     type="password"
                     bind:value={unlockPassphrase}
                     placeholder={t("securitySettings.recoveryPassphrase")}
@@ -900,6 +902,7 @@
                             )}
                         </p>
                         <input
+                            enterkeyhint="done"
                             type="password"
                             bind:value={password}
                             placeholder={t("securitySettings.accountPassword")}
@@ -923,6 +926,7 @@
                     </div>
                     {#if usePassphrase}
                         <input
+                            enterkeyhint="done"
                             type="password"
                             bind:value={passphrase}
                             placeholder={t(
@@ -1068,6 +1072,7 @@
                         </p>
                     {:else}
                         <input
+                            enterkeyhint="done"
                             type="password"
                             bind:value={password}
                             placeholder={t("securitySettings.accountPassword")}
@@ -1136,6 +1141,7 @@
                     </p>
                     {#if !oauthSession}
                         <input
+                            enterkeyhint="done"
                             type="password"
                             bind:value={password}
                             placeholder={t("securitySettings.accountPassword")}
@@ -1159,6 +1165,7 @@
                     </div>
                     {#if usePassphrase}
                         <input
+                            enterkeyhint="done"
                             type="password"
                             bind:value={passphrase}
                             placeholder={t(
@@ -1204,6 +1211,7 @@
                             )}
                         </p>
                         <input
+                            enterkeyhint="done"
                             type="password"
                             bind:value={password}
                             placeholder={t("securitySettings.accountPassword")}
@@ -1227,6 +1235,7 @@
                     </div>
                     {#if usePassphrase}
                         <input
+                            enterkeyhint="done"
                             type="password"
                             bind:value={passphrase}
                             placeholder={t(

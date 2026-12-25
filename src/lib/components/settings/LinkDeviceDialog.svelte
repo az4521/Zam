@@ -320,6 +320,7 @@
             </label>
             <!-- svelte-ignore a11y_autofocus -->
             <input
+                enterkeyhint="done"
                 id="show-password"
                 type="password"
                 bind:value={password}
@@ -354,6 +355,7 @@
             </label>
             <!-- svelte-ignore a11y_autofocus -->
             <input
+                enterkeyhint="done"
                 id="show-number"
                 bind:value={typedNumber}
                 inputmode="numeric"
@@ -415,6 +417,7 @@
             </label>
             <!-- svelte-ignore a11y_autofocus -->
             <input
+                enterkeyhint="done"
                 id="link-user-code"
                 bind:value={typedCode}
                 autofocus

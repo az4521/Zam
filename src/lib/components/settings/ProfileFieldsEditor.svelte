@@ -430,6 +430,7 @@
                     >{t("profileFieldsEditor.pronouns")}</span
                 >
                 <input
+                    enterkeyhint="done"
                     bind:value={pronounsText}
                     placeholder={t("profileFieldsEditor.pronounsPlaceholder")}
                     class="mt-1 {inputClass}"
@@ -449,6 +450,7 @@
                 >
                 <div class="mt-1 flex gap-2">
                     <input
+                        enterkeyhint="done"
                         bind:value={statusEmoji}
                         maxlength={MAX_STATUS_EMOJI_LENGTH}
                         placeholder="🌴"
@@ -465,6 +467,7 @@
                         <Smile size={18} />
                     </button>
                     <input
+                        enterkeyhint="done"
                         bind:value={statusText}
                         maxlength={MAX_STATUS_TEXT_LENGTH}
                         placeholder={t(
@@ -547,6 +550,7 @@
                     {:else}
                         <!-- Old engines cannot list zones: type the name. -->
                         <input
+                            enterkeyhint="done"
                             bind:value={timezoneText}
                             placeholder={t("profileFieldsEditor.europeLondon")}
                             aria-label={t("profileFieldsEditor.timezone")}
@@ -642,6 +646,7 @@
                     {#each connectionRows as row, index (index)}
                         <div class="flex gap-2">
                             <input
+                                enterkeyhint="next"
                                 bind:value={row.description}
                                 maxlength={MAX_CONNECTION_DESCRIPTION}
                                 placeholder={t("profileFieldsEditor.label")}
@@ -649,6 +654,7 @@
                                 class="field w-1/3"
                             />
                             <input
+                                enterkeyhint="done"
                                 bind:value={row.uri}
                                 placeholder={t(
                                     "profileFieldsEditor.httpsExampleOrg",

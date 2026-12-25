@@ -516,6 +516,7 @@
                             </Select>
                             {#if selectedKey === "__new"}
                                 <input
+                                    enterkeyhint="done"
                                     bind:value={newPackName}
                                     disabled={uploading}
                                     placeholder={t("soundboard.packName")}

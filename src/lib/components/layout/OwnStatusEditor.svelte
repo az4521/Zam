@@ -83,6 +83,7 @@
                 >{:else}<Smile size={16} />{/if}
         </button>
         <input
+            enterkeyhint="done"
             bind:value={text}
             maxlength={MAX_STATUS_TEXT_LENGTH}
             placeholder={t("ownStatusEditor.whatSHappening")}

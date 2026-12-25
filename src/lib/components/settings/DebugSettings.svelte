@@ -683,6 +683,7 @@
                 hint={limit.hint}
             >
                 <input
+                    enterkeyhint="done"
                     id={limit.id}
                     type="number"
                     min="0"

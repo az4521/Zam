@@ -239,6 +239,7 @@
                     >{t("appearanceSettings.customDatePattern")}</label
                 >
                 <input
+                    enterkeyhint="done"
                     id="custom-date-pattern"
                     type="text"
                     value={customDraft}

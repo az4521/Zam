@@ -157,6 +157,7 @@
         >{t("telegramImport.linkLabel")}</label
     >
     <input
+        enterkeyhint="done"
         id="telegram-import-link"
         bind:value={link}
         disabled={running}
@@ -184,6 +185,7 @@
                 >{t("telegramImport.tokenLabel")}</label
             >
             <input
+                enterkeyhint="done"
                 id="telegram-import-token"
                 type="password"
                 bind:value={token}

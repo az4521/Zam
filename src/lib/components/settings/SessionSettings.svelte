@@ -267,6 +267,7 @@
                 {#if renamingId === device.deviceId}
                     <div class="flex gap-2">
                         <input
+                            enterkeyhint="done"
                             bind:value={renameValue}
                             maxlength="100"
                             placeholder={t("sessionSettings.sessionName")}
@@ -382,6 +383,7 @@
                 </p>
                 <div class="flex gap-2">
                     <input
+                        enterkeyhint="done"
                         type="password"
                         bind:value={password}
                         placeholder={t("sessionSettings.accountPassword")}
