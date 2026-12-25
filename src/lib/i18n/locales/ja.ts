@@ -1190,6 +1190,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "loginView.homeserver": "ホームサーバー",
     "loginView.username": "ユーザー名",
     "loginView.password": "パスワード",
+    "loginView.showPassword": "パスワードを表示",
     "loginView.registrationToken": "登録トークン",
     "loginView.ifRequired": "（必要な場合）",
     "loginView.leaveBlankIfNotRequired": "不要な場合は空欄のままにしてください",

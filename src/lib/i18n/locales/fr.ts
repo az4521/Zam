@@ -1253,6 +1253,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "loginView.homeserver": "Serveur d'accueil",
     "loginView.username": "Nom d'utilisateur",
     "loginView.password": "Mot de passe",
+    "loginView.showPassword": "Afficher le mot de passe",
     "loginView.registrationToken": "Jeton d'inscription",
     "loginView.ifRequired": "(si nécessaire)",
     "loginView.leaveBlankIfNotRequired": "Laisser vide si non nécessaire",

@@ -1372,6 +1372,7 @@ export const en = {
     "loginView.homeserver": "Homeserver",
     "loginView.username": "Username",
     "loginView.password": "Password",
+    "loginView.showPassword": "Show password",
     "loginView.registrationToken": "Registration Token",
     "loginView.ifRequired": "(if required)",
     "loginView.leaveBlankIfNotRequired": "Leave blank if not required",

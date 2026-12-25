@@ -1298,6 +1298,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "loginView.homeserver": "主服务器",
     "loginView.username": "用户名",
     "loginView.password": "密码",
+    "loginView.showPassword": "显示密码",
     "loginView.registrationToken": "注册令牌",
     "loginView.ifRequired": "（如需要）",
     "loginView.leaveBlankIfNotRequired": "如不需要请留空",

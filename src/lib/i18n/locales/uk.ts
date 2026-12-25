@@ -1413,6 +1413,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "loginView.homeserver": "Домашній сервер",
     "loginView.username": "Ім’я користувача",
     "loginView.password": "Пароль",
+    "loginView.showPassword": "Показати пароль",
     "loginView.registrationToken": "Токен реєстрації",
     "loginView.ifRequired": "(якщо потрібен)",
     "loginView.leaveBlankIfNotRequired": "Залиште порожнім, якщо не потрібен",

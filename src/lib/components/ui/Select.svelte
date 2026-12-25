@@ -20,8 +20,9 @@
         id?: string;
         disabled?: boolean;
         /** On phones: `field` looks like a text field. `row` shows the value and a
-         *  chevron, and a tap anywhere on the surrounding SettingRow opens it. */
-        variant?: "field" | "row";
+         *  chevron, and a tap anywhere on the surrounding SettingRow opens it.
+         *  `inline` is a value and a chevron without a box. */
+        variant?: "field" | "row" | "inline";
         /** Extra classes for the desktop control and the phone field. */
         class?: string;
         /** The `<option>` elements. */
@@ -98,7 +99,9 @@
         aria-label="{label}: {currentLabel}"
         class={variant === "row"
             ? "flex min-w-0 max-w-[60%] flex-shrink-0 items-center gap-1 text-sm text-zam-textMuted disabled:opacity-50 after:absolute after:inset-0"
-            : `field flex items-center gap-2 text-start disabled:opacity-50 ${className}`}
+            : variant === "inline"
+              ? `flex min-h-9 items-center gap-1 text-sm text-zam-textMuted ${className}`
+              : `field flex items-center gap-2 text-start disabled:opacity-50 ${className}`}
     >
         <span class="min-w-0 truncate {variant === 'field' ? 'flex-1' : ''}"
             >{currentLabel}</span
