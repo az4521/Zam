@@ -425,9 +425,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "createPollDialog.option": "Option {value}",
     "createPollDialog.removeOption": "Option entfernen",
     "createPollDialog.addOption": "+ Option hinzufügen",
-    "createPollDialog.results": "Ergebnisse",
-    "createPollDialog.showAsPeopleVote": "Während der Abstimmung anzeigen",
-    "createPollDialog.hideUntilClosed": "Bis zum Ende verbergen",
     "createPollDialog.allowSelectingMultipleOptions":
         "Mehrfachauswahl erlauben",
     "createPollDialog.creating": "Wird erstellt…",
@@ -2157,15 +2154,12 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/PollBody.svelte
     "pollBody.finalResults": "Endergebnis",
-    "pollBody.livePoll": "Laufende Umfrage",
     "pollBody.resultsAreRevealedWhenThePoll":
         "Die Ergebnisse werden am Ende der Umfrage angezeigt",
     "pollBody.chooseUpTo": "· bis zu {maxSelections} auswählen",
     "pollBody.selected": "ausgewählt",
     "pollBody.submitting": "Wird gesendet…",
     "pollBody.submitVote": "Abstimmen",
-    "pollBody.votesAreHidden": "Stimmen sind verborgen",
-    "pollBody.savingVote": "· Stimme wird gespeichert…",
     "pollBody.closeThisPoll": "Diese Umfrage beenden?",
     "pollBody.closing": "Wird beendet…",
     "pollBody.closePoll": "Umfrage beenden",
@@ -2434,7 +2428,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/layout/RoomList.svelte
     "roomList.doneReordering": "Sortieren beenden",
-    "roomList.reorderRooms": "Räume sortieren",
+    "roomList.reorderRooms": "Räume anordnen",
     "roomList.spaceSettings": "Space-Einstellungen",
     "roomList.sortDmsBy": "DMs sortieren nach",
     "roomList.dmSortRecent": "Neueste Nachricht",
@@ -3226,14 +3220,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceSidebar.addASpace": "Space hinzufügen",
     "spaceSidebar.exploreRooms": "Räume entdecken",
     "spaceSidebar.folderColor": "Ordnerfarbe",
-    "spaceSidebar.createRoomInSpace": "Raum im Space erstellen",
-    "spaceSidebar.roomName": "Raumname",
-    "spaceSidebar.myRoom": "mein-raum",
-    "spaceSidebar.optional": "(optional)",
-    "spaceSidebar.whatSThisRoomAbout": "Worum geht es in diesem Raum?",
-    "spaceSidebar.opensStraightIntoACallMessages":
-        "Öffnet direkt einen Anruf. Nachrichten funktionieren weiterhin.",
-    "spaceSidebar.create": "Erstellen",
     "spaceSidebar.addExistingRoomToSpace":
         "Bestehenden Raum zum Space hinzufügen",
     "spaceSidebar.noRoomsAvailableToAdd":
@@ -3249,7 +3235,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceSidebar.leaveSpace": "Space verlassen",
     "spaceSidebar.setColor": "Farbe festlegen",
     "spaceSidebar.dissolveFolder": "Ordner auflösen",
-    "spaceSidebar.somethingWentWrong": "Etwas ist schiefgelaufen",
     "spaceSidebar.folder": "Ordner",
     "pinnedRooms.pinToSidebar": "An Seitenleiste anheften",
     "pinnedRooms.unpinFromSidebar": "Von der Seitenleiste lösen",
@@ -5270,8 +5255,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "verificationStatus.thisSessionIsVerifiedAndEncryption":
         "Diese Sitzung ist verifiziert und die Verschlüsselung ist vollständig eingerichtet.",
     "verificationStatus.notSetUp": "Nicht eingerichtet",
-    "verificationStatus.recoveryNotSetUp":
-        "Wiederherstellung nicht eingerichtet",
+    "verificationStatus.recoveryNotSetUp": "Wiederherstellung fehlt",
     "verificationStatus.setUpEncryptionToSecureYour":
         "Richte die Verschlüsselung ein, um deine Nachrichten auf allen Geräten zu schützen.",
     "verificationStatus.setUp": "Einrichten",

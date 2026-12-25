@@ -436,9 +436,6 @@ export const en = {
     "createPollDialog.option": "Option {value}",
     "createPollDialog.removeOption": "Remove option",
     "createPollDialog.addOption": "+ Add option",
-    "createPollDialog.results": "Results",
-    "createPollDialog.showAsPeopleVote": "Show as people vote",
-    "createPollDialog.hideUntilClosed": "Hide until closed",
     "createPollDialog.allowSelectingMultipleOptions":
         "Allow selecting multiple options",
     "createPollDialog.creating": "Creating…",
@@ -2286,15 +2283,12 @@ export const en = {
 
     // src/lib/components/messages/PollBody.svelte
     "pollBody.finalResults": "Final results",
-    "pollBody.livePoll": "Live poll",
     "pollBody.resultsAreRevealedWhenThePoll":
         "Results are revealed when the poll ends",
     "pollBody.chooseUpTo": "· choose up to {maxSelections}",
     "pollBody.selected": "selected",
     "pollBody.submitting": "Submitting…",
     "pollBody.submitVote": "Submit vote",
-    "pollBody.votesAreHidden": "Votes are hidden",
-    "pollBody.savingVote": "· saving vote…",
     "pollBody.closeThisPoll": "Close this poll?",
     "pollBody.closing": "Closing…",
     "pollBody.closePoll": "Close poll",
@@ -3243,14 +3237,6 @@ export const en = {
     "spaceSidebar.addASpace": "Add a space",
     "spaceSidebar.exploreRooms": "Explore rooms",
     "spaceSidebar.folderColor": "Folder Color",
-    "spaceSidebar.createRoomInSpace": "Create room in space",
-    "spaceSidebar.roomName": "Room name",
-    "spaceSidebar.myRoom": "my-room",
-    "spaceSidebar.optional": "(optional)",
-    "spaceSidebar.whatSThisRoomAbout": "What's this room about?",
-    "spaceSidebar.opensStraightIntoACallMessages":
-        "Opens straight into a call. Messages still work.",
-    "spaceSidebar.create": "Create",
     "spaceSidebar.addExistingRoomToSpace": "Add existing room to space",
     "spaceSidebar.noRoomsAvailableToAdd": "No rooms available to add.",
     "spaceSidebar.spaceSettings": "Space Settings",
@@ -3266,7 +3252,6 @@ export const en = {
     "spaceSidebar.leaveSpace": "Leave Space",
     "spaceSidebar.setColor": "Set Color",
     "spaceSidebar.dissolveFolder": "Dissolve Folder",
-    "spaceSidebar.somethingWentWrong": "Something went wrong",
     "spaceSidebar.folder": "Folder",
     "pinnedRooms.pinToSidebar": "Pin to sidebar",
     "pinnedRooms.unpinFromSidebar": "Unpin from sidebar",

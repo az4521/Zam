@@ -528,9 +528,6 @@
         await publishGrace(parsed.ms);
     }
 
-    const selectClass =
-        "flex-shrink-0 bg-zam-raised text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50";
-
     const ruleLevels = $derived.by(() => {
         void defaultRulesTick;
         return Object.fromEntries(

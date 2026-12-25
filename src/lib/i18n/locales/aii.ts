@@ -292,9 +292,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "createPollDialog.option": "ܓܒܝܬܐ {value}",
     "createPollDialog.removeOption": "ܫܩܘܠ ܓܒܝܬܐ",
     "createPollDialog.addOption": "+ ܐܘܣܦ ܓܒܝܬܐ",
-    "createPollDialog.results": "ܦܠܛ̈ܐ",
-    "createPollDialog.showAsPeopleVote": "ܚܘܝ ܐܝܟ ܕܢܫ̈ܐ ܝܗܒܝ ܩܠ̈ܐ",
-    "createPollDialog.hideUntilClosed": "ܛܫܝ ܗܕܝܡܐ ܕܣܟܪܐ",
     "createPollDialog.allowSelectingMultipleOptions":
         "ܗܒ ܦܣܐ ܠܓܒܝܬܐ ܕܓܒܝ̈ܬܐ ܣܓܝ̈ܐܐ",
     "createPollDialog.creating": "ܒܒܪܝܐ…",
@@ -1485,15 +1482,12 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/PollBody.svelte
     "pollBody.finalResults": "ܦܠܛ̈ܐ ܐܚܪܝ̈ܐ",
-    "pollBody.livePoll": "ܫܘܐܠܬܐ ܚܝܬܐ",
     "pollBody.resultsAreRevealedWhenThePoll":
         "ܦܠܛ̈ܐ ܒܕ ܓܠܝܐ ܗܘܝ ܐܡܬܝ ܕܫܘܐܠܬܐ ܡܛܝܐ ܠܫܘܠܡܐ",
     "pollBody.chooseUpTo": "· ܓܒܝ ܗܕܝܡܐ {maxSelections}",
     "pollBody.selected": "ܓܒܝܐ",
     "pollBody.submitting": "ܒܫܕܪܐ…",
     "pollBody.submitVote": "ܫܕܪ ܩܠܐ",
-    "pollBody.votesAreHidden": "ܩܠ̈ܐ ܛܫܝ̈ܐ ܝܢ",
-    "pollBody.savingVote": "· ܒܢܛܪܐ ܩܠܐ…",
     "pollBody.closeThisPoll": "ܣܟܘܪ ܗܕܐ ܫܘܐܠܬܐ؟",
     "pollBody.closing": "ܒܣܟܪܐ…",
     "pollBody.closePoll": "ܣܟܘܪ ܫܘܐܠܬܐ",
@@ -2224,14 +2218,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceSidebar.addASpace": "ܐܘܣܦ ܚܘܕܪܐ",
     "spaceSidebar.exploreRooms": "ܒܨܝ ܓܘܡ̈ܐ",
     "spaceSidebar.folderColor": "ܓܘܢܐ ܕܟܝܣܬܐ",
-    "spaceSidebar.createRoomInSpace": "ܒܪܝ ܓܘܡܐ ܓܘ ܚܘܕܪܐ",
-    "spaceSidebar.roomName": "ܫܡܐ ܕܓܘܡܐ",
-    "spaceSidebar.myRoom": "my-room",
-    "spaceSidebar.optional": "(ܠܐ ܡܚܝܒܐ)",
-    "spaceSidebar.whatSThisRoomAbout": "ܥܠ ܡܘܕܝ ܝܠܗ ܗܢܐ ܓܘܡܐ؟",
-    "spaceSidebar.opensStraightIntoACallMessages":
-        "ܦܬܚ ܫܪܝܪܐܝܬ ܓܘ ܩܪܝܬܐ. ܐܓܪ̈ܬܐ ܗܠ ܗܫܐ ܦܠܚܝ.",
-    "spaceSidebar.create": "ܒܪܝ",
     "spaceSidebar.addExistingRoomToSpace": "ܐܘܣܦ ܓܘܡܐ ܕܐܝܬ ܠܚܘܕܪܐ",
     "spaceSidebar.noRoomsAvailableToAdd": "ܠܝܬ ܓܘܡ̈ܐ ܩܐ ܐܘܣܦܬܐ.",
     "spaceSidebar.spaceSettings": "ܛܘܝܒ̈ܐ ܕܚܘܕܪܐ",
@@ -2245,7 +2231,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceSidebar.leaveSpace": "ܫܒܘܩ ܚܘܕܪܐ",
     "spaceSidebar.setColor": "ܛܝܒ ܓܘܢܐ",
     "spaceSidebar.dissolveFolder": "ܦܪܘܩ ܟܝܣܬܐ",
-    "spaceSidebar.somethingWentWrong": "ܡܕܡ ܠܐ ܦܠܚܠܗ",
 
     // src/lib/components/layout/Splash.svelte
     "splash.restoringSession": "ܒܕܥܪܐ ܓܠܣܐ…",

@@ -117,7 +117,6 @@
 
     const inputClass =
         "w-full px-2.5 py-1.5 rounded bg-zam-backgroundSecondary text-sm text-zam-textPrimary border border-zam-divider focus:border-zam-accent outline-none";
-    const selectClass = inputClass;
 </script>
 
 <div class="space-y-4">

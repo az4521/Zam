@@ -3,6 +3,7 @@
     import { ChevronDown, ChevronRight, Eye, EyeOff } from "lucide-svelte";
     import { onMount, tick } from "svelte";
     import Select from "$lib/components/ui/Select.svelte";
+    import SwitchField from "$lib/components/ui/SwitchField.svelte";
     import { trackViewport } from "$lib/stores/interface.svelte";
     import { scrollBehavior } from "$lib/utils/motionPreference";
     import ProxySettings from "$lib/components/settings/ProxySettings.svelte";
@@ -1486,27 +1487,13 @@
                             bind:this={advancedEl}
                             class="mt-2 space-y-4"
                         >
-                            <label
-                                class="flex items-start gap-3 cursor-pointer"
-                            >
-                                <input
-                                    id="sliding-sync"
-                                    type="checkbox"
-                                    bind:checked={useSlidingSync}
-                                    disabled={isLoading}
-                                    class="mt-0.5 w-4 h-4 accent-zam-accent"
-                                />
-                                <span class="text-sm text-zam-textSecondary">
-                                    {t("loginView.useSlidingSync")}
-                                    <span
-                                        class="block text-xs text-zam-textMuted"
-                                    >
-                                        {t(
-                                            "loginView.fasterStartupOnServersThatSupport",
-                                        )}
-                                    </span>
-                                </span>
-                            </label>
+                            <SwitchField
+                                label={t("loginView.useSlidingSync")}
+                                hint={t(
+                                    "loginView.fasterStartupOnServersThatSupport",
+                                )}
+                                bind:checked={useSlidingSync}
+                            />
                             <!-- The app-wide proxy (desktop and Android only; the
                          browser owns it on the web), so a first launch
                          behind a proxy can reach the homeserver at all. -->

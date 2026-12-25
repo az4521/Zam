@@ -139,7 +139,7 @@
     import { roomSettingsIcon } from "$lib/utils/settingsIcons";
     import { roomStateTrustBadge } from "$lib/utils/roomStateTrust";
     import { focusTrap } from "$lib/actions/focusTrap";
-    import { ChevronDown, Circle, TriangleAlert, Smile } from "lucide-svelte";
+    import { Circle, TriangleAlert, Smile } from "lucide-svelte";
 
     import { discardRoomSession, isRoomEncrypted } from "$lib/matrix/crypto";
     import {

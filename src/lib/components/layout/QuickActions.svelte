@@ -8,7 +8,6 @@
         createDirectMessage,
         hasExistingDirectMessage,
         knockRoom,
-        canAddRoomToSpace,
         getRoom,
         retryRoomFollowUp,
         markRoomPendingArrival,

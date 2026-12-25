@@ -33,8 +33,6 @@
         canInviteToRoom,
         getRoomShareLink,
         markSpaceAsRead,
-        createRoom as createRoomFn,
-        retryRoomFollowUp,
         getRoomNotificationSetting,
         setRoomNotificationSetting,
         isLastJoinedMember,
@@ -44,7 +42,6 @@
     import {
         roomsState,
         setActiveSpace,
-        setActiveRoom,
         selectHome,
         showSpaceHome,
         restoreLastRoom,
@@ -72,7 +69,6 @@
         openModal,
         closeModal,
     } from "$lib/stores/interface.svelte";
-    import { showErrorToast } from "$lib/stores/toasts.svelte";
     import { voiceCallState } from "$lib/stores/voiceCall.svelte";
     import { settingsState } from "$lib/stores/settings.svelte";
     import { auth } from "$lib/stores/auth.svelte";
@@ -92,7 +88,6 @@
         type SpaceVoiceSummary,
         type VoiceRoomInput,
     } from "$lib/utils/spaceVoice";
-    import type { RoomFollowUp } from "$lib/utils/roomCreationOutcome";
 
     /** Per-room mention counts: server highlights or local loud notifications,
      *  split into the red count and the plugin mention badges (mentionBadges.ts;

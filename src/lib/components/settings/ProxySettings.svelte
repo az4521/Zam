@@ -66,8 +66,6 @@
         }
     }
 
-    const selectClass =
-        "w-full bg-zam-raised text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50";
     const inputClass =
         "w-full px-3 py-2 rounded text-sm bg-zam-raised text-zam-textPrimary placeholder:text-zam-textMuted focus:outline-none focus:ring-1 focus:ring-zam-accent";
     const labelClass = "block text-sm text-zam-textPrimary mb-1";

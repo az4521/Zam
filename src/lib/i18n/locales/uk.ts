@@ -421,9 +421,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "createPollDialog.option": "Варіант {value}",
     "createPollDialog.removeOption": "Вилучити варіант",
     "createPollDialog.addOption": "+ Додати варіант",
-    "createPollDialog.results": "Результати",
-    "createPollDialog.showAsPeopleVote": "Показувати під час голосування",
-    "createPollDialog.hideUntilClosed": "Приховати до завершення",
     "createPollDialog.allowSelectingMultipleOptions":
         "Дозволити вибір кількох варіантів",
     "createPollDialog.creating": "Створення…",
@@ -2301,15 +2298,12 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/PollBody.svelte
     "pollBody.finalResults": "Остаточні результати",
-    "pollBody.livePoll": "Опитування триває",
     "pollBody.resultsAreRevealedWhenThePoll":
         "Результати буде показано після завершення опитування",
     "pollBody.chooseUpTo": "· виберіть до {maxSelections}",
     "pollBody.selected": "вибрано",
     "pollBody.submitting": "Надсилання…",
     "pollBody.submitVote": "Проголосувати",
-    "pollBody.votesAreHidden": "Голоси приховано",
-    "pollBody.savingVote": "· збереження голосу…",
     "pollBody.closeThisPoll": "Завершити це опитування?",
     "pollBody.closing": "Завершення…",
     "pollBody.closePoll": "Завершити опитування",
@@ -3286,14 +3280,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceSidebar.addASpace": "Додати простір",
     "spaceSidebar.exploreRooms": "Огляд кімнат",
     "spaceSidebar.folderColor": "Колір теки",
-    "spaceSidebar.createRoomInSpace": "Створити кімнату в просторі",
-    "spaceSidebar.roomName": "Назва кімнати",
-    "spaceSidebar.myRoom": "my-room",
-    "spaceSidebar.optional": "(необов’язково)",
-    "spaceSidebar.whatSThisRoomAbout": "Про що ця кімната?",
-    "spaceSidebar.opensStraightIntoACallMessages":
-        "Відкривається одразу у виклику. Повідомлення також працюють.",
-    "spaceSidebar.create": "Створити",
     "spaceSidebar.addExistingRoomToSpace": "Додати наявну кімнату до простору",
     "spaceSidebar.noRoomsAvailableToAdd":
         "Немає кімнат, доступних для додавання.",
@@ -3310,7 +3296,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceSidebar.leaveSpace": "Вийти з простору",
     "spaceSidebar.setColor": "Задати колір",
     "spaceSidebar.dissolveFolder": "Розформувати теку",
-    "spaceSidebar.somethingWentWrong": "Щось пішло не так",
     "spaceSidebar.folder": "Папка",
     "pinnedRooms.pinToSidebar": "Закріпити на бічній панелі",
     "pinnedRooms.unpinFromSidebar": "Відкріпити від бічної панелі",

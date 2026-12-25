@@ -421,9 +421,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "createPollDialog.option": "Opción {value}",
     "createPollDialog.removeOption": "Quitar opción",
     "createPollDialog.addOption": "+ Añadir opción",
-    "createPollDialog.results": "Resultados",
-    "createPollDialog.showAsPeopleVote": "Mostrar a medida que se vota",
-    "createPollDialog.hideUntilClosed": "Ocultar hasta que se cierre",
     "createPollDialog.allowSelectingMultipleOptions":
         "Permitir seleccionar varias opciones",
     "createPollDialog.creating": "Creando…",
@@ -2174,15 +2171,12 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/PollBody.svelte
     "pollBody.finalResults": "Resultados finales",
-    "pollBody.livePoll": "Encuesta en curso",
     "pollBody.resultsAreRevealedWhenThePoll":
         "Los resultados se muestran cuando termina la encuesta",
     "pollBody.chooseUpTo": "· elige hasta {maxSelections}",
     "pollBody.selected": "seleccionada",
     "pollBody.submitting": "Enviando…",
     "pollBody.submitVote": "Enviar voto",
-    "pollBody.votesAreHidden": "Los votos están ocultos",
-    "pollBody.savingVote": "· guardando el voto…",
     "pollBody.closeThisPoll": "¿Cerrar esta encuesta?",
     "pollBody.closing": "Cerrando…",
     "pollBody.closePoll": "Cerrar la encuesta",
@@ -3274,14 +3268,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceSidebar.addASpace": "Añadir un espacio",
     "spaceSidebar.exploreRooms": "Explorar salas",
     "spaceSidebar.folderColor": "Color de la carpeta",
-    "spaceSidebar.createRoomInSpace": "Crear una sala en el espacio",
-    "spaceSidebar.roomName": "Nombre de la sala",
-    "spaceSidebar.myRoom": "mi-sala",
-    "spaceSidebar.optional": "(opcional)",
-    "spaceSidebar.whatSThisRoomAbout": "¿De qué trata esta sala?",
-    "spaceSidebar.opensStraightIntoACallMessages":
-        "Se abre directamente en una llamada. Los mensajes siguen funcionando.",
-    "spaceSidebar.create": "Crear",
     "spaceSidebar.addExistingRoomToSpace":
         "Añadir una sala existente al espacio",
     "spaceSidebar.noRoomsAvailableToAdd":
@@ -3297,7 +3283,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceSidebar.leaveSpace": "Salir del espacio",
     "spaceSidebar.setColor": "Establecer color",
     "spaceSidebar.dissolveFolder": "Deshacer la carpeta",
-    "spaceSidebar.somethingWentWrong": "Algo ha salido mal",
     "spaceSidebar.folder": "Carpeta",
     "pinnedRooms.pinToSidebar": "Anclar a la barra lateral",
     "pinnedRooms.unpinFromSidebar": "Desanclar de la barra lateral",

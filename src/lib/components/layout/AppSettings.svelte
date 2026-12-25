@@ -31,7 +31,6 @@
         clearSubPageIfOwner,
     } from "$lib/stores/interface.svelte";
     import {
-        SETTINGS_TABS,
         settingsTabLabel,
         settingsNavView,
         isSettingsTabAvailable,

@@ -490,9 +490,6 @@
         unsubDevices?.();
     });
 
-    const selectClass =
-        "w-full bg-zam-raised text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50";
-
     // The user's own join sound (soundboard.ts): one of their sounds, kept in
     // their pack's account data.
     const ownSounds = $derived.by(() => {
