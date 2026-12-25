@@ -169,6 +169,7 @@
         closeSubPage,
         closeSheet,
         closeThreadPanel,
+        trackViewport,
         openAppSettingsTab,
         openSidebar,
         closeGlobalSearch,
@@ -2602,21 +2603,7 @@
 
         const stopWatchingKeyboard = watchKeyboard();
 
-        const mq = window.matchMedia("(max-width: 767px)");
-        const pq = window.matchMedia("(pointer: coarse)");
-        const hq = window.matchMedia("(hover: none)");
-        interfaceState.isMobile = mq.matches;
-        interfaceState.isTouchscreen = hq.matches || pq.matches;
-        const onMqChange = (e: MediaQueryListEvent) => {
-            interfaceState.isMobile = e.matches;
-            if (!e.matches) interfaceState.leftOpen = false;
-        };
-        const onPqHqChange = () => {
-            interfaceState.isTouchscreen = hq.matches || pq.matches;
-        };
-        mq.addEventListener("change", onMqChange);
-        pq.addEventListener("change", onPqHqChange);
-        hq.addEventListener("change", onPqHqChange);
+        const stopTrackingViewport = trackViewport();
 
         const unsubRooms = onRoomUpdate(() => scheduleRefreshRooms());
         // Room updates that resolved between the first refreshRooms() and
@@ -3360,9 +3347,7 @@
             unsubUpdateWatch();
             stopRichPresence();
             stopWatchingKeyboard();
-            mq.removeEventListener("change", onMqChange);
-            pq.removeEventListener("change", onPqHqChange);
-            hq.removeEventListener("change", onPqHqChange);
+            stopTrackingViewport();
             window.removeEventListener("focus", onWindowFocus);
             for (const type of inputEvents)
                 window.removeEventListener(type, onUserInput);
@@ -3491,6 +3476,23 @@
             });
         });
     });
+    // The bars of the screen lie over the page (viewport-fit=cover), so each pane
+    // keeps its content clear of them. The room does so itself, because its
+    // drawers cover the whole height; a composer also pads its own bottom edge.
+    const mainEdges = $derived.by(() => {
+        const coveredBySearchOrInbox =
+            interfaceState.globalSearchOpen || roomsState.showInbox;
+        if (coveredBySearchOrInbox) return "pt-safe pb-safe";
+        if (roomsState.draftDm) return "pt-safe";
+        const showsTimeline =
+            activeRoom &&
+            interfaceState.callViewRoomId !== activeRoom.roomId &&
+            !(
+                callPopoutState.open &&
+                callPopoutState.roomId === activeRoom.roomId
+            );
+        return showsTimeline ? "" : "pt-safe pb-safe";
+    });
     const notificationCount = $derived.by(() => {
         return getNotificationCount();
     });
@@ -3542,7 +3544,7 @@
         dir="ltr"
         data-zam-region="app"
         class="flex overflow-hidden bg-zam-background animate-fade-in"
-        style="position: fixed; inset: 0;"
+        style="position: fixed; inset: 0; padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);"
         ontouchstart={drawerDragStart}
     >
         <!-- Sync-state indicator: an unobtrusive, non-blocking floating pill (see
@@ -3642,7 +3644,7 @@
 
         <main
             dir={uiDir}
-            class="flex flex-1 min-w-0 overflow-hidden bg-zam-background {roomlessView
+            class="flex flex-1 min-w-0 overflow-hidden bg-zam-background {mainEdges} {roomlessView
                 ? 'relative'
                 : ''}"
         >
@@ -3796,7 +3798,9 @@
 {/if}
 
 {#if incomingCallsState.ringing.length > 0 || verificationState.incoming.length > 0}
-    <div class="fixed top-4 right-4 z-50 flex flex-col gap-2">
+    <div
+        class="fixed top-[calc(1rem_+_env(safe-area-inset-top,0px))] right-4 z-50 flex flex-col gap-2"
+    >
         {#each incomingCallsState.ringing as roomId (roomId)}
             <IncomingCallCard
                 {roomId}

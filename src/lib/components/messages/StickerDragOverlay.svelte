@@ -37,7 +37,9 @@
         aria-hidden="true"
     >
         <!-- Top hint pill -->
-        <div class="fixed top-4 left-1/2 -translate-x-1/2 px-3">
+        <div
+            class="fixed top-[calc(1rem_+_env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 px-3"
+        >
             <div
                 class="flex items-center gap-2 rounded-full bg-zam-backgroundSecondary/95 border border-zam-divider px-3.5 py-1.5 text-xs font-medium text-zam-textPrimary shadow-xl backdrop-blur-sm whitespace-nowrap max-w-[92vw] truncate"
             >

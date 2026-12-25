@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.view.WindowManager;
 
+import androidx.activity.EdgeToEdge;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.app.RemoteInput;
 
@@ -122,6 +123,13 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FolderPickerPlugin.class);
         bridgeStarted = true;
         inOnCreate = true;
+        // The page draws behind the system bars on every Android version, not
+        // only from 15 on; SystemBars passes it their sizes.
+        EdgeToEdge.enable(this);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // Without this, three-button navigation gets a translucent strip.
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
         try {
             super.onCreate(savedInstanceState);
         } finally {

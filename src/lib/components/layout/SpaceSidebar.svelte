@@ -1339,7 +1339,7 @@
 
 <nav
     data-zam-region="space-sidebar"
-    class="space-rail w-[4.5rem] bg-zam-backgroundTertiary flex flex-col items-center py-3 gap-2 overflow-y-auto scrollbar-hide flex-shrink-0"
+    class="space-rail w-[4.5rem] bg-zam-backgroundTertiary flex flex-col items-center pt-[calc(0.75rem_+_env(safe-area-inset-top,0px))] pb-3 gap-2 overflow-y-auto scrollbar-hide flex-shrink-0"
     bind:this={navEl}
     ondragover={onNavDragOver}
     ondrop={onDrop}
@@ -2106,6 +2106,7 @@
                      inline `outline: none` would leave a keyboard user with no
                      visible focus at all. -->
                 <input
+                    enterkeyhint="done"
                     data-autofocus
                     class="field flex-1 font-mono uppercase"
                     value={cpHex}

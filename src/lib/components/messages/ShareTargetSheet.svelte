@@ -232,7 +232,7 @@
     {#if interfaceState.isTouchscreen}
         <Portal>
             <div
-                class="fixed inset-0 z-[90] flex flex-col bg-zam-background"
+                class="fixed inset-0 z-[90] flex flex-col pt-safe pb-safe bg-zam-background"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="share-target-title"

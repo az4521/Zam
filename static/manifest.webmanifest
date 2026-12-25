@@ -22,8 +22,8 @@
         }
     },
     "display": "standalone",
-    "background_color": "#313338",
-    "theme_color": "#313338",
+    "background_color": "#36393f",
+    "theme_color": "#36393f",
     "icons": [
         {
             "src": "/favicon.svg",

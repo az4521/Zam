@@ -239,7 +239,7 @@
 {/each}
 
 <div
-    class="isolate w-full h-14 px-2 flex items-center gap-2 bg-zam-backgroundTertiary flex-shrink-0"
+    class="isolate w-full h-[calc(3.5rem_+_env(safe-area-inset-bottom,0px))] pb-safe px-2 flex items-center gap-2 bg-zam-backgroundTertiary flex-shrink-0"
 >
     <div class="flex-1 flex items-center gap-2 min-w-0">
         <!-- The profile card needs a room for power levels, and is mounted

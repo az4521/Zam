@@ -512,3 +512,25 @@ export function openAppSettingsTab(tab: SettingsTab): void {
         interfaceState.settingsInitialTab = null;
     });
 }
+
+/** Keeps `isMobile` and `isTouchscreen` in step with the device. Returns a stop
+ *  function. */
+export function trackViewport(): () => void {
+    const narrow = window.matchMedia("(max-width: 767px)");
+    const coarsePointer = window.matchMedia("(pointer: coarse)");
+    const noHover = window.matchMedia("(hover: none)");
+
+    const update = () => {
+        interfaceState.isMobile = narrow.matches;
+        interfaceState.isTouchscreen = noHover.matches || coarsePointer.matches;
+        if (!narrow.matches) interfaceState.leftOpen = false;
+    };
+    update();
+
+    const queries = [narrow, coarsePointer, noHover];
+    for (const query of queries) query.addEventListener("change", update);
+    return () => {
+        for (const query of queries)
+            query.removeEventListener("change", update);
+    };
+}

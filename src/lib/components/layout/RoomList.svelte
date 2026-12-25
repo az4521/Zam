@@ -1653,7 +1653,7 @@
 
 <div
     data-zam-region="room-list"
-    class="flex-1 min-w-0 bg-zam-backgroundSecondary flex flex-col"
+    class="flex-1 min-w-0 pt-safe bg-zam-backgroundSecondary flex flex-col"
 >
     <!-- Header -->
     <div
@@ -1887,6 +1887,7 @@
             >
                 <Funnel size={14} class="flex-shrink-0 text-zam-textMuted" />
                 <input
+                    enterkeyhint="go"
                     bind:value={filterText}
                     use:focusOnOpen
                     style="outline: none"
@@ -2297,6 +2298,7 @@
                     {@const rawOrder =
                         (void roomsState.roomsTick, rawOrderOf(room, section!))}
                     <input
+                        enterkeyhint="done"
                         value={rawOrder}
                         title={t("roomList.orderValue")}
                         class="w-16 me-1 flex-shrink-0 rounded bg-zam-backgroundTertiary px-1 text-xs text-zam-textSecondary"
@@ -2319,7 +2321,7 @@
                         e.stopPropagation();
                         onOpenRoomSettings?.(room);
                     }}
-                    class="flex-shrink-0 p-1 me-1 rounded text-zam-textMuted hover:text-zam-textPrimary transition-colors opacity-0 group-hover/room:opacity-100"
+                    class="flex-shrink-0 p-1 me-1 rounded text-zam-textMuted hover:text-zam-textPrimary transition-colors opacity-0 group-hover/room:opacity-100 touch:hidden"
                     title={t("roomList.roomSettings")}
                 >
                     <svg
@@ -2508,6 +2510,7 @@
                             (void roomsState.roomsTick,
                             rawOrderOf(room, dmSection!))}
                         <input
+                            enterkeyhint="done"
                             value={dmRawOrder}
                             title={t("roomList.orderValue")}
                             class="w-16 me-1 flex-shrink-0 rounded bg-zam-backgroundTertiary px-1 text-xs text-zam-textSecondary"
@@ -2730,13 +2733,13 @@
                     {#if room.isKnocked}
                         <!-- Pending knock: state chip + cancel on hover -->
                         <span
-                            class="flex-shrink-0 me-2 text-xs font-semibold text-zam-textMuted group-hover:hidden"
+                            class="flex-shrink-0 me-2 text-xs font-semibold text-zam-textMuted group-hover:hidden touch:hidden"
                             >{t("roomList.requested")}</span
                         >
                         <button
                             onclick={() => handleCancelKnock(room.roomId)}
                             disabled={isJoining}
-                            class="flex-shrink-0 me-1 px-2 py-0.5 text-xs font-semibold rounded border border-zam-divider text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-60 disabled:cursor-not-allowed hidden group-hover:block"
+                            class="flex-shrink-0 me-1 px-2 py-0.5 text-xs font-semibold rounded border border-zam-divider text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-60 disabled:cursor-not-allowed hidden group-hover:block touch:block"
                         >
                             {t("roomList.cancelRequest")}
                         </button>
@@ -2745,7 +2748,7 @@
                         <button
                             onclick={() => handleJoin(room)}
                             disabled={isJoining}
-                            class="flex-shrink-0 me-1 px-2 py-0.5 text-xs font-semibold rounded bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed opacity-0 group-hover:opacity-100"
+                            class="flex-shrink-0 me-1 px-2 py-0.5 text-xs font-semibold rounded bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed opacity-0 group-hover:opacity-100 touch:opacity-100"
                         >
                             {#if isJoining}
                                 <span class="flex items-center gap-1">
@@ -2767,6 +2770,7 @@
                             {t("roomList.youCanTJoinThisRoom")}
                         </p>
                         <input
+                            enterkeyhint="send"
                             bind:value={knockReason}
                             placeholder={t("common.reasonOptional")}
                             class="w-full px-2 py-1 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-xs"
@@ -2893,7 +2897,7 @@
                                     )}
                                 title={t("roomList.createRoomInSubspace")}
                                 aria-label={t("roomList.createRoomInSubspace")}
-                                class="p-1 me-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover opacity-0 group-hover/cat:opacity-100 focus-visible:opacity-100 transition-opacity flex-shrink-0"
+                                class="p-1 me-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover opacity-0 group-hover/cat:opacity-100 touch:opacity-100 focus-visible:opacity-100 transition-opacity flex-shrink-0"
                             >
                                 <svg
                                     class="w-3.5 h-3.5"
