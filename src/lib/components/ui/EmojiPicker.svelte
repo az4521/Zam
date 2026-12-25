@@ -13,7 +13,7 @@
 
 <script lang="ts">
     import { t } from "$lib/i18n";
-    import { untrack } from "svelte";
+    import { tick, untrack } from "svelte";
     import type { Room } from "matrix-js-sdk";
     import {
         loadEmojiData,
@@ -28,6 +28,8 @@
     import { roomsState } from "$lib/stores/rooms.svelte";
     import { interfaceState } from "$lib/stores/interface.svelte";
     import { resizeHandle } from "$lib/actions/resizeHandle";
+    import PickerPlaceholder from "$lib/components/ui/PickerPlaceholder.svelte";
+    import type { PickerSearchBinding } from "$lib/utils/pickerSearch";
     import { COMPOSER_PICKER_SIZE } from "$lib/utils/pickerSize";
     import { scrollBehavior } from "$lib/utils/motionPreference";
     import { nextActiveIndex, optionId } from "$lib/utils/listboxNavigation";
@@ -72,13 +74,17 @@
             opts?: { keepOpen: boolean },
         ) => void;
         onClose: () => void;
-        onSwitchToSticker?: () => void;
-        onSwitchToGif?: () => void;
         /** Hide custom emoji packs, for fields that can only hold unicode. */
         unicodeOnly?: boolean;
         /** Shift+click / Shift+Enter pick without closing. Off by default so
          *  every other picker (reactions, profile fields) still closes. */
         keepOpenEnabled?: boolean;
+        /** Inside the phone's PickerPanel, which draws the frame, the tabs and
+         *  the search field. */
+        embedded?: boolean;
+        search?: string;
+        /** Reported to the panel's search field. */
+        searchBinding?: PickerSearchBinding;
     }
 
     let {
@@ -86,10 +92,11 @@
         onSelect,
         onSelectCustom,
         onClose,
-        onSwitchToSticker,
-        onSwitchToGif,
         unicodeOnly = false,
         keepOpenEnabled = false,
+        embedded = false,
+        search = $bindable(""),
+        searchBinding = $bindable(),
     }: Props = $props();
 
     // The standard emoji set loads on demand (emojis.ts). Until it resolves the
@@ -131,7 +138,6 @@
         }
     });
 
-    let search = $state("");
     let activeTab = $state("");
     let scrollEl: HTMLDivElement | undefined = $state();
     let tabBarEl: HTMLDivElement | undefined = $state();
@@ -250,7 +256,7 @@
     });
 
     const tabs = $derived([
-        ...(recentShown.length > 0 && !search
+        ...(recentShown.length > 0
             ? [
                   {
                       id: RECENT_SECTION_ID,
@@ -556,7 +562,12 @@
         });
     });
 
-    function scrollToSection(id: string) {
+    async function scrollToSection(id: string) {
+        // The sections come back once the search is gone.
+        if (search) {
+            search = "";
+            await tick();
+        }
         activeTab = id;
         if (!scrollEl) return;
         const row = layout.rows.find((r) => r.sectionId === id);
@@ -685,14 +696,29 @@
             },
         };
     }
+
+    $effect(() => {
+        searchBinding = {
+            placeholder: t("emojiPicker.searchEmoji"),
+            label: t("emojiPicker.searchEmoji2"),
+            hasOptions,
+            listboxId: `${listId}-listbox`,
+            activeOptionId,
+            onkeydown: onSearchKeydown,
+        };
+    });
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-    class="{interfaceState.isTouchscreen
-        ? 'w-full rounded-t-xl'
-        : 'rounded-xl'} relative bg-zam-backgroundSecondary border border-zam-divider shadow-2xl flex flex-col"
-    style={interfaceState.isTouchscreen
+    class="relative flex flex-col {embedded
+        ? 'flex-1 min-h-0'
+        : `bg-zam-backgroundSecondary border border-zam-divider shadow-2xl ${
+              interfaceState.isTouchscreen
+                  ? 'w-full rounded-t-xl'
+                  : 'rounded-xl'
+          }`}"
+    style={interfaceState.isTouchscreen && !embedded
         ? "height: 50vh; height: 50dvh;"
         : undefined}
     onkeydown={onKeydown}
@@ -715,109 +741,100 @@
             </svg>
         </button>
     {/if}
-    {#if interfaceState.isTouchscreen && (onSwitchToSticker || onSwitchToGif)}
-        <div class="flex border-b border-zam-divider flex-shrink-0">
-            <button
-                class="flex-1 py-2 text-sm font-semibold text-zam-textPrimary border-b-2 border-zam-accent"
-                >{t("common.emoji")}</button
-            >
-            {#if onSwitchToSticker}<button
-                    onclick={onSwitchToSticker}
-                    class="flex-1 py-2 text-sm font-medium text-zam-textMuted hover:text-zam-textPrimary transition-colors"
-                    >{t("common.stickers")}</button
-                >{/if}
-            {#if onSwitchToGif}<button
-                    onclick={onSwitchToGif}
-                    class="flex-1 py-2 text-sm font-medium text-zam-textMuted hover:text-zam-textPrimary transition-colors"
-                    >{t("common.gifs")}</button
-                >{/if}
+    {#if !embedded}
+        <!-- Search -->
+        <div class="px-3 pt-3 pb-2 flex-shrink-0">
+            <input
+                bind:this={searchEl}
+                type="text"
+                enterkeyhint="search"
+                bind:value={search}
+                placeholder={t("emojiPicker.searchEmoji")}
+                onkeydown={onSearchKeydown}
+                role="combobox"
+                aria-label={t("emojiPicker.searchEmoji2")}
+                aria-expanded={hasOptions}
+                aria-controls={hasOptions ? `${listId}-listbox` : undefined}
+                aria-autocomplete="list"
+                aria-activedescendant={activeOptionId}
+                class="search-input w-full bg-zam-raised text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-1.5 outline-none border border-transparent"
+            />
         </div>
     {/if}
-    <!-- Search -->
-    <div class="px-3 pt-3 pb-2 flex-shrink-0">
-        <input
-            bind:this={searchEl}
-            type="text"
-            bind:value={search}
-            placeholder={t("emojiPicker.searchEmoji")}
-            onkeydown={onSearchKeydown}
-            role="combobox"
-            aria-label={t("emojiPicker.searchEmoji2")}
-            aria-expanded={hasOptions}
-            aria-controls={hasOptions ? `${listId}-listbox` : undefined}
-            aria-autocomplete="list"
-            aria-activedescendant={activeOptionId}
-            class="search-input w-full bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded-lg px-3 py-1.5 outline-none border border-transparent"
-        />
-    </div>
 
-    <!-- Category tabs — always shown, scroll to section on click -->
-    {#if !search}
-        <div
-            bind:this={tabBarEl}
-            class="flex items-center gap-0.5 px-2 pb-1 flex-shrink-0 overflow-x-auto"
-            style="scrollbar-width: none;"
-        >
-            {#each tabs as tab (tab.id)}
-                <button
-                    data-tabid={tab.id}
-                    onclick={() => scrollToSection(tab.id)}
-                    title={tab.isCustom ? tab.label : tab.label}
-                    class="flex-shrink-0 p-1.5 rounded transition-colors"
-                    class:bg-zam-messageHover={activeTab === tab.id}
-                    class:opacity-40={activeTab !== tab.id}
-                >
-                    {#if tab.isCustom}
-                        {#if tab.id === RECENT_SECTION_ID}
-                            <svg
-                                class="w-5 h-5 text-zam-textPrimary"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="2"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                viewBox="0 0 24 24"
-                                aria-hidden="true"
-                            >
-                                <circle cx="12" cy="12" r="9" />
-                                <path d="M12 7v5l3 2" />
-                            </svg>
-                        {:else if tab.id === "user" && ownAvatarUrl}
-                            <img
-                                src={ownAvatarUrl}
-                                alt={t("emojiPicker.myEmojis")}
-                                class="w-5 h-5 rounded-full object-cover"
-                            />
-                        {:else if tab.id === "user"}
-                            <svg
-                                class="w-5 h-5 text-zam-textPrimary"
-                                fill="currentColor"
-                                viewBox="0 0 24 24"
-                            >
-                                <path
-                                    d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"
-                                />
-                            </svg>
-                        {:else if tab.avatarUrl}
-                            <img
-                                src={tab.avatarUrl}
-                                alt={tab.label}
-                                class="w-5 h-5 rounded-full object-cover"
-                            />
-                        {:else}
-                            <span
-                                class="w-5 h-5 rounded-full bg-zam-accent flex items-center justify-center text-white text-xs font-bold"
-                            >
-                                {tab.label[0]?.toUpperCase() ?? "?"}
-                            </span>
-                        {/if}
-                    {:else}
-                        {@html renderEmoji(tab.label, "picker-twemoji-tab")}
-                    {/if}
-                </button>
+    <!-- Category tabs: scroll to a section on click. The row is there while the
+         emoji load and while searching too, so the grid never moves. -->
+    <div
+        bind:this={tabBarEl}
+        class="flex items-center gap-0.5 h-9 px-2 pb-1 flex-shrink-0 overflow-x-auto"
+        style="scrollbar-width: none;"
+    >
+        {#if !emojiData}
+            {#each { length: 9 } as _, i (i)}
+                <span
+                    class="flex-shrink-0 m-1.5 w-5 h-5 rounded-full bg-zam-messageHover"
+                ></span>
             {/each}
-        </div>
-    {/if}
+        {/if}
+        {#each emojiData ? tabs : [] as tab (tab.id)}
+            <button
+                data-tabid={tab.id}
+                onclick={() => scrollToSection(tab.id)}
+                title={tab.isCustom ? tab.label : tab.label}
+                class="flex-shrink-0 p-1.5 rounded transition-colors"
+                class:bg-zam-messageHover={!search && activeTab === tab.id}
+                class:opacity-40={!!search || activeTab !== tab.id}
+            >
+                {#if tab.isCustom}
+                    {#if tab.id === RECENT_SECTION_ID}
+                        <svg
+                            class="w-5 h-5 text-zam-textPrimary"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                        >
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M12 7v5l3 2" />
+                        </svg>
+                    {:else if tab.id === "user" && ownAvatarUrl}
+                        <img
+                            src={ownAvatarUrl}
+                            alt={t("emojiPicker.myEmojis")}
+                            class="w-5 h-5 rounded-full object-cover"
+                        />
+                    {:else if tab.id === "user"}
+                        <svg
+                            class="w-5 h-5 text-zam-textPrimary"
+                            fill="currentColor"
+                            viewBox="0 0 24 24"
+                        >
+                            <path
+                                d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"
+                            />
+                        </svg>
+                    {:else if tab.avatarUrl}
+                        <img
+                            src={tab.avatarUrl}
+                            alt={tab.label}
+                            class="w-5 h-5 rounded-full object-cover"
+                        />
+                    {:else}
+                        <span
+                            class="w-5 h-5 rounded-full bg-zam-accent flex items-center justify-center text-white text-xs font-bold"
+                        >
+                            {tab.label[0]?.toUpperCase() ?? "?"}
+                        </span>
+                    {/if}
+                {:else}
+                    {@html renderEmoji(tab.label, "picker-twemoji-tab")}
+                {/if}
+            </button>
+        {/each}
+    </div>
 
     <!-- Scrollable area. One listbox owns every section: `role="group"` is a
          legal child of a listbox, so the four grids stay one navigable list
@@ -839,6 +856,9 @@
             <p class="text-center text-zam-textMuted text-sm py-8">
                 {t("common.noResults")}
             </p>
+        {/if}
+        {#if !hasOptions && !emojiData}
+            <PickerPlaceholder kind="emoji" gridOnly />
         {/if}
         <div class="relative" style="height: {layout.total}px">
             {#each visibleRows as row (row.key)}

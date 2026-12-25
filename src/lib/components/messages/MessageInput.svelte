@@ -5,7 +5,7 @@
     import { guardInertImages } from "$lib/stores/mediaAuth.svelte";
     import { t } from "$lib/i18n";
     import { keybindsState, pickerForKey } from "$lib/stores/keybinds.svelte";
-    import { onMount, tick, untrack } from "svelte";
+    import { onMount, tick, untrack, type Snippet } from "svelte";
     import type { MatrixEvent, Room } from "matrix-js-sdk";
     import {
         getRooms,
@@ -147,6 +147,7 @@
     const loadStickerPicker = lazyOnce(
         () => import("$lib/components/ui/StickerPicker.svelte"),
     );
+    import PickerPanel from "$lib/components/messages/PickerPanel.svelte";
     import PickerDock, {
         markPickerSwitch,
     } from "$lib/components/messages/PickerDock.svelte";
@@ -1180,6 +1181,16 @@
         composerPickerOpen &&
             interfaceState.composerPicker === "gif" &&
             interfaceState.composerPickerOwner === effComposerKey,
+    );
+    // The tab of the touch panel, which holds all three.
+    const panelTab = $derived(
+        showEmojiPicker
+            ? "emoji"
+            : showStickerPicker
+              ? "sticker"
+              : showGifPicker
+                ? "gif"
+                : null,
     );
     const showTimestampPicker = $derived(
         composerPickerOpen &&
@@ -3223,6 +3234,19 @@
     }
 </script>
 
+<!-- A desktop picker above its button; a click outside closes it. -->
+{#snippet pickerPopover(content: Snippet)}
+    <!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
+    <div
+        class="fixed inset-0 z-40"
+        onclick={closeModal}
+        onkeydown={closeModal}
+    ></div>
+    <div class="absolute bottom-full end-0 mb-2 z-50">
+        {@render content()}
+    </div>
+{/snippet}
+
 {#snippet actionsMenu(layout: "menu" | "sheet")}
     <ComposerActionsMenu
         {layout}
@@ -3927,121 +3951,58 @@
                 class="composer-editor flex-1 min-w-0 self-center bg-transparent text-zam-textPrimary outline-none focus-visible:outline-none composer-text leading-relaxed py-[3px] !min-h-[32px] max-h-48 overflow-y-auto disabled:cursor-not-allowed"
             ></div>
 
-            <!-- GIF picker button -->
-            <!-- `hidden` goes on the WRAPPER too: hiding only the button leaves
-                 an empty flex item behind, and the row's gap-2 then reserves 8px
-                 of dead space on touchscreens. Gated on the picker being CLOSED
-                 because the GIF picker is also reachable on touch via another
-                 picker's tab strip (onSwitchToGif), and display:none on the
-                 wrapper would hide that picker's subtree with it. The button
-                 keeps its own `hidden` so it never becomes visible on touch. -->
-            <div
-                class="flex-shrink-0 {interfaceState.isTouchscreen &&
-                !showGifPicker
-                    ? 'hidden'
-                    : ''}"
-            >
-                <button
-                    onclick={() => openPicker("gif")}
-                    disabled={disabled || !!activeEdit}
-                    class="{interfaceState.isTouchscreen
-                        ? 'hidden'
-                        : ''} p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                    title={t("messageInput.favouriteGifs")}
-                >
-                    <ImagePlay size={20} />
-                </button>
-                {#if showGifPicker}
-                    {#if interfaceState.isTouchscreen}
-                        <PickerDock onClose={closeModal} {keyboardOffset}>
+            {#if !interfaceState.isTouchscreen}
+                <!-- GIF picker button -->
+                <div class="flex-shrink-0">
+                    <button
+                        onclick={() => openPicker("gif")}
+                        disabled={disabled || !!activeEdit}
+                        class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        title={t("messageInput.favouriteGifs")}
+                    >
+                        <ImagePlay size={20} />
+                    </button>
+                    {#if showGifPicker}
+                        {#snippet gifPicker()}
                             {#await loadGifPicker() then { default: GifPicker }}
                                 <GifPicker
                                     onSelect={insertGif}
                                     onSelectFile={(f) => addFiles([f])}
                                     onClose={() => closePicker("gif", true)}
-                                    onSwitchToEmoji={() => openPicker("emoji")}
-                                    onSwitchToSticker={() =>
-                                        openPicker("sticker")}
                                 />
                             {/await}
-                        </PickerDock>
-                    {:else}
-                        <!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
-                        <div
-                            class="fixed inset-0 z-40"
-                            onclick={closeModal}
-                            onkeydown={closeModal}
-                        ></div>
-                        <div class="absolute bottom-full end-0 mb-2 z-50">
-                            {#await loadGifPicker() then { default: GifPicker }}
-                                <GifPicker
-                                    onSelect={insertGif}
-                                    onSelectFile={(f) => addFiles([f])}
-                                    onClose={() => closePicker("gif", true)}
-                                    onSwitchToEmoji={() => openPicker("emoji")}
-                                    onSwitchToSticker={() =>
-                                        openPicker("sticker")}
-                                />
-                            {/await}
-                        </div>
+                        {/snippet}
+                        {@render pickerPopover(gifPicker)}
                     {/if}
-                {/if}
-            </div>
+                </div>
 
-            <!-- Sticker button -->
-            <!-- Wrapper `hidden` on touch mirrors the button's own `hidden` so no dead flex gap remains. -->
-            <div
-                class="flex-shrink-0 {interfaceState.isTouchscreen &&
-                !showStickerPicker
-                    ? 'hidden'
-                    : ''}"
-            >
-                <button
-                    onclick={() => openPicker("sticker")}
-                    class="{interfaceState.isTouchscreen
-                        ? 'hidden'
-                        : ''} p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                    title={t("common.stickers")}
-                    disabled={disabled || !!activeEdit}
-                >
-                    <Sticker size={20} />
-                </button>
-                {#if showStickerPicker}
-                    {#if interfaceState.isTouchscreen}
-                        <PickerDock onClose={closeModal} {keyboardOffset}>
+                <!-- Sticker button -->
+                <div class="flex-shrink-0">
+                    <button
+                        onclick={() => openPicker("sticker")}
+                        class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        title={t("common.stickers")}
+                        disabled={disabled || !!activeEdit}
+                    >
+                        <Sticker size={20} />
+                    </button>
+                    {#if showStickerPicker}
+                        {#snippet stickerPicker()}
                             {#await loadStickerPicker() then { default: StickerPicker }}
                                 <StickerPicker
                                     {roomId}
                                     onSelect={sendStickerMessage}
                                     onClose={() => closePicker("sticker", true)}
-                                    onSwitchToEmoji={() => openPicker("emoji")}
-                                    onSwitchToGif={() => openPicker("gif")}
                                 />
                             {/await}
-                        </PickerDock>
-                    {:else}
-                        <!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
-                        <div
-                            class="fixed inset-0 z-40"
-                            onclick={closeModal}
-                            onkeydown={closeModal}
-                        ></div>
-                        <div class="absolute bottom-full end-0 mb-2 z-50">
-                            {#await loadStickerPicker() then { default: StickerPicker }}
-                                <StickerPicker
-                                    {roomId}
-                                    onSelect={sendStickerMessage}
-                                    onClose={() => closePicker("sticker", true)}
-                                    onSwitchToEmoji={() => openPicker("emoji")}
-                                    onSwitchToGif={() => openPicker("gif")}
-                                />
-                            {/await}
-                        </div>
+                        {/snippet}
+                        {@render pickerPopover(stickerPicker)}
                     {/if}
-                {/if}
-            </div>
+                </div>
+            {/if}
 
-            <!-- Emoji button -->
+            <!-- Emoji button. On touch it opens the panel that also holds the
+                 stickers and GIFs. -->
             <div class="flex-shrink-0">
                 <button
                     onclick={() => openPicker("emoji")}
@@ -4051,39 +4012,34 @@
                 >
                     <Smile size={20} />
                 </button>
-                {#if showEmojiPicker}
-                    {#if interfaceState.isTouchscreen}
+                {#if interfaceState.isTouchscreen}
+                    {#if panelTab}
                         <PickerDock onClose={closeModal} {keyboardOffset}>
-                            <EmojiPicker
-                                {room}
-                                keepOpenEnabled
-                                onSelect={insertEmoji}
-                                onSelectCustom={insertCustomEmoji}
-                                onClose={() => closePicker("emoji", true)}
-                                onSwitchToSticker={() => openPicker("sticker")}
-                                onSwitchToGif={() => openPicker("gif")}
+                            <PickerPanel
+                                tab={panelTab}
+                                onTab={openPicker}
+                                room={room ?? null}
+                                onEmoji={insertEmoji}
+                                onCustomEmoji={insertCustomEmoji}
+                                onSticker={sendStickerMessage}
+                                onGif={insertGif}
+                                onGifFile={(f) => addFiles([f])}
+                                onClose={() =>
+                                    closePicker(panelTab ?? "emoji", true)}
                             />
                         </PickerDock>
-                    {:else}
-                        <!-- Backdrop to close picker on outside click -->
-                        <!-- svelte-ignore a11y_no_static_element_interactions -->
-                        <!-- svelte-ignore a11y_click_events_have_key_events -->
-                        <div
-                            class="fixed inset-0 z-40"
-                            onclick={closeModal}
-                        ></div>
-                        <div class="absolute bottom-full end-0 mb-2 z-50">
-                            <EmojiPicker
-                                {room}
-                                keepOpenEnabled
-                                onSelect={insertEmoji}
-                                onSelectCustom={insertCustomEmoji}
-                                onClose={() => closePicker("emoji", true)}
-                                onSwitchToSticker={() => openPicker("sticker")}
-                                onSwitchToGif={() => openPicker("gif")}
-                            />
-                        </div>
                     {/if}
+                {:else if showEmojiPicker}
+                    {#snippet emojiPicker()}
+                        <EmojiPicker
+                            {room}
+                            keepOpenEnabled
+                            onSelect={insertEmoji}
+                            onSelectCustom={insertCustomEmoji}
+                            onClose={() => closePicker("emoji", true)}
+                        />
+                    {/snippet}
+                    {@render pickerPopover(emojiPicker)}
                 {/if}
             </div>
 

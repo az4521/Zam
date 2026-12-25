@@ -1,6 +1,6 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
-    import { untrack } from "svelte";
+    import { tick, untrack } from "svelte";
     import { SvelteSet } from "svelte/reactivity";
     import {
         STICKER_ATTACHMENT_EVENT_TYPE,
@@ -21,6 +21,7 @@
         openAppSettingsTab,
     } from "$lib/stores/interface.svelte";
     import { resizeHandle } from "$lib/actions/resizeHandle";
+    import type { PickerSearchBinding } from "$lib/utils/pickerSearch";
     import { COMPOSER_PICKER_SIZE } from "$lib/utils/pickerSize";
     import { scrollBehavior } from "$lib/utils/motionPreference";
     import { nextActiveIndex, optionId } from "$lib/utils/listboxNavigation";
@@ -48,16 +49,21 @@
         roomId?: string | null;
         onSelect: (sticker: CustomSticker) => void;
         onClose: () => void;
-        onSwitchToEmoji?: () => void;
-        onSwitchToGif?: () => void;
+        /** Inside the phone's PickerPanel, which draws the frame, the tabs and
+         *  the search field. */
+        embedded?: boolean;
+        search?: string;
+        /** Reported to the panel's search field. */
+        searchBinding?: PickerSearchBinding;
     }
 
     let {
         roomId = null,
         onSelect,
         onClose,
-        onSwitchToEmoji,
-        onSwitchToGif,
+        embedded = false,
+        search = $bindable(""),
+        searchBinding = $bindable(),
     }: Props = $props();
 
     // The picker reads the room's own sticker packs; resolve the live Room
@@ -69,7 +75,6 @@
             canSendEventType(room, STICKER_ATTACHMENT_EVENT_TYPE),
     );
 
-    let search = $state("");
     let activeTab = $state("");
     let scrollEl: HTMLDivElement | undefined = $state();
     let tabBarEl: HTMLDivElement | undefined = $state();
@@ -312,7 +317,12 @@
         });
     });
 
-    function scrollToSection(id: string) {
+    async function scrollToSection(id: string) {
+        // The packs come back once the search is gone.
+        if (search) {
+            search = "";
+            await tick();
+        }
         activeTab = id;
         if (!scrollEl) return;
         const row = layout.rows.find((r) => r.sectionId === id);
@@ -521,14 +531,35 @@
             if (sticker) pick(sticker);
         }
     }
+
+    $effect(() => {
+        searchBinding = {
+            placeholder: t("stickerPicker.searchStickers"),
+            label: t("stickerPicker.searchStickers2"),
+            hasOptions,
+            listboxId: `${listId}-listbox`,
+            activeOptionId,
+            onkeydown: onSearchKeydown,
+        };
+    });
+
+    const dragTip = $derived(
+        interfaceState.isTouchscreen
+            ? t("stickerAttachment.pickerDragTipTouch")
+            : t("stickerAttachment.pickerDragTip"),
+    );
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-    class="{interfaceState.isTouchscreen
-        ? 'w-full rounded-t-xl'
-        : 'rounded-xl'} relative bg-zam-backgroundSecondary border border-zam-divider shadow-2xl flex flex-col"
-    style={interfaceState.isTouchscreen
+    class="relative flex flex-col {embedded
+        ? 'flex-1 min-h-0'
+        : `bg-zam-backgroundSecondary border border-zam-divider shadow-2xl ${
+              interfaceState.isTouchscreen
+                  ? 'w-full rounded-t-xl'
+                  : 'rounded-xl'
+          }`}"
+    style={interfaceState.isTouchscreen && !embedded
         ? "height: 50vh; height: 50dvh;"
         : undefined}
     onkeydown={onKeydown}
@@ -550,48 +581,31 @@
             </svg>
         </button>
     {/if}
-    {#if interfaceState.isTouchscreen && (onSwitchToEmoji || onSwitchToGif)}
-        <div class="flex border-b border-zam-divider flex-shrink-0">
-            {#if onSwitchToEmoji}<button
-                    onclick={onSwitchToEmoji}
-                    class="flex-1 py-2 text-sm font-medium text-zam-textMuted hover:text-zam-textPrimary transition-colors"
-                    >{t("common.emoji")}</button
-                >{/if}
-            <button
-                class="flex-1 py-2 text-sm font-semibold text-zam-textPrimary border-b-2 border-zam-accent"
-                >{t("common.stickers")}</button
-            >
-            {#if onSwitchToGif}<button
-                    onclick={onSwitchToGif}
-                    class="flex-1 py-2 text-sm font-medium text-zam-textMuted hover:text-zam-textPrimary transition-colors"
-                    >{t("common.gifs")}</button
-                >{/if}
+    {#if !embedded}
+        <!-- Search -->
+        <div class="px-3 pt-3 pb-2 flex-shrink-0">
+            <input
+                bind:this={searchEl}
+                type="text"
+                enterkeyhint="search"
+                bind:value={search}
+                placeholder={t("stickerPicker.searchStickers")}
+                onkeydown={onSearchKeydown}
+                role="combobox"
+                aria-label={t("stickerPicker.searchStickers2")}
+                aria-expanded={hasOptions}
+                aria-controls={hasOptions ? `${listId}-listbox` : undefined}
+                aria-autocomplete="list"
+                aria-activedescendant={activeOptionId}
+                class="search-input w-full bg-zam-raised text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-1.5 outline-none border border-transparent"
+            />
+            {#if canDragStickers && stickerPacks.length > 0}
+                <p class="mt-1 px-0.5 text-[11px] text-zam-textMuted truncate">
+                    {dragTip}
+                </p>
+            {/if}
         </div>
     {/if}
-    <!-- Search -->
-    <div class="px-3 pt-3 pb-2 flex-shrink-0">
-        <input
-            bind:this={searchEl}
-            type="text"
-            bind:value={search}
-            placeholder={t("stickerPicker.searchStickers")}
-            onkeydown={onSearchKeydown}
-            role="combobox"
-            aria-label={t("stickerPicker.searchStickers2")}
-            aria-expanded={hasOptions}
-            aria-controls={hasOptions ? `${listId}-listbox` : undefined}
-            aria-autocomplete="list"
-            aria-activedescendant={activeOptionId}
-            class="search-input w-full bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded-lg px-3 py-1.5 outline-none border border-transparent"
-        />
-        {#if canDragStickers && stickerPacks.length > 0}
-            <p class="mt-1 px-0.5 text-[11px] text-zam-textMuted truncate">
-                {interfaceState.isTouchscreen
-                    ? t("stickerAttachment.pickerDragTipTouch")
-                    : t("stickerAttachment.pickerDragTip")}
-            </p>
-        {/if}
-    </div>
 
     {#if stickerPacks.length === 0}
         <!-- flex-1 so the empty state centres in the now fixed-height touch
@@ -611,55 +625,53 @@
             </button>
         </div>
     {:else}
-        <!-- Tab bar -->
-        {#if !search}
-            <div
-                bind:this={tabBarEl}
-                class="flex items-center gap-0.5 px-2 pb-1 flex-shrink-0 overflow-x-auto"
-                style="scrollbar-width: none;"
-            >
-                {#each stickerPacks as pack (pack.id)}
-                    <button
-                        data-tabid={pack.id}
-                        onclick={() => scrollToSection(pack.id)}
-                        title={pack.name}
-                        class="flex-shrink-0 p-1.5 rounded transition-colors"
-                        class:bg-zam-messageHover={activeTab === pack.id}
-                        class:opacity-40={activeTab !== pack.id}
-                    >
-                        {#if pack.id === "user" && ownAvatarUrl}
-                            <img
-                                src={ownAvatarUrl}
-                                alt={t("stickerPicker.myStickers")}
-                                class="w-5 h-5 rounded-full object-cover"
+        <!-- Tab bar. Stays while searching, so the grid does not move. -->
+        <div
+            bind:this={tabBarEl}
+            class="flex items-center gap-0.5 h-9 px-2 pb-1 flex-shrink-0 overflow-x-auto"
+            style="scrollbar-width: none;"
+        >
+            {#each stickerPacks as pack (pack.id)}
+                <button
+                    data-tabid={pack.id}
+                    onclick={() => scrollToSection(pack.id)}
+                    title={pack.name}
+                    class="flex-shrink-0 p-1.5 rounded transition-colors"
+                    class:bg-zam-messageHover={!search && activeTab === pack.id}
+                    class:opacity-40={!!search || activeTab !== pack.id}
+                >
+                    {#if pack.id === "user" && ownAvatarUrl}
+                        <img
+                            src={ownAvatarUrl}
+                            alt={t("stickerPicker.myStickers")}
+                            class="w-5 h-5 rounded-full object-cover"
+                        />
+                    {:else if pack.id === "user"}
+                        <svg
+                            class="w-5 h-5 text-zam-textPrimary"
+                            fill="currentColor"
+                            viewBox="0 0 24 24"
+                        >
+                            <path
+                                d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"
                             />
-                        {:else if pack.id === "user"}
-                            <svg
-                                class="w-5 h-5 text-zam-textPrimary"
-                                fill="currentColor"
-                                viewBox="0 0 24 24"
-                            >
-                                <path
-                                    d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"
-                                />
-                            </svg>
-                        {:else if pack.avatarUrl}
-                            <img
-                                src={pack.avatarUrl}
-                                alt={pack.name}
-                                class="w-5 h-5 rounded-full object-cover"
-                            />
-                        {:else}
-                            <span
-                                class="w-5 h-5 rounded-full bg-zam-accent flex items-center justify-center text-white text-xs font-bold"
-                            >
-                                {pack.name[0]?.toUpperCase() ?? "?"}
-                            </span>
-                        {/if}
-                    </button>
-                {/each}
-            </div>
-        {/if}
+                        </svg>
+                    {:else if pack.avatarUrl}
+                        <img
+                            src={pack.avatarUrl}
+                            alt={pack.name}
+                            class="w-5 h-5 rounded-full object-cover"
+                        />
+                    {:else}
+                        <span
+                            class="w-5 h-5 rounded-full bg-zam-accent flex items-center justify-center text-white text-xs font-bold"
+                        >
+                            {pack.name[0]?.toUpperCase() ?? "?"}
+                        </span>
+                    {/if}
+                </button>
+            {/each}
+        </div>
 
         <!-- Scrollable area. One listbox owns every pack: `role="group"` is a
              legal child of a listbox, so the grids stay one navigable list
@@ -784,6 +796,13 @@
                 {/each}
             </div>
         </div>
+        {#if embedded && canDragStickers}
+            <p
+                class="px-3 py-1.5 flex-shrink-0 border-t border-zam-divider text-[10px] text-zam-textMuted truncate"
+            >
+                {dragTip}
+            </p>
+        {/if}
     {/if}
 </div>
 
