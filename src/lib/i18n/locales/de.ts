@@ -2036,8 +2036,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Serverbenachrichtigungen konnten nicht aktualisiert werden. Tippe, um es erneut zu versuchen.",
     "notificationsPanel.noNotifications": "Keine Benachrichtigungen.",
     "notificationsPanel.jumpToMessage": "Zur Nachricht springen:",
-    "notificationsPanel.in": "in {roomName}",
     "notificationsPanel.message": "(Nachricht)",
+    "notificationsPanel.invitedYouTo": "Hat dich zu {roomName} eingeladen",
+    "notificationsPanel.unread": "Ungelesen",
 
     // src/lib/components/messages/OutboxStrip.svelte
     "outboxStrip.queued": "In Warteschlange",

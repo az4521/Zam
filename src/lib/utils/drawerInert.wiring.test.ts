@@ -434,9 +434,9 @@ describe("drawer inert wiring — closed-offset constants", () => {
         expect(appShell()).toContain("19.5 *");
     });
 
-    it("still parks the drawers at 280 (the media panel may widen PINNED_WIDTH)", () => {
+    it("still parks the panel drawer at 320 and the member list at 280 (the media panel and narrow screens change PINNED_WIDTH)", () => {
         const src = messageArea();
-        expect(src).toContain("const PINNED_WIDTH_DEFAULT = 280;");
+        expect(src).toContain("const PINNED_WIDTH_DEFAULT = 320;");
         expect(src).toContain(
             "let PINNED_WIDTH = $state(PINNED_WIDTH_DEFAULT);",
         );

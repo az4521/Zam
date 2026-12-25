@@ -1191,7 +1191,9 @@
     // beside a sliver of chat, so on a phone it takes the whole width. The
     // width is set when a panel opens and kept while it slides shut, so a
     // closing drawer does not jump narrower mid-animation.
-    const PINNED_WIDTH_DEFAULT = 280;
+    const PINNED_WIDTH_DEFAULT = 320;
+    // Kept visible beside the drawer on narrow screens, to tap it closed.
+    const CHAT_STRIP_WIDTH = 48;
     let PINNED_WIDTH = $state(PINNED_WIDTH_DEFAULT);
     let pinnedTranslate = $state(PINNED_WIDTH_DEFAULT);
     let isPinnedDragging = $state(false);
@@ -1202,9 +1204,13 @@
 
     $effect(() => {
         if (showRightPanel) {
+            const screenWidth = innerWidth.current ?? PINNED_WIDTH_DEFAULT;
             PINNED_WIDTH = showMediaPanel
-                ? (innerWidth.current ?? PINNED_WIDTH_DEFAULT)
-                : PINNED_WIDTH_DEFAULT;
+                ? screenWidth
+                : Math.min(
+                      PINNED_WIDTH_DEFAULT,
+                      screenWidth - CHAT_STRIP_WIDTH,
+                  );
         }
         if (!isPinnedDragging) {
             pinnedTranslate = showRightPanel ? 0 : untrack(() => PINNED_WIDTH);

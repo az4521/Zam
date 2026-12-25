@@ -2137,8 +2137,9 @@ export const en = {
         "Could not refresh server notifications. Tap to retry.",
     "notificationsPanel.noNotifications": "No notifications.",
     "notificationsPanel.jumpToMessage": "Jump to message:",
-    "notificationsPanel.in": "in {roomName}",
     "notificationsPanel.message": "(message)",
+    "notificationsPanel.invitedYouTo": "Invited you to {roomName}",
+    "notificationsPanel.unread": "Unread",
 
     // src/lib/components/messages/OutboxStrip.svelte
     "outboxStrip.queued": "Queued",

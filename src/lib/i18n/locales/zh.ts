@@ -1981,8 +1981,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "无法刷新服务器通知。点按重试。",
     "notificationsPanel.noNotifications": "没有通知。",
     "notificationsPanel.jumpToMessage": "跳转到消息：",
-    "notificationsPanel.in": "在 {roomName}",
     "notificationsPanel.message": "（消息）",
+    "notificationsPanel.invitedYouTo": "邀请你加入 {roomName}",
+    "notificationsPanel.unread": "未读",
 
     // src/lib/components/messages/OutboxStrip.svelte
     "outboxStrip.queued": "排队中",

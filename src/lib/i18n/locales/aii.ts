@@ -1377,7 +1377,6 @@ const messages: Partial<Record<MessageKey, string>> = {
         "ܚܘܕܬܐ ܕܡܘܕܥܢܘ̈ܬܐ ܕܣܝܪܒܪ ܠܐ ܦܠܚܠܗ̇. ܕܥܘܨ ܩܐ ܢܣܝܢܐ ܡܢ ܕܪܝܫ.",
     "notificationsPanel.noNotifications": "ܠܝܬ ܡܘܕܥܢܘ̈ܬܐ.",
     "notificationsPanel.jumpToMessage": "ܫܘܪ ܠܐܓܪܬܐ:",
-    "notificationsPanel.in": "ܓܘ {roomName}",
     "notificationsPanel.message": "(ܐܓܪܬܐ)",
 
     // src/lib/components/messages/OutboxStrip.svelte

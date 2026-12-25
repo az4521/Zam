@@ -2184,8 +2184,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Не вдалося оновити сповіщення із сервера. Торкніться, щоб повторити.",
     "notificationsPanel.noNotifications": "Сповіщень немає.",
     "notificationsPanel.jumpToMessage": "Перейти до повідомлення:",
-    "notificationsPanel.in": "у {roomName}",
     "notificationsPanel.message": "(повідомлення)",
+    "notificationsPanel.invitedYouTo": "Запрошує вас до {roomName}",
+    "notificationsPanel.unread": "Не прочитано",
 
     // src/lib/components/messages/OutboxStrip.svelte
     "outboxStrip.queued": "У черзі",
