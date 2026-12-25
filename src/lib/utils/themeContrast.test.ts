@@ -21,9 +21,15 @@ const lightVars = {
     ...lightOnlyVars,
 };
 
+const amoledVars = {
+    ...darkVars,
+    ...extractCssVariables(css, ':root[data-theme="amoled"]'),
+};
+
 const THEMES = [
     { name: "dark", vars: darkVars },
     { name: "light", vars: lightVars },
+    { name: "amoled", vars: amoledVars },
 ] as const;
 
 /** Every pair must clear WCAG AA for normal text unless it declares otherwise. */
@@ -84,6 +90,14 @@ const PAIRS: {
     { fg: "--zam-danger-text", bg: "--zam-bg-secondary" },
     { fg: "--zam-danger-text", bg: "--zam-bg-tertiary" },
     { fg: "--zam-danger-text", bg: "--zam-bg-hover" },
+    // Grouped rows, fields and cards, on a page and inside a bottom sheet.
+    ...["--zam-bg-raised", "--zam-bg-raised-in-sheet"].flatMap((bg) => [
+        { fg: "--zam-text-primary", bg },
+        { fg: "--zam-text-muted", bg },
+        { fg: "--zam-accent-text", bg },
+        { fg: "--zam-danger-text", bg },
+    ]),
+    { fg: "#ffffff", bg: "--zam-button-secondary" },
 ];
 
 /** Tokens that exist twice: a hex form and an `R G B` form for Tailwind. */
@@ -236,14 +250,14 @@ describe("app.css palette", () => {
                     `--zam-text-secondary (${secondaryHex}) L=${secondary.toFixed(4)}, ` +
                     `--zam-text-primary (${primaryHex}) L=${primary.toFixed(4)}`;
 
-                if (theme.name === "dark") {
+                if (theme.name !== "light") {
                     expect(
                         muted,
-                        `dark theme: muted must be DARKER than secondary — ${ramp}`,
+                        `${theme.name} theme: muted must be DARKER than secondary — ${ramp}`,
                     ).toBeLessThan(secondary);
                     expect(
                         secondary,
-                        `dark theme: secondary must be DARKER than primary — ${ramp}`,
+                        `${theme.name} theme: secondary must be DARKER than primary — ${ramp}`,
                     ).toBeLessThan(primary);
                 } else {
                     expect(

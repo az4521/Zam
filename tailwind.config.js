@@ -21,6 +21,11 @@ const zamBrand = {
     backgroundTertiary: "var(--zam-bg-tertiary)",
     backgroundDark: "var(--zam-bg-dark)",
     messageHover: "var(--zam-bg-hover)",
+    selected: "var(--zam-bg-selected)",
+    raised: "var(--zam-bg-raised)",
+    raisedInSheet: "var(--zam-bg-raised-in-sheet)",
+    buttonSecondary: "var(--zam-button-secondary)",
+    switchOff: "var(--zam-switch-off)",
     // Text
     textPrimary: "var(--zam-text-primary)",
     textSecondary: "var(--zam-text-secondary)",

@@ -15,6 +15,10 @@ export type ThemeTokenKey =
     | "backgroundTertiary"
     | "backgroundHover"
     | "backgroundSelected"
+    | "backgroundRaised"
+    | "backgroundRaisedInSheet"
+    | "buttonSecondary"
+    | "switchOff"
     | "textPrimary"
     | "textSecondary"
     | "textMuted"
@@ -86,6 +90,30 @@ export const THEME_TOKENS: readonly ThemeToken[] = [
         key: "backgroundSelected",
         label: t("themePalette.selectedBackground"),
         hexVars: ["--zam-bg-selected"],
+        rgbVars: [],
+    },
+    {
+        key: "backgroundRaised",
+        label: t("themePalette.raisedBackground"),
+        hexVars: ["--zam-bg-raised"],
+        rgbVars: [],
+    },
+    {
+        key: "backgroundRaisedInSheet",
+        label: t("themePalette.raisedBackgroundInSheet"),
+        hexVars: ["--zam-bg-raised-in-sheet"],
+        rgbVars: [],
+    },
+    {
+        key: "buttonSecondary",
+        label: t("themePalette.secondaryButton"),
+        hexVars: ["--zam-button-secondary"],
+        rgbVars: [],
+    },
+    {
+        key: "switchOff",
+        label: t("themePalette.switchOff"),
+        hexVars: ["--zam-switch-off"],
         rgbVars: [],
     },
     {
@@ -198,6 +226,10 @@ export const DEFAULT_THEME_COLORS = {
         backgroundTertiary: "#202225",
         backgroundHover: "#32353b",
         backgroundSelected: "#282b30",
+        backgroundRaised: "#202225",
+        backgroundRaisedInSheet: "#2f3136",
+        buttonSecondary: "#4f545c",
+        switchOff: "#72767d",
         textPrimary: "#dcddde",
         textSecondary: "#babec4",
         textMuted: "#a4a7ae",
@@ -221,6 +253,10 @@ export const DEFAULT_THEME_COLORS = {
         backgroundTertiary: "#e3e5e8",
         backgroundHover: "#e7e9ed",
         backgroundSelected: "#d8dbe0",
+        backgroundRaised: "#e3e5e8",
+        backgroundRaisedInSheet: "#ffffff",
+        buttonSecondary: "#4f545c",
+        switchOff: "#72767d",
         textPrimary: "#2e3338",
         textSecondary: "#4e5058",
         textMuted: "#5f6169",
@@ -244,6 +280,10 @@ export const DEFAULT_THEME_COLORS = {
         backgroundTertiary: "#000000",
         backgroundHover: "#17191d",
         backgroundSelected: "#202329",
+        backgroundRaised: "#16181c",
+        backgroundRaisedInSheet: "#16181c",
+        buttonSecondary: "#33363d",
+        switchOff: "#4e525a",
         textPrimary: "#dcddde",
         textSecondary: "#babec4",
         textMuted: "#a4a7ae",
@@ -301,24 +341,37 @@ export function sanitizeThemeColors(raw: unknown): ThemeColors {
     return result;
 }
 
+function isNearBlack(rgb: readonly number[]): boolean {
+    return Math.max(...rgb) < 24;
+}
+
 /** Pure: mix `hex` toward black (or toward white for a near-black colour) by
  *  `amount` (0..1). The app's own hover/selected shades sit this way: a few
  *  percent darker than their surface, lighter only on AMOLED black. */
 function shiftSurface(hex: string, amount: number): string | null {
     const rgb = parseHexColor(hex);
     if (!rgb) return null;
-    const nearBlack = Math.max(...rgb) < 24;
+    const nearBlack = isNearBlack(rgb);
     const out = rgb.map((c) =>
         Math.round(nearBlack ? c + (255 - c) * amount : c * (1 - amount)),
     );
     return `#${out.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }
 
+/** Pure: `hex` itself, or a lighter shade of it when it is near black. */
+function raisedSurface(hex: string): string | null {
+    const rgb = parseHexColor(hex);
+    if (!rgb) return null;
+    return isNearBlack(rgb) ? shiftSurface(hex, 0.09) : normalizeHex(hex);
+}
+
 /**
  * Pure: hover and selected shades for a theme that sets its backgrounds but
  * not these two, so a recoloured theme does not keep the base theme's greys.
  * Hover follows the main background (a message row hovers on it), selected
- * follows the secondary one (the room list). An explicit value always wins.
+ * follows the secondary one (the room list). Raised rows and fields take the
+ * surface the base themes use for them, lifted when that surface is near black
+ * so they stay visible. An explicit value always wins.
  */
 export function derivedSurfaceColors(colors: ThemeColors): ThemeColors {
     const out: ThemeColors = {};
@@ -329,6 +382,14 @@ export function derivedSurfaceColors(colors: ThemeColors): ThemeColors {
     if (!colors.backgroundSelected && colors.backgroundSecondary) {
         const v = shiftSurface(colors.backgroundSecondary, 0.14);
         if (v) out.backgroundSelected = v;
+    }
+    if (!colors.backgroundRaised && colors.backgroundTertiary) {
+        const v = raisedSurface(colors.backgroundTertiary);
+        if (v) out.backgroundRaised = v;
+    }
+    if (!colors.backgroundRaisedInSheet && colors.backgroundSecondary) {
+        const v = raisedSurface(colors.backgroundSecondary);
+        if (v) out.backgroundRaisedInSheet = v;
     }
     return out;
 }

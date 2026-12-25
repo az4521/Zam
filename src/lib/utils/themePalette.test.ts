@@ -125,7 +125,7 @@ describe("paletteContrastWarnings", () => {
 });
 
 describe("18-token expansion", () => {
-    it("THEME_TOKENS registry contains all 21 keys", () => {
+    it("THEME_TOKENS registry contains the expanded keys", () => {
         const keys = THEME_TOKENS.map((t) => t.key);
         expect(keys).toContain("accent");
         expect(keys).toContain("link");
@@ -137,7 +137,10 @@ describe("18-token expansion", () => {
         expect(keys).toContain("divider");
         expect(keys).toContain("spoilerBackground");
         expect(keys).toContain("ownBubbleBackground");
-        expect(keys).toHaveLength(21);
+        expect(keys).toContain("backgroundRaised");
+        expect(keys).toContain("backgroundRaisedInSheet");
+        expect(keys).toContain("buttonSecondary");
+        expect(keys).toContain("switchOff");
     });
 
     it("link token expands to both hex and rgb vars", () => {
@@ -184,9 +187,9 @@ describe("18-token expansion", () => {
         expect(pairs).toEqual([["--zam-spoiler-bg", "#1e1f22"]]);
     });
 
-    it("DEFAULT_THEME_COLORS.dark has all 21 tokens", () => {
+    it("DEFAULT_THEME_COLORS.dark has every token", () => {
         const keys = Object.keys(DEFAULT_THEME_COLORS.dark);
-        expect(keys).toHaveLength(21);
+        expect(keys.sort()).toEqual(THEME_TOKENS.map((t) => t.key).sort());
         expect(DEFAULT_THEME_COLORS.dark.link).toBe("#8fa1e2");
         expect(DEFAULT_THEME_COLORS.dark.warning).toBe("#faa61a");
         expect(DEFAULT_THEME_COLORS.dark.online).toBe("#3ba55c");
@@ -197,9 +200,9 @@ describe("18-token expansion", () => {
         expect(DEFAULT_THEME_COLORS.dark.spoilerBackground).toBe("#1e1f22");
     });
 
-    it("DEFAULT_THEME_COLORS.light has all 21 tokens", () => {
+    it("DEFAULT_THEME_COLORS.light has every token", () => {
         const keys = Object.keys(DEFAULT_THEME_COLORS.light);
-        expect(keys).toHaveLength(21);
+        expect(keys.sort()).toEqual(THEME_TOKENS.map((t) => t.key).sort());
         expect(DEFAULT_THEME_COLORS.light.link).toBe("#4e5d94");
         expect(DEFAULT_THEME_COLORS.light.warning).toBe("#a86600");
         expect(DEFAULT_THEME_COLORS.light.online).toBe("#248046");
@@ -210,10 +213,10 @@ describe("18-token expansion", () => {
         expect(DEFAULT_THEME_COLORS.light.spoilerBackground).toBe("#c9ccd1");
     });
 
-    it("DEFAULT_THEME_COLORS.amoled exists and has all 21 tokens", () => {
+    it("DEFAULT_THEME_COLORS.amoled exists and has every token", () => {
         expect(DEFAULT_THEME_COLORS.amoled).toBeDefined();
         const keys = Object.keys(DEFAULT_THEME_COLORS.amoled);
-        expect(keys).toHaveLength(21);
+        expect(keys.sort()).toEqual(THEME_TOKENS.map((t) => t.key).sort());
         expect(DEFAULT_THEME_COLORS.amoled.background).toBe("#000000");
         expect(DEFAULT_THEME_COLORS.amoled.backgroundSecondary).toBe("#000000");
         expect(DEFAULT_THEME_COLORS.amoled.backgroundTertiary).toBe("#000000");
@@ -295,8 +298,18 @@ describe("derivedSurfaceColors", () => {
                 backgroundSecondary: "#ffcc00",
                 backgroundHover: "#123456",
                 backgroundSelected: "#654321",
+                backgroundRaisedInSheet: "#abcdef",
             }),
         ).toEqual({});
+    });
+
+    it("gives raised rows the recoloured surface, lifted when it is near black", () => {
+        expect(derivedSurfaceColors({ backgroundTertiary: "#ffcc00" })).toEqual(
+            { backgroundRaised: "#ffcc00" },
+        );
+        expect(derivedSurfaceColors({ backgroundTertiary: "#000000" })).toEqual(
+            { backgroundRaised: "#171717" },
+        );
     });
 
     it("feeds the CSS vars and the editor's effective palette", () => {

@@ -97,6 +97,12 @@ html,
     --zam-bg-dark: #202226;
     --zam-bg-hover: #32353b;
     --zam-bg-selected: #282b30;
+    /* Rows, fields and cards: on a page (which is --zam-bg-secondary), and in a
+       bottom sheet (which is --zam-bg-tertiary). */
+    --zam-bg-raised: var(--zam-bg-tertiary);
+    --zam-bg-raised-in-sheet: var(--zam-bg-secondary);
+    --zam-button-secondary: #4f545c;
+    --zam-switch-off: #72767d;
     /* RGB channels for opacity modifier support */
     --zam-bg-rgb: 54 57 63;
     --zam-bg-secondary-rgb: 47 49 54;
@@ -195,6 +201,10 @@ html,
     --zam-bg-dark: #dfe1e5;
     --zam-bg-hover: #e7e9ed;
     --zam-bg-selected: #d8dbe0;
+    --zam-bg-raised: var(--zam-bg-tertiary);
+    --zam-bg-raised-in-sheet: var(--zam-bg-secondary);
+    --zam-button-secondary: #4f545c;
+    --zam-switch-off: #72767d;
     --zam-bg-rgb: 242 243 245;
     --zam-bg-secondary-rgb: 255 255 255;
 
@@ -271,6 +281,11 @@ html,
     /* Near-black interactive elevations (kept visibly distinct from #000) */
     --zam-bg-hover: #17191d;
     --zam-bg-selected: #202329;
+    /* The base surfaces are all #000, so raised parts need their own colour. */
+    --zam-bg-raised: #16181c;
+    --zam-bg-raised-in-sheet: #16181c;
+    --zam-button-secondary: #33363d;
+    --zam-switch-off: #4e525a;
     /* RGB twins MUST match the hex above (Tailwind <alpha-value> support) */
     --zam-bg-rgb: 0 0 0;
     --zam-bg-secondary-rgb: 0 0 0;

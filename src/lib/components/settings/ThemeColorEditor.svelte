@@ -663,7 +663,7 @@
                 {t("themeColorEditor.backgrounds")}
             </p>
             <div class="flex flex-col gap-2">
-                {#each THEME_TOKENS.filter( (t) => ["background", "backgroundSecondary", "backgroundTertiary", "backgroundHover", "backgroundSelected"].includes(t.key) ) as token}
+                {#each THEME_TOKENS.filter( (t) => ["background", "backgroundSecondary", "backgroundTertiary", "backgroundHover", "backgroundSelected", "backgroundRaised", "backgroundRaisedInSheet"].includes(t.key) ) as token}
                     <div
                         class="flex items-center gap-2 py-2 border-b border-zam-divider"
                     >
@@ -747,7 +747,7 @@
                 {t("themeColorEditor.accentsSemantics")}
             </p>
             <div class="flex flex-col gap-2">
-                {#each THEME_TOKENS.filter( (t) => ["accent", "link", "danger", "positive", "warning"].includes(t.key) ) as token}
+                {#each THEME_TOKENS.filter( (t) => ["accent", "link", "danger", "positive", "warning", "buttonSecondary", "switchOff"].includes(t.key) ) as token}
                     <div
                         class="flex items-center gap-2 py-2 border-b border-zam-divider"
                     >
