@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { interfaceState } from "$lib/stores/interface.svelte";
+
     interface Props {
         checked: boolean;
         onChange: (checked: boolean) => void;
@@ -8,6 +10,24 @@
     }
 
     let { checked, onChange, label, title, disabled = false }: Props = $props();
+
+    // The knob is placed with a logical inset (not translate-x) so it slides
+    // toward the end edge in either direction without an RTL override.
+    const size = $derived(
+        interfaceState.isMobile
+            ? {
+                  track: "w-11 h-6",
+                  knob: "top-[3px] w-[18px] h-[18px]",
+                  off: "start-[3px]",
+                  on: "start-[23px]",
+              }
+            : {
+                  track: "w-10 h-5",
+                  knob: "top-0.5 w-4 h-4",
+                  off: "start-0.5",
+                  on: "start-[1.375rem]",
+              },
+    );
 </script>
 
 <button
@@ -17,18 +37,14 @@
     aria-checked={checked}
     {disabled}
     onclick={() => onChange(!checked)}
-    class="relative flex-shrink-0 w-10 h-5 rounded-full transition-colors {checked
+    class="relative flex-shrink-0 rounded-full transition-colors {size.track} {checked
         ? 'bg-zam-accent'
-        : 'bg-zam-backgroundTertiary'} disabled:opacity-50 disabled:cursor-not-allowed"
+        : 'bg-zam-switchOff'} disabled:opacity-50 disabled:cursor-not-allowed"
     {title}
 >
-    <!-- The knob is placed with a logical inset (not translate-x) so it slides
-         toward the end edge in either direction without an RTL override:
-         off = 0.125rem from the start, on = 1.375rem (track 2.5rem - knob
-         1rem - 0.125rem gap). -->
     <span
-        class="absolute top-0.5 w-4 h-4 rounded-full shadow transition-[inset-inline-start,background-color] {checked
-            ? 'start-[1.375rem] bg-white'
-            : 'start-0.5 bg-zam-textPrimary'}"
+        class="absolute rounded-full bg-white shadow transition-[inset-inline-start] {size.knob} {checked
+            ? size.on
+            : size.off}"
     ></span>
 </button>
