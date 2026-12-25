@@ -18,7 +18,7 @@
     import { roomsState } from "$lib/stores/rooms.svelte";
     import { landInJoinedRoom } from "$lib/stores/joins.svelte";
     import { closeModal, interfaceState } from "$lib/stores/interface.svelte";
-    import { Search } from "lucide-svelte";
+    import SearchField from "$lib/components/ui/SearchField.svelte";
 
     let searchInput = $state("");
     let serverInput = $state("");
@@ -315,18 +315,10 @@
                 search();
             }}
         >
-            <label
-                class="flex items-center gap-2 h-9 px-2.5 rounded bg-zam-raised text-zam-textMuted"
-            >
-                <Search size={16} class="flex-shrink-0" />
-                <input
-                    type="search"
-                    enterkeyhint="search"
-                    bind:value={searchInput}
-                    placeholder={t("roomDirectory.searchRooms")}
-                    class="flex-1 min-w-0 bg-transparent text-base text-zam-textPrimary placeholder-zam-textMuted outline-none focus-visible:outline-none"
-                />
-            </label>
+            <SearchField
+                bind:value={searchInput}
+                placeholder={t("roomDirectory.searchRooms")}
+            />
             <div
                 class="flex items-baseline gap-3 pt-2 pb-1 text-xs text-zam-textMuted"
             >

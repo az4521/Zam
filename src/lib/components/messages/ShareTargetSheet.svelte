@@ -1,12 +1,7 @@
 <script lang="ts">
+    import SearchField from "$lib/components/ui/SearchField.svelte";
     import { t } from "$lib/i18n";
-    import {
-        X,
-        ArrowLeft,
-        Search,
-        Image as ImageIcon,
-        FileText,
-    } from "lucide-svelte";
+    import { X, ArrowLeft, Image as ImageIcon, FileText } from "lucide-svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
     import Portal from "$lib/components/ui/Portal.svelte";
@@ -177,18 +172,11 @@
 
 {#snippet roomSearch()}
     <div class="px-3 pb-2 pt-3">
-        <label class="relative block">
-            <Search
-                size={16}
-                class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-zam-textMuted"
-            />
-            <input
-                data-autofocus
-                bind:value={query}
-                placeholder={t("shareTargetSheet.searchRooms")}
-                class="field w-full"
-            />
-        </label>
+        <SearchField
+            bind:value={query}
+            placeholder={t("shareTargetSheet.searchRooms")}
+            autofocus
+        />
     </div>
 {/snippet}
 
@@ -229,8 +217,7 @@
         <button
             type="button"
             onclick={clearShare}
-            class="px-3 py-2 text-sm font-semibold text-zam-textMuted hover:text-zam-textPrimary"
-            >{t("common.cancel")}</button
+            class="button button-secondary">{t("common.cancel")}</button
         >
         <button
             type="button"

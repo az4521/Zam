@@ -4,6 +4,7 @@
     import { cubicIn, cubicOut } from "svelte/easing";
     import { t } from "$lib/i18n";
     import { focusTrap } from "$lib/actions/focusTrap";
+    import { aboveKeyboard } from "$lib/actions/aboveKeyboard";
     import { sheetDrag } from "$lib/actions/sheetDrag";
     import { motionOK } from "$lib/utils/motionPreference";
 
@@ -66,6 +67,7 @@
     bind:this={sheetEl}
     data-bottom-sheet
     use:focusTrap={{ onEscape: onClose }}
+    use:aboveKeyboard
     use:sheetDrag={{
         onDismiss: dismissBySwipe,
         onProgress: fadeBackdrop,
@@ -73,7 +75,7 @@
     }}
     in:fly|global={{ y: "100%", duration: duration(260), easing: cubicOut }}
     out:fly|global={{ y: "100%", duration: duration(200), easing: cubicIn }}
-    class="fixed bottom-0 start-0 end-0 z-50 bg-zam-backgroundTertiary border-t border-zam-divider rounded-t-2xl shadow-2xl pb-safe pt-2 max-h-[70vh] overflow-y-auto overscroll-contain"
+    class="fixed bottom-0 start-0 end-0 z-50 bg-zam-backgroundTertiary border-t border-zam-divider rounded-t-2xl shadow-2xl pb-safe pt-2 max-h-[min(70vh,calc(100dvh_-_var(--keyboard-inset,0px)_-_2rem))] overflow-y-auto overscroll-contain"
 >
     <div
         class="relative z-10 w-10 h-1 bg-zam-divider rounded-full mx-auto mb-2"
