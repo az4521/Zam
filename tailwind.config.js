@@ -48,6 +48,9 @@ const zamBrand = {
 
 /** @type {import('tailwindcss').Config} */
 export default {
+    // `group-hover:` and `peer-hover:` only apply with a mouse. Anything they
+    // reveal needs a version for touchscreens (`touch:`, or touchReveal.ts).
+    future: { hoverOnlyWhenSupported: true },
     content: ["./src/**/*.{html,js,svelte,ts}"],
     theme: {
         extend: {
@@ -120,6 +123,13 @@ export default {
         // so something inside a pinned region must not mirror.
         plugin(({ addVariant }) => {
             addVariant("mirror", "&:dir(rtl)");
+            // Touchscreens keep `:hover` on the last thing tapped, so there a
+            // `hover:` style shows only while the finger is down.
+            addVariant("hover", [
+                "@media (hover: hover) { &:hover }",
+                "@media (hover: none) { &:active }",
+            ]);
+            addVariant("touch", "@media (hover: none)");
         }),
     ],
 };

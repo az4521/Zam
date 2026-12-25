@@ -74,7 +74,7 @@
 
     {#if topic}
         <div
-            class="text-sm text-zam-textPrimary whitespace-pre-wrap break-words [&_a]:text-zam-accent [&_a]:underline"
+            class="select-text text-sm text-zam-textPrimary whitespace-pre-wrap break-words [&_a]:text-zam-accent [&_a]:underline"
         >
             {@html topicHtml}
         </div>

@@ -752,7 +752,9 @@
             {/if}
         </div>
         <div class="flex items-center gap-1 min-w-0">
-            <p class="text-xs text-zam-textMuted truncate">{userId}</p>
+            <p class="text-xs text-zam-textMuted truncate select-text">
+                {userId}
+            </p>
             <button
                 onclick={copyUserId}
                 class="flex-shrink-0 p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
@@ -799,7 +801,7 @@
         {/if}
         {#if bio}
             <p
-                class="mt-2 text-xs text-zam-textSecondary whitespace-pre-wrap break-words max-h-24 overflow-y-auto"
+                class="mt-2 text-xs text-zam-textSecondary whitespace-pre-wrap break-words select-text max-h-24 overflow-y-auto"
             >
                 {@html renderPlainTextWithTwemoji(bio)}
             </p>

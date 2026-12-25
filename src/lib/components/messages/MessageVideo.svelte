@@ -661,7 +661,7 @@
             ></canvas>
             {#if gifCandidate}
                 <span
-                    class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none opacity-0 group-hover/vid:opacity-100 transition-opacity"
+                    class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none opacity-0 group-hover/vid:opacity-100 group-data-[touched]/vid:opacity-100 transition-opacity"
                     >{t("messageItem.gifBadge")}</span
                 >
             {/if}
@@ -694,7 +694,7 @@
                 use:playWhenVisible={gifHeldByLightbox}
             ></video>
             <span
-                class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none opacity-0 group-hover/vid:opacity-100 transition-opacity"
+                class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none opacity-0 group-hover/vid:opacity-100 group-data-[touched]/vid:opacity-100 transition-opacity"
                 >{t("messageItem.gifBadge")}</span
             >
         {:else}

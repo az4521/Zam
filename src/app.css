@@ -704,6 +704,35 @@ details[open] > summary > .disclosure-arrow {
     }
 }
 
+/* A long press on a label or button in an app does not select it. Text worth
+   copying stays selectable: fields, code, IDs, addresses and keys, and anything
+   marked `select-text`. Messages have their own text view in the message menu. */
+@media (hover: none) and (pointer: coarse) {
+    body {
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+    }
+
+    :where(
+        input,
+        textarea,
+        [contenteditable]:not([contenteditable="false"]),
+        :is(code, pre, .font-mono):not(.message-body *),
+        .select-text,
+        .select-all
+    ) {
+        user-select: text;
+        -webkit-user-select: text;
+        -webkit-touch-callout: default;
+    }
+
+    img,
+    svg {
+        -webkit-user-drag: none;
+    }
+}
+
 /* The selected room, whose highlight fades out towards the timeline. Unlayered so
    it beats Tailwind's background and border utilities on the row. */
 .selected-room {

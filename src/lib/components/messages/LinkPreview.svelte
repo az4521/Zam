@@ -987,7 +987,7 @@
             title={favourited
                 ? t("common.removeFromFavourites")
                 : t("common.addToFavourites")}
-            class="absolute top-1.5 end-1.5 p-1 rounded-full bg-black/50 text-white opacity-0 group-hover/media:opacity-100 transition-opacity hover:bg-black/70"
+            class="absolute top-1.5 end-1.5 p-1 rounded-full bg-black/50 text-white opacity-0 group-hover/media:opacity-100 group-data-[touched]/media:opacity-100 transition-opacity hover:bg-black/70"
         >
             <svg
                 class="w-4 h-4"
@@ -1153,7 +1153,7 @@
                 title={favourited
                     ? t("common.removeFromFavourites")
                     : t("common.addToFavourites")}
-                class="absolute top-1.5 end-1.5 p-1 rounded-full bg-black/50 text-white opacity-0 group-hover/media:opacity-100 transition-opacity hover:bg-black/70"
+                class="absolute top-1.5 end-1.5 p-1 rounded-full bg-black/50 text-white opacity-0 group-hover/media:opacity-100 group-data-[touched]/media:opacity-100 transition-opacity hover:bg-black/70"
             >
                 {#if favourited}
                     <svg
@@ -1490,7 +1490,7 @@
                 title={favourited
                     ? t("common.removeFromFavourites")
                     : t("common.addToFavourites")}
-                class="absolute top-1.5 end-1.5 p-1 rounded-full bg-black/50 text-white opacity-0 group-hover/media:opacity-100 transition-opacity hover:bg-black/70"
+                class="absolute top-1.5 end-1.5 p-1 rounded-full bg-black/50 text-white opacity-0 group-hover/media:opacity-100 group-data-[touched]/media:opacity-100 transition-opacity hover:bg-black/70"
             >
                 {#if favourited}
                     <svg
@@ -1540,7 +1540,7 @@
 
 {#snippet gifSiteOverlays(src: string)}
     <span
-        class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none opacity-0 group-hover/media:opacity-100 transition-opacity"
+        class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none opacity-0 group-hover/media:opacity-100 group-data-[touched]/media:opacity-100 transition-opacity"
         >{t("messageItem.gifBadge")}</span
     >
     <button

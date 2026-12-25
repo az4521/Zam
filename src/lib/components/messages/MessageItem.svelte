@@ -47,6 +47,7 @@
     import { galleryItems, isGalleryMsgtype } from "$lib/utils/gallery";
     import LoadingRim from "$lib/components/ui/LoadingRim.svelte";
     import { rimFraction } from "$lib/utils/mediaRim";
+    import { touchReveal } from "$lib/actions/touchReveal";
     import { authedVideoSrc } from "$lib/actions/authedVideoSrc";
     import { rememberVolume } from "$lib/actions/rememberVolume";
     import {
@@ -3622,7 +3623,9 @@
         ></div>{/if}
     {#if interfaceState.isTouchscreen}
         <div
-            class="fixed start-0 end-0 z-50"
+            class="fixed start-0 end-0 z-50 rounded-t-xl bg-zam-backgroundSecondary {keyboardOffset
+                ? ''
+                : 'pb-safe'}"
             style="bottom: {keyboardOffset}px;"
         >
             <EmojiPicker
@@ -4471,6 +4474,7 @@
                                     {:else if thumb && !mediaImgRetry.failed}
                                         <div
                                             class="relative inline-block group/img mt-1"
+                                            use:touchReveal
                                         >
                                             <a
                                                 href={full}
@@ -4533,7 +4537,7 @@
                                                 {@render favouriteStar(
                                                     mediaIsFavourited,
                                                     toggleMediaFavourite,
-                                                    "top-1.5 end-1.5 opacity-0 group-hover/img:opacity-100",
+                                                    "top-1.5 end-1.5 opacity-0 group-hover/img:opacity-100 group-data-[touched]/img:opacity-100",
                                                 )}
                                             {/if}
                                         </div>
@@ -4663,7 +4667,7 @@
                                     {@render favouriteStar(
                                         mediaIsFavourited,
                                         toggleMediaFavourite,
-                                        "top-1.5 end-1.5 opacity-0 group-hover/vid:opacity-100 focus-visible:opacity-100",
+                                        "top-1.5 end-1.5 opacity-0 group-hover/vid:opacity-100 group-data-[touched]/vid:opacity-100 focus-visible:opacity-100",
                                     )}
                                 {/snippet}
                             </MessageVideo>

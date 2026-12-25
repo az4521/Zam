@@ -1007,6 +1007,7 @@
                                         >
                                             <!-- svelte-ignore a11y_autofocus -->
                                             <input
+                                                enterkeyhint="done"
                                                 bind:this={tagInputEl}
                                                 bind:value={tagDraft}
                                                 onkeydown={onTagKeydown}
@@ -1139,7 +1140,7 @@
                                             ? 'text-zam-warning opacity-100'
                                             : activeIndex === idx
                                               ? 'text-white opacity-100'
-                                              : 'text-white opacity-0 group-hover/gif:opacity-100 group-focus-within/gif:opacity-100'}"
+                                              : 'text-white opacity-0 touch:opacity-100 group-hover/gif:opacity-100 group-focus-within/gif:opacity-100'}"
                                     >
                                         <svg
                                             class="w-3.5 h-3.5"
