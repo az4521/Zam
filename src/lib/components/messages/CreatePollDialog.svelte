@@ -95,7 +95,7 @@
                 bind:value={question}
                 placeholder={t("createPollDialog.askSomething")}
                 maxlength="340"
-                class="w-full rounded bg-zam-backgroundTertiary px-3 py-2 text-sm text-zam-textPrimary placeholder:text-zam-textMuted focus:outline-none focus:ring-2 focus:ring-zam-accent"
+                class="field w-full"
             />
         </div>
 
@@ -119,7 +119,7 @@
                                 value: i + 1,
                             })}
                             maxlength="340"
-                            class="flex-1 rounded bg-zam-backgroundTertiary px-3 py-2 text-sm text-zam-textPrimary placeholder:text-zam-textMuted focus:outline-none focus:ring-2 focus:ring-zam-accent"
+                            class="field flex-1"
                         />
                         <button
                             type="button"
@@ -216,7 +216,7 @@
                 type="button"
                 onclick={create}
                 disabled={submitting || validation.ok !== true}
-                class="px-4 py-2 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                class="button button-primary"
             >
                 {submitting
                     ? t("createPollDialog.creating")

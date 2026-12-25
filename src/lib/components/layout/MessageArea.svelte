@@ -4305,7 +4305,7 @@
                     <button
                         onclick={joinUpgrade}
                         disabled={joiningUpgrade}
-                        class="flex-shrink-0 px-3 py-1.5 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-sm font-semibold transition-colors disabled:opacity-50"
+                        class="button button-primary flex-shrink-0"
                     >
                         {replacementAlreadyJoined
                             ? t("messageArea.goToNewRoom")

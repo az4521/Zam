@@ -37,7 +37,7 @@
                 {#if !alert.own}
                     <button
                         onclick={() => acceptIdentityChange(alert.userId)}
-                        class="flex-shrink-0 rounded bg-zam-accent px-3 py-1 text-sm font-medium text-white hover:opacity-90"
+                        class="button button-primary flex-shrink-0"
                     >
                         {t("identityChange.accept")}
                     </button>
@@ -45,7 +45,7 @@
                         <button
                             onclick={() =>
                                 withdrawVerificationRequirement(alert.userId)}
-                            class="flex-shrink-0 rounded bg-zam-backgroundTertiary px-3 py-1 text-sm text-zam-textPrimary"
+                            class="button button-secondary flex-shrink-0"
                         >
                             {t("identityChange.withdraw")}
                         </button>

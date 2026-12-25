@@ -97,7 +97,7 @@
             <button
                 type="button"
                 onclick={() => resolveMeshConsent("allow")}
-                class="rounded bg-zam-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90"
+                class="button button-primary"
             >
                 {t("meshConsent.usePlugin", { label: plugin.label })}
             </button>
@@ -180,11 +180,7 @@
                         : t("meshConsent.notNow")}
                 </button>
             {/if}
-            <button
-                type="button"
-                onclick={allow}
-                class="rounded bg-zam-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90"
-            >
+            <button type="button" onclick={allow} class="button button-primary">
                 {pending.joining && pending.publishing && !pending.fileTransfer
                     ? t("meshConsent.join")
                     : t("meshConsent.connectDirectly")}

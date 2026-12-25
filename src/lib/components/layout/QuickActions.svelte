@@ -630,7 +630,7 @@
                                 : mode === "create-space"
                                   ? t("quickActions.mySpace")
                                   : "my-room"}
-                            class="w-full px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
+                            class="field w-full"
                         />
                     </div>
                     <div>
@@ -648,7 +648,7 @@
                             placeholder={mode === "create-space"
                                 ? t("quickActions.whatSThisSpaceAbout")
                                 : t("quickActions.whatSThisRoomAbout")}
-                            class="w-full px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
+                            class="field w-full"
                         />
                     </div>
                     {#if mode === "create-room"}
@@ -762,7 +762,7 @@
                             </p>
                             <button
                                 onclick={openNoticeRoom}
-                                class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-xs"
+                                class="button button-small button-secondary"
                                 >{t("quickActions.openTheDm")}</button
                             >
                         </div>
@@ -786,7 +786,7 @@
                             }}
                             disabled={!!activeJoin}
                             placeholder={t("quickActions.roomServerCom")}
-                            class="w-full px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm disabled:opacity-60"
+                            class="field w-full"
                         />
                     </div>
                     {#if preview}
@@ -896,7 +896,7 @@
                             <input
                                 bind:value={knockReason}
                                 placeholder={t("common.reasonOptional")}
-                                class="w-full px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
+                                class="field w-full"
                             />
                         </div>
                     {/if}
@@ -926,7 +926,7 @@
                     <button
                         onclick={submitKnock}
                         disabled={loading || !input1.trim()}
-                        class="px-4 py-2 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50 flex items-center gap-2"
+                        class="button button-primary"
                     >
                         {#if loading}
                             <div
@@ -939,7 +939,7 @@
                     <button
                         onclick={submit}
                         disabled={loading || !!activeJoin || !input1.trim()}
-                        class="px-4 py-2 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50 flex items-center gap-2"
+                        class="button button-primary"
                     >
                         {#if loading}
                             <div

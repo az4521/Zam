@@ -429,20 +429,19 @@
                     href={approval.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm"
+                    class="button button-primary"
                     >{t("securitySettings.openAccountPage")}</a
                 >
                 <button
                     type="button"
                     onclick={() => answerApproval(true)}
-                    class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
+                    class="button button-secondary"
                     >{t("securitySettings.iVeApprovedIt")}</button
                 >
                 <button
                     type="button"
                     onclick={() => answerApproval(false)}
-                    class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
-                    >{t("common.cancel")}</button
+                    class="button button-secondary">{t("common.cancel")}</button
                 >
             </div>
         </div>
@@ -592,7 +591,7 @@
                     disabled={flow === "unlock-working"}
                     onkeydown={(e) =>
                         e.key === "Enter" && unlockReady && runUnlock()}
-                    class="w-full px-3 py-2.5 bg-zam-backgroundSecondary text-zam-textPrimary font-mono placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm disabled:opacity-60"
+                    class="field w-full font-mono"
                 />
             {:else}
                 <input
@@ -603,7 +602,7 @@
                     disabled={flow === "unlock-working"}
                     onkeydown={(e) =>
                         e.key === "Enter" && unlockReady && runUnlock()}
-                    class="w-full px-3 py-2.5 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm disabled:opacity-60"
+                    class="field w-full"
                 />
             {/if}
             {#if flow === "unlock-working"}
@@ -743,7 +742,7 @@
                         disabled={flow === "setup-working"}
                         onkeydown={(e) =>
                             e.key === "Enter" && password && runSetup(password)}
-                        class="w-full px-3 py-2.5 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm disabled:opacity-60"
+                        class="field w-full"
                     />
                 </div>
             {/if}

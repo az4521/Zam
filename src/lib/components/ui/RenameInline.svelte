@@ -37,13 +37,13 @@
         disabled={busy}
         use:focusOnMount
         aria-label={label}
-        class="min-w-0 flex-1 bg-zam-backgroundSecondary text-zam-textPrimary text-sm rounded px-2 py-1 outline-none border border-transparent focus:border-zam-accent/50 disabled:opacity-50"
+        class="field min-w-0 flex-1"
     />
     <button
         type="button"
         onclick={() => onSave(draft)}
         disabled={busy}
-        class="px-2 py-1 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-xs font-semibold disabled:opacity-50"
+        class="button button-small button-primary"
     >
         {t("common.save")}
     </button>

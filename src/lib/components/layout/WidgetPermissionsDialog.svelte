@@ -213,7 +213,7 @@
                     <button
                         type="button"
                         onclick={reset}
-                        class="rounded bg-zam-danger px-4 py-2 text-sm font-medium text-white hover:bg-zam-dangerHover"
+                        class="button button-danger"
                     >
                         {t("widgets.permissions.reset")}
                     </button>

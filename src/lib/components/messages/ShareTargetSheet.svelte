@@ -170,7 +170,7 @@
             bind:value={caption}
             rows="2"
             placeholder={t("shareTargetSheet.addAMessage")}
-            class="w-full resize-none rounded bg-zam-backgroundTertiary px-3 py-2 text-sm text-zam-textPrimary outline-none placeholder:text-zam-textMuted focus:ring-1 focus:ring-zam-accent"
+            class="field w-full resize-none h-auto py-2"
         ></textarea>
     </div>
 {/snippet}
@@ -186,7 +186,7 @@
                 data-autofocus
                 bind:value={query}
                 placeholder={t("shareTargetSheet.searchRooms")}
-                class="w-full rounded bg-zam-backgroundTertiary py-2 ps-9 pe-3 text-sm text-zam-textPrimary outline-none placeholder:text-zam-textMuted focus:ring-1 focus:ring-zam-accent"
+                class="field w-full"
             />
         </label>
     </div>
@@ -236,8 +236,7 @@
             type="button"
             onclick={submit}
             disabled={!selectedRoomId || empty}
-            class="rounded bg-zam-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-zam-accentHover disabled:cursor-not-allowed disabled:opacity-50"
-            >{t("shareTargetSheet.send")}</button
+            class="button button-primary">{t("shareTargetSheet.send")}</button
         >
     </div>
 {/snippet}

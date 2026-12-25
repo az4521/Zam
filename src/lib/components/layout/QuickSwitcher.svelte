@@ -159,7 +159,7 @@
                 : undefined}
             aria-label={t("quickSwitcher.placeholder")}
             placeholder={t("quickSwitcher.placeholder")}
-            class="w-full px-3 py-2.5 rounded bg-zam-backgroundTertiary text-zam-textPrimary text-base placeholder-zam-textMuted outline-none focus:ring-2 focus:ring-zam-accent"
+            class="field w-full"
         />
         {#if !query.trim() && results.length > 0}
             <p

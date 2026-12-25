@@ -468,7 +468,7 @@
                 <button
                     type="button"
                     onclick={() => allowLoad(true)}
-                    class="w-full rounded bg-zam-accent px-4 py-2 text-sm font-medium text-white hover:bg-zam-accentHover"
+                    class="button button-primary w-full"
                 >
                     {t("widgets.consent.open")}
                 </button>

@@ -46,14 +46,14 @@
             <button
                 type="button"
                 onclick={onLoad}
-                class="rounded bg-zam-accent px-4 py-2 text-sm font-medium text-white hover:bg-zam-accentHover"
+                class="button button-primary"
             >
                 {t("widgets.origin.load")}
             </button>
             <button
                 type="button"
                 onclick={onCancel}
-                class="rounded bg-zam-backgroundTertiary px-4 py-2 text-sm font-medium text-zam-textPrimary hover:opacity-90"
+                class="button button-secondary"
             >
                 {t("widgets.origin.cancel")}
             </button>

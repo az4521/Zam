@@ -193,8 +193,7 @@
             <button
                 type="button"
                 onclick={reset}
-                class="px-3 py-1 rounded text-sm bg-zam-messageHover text-zam-textPrimary"
-                >{t("auditLog.retry")}</button
+                class="button button-secondary">{t("auditLog.retry")}</button
             >
         </div>
     {:else}
@@ -241,7 +240,7 @@
                 type="button"
                 onclick={loadMore}
                 disabled={loadingMore}
-                class="px-3 py-1.5 rounded text-sm bg-zam-messageHover text-zam-textPrimary disabled:opacity-60"
+                class="button button-secondary"
                 >{loadingMore
                     ? t("auditLog.loadingMore")
                     : t("auditLog.loadMore")}</button

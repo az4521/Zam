@@ -2150,7 +2150,7 @@
                      visible focus at all. -->
                 <input
                     data-autofocus
-                    class="flex-1 bg-zam-backgroundTertiary text-zam-textPrimary text-sm font-mono px-2 py-1.5 rounded outline-none border border-zam-divider focus:border-zam-accent uppercase tracking-wider"
+                    class="field flex-1 font-mono uppercase"
                     value={cpHex}
                     maxlength={7}
                     oninput={(e) =>
@@ -2202,7 +2202,7 @@
                         data-autofocus
                         bind:value={modalInput1}
                         placeholder={t("spaceSidebar.myRoom")}
-                        class="w-full px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
+                        class="field w-full"
                     />
                 </div>
                 <div>
@@ -2218,7 +2218,7 @@
                         id="create-room-topic"
                         bind:value={modalInput2}
                         placeholder={t("spaceSidebar.whatSThisRoomAbout")}
-                        class="w-full px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
+                        class="field w-full"
                     />
                 </div>
                 <label class="flex items-start gap-2.5 cursor-pointer">
@@ -2250,7 +2250,7 @@
                 <button
                     onclick={submitCreateRoom}
                     disabled={modalLoading || !modalInput1.trim()}
-                    class="px-4 py-2 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50 flex items-center gap-2"
+                    class="button button-primary"
                 >
                     {#if modalLoading}<div
                             class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"

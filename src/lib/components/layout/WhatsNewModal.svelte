@@ -121,11 +121,7 @@
     <footer
         class="flex justify-end border-t border-zam-divider px-4 py-3 flex-shrink-0"
     >
-        <button
-            type="button"
-            onclick={onClose}
-            class="px-4 py-2 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors"
-        >
+        <button type="button" onclick={onClose} class="button button-primary">
             {t("whatsNewModal.gotIt")}
         </button>
     </footer>

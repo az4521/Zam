@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Select from "$lib/components/ui/Select.svelte";
     import { t } from "$lib/i18n";
     import {
         TIMESTAMP_STYLES,
@@ -81,14 +82,15 @@
         </label>
         <label class="flex flex-col gap-1 text-xs text-zam-textMuted">
             {t("timestampPicker.format")}
-            <select
+            <Select
+                label={t("timestampPicker.format")}
+                class="w-full"
                 bind:value={style}
-                class="bg-zam-background border border-zam-divider rounded px-2 py-1 text-sm text-zam-textPrimary"
             >
                 {#each TIMESTAMP_STYLES as s (s)}
                     <option value={s}>{styleLabel(s)}</option>
                 {/each}
-            </select>
+            </Select>
         </label>
         <div class="flex justify-end gap-2 pt-1">
             <button

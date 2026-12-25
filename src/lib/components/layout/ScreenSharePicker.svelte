@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Select from "$lib/components/ui/Select.svelte";
     import { t } from "$lib/i18n";
     import { ChevronDown, ChevronRight } from "lucide-svelte";
     // Electron-only. The main process arbitrates getDisplayMedia() and pushes
@@ -201,9 +202,10 @@
                             class="flex min-w-0 max-w-full items-center gap-2 text-sm text-zam-textSecondary"
                         >
                             {t("screenSharePicker.audio")}
-                            <select
+                            <Select
+                                label={t("screenSharePicker.audio")}
+                                class="min-w-0 max-w-[20rem]"
                                 bind:value={audioChoice}
-                                class="min-w-0 max-w-[20rem] rounded bg-zam-backgroundTertiary px-3 py-2 text-sm text-zam-textPrimary focus:outline-none focus:ring-2 focus:ring-zam-accent"
                             >
                                 {#each generalAudio as option (option.value)}
                                     <option value={option.value}
@@ -221,7 +223,7 @@
                                         {/each}
                                     </optgroup>
                                 {/if}
-                            </select>
+                            </Select>
                         </label>
                     {/if}
                     <button

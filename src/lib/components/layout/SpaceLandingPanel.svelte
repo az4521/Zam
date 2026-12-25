@@ -305,7 +305,7 @@
                             <button
                                 onclick={() => handleJoin(child)}
                                 disabled={joiningIds.has(child.roomId)}
-                                class="px-4 py-1.5 rounded bg-zam-accent hover:bg-zam-accentHover disabled:opacity-50 text-white text-sm font-semibold transition-colors shrink-0"
+                                class="button button-primary shrink-0"
                             >
                                 {joiningIds.has(child.roomId)
                                     ? t("common.joining")
@@ -383,7 +383,7 @@
                             {#if joined}
                                 <button
                                     onclick={() => openSubspace(child)}
-                                    class="px-4 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary text-sm font-semibold transition-colors shrink-0"
+                                    class="button button-secondary shrink-0"
                                 >
                                     {t("roomDirectory.open")}
                                 </button>
@@ -391,7 +391,7 @@
                                 <button
                                     onclick={() => handleJoin(child)}
                                     disabled={joiningIds.has(child.roomId)}
-                                    class="px-4 py-1.5 rounded bg-zam-accent hover:bg-zam-accentHover disabled:opacity-50 text-white text-sm font-semibold transition-colors shrink-0"
+                                    class="button button-primary shrink-0"
                                 >
                                     {joiningIds.has(child.roomId)
                                         ? t("common.joining")

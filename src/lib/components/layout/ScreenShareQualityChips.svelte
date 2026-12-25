@@ -329,7 +329,7 @@
                     type="text"
                     inputmode="decimal"
                     autocomplete="off"
-                    class="w-24 px-2 py-1 rounded text-xs bg-zam-backgroundTertiary text-zam-textPrimary border border-transparent focus:border-zam-accent outline-none text-end"
+                    class="field w-24"
                     placeholder={t(
                         "screenShareQualityChips.uploadOverrideAuto",
                     )}

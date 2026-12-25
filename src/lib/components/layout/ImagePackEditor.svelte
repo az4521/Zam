@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Select from "$lib/components/ui/Select.svelte";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
     import { untrack } from "svelte";
@@ -514,10 +515,11 @@
             >
                 {#snippet leading()}
                     <div class="grid gap-2 min-w-0">
-                        <select
+                        <Select
+                            label={t("soundboard.pack")}
+                            class="w-full"
                             bind:value={selectedEmotePackKey}
                             disabled={!canAdd || emoteUploading}
-                            class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50 disabled:opacity-50"
                         >
                             {#each editableEmotePacks() as pack (pack.id)}
                                 <option value={packKey(pack)}
@@ -529,20 +531,20 @@
                                     >{t("imagePackEditor.newPack")}</option
                                 >
                             {/if}
-                        </select>
+                        </Select>
                         {#if selectedEmotePackKey === "__new"}
                             <input
                                 bind:value={newEmotePackName}
                                 disabled={!canAdd || emoteUploading}
                                 placeholder={t("imagePackEditor.packName")}
-                                class="w-full min-w-0 text-ellipsis bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50 disabled:opacity-50"
+                                class="field w-full min-w-0"
                             />
                         {/if}
                     </div>
                 {/snippet}
                 {#snippet extra()}
                     <div
-                        class="flex items-center gap-3 px-3 py-2 rounded bg-zam-backgroundTertiary"
+                        class="flex items-center gap-3 px-3 py-2 rounded bg-zam-raised"
                     >
                         <label
                             class="flex items-center gap-1.5 text-xs text-zam-textPrimary"
@@ -579,7 +581,7 @@
 
     <div class="space-y-3">
         {#each emotePacks as pack (pack.id)}
-            <div class="rounded bg-zam-backgroundTertiary overflow-hidden">
+            <div class="rounded bg-zam-raised overflow-hidden">
                 <div
                     class="flex items-center gap-2 px-3 py-2 border-b border-zam-divider"
                 >
@@ -672,18 +674,18 @@
                         <input
                             bind:value={editName}
                             placeholder={t("imagePackEditor.packName")}
-                            class="min-w-0 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+                            class="field min-w-0"
                         />
                         <input
                             bind:value={editAttribution}
                             placeholder={t(
                                 "imagePackEditor.attributionPlaceholder",
                             )}
-                            class="min-w-0 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+                            class="field min-w-0"
                         />
                         <div class="flex items-center gap-2 sm:col-span-2">
                             <label
-                                class="cursor-pointer px-3 py-1.5 rounded bg-zam-backgroundSecondary hover:bg-zam-messageHover text-xs text-zam-textPrimary"
+                                class="button button-small button-secondary cursor-pointer"
                             >
                                 {t("imagePackEditor.uploadPackAvatar")}
                                 <input
@@ -711,7 +713,7 @@
                                 onclick={() => saveEdit(pack)}
                                 disabled={packBusy ===
                                     packBusyKey(pack, "edit")}
-                                class="px-3 py-1.5 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-xs font-semibold disabled:opacity-50"
+                                class="button button-small button-primary"
                             >
                                 {t("common.save")}
                             </button>
@@ -724,7 +726,7 @@
                             class="flex items-center gap-3 p-2 rounded bg-zam-backgroundSecondary"
                         >
                             <div
-                                class="w-12 h-12 rounded bg-zam-backgroundTertiary flex-shrink-0 overflow-hidden flex items-center justify-center"
+                                class="w-12 h-12 rounded bg-zam-raised flex-shrink-0 overflow-hidden flex items-center justify-center"
                             >
                                 <img
                                     src={item.url}
@@ -781,7 +783,7 @@
                                     </label>
                                 {:else if item.canEmoji}
                                     <span
-                                        class="px-1.5 py-0.5 rounded bg-zam-backgroundTertiary text-xs text-zam-textMuted"
+                                        class="px-1.5 py-0.5 rounded bg-zam-raised text-xs text-zam-textMuted"
                                         >{t("common.emoji")}</span
                                     >
                                 {/if}
@@ -810,7 +812,7 @@
                                     </label>
                                 {:else if item.canSticker}
                                     <span
-                                        class="px-1.5 py-0.5 rounded bg-zam-backgroundTertiary text-xs text-zam-textMuted"
+                                        class="px-1.5 py-0.5 rounded bg-zam-raised text-xs text-zam-textMuted"
                                         >{t("imagePackEditor.sticker")}</span
                                     >
                                 {/if}

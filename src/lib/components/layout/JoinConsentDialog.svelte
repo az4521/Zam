@@ -70,7 +70,7 @@
             <button
                 type="button"
                 onclick={() => resolveJoinConsent(true)}
-                class="rounded bg-zam-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90"
+                class="button button-primary"
             >
                 {t("joinConsentDialog.joinRoom")}
             </button>

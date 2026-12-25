@@ -140,7 +140,7 @@
                 rows="2"
                 placeholder={t("common.reasonOptional")}
                 disabled={status === "sending"}
-                class="w-full resize-none rounded bg-zam-backgroundSecondary border border-zam-divider p-2 text-sm text-zam-textPrimary placeholder:text-zam-textMuted focus:outline-none focus:border-zam-accent"
+                class="field w-full resize-none h-auto py-2"
             ></textarea>
             {#if status === "error"}
                 <p class="text-xs text-zam-danger mt-2">{error}</p>

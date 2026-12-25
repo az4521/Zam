@@ -75,7 +75,7 @@
         id="room-settings-nickname"
         bind:value={input}
         placeholder={globalName}
-        class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+        class="field w-full"
     />
     <p class="text-xs text-zam-textMuted mt-1.5">
         {isSpace ? t("nicknameSection.spaceHint") : t("nicknameSection.hint")}
@@ -86,15 +86,12 @@
     <button
         onclick={() => save(input)}
         disabled={saving}
-        class="px-4 py-2 bg-zam-accent hover:bg-zam-accentHover text-white rounded font-medium text-sm transition-colors disabled:opacity-50"
+        class="button button-primary"
         >{saving
             ? t("nicknameSection.saving")
             : t("nicknameSection.save")}</button
     >
-    <button
-        onclick={reset}
-        disabled={saving}
-        class="px-4 py-2 bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary rounded font-medium text-sm transition-colors disabled:opacity-50"
+    <button onclick={reset} disabled={saving} class="button button-secondary"
         >{t("nicknameSection.reset")}</button
     >
     {#if saved}

@@ -284,7 +284,7 @@
                     rows="3"
                     autocomplete="off"
                     spellcheck="false"
-                    class="w-full px-3 py-2 font-mono text-xs break-all bg-zam-backgroundTertiary text-zam-textPrimary rounded border border-zam-divider focus:border-zam-accent focus:outline-none"
+                    class="field w-full font-mono h-auto py-2"
                 ></textarea>
                 <button
                     type="submit"

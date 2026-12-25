@@ -92,7 +92,7 @@
                     data-autofocus
                     bind:value={query}
                     placeholder={t("forwardMessageDialog.searchRooms")}
-                    class="w-full rounded bg-zam-backgroundTertiary py-2 ps-9 pe-3 text-sm text-zam-textPrimary outline-none placeholder:text-zam-textMuted focus:ring-1 focus:ring-zam-accent"
+                    class="field w-full"
                 />
             </label>
         </div>
@@ -139,7 +139,7 @@
                 type="button"
                 onclick={submit}
                 disabled={!selectedRoomId || isSending}
-                class="rounded bg-zam-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-zam-accentHover disabled:cursor-not-allowed disabled:opacity-50"
+                class="button button-primary"
                 >{isSending
                     ? t("forwardMessageDialog.forwarding")
                     : t("forwardMessageDialog.forward")}</button

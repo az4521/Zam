@@ -84,7 +84,7 @@
                 type="button"
                 disabled={adding}
                 onclick={add}
-                class="rounded bg-zam-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+                class="button button-primary"
             >
                 {adding ? t("widgetLaunch.adding") : t("widgetLaunch.add")}
             </button>
