@@ -47,6 +47,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "common.joining": "Connexion…",
     "common.join": "Rejoindre",
     "common.back": "Retour",
+    "common.deleteNamed": "Supprimer « {name} » ?",
     "common.closeDialog": "Fermer la boîte de dialogue",
     "common.settings": "Paramètres",
     "common.searchResults": "Résultats de recherche",
@@ -468,8 +469,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.notFound": "Ce son n'est plus dans le pack.",
     "soundboard.noSounds": "Aucun son dans ce pack",
     "soundboard.deletePack": "Supprimer le pack",
-    "soundboard.confirmDeletePack":
-        "Supprimer le pack « {name} » et tous ses sons ?",
+    "soundboard.deletePackDetail": "Le pack et tous ses sons seront supprimés.",
+    "soundboard.normalizeTitle": "Normaliser « {name} » ?",
+    "soundboard.normalizeDetail":
+        "Chaque son à 1 dB ou plus du volume cible est réencodé, ce qui peut légèrement réduire sa qualité.",
     "soundboard.inheritedFrom": "De {sourceName}",
     "soundboard.addToMine": "Ajouter aux miens",
     "soundboard.useEverywhere": "Utiliser dans tous les appels",
@@ -512,8 +515,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "packUpload.clipping":
         "À ce volume, le son saturera. Baissez-le pour éviter la distorsion.",
     "soundboard.normalize": "Normaliser le volume",
-    "soundboard.confirmNormalize":
-        "Normaliser le volume de « {name} » ? Chaque son dont le niveau s'écarte de 1 dB ou plus de la cible sera réencodé, ce qui peut légèrement réduire sa qualité.",
     "soundboard.normalizeProgress": "{done} sur {total} normalisés",
     "soundboard.normalizeStop": "Arrêter",
     "soundboard.normalizeDone":
@@ -1112,6 +1113,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Les invitations aux salons apparaîtront ici.",
     "inboxPanel.pendingInvites": "Invitations en attente : {length}",
     "inboxPanel.invitedBy": "Invité par {sender}",
+    "inboxPanel.invitedYou": "{sender} vous a invité",
     "inboxPanel.ignore": "Ignorer",
     "inboxPanel.accept": "Accepter",
     "inboxPanel.pendingJoinRequests": "Demandes d'accès en attente : {length}",
@@ -2419,6 +2421,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.dmSortOnline": "En ligne d'abord",
     "roomList.dmSortName": "Nom (A–Z)",
     "roomList.sortRoomsBy": "Trier les salons par",
+    "roomList.sortRooms": "Trier les salons",
+    "roomList.sortDms": "Trier les messages privés",
     "roomList.roomSortManual": "Ordre par défaut",
     "roomList.roomSortRecent": "Dernier message",
     "roomList.roomSortUnread": "Non lus d'abord",
@@ -5295,8 +5299,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.alreadyInYourPack": "Déjà dans votre pack.",
     "imagePackEditor.editDetails": "Modifier les détails",
     "imagePackEditor.deletePack": "Supprimer le pack",
-    "imagePackEditor.confirmDeletePack":
-        "Supprimer le pack « {name} » et toutes ses images ?",
+    "imagePackEditor.deletePackDetail":
+        "Le pack et toutes ses images seront supprimés.",
     "imagePackEditor.useInAllRooms": "Utiliser dans tous mes salons",
     "imagePackEditor.useInAllRoomsHint":
         "Ses émojis et autocollants apparaissent partout où vous discutez.",

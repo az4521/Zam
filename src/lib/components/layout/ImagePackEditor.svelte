@@ -1,4 +1,5 @@
 <script lang="ts">
+    import ConfirmDialog from "$lib/components/ui/ConfirmDialog.svelte";
     import Select from "$lib/components/ui/Select.svelte";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
@@ -468,14 +469,10 @@
         }
     }
 
+    let packToDelete = $state<CustomImagePack | null>(null);
+
     async function doDeletePack(pack: CustomImagePack) {
         if (!pack.roomId) return;
-        if (
-            !confirm(
-                t("imagePackEditor.confirmDeletePack", { name: pack.name }),
-            )
-        )
-            return;
         packBusy = packBusyKey(pack, "delete");
         emoteError = "";
         try {
@@ -636,7 +633,7 @@
                                 {t("imagePackEditor.editDetails")}
                             </button>
                             <button
-                                onclick={() => doDeletePack(pack)}
+                                onclick={() => (packToDelete = pack)}
                                 disabled={packBusy ===
                                     packBusyKey(pack, "delete")}
                                 class="px-2 py-1 rounded text-xs text-zam-danger hover:bg-zam-messageHover disabled:opacity-50"
@@ -866,3 +863,15 @@
             </p>{/if}
     </div>
 </div>
+
+{#if packToDelete}
+    {@const pack = packToDelete}
+    <ConfirmDialog
+        danger
+        title={t("common.deleteNamed", { name: pack.name })}
+        message={t("imagePackEditor.deletePackDetail")}
+        confirmLabel={t("imagePackEditor.deletePack")}
+        onConfirm={() => void doDeletePack(pack)}
+        onClose={() => (packToDelete = null)}
+    />
+{/if}

@@ -42,6 +42,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "common.joining": "参加中…",
     "common.join": "参加",
     "common.back": "戻る",
+    "common.deleteNamed": "「{name}」を削除しますか？",
     "common.closeDialog": "ダイアログを閉じる",
     "common.settings": "設定",
     "common.searchResults": "検索結果",
@@ -446,8 +447,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.notFound": "このサウンドはパックにもうありません。",
     "soundboard.noSounds": "このパックにサウンドはありません",
     "soundboard.deletePack": "パックを削除",
-    "soundboard.confirmDeletePack":
-        "パック「{name}」とそのすべてのサウンドを削除しますか？",
+    "soundboard.deletePackDetail": "パックとそのサウンドがすべて削除されます。",
+    "soundboard.normalizeTitle": "「{name}」の音量を揃えますか？",
+    "soundboard.normalizeDetail":
+        "目標の音量から1 dB以上離れたサウンドを再エンコードします。音質がわずかに下がることがあります。",
     "soundboard.inheritedFrom": "{sourceName} から",
     "soundboard.addToMine": "自分のパックに追加",
     "soundboard.useEverywhere": "すべての通話で使う",
@@ -480,8 +483,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "packUpload.clipping":
         "この音量では音が割れます。歪みを避けるには下げてください。",
     "soundboard.normalize": "音量を揃える",
-    "soundboard.confirmNormalize":
-        "「{name}」の音量を揃えますか？ 目標の音量から1 dB以上ずれているサウンドは再エンコードされ、音質がわずかに下がることがあります。",
     "soundboard.normalizeProgress": "{done} / {total} 件を処理中",
     "soundboard.normalizeStop": "停止",
     "soundboard.normalizeDone":
@@ -1039,8 +1040,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.alreadyInYourPack": "すでにパックにあります。",
     "imagePackEditor.editDetails": "詳細を編集",
     "imagePackEditor.deletePack": "パックを削除",
-    "imagePackEditor.confirmDeletePack":
-        "パック「{name}」とそのすべての画像を削除しますか？",
+    "imagePackEditor.deletePackDetail":
+        "パックとその画像がすべて削除されます。",
     "imagePackEditor.useInAllRooms": "すべてのルームで使用",
     "imagePackEditor.useInAllRoomsHint":
         "絵文字とステッカーが、チャットするすべての場所に表示されます。",
@@ -1073,6 +1074,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "ルームへの招待がここに表示されます。",
     "inboxPanel.pendingInvites": "保留中の招待: {length}",
     "inboxPanel.invitedBy": "{sender} からの招待",
+    "inboxPanel.invitedYou": "{sender}さんからの招待",
     "inboxPanel.ignore": "無視",
     "inboxPanel.accept": "承認",
     "inboxPanel.pendingJoinRequests": "保留中の参加リクエスト: {length}",
@@ -2287,6 +2289,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.dmSortOnline": "オンラインを先に",
     "roomList.dmSortName": "名前順（A–Z）",
     "roomList.sortRoomsBy": "ルームの並び順",
+    "roomList.sortRooms": "ルームの並べ替え",
+    "roomList.sortDms": "ダイレクトメッセージの並べ替え",
     "roomList.roomSortManual": "標準の順序",
     "roomList.roomSortRecent": "最新のメッセージ順",
     "roomList.roomSortUnread": "未読を先に",

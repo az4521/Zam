@@ -45,6 +45,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "common.joining": "Beitreten…",
     "common.join": "Beitreten",
     "common.back": "Zurück",
+    "common.deleteNamed": "„{name}“ löschen?",
     "common.closeDialog": "Dialog schließen",
     "common.settings": "Einstellungen",
     "common.searchResults": "Suchergebnisse",
@@ -469,8 +470,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.notFound": "Dieser Sound ist nicht mehr im Pack.",
     "soundboard.noSounds": "Keine Sounds in diesem Paket",
     "soundboard.deletePack": "Paket löschen",
-    "soundboard.confirmDeletePack":
-        "Das Paket „{name}“ und alle seine Sounds löschen?",
+    "soundboard.deletePackDetail":
+        "Das Paket und alle seine Sounds werden gelöscht.",
+    "soundboard.normalizeTitle": "„{name}“ normalisieren?",
+    "soundboard.normalizeDetail":
+        "Jeder Sound, der mindestens 1 dB von der Ziellautheit abweicht, wird neu kodiert. Das kann die Qualität leicht verringern.",
     "soundboard.inheritedFrom": "Aus {sourceName}",
     "soundboard.addToMine": "Zu meinen hinzufügen",
     "soundboard.useEverywhere": "In jedem Anruf verwenden",
@@ -515,8 +519,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "packUpload.clipping":
         "Bei dieser Lautstärke wird der Ton übersteuert. Senke sie, um Verzerrungen zu vermeiden.",
     "soundboard.normalize": "Lautstärke angleichen",
-    "soundboard.confirmNormalize":
-        "Die Lautstärke von „{name}“ angleichen? Jeder Sound, der 1 dB oder mehr vom Zielpegel abweicht, wird neu kodiert, was die Qualität leicht verringern kann.",
     "soundboard.normalizeProgress": "{done} von {total} angeglichen",
     "soundboard.normalizeStop": "Stoppen",
     "soundboard.normalizeDone":
@@ -1111,6 +1113,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "inboxPanel.roomInvitesWillAppearHere": "Raumeinladungen erscheinen hier.",
     "inboxPanel.pendingInvites": "Ausstehende Einladungen: {length}",
     "inboxPanel.invitedBy": "Eingeladen von {sender}",
+    "inboxPanel.invitedYou": "{sender} hat dich eingeladen",
     "inboxPanel.ignore": "Ignorieren",
     "inboxPanel.accept": "Annehmen",
     "inboxPanel.pendingJoinRequests": "Ausstehende Beitrittsanfragen: {length}",
@@ -2436,6 +2439,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.dmSortOnline": "Online zuerst",
     "roomList.dmSortName": "Name (A–Z)",
     "roomList.sortRoomsBy": "Räume sortieren nach",
+    "roomList.sortRooms": "Räume sortieren",
+    "roomList.sortDms": "Direktnachrichten sortieren",
     "roomList.roomSortManual": "Standardreihenfolge",
     "roomList.roomSortRecent": "Letzte Nachricht",
     "roomList.roomSortUnread": "Ungelesene zuerst",
@@ -5311,8 +5316,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.alreadyInYourPack": "Bereits in deinem Paket.",
     "imagePackEditor.editDetails": "Details bearbeiten",
     "imagePackEditor.deletePack": "Paket löschen",
-    "imagePackEditor.confirmDeletePack":
-        "Das Paket „{name}“ und alle seine Bilder löschen?",
+    "imagePackEditor.deletePackDetail":
+        "Das Paket und alle seine Bilder werden gelöscht.",
     "imagePackEditor.useInAllRooms": "In allen meinen Räumen verwenden",
     "imagePackEditor.useInAllRoomsHint":
         "Die Emojis und Sticker erscheinen überall, wo du chattest.",

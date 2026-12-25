@@ -333,8 +333,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.remove": "Remove sound",
     "soundboard.noSounds": "No sounds in this pack",
     "soundboard.deletePack": "Delete pack",
-    "soundboard.confirmDeletePack":
-        'Delete the pack "{name}" and all its sounds?',
     "soundboard.inheritedFrom": "From {sourceName}",
     "soundboard.addToMine": "Add to mine",
     "soundboard.useEverywhere": "Use in every call",
@@ -3775,8 +3773,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.alreadyInYourPack": "Already in your pack.",
     "imagePackEditor.editDetails": "Edit details",
     "imagePackEditor.deletePack": "Delete pack",
-    "imagePackEditor.confirmDeletePack":
-        'Delete the pack "{name}" and all of its images?',
     "imagePackEditor.useInAllRooms": "Use in all my rooms",
     "imagePackEditor.useInAllRoomsHint":
         "Its emoji and stickers show up everywhere you chat.",

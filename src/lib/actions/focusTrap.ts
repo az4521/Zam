@@ -125,9 +125,13 @@ export function focusTrap(node: HTMLElement, params: FocusTrapParams = {}) {
         destroy() {
             win.cancelAnimationFrame(focusRaf);
             node.removeEventListener("keydown", onKeydown);
-            if (previouslyFocused && previouslyFocused.isConnected) {
-                previouslyFocused.focus();
-            }
+            // A sheet stays mounted while it slides out, and by then the dialog
+            // that replaced it may already hold the focus.
+            const focused = doc.activeElement;
+            const movedOn =
+                focused && focused !== doc.body && !node.contains(focused);
+            if (movedOn) return;
+            if (previouslyFocused?.isConnected) previouslyFocused.focus();
         },
     };
 }

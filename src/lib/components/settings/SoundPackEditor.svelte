@@ -1,4 +1,5 @@
 <script lang="ts">
+    import ConfirmDialog from "$lib/components/ui/ConfirmDialog.svelte";
     import Select from "$lib/components/ui/Select.svelte";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
@@ -293,10 +294,13 @@
         }
     }
 
+    let question = $state<{
+        kind: "delete" | "normalize";
+        pack: SoundPack;
+    } | null>(null);
+
     async function deletePack(pack: SoundPack) {
         if (!room || pack.stateKey === undefined) return;
-        if (!confirm(t("soundboard.confirmDeletePack", { name: pack.name })))
-            return;
         pending = `${pack.id}:pack`;
         error = "";
         try {
@@ -350,8 +354,6 @@
      *  page, keeps the sounds done so far. */
     async function normalizePack(pack: SoundPack) {
         if (!pack.editable || normalizing || uploading) return;
-        if (!confirm(t("soundboard.confirmNormalize", { name: pack.name })))
-            return;
         let owner: ReturnType<typeof captureClient>;
         try {
             owner = captureClient();
@@ -622,7 +624,8 @@
                         </button>
                         {#if pack.editable}
                             <button
-                                onclick={() => deletePack(pack)}
+                                onclick={() =>
+                                    (question = { kind: "delete", pack })}
                                 disabled={pending === `${pack.id}:pack`}
                                 class="px-2 py-1 rounded text-xs text-zam-danger hover:bg-zam-messageHover disabled:opacity-50"
                             >
@@ -646,7 +649,8 @@
                             </button>
                         {:else}
                             <button
-                                onclick={() => normalizePack(pack)}
+                                onclick={() =>
+                                    (question = { kind: "normalize", pack })}
                                 disabled={normalizing !== null || uploading}
                                 class="px-2 py-1 rounded text-xs text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50"
                             >
@@ -780,3 +784,25 @@
         {/each}
     </div>
 </div>
+
+{#if question}
+    {@const { kind, pack } = question}
+    {#if kind === "delete"}
+        <ConfirmDialog
+            danger
+            title={t("common.deleteNamed", { name: pack.name })}
+            message={t("soundboard.deletePackDetail")}
+            confirmLabel={t("soundboard.deletePack")}
+            onConfirm={() => void deletePack(pack)}
+            onClose={() => (question = null)}
+        />
+    {:else}
+        <ConfirmDialog
+            title={t("soundboard.normalizeTitle", { name: pack.name })}
+            message={t("soundboard.normalizeDetail")}
+            confirmLabel={t("soundboard.normalize")}
+            onConfirm={() => void normalizePack(pack)}
+            onClose={() => (question = null)}
+        />
+    {/if}
+{/if}

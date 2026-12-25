@@ -45,6 +45,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "common.joining": "Приєднання…",
     "common.join": "Приєднатися",
     "common.back": "Назад",
+    "common.deleteNamed": "Видалити «{name}»?",
     "common.closeDialog": "Закрити діалог",
     "common.settings": "Налаштування",
     "common.searchResults": "Результати пошуку",
@@ -463,7 +464,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.notFound": "Цього звуку більше немає в наборі.",
     "soundboard.noSounds": "У цьому наборі немає звуків",
     "soundboard.deletePack": "Видалити набір",
-    "soundboard.confirmDeletePack": "Видалити набір «{name}» і всі його звуки?",
+    "soundboard.deletePackDetail": "Набір і всі його звуки буде видалено.",
+    "soundboard.normalizeTitle": "Вирівняти гучність «{name}»?",
+    "soundboard.normalizeDetail":
+        "Звуки, які відрізняються від цільової гучності на 1 дБ і більше, буде перекодовано. Якість може трохи знизитися.",
     "soundboard.inheritedFrom": "Із {sourceName}",
     "soundboard.addToMine": "Додати до моїх",
     "soundboard.useEverywhere": "Використовувати в кожному виклику",
@@ -504,8 +508,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "packUpload.clipping":
         "На цій гучності звук спотвориться. Зменште її, щоб уникнути спотворень.",
     "soundboard.normalize": "Вирівняти гучність",
-    "soundboard.confirmNormalize":
-        "Вирівняти гучність «{name}»? Кожен звук, що відрізняється від цільового рівня на 1 дБ або більше, буде перекодовано, що може трохи знизити якість.",
     "soundboard.normalizeProgress": "Вирівняно {done} з {total}",
     "soundboard.normalizeStop": "Зупинити",
     "soundboard.normalizeDone":
@@ -1230,8 +1232,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.alreadyInYourPack": "Уже у вашому наборі.",
     "imagePackEditor.editDetails": "Редагувати подробиці",
     "imagePackEditor.deletePack": "Видалити набір",
-    "imagePackEditor.confirmDeletePack":
-        "Видалити набір «{name}» і всі його зображення?",
+    "imagePackEditor.deletePackDetail":
+        "Набір і всі його зображення буде видалено.",
     "imagePackEditor.useInAllRooms": "Використовувати в усіх моїх кімнатах",
     "imagePackEditor.useInAllRoomsHint":
         "Його емодзі та стікери з’являються скрізь, де ви спілкуєтеся.",
@@ -1267,6 +1269,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Запрошення до кімнат з’являтимуться тут.",
     "inboxPanel.pendingInvites": "Запрошень в очікуванні: {length}",
     "inboxPanel.invitedBy": "Запросив(-ла) {sender}",
+    "inboxPanel.invitedYou": "Запрошує {sender}",
     "inboxPanel.ignore": "Ігнорувати",
     "inboxPanel.accept": "Прийняти",
     "inboxPanel.pendingJoinRequests":
@@ -2611,6 +2614,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.dmSortOnline": "Спершу в мережі",
     "roomList.dmSortName": "За ім'ям (А–Я)",
     "roomList.sortRoomsBy": "Сортувати кімнати",
+    "roomList.sortRooms": "Сортування кімнат",
+    "roomList.sortDms": "Сортування особистих повідомлень",
     "roomList.roomSortManual": "За замовчуванням",
     "roomList.roomSortRecent": "Останнє повідомлення",
     "roomList.roomSortUnread": "Спочатку непрочитані",

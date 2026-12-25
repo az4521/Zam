@@ -71,6 +71,7 @@ export const en = {
     "common.joining": "Joining…",
     "common.join": "Join",
     "common.back": "Back",
+    "common.deleteNamed": 'Delete "{name}"?',
     "common.closeDialog": "Close dialog",
     "common.settings": "Settings",
     "common.searchResults": "Search results",
@@ -478,8 +479,11 @@ export const en = {
     "soundboard.notFound": "That sound is no longer in the pack.",
     "soundboard.noSounds": "No sounds in this pack",
     "soundboard.deletePack": "Delete pack",
-    "soundboard.confirmDeletePack":
-        'Delete the pack "{name}" and all its sounds?',
+    "soundboard.deletePackDetail":
+        "This deletes the pack and all of its sounds.",
+    "soundboard.normalizeTitle": 'Normalize "{name}"?',
+    "soundboard.normalizeDetail":
+        "Every sound 1 dB or more off the target loudness is re-encoded, which may slightly lower its quality.",
     "soundboard.inheritedFrom": "From {sourceName}",
     "soundboard.addToMine": "Add to mine",
     "soundboard.useEverywhere": "Use in every call",
@@ -521,8 +525,6 @@ export const en = {
     "packUpload.clipping":
         "At this volume the sound will clip. Lower it to avoid distortion.",
     "soundboard.normalize": "Normalize volume",
-    "soundboard.confirmNormalize":
-        'Normalize the volume of "{name}"? Every sound 1 dB or more off the target loudness is re-encoded, which may slightly lower its quality.',
     "soundboard.normalizeProgress": "Normalizing {done} of {total}",
     "soundboard.normalizeStop": "Stop",
     "soundboard.normalizeDone":
@@ -1204,8 +1206,8 @@ export const en = {
     "imagePackEditor.alreadyInYourPack": "Already in your pack.",
     "imagePackEditor.editDetails": "Edit details",
     "imagePackEditor.deletePack": "Delete pack",
-    "imagePackEditor.confirmDeletePack":
-        'Delete the pack "{name}" and all of its images?',
+    "imagePackEditor.deletePackDetail":
+        "This deletes the pack and all of its images.",
     "imagePackEditor.useInAllRooms": "Use in all my rooms",
     "imagePackEditor.useInAllRoomsHint":
         "Its emoji and stickers show up everywhere you chat.",
@@ -1237,6 +1239,7 @@ export const en = {
     "inboxPanel.roomInvitesWillAppearHere": "Room invites will appear here.",
     "inboxPanel.pendingInvites": "Pending invites: {length}",
     "inboxPanel.invitedBy": "Invited by {sender}",
+    "inboxPanel.invitedYou": "{sender} invited you",
     "inboxPanel.ignore": "Ignore",
     "inboxPanel.accept": "Accept",
     "inboxPanel.pendingJoinRequests": "Pending join requests: {length}",
@@ -2594,6 +2597,8 @@ export const en = {
     "roomList.dmSortOnline": "Online first",
     "roomList.dmSortName": "Name (A–Z)",
     "roomList.sortRoomsBy": "Sort rooms by",
+    "roomList.sortRooms": "Sort rooms",
+    "roomList.sortDms": "Sort direct messages",
     "roomList.roomSortManual": "Default order",
     "roomList.roomSortRecent": "Latest message",
     "roomList.roomSortUnread": "Unread first",

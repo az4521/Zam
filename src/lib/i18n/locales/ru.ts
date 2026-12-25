@@ -43,6 +43,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "common.joining": "Подключение…",
     "common.join": "Присоединиться",
     "common.back": "Назад",
+    "common.deleteNamed": "Удалить «{name}»?",
     "common.closeDialog": "Закрыть диалог",
     "common.settings": "Настройки",
     "common.searchResults": "Результаты поиска",
@@ -470,7 +471,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.notFound": "Этого звука больше нет в наборе.",
     "soundboard.noSounds": "В этом наборе нет звуков",
     "soundboard.deletePack": "Удалить набор",
-    "soundboard.confirmDeletePack": "Удалить набор «{name}» и все его звуки?",
+    "soundboard.deletePackDetail": "Набор и все его звуки будут удалены.",
+    "soundboard.normalizeTitle": "Выровнять громкость «{name}»?",
+    "soundboard.normalizeDetail":
+        "Звуки, которые отличаются от целевой громкости на 1 дБ и больше, будут перекодированы. Качество может немного снизиться.",
     "soundboard.inheritedFrom": "Из: {sourceName}",
     "soundboard.addToMine": "Добавить в мои",
     "soundboard.useEverywhere": "Использовать в каждом звонке",
@@ -508,8 +512,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "packUpload.clipping":
         "На этой громкости звук будет искажаться. Уменьшите её, чтобы избежать искажений.",
     "soundboard.normalize": "Выровнять громкость",
-    "soundboard.confirmNormalize":
-        "Выровнять громкость «{name}»? Каждый звук, который отличается от целевого уровня на 1 дБ или больше, будет перекодирован, что может немного снизить качество.",
     "soundboard.normalizeProgress": "Выровнено {done} из {total}",
     "soundboard.normalizeStop": "Остановить",
     "soundboard.normalizeDone":
@@ -1211,8 +1213,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.alreadyInYourPack": "Уже в вашем наборе.",
     "imagePackEditor.editDetails": "Изменить сведения",
     "imagePackEditor.deletePack": "Удалить набор",
-    "imagePackEditor.confirmDeletePack":
-        "Удалить набор «{name}» и все его изображения?",
+    "imagePackEditor.deletePackDetail":
+        "Набор и все его изображения будут удалены.",
     "imagePackEditor.useInAllRooms": "Использовать во всех моих комнатах",
     "imagePackEditor.useInAllRoomsHint":
         "Его эмодзи и стикеры будут доступны везде, где вы общаетесь.",
@@ -1249,6 +1251,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Приглашения в комнаты появятся здесь.",
     "inboxPanel.pendingInvites": "Ожидающих приглашений: {length}",
     "inboxPanel.invitedBy": "Пригласил(а): {sender}",
+    "inboxPanel.invitedYou": "Приглашает {sender}",
     "inboxPanel.ignore": "Игнорировать",
     "inboxPanel.accept": "Принять",
     "inboxPanel.pendingJoinRequests":
@@ -2586,6 +2589,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.dmSortOnline": "Сначала в сети",
     "roomList.dmSortName": "По имени (А–Я)",
     "roomList.sortRoomsBy": "Сортировать комнаты",
+    "roomList.sortRooms": "Сортировка комнат",
+    "roomList.sortDms": "Сортировка личных сообщений",
     "roomList.roomSortManual": "По умолчанию",
     "roomList.roomSortRecent": "Последнее сообщение",
     "roomList.roomSortUnread": "Сначала непрочитанные",

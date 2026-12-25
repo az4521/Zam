@@ -44,6 +44,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "common.joining": "Entrando…",
     "common.join": "Entrar",
     "common.back": "Voltar",
+    "common.deleteNamed": 'Excluir "{name}"?',
     "common.closeDialog": "Fechar caixa de diálogo",
     "common.settings": "Configurações",
     "common.searchResults": "Resultados da pesquisa",
@@ -466,8 +467,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.notFound": "Esse som não está mais no pacote.",
     "soundboard.noSounds": "Nenhum som neste pacote",
     "soundboard.deletePack": "Excluir pacote",
-    "soundboard.confirmDeletePack":
-        "Excluir o pacote “{name}” e todos os seus sons?",
+    "soundboard.deletePackDetail":
+        "O pacote e todos os seus sons serão excluídos.",
+    "soundboard.normalizeTitle": 'Normalizar "{name}"?',
+    "soundboard.normalizeDetail":
+        "Cada som com 1 dB ou mais de diferença do volume alvo é recodificado, o que pode reduzir um pouco a qualidade.",
     "soundboard.inheritedFrom": "De {sourceName}",
     "soundboard.addToMine": "Adicionar aos meus",
     "soundboard.useEverywhere": "Usar em todas as chamadas",
@@ -504,8 +508,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "packUpload.clipping":
         "Nesse volume o som vai distorcer. Diminua para evitar distorção.",
     "soundboard.normalize": "Normalizar volume",
-    "soundboard.confirmNormalize":
-        "Normalizar o volume de “{name}”? Cada som com diferença de 1 dB ou mais em relação ao nível alvo será recodificado, o que pode reduzir um pouco a qualidade.",
     "soundboard.normalizeProgress": "{done} de {total} normalizados",
     "soundboard.normalizeStop": "Parar",
     "soundboard.normalizeDone":
@@ -1206,8 +1208,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.alreadyInYourPack": "Já está no seu pacote.",
     "imagePackEditor.editDetails": "Editar detalhes",
     "imagePackEditor.deletePack": "Excluir pacote",
-    "imagePackEditor.confirmDeletePack":
-        "Excluir o pacote “{name}” e todas as suas imagens?",
+    "imagePackEditor.deletePackDetail":
+        "O pacote e todas as suas imagens serão excluídos.",
     "imagePackEditor.useInAllRooms": "Usar em todas as minhas salas",
     "imagePackEditor.useInAllRoomsHint":
         "Os emojis e figurinhas dele aparecem em todo lugar em que você conversa.",
@@ -1241,6 +1243,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Os convites para salas aparecerão aqui.",
     "inboxPanel.pendingInvites": "Convites pendentes: {length}",
     "inboxPanel.invitedBy": "Convidado por {sender}",
+    "inboxPanel.invitedYou": "{sender} convidou você",
     "inboxPanel.ignore": "Ignorar",
     "inboxPanel.accept": "Aceitar",
     "inboxPanel.pendingJoinRequests": "Pedidos de entrada pendentes: {length}",
@@ -2583,6 +2586,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.dmSortOnline": "Online primeiro",
     "roomList.dmSortName": "Nome (A–Z)",
     "roomList.sortRoomsBy": "Ordenar salas por",
+    "roomList.sortRooms": "Ordenar salas",
+    "roomList.sortDms": "Ordenar mensagens diretas",
     "roomList.roomSortManual": "Ordem padrão",
     "roomList.roomSortRecent": "Última mensagem",
     "roomList.roomSortUnread": "Não lidas primeiro",

@@ -185,6 +185,37 @@ describe("focusTrap initial focus", () => {
         expect(document.activeElement?.id).toBe("close");
     });
 
+    it("returns focus to the opener when it closes", async () => {
+        const opener = document.createElement("button");
+        document.body.appendChild(opener);
+        opener.focus();
+        mount(`<button id="close">x</button>`);
+        await nextFrame();
+
+        teardown?.();
+        teardown = null;
+
+        expect(document.activeElement).toBe(opener);
+        opener.remove();
+    });
+
+    it("leaves focus in a dialog that opened while this one was closing", async () => {
+        const opener = document.createElement("button");
+        const nextDialogField = document.createElement("input");
+        document.body.append(opener, nextDialogField);
+        opener.focus();
+        mount(`<button id="close">x</button>`);
+        await nextFrame();
+
+        nextDialogField.focus();
+        teardown?.();
+        teardown = null;
+
+        expect(document.activeElement).toBe(nextDialogField);
+        opener.remove();
+        nextDialogField.remove();
+    });
+
     it("focuses the nominated element instead of the first one", async () => {
         const node = mount(
             `<button id="close">x</button><input id="search" data-autofocus />`,

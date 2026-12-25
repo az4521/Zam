@@ -22,12 +22,7 @@
 
 <!-- A titled bottom sheet that can open on top of any dialog. -->
 <Portal>
-    <BottomSheet {onClose}>
-        <h2
-            class="px-4 pt-0.5 pb-1.5 text-base font-semibold text-zam-textPrimary"
-        >
-            {title}
-        </h2>
+    <BottomSheet {onClose} {title}>
         {@render children()}
     </BottomSheet>
 </Portal>
