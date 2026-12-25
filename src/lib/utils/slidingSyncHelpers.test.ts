@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
+    hasTimelineHole,
     hasUnflaggedScrollback,
+    isEmptyTimelineGap,
     isSlidingSyncUnsupportedError,
     isSlidingTimelineGap,
     shouldKickSync,
@@ -52,6 +54,67 @@ describe("hasUnflaggedScrollback", () => {
             hasUnflaggedScrollback(
                 { initial: true, timelineEventIds },
                 known("c"),
+            ),
+        ).toBe(false);
+    });
+});
+
+describe("hasTimelineHole", () => {
+    const page = (...ids: string[]) =>
+        ids.map((id) => ({ id, isRelation: false }));
+    const hole = (
+        update: { id: string; isRelation: boolean }[],
+        live: string[],
+        elsewhere: string[] = [],
+    ) =>
+        hasTimelineHole(
+            update,
+            live,
+            (id) => live.includes(id) || elsewhere.includes(id),
+        );
+
+    it("spots unread messages missing between old history and our forward", () => {
+        expect(hole(page("new1", "new2", "own"), ["old1", "old2", "own"])).toBe(
+            true,
+        );
+    });
+
+    it("accepts scrollback before the oldest event we hold", () => {
+        expect(hole(page("a", "b", "c"), ["c", "d"])).toBe(false);
+    });
+
+    it("accepts a page that starts on or after an event we hold", () => {
+        expect(hole(page("b", "c", "d"), ["a", "b", "c"])).toBe(false);
+        expect(hole(page("d", "e"), ["a", "b"])).toBe(false);
+    });
+
+    it("ignores relations and events held outside the live timeline", () => {
+        expect(
+            hole([{ id: "edit", isRelation: true }, ...page("b")], ["a", "b"]),
+        ).toBe(false);
+        expect(hole(page("reply", "b"), ["a", "b"], ["reply"])).toBe(false);
+    });
+
+    it("leaves a page alone that only orders our events differently", () => {
+        expect(hole(page("x", "a", "b"), ["b", "a"])).toBe(false);
+    });
+});
+
+describe("isEmptyTimelineGap", () => {
+    it("spots a limited update whose only event was filtered out", () => {
+        const update = { limited: true, timelineEventIds: [] };
+        expect(isEmptyTimelineGap(update, false)).toBe(true);
+        expect(isEmptyTimelineGap(update, true)).toBe(false);
+    });
+
+    it("ignores updates that skipped nothing or brought events", () => {
+        expect(
+            isEmptyTimelineGap({ limited: false, timelineEventIds: [] }, false),
+        ).toBe(false);
+        expect(
+            isEmptyTimelineGap(
+                { limited: true, timelineEventIds: ["a"] },
+                false,
             ),
         ).toBe(false);
     });

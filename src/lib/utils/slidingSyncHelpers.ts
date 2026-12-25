@@ -95,6 +95,62 @@ export function hasUnflaggedScrollback(
     return false;
 }
 
+/**
+ * Whether an update skipped messages but delivered none, into a room that
+ * already holds some.
+ *
+ * Synapse picks the newest events up to timeline_limit first and only then
+ * removes those the user may not see (soft-failed ones, ignored senders). A
+ * list room asks for one event, so when that one is removed the update says
+ * `limited` with no timeline at all. Nothing can be placed yet, but the gap is
+ * real: the next update that brings events starts after it and is usually not
+ * `limited`, so the caller has to remember the gap until then. The caller must
+ * also drop `limited`, or the SDK takes the update's prev_batch (the present)
+ * as the back token of the old timeline, and scrolling back would put the
+ * skipped messages above the old ones.
+ */
+export function isEmptyTimelineGap(
+    update: { limited?: boolean; timelineEventIds: string[] },
+    liveIsEmpty: boolean,
+): boolean {
+    return (
+        !!update.limited && update.timelineEventIds.length === 0 && !liveIsEmpty
+    );
+}
+
+/**
+ * Whether an update shows that our live timeline is missing messages in the
+ * middle, left by an earlier gap nobody flagged (isSlidingTimelineGap needs
+ * `limited`). The room must then be reset before the update is applied.
+ *
+ * Say a room holds old messages, others post in it, and a message of our own
+ * (a forward, sent without opening the room) arrives in an update that doesn't
+ * say it skipped theirs: we hold [old, own]. Opening the room brings the page
+ * [new, own]. The SDK takes everything before a known event for scrollback and
+ * puts it at the START of the timeline: [new, old, own].
+ *
+ * An update is one unbroken stretch of the room. So when an unknown message
+ * comes right before the first event we hold, that event must be our oldest.
+ * If we hold others before it, and the update has none of them, the unknown
+ * message belongs in between. Relations don't count as unknown messages: the
+ * SDK keeps some of them out of every timeline, so they never become known.
+ */
+export function hasTimelineHole(
+    update: { id: string; isRelation: boolean }[],
+    liveIds: string[],
+    isKnown: (eventId: string) => boolean,
+): boolean {
+    const live = new Set(liveIds);
+    const overlap = update.findIndex((e) => live.has(e.id));
+    if (overlap <= 0) return false;
+    if (!update.slice(0, overlap).some((e) => !e.isRelation && !isKnown(e.id)))
+        return false;
+    const heldBefore = liveIds.slice(0, liveIds.indexOf(update[overlap].id));
+    if (heldBefore.length === 0) return false;
+    const updateIds = new Set(update.map((e) => e.id));
+    return !heldBefore.some((id) => updateIds.has(id));
+}
+
 /** Long-poll timeout both sync loops use (classic pollTimeout default and
  *  SLIDING_TIMEOUT_MS): a healthy loop answers at least this often. */
 export const SYNC_POLL_MS = 30_000;
