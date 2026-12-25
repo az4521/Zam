@@ -1,4 +1,6 @@
 <script lang="ts">
+    import SearchField from "$lib/components/ui/SearchField.svelte";
+    import PermissionRow from "$lib/components/layout/PermissionRow.svelte";
     import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import Select from "$lib/components/ui/Select.svelte";
@@ -186,6 +188,7 @@
     import {
         safeTagColor,
         sortedTagLevels,
+        roleChoices,
         tagForPowerLevel,
         type PowerLevelTag,
         type PowerLevelTags,
@@ -438,6 +441,10 @@
             else dialogEl?.querySelector("button")?.focus();
         });
     });
+
+    const permissionListClass = $derived(
+        interfaceState.isMobile ? "row-group" : "space-y-3",
+    );
 
     const directoryLabel = $derived(
         isSpace
@@ -1394,6 +1401,13 @@
     // The name of the room's tag covering `level` (its own tags, or the
     // defaults when the room has none). Levels no tag covers fall back to
     // Muted for negatives and Member otherwise.
+    const permissionRoles = $derived(
+        roleChoices(
+            effectiveRoomTags(room.roomId).tags,
+            t("roomSettings.member"),
+        ),
+    );
+
     function plLabel(level: number): string {
         const resolved = tagForPowerLevel(
             effectiveRoomTags(room.roomId).tags,
@@ -2725,28 +2739,48 @@
                 onChange: (v: number) => void,
                 hint: string | null,
             )}
-                <div class="space-y-1">
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                        <span class="text-sm text-zam-textPrimary">{label}</span
+                {#if interfaceState.isMobile}
+                    <PermissionRow
+                        {label}
+                        level={value}
+                        roles={permissionRoles}
+                        {onChange}
+                        {hint}
+                        disabled={!canEditState}
+                    />
+                {:else}
+                    <div class="space-y-1">
+                        <div
+                            class="flex flex-wrap items-center gap-x-3 gap-y-2"
                         >
-                        <div class="ml-auto flex items-center gap-2">
-                            {@render levelInput(value, onChange, !canEditState)}
-                            <span class="text-xs text-zam-textMuted w-16"
-                                >{plLabel(value)}</span
+                            <span class="text-sm text-zam-textPrimary"
+                                >{label}</span
                             >
+                            <div class="ml-auto flex items-center gap-2">
+                                {@render levelInput(
+                                    value,
+                                    onChange,
+                                    !canEditState,
+                                )}
+                                <span class="text-xs text-zam-textMuted w-16"
+                                    >{plLabel(value)}</span
+                                >
+                            </div>
                         </div>
+                        {#if hint}
+                            <p class="text-[11px] text-zam-textMuted">
+                                {hint}
+                            </p>
+                        {/if}
                     </div>
-                    {#if hint}
-                        <p class="text-[11px] text-zam-textMuted">
-                            {hint}
-                        </p>
-                    {/if}
-                </div>
+                {/if}
             {/snippet}
 
-            <p class="text-xs text-zam-textMuted">
-                {t("roomSettings.powerLevelRequiredForEachAction")}
-            </p>
+            {#if !interfaceState.isMobile}
+                <p class="text-xs text-zam-textMuted">
+                    {t("roomSettings.powerLevelRequiredForEachAction")}
+                </p>
+            {/if}
             {#if !stateLoaded}
                 {@render stateLoading()}
             {:else}
@@ -2764,95 +2798,131 @@
                             >
                                 {t(PERM_GROUP_LABEL_KEYS[group] as any)}
                             </h4>
-                            {#each entries as entry (entry.id)}
-                                {@const rs = rowState(
-                                    plEvents,
-                                    entry,
-                                    permDefaults,
-                                )}
-                                {@const locked = isLockedByEncryption(
-                                    entry,
-                                    encrypted,
-                                )}
-                                <div class="space-y-1">
-                                    <div
-                                        class="flex flex-wrap items-center gap-x-3 gap-y-2"
-                                        class:opacity-60={locked}
-                                    >
-                                        <span
-                                            class="text-sm text-zam-textPrimary"
-                                            title={entry.types
-                                                .map(([type]) => type)
-                                                .join(", ")}
-                                            >{t(entry.labelKey as any)}</span
-                                        >
-                                        {#if !locked}
-                                            {#if rs.inherited}
-                                                <span
-                                                    class="text-[11px] text-zam-textMuted"
-                                                    >{t(
-                                                        "roomSettings.perm.inherited",
-                                                    )}</span
-                                                >
-                                            {/if}
-                                            {#if rs.mixed}
-                                                <span
-                                                    class="text-[11px] text-zam-textMuted italic"
-                                                    title={t(
-                                                        "roomSettings.perm.mixedHint",
-                                                    )}
-                                                    >{t(
-                                                        "roomSettings.perm.mixed",
-                                                    )}</span
-                                                >
-                                            {/if}
-                                            {#if !rs.inherited && canEditState}
-                                                <button
-                                                    type="button"
-                                                    class="text-[11px] text-zam-accent hover:underline"
-                                                    onclick={() =>
-                                                        (plEvents =
-                                                            withRowLevel(
-                                                                plEvents,
-                                                                entry,
-                                                                null,
-                                                            ))}
-                                                    >{t(
-                                                        "roomSettings.perm.useDefault",
-                                                    )}</button
-                                                >
-                                            {/if}
-                                        {/if}
-                                        <div
-                                            class="ml-auto flex items-center gap-2"
-                                        >
-                                            {@render levelInput(
-                                                rs.level,
-                                                (v) =>
-                                                    (plEvents = withRowLevel(
-                                                        plEvents,
-                                                        entry,
-                                                        v,
-                                                    )),
-                                                !canEditState || locked,
-                                            )}
-                                            <span
-                                                class="text-xs text-zam-textMuted w-16"
-                                                >{plLabel(rs.level)}</span
+                            <div class={permissionListClass}>
+                                {#each entries as entry (entry.id)}
+                                    {@const rs = rowState(
+                                        plEvents,
+                                        entry,
+                                        permDefaults,
+                                    )}
+                                    {@const locked = isLockedByEncryption(
+                                        entry,
+                                        encrypted,
+                                    )}
+                                    {#if interfaceState.isMobile}
+                                        <PermissionRow
+                                            label={t(entry.labelKey as any)}
+                                            level={rs.level}
+                                            roles={permissionRoles}
+                                            mixed={rs.mixed}
+                                            onChange={(level) =>
+                                                (plEvents = withRowLevel(
+                                                    plEvents,
+                                                    entry,
+                                                    level,
+                                                ))}
+                                            onUseDefault={rs.inherited
+                                                ? undefined
+                                                : () =>
+                                                      (plEvents = withRowLevel(
+                                                          plEvents,
+                                                          entry,
+                                                          null,
+                                                      ))}
+                                            hint={locked
+                                                ? t(
+                                                      "roomSettings.perm.encryptedLocked",
+                                                  )
+                                                : null}
+                                            disabled={!canEditState || locked}
+                                        />
+                                    {:else}
+                                        <div class="space-y-1">
+                                            <div
+                                                class="flex flex-wrap items-center gap-x-3 gap-y-2"
+                                                class:opacity-60={locked}
                                             >
+                                                <span
+                                                    class="text-sm text-zam-textPrimary"
+                                                    title={entry.types
+                                                        .map(([type]) => type)
+                                                        .join(", ")}
+                                                    >{t(
+                                                        entry.labelKey as any,
+                                                    )}</span
+                                                >
+                                                {#if !locked}
+                                                    {#if rs.inherited}
+                                                        <span
+                                                            class="text-[11px] text-zam-textMuted"
+                                                            >{t(
+                                                                "roomSettings.perm.inherited",
+                                                            )}</span
+                                                        >
+                                                    {/if}
+                                                    {#if rs.mixed}
+                                                        <span
+                                                            class="text-[11px] text-zam-textMuted italic"
+                                                            title={t(
+                                                                "roomSettings.perm.mixedHint",
+                                                            )}
+                                                            >{t(
+                                                                "roomSettings.perm.mixed",
+                                                            )}</span
+                                                        >
+                                                    {/if}
+                                                    {#if !rs.inherited && canEditState}
+                                                        <button
+                                                            type="button"
+                                                            class="text-[11px] text-zam-accent hover:underline"
+                                                            onclick={() =>
+                                                                (plEvents =
+                                                                    withRowLevel(
+                                                                        plEvents,
+                                                                        entry,
+                                                                        null,
+                                                                    ))}
+                                                            >{t(
+                                                                "roomSettings.perm.useDefault",
+                                                            )}</button
+                                                        >
+                                                    {/if}
+                                                {/if}
+                                                <div
+                                                    class="ml-auto flex items-center gap-2"
+                                                >
+                                                    {@render levelInput(
+                                                        rs.level,
+                                                        (v) =>
+                                                            (plEvents =
+                                                                withRowLevel(
+                                                                    plEvents,
+                                                                    entry,
+                                                                    v,
+                                                                )),
+                                                        !canEditState || locked,
+                                                    )}
+                                                    <span
+                                                        class="text-xs text-zam-textMuted w-16"
+                                                        >{plLabel(
+                                                            rs.level,
+                                                        )}</span
+                                                    >
+                                                </div>
+                                            </div>
+                                            {#if locked}
+                                                <p
+                                                    class="text-[11px] text-zam-textMuted"
+                                                >
+                                                    {t(
+                                                        "roomSettings.perm.encryptedLocked",
+                                                    )}
+                                                </p>
+                                            {/if}
                                         </div>
-                                    </div>
-                                    {#if locked}
-                                        <p
-                                            class="text-[11px] text-zam-textMuted"
-                                        >
-                                            {t(
-                                                "roomSettings.perm.encryptedLocked",
-                                            )}
-                                        </p>
                                     {/if}
-                                </div>
-                            {/each}
+                                {/each}
+                            </div>
                         </div>
                     {/if}
                 {/each}
@@ -2863,44 +2933,46 @@
                     >
                         {t("roomSettings.perm.groupModeration")}
                     </h4>
-                    {@render scalarRow(
-                        t("roomSettings.perm.invite"),
-                        plInvite,
-                        (v) => (plInvite = v),
-                        null,
-                    )}
-                    {@render scalarRow(
-                        t("roomSettings.perm.kick"),
-                        plKick,
-                        (v) => (plKick = v),
-                        null,
-                    )}
-                    {@render scalarRow(
-                        t("roomSettings.perm.ban"),
-                        plBan,
-                        (v) => (plBan = v),
-                        null,
-                    )}
-                    {@render scalarRow(
-                        t("roomSettings.perm.redactOthers"),
-                        plRedact,
-                        (v) => (plRedact = v),
-                        null,
-                    )}
-                    {@render scalarRow(
-                        t("roomSettings.perm.usersDefault"),
-                        plUsersDefault,
-                        (v) => (plUsersDefault = v),
-                        null,
-                    )}
-                    {#if !isSpace}
+                    <div class={permissionListClass}>
                         {@render scalarRow(
-                            t("roomSettings.nameAnyThread"),
-                            plThreadName,
-                            (v) => (plThreadName = v),
+                            t("roomSettings.perm.invite"),
+                            plInvite,
+                            (v) => (plInvite = v),
                             null,
                         )}
-                    {/if}
+                        {@render scalarRow(
+                            t("roomSettings.perm.kick"),
+                            plKick,
+                            (v) => (plKick = v),
+                            null,
+                        )}
+                        {@render scalarRow(
+                            t("roomSettings.perm.ban"),
+                            plBan,
+                            (v) => (plBan = v),
+                            null,
+                        )}
+                        {@render scalarRow(
+                            t("roomSettings.perm.redactOthers"),
+                            plRedact,
+                            (v) => (plRedact = v),
+                            null,
+                        )}
+                        {@render scalarRow(
+                            t("roomSettings.perm.usersDefault"),
+                            plUsersDefault,
+                            (v) => (plUsersDefault = v),
+                            null,
+                        )}
+                        {#if !isSpace}
+                            {@render scalarRow(
+                                t("roomSettings.nameAnyThread"),
+                                plThreadName,
+                                (v) => (plThreadName = v),
+                                null,
+                            )}
+                        {/if}
+                    </div>
                 </div>
 
                 <div class="space-y-3">
@@ -2909,18 +2981,20 @@
                     >
                         {t("roomSettings.perm.groupDefaults")}
                     </h4>
-                    {@render scalarRow(
-                        t("roomSettings.perm.eventsDefault"),
-                        plEventsDefault,
-                        (v) => (plEventsDefault = v),
-                        t("roomSettings.perm.eventsDefaultHint"),
-                    )}
-                    {@render scalarRow(
-                        t("roomSettings.perm.stateDefault"),
-                        plStateDefault,
-                        (v) => (plStateDefault = v),
-                        t("roomSettings.perm.stateDefaultHint"),
-                    )}
+                    <div class={permissionListClass}>
+                        {@render scalarRow(
+                            t("roomSettings.perm.eventsDefault"),
+                            plEventsDefault,
+                            (v) => (plEventsDefault = v),
+                            t("roomSettings.perm.eventsDefaultHint"),
+                        )}
+                        {@render scalarRow(
+                            t("roomSettings.perm.stateDefault"),
+                            plStateDefault,
+                            (v) => (plStateDefault = v),
+                            t("roomSettings.perm.stateDefaultHint"),
+                        )}
+                    </div>
                 </div>
 
                 <div class="space-y-3">
@@ -3267,25 +3341,30 @@
             </div>
         {:else}
             <div class="space-y-3">
-                <div class="flex items-center gap-3">
+                <div
+                    class="grid gap-2 {canInvite && canBan
+                        ? 'grid-cols-2'
+                        : ''} md:flex md:items-center md:gap-3"
+                >
+                    <SearchField
+                        bind:value={memberSearch}
+                        placeholder={t("roomSettings.searchMembers")}
+                        class="col-span-full min-w-0 md:order-2 md:flex-1"
+                    />
                     {#if canInvite}
                         <button
                             onclick={() => (showInvite = true)}
-                            class="button button-primary"
+                            class="button button-primary md:order-1"
                             >{t("roomSettings.invite")}</button
                         >
                     {/if}
-                    <input
-                        bind:value={memberSearch}
-                        placeholder={t("roomSettings.searchMembers")}
-                        class="field flex-1"
-                    />
                     {#if canBan}
                         <button
                             onclick={() => (showBanned = !showBanned)}
-                            class="px-3 py-1.5 rounded text-sm font-medium transition-colors {showBanned
-                                ? 'bg-zam-danger text-white'
-                                : 'bg-zam-raised text-zam-textMuted hover:text-zam-textPrimary'}"
+                            aria-pressed={showBanned}
+                            class="button md:order-3 {showBanned
+                                ? 'button-danger'
+                                : 'button-secondary'}"
                             >{t("roomSettings.banned", {
                                 length: bannedMembers.length,
                             })}</button
@@ -3375,11 +3454,9 @@
 
                 {#if showBanned}
                     <!-- Banned members -->
-                    <div class="space-y-1">
+                    <div class="row-group">
                         {#each bannedMembers as member (member.userId)}
-                            <div
-                                class="flex items-center gap-3 p-2 rounded bg-zam-raised"
-                            >
+                            <div class="flex items-center gap-3 p-2">
                                 <Avatar
                                     src={mxcToHttp(member.getMxcAvatarUrl())}
                                     name={member.name}
@@ -3419,7 +3496,7 @@
                     </div>
                 {:else}
                     <!-- Active members -->
-                    <div class="space-y-1">
+                    <div class="row-group">
                         {#each filteredMembers as member (member.userId)}
                             {@const isSelf = member.userId === auth.userId}
                             <!-- roomsTick: the SDK member object is
@@ -3440,7 +3517,7 @@
                                 plDrafts[member.userId] ?? String(memberPl),
                                 myPowerLevel,
                             )}
-                            <div class="rounded bg-zam-raised overflow-hidden">
+                            <div class="overflow-hidden">
                                 <div class="flex items-center gap-3 p-2">
                                     <Avatar
                                         src={mxcToHttp(
@@ -3467,7 +3544,9 @@
                                         {/if}
                                     </div>
                                     <span
-                                        class="text-xs text-zam-textMuted flex-shrink-0"
+                                        class="text-xs text-zam-textMuted flex-shrink-0 {isSelf
+                                            ? 'me-9'
+                                            : ''}"
                                         >{isCreatorMember
                                             ? t("roomSettings.creatorLabel")
                                             : `${plLabel(memberPl)} (${memberPl})`}</span

@@ -172,3 +172,24 @@ export function serializePowerLevelTags(
 export function isMxcIcon(icon: PowerLevelTagIcon | null | undefined): boolean {
     return !!icon && icon.key.startsWith("mxc://");
 }
+
+export interface RoleChoice {
+    level: number;
+    label: string;
+}
+
+/**
+ * The roles a permission can require, highest first: the room's tags, and members
+ * at level 0 when no tag covers them.
+ */
+export function roleChoices(
+    tags: PowerLevelTags,
+    memberLabel: string,
+): RoleChoice[] {
+    const choices = sortedTagLevels(tags)
+        .filter((level) => level >= 0)
+        .map((level) => ({ level, label: tags[level].name }));
+    if (!choices.some((choice) => choice.level === 0))
+        choices.push({ level: 0, label: memberLabel });
+    return choices.sort((a, b) => b.level - a.level);
+}

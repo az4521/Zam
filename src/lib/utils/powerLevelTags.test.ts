@@ -9,6 +9,7 @@ import {
     tagForPowerLevel,
     POWER_LEVEL_TAGS_EVENT_TYPE,
     UNSTABLE_POWER_LEVEL_TAGS_EVENT_TYPE,
+    roleChoices,
 } from "./powerLevelTags";
 
 describe("event types", () => {
@@ -319,5 +320,29 @@ describe("isMxcIcon", () => {
         expect(isMxcIcon({ key: "https://example.org/x.png" })).toBe(false);
         expect(isMxcIcon(undefined)).toBe(false);
         expect(isMxcIcon(null)).toBe(false);
+    });
+});
+
+describe("roleChoices", () => {
+    it("adds members at level 0 when no role covers them", () => {
+        const choices = roleChoices(
+            { 50: { name: "Moderator" }, 100: { name: "Admin" } },
+            "Member",
+        );
+
+        expect(choices).toEqual([
+            { level: 100, label: "Admin" },
+            { level: 50, label: "Moderator" },
+            { level: 0, label: "Member" },
+        ]);
+    });
+
+    it("keeps the room's own name for level 0 and leaves out muted roles", () => {
+        const choices = roleChoices(
+            { [-1]: { name: "Muted" }, 0: { name: "Guest" } },
+            "Member",
+        );
+
+        expect(choices).toEqual([{ level: 0, label: "Guest" }]);
     });
 });

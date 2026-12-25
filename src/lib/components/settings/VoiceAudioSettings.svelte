@@ -560,7 +560,7 @@
                     : t("voiceAudioSettings.testMic")}
             </button>
         {/if}
-        {#if keyboardUsable() || settingsState.pushToTalk}
+        {#if keyboardUsable() || (settingsState.pushToTalk && pttBound)}
             <SettingRow
                 title={t("voiceAudioSettings.pushToTalk")}
                 hint={t("voiceAudioSettings.pushToTalkHint")}
