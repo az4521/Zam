@@ -4,6 +4,17 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.69.15
+
+🔄 **Changed**
+
+- **Tidier plugin settings.** The toggles in Settings > Plugins line up, and plugin names have more room on phones. The auto-update choice now has a visible label and says what the default currently does.
+
+🐛 **Fixed**
+
+- **New messages no longer appear above older ones** when you open a room after missing some of its messages. This could happen on matrix.org and other Synapse servers.
+- **Windows updates install when Zam is slow to quit.** The installer now closes Zam and waits for it before replacing its files.
+
 ## v1.69.14
 
 ✨ **New**
