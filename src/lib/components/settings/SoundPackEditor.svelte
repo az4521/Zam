@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Select from "$lib/components/ui/Select.svelte";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
     import { untrack } from "svelte";
@@ -494,11 +495,11 @@
                 {#snippet leading()}
                     {#if room}
                         <div class="grid gap-2 min-w-0">
-                            <select
+                            <Select
+                                label={t("soundboard.pack")}
+                                class="w-full"
                                 bind:value={selectedKey}
                                 disabled={uploading}
-                                aria-label={t("soundboard.pack")}
-                                class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
                             >
                                 {#each editablePacks as pack (pack.id)}
                                     <option value={pack.stateKey}
@@ -510,13 +511,13 @@
                                         >{t("soundboard.newPack")}</option
                                     >
                                 {/if}
-                            </select>
+                            </Select>
                             {#if selectedKey === "__new"}
                                 <input
                                     bind:value={newPackName}
                                     disabled={uploading}
                                     placeholder={t("soundboard.packName")}
-                                    class="min-w-0 bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+                                    class="field min-w-0"
                                 />
                             {/if}
                         </div>
@@ -579,7 +580,7 @@
 
     <div class="space-y-3">
         {#each packs as pack (pack.id)}
-            <div class="rounded bg-zam-backgroundTertiary overflow-hidden">
+            <div class="rounded bg-zam-raised overflow-hidden">
                 <div
                     class="flex items-center gap-2 px-3 py-2 border-b border-zam-divider"
                 >

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { keyboardUsable } from "$lib/stores/keyboard.svelte";
     import { t } from "$lib/i18n";
     import AppearanceSettings from "$lib/components/settings/AppearanceSettings.svelte";
     import MessagesMediaSettings from "$lib/components/settings/MessagesMediaSettings.svelte";
@@ -48,7 +49,20 @@
     import RichPresenceSettings from "$lib/components/settings/RichPresenceSettings.svelte";
     import { Capacitor } from "@capacitor/core";
     import { scrollBehavior } from "$lib/utils/motionPreference";
-    import { ChevronRight, ArrowLeft } from "lucide-svelte";
+    import { Search } from "lucide-svelte";
+    import Avatar from "$lib/components/ui/Avatar.svelte";
+    import GroupRow from "$lib/components/ui/GroupRow.svelte";
+    import PhonePages from "$lib/components/ui/PhonePages.svelte";
+    import SidebarRow from "$lib/components/ui/SidebarRow.svelte";
+    import {
+        ownAvatar,
+        ownName,
+        ownPresenceView,
+        ownShownUserId,
+    } from "$lib/stores/ownProfile.svelte";
+    import { verificationStatusState } from "$lib/stores/verificationStatus.svelte";
+    import { pageSlide } from "$lib/utils/pageTransition";
+    import { settingsIcon } from "$lib/utils/settingsIcons";
 
     interface Props {
         onClose: () => void;
@@ -93,14 +107,15 @@
     // Tabs with no content on this platform (General off packaged desktop)
     // are hidden from the nav and from search (audit UX-12), as are search
     // entries for single settings this platform doesn't show. Both facts are
-    // fixed for the page's lifetime, so a plain const is enough.
-    const platform = {
+    // fixed for the page's lifetime, except that a keyboard can show up.
+    const platform = $derived({
         desktopTray: isDesktopTray(),
         nativeApp: Capacitor.isNativePlatform(),
         // Always: the Matrix widgets switch is on the page on every build.
         richPresence: true,
-    };
-    const coreGroups = visibleSettingsGroups(platform);
+        keyboard: keyboardUsable(),
+    });
+    const coreGroups = $derived(visibleSettingsGroups(platform));
     // Plugin pages (zam.ui.addSettingsPage) get a group of their own.
     const pluginPages = $derived(
         (void pluginRegistry.tick,
@@ -123,10 +138,12 @@
             pluginPages.find((p) => p.id === id)?.label ?? settingsTabLabel(id)
         );
     }
-    const searchIndex = SETTINGS_SEARCH_INDEX.filter(
-        (e) =>
-            isSettingsTabAvailable(e.tab, platform) &&
-            (e.available?.(platform) ?? true),
+    const searchIndex = $derived(
+        SETTINGS_SEARCH_INDEX.filter(
+            (e) =>
+                isSettingsTabAvailable(e.tab, platform) &&
+                (e.available?.(platform) ?? true),
+        ),
     );
 
     let searchQuery = $state("");
@@ -199,49 +216,100 @@
         return () => clearSubPageIfOwner(goBackToList);
     });
 
-    // Plain `let`, not `$state`: these are transition bookkeeping, not view
-    // data. Reading them inside the effect below must register no dependency
-    // (and `bind:this` writing a `$state` ref would retrigger it). Nothing
-    // renders from them, so the non-reactivity the warning describes is the
-    // whole point.
-    // svelte-ignore non_reactive_update
-    let backButtonEl: HTMLButtonElement | null = null;
-    let categoryEls: Record<string, HTMLButtonElement | null> = {};
-    let sidebarEls: Record<string, HTMLButtonElement | null> = {};
+    let sidebarEls: Record<string, HTMLButtonElement | null> = $state({});
     let dialogEl: HTMLDivElement | null = null;
     let lastMode: string | null = null;
 
-    // EVERY mode change destroys the element that had focus — drilling in,
-    // backing out, and crossing the 768px breakpoint in either direction —
-    // dropping focus to <body>, outside the focus trap, where the trap's
-    // node-level keydown never fires and Tab escapes to the app shell behind
-    // the modal. So re-anchor focus on every change, including into "desktop"
-    // (never on first mount: focusTrap's rAF owns that). Writes no reactive
-    // state, so it cannot retrigger itself.
+    // Crossing the 768px breakpoint destroys the element that had focus and drops
+    // focus to <body>, outside the focus trap. Moves between the two phone pages
+    // are PhonePages' job.
     $effect(() => {
         const mode = view.mode;
-        // Free: the effect already depends on `view`, so reading a second
-        // property off the same object registers nothing new.
         const tab = mode === "list" ? null : view.tab;
-        if (lastMode === null || lastMode === mode) {
-            lastMode = mode;
-            return;
-        }
+        const crossed =
+            lastMode !== null &&
+            (lastMode === "desktop") !== (mode === "desktop");
         lastMode = mode;
-        // After the DOM is patched — `bind:this` has not necessarily landed yet.
+        if (!crossed) return;
         void tick().then(() => {
-            if (mode === "detail") backButtonEl?.focus();
-            else if (mode === "list") categoryEls[SETTINGS_TABS[0].id]?.focus();
-            else if (tab) sidebarEls[tab]?.focus();
+            if (mode === "desktop" && tab) sidebarEls[tab]?.focus();
+            else dialogEl?.querySelector("button")?.focus();
         });
     });
+
+    // Phones: the search field hides behind the icon in the header.
+    let searchOpen = $state(false);
+
+    function closeSearch() {
+        searchQuery = "";
+        searchOpen = false;
+    }
+
+    // The account row at the top stands for the Account page.
+    const phoneGroups = $derived(
+        settingsGroups
+            .map((group) => ({
+                ...group,
+                tabs: group.tabs.filter((tab) => tab.id !== "account"),
+            }))
+            .filter((group) => group.tabs.length > 0),
+    );
+
+    const ownPresence = $derived(ownPresenceView());
+
+    function tabNotice(id: SettingsTab): string | undefined {
+        const status = verificationStatusState.view;
+        if (id !== "security" || status?.tone !== "warning") return undefined;
+        return status.label;
+    }
 </script>
+
+{#snippet searchField()}
+    <input
+        type="search"
+        enterkeyhint="search"
+        bind:value={searchQuery}
+        onkeydown={onSearchKeydown}
+        placeholder={t("appSettings.searchSettings")}
+        aria-label={t("appSettings.searchSettings2")}
+        class="field w-full"
+    />
+{/snippet}
+
+{#snippet searchHits()}
+    <div
+        class="flex-1 overflow-y-auto py-2"
+        role="group"
+        aria-label={t("common.searchResults")}
+    >
+        {#if searchResults.length === 0}
+            <p class="px-6 py-8 text-sm text-zam-textMuted text-center">
+                {t("appSettings.noSettingsMatch2", { searchQuery })}
+            </p>
+        {:else}
+            {#each searchResults as result (result.tab + result.label)}
+                <button
+                    type="button"
+                    onclick={() => selectResult(result)}
+                    class="w-full flex items-center justify-between gap-3 px-6 py-3 text-start hover:bg-zam-messageHover transition-colors"
+                >
+                    <span class="min-w-0 truncate text-sm text-zam-textPrimary"
+                        >{result.label}</span
+                    >
+                    <span class="flex-shrink-0 text-xs text-zam-textMuted"
+                        >{settingsTabLabel(result.tab)}</span
+                    >
+                </button>
+            {/each}
+        {/if}
+    </div>
+{/snippet}
 
 <div class="fixed inset-0 z-50 flex items-center justify-center p-0 md:p-4">
     <button
         type="button"
         aria-label={t("common.closeDialog")}
-        class="absolute inset-0 bg-black/60"
+        class="absolute inset-0 bg-black/60 hidden md:block"
         onclick={onClose}
     ></button>
     <!-- No `onEscape` on purpose: focusTrap's node-level keydown fires BEFORE
@@ -253,58 +321,10 @@
         role="dialog"
         aria-modal="true"
         aria-labelledby="app-settings-title"
-        class="relative z-10 bg-zam-backgroundSecondary rounded-none md:rounded-xl shadow-2xl w-full max-w-2xl flex flex-col overflow-hidden h-[100dvh] md:h-[85dvh]"
+        class="relative z-10 bg-zam-backgroundSecondary rounded-none md:rounded-xl shadow-2xl w-full max-w-2xl flex flex-col overflow-hidden h-[100dvh] md:h-[85dvh] pt-safe md:pt-0"
         use:focusTrap
+        transition:pageSlide|global={{ enabled: interfaceState.isMobile }}
     >
-        <!-- Header. On a mobile sub-page the close button is replaced by a back
-             arrow and the title names the category. -->
-        <div
-            class="flex items-center gap-2 px-6 py-4 border-b border-zam-divider flex-shrink-0"
-        >
-            {#if view.mode === "detail"}
-                <button
-                    bind:this={backButtonEl}
-                    onclick={goBackToList}
-                    aria-label={t("appSettings.backToSettings")}
-                    class="-ms-2 p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors flex-shrink-0"
-                >
-                    <ArrowLeft class="mirror:-scale-x-100" size={20} />
-                </button>
-            {/if}
-            <h2
-                id="app-settings-title"
-                class="text-lg font-bold text-zam-textPrimary min-w-0 truncate flex-1"
-            >
-                {view.mode === "detail"
-                    ? tabLabel(view.tab)
-                    : t("common.settings")}
-            </h2>
-            <button
-                onclick={onClose}
-                aria-label={t("appSettings.closeSettings")}
-                class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors flex-shrink-0"
-            >
-                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                    <path
-                        d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
-                    />
-                </svg>
-            </button>
-        </div>
-
-        {#if view.mode !== "detail"}
-            <div class="px-6 py-3 border-b border-zam-divider flex-shrink-0">
-                <input
-                    type="search"
-                    bind:value={searchQuery}
-                    onkeydown={onSearchKeydown}
-                    placeholder={t("appSettings.searchSettings")}
-                    aria-label={t("appSettings.searchSettings2")}
-                    class="w-full px-3 py-2 rounded bg-zam-backgroundTertiary text-sm text-zam-textPrimary placeholder:text-zam-textMuted focus:outline-none focus:ring-2 focus:ring-zam-accent"
-                />
-            </div>
-        {/if}
-
         <!-- Always mounted so screen readers announce count changes while typing. -->
         <p class="sr-only" aria-live="polite">
             {#if searchActive}
@@ -316,118 +336,172 @@
             {/if}
         </p>
 
-        {#if searchActive}
-            <div
-                class="flex-1 overflow-y-auto py-2"
-                role="group"
-                aria-label={t("common.searchResults")}
-            >
-                {#if searchResults.length === 0}
-                    <p class="px-6 py-8 text-sm text-zam-textMuted text-center">
-                        {t("appSettings.noSettingsMatch2", { searchQuery })}
-                    </p>
-                {:else}
-                    {#each searchResults as result (result.tab + result.label)}
-                        <button
-                            type="button"
-                            onclick={() => selectResult(result)}
-                            class="w-full flex items-center justify-between gap-3 px-6 py-3 text-start hover:bg-zam-messageHover transition-colors"
-                        >
-                            <span
-                                class="min-w-0 truncate text-sm text-zam-textPrimary"
-                                >{result.label}</span
-                            >
-                            <span
-                                class="flex-shrink-0 text-xs text-zam-textMuted"
-                                >{settingsTabLabel(result.tab)}</span
-                            >
-                        </button>
-                    {/each}
-                {/if}
-            </div>
-        {:else if view.mode === "list"}
-            <!-- Mobile root: drill-down category list. -->
-            <nav class="flex-1 overflow-y-auto py-2">
-                {#each settingsGroups as group (group.title)}
-                    <div
-                        class="px-6 pt-4 pb-1 text-xs font-semibold uppercase tracking-wide text-zam-textMuted"
-                    >
-                        {group.title}
-                    </div>
-                    {#each group.tabs as tab (tab.id)}
-                        <button
-                            bind:this={categoryEls[tab.id]}
-                            onclick={() => selectTab(tab.id)}
-                            class="w-full flex items-center justify-between gap-3 px-6 py-3.5 text-start text-base font-medium text-zam-textPrimary hover:bg-zam-messageHover active:bg-zam-messageHover transition-colors"
-                        >
-                            <span class="min-w-0 truncate">{tab.label}</span>
-                            <ChevronRight
-                                size={20}
-                                aria-hidden="true"
-                                class="mirror:-scale-x-100 flex-shrink-0 text-zam-textMuted"
-                            />
-                        </button>
-                    {/each}
-                {/each}
-            </nav>
-        {:else if view.mode === "detail"}
-            <!-- Mobile sub-page: one category, full screen. -->
-            <div
-                bind:this={contentEl}
-                class="flex-1 overflow-y-auto p-4 min-w-0"
-            >
-                {#key view.tab}
-                    <div
-                        in:fade={{ duration: motionOK() ? 120 : 0 }}
-                        class="min-w-0"
-                    >
-                        {@render panel(view.tab)}
-                    </div>
-                {/key}
-            </div>
+        {#if view.mode !== "desktop"}
+            {@render phonePages()}
         {:else}
-            <!-- Desktop: category sidebar beside the active panel. -->
-            <div class="flex flex-row flex-1 min-h-0">
-                <nav
-                    class="flex flex-col flex-shrink-0 w-40 gap-0.5 border-e border-zam-divider px-2 py-3 min-h-0 overflow-y-auto overscroll-contain"
+            <div
+                class="flex items-center gap-2 px-6 py-4 border-b border-zam-divider flex-shrink-0"
+            >
+                <h2
+                    id="app-settings-title"
+                    class="text-lg font-bold text-zam-textPrimary min-w-0 truncate flex-1"
                 >
-                    {#each settingsGroups as group (group.title)}
-                        <div
-                            class="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-zam-textMuted"
-                        >
-                            {group.title}
-                        </div>
-                        {#each group.tabs as tab (tab.id)}
-                            <button
-                                bind:this={sidebarEls[tab.id]}
-                                onclick={() => selectTab(tab.id)}
-                                class="flex-shrink-0 w-full whitespace-nowrap text-start px-3 py-2 rounded text-sm font-medium transition-colors"
-                                class:bg-zam-messageHover={view.tab === tab.id}
-                                class:text-zam-textPrimary={view.tab === tab.id}
-                                class:text-zam-textMuted={view.tab !== tab.id}
-                                >{tab.label}</button
-                            >
-                        {/each}
-                    {/each}
-                </nav>
-
-                <div
-                    bind:this={contentEl}
-                    class="flex-1 overflow-y-auto p-6 min-w-0"
+                    {t("common.settings")}
+                </h2>
+                <button
+                    onclick={onClose}
+                    aria-label={t("appSettings.closeSettings")}
+                    class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors flex-shrink-0"
                 >
-                    {#key view.tab}
-                        <div
-                            in:fade={{ duration: motionOK() ? 120 : 0 }}
-                            class="min-w-0"
-                        >
-                            {@render panel(view.tab)}
-                        </div>
-                    {/key}
-                </div>
+                    <svg
+                        class="w-5 h-5"
+                        fill="currentColor"
+                        viewBox="0 0 24 24"
+                    >
+                        <path
+                            d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+                        />
+                    </svg>
+                </button>
             </div>
+
+            <div class="px-6 py-3 border-b border-zam-divider flex-shrink-0">
+                {@render searchField()}
+            </div>
+            {#if searchActive}
+                {@render searchHits()}
+            {:else}
+                <!-- Desktop: category sidebar beside the active panel. -->
+                <div class="flex flex-row flex-1 min-h-0">
+                    <nav
+                        class="flex flex-col flex-shrink-0 w-[196px] gap-0.5 border-e border-zam-divider px-2 py-3 min-h-0 overflow-y-auto overscroll-contain"
+                    >
+                        {#each settingsGroups as group (group.title)}
+                            <div
+                                class="px-2 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-zam-textMuted"
+                            >
+                                {group.title}
+                            </div>
+                            {#each group.tabs as tab (tab.id)}
+                                <SidebarRow
+                                    bind:element={sidebarEls[tab.id]}
+                                    label={tab.label}
+                                    icon={settingsIcon(tab.id)}
+                                    selected={view.tab === tab.id}
+                                    onclick={() => selectTab(tab.id)}
+                                />
+                            {/each}
+                        {/each}
+                    </nav>
+
+                    <div
+                        bind:this={contentEl}
+                        class="flex-1 overflow-y-auto p-6 min-w-0"
+                    >
+                        {#key view.tab}
+                            <div
+                                in:fade={{ duration: motionOK() ? 120 : 0 }}
+                                class="min-w-0"
+                            >
+                                {@render panel(view.tab)}
+                            </div>
+                        {/key}
+                    </div>
+                </div>
+            {/if}
         {/if}
     </div>
 </div>
+
+{#snippet phonePages()}
+    <PhonePages
+        titleId="app-settings-title"
+        title={t("common.settings")}
+        detailTitle={view.mode === "detail" ? tabLabel(view.tab) : null}
+        onClose={searchOpen ? closeSearch : onClose}
+        onBack={goBackToList}
+    >
+        {#snippet actions()}
+            <button
+                type="button"
+                onclick={() =>
+                    searchOpen ? closeSearch() : (searchOpen = true)}
+                aria-label={t("appSettings.searchSettings2")}
+                aria-expanded={searchOpen}
+                class="w-11 h-11 flex-shrink-0 grid place-items-center text-zam-textMuted"
+            >
+                <Search size={20} />
+            </button>
+        {/snippet}
+
+        {#if searchOpen}
+            <div class="px-3 pt-3 flex-shrink-0">
+                {@render searchField()}
+            </div>
+        {/if}
+        {#if searchActive}
+            {@render searchHits()}
+        {:else}
+            <nav class="flex-1 overflow-y-auto overscroll-contain p-3 pb-safe">
+                <div class="row-group">
+                    <GroupRow
+                        title={settingsTabLabel("account")}
+                        onclick={() => selectTab("account")}
+                    >
+                        <span class="relative flex-shrink-0 my-1">
+                            <Avatar
+                                src={ownAvatar()}
+                                name={ownShownUserId() || "?"}
+                                id={ownShownUserId()}
+                                size={36}
+                            />
+                            {#if ownPresence.shown}
+                                <span
+                                    title={ownPresence.label}
+                                    class="absolute -bottom-0.5 -end-0.5 w-3 h-3 rounded-full border-2 border-zam-raised {ownPresence.dotClass}"
+                                ></span>
+                            {/if}
+                        </span>
+                        <span class="flex-1 min-w-0">
+                            <span
+                                class="block truncate font-semibold streamer-hide"
+                                >{ownName()}</span
+                            >
+                            <span
+                                class="block truncate text-xs text-zam-textMuted streamer-hide"
+                                >{ownShownUserId()}</span
+                            >
+                        </span>
+                    </GroupRow>
+                </div>
+                {#each phoneGroups as group (group.title)}
+                    <h3
+                        class="mt-3.5 mb-1.5 text-xs font-semibold uppercase tracking-wide text-zam-textMuted"
+                    >
+                        {group.title}
+                    </h3>
+                    <div class="row-group">
+                        {#each group.tabs as tab (tab.id)}
+                            <GroupRow
+                                title={tab.label}
+                                icon={settingsIcon(tab.id)}
+                                value={tabNotice(tab.id)}
+                                valueClass="text-zam-warning"
+                                onclick={() => selectTab(tab.id)}
+                            />
+                        {/each}
+                    </div>
+                {/each}
+            </nav>
+        {/if}
+
+        {#snippet detail()}
+            {#if view.mode === "detail"}
+                {@render panel(view.tab)}
+            {/if}
+        {/snippet}
+    </PhonePages>
+{/snippet}
 
 {#snippet panel(tab: SettingsTab)}
     {#if tab === "account"}

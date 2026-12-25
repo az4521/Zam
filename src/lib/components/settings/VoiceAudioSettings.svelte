@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { keyboardUsable } from "$lib/stores/keyboard.svelte";
+    import Select from "$lib/components/ui/Select.svelte";
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import {
         VIDEO_CODECS,
         VIDEO_CODEC_LABELS,
@@ -483,7 +486,7 @@
     });
 
     const selectClass =
-        "w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50";
+        "w-full bg-zam-raised text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50";
 
     // The user's own join sound (soundboard.ts): one of their sounds, kept in
     // their pack's account data.
@@ -518,8 +521,9 @@
         >
             {t("voiceAudioSettings.inputDevice")}
         </p>
-        <select
-            class={selectClass}
+        <Select
+            label={t("voiceAudioSettings.inputDevice")}
+            class="w-full"
             value={settingsState.audioInputDeviceId ?? ""}
             onchange={(e) => pickInput(e.currentTarget.value)}
         >
@@ -527,7 +531,7 @@
             {#each inputs as d (d.id)}
                 <option value={d.id}>{d.label}</option>
             {/each}
-        </select>
+        </Select>
         {#if inputFallback}
             <p class="text-xs text-zam-warning mt-1">
                 {t("voiceAudioSettings.savedMicrophoneNotFoundUsingThe")}
@@ -537,7 +541,7 @@
             <p class="text-xs text-zam-danger mt-2">{micError}</p>
         {:else}
             <div
-                class="mt-3 h-2 rounded bg-zam-backgroundTertiary overflow-hidden"
+                class="mt-3 h-2 rounded bg-zam-raised overflow-hidden"
                 title={t("voiceAudioSettings.microphoneLevel")}
             >
                 <div
@@ -549,40 +553,36 @@
                 onclick={() => void toggleLoopback()}
                 class="mt-2 px-3 py-1 rounded text-xs font-medium {loopbackOn
                     ? 'bg-zam-accent text-white'
-                    : 'bg-zam-backgroundTertiary text-zam-textMuted hover:bg-zam-messageHover'}"
+                    : 'bg-zam-raised text-zam-textMuted hover:bg-zam-messageHover'}"
             >
                 {loopbackOn
                     ? t("voiceAudioSettings.stopTest")
                     : t("voiceAudioSettings.testMic")}
             </button>
         {/if}
-        <div class="mt-3 flex items-center gap-3">
-            <div class="flex-1">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("voiceAudioSettings.pushToTalk")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("voiceAudioSettings.pushToTalkHint")}
-                </p>
-                {#if pttNeedsKey}
-                    <p class="text-xs text-zam-warning mt-1">
-                        {t("voiceAudioSettings.pushToTalkNoKey")}
-                        <button
-                            type="button"
-                            class="underline text-zam-accent hover:no-underline"
-                            onclick={() => openAppSettingsTab("keybinds")}
-                        >
-                            {t("voiceAudioSettings.pushToTalkSetKey")}
-                        </button>
-                    </p>
-                {/if}
-            </div>
-            <ToggleSwitch
-                checked={settingsState.pushToTalk && pttBound}
-                onChange={togglePushToTalk}
-                label={t("voiceAudioSettings.pushToTalk")}
-            />
-        </div>
+        {#if keyboardUsable() || settingsState.pushToTalk}
+            <SettingRow
+                title={t("voiceAudioSettings.pushToTalk")}
+                hint={t("voiceAudioSettings.pushToTalkHint")}
+                >{#snippet details()}{#if pttNeedsKey}
+                        <p class="text-xs text-zam-warning mt-1">
+                            {t("voiceAudioSettings.pushToTalkNoKey")}
+                            <button
+                                type="button"
+                                class="underline text-zam-accent hover:no-underline"
+                                onclick={() => openAppSettingsTab("keybinds")}
+                            >
+                                {t("voiceAudioSettings.pushToTalkSetKey")}
+                            </button>
+                        </p>
+                    {/if}{/snippet}
+                <ToggleSwitch
+                    checked={settingsState.pushToTalk && pttBound}
+                    onChange={togglePushToTalk}
+                    label={t("voiceAudioSettings.pushToTalk")}
+                />
+            </SettingRow>
+        {/if}
     </section>
 
     <section>
@@ -592,8 +592,9 @@
             {t("voiceAudioSettings.outputDevice")}
         </p>
         {#if outputMode === "picker"}
-            <select
-                class={selectClass}
+            <Select
+                label={t("voiceAudioSettings.outputDevice")}
+                class="w-full"
                 value={settingsState.audioOutputDeviceId ?? ""}
                 onchange={(e) => pickOutput(e.currentTarget.value)}
             >
@@ -601,11 +602,11 @@
                 {#each outputs as d (d.id)}
                     <option value={d.id}>{d.label}</option>
                 {/each}
-            </select>
+            </Select>
         {:else if outputMode === "browser-prompt"}
             <button
                 onclick={() => void chooseOutputViaBrowser()}
-                class="px-3 py-1.5 rounded bg-zam-backgroundTertiary text-sm text-zam-textPrimary hover:bg-zam-messageHover"
+                class="button button-secondary"
             >
                 {t("voiceAudioSettings.chooseOutputDevice")}
             </button>
@@ -618,15 +619,12 @@
             <button
                 onclick={() =>
                     void playSpeakerTestTone(settingsState.audioOutputDeviceId)}
-                class="mt-2 px-3 py-1 rounded text-xs font-medium bg-zam-backgroundTertiary text-zam-textMuted hover:bg-zam-messageHover"
+                class="mt-2 px-3 py-1 rounded text-xs font-medium bg-zam-raised text-zam-textMuted hover:bg-zam-messageHover"
             >
                 {t("voiceAudioSettings.testSpeaker")}
             </button>
         {/if}
-        <div class="mt-3 flex items-center gap-3">
-            <p class="text-sm text-zam-textPrimary flex-shrink-0">
-                {t("voiceAudioSettings.callVolume")}
-            </p>
+        <SettingRow title={t("voiceAudioSettings.callVolume")} wideControl>
             <input
                 type="range"
                 min="0"
@@ -640,16 +638,11 @@
                     setVoiceOutputVolume(v);
                 }}
             />
-        </div>
-        <div class="mt-3 flex items-center gap-3">
-            <div class="flex-1">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("voiceAudioSettings.normalizeVoices")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("voiceAudioSettings.normalizeVoicesHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("voiceAudioSettings.normalizeVoices")}
+            hint={t("voiceAudioSettings.normalizeVoicesHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.normalizeCallAudio}
                 onChange={(v) => {
@@ -658,16 +651,11 @@
                 }}
                 label={t("voiceAudioSettings.normalizeVoices")}
             />
-        </div>
-        <div class="mt-3 flex items-center gap-3">
-            <div class="flex-1">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("voiceAudioSettings.normalizeSoundboard")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("voiceAudioSettings.normalizeSoundboardHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("voiceAudioSettings.normalizeSoundboard")}
+            hint={t("voiceAudioSettings.normalizeSoundboardHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.normalizeSoundboard}
                 onChange={(v) => {
@@ -676,16 +664,11 @@
                 }}
                 label={t("voiceAudioSettings.normalizeSoundboard")}
             />
-        </div>
-        <div class="mt-3 flex items-center gap-3">
-            <div class="flex-1">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("voiceAudioSettings.shareVocalCut")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("voiceAudioSettings.shareVocalCutHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("voiceAudioSettings.shareVocalCut")}
+            hint={t("voiceAudioSettings.shareVocalCutHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.shareVocalCut}
                 onChange={(v) => {
@@ -696,17 +679,12 @@
                 }}
                 label={t("voiceAudioSettings.shareVocalCut")}
             />
-        </div>
+        </SettingRow>
         {#if settingsState.shareVocalCut}
-            <div class="mt-3 ms-4 flex items-center gap-3">
-                <div class="flex-1">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("voiceAudioSettings.shareVocalCutOnlyTalking")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("voiceAudioSettings.shareVocalCutOnlyTalkingHint")}
-                    </p>
-                </div>
+            <SettingRow
+                title={t("voiceAudioSettings.shareVocalCutOnlyTalking")}
+                hint={t("voiceAudioSettings.shareVocalCutOnlyTalkingHint")}
+            >
                 <ToggleSwitch
                     checked={settingsState.shareVocalCutOnlyTalking}
                     onChange={(v) => {
@@ -717,11 +695,11 @@
                     }}
                     label={t("voiceAudioSettings.shareVocalCutOnlyTalking")}
                 />
-            </div>
+            </SettingRow>
         {/if}
         {#if voiceCallState.connState === "connected"}
             <div
-                class="mt-3 h-2 rounded bg-zam-backgroundTertiary overflow-hidden"
+                class="mt-3 h-2 rounded bg-zam-raised overflow-hidden"
                 title={t("voiceAudioSettings.incomingCallAudio")}
             >
                 <div
@@ -741,55 +719,41 @@
         >
             {t("voiceAudioSettings.voiceProcessing")}
         </p>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1">
-                <label
-                    for="noise-suppression-mode"
-                    class="text-sm text-zam-textPrimary"
-                >
-                    {t("voiceAudioSettings.noiseSuppression")}
-                </label>
-                <p class="text-xs text-zam-textMuted">
-                    {isPluginFilterKey(nsMode)
-                        ? !dfSupported
-                            ? t("voiceAudioSettings.nsPluginUnsupported")
-                            : !nsFilter
-                              ? t("voiceAudioSettings.nsPluginUnavailable")
-                              : !micFilterUsable(nsFilter)
-                                ? t("voiceAudioSettings.nsPluginCantRun")
-                                : (nsFilter.description ??
-                                  t("voiceAudioSettings.nsPluginHint"))
-                        : settingsState.noiseSuppressionMode ===
-                                "fastenhancer" ||
-                            settingsState.noiseSuppressionMode ===
-                                "fastenhancer-tiny"
-                          ? !feSupported
-                              ? t(
-                                    "voiceAudioSettings.nsFastEnhancerUnsupported",
-                                )
-                              : settingsState.noiseSuppressionMode ===
-                                  "fastenhancer"
-                                ? t("voiceAudioSettings.nsFastEnhancerHint")
-                                : t("voiceAudioSettings.nsFastEnhancerTinyHint")
-                          : settingsState.noiseSuppressionMode === "rnnoise"
-                            ? rnnSupported
-                                ? t("voiceAudioSettings.nsRnnoiseHint")
-                                : t("voiceAudioSettings.nsRnnoiseUnsupported")
-                            : settingsState.noiseSuppressionMode ===
-                                "deepfilter"
-                              ? dfSupported
-                                  ? t("voiceAudioSettings.nsDeepFilterHint")
-                                  : t(
-                                        "voiceAudioSettings.nsDeepFilterUnsupported",
-                                    )
-                              : settingsState.noiseSuppressionMode === "browser"
-                                ? t("voiceAudioSettings.nsBrowserHint")
-                                : t("voiceAudioSettings.nsOffHint")}
-                </p>
-            </div>
-            <select
+        <SettingRow
+            controlId="noise-suppression-mode"
+            title={t("voiceAudioSettings.noiseSuppression")}
+            hint={isPluginFilterKey(nsMode)
+                ? !dfSupported
+                    ? t("voiceAudioSettings.nsPluginUnsupported")
+                    : !nsFilter
+                      ? t("voiceAudioSettings.nsPluginUnavailable")
+                      : !micFilterUsable(nsFilter)
+                        ? t("voiceAudioSettings.nsPluginCantRun")
+                        : (nsFilter.description ??
+                          t("voiceAudioSettings.nsPluginHint"))
+                : settingsState.noiseSuppressionMode === "fastenhancer" ||
+                    settingsState.noiseSuppressionMode === "fastenhancer-tiny"
+                  ? !feSupported
+                      ? t("voiceAudioSettings.nsFastEnhancerUnsupported")
+                      : settingsState.noiseSuppressionMode === "fastenhancer"
+                        ? t("voiceAudioSettings.nsFastEnhancerHint")
+                        : t("voiceAudioSettings.nsFastEnhancerTinyHint")
+                  : settingsState.noiseSuppressionMode === "rnnoise"
+                    ? rnnSupported
+                        ? t("voiceAudioSettings.nsRnnoiseHint")
+                        : t("voiceAudioSettings.nsRnnoiseUnsupported")
+                    : settingsState.noiseSuppressionMode === "deepfilter"
+                      ? dfSupported
+                          ? t("voiceAudioSettings.nsDeepFilterHint")
+                          : t("voiceAudioSettings.nsDeepFilterUnsupported")
+                      : settingsState.noiseSuppressionMode === "browser"
+                        ? t("voiceAudioSettings.nsBrowserHint")
+                        : t("voiceAudioSettings.nsOffHint")}
+        >
+            <Select
+                label={t("voiceAudioSettings.noiseSuppression")}
+                variant="row"
                 id="noise-suppression-mode"
-                class="flex-shrink-0 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
                 value={settingsState.noiseSuppressionMode}
                 onchange={(e) => {
                     setNoiseSuppressionMode(
@@ -825,20 +789,13 @@
                     >{t("voiceAudioSettings.nsBrowser")}</option
                 >
                 <option value="off">{t("voiceAudioSettings.nsOff")}</option>
-            </select>
-        </div>
+            </Select>
+        </SettingRow>
         {#if gpuSupported && noiseSuppressionHasGpu(settingsState.noiseSuppressionMode)}
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            <SettingRow
+                title={t("voiceAudioSettings.noiseSuppressionGpu")}
+                hint={t("voiceAudioSettings.noiseSuppressionGpuHint")}
             >
-                <div class="flex-1">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("voiceAudioSettings.noiseSuppressionGpu")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("voiceAudioSettings.noiseSuppressionGpuHint")}
-                    </p>
-                </div>
                 <ToggleSwitch
                     checked={noiseSuppressionUsesGpu(
                         settingsState.noiseSuppressionMode,
@@ -853,12 +810,9 @@
                     }}
                     label={t("voiceAudioSettings.noiseSuppressionGpu")}
                 />
-            </div>
+            </SettingRow>
         {/if}
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <p class="flex-1 text-sm text-zam-textPrimary">
-                {t("voiceAudioSettings.echoCancellation")}
-            </p>
+        <SettingRow title={t("voiceAudioSettings.echoCancellation")}>
             <ToggleSwitch
                 checked={settingsState.echoCancellation}
                 onChange={(v) => {
@@ -867,55 +821,42 @@
                 }}
                 label={t("voiceAudioSettings.echoCancellation")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("voiceAudioSettings.meshRelayOnly")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("voiceAudioSettings.meshRelayOnlyHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("voiceAudioSettings.meshRelayOnly")}
+            hint={t("voiceAudioSettings.meshRelayOnlyHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.meshRelayOnly}
                 onChange={setMeshRelayOnly}
                 label={t("voiceAudioSettings.meshRelayOnly")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("voiceAudioSettings.meshPublicStun")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("voiceAudioSettings.meshPublicStunHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("voiceAudioSettings.meshPublicStun")}
+            hint={t("voiceAudioSettings.meshPublicStunHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.meshPublicStun}
                 onChange={setMeshPublicStun}
                 label={t("voiceAudioSettings.meshPublicStun")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1">
-                <label for="mic-gain-mode" class="text-sm text-zam-textPrimary">
-                    {t("voiceAudioSettings.autoGainControl")}
-                </label>
-                <p class="text-xs text-zam-textMuted">
-                    {settingsState.micGainMode === "normalize"
-                        ? t("voiceAudioSettings.agcNormalizeHint")
-                        : settingsState.micGainMode === "zam"
-                          ? t("voiceAudioSettings.agcZamHint")
-                          : settingsState.micGainMode === "browser"
-                            ? t("voiceAudioSettings.agcBrowserHint")
-                            : t("voiceAudioSettings.agcOffHint")}
-                </p>
-            </div>
-            <select
+        </SettingRow>
+        <SettingRow
+            controlId="mic-gain-mode"
+            title={t("voiceAudioSettings.autoGainControl")}
+            hint={settingsState.micGainMode === "normalize"
+                ? t("voiceAudioSettings.agcNormalizeHint")
+                : settingsState.micGainMode === "zam"
+                  ? t("voiceAudioSettings.agcZamHint")
+                  : settingsState.micGainMode === "browser"
+                    ? t("voiceAudioSettings.agcBrowserHint")
+                    : t("voiceAudioSettings.agcOffHint")}
+        >
+            <Select
+                label={t("voiceAudioSettings.autoGainControl")}
+                variant="row"
                 id="mic-gain-mode"
-                class="flex-shrink-0 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
                 value={settingsState.micGainMode}
                 onchange={(e) => {
                     setMicGainMode(
@@ -932,8 +873,8 @@
                     >{t("voiceAudioSettings.agcBrowser")}</option
                 >
                 <option value="off">{t("voiceAudioSettings.agcOff")}</option>
-            </select>
-        </div>
+            </Select>
+        </SettingRow>
     </section>
 
     <section>
@@ -942,8 +883,9 @@
         >
             {t("voiceAudioSettings.camera")}
         </p>
-        <select
-            class={selectClass}
+        <Select
+            label={t("voiceAudioSettings.camera")}
+            class="w-full"
             value={settingsState.cameraDisabled
                 ? CAMERA_DISABLED
                 : (settingsState.videoInputDeviceId ?? "")}
@@ -956,36 +898,26 @@
             {#each cameras as d (d.id)}
                 <option value={d.id}>{d.label}</option>
             {/each}
-        </select>
-        <div class="flex items-center justify-between py-2">
-            <div>
-                <div class="text-sm font-medium text-zam-textPrimary">
-                    {t("voiceAudioSettings.mirrorMyCamera")}
-                </div>
-                <div class="text-xs text-zam-textMuted">
-                    {t("voiceAudioSettings.flipYourOwnPreviewOthersAlways")}
-                </div>
-            </div>
+        </Select>
+        <SettingRow
+            title={t("voiceAudioSettings.mirrorMyCamera")}
+            hint={t("voiceAudioSettings.flipYourOwnPreviewOthersAlways")}
+        >
             <ToggleSwitch
                 checked={settingsState.mirrorCamera}
                 onChange={(v) => setMirrorCamera(v)}
                 label={t("voiceAudioSettings.mirrorMyCamera")}
             />
-        </div>
-        <div class="flex items-center justify-between gap-3 py-2">
-            <div>
-                <div class="text-sm font-medium text-zam-textPrimary">
-                    {t("voiceAudioSettings.videoCodec")}
-                </div>
-                <div class="text-xs text-zam-textMuted">
-                    {t("voiceAudioSettings.videoCodecHint")}
-                </div>
-            </div>
-            <select
-                class="bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-2 py-1.5 border border-zam-divider focus:outline-none focus:ring-2 focus:ring-zam-accent"
+        </SettingRow>
+        <SettingRow
+            title={t("voiceAudioSettings.videoCodec")}
+            hint={t("voiceAudioSettings.videoCodecHint")}
+        >
+            <Select
+                label={t("voiceAudioSettings.videoCodec")}
+                variant="row"
                 value={settingsState.callVideoCodec}
                 onchange={(e) => setCallVideoCodec(e.currentTarget.value)}
-                aria-label={t("voiceAudioSettings.videoCodec")}
             >
                 <option value="auto"
                     >{t("voiceAudioSettings.videoCodecAuto")}</option
@@ -993,8 +925,8 @@
                 {#each VIDEO_CODECS as codec (codec)}
                     <option value={codec}>{VIDEO_CODEC_LABELS[codec]}</option>
                 {/each}
-            </select>
-        </div>
+            </Select>
+        </SettingRow>
         <div class="py-2">
             <div class="text-sm font-medium text-zam-textPrimary">
                 {t("voiceAudioSettings.cannotWatch")}
@@ -1011,7 +943,7 @@
                         aria-pressed={blocked}
                         class="px-2.5 py-1 rounded text-xs font-medium border transition-colors {blocked
                             ? 'bg-zam-accent text-white border-zam-accent'
-                            : 'bg-zam-backgroundTertiary text-zam-textMuted border-transparent hover:bg-zam-messageHover'}"
+                            : 'bg-zam-raised text-zam-textMuted border-transparent hover:bg-zam-messageHover'}"
                         onclick={() => {
                             setBlockedDecodeCodecs(
                                 blocked
@@ -1031,30 +963,23 @@
                 {/each}
             </div>
         </div>
-        <div class="flex items-center justify-between gap-3 py-2">
-            <div>
-                <div class="text-sm font-medium text-zam-textPrimary">
-                    {t("voiceAudioSettings.adaptiveStream")}
-                </div>
-                <div class="text-xs text-zam-textMuted">
-                    {t("voiceAudioSettings.adaptiveStreamHint")}
-                </div>
-            </div>
+        <SettingRow
+            title={t("voiceAudioSettings.adaptiveStream")}
+            hint={t("voiceAudioSettings.adaptiveStreamHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.adaptiveStream}
                 onChange={(v) => setAdaptiveStream(v)}
                 label={t("voiceAudioSettings.adaptiveStream")}
             />
-        </div>
-        <div class="mt-3">
-            <div class="text-sm text-zam-textPrimary">
-                {t("voiceAudioSettings.shareSmoothing")}
-            </div>
-            <div class="text-xs text-zam-textMuted mb-1">
-                {t("voiceAudioSettings.shareSmoothingHint")}
-            </div>
-            <select
-                class={selectClass}
+        </SettingRow>
+        <SettingRow
+            title={t("voiceAudioSettings.shareSmoothing")}
+            hint={t("voiceAudioSettings.shareSmoothingHint")}
+        >
+            <Select
+                label={t("voiceAudioSettings.shareSmoothing")}
+                variant="row"
                 value={String(settingsState.shareSmoothingMs)}
                 onchange={(e) => {
                     setShareSmoothingMs(Number(e.currentTarget.value));
@@ -1068,14 +993,14 @@
                 <option value="170">170 ms</option>
                 <option value="250">250 ms</option>
                 <option value="400">400 ms</option>
-            </select>
-        </div>
+            </Select>
+        </SettingRow>
         {#if !settingsState.cameraDisabled}
             <button
                 onclick={() => void toggleCamera()}
                 class="mt-2 px-3 py-1 rounded text-xs font-medium {cameraOn
                     ? 'bg-zam-accent text-white'
-                    : 'bg-zam-backgroundTertiary text-zam-textMuted hover:bg-zam-messageHover'}"
+                    : 'bg-zam-raised text-zam-textMuted hover:bg-zam-messageHover'}"
             >
                 {cameraOn
                     ? t("voiceAudioSettings.stopPreview")
@@ -1103,10 +1028,7 @@
         >
             {t("voiceAudioSettings.callSounds")}
         </p>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <p class="flex-1 text-sm text-zam-textPrimary">
-                {t("voiceAudioSettings.playCallSounds")}
-            </p>
+        <SettingRow title={t("voiceAudioSettings.playCallSounds")}>
             <ToggleSwitch
                 checked={settingsState.callSoundsEnabled}
                 onChange={(v) => {
@@ -1116,11 +1038,8 @@
                 }}
                 label={t("voiceAudioSettings.playCallSounds")}
             />
-        </div>
-        <div class="mt-3 flex items-center gap-3">
-            <p class="text-sm text-zam-textPrimary flex-shrink-0">
-                {t("voiceAudioSettings.soundVolume")}
-            </p>
+        </SettingRow>
+        <SettingRow title={t("voiceAudioSettings.soundVolume")} wideControl>
             <input
                 type="range"
                 min="0"
@@ -1135,41 +1054,29 @@
                 }}
                 onchange={() => playCallSound("selfJoin")}
             />
-        </div>
-        <div
-            class="mt-3 flex items-center gap-3 py-2 border-t border-zam-divider"
+        </SettingRow>
+        <SettingRow
+            title={t("voiceAudioSettings.customJoinSounds")}
+            hint={t("voiceAudioSettings.customJoinSoundsHint")}
         >
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("voiceAudioSettings.customJoinSounds")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("voiceAudioSettings.customJoinSoundsHint")}
-                </p>
-            </div>
             <ToggleSwitch
                 checked={settingsState.customJoinSounds}
                 onChange={(v) => setCustomJoinSounds(v)}
                 label={t("voiceAudioSettings.customJoinSounds")}
             />
-        </div>
-        <div class="mt-2 flex items-center gap-3">
-            <div class="flex-1 min-w-0">
-                <label
-                    for="own-join-sound"
-                    class="block text-sm text-zam-textPrimary"
-                >
-                    {t("voiceAudioSettings.yourJoinSound")}
-                </label>
-                <p class="text-xs text-zam-textMuted">
-                    {ownSounds.length > 0
-                        ? t("voiceAudioSettings.yourJoinSoundHint")
-                        : t("voiceAudioSettings.yourJoinSoundEmpty")}
-                </p>
-            </div>
-            <select
+        </SettingRow>
+        <SettingRow
+            controlId="own-join-sound"
+            title={t("voiceAudioSettings.yourJoinSound")}
+            hint={ownSounds.length > 0
+                ? t("voiceAudioSettings.yourJoinSoundHint")
+                : t("voiceAudioSettings.yourJoinSoundEmpty")}
+        >
+            <Select
+                variant="row"
+                label={t("voiceAudioSettings.yourJoinSound")}
+                class="max-w-[45%]"
                 id="own-join-sound"
-                class="flex-shrink-0 max-w-[45%] bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
                 value={joinSoundName}
                 disabled={joinSoundSaving ||
                     (ownSounds.length === 0 && joinSoundName === "")}
@@ -1183,8 +1090,8 @@
                             : ""}{sound.name}
                     </option>
                 {/each}
-            </select>
-        </div>
+            </Select>
+        </SettingRow>
     </section>
 
     <section>
@@ -1193,15 +1100,10 @@
         >
             {t("voiceAudioSettings.ringing")}
         </p>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("voiceAudioSettings.ringForIncomingDmCalls")}
-                </p>
-                <p class="text-xs text-zam-textMuted mt-0.5">
-                    {t("voiceAudioSettings.directMessagesRingRoomsNeverDo")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("voiceAudioSettings.ringForIncomingDmCalls")}
+            hint={t("voiceAudioSettings.directMessagesRingRoomsNeverDo")}
+        >
             <ToggleSwitch
                 checked={settingsState.ringEnabled}
                 onChange={(v) => {
@@ -1225,34 +1127,24 @@
                 }}
                 label={t("voiceAudioSettings.ringForIncomingDmCalls")}
             />
-        </div>
+        </SettingRow>
         {#if ringNotifyHint}
             <p class="text-xs text-zam-danger mt-2">{ringNotifyHint}</p>
         {/if}
         {#if settingsState.ringEnabled && !fullScreenCallsGranted}
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            <SettingRow
+                title={t("voiceAudioSettings.fullScreenCalls")}
+                hint={t("voiceAudioSettings.fullScreenCallsHint")}
             >
-                <div class="flex-1">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("voiceAudioSettings.fullScreenCalls")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted mt-0.5">
-                        {t("voiceAudioSettings.fullScreenCallsHint")}
-                    </p>
-                </div>
                 <button
                     onclick={() => void openFullScreenCallSettings()}
-                    class="px-3 py-1.5 rounded bg-zam-backgroundTertiary text-sm text-zam-textPrimary hover:bg-zam-messageHover flex-shrink-0"
+                    class="button button-secondary flex-shrink-0"
                 >
                     {t("voiceAudioSettings.fullScreenCallsAllow")}
                 </button>
-            </div>
+            </SettingRow>
         {/if}
-        <div class="mt-3 flex items-center gap-3">
-            <p class="text-sm text-zam-textPrimary flex-shrink-0">
-                {t("voiceAudioSettings.ringtoneVolume")}
-            </p>
+        <SettingRow title={t("voiceAudioSettings.ringtoneVolume")} wideControl>
             <input
                 type="range"
                 min="0"
@@ -1267,16 +1159,11 @@
                 }}
                 onchange={() => playRingPreview()}
             />
-        </div>
-        <div
-            class="flex items-center gap-3 py-2 mt-3 border-t border-zam-divider"
-        >
-            <p class="flex-1 text-sm text-zam-textPrimary">
-                {t("voiceAudioSettings.ringtone")}
-            </p>
-            <select
-                aria-label={t("voiceAudioSettings.ringtone")}
-                class="max-w-[60%] bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-2 py-1.5 border border-zam-divider focus:outline-none focus:ring-2 focus:ring-zam-accent"
+        </SettingRow>
+        <SettingRow title={t("voiceAudioSettings.ringtone")}>
+            <Select
+                label={t("voiceAudioSettings.ringtone")}
+                variant="row"
                 value={settingsState.ringtone}
                 onchange={(e) => {
                     const key = e.currentTarget.value;
@@ -1303,7 +1190,7 @@
                         >{t("voiceAudioSettings.ringtoneUnavailable")}</option
                     >
                 {/if}
-            </select>
-        </div>
+            </Select>
+        </SettingRow>
     </section>
 </div>

@@ -6,24 +6,16 @@
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import AccountSwitcher from "$lib/components/layout/AccountSwitcher.svelte";
     import { auth } from "$lib/stores/auth.svelte";
-    import { aliasUserLocalpart, shownUserId } from "$lib/utils/streamerAlias";
-    import { roomsState } from "$lib/stores/rooms.svelte";
     import {
-        dndInEffect,
-        presenceDot,
-        presenceDotClass,
-        presenceLabel,
-    } from "$lib/utils/presence";
-    import { presenceControlsShown } from "$lib/utils/profilePresence";
-    import { settingsState } from "$lib/stores/settings.svelte";
-    import { ownIndicatorPresence } from "$lib/stores/presence.svelte";
+        ownAvatar,
+        ownName,
+        ownPresenceView,
+        ownShownUserId,
+    } from "$lib/stores/ownProfile.svelte";
+    import { roomsState } from "$lib/stores/rooms.svelte";
     import { openModal, closeModal } from "$lib/stores/interface.svelte";
     import { openProfileCard } from "$lib/stores/profileCard.svelte";
-    import {
-        getOwnAvatarUrl,
-        getOwnDisplayName,
-        mxcToHttp,
-    } from "$lib/matrix/client";
+    import { mxcToHttp } from "$lib/matrix/client";
     import { accountsState } from "$lib/stores/accounts.svelte";
     import {
         cachedAccountMediaBlobUrl,
@@ -61,30 +53,8 @@
     }
     let { onLogout, onSettings }: Props = $props();
 
-    const ownAvatarSrc = $derived.by(() => {
-        roomsState.roomsTick;
-        return getOwnAvatarUrl();
-    });
-    // The global display name (server profile), falling back to the localpart.
-    const ownName = $derived.by(() => {
-        roomsState.roomsTick;
-        const id = auth.userId;
-        if (!id) return null;
-        return getOwnDisplayName()?.trim() || id.split(":")[0].replace("@", "");
-    });
-
-    const dndOn = $derived(
-        dndInEffect(settingsState.ownPresence, settingsState.doNotDisturb),
-    );
-    const ownPresence = $derived.by(() => {
-        // The chosen state, not the server's: tuwunel reports the highest
-        // state across all our sessions, so an away pick would never show.
-        const state = ownIndicatorPresence();
-        return {
-            dotClass: presenceDotClass(presenceDot(state)),
-            label: presenceLabel(state),
-        };
-    });
+    const ownAvatarSrc = $derived(ownAvatar());
+    const ownPresence = $derived(ownPresenceView());
 
     // What Zam is showing on the profile right now (a detected game, an app's
     // rich presence), so it is plain that it is being sent.
@@ -287,13 +257,11 @@
         >
             <Avatar
                 src={ownAvatarSrc}
-                name={auth.userId
-                    ? shownUserId(auth.userId, settingsState.streamerMode)
-                    : "?"}
+                name={ownShownUserId() || "?"}
                 id={auth.userId}
                 size={32}
             />
-            {#if presenceControlsShown(settingsState.presenceUnsupported, settingsState.shareProfilePresence) || dndOn}
+            {#if ownPresence.shown}
                 <div
                     title={ownPresence.label}
                     class="absolute bottom-0 end-0 w-3 h-3 {ownPresence.dotClass} rounded-full border-2 border-zam-backgroundTertiary"
@@ -308,16 +276,10 @@
             <p
                 class="text-sm font-semibold text-zam-textPrimary truncate streamer-hide"
             >
-                {auth.userId
-                    ? settingsState.streamerMode
-                        ? aliasUserLocalpart(auth.userId)
-                        : ownName
-                    : t("profileFooter.unknown")}
+                {ownName() ?? t("profileFooter.unknown")}
             </p>
             <p class="text-xs text-zam-textSecondary truncate streamer-hide">
-                {auth.userId
-                    ? shownUserId(auth.userId, settingsState.streamerMode)
-                    : ""}
+                {ownShownUserId()}
             </p>
         </button>
     </div>

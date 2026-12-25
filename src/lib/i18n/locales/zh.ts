@@ -91,8 +91,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/settings/AboutSettings.svelte
     "aboutSettings.automaticUpdates": "自动更新",
     "aboutSettings.updateOnMetered": "在按流量计费的网络上更新",
-    "aboutSettings.updateOnMeteredHint":
-        "使用移动数据或其他按流量计费的网络时也自动下载更新。关闭后会改为显示下载按钮。",
+    "aboutSettings.updateOnMeteredHint": "使用移动数据时也自动下载",
     "aboutSettings.version": "版本",
     "aboutSettings.currentVersionV": "当前版本 v{APP_VERSION}",
     "aboutSettings.checkForUpdates": "检查更新",
@@ -108,14 +107,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "aboutSettings.creditsSoundFontGaps":
         "MT-32 所缺的乐器：{microgm}，作者 {microgmAuthor}（WTFPL）；以及 {generalUser}，作者 {generalUserAuthor}。",
     "aboutSettings.installApp": "安装应用",
-    "aboutSettings.installAppDesc":
-        "将 Zam 添加到主屏幕或程序坞，获得全屏应用体验。",
+    "aboutSettings.installAppDesc": "将 Zam 添加到主屏幕或程序坞",
     "aboutSettings.installIosHint": "点按“分享”，然后选择“添加到主屏幕”。",
     "aboutSettings.install": "安装",
     "aboutSettings.troubleshooting": "故障排除",
     "aboutSettings.clearCacheAndResync": "清除缓存并重新同步",
     "aboutSettings.reDownloadsYourRoomsFromThe":
-        "从服务器重新下载你的房间。可修复缺失或卡住的房间。你会保持登录状态。",
+        "修复缺失或卡住的房间，不会退出登录",
     "aboutSettings.resyncing": "正在重新同步…",
     "aboutSettings.clearCache": "清除缓存",
     "aboutSettings.updateCheckFailed": "检查更新失败",
@@ -205,34 +203,27 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/settings/AppearanceSettings.svelte
     "appearanceSettings.rightAlignMyMessagesBubbleLayout":
         "我的消息靠右对齐（气泡布局）",
-    "appearanceSettings.displayYourOwnMessagesOnThe":
-        "将你自己的消息以彩色气泡显示在右侧",
     "appearanceSettings.bubbleAllMessages": "所有消息使用气泡",
-    "appearanceSettings.bubbleAllMessagesDesc":
-        "以气泡显示所有人的消息，而不仅是你自己的",
+    "appearanceSettings.bubbleAllMessagesDesc": "所有人的消息，不只是你自己的",
     "appearanceSettings.highlightMentions": "高亮提及",
     "appearanceSettings.highlightMentionsDesc":
-        "对提及你、回复你或符合你的高亮规则的消息显示黄色高亮。关闭后将完全隐藏高亮。",
+        "以黄色显示提及、回复和高亮规则",
     "appearanceSettings.showNameColours": "显示名称颜色",
-    "appearanceSettings.drawPeopleSNamesInThe":
-        "用每个人在个人资料中选择的颜色显示其名称。关闭后，所有人都使用普通文字颜色。",
-    "appearanceSettings.spaceClickOverview": "显示空间概览，而不是打开房间",
-    "appearanceSettings.spaceClickOverviewDesc":
-        "在空间栏中点击空间、主页或私信会显示其概览，而不会打开房间。键盘切换保持不变。",
+    "appearanceSettings.drawPeopleSNamesInThe": "以每个人自选的颜色显示名字",
+    "appearanceSettings.spaceClickOverview": "显示空间概览",
+    "appearanceSettings.spaceClickOverviewDesc": "而不是打开上次的房间",
     "appearanceSettings.hideMutedUnread": "隐藏已静音房间的未读圆点",
-    "appearanceSettings.hideMutedUnreadDesc":
-        "已静音的房间不会在房间列表、主页或所属空间中显示为未读。提及以及你手动标为未读的房间仍会显示。",
+    "appearanceSettings.hideMutedUnreadDesc": "提及和你标为未读的房间仍会显示",
     "appearanceSettings.splitHomeDms": "将私信与主页分开",
-    "appearanceSettings.splitHomeDmsDesc":
-        "在空间栏中为私信单独显示一个按钮，主页下只显示房间。",
+    "appearanceSettings.splitHomeDmsDesc": "在空间栏中使用单独的按钮",
     "appearanceSettings.keepRoomListOpen": "保持房间列表打开",
     "appearanceSettings.roomListStyle": "房间列表样式",
     "appearanceSettings.roomListStyleHint":
-        "频道按空间中的顺序列出房间。经典将所有内容按最近活动排成一个列表，显示头像和最新消息，并在主页中混入私信。",
+        "按空间顺序显示频道，或按最近活动显示单一列表",
     "appearanceSettings.roomListChannels": "频道",
     "appearanceSettings.roomListClassic": "经典",
     "appearanceSettings.donTAutoCloseTheRoom":
-        "在空间或主页之间切换时不自动关闭房间列表。打开房间或私信时始终会关闭它。",
+        "切换空间时保持打开，打开房间后关闭",
     "appearanceSettings.timestamps": "时间戳",
     "appearanceSettings.timeFormat": "时间格式",
     "appearanceSettings.dateFormat": "日期格式",
@@ -244,25 +235,22 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.invalidFormatUseLowercaseDateFns":
         "格式无效，请使用小写的 date-fns 标记，例如 yyyy-MM-dd。",
     "appearanceSettings.alwaysShowAbsoluteDates": "始终显示绝对日期",
-    "appearanceSettings.replaceTodayAndYesterdayWithThe":
-        "在所有位置用完整日期替换“今天”和“昨天”。",
+    "appearanceSettings.replaceTodayAndYesterdayWithThe": "代替“今天”和“昨天”",
     "appearanceSettings.reduceMotion": "减少动态效果",
     "appearanceSettings.minimizeAnimationsAndTransitionsYourDevice":
-        "尽量减少动画和过渡效果。同时始终遵循你设备系统的“减少动态效果”设置。",
+        "设备自身的设置始终同时生效",
     "appearanceSettings.custom": "自定义",
     "appearanceSettings.12Hour": "12 小时制",
     "appearanceSettings.24Hour": "24 小时制",
     "appearanceSettings.language": "语言",
     "appearanceSettings.layout": "布局",
     "appearanceSettings.displayLanguage": "显示语言",
-    "appearanceSettings.displayLanguageHint":
-        "Zam 菜单和按钮所使用的语言。更改后将重新加载应用。",
+    "appearanceSettings.displayLanguageHint": "更改后会重新加载应用",
 
     // src/routes/app/+page.svelte
     "appPage.redirecting": "正在跳转…",
 
     // src/lib/components/layout/AppSettings.svelte
-    "appSettings.backToSettings": "返回设置",
     "appSettings.closeSettings": "关闭设置",
     "appSettings.searchSettings": "搜索设置…",
     "appSettings.searchSettings2": "搜索设置",
@@ -569,15 +557,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/settings/GpuDebug.svelte
     "gpuDebug.title": "GPU",
     "gpuDebug.hardwareAcceleration": "硬件加速",
-    "gpuDebug.hardwareAccelerationHint":
-        "如果视频显示为黑屏或窗口绘制异常，请关闭此项。重启后生效。",
+    "gpuDebug.hardwareAccelerationHint": "视频黑屏时请关闭，需要重启",
     "gpuDebug.gameAuto": "游戏运行时暂停GPU",
     "gpuDebug.gameAutoHint":
         "如果游戏运行期间GPU不断崩溃（游戏占满了显存），Zam会在关闭硬件加速的状态下重启，并在游戏关闭后重新开启并再次重启。需要在设置 > 常规中开启游戏检测。会等待通话结束。",
     "gpuDebug.gameAutoActive": "在游戏关闭前不使用GPU运行。",
     "gpuDebug.nvidiaVideo": "NVIDIA 视频解码",
-    "gpuDebug.nvidiaVideoHint":
-        "通过 Chromium 的 Vulkan 渲染器在 NVIDIA GPU 上解码视频。选择“自动”时，若由 NVIDIA GPU 驱动你的屏幕则会开启。在 Wayland 上不使用 Vulkan，“自动”会保持关闭；在那里选择 Vulkan 则会尝试通过 OpenGL 进行硬件解码（实验性）。",
+    "gpuDebug.nvidiaVideoHint": "自动模式使用 Vulkan，在 Wayland 下关闭",
     "gpuDebug.nvidiaVideoActive": "当前正在使用。",
     "gpuDebug.nvidiaVideoInactive": "当前未使用。",
     "gpuDebug.nvidiaVideoFailed":
@@ -592,8 +578,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.decodeSoftware": "软件",
     "gpuDebug.decodeUnsupported": "不支持",
     "gpuDebug.videoEncode": "硬件视频编码",
-    "gpuDebug.videoEncodeHint":
-        "在 GPU 上为你的驱动所支持的编解码器编码摄像头和屏幕共享。如果其他人看到你的画面是黑屏、卡住或损坏的，请关闭此项。重启后生效。",
+    "gpuDebug.videoEncodeHint": "他人看到画面异常时请关闭，需要重启",
     "gpuDebug.videoEncodeCrashed":
         "由于显卡驱动在编码时崩溃，已自动关闭。更新驱动后会重新开启，也可以手动开启以重试。",
     "gpuDebug.videoEncoding": "视频编码",
@@ -603,13 +588,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.memoryReportHint":
         "按占用者细分 Zam 各进程使用的内存，包括 GPU 进程中的显存。请在屏幕出现问题时测量，然后将报告复制到错误报告中。",
     "gpuDebug.repaint": "重绘",
-    "gpuDebug.repaintHint":
-        "重启 GPU 进程，使窗口从头重新绘制。如果窗口的部分区域显示为黑色或白色方块，或位置不对（显存耗尽后可能出现），请使用此项。通话不会中断。托盘菜单中也有此项。",
+    "gpuDebug.repaintHint": "窗口显示异常时重新绘制，通话不会中断",
     "gpuDebug.memoryMeasure": "测量",
     "gpuDebug.memoryMeasuring": "正在测量…",
     "gpuDebug.memoryRecord": "持续记录内存",
-    "gpuDebug.memoryRecordHint":
-        "按一定间隔生成内存报告，并在设置关闭后继续进行，因此你可以正常使用 Zam，稍后再回来查看。会显示各项的首次、最低、最高和最新大小，并将每个样本保存为 CSV 以便绘图。",
+    "gpuDebug.memoryRecordHint": "关闭设置后继续采样，并保存为 CSV",
     "gpuDebug.memoryRecordInterval": "间隔",
     "gpuDebug.memoryRecordEvery": "每 {seconds} 秒",
     "gpuDebug.memoryRecordStart": "记录",
@@ -622,13 +605,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.encodeTestRejected": "被编码器拒绝",
     "gpuDebug.encodeTestResult": "{chunks} 个数据块，每帧 {ms} 毫秒",
     "gpuDebug.skiaGraphite": "Skia Graphite 渲染器（实验性）",
-    "gpuDebug.skiaGraphiteHint":
-        "使用 Chromium 较新的 Graphite 渲染器而非 Ganesh 绘制界面。开启可测试渲染；如果窗口闪烁或绘制异常，请关闭。需要硬件加速。重启后生效。",
+    "gpuDebug.skiaGraphiteHint": "窗口闪烁时请关闭，需要重启",
     "gpuDebug.skiaGraphiteFailed":
         "因启动失败或导致 GPU 进程崩溃，已自动关闭。再次开启可重试。",
     "gpuDebug.nvidiaEncode": "NVIDIA 视频编码（实验性）",
     "gpuDebug.nvidiaEncodeHint":
-        "通过 Zam 自带的 VA-API 驱动，使用 NVENC 对 H.264 通话和屏幕共享进行编码。视频解码保持上方的设置。重启后生效。",
+        "使用 NVENC 编码 H.264 通话和屏幕共享，需要重启",
     "gpuDebug.featureStatus": "功能状态",
     "gpuDebug.details": "详情",
     "settingsNav.keybinds": "快捷键",
@@ -650,8 +632,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "设置按键后会开启按键说话：通话中仅在按住时麦克风才会发送声音。",
     "keybinds.pushToMuteHint": "按住时你的麦克风会被静音。",
     "keybinds.globalVoice": "Zam 不在焦点时也生效",
-    "keybinds.globalVoiceHint":
-        "按键说话、按键静音、切换静音、切换拒听和切换主播模式在你使用其他应用时也能生效。Zam 只监听绑定给它们的按键，不会阻止其他应用接收这些按键。",
+    "keybinds.globalVoiceHint": "语音和主播模式按键在其他应用中也有效",
     "keybinds.globalWayland":
         "此处不可用：这个 Wayland 桌面不向应用提供全局快捷键（GlobalShortcuts portal），因此语音快捷键仅在 Zam 处于焦点时生效。",
     "keybinds.globalPermission":
@@ -660,7 +641,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.globalError":
         "Zam 无法开始监听其他应用中的按键（{error}）。语音快捷键在 Zam 处于焦点时生效。",
     "keybinds.globalPortalHint":
-        "按键说话、按键静音、切换静音、切换拒听和切换主播模式在你使用其他应用时也能生效。在 Wayland 上，由你的桌面为 Zam 运行这些快捷键：它可能会要求你确认或选择其他按键，其他应用将不再收到这些按键。",
+        "在其他应用中也有效，桌面环境可能会要求确认按键",
     "keybinds.globalPortalAssigned": "你的桌面分配的按键：",
     "keybinds.globalPortalMouse":
         "鼠标按钮不能用作桌面快捷键：请在你桌面的设置中为它们选择一个按键。",
@@ -739,19 +720,19 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.showAllEvents": "显示所有事件",
     "debugSettings.orderHints": "消息顺序提示",
     "debugSettings.orderHintsHint":
-        "Zam 会在你的消息中加入一条提示，说明你聊天记录底部是什么内容，并将其他 Zam 用户的消息放在其所指向的那条消息下方。关闭后，消息按服务器的顺序显示，与 Element 一样。",
+        "按发送者最后看到的内容排序，而非服务器顺序",
     "debugSettings.disableGallerySend": "不发送图库",
     "debugSettings.disableGallerySendHint":
-        "一起选择的附件通常会作为一条带有一个说明的图库消息发出（MSC4274，以 dm.filament.gallery 发送）。开启后，每个附件单独作为一条消息发送。其他人发送的图库仍会显示。",
+        "每个文件单独发送，而不是作为图库 (MSC4274)",
     "debugSettings.preUploadAttachments": "发送前上传附件",
     "debugSettings.preUploadAttachmentsHint":
-        "添加文件后立即开始上传，让发送更快。发送前移除的文件仍会计入服务器的上传限额。关闭可节省流量。",
+        "发送更快，但移除的文件仍计入上传限额",
     "debugSettings.matrixUriRoomLinks": "房间链接使用 matrix: URI",
     "debugSettings.matrixUriRoomLinksHint":
-        "用 # 选择的房间以 matrix: 链接而不是 matrix.to 链接发送。部分其他客户端无法打开 matrix: 链接。",
+        "代替 matrix.to，部分客户端无法打开",
     "debugSettings.nativeMessageMenuOnDesktop": "桌面版使用系统消息菜单",
     "debugSettings.nativeMessageMenuOnDesktopHint":
-        "右键点击消息会打开系统菜单，而不是 Zam 的菜单。关闭此项时，在 Zam 菜单打开时再次右键点击可显示系统菜单。",
+        "右键打开系统菜单而不是 Zam 的菜单",
     "debugSettings.imageMaxMegabytes": "图片大小上限（MB）",
     "debugSettings.imageMaxMegabytesHint":
         "更大的图片不会加载，而是显示下载卡片。0 = 不限制。",
@@ -762,7 +743,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "你的主服务器不支持粘性事件。",
     "debugSettings.stickyCallMembership": "粘性通话成员身份",
     "debugSettings.stickyCallMembershipHint":
-        "使用粘性 m.rtc.member 事件 (MSC4354) 而不是 m.call.member 状态事件加入通话。只读取状态事件的客户端（包括 1.51 之前的 Zam）看不到你在通话中。从下一次通话起生效。",
+        "MSC4354。只读取房间状态的客户端看不到你",
     "debugSettings.indexSync": "消息索引同步",
     "debugSettings.indexSyncHint":
         "搜索索引条目会与你其他已验证的会话互相交换。两个会话都需要运行此版本。会话：符合条件 / 已验证 / 全部。数据块：已发送 / 已接收。",
@@ -815,20 +796,19 @@ const messages: Partial<Record<MessageKey, string>> = {
         "在聊天记录中显示每一个 Matrix 时间线事件。",
     "debugSettings.ignoreCodecSupport": "忽略报告的编解码器支持情况",
     "debugSettings.ignoreCodecSupportHint":
-        "即使其他人表示无法解码，也发送所选的编解码器，并接受此设备列出的所有编解码器（包括被标记为有问题而屏蔽的）。用于测试，例如 Linux 上的 HEVC。",
+        "即使他人无法播放也使用所选编解码器发送",
     "debugSettings.h264ProfileFix": "GPU H.264 配置文件修复",
     "debugSettings.h264ProfileFixHint":
-        "即使服务器回应 Constrained Baseline（Chromium 会用软件编码），通话也使用 GPU 的 H.264 编码器。关闭后可查看不使用此修复时通话获得的编码器。在 Windows 桌面版上，Chromium 标志在重启后才会更改。",
+        "服务器要求 Constrained Baseline 时仍使用 GPU H.264",
     "debugSettings.voiceProcessing": "语音处理",
     "debugSettings.pauseGate": "静音间隔门限",
-    "debugSettings.pauseGateHint":
-        "在降噪之后，将停顿处再降低 20 dB。默认关闭；可能会截掉较轻的词首。",
+    "debugSettings.pauseGateHint": "停顿降低 20 dB，可能截掉轻声的字头",
     "debugSettings.noiseAttenuationLimit": "降噪上限：{value} dB",
     "debugSettings.noiseAttenuationLimitHint":
-        "噪声过滤器（DeepFilterNet3 或 DPDFNet）对信号任何部分最多可削减的量（默认 {value}）。100 表示不设限。",
+        "用于 DeepFilterNet3 和 DPDFNet，100 为不限（默认 {value}）",
     "debugSettings.soundboardInterval": "音效板间隔：{value} 毫秒",
     "debugSettings.soundboardIntervalHint":
-        "同一个人的音效之间的最短间隔。其他人更快到达的音效会被忽略（默认 250）。",
+        "同一人过快的声音会被忽略（默认 250）",
     "debugSettings.syncStatus": "同步状态",
     "debugSettings.clientLogs": "客户端日志",
     "debugSettings.clientLogsHint":
@@ -839,7 +819,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.clientLogsSaveFailed": "无法保存日志",
     "debugSettings.webViewDebugging": "WebView 调试",
     "debugSettings.webViewDebuggingHint":
-        "允许通过 USB 连接的电脑在 chrome://inspect 检查此应用。重启后仍保持开启，直到你将其关闭。",
+        "通过 USB 在 chrome://inspect 中检查，重启后仍保持开启",
     "debugSettings.syncLog": "同步日志",
     "debugSettings.syncLogEmpty":
         "尚无记录。重启、失败的请求和时间线重置会显示在这里。",
@@ -853,7 +833,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.copyTiming": "复制耗时",
     "debugSettings.useSlidingSync": "使用滑动同步",
     "debugSettings.experimentalLoadsRoomsInAGrowing":
-        "实验性。在不断扩大的窗口中加载房间。会重新加载应用以生效。",
+        "实验性功能，更改后会重新加载应用",
     "debugSettings.pushStatus": "推送状态",
     "debugSettings.lastError": "最近的错误：{lastError}",
     "debugSettings.runDiagnostics": "运行诊断",
@@ -901,8 +881,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.yes": "是",
     "debugSettings.no": "否",
     "debugSettings.hideUpdatePrompts": "隐藏更新提示",
-    "debugSettings.hideUpdatePromptsHint":
-        "停止显示更新横幅和提示。仍会检查更新，并且在开启自动更新时仍会自行安装。",
+    "debugSettings.hideUpdatePromptsHint": "不显示横幅和提示，自动更新仍会安装",
     "debugSettings.gatewayUrl": "网关 URL",
     "debugSettings.appId2": "应用 ID",
     "debugSettings.notificationPermission": "通知权限",
@@ -994,8 +973,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "proxySettings.saved": "已保存",
     "proxySettings.applyFailed": "无法应用：{error}",
     "generalSettings.minimiseToTrayOnClose": "关闭时最小化到托盘",
-    "generalSettings.keepZamRunningInTheSystem":
-        "关闭窗口时让 Zam 继续在系统托盘中运行，而不是退出。可通过托盘图标重新打开或退出。",
+    "generalSettings.keepZamRunningInTheSystem": "保留在系统托盘而不是退出",
     "generalSettings.runAtStartup": "开机启动",
     "generalSettings.startZamWhenYouLogIn": "登录电脑时启动 Zam。",
     "generalSettings.runAtStartupFailed": "你的系统不允许此操作。",
@@ -1007,22 +985,18 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/settings/RichPresenceSettings.svelte
     "richPresence.heading": "Rich Presence",
     "richPresence.share": "分享你正在做的事",
-    "richPresence.shareHint":
-        "让此电脑上的应用在你的个人资料中显示你正在玩或正在听的内容。默认允许所有应用；请在下方关闭你不想要的应用。",
+    "richPresence.shareHint": "来自此电脑上的应用，可在下方逐个关闭",
     "richPresence.arrpc": "使用 Discord Rich Presence 的应用",
-    "richPresence.arrpcHint":
-        "同时接受向 Discord 报告的应用。如果 Discord 正在运行，应用通常会先向它报告，因此关闭 Discord 时效果最好。",
+    "richPresence.arrpcHint": "关闭 Discord 时效果最佳",
     "richPresence.scan": "检测游戏",
-    "richPresence.scanHint":
-        "查找此电脑上正在运行的游戏，这样不报告任何信息的游戏也会显示出来。这会每隔几秒读取一次正在运行的程序列表。",
+    "richPresence.scanHint": "每隔几秒检查正在运行的程序",
     "richPresence.scanNeedsPermission":
         "Flatpak 沙盒无法看到其他程序。要让 Zam 查找游戏，请运行此命令，然后重启 Zam：",
     "richPresence.scanGrantCommand":
         "flatpak override --user --talk-name=org.freedesktop.Flatpak moe.crafty.matrix",
     "richPresence.scanFailed": "无法查找游戏：{error}",
     "richPresence.media": "报告媒体播放",
-    "richPresence.mediaHint":
-        "根据系统的“正在播放”信息，显示此电脑上媒体播放器正在播放的歌曲或视频。开启后默认允许每个播放器；请在下方关闭你不想要的播放器。",
+    "richPresence.mediaHint": "歌曲和视频，可在下方逐个关闭播放器",
     "richPresence.mediaFailed": "无法读取媒体播放信息：{error}",
     "richPresence.socket": "同时监听 {path}。",
     "richPresence.arrpcNeedsShare": "请先开启分享。",
@@ -1032,8 +1006,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "richPresence.hostNeedsPermission":
         "Flatpak 沙盒无法控制其他程序。要让 Zam 执行此操作，请运行此命令，然后重启 Zam：",
     "richPresence.fake": "假装 Discord 正在运行",
-    "richPresence.fakeHint":
-        "有些应用只有在名为 Discord 的进程正在运行时才会发送 Rich Presence。此选项会启动一个空闲进程，且仅在 Discord 本身未运行时才会启动。",
+    "richPresence.fakeHint": "有些应用仅在 Discord 运行时才共享",
     "richPresence.fakeFailed": "无法启动：{error}",
     "richPresence.discordFirst":
         "Discord 先于 Zam 启动，因此应用会向 Discord 报告，Zam 看不到它们。",
@@ -1044,7 +1017,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "richPresence.restartDiscordFailed": "无法重启 Discord：{error}",
     "richPresence.autoRestart": "自动重启 Discord",
     "richPresence.autoRestartHint":
-        "Zam 启动时，如果 Discord 已先于它运行，则关闭并重新打开 Discord，使应用向 Zam 报告。这会结束你正在进行的任何通话或直播。每次 Zam 启动时只会执行一次。",
+        "每次启动 Zam 时一次，会结束 Discord 通话或直播",
     "richPresence.publishFailed": "无法更新你的个人资料。",
     "richPresence.gameList": "游戏列表：{count} 款游戏，更新于 {when}",
     "richPresence.gameListDownloading": "正在从 Discord 下载游戏列表…",
@@ -1075,8 +1048,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "richPresence.viaWidget": "Matrix 小组件",
     "richPresence.widgetsTitle": "Matrix 小组件",
     "richPresence.widgetsToggle": "分享你打开的小组件",
-    "richPresence.widgetsHint":
-        "显示已打开的房间小组件的名称，例如游戏或白板。房间本身从不会被分享。",
+    "richPresence.widgetsHint": "显示小组件名称，绝不显示房间",
     "richPresence.widget.details": "正在使用小组件",
     "richPresence.blocked": "已屏蔽",
     "richPresence.allowed": "已允许",
@@ -1109,8 +1081,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "你的收藏 GIF 已加密。要在此设备上查看，请从你的另一台设备获取密钥，或输入恢复密钥。",
     "settingsSearch.encryptFavouriteGifs": "加密收藏的 GIF",
     "privateData.toggleLabel": "加密收藏的 GIF",
-    "privateData.toggleHelp":
-        "对家庭服务器隐藏你收藏的 GIF。其他设备需要恢复密钥或已验证的会话才能读取，旧版 Zam 将看不到这些收藏。",
+    "privateData.toggleHelp": "其他设备需要恢复密钥才能读取",
     "privateData.offWarning": "关闭后，家庭服务器将能再次读取你收藏的 GIF。",
     "privateData.turnOff": "关闭加密",
     "privateData.enableFailed": "无法加密收藏的 GIF，未做任何更改。",
@@ -1256,7 +1227,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "lightbox.actualSize": "实际大小",
     "messagesMediaSettings.fitImagesToScreen": "图片适应屏幕",
     "messagesMediaSettings.fitImagesToScreenDescription":
-        "在图片查看器中，将小于屏幕的图片放大到铺满屏幕。查看器中的适应按钮可为当前图片切换此设置。",
+        "在图片查看器中放大小图",
 
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "YouTube 视频",
@@ -1549,7 +1520,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "membershipLine.reason": "原因：{reason}",
     "messagesMediaSettings.pingOnReply": "回复时提醒",
     "messagesMediaSettings.pingOnReplyDescription":
-        "新的回复会像 @ 提及一样提醒你所回复消息的作者。你仍可在回复栏中为每条回复单独关闭。",
+        "回复时提醒作者，可逐条更改",
     "messageInput.pingOn": "@ 开",
     "messageInput.pingOff": "@ 关",
     "messageInput.pingOnTitle": "提醒作者",
@@ -1742,60 +1713,57 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.messages": "消息",
     "messagesMediaSettings.showMatrixIds": "显示 Matrix ID",
     "messagesMediaSettings.showFullMatrixIdsLikeUser":
-        "在整个应用中显示完整的 Matrix ID（如 @user:server）而不是显示名称。",
+        "用 @user:server 代替显示名称",
     "messagesMediaSettings.readReceiptAvatars": "已读回执头像",
     "messagesMediaSettings.showWhoHasReadEachMessage":
-        "在每条消息下方以小头像显示谁已读。这只会改变你在此设备上看到的内容；若要阻止他人看到你读到哪里，请使用“隐私与安全”中的“私密已读回执”。",
+        "显示谁读过消息，他人仍能看到你的回执",
     "messagesMediaSettings.holdToOpenMessageMenu": "长按打开消息菜单",
     "messagesMediaSettings.onTouchDevicesOpenAMessage":
-        "在触屏设备上，通过长按而不是点按来打开消息的操作。关闭后，点按即可打开菜单。",
+        "用于触摸屏，关闭后轻触即可打开菜单",
     "messagesMediaSettings.checkSpelling": "拼写检查",
     "messagesMediaSettings.underlineMisspelledWordsAnd":
-        "输入时为拼写错误的单词加下划线并提供更正。关闭后，将停止此设备上消息编辑器中的拼写检查和键盘自动更正。",
+        "同时控制此设备上的键盘自动更正",
     "messagesMediaSettings.linkPreviews": "链接预览",
     "messagesMediaSettings.whenOffNoLinkPreviewIs":
-        "关闭后，不会加载任何链接预览，你的主服务器也不会代你获取链接的页面。可在“隐私与安全”中控制预览媒体的加载来源。",
+        "关闭后，主服务器不会获取链接页面",
     "messagesMediaSettings.sendLinkPreviews": "为我发送的消息附加链接预览",
     "messagesMediaSettings.sendLinkPreviewsDescription":
-        "为消息中的每个链接生成预览并随消息一起发送，其他客户端无需访问网页即可显示。在桌面端和 Android 上，网页由本设备获取，因此链接网站会看到你的 IP 地址；在网页版中，由你的主服务器获取。",
+        "在桌面和 Android 应用中，链接网站会看到你的 IP",
     "messagesMediaSettings.autoplayGifVideos": "自动播放 GIF 视频",
-    "messagesMediaSettings.autoplayGifVideosDescription":
-        "以 GIF 形式发送的视频会自动播放。关闭后，点击视频即可播放。",
+    "messagesMediaSettings.autoplayGifVideosDescription": "关闭后轻触播放",
     "messagesMediaSettings.pauseVideosOffScreen": "视频移出屏幕时暂停",
     "messagesMediaSettings.pauseAPlayingVideoWhenIt":
-        "正在播放的视频滚出视野时将其暂停，以节省电量。滚回来后需要你自己重新播放。",
+        "节省电量，需要手动继续播放",
     "messagesMediaSettings.sendVideosThatStreamFaster":
         "发送可更快开始播放的视频",
     "messagesMediaSettings.rearrangeMp4VideosYouSend":
-        "重新排列你发送的 MP4 视频，使其可以边下载边播放。不会重新编码，画面不变。关闭后将原样发送文件。",
+        "MP4 视频可边下载边播放，画质不变",
     "messagesMediaSettings.sendPhotosThatAppearSooner": "发送可更快显示的照片",
     "messagesMediaSettings.rewriteJpegPhotosYouSend":
-        "重写你发送的 JPEG 照片，使对方立即看到完整画面，并在下载过程中逐渐变清晰。不会重新编码，画面不变。关闭后将原样发送文件。",
+        "JPEG 照片随加载逐渐清晰，画质不变",
     "messagesMediaSettings.removeLocationAndMetadata":
         "移除上传内容中的位置和其他元数据",
     "messagesMediaSettings.stripMetadataDescription":
-        "从你发送的照片和视频中去除 EXIF、GPS 位置、相机信息和其他隐藏的元数据。画面不变，并保留旋转信息，使照片仍然正向显示。",
+        "GPS 位置、相机信息和其他隐藏数据",
     "messagesMediaSettings.stripMetadataWarning":
         "警告：关闭后，你发送的文件可能泄露你的个人信息，包括拍摄地点。",
     "messagesMediaSettings.hideRecentEmoji": "隐藏最近使用的表情区域",
-    "messagesMediaSettings.hideRecentEmojiDescription":
-        "不在表情选择器顶部显示最近使用的表情。",
+    "messagesMediaSettings.hideRecentEmojiDescription": "位于表情选择器顶部",
     "messagesMediaSettings.recentEmojiCount": "显示的最近使用表情数量",
-    "messagesMediaSettings.recentEmojiCountDescription":
-        "表情选择器顶部显示多少个最近使用的表情。",
+    "messagesMediaSettings.recentEmojiCountDescription": "位于表情选择器顶部",
     "messagesMediaSettings.quickReactions": "快速回应",
     "messagesMediaSettings.quickReactionsDescription":
-        "在鼠标悬停于消息时出现的操作栏中，将最近使用的表情显示为一键回应（桌面端）。右键菜单中也会提供。",
+        "在消息菜单中用最近的表情快速回应",
     "messagesMediaSettings.quickReactionsOff": "关闭",
     "messagesMediaSettings.randomizeFileNames": "随机化文件名",
     "messagesMediaSettings.randomizeFileNamesDescription":
-        "以由字母和数字组成的随机名称上传文件，而不是使用真实文件名。文件扩展名会保留，包括 .tar.gz 这类扩展名。",
+        "使用随机字母和数字，保留扩展名",
     "messagesMediaSettings.sendGifsAsGifv": "将 GIF 作为 GIF 视频发送",
     "messagesMediaSettings.sendGifsAsGifvDescription":
-        "动图在发送前会转换为循环播放、无声的 WebM 视频。体积小得多，并保留透明度。其他应用可能将其显示为普通视频。",
+        "体积更小，部分应用会显示为普通视频",
     "messagesMediaSettings.discordImportTitle": "从 Discord 导入收藏",
     "messagesMediaSettings.discordImportDescription":
-        "复制此电脑上 Discord 桌面应用中收藏的 GIF。上传到 Discord 的 GIF 只有在下方设置了刷新服务时才会复制。",
+        "来自 Discord 应用，已上传的 GIF 需要刷新服务",
     "messagesMediaSettings.discordImportButton": "导入",
     "messagesMediaSettings.discordImportBusy": "正在检查链接...",
     "messagesMediaSettings.discordImportChecking":
@@ -1904,7 +1872,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.iosPushSendUnencryptedLabel":
         "通过推送中继发送未加密的消息详情",
     "notificationSettings.iosPushSendUnencryptedDescription":
-        "在 Bark 或 ntfy 横幅中包含发送者名称、房间名称和未加密的消息文本，而不是通用警报。",
+        "名称和未加密的文本会经过网关",
     "notificationSettings.iosPushSendUnencryptedWarning":
         "隐私警告：开启此功能会通过 Sygnal 推送网关、Bark/ntfy 和 Apple APNs 发送来自未加密房间的发送者名称、房间名称和消息文本。加密房间仍只暴露发送者和房间元数据并显示“加密消息”。请保持此项关闭以使推送仅包含事件 ID。",
     "notificationSettings.iosPushPwaDescription":
@@ -1919,7 +1887,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.iosPushActiveOff": "此 iOS 设备上的推送通知已关闭。",
     "notificationSettings.pushServiceLabel": "送达方式",
     "notificationSettings.pushServiceDescription":
-        "应用关闭时，通知如何送达此设备。UnifiedPush 无需 Google 服务，通过 ntfy 之类的分发器应用工作。",
+        "应用关闭时使用，UnifiedPush 无需 Google 服务",
     "notificationSettings.pushServiceAutomatic": "自动",
     "notificationSettings.pushServiceFcm": "Google (Firebase)",
     "notificationSettings.pushServiceFcmUnavailable":
@@ -1938,16 +1906,15 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.playASoundForLoudNotifications": "为响铃通知播放声音",
     "notificationSettings.desktopAlerts": "桌面提醒",
     "notificationSettings.popUpAndTaskbarFlash": "弹窗和任务栏闪烁",
-    "notificationSettings.whichNotificationsShowASystemPop":
-        "窗口在后台时，哪些通知会显示系统弹窗并使任务栏图标闪烁。",
+    "notificationSettings.whichNotificationsShowASystemPop": "Zam 在后台运行时",
     "notificationSettings.popUps": "弹窗",
     "notificationSettings.popUpNotifications": "弹窗通知",
     "notificationSettings.whichNotificationsShowASystemPopUp":
-        "应用在后台时，哪些通知会显示系统弹窗。",
+        "Zam 在后台运行时",
     "notificationSettings.multipleDevices": "多台设备",
     "notificationSettings.quietOnMyOtherDevices": "我的其他设备保持安静",
     "notificationSettings.whileYouReActivelyUsingOne":
-        "当你正在使用某一台设备时，其他设备会跳过通知声音和弹窗，直到该设备空闲达到此时长。适用于你账户上的每台设备；通知仍会出现在你的收件箱中，未读计数不变。",
+        "直到你正在用的设备闲置这么久",
     "notificationSettings.custom": "自定义…",
     "notificationSettings.customQuietDurationInMinutes":
         "自定义静默时长（分钟）",
@@ -1992,13 +1959,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.failedToDeleteKeyword": "删除关键词失败",
     "notificationSettings.accountNotificationsOff": "此账户的通知已关闭",
     "notificationSettings.accountNotificationsOffDetail":
-        "此账户的所有通知已在服务器上被关闭（可能是通过另一个应用），因此无论下方如何设置，任何设备都不会收到通知。",
+        "已在服务器上关闭，所有设备都不会通知",
     "notificationSettings.accountNotifications": "此账户的通知",
-    "notificationSettings.accountNotificationsDetail":
-        "在你的所有设备上开启或关闭此账户的通知。",
+    "notificationSettings.accountNotificationsDetail": "适用于你的所有设备",
     "notificationSettings.thisDeviceNotifications": "此设备上的通知",
     "notificationSettings.thisDeviceNotificationsDetail":
-        "仅在此设备上关闭弹窗、提示音和推送。你的其他设备仍会通知。",
+        "弹窗、声音和推送，其他设备仍会通知",
     "notificationSettings.couldNotUpdateNotifications": "无法更新通知设置",
     "notificationSettings.turnOn": "开启",
     "notificationSettings.couldNotTurnOnNotifications": "无法开启通知",
@@ -2151,28 +2117,28 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.sendTypingIndicators": "发送输入状态",
     "privacySafetySettings.indexEncryptedRooms": "在此设备上为加密房间建立索引",
     "privacySafetySettings.indexEncryptedRoomsHint":
-        "在此设备上保留你加密房间消息的压缩副本，使其中的搜索和媒体列表可用。历史记录会在后台缓慢获取。关闭此项会删除该副本。",
+        "使其可搜索，关闭后会删除副本",
     "privacySafetySettings.pauseIndexOnMetered":
         "在按流量计费的网络上暂停后台索引",
     "privacySafetySettings.pauseIndexOnMeteredHint":
-        "使用移动数据或流量节省模式时，等连接 Wi-Fi 后再获取历史记录并与你的其他设备同步索引。关闭后在任何网络上都会继续。",
+        "使用移动数据或流量节省时等待 Wi-Fi",
     "privacySafetySettings.letOthersInARoomSee":
-        "让房间中的其他人看到你正在输入。关闭后，输入时不会通知任何人。",
+        "房间里的其他人能看到你正在输入",
     "privacySafetySettings.hideYourReadReceiptsFromOther":
-        "对其他用户隐藏你的已读回执。你的未读计数仍然有效；别人只是看不到你读到了哪里。",
+        "他人看不到你读到哪里，可按房间更改",
     "privacySafetySettings.streamerMode": "主播模式",
     "privacySafetySettings.streamerModeHint":
-        "模糊账号 ID、电子邮件地址、恢复密钥、其他人的头像、私信名称和成员列表中的名称，并在通知中隐藏消息文本，避免私人信息出现在直播中。仅适用于此设备。",
+        "在此设备上模糊名字、头像和账号信息",
     "privacySafetySettings.hideFromCapture": "在屏幕捕获中隐藏 Zam",
     "privacySafetySettings.hideFromCaptureHint":
-        "截图、屏幕录制和屏幕共享显示的是 Zam 窗口后面的内容，而不是 Zam，你自己仍能正常看到它。你也无法自己截取 Zam。在 macOS 上，部分较新的捕获应用仍可能看到它。仅适用于此设备。",
+        "对截图和共享隐藏，包括你自己的；部分 macOS 应用除外",
     "privacySafetySettings.hideMessageTextInNotifications":
         "在通知中隐藏消息文本",
     "privacySafetySettings.notificationsOnThisDeviceSayWho":
-        "此设备上的通知会显示谁给你发了消息，但不显示内容。发送者和房间名称仍会显示。仅适用于此设备。",
+        "在此设备上只显示发送者和房间",
     "privacySafetySettings.gifPickerMedia": "GIF 选择器媒体",
     "privacySafetySettings.gifPickerMediaHint":
-        "来自 Tenor、GIPHY 和 KLIPY 链接的收藏 GIF。“直接”从这些网站直接加载，因此在主服务器媒体缓慢或不可用时仍可显示，但打开选择器时这些网站会获知你的 IP 地址。“主服务器”只加载收藏时保存的副本。KLIPY 搜索结果始终来自 KLIPY。",
+        "“直接”从 GIF 网站加载，对方会看到你的 IP",
     "privacySafetySettings.gifPickerDirect": "直接",
     "privacySafetySettings.gifPickerDirectTitle":
         "直接从 Tenor、GIPHY 和 KLIPY 加载收藏的 GIF",
@@ -2181,7 +2147,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "只加载每个收藏保存的副本",
     "privacySafetySettings.linkPreviewMedia": "链接预览媒体",
     "privacySafetySettings.previewImagesAndVideosUsuallyCome":
-        "普通链接预览中的图片和视频经由你的主服务器获取。“全部”还会直接从这些网站加载 YouTube 播放器、X/Twitter 卡片以及 Tenor、GIPHY 和 KLIPY 的 GIF，因此它们会获知你的 IP 地址和你阅读消息的时间。“仅主服务器”会阻止这些加载；“关闭”还会阻止加载你的服务器提供的内容。无论哪种方式，每个受影响的预览都保留一个加载其媒体的按钮。链接预览的开关位于“消息和媒体”。",
+        "“全部”还会从其他网站加载，对方会看到你的 IP",
     "privacySafetySettings.blockedUsers": "被屏蔽的用户",
     "privacySafetySettings.hiddenStickerSenders": "已隐藏贴纸的发送者",
     "privacySafetySettings.all": "全部",
@@ -2201,8 +2167,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "profileFieldsEditor.yourBanner": "你的横幅",
     "profileFieldsEditor.changeBanner": "更换横幅",
     "profileFieldsEditor.showWhenIAmInA": "通话时显示",
-    "profileFieldsEditor.addsInACallToYour":
-        "在你连接到语音通话期间，在个人资料中加上“通话中”，离开后移除。",
+    "profileFieldsEditor.addsInACallToYour": "通话期间在个人资料中显示“通话中”",
     "profileFieldsEditor.pronouns": "代词",
     "profileFieldsEditor.pronounsPlaceholder": "he/him, she/her, they/them",
     "profileFieldsEditor.separateWithCommasMostPreferredFirst":
@@ -2484,7 +2449,6 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/layout/RoomSettings.svelte
     "roomSettings.closeSettings": "关闭设置",
-    "roomSettings.backToSettings": "返回设置",
     "roomSettings.settings": "{name} - 设置",
     "roomSettings.roomAvatar": "房间头像",
     "roomSettings.roomName": "房间名称",
@@ -2520,6 +2484,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettings.main": "主要",
     "roomSettings.remove": "移除 {alias}",
     "roomSettings.mainAddress": "主要地址",
+    "roomSettings.joinPublic": "公开",
+    "roomSettings.joinInvite": "仅限邀请",
+    "roomSettings.joinKnock": "申请加入",
+    "roomSettings.joinSpace": "空间成员",
     "roomSettings.noMainAddress": "没有主要地址",
     "roomSettings.set": "设置",
     "roomSettings.myRoom": "my-room",
@@ -2928,8 +2896,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "sessionSettings.endToEndEncryptionCouldNot":
         "此会话无法启动端到端加密。加密房间将显示占位内容。",
     "sessionSettings.encryptNewDirectMessages": "加密新的私信",
-    "sessionSettings.newDmsYouStartAreEncrypted":
-        "你发起的新私信默认加密。现有私信保持不变。如果你给客户端不支持加密的人发消息，请关闭此项。",
+    "sessionSettings.newDmsYouStartAreEncrypted": "对方的应用无法解密时请关闭",
     "identityChange.own":
         "你的交叉签名密钥已更改。在信任加密消息之前，请重新验证此会话，或重置并重新签名你的设备。",
     "identityChange.other":
@@ -2939,10 +2906,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "identityChange.dismiss": "忽略身份警告",
     "sessionSettings.excludeInsecureDevices": "排除未交叉签名的设备",
     "sessionSettings.excludeInsecureDevicesHelp":
-        "仅与其所有者已交叉签名的设备共享消息密钥，也仅显示来自这些设备的消息（MSC4153）。来自未交叉签名设备的消息将显示为无法解密。",
+        "你无法读取它们的消息，它们也无法读取你的",
     "sessionSettings.onlySendToVerifiedDevices": "仅发送给已验证的设备",
     "sessionSettings.refuseToEncryptMessagesForSessions":
-        "拒绝为你未验证的会话加密消息。它们将完全收不到你的消息，包括你自己未验证的会话。默认关闭。",
+        "未验证的设备（包括你自己的）收不到你的消息",
     "sessionSettings.devicesCurrentlySignedInToThis":
         "当前已登录此账户的设备。",
     "sessionSettings.refreshing": "正在刷新…",
@@ -3353,68 +3320,54 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.voiceProcessing": "语音处理",
     "voiceAudioSettings.noiseSuppression": "降噪",
     "voiceAudioSettings.nsFastEnhancer": "FastEnhancer",
-    "voiceAudioSettings.nsFastEnhancerHint":
-        "在你的设备上运行并随应用附带，因此无需下载。体积小且稳定：能让你的声音保持均匀的音量。这是默认选项。",
+    "voiceAudioSettings.nsFastEnhancerHint": "默认选项，让你的声音保持平稳",
     "voiceAudioSettings.nsFastEnhancerUnsupported":
-        "此浏览器无法运行 FastEnhancer，因此改用 RNNoise。",
+        "此处无法运行 FastEnhancer，改用 RNNoise",
     "voiceAudioSettings.nsFastEnhancerTiny": "FastEnhancer Tiny",
-    "voiceAudioSettings.nsFastEnhancerTinyHint":
-        "较小的 FastEnhancer，大约只用三分之一的 CPU。降噪效果稍弱，但仍比 RNNoise 更稳定。",
+    "voiceAudioSettings.nsFastEnhancerTinyHint": "仅用三分之一 CPU，降噪稍弱",
     "voiceAudioSettings.noiseSuppressionGpu": "GPU 加速",
     "voiceAudioSettings.noiseSuppressionGpuHint":
-        "在你的显卡上运行降噪以腾出 CPU。会增加约 11 毫秒的延迟。如果你的 GPU 跟不上，会切回 CPU。",
+        "减轻 CPU 负担，增加约 11 毫秒延迟",
     "voiceAudioSettings.nsRnnoise": "RNNoise",
-    "voiceAudioSettings.nsRnnoiseHint":
-        "在你的设备上运行并随应用附带，因此无需下载。体积小且稳定：能让你的声音保持均匀的音量。",
+    "voiceAudioSettings.nsRnnoiseHint": "轻量稳定，在你的设备上运行",
     "voiceAudioSettings.nsRnnoiseUnsupported":
-        "此浏览器无法运行 RNNoise，因此改用浏览器自带的降噪。",
+        "此处无法运行 RNNoise，改用基本降噪",
     "voiceAudioSettings.nsDeepFilter": "DeepFilterNet3",
-    "voiceAudioSettings.nsPluginHint":
-        "来自插件的降噪，在你的设备上运行。在无法运行的地方会改用 FastEnhancer。",
-    "voiceAudioSettings.nsPluginUnavailable":
-        "此降噪滤波器的插件未启用，因此改用 FastEnhancer。",
+    "voiceAudioSettings.nsPluginHint": "由插件提供，在你的设备上运行",
+    "voiceAudioSettings.nsPluginUnavailable": "插件已关闭，改用 FastEnhancer",
     "voiceAudioSettings.nsPluginCantRun":
-        "此降噪滤波器无法在这台设备上运行，因此改用 FastEnhancer。",
-    "voiceAudioSettings.nsPluginUnsupported":
-        "此浏览器无法运行降噪滤波器插件，因此改用浏览器自带的降噪。",
+        "无法在此设备上运行，改用 FastEnhancer",
+    "voiceAudioSettings.nsPluginUnsupported": "此处无法运行插件，改用基本降噪",
     "voiceAudioSettings.nsPluginMissing": "插件滤波器（未启用）",
     "voiceAudioSettings.nsBrowser": "浏览器",
     "voiceAudioSettings.nsOff": "关闭",
     "voiceAudioSettings.nsDeepFilterHint":
-        "在你的设备上运行的 AI 降噪。首次使用时会下载约 11 MB。",
+        "在设备上运行的 AI，首次需下载 11 MB",
     "voiceAudioSettings.nsDeepFilterUnsupported":
-        "此浏览器无法运行 DeepFilterNet3，因此改用浏览器自带的降噪。",
-    "voiceAudioSettings.nsBrowserHint":
-        "浏览器内置的降噪。它只能去除稳定的背景嗡嗡声。",
+        "此处无法运行 DeepFilterNet3，改用基本降噪",
+    "voiceAudioSettings.nsBrowserHint": "仅去除持续的背景嗡嗡声",
     "voiceAudioSettings.nsOffHint": "发送麦克风声音时不进行降噪。",
     "voiceAudioSettings.echoCancellation": "回声消除",
     "voiceAudioSettings.autoGainControl": "自动增益控制",
     "voiceAudioSettings.agcNormalize": "标准化",
-    "voiceAudioSettings.agcNormalizeHint":
-        "与来电语音所做的音量均衡相同，在降噪之后应用于你的麦克风。不会改动你的系统麦克风音量。",
+    "voiceAudioSettings.agcNormalizeHint": "降噪后均衡你的音量",
     "voiceAudioSettings.agcZam": "AGC2",
     "voiceAudioSettings.agcBrowser": "浏览器",
     "voiceAudioSettings.agcOff": "关闭",
-    "voiceAudioSettings.agcZamHint":
-        "WebRTC 的 AGC2，在降噪之后运行。均衡你的声音，同时不改动系统麦克风音量。",
-    "voiceAudioSettings.agcBrowserHint":
-        "浏览器内置的 AGC。它可能会改变你的系统麦克风音量。",
-    "voiceAudioSettings.agcOffHint": "按系统提供的电平发送你的麦克风声音。",
+    "voiceAudioSettings.agcZamHint": "WebRTC 的 AGC2，在降噪之后",
+    "voiceAudioSettings.agcBrowserHint": "可能会改变系统麦克风音量",
+    "voiceAudioSettings.agcOffHint": "按系统提供的音量发送",
     "voiceAudioSettings.normalizeVoices": "均衡人声音量",
-    "voiceAudioSettings.normalizeVoicesHint":
-        "自动调大声音小的人、调小声音大的人，这样你就不必手动设置每个人的音量。",
+    "voiceAudioSettings.normalizeVoicesHint": "调高小声的人，调低大声的人",
     "voiceAudioSettings.normalizeSoundboard": "均衡音效板音量",
-    "voiceAudioSettings.normalizeSoundboardHint":
-        "以相近的响度播放通话中的音效，让小声的片段听得见，大声的片段不刺耳。",
+    "voiceAudioSettings.normalizeSoundboardHint": "以相近的音量播放所有声音",
     "voiceAudioSettings.shareVocalCut": "在共享音频上保持人声清晰",
-    "voiceAudioSettings.shareVocalCutHint":
-        "像商场背景音乐一样，降低屏幕共享声音和音效板音效中的人声频段，让说话的人更容易听清。",
+    "voiceAudioSettings.shareVocalCutHint": "降低共享音频和音效板中的人声频段",
     "voiceAudioSettings.shareVocalCutOnlyTalking": "仅在有人说话时",
     "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
         "没有人说话时，共享声音完整播放。",
     "voiceAudioSettings.pushToTalk": "按键说话",
-    "voiceAudioSettings.pushToTalkHint":
-        "通话中，仅在按住按键说话键时麦克风才会发送声音。",
+    "voiceAudioSettings.pushToTalkHint": "仅在按住按键时发送麦克风声音",
     "voiceAudioSettings.pushToTalkNoKey":
         "按键说话需要先设置一个按键才能使用。",
     "voiceAudioSettings.pushToTalkSetKey": "设置按键说话键",
@@ -3422,36 +3375,31 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.cameraDisabled": "已停用",
     "voiceAudioSettings.mirrorMyCamera": "镜像我的摄像头",
     "voiceAudioSettings.flipYourOwnPreviewOthersAlways":
-        "翻转你自己的预览画面。其他人看到的始终是未镜像的你。",
+        "仅限你自己的预览，他人看到的是正常画面",
     "voiceAudioSettings.cannotWatch": "我无法观看的视频",
     "voiceAudioSettings.cannotWatchHint":
         "选择在此设备上不显示任何画面（或显示黑屏）的编解码器。通话中的其他人随后会改为向你发送 H.264。当有视频流到达却始终无法解码时，Zam 也会自动填写此项。",
     "voiceAudioSettings.videoCodec": "视频编解码器",
-    "voiceAudioSettings.videoCodecHint":
-        "你的摄像头和屏幕共享以何种格式发送。“自动”会选择你的 GPU 能编码且通话中所有人都能播放的最佳编解码器。无法播放的人会收到一份 H.264 副本，你也可以在通话中切换。下次开启时生效。",
+    "voiceAudioSettings.videoCodecHint": "自动选择所有人都能播放的最佳编解码器",
     "voiceAudioSettings.videoCodecAuto": "自动",
     "voiceAudioSettings.adaptiveStream": "自适应视频质量",
-    "voiceAudioSettings.adaptiveStreamHint":
-        "按每个视频的显示尺寸接收，并暂停不在屏幕上或 Zam 最小化期间的视频。可节省带宽和解码开销。下次加入通话时生效。",
+    "voiceAudioSettings.adaptiveStreamHint": "节省流量，下次通话起生效",
     "voiceAudioSettings.shareSmoothing": "平滑接收的屏幕共享",
-    "voiceAudioSettings.shareSmoothingHint":
-        "略微延后共享画面，让不稳定的连接不会表现为卡顿或橡皮筋效果。会增加相应的延迟。",
+    "voiceAudioSettings.shareSmoothingHint": "减少卡顿，但画面会延迟相应时间",
     "voiceAudioSettings.shareSmoothingOff": "关闭",
     "voiceAudioSettings.stopPreview": "停止预览",
     "voiceAudioSettings.preview": "预览",
     "voiceAudioSettings.callSounds": "通话提示音",
     "voiceAudioSettings.playCallSounds": "播放通话提示音",
     "voiceAudioSettings.customJoinSounds": "播放他人的加入音效",
-    "voiceAudioSettings.customJoinSoundsHint":
-        "有人加入时，播放对方选择的音效而不是默认音效。",
+    "voiceAudioSettings.customJoinSoundsHint": "播放每个人自选的加入提示音",
     "voiceAudioSettings.yourJoinSound": "我的加入音效",
     "voiceAudioSettings.yourJoinSoundHint": "你加入通话时其他人听到的声音。",
     "voiceAudioSettings.yourJoinSoundEmpty": "向音效板添加音效后即可选择。",
     "voiceAudioSettings.soundVolume": "提示音音量",
     "voiceAudioSettings.ringing": "响铃",
     "voiceAudioSettings.ringForIncomingDmCalls": "私信来电时响铃",
-    "voiceAudioSettings.directMessagesRingRoomsNeverDo":
-        "私信会响铃。房间从不响铃，你需要在房间里自行加入。",
+    "voiceAudioSettings.directMessagesRingRoomsNeverDo": "房间通话不会响铃",
     "voiceAudioSettings.ringtoneVolume": "铃声音量",
     "voiceAudioSettings.ringtone": "铃声",
     "voiceAudioSettings.ringtoneDefault": "默认",
@@ -3459,7 +3407,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.ringtoneUnavailable": "插件铃声（插件未加载）",
     "voiceAudioSettings.fullScreenCalls": "在锁屏上显示通话",
     "voiceAudioSettings.fullScreenCallsHint":
-        "让私信来电像电话一样唤醒屏幕并全屏响铃。Android 会单独请求此权限。",
+        "会点亮屏幕，Android 会单独请求权限",
     "voiceAudioSettings.fullScreenCallsAllow": "允许",
     "voiceAudioSettings.microphoneUnavailableCheckBrowserPermissions":
         "麦克风不可用，请检查浏览器权限",
@@ -4920,8 +4868,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettings.readReceiptsHide": "隐藏我的已读回执",
     "roomSettings.readReceiptsHideDesc":
         "你的未读状态仍会同步，但其他人无法看到你已读到哪里。",
-    "privacySafetySettings.receiptsOverrideHint":
-        "房间和空间可以在其通知设置中覆盖此设置。",
     "richPresence.steam": "Steam Rich Presence",
     "richPresence.steamHint":
         "显示你正在玩的 Steam 游戏及其 Rich Presence 状态，例如地图或模式。这会开启 Steam 的本地调试端口，该端口只在这台电脑上监听。需要重启 Steam 一次才会生效。",
@@ -4979,7 +4925,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "“点对点通话必须使用中继服务器”已开启，但您的主服务器没有中继（TURN）服务器。在语音和视频设置中关闭它即可加入。",
     "voiceAudioSettings.meshRelayOnly": "点对点通话必须使用中继服务器",
     "voiceAudioSettings.meshRelayOnlyHint":
-        "如果您的主服务器有中继（TURN）服务器，点对点通话和文件传输会经由它进行，任何人都看不到您的 IP 地址。没有中继服务器，或中继无法连到某人时，则直接连接，会显示您的地址。开启后，永远不会直接连接：没有可用的中继就不连接。",
+        "对他人隐藏你的 IP，没有中继则无法连接",
     "voiceCall.meshPeerUnreachable":
         "此通话中有人只能直接连接，但已要求使用中继服务器，而您的主服务器没有中继（TURN）服务器，因此您将听不到对方。",
     "meshConsent.usePublicStun": "使用公共 STUN 服务器。",
@@ -4987,7 +4933,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "您的主服务器没有帮助连接穿透家用路由器的服务器，因此没有它，大多数直接连接都会失败。Cloudflare 的 STUN 服务器会知道您的 IP 地址，但不会知道通话的任何内容。",
     "voiceAudioSettings.meshPublicStun": "使用公共 STUN 服务器",
     "voiceAudioSettings.meshPublicStunHint":
-        "仅当您的主服务器既不提供中继服务器也不提供 STUN 服务器时：点对点通话会向 Cloudflare 的 STUN 服务器请求您的公网地址，大多数家用路由器都需要它。它只会看到您的 IP 地址，不会看到通话内容。",
+        "Cloudflare 会看到你的 IP，但看不到通话；仅在服务器没有提供时使用",
     "settingsSearch.meshPublicStun": "使用公共 STUN 服务器",
     "voiceCall.meshFailed":
         "无法直接连接到 {name}。其网络可能阻止了连接，或其主服务器没有提供穿透家用路由器的方式。",
@@ -5075,10 +5021,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "auditLog.settings.spaceParentRemoved":
         "{actor} 将此空间从 {target} 中移除",
     "inviteBlocking.blockAllInvites": "屏蔽所有邀请",
-    "inviteBlocking.blockAllInvitesHintServer":
-        "你的主服务器强制执行此设置：来自任何人的邀请都会被拒绝。",
+    "inviteBlocking.blockAllInvitesHintServer": "你的主服务器会拒绝它们",
     "inviteBlocking.blockAllInvitesHintClient":
-        "你的主服务器未强制执行此设置，因此本应用会隐藏待处理的邀请并跳过其通知。邀请仍会发送到服务器。",
+        "此应用会隐藏邀请，但它们仍会到达服务器",
     "inviteBlocking.hiddenNote": "已屏蔽邀请，已隐藏 {count} 条。",
     "inviteBlocking.showingAnyway": "已屏蔽邀请，仍在显示。",
     "inviteBlocking.showAnyway": "仍然显示",
@@ -5340,7 +5285,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundMessage.added": "已将 {name} 添加到你的音效。",
     "privacySafetySettings.backgroundHistoryPrefetch": "在后台下载房间历史记录",
     "privacySafetySettings.backgroundHistoryPrefetchHint":
-        "在应用关闭时预先获取较早的加密消息，以加快搜索索引完成速度（在 Android 上仅在充电时运行）。关闭后仅在应用打开时进行索引。",
+        "搜索更快完成，Android 上仅在充电时进行",
     "messageSearchPanel.searchingOtherDevice": "正在其他设备上搜索...",
     "messageSearchPanel.searchedOtherDevice": "已在其他设备上搜索",
     "messageSearchPanel.includesOtherDevice": "包含来自其他设备的结果",

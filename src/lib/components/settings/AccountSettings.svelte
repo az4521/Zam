@@ -1,4 +1,5 @@
 <script lang="ts">
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import { t } from "$lib/i18n";
     import OptionSelector from "$lib/components/ui/OptionSelector.svelte";
     import ProfileFieldsEditor from "$lib/components/settings/ProfileFieldsEditor.svelte";
@@ -345,19 +346,19 @@
                 {#if canLinkDevice}
                     <button
                         onclick={() => (linkMode = "scan")}
-                        class="px-3 py-2 rounded text-sm bg-zam-accent hover:bg-zam-accentHover text-white font-medium"
+                        class="button button-primary"
                         >{t("qrLogin.linkButton")}</button
                     >
                     <button
                         onclick={() => (linkMode = "code")}
-                        class="px-3 py-2 rounded text-sm bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary font-medium"
+                        class="button button-secondary"
                         >{t("qrLogin.codeButton")}</button
                     >
                 {/if}
                 {#if canShowQr}
                     <button
                         onclick={() => (linkMode = "show")}
-                        class="px-3 py-2 rounded text-sm bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary font-medium"
+                        class="button button-secondary"
                         >{t("qrLogin.showButton")}</button
                     >
                 {/if}
@@ -393,7 +394,7 @@
                 <button
                     onclick={() => avatarInput?.click()}
                     disabled={avatarUploading}
-                    class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm disabled:opacity-50"
+                    class="button button-primary"
                     >{avatarUploading
                         ? t("common.uploading")
                         : t("accountSettings.changeAvatar")}</button
@@ -402,7 +403,7 @@
                     <button
                         onclick={removeAvatar}
                         disabled={avatarUploading}
-                        class="px-3 py-1.5 bg-zam-backgroundTertiary text-zam-textPrimary rounded text-sm"
+                        class="button button-secondary"
                         >{t("common.remove")}</button
                     >
                 {/if}
@@ -420,12 +421,12 @@
                 bind:value={displayName}
                 maxlength="255"
                 placeholder={t("accountSettings.yourDisplayName")}
-                class="flex-1 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none"
+                class="field flex-1"
             />
             <button
                 onclick={saveName}
                 disabled={savingName || !nameChanged}
-                class="px-4 py-2 bg-zam-accent text-white rounded text-sm disabled:opacity-50"
+                class="button button-primary"
                 >{savingName ? t("common.saving") : t("common.save")}</button
             >
         </div>
@@ -450,7 +451,7 @@
         >
             {t("accountSettings.account")}
         </p>
-        <div class="flex justify-between py-2 border-b border-zam-divider">
+        <div class="setting-row justify-between text-sm">
             <span class="text-zam-textMuted">{t("accountSettings.userId")}</span
             ><span class="text-zam-textPrimary font-mono text-xs streamer-hide"
                 >{auth.userId
@@ -458,7 +459,7 @@
                     : ""}</span
             >
         </div>
-        <div class="flex justify-between py-2 border-b border-zam-divider">
+        <div class="setting-row justify-between text-sm">
             <span class="text-zam-textMuted"
                 >{t("accountSettings.homeserver")}</span
             ><span class="text-zam-textPrimary text-xs streamer-hide"
@@ -470,7 +471,7 @@
                     : ""}</span
             >
         </div>
-        <div class="flex justify-between py-2 border-b border-zam-divider">
+        <div class="setting-row justify-between text-sm">
             <span class="text-zam-textMuted"
                 >{t("accountSettings.connection")}</span
             ><span class="text-zam-textPrimary text-xs">{syncStatus.label}</span
@@ -507,40 +508,25 @@
             </p>
         {/if}
         {#if settingsState.presenceUnsupported}
-            <label class="mt-3 flex items-start gap-3 cursor-pointer">
-                <input
-                    type="checkbox"
-                    class="mt-1"
+            <SettingRow
+                title={t("presence.shareViaProfile")}
+                hint={t("presence.shareViaProfileDescription")}
+                ><ToggleSwitch
                     checked={settingsState.shareProfilePresence}
-                    onchange={(e) =>
-                        changeShareProfilePresence(e.currentTarget.checked)}
-                />
-                <span>
-                    <span class="block text-sm text-zam-textPrimary"
-                        >{t("presence.shareViaProfile")}</span
-                    >
-                    <span class="block text-xs text-zam-textMuted"
-                        >{t("presence.shareViaProfileDescription")}</span
-                    >
-                </span>
-            </label>
+                    onChange={changeShareProfilePresence}
+                    label={t("presence.shareViaProfile")}
+                /></SettingRow
+            >
         {/if}
-        <label class="mt-3 flex items-start gap-3 cursor-pointer">
-            <input
-                type="checkbox"
-                class="mt-1"
+        <SettingRow
+            title={t("presence.doNotDisturb")}
+            hint={t("presence.doNotDisturbDescription")}
+            ><ToggleSwitch
                 checked={dndOn}
-                onchange={toggleDoNotDisturb}
-            />
-            <span>
-                <span class="block text-sm text-zam-textPrimary"
-                    >{t("presence.doNotDisturb")}</span
-                >
-                <span class="block text-xs text-zam-textMuted"
-                    >{t("presence.doNotDisturbDescription")}</span
-                >
-            </span>
-        </label>
+                onChange={toggleDoNotDisturb}
+                label={t("presence.doNotDisturb")}
+            /></SettingRow
+        >
         {#if presenceError}<p class="mt-2 text-xs text-zam-danger">
                 {presenceError}
             </p>{/if}
@@ -561,7 +547,7 @@
                     href={accountUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="inline-block px-4 py-2 bg-zam-accent hover:bg-zam-accentHover text-white rounded text-sm"
+                    class="button button-primary"
                     >{t("accountSettings.manageAccount")}</a
                 >
             {/if}
@@ -572,36 +558,35 @@
                     bind:value={currentPassword}
                     autocomplete="current-password"
                     placeholder={t("accountSettings.currentPassword")}
-                    class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none"
+                    class="field w-full"
                 />
                 <input
                     type="password"
                     bind:value={newPassword}
                     autocomplete="new-password"
                     placeholder={t("accountSettings.newPassword")}
-                    class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none"
+                    class="field w-full"
                 />
                 <input
                     type="password"
                     bind:value={confirmPassword}
                     autocomplete="new-password"
                     placeholder={t("accountSettings.confirmNewPassword")}
-                    class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none"
+                    class="field w-full"
                 />
-                <div class="flex items-center justify-between gap-3">
-                    <span class="text-sm text-zam-textPrimary"
-                        >{t("accountSettings.signOutAllOtherSessions")}</span
-                    >
+                <SettingRow
+                    title={t("accountSettings.signOutAllOtherSessions")}
+                >
                     <ToggleSwitch
                         checked={logoutOthers}
                         onChange={(value) => (logoutOthers = value)}
                         label={t("accountSettings.signOutAllOtherSessions")}
                     />
-                </div>
+                </SettingRow>
                 <button
                     onclick={changePassword}
                     disabled={passwordBusy || passwordProblem !== null}
-                    class="px-4 py-2 bg-zam-accent text-white rounded text-sm disabled:opacity-50"
+                    class="button button-primary"
                     >{passwordBusy
                         ? t("accountSettings.changing")
                         : t("accountSettings.changePassword")}</button
@@ -643,9 +628,7 @@
             {/if}
         {:else}
             {#each threePids as identifier (identifier.medium + identifier.address)}
-                <div
-                    class="flex justify-between py-2 border-b border-zam-divider text-sm"
-                >
+                <div class="setting-row justify-between text-sm">
                     <span class="text-zam-textMuted"
                         >{identifier.medium === "email"
                             ? t("accountSettings.email")
@@ -680,15 +663,12 @@
                     : t("accountSettings.lastDeviceNoBackup")}
             </p>
             <div class="flex gap-2">
-                <button
-                    onclick={onLogout}
-                    class="px-4 py-2 bg-zam-danger text-white rounded font-medium text-sm"
+                <button onclick={onLogout} class="button button-danger"
                     >{t("accountSettings.logOutAnyway")}</button
                 >
                 <button
                     onclick={() => (lastDeviceWarning = false)}
-                    class="px-4 py-2 rounded font-medium text-sm text-zam-textPrimary bg-zam-backgroundTertiary"
-                    >{t("common.cancel")}</button
+                    class="button button-secondary">{t("common.cancel")}</button
                 >
             </div>
         </div>
@@ -696,8 +676,7 @@
         <button
             onclick={requestLogout}
             disabled={checkingDevices}
-            class="px-4 py-2 bg-zam-danger text-white rounded font-medium text-sm disabled:opacity-50"
-            >{t("accountSettings.logOut")}</button
+            class="button button-danger">{t("accountSettings.logOut")}</button
         >
     {/if}
 
@@ -734,21 +713,18 @@
                     <input
                         bind:value={deactivateTyped}
                         placeholder={auth.userId ?? ""}
-                        class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2"
+                        class="field w-full"
                     />
                     <input
                         type="password"
                         bind:value={deactivatePassword}
                         autocomplete="current-password"
                         placeholder={t("accountSettings.currentPassword")}
-                        class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2"
+                        class="field w-full"
                     />
-                    <div class="flex items-center justify-between gap-3">
-                        <span class="text-sm text-zam-textPrimary"
-                            >{t(
-                                "accountSettings.eraseMessagesWherePossible",
-                            )}</span
-                        >
+                    <SettingRow
+                        title={t("accountSettings.eraseMessagesWherePossible")}
+                    >
                         <ToggleSwitch
                             checked={deactivateErase}
                             onChange={(value) => (deactivateErase = value)}
@@ -756,12 +732,12 @@
                                 "accountSettings.eraseMessagesWherePossible",
                             )}
                         />
-                    </div>
+                    </SettingRow>
                     <div class="flex gap-2">
                         <button
                             onclick={deactivate}
                             disabled={!deactivateArmed || deactivateBusy}
-                            class="px-4 py-2 bg-zam-danger text-white rounded text-sm disabled:opacity-50"
+                            class="button button-danger"
                             >{deactivateBusy
                                 ? t("accountSettings.deactivating")
                                 : t(
@@ -771,7 +747,7 @@
                         <button
                             onclick={cancelDeactivation}
                             disabled={deactivateBusy}
-                            class="px-4 py-2 bg-zam-backgroundTertiary text-zam-textPrimary rounded text-sm"
+                            class="button button-secondary"
                             >{t("common.cancel")}</button
                         >
                     </div>

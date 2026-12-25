@@ -235,7 +235,7 @@
             {#snippet extra()}
                 {#if kind === "emotes"}
                     <div
-                        class="flex items-center gap-3 px-3 py-2 rounded bg-zam-backgroundTertiary"
+                        class="flex items-center gap-3 px-3 py-2 rounded bg-zam-raised"
                     >
                         <label
                             class="flex items-center gap-1.5 text-xs text-zam-textPrimary"
@@ -268,9 +268,7 @@
     {#if error}<p class="text-sm text-zam-danger">{error}</p>{/if}
     <div class="space-y-1.5">
         {#each items as item (item.shortcode)}
-            <div
-                class="flex items-center gap-3 p-2 rounded bg-zam-backgroundTertiary"
-            >
+            <div class="flex items-center gap-3 p-2 rounded bg-zam-raised">
                 <div
                     class="w-12 h-12 rounded bg-zam-backgroundSecondary flex-shrink-0 overflow-hidden flex items-center justify-center"
                 >

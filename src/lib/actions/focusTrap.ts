@@ -43,7 +43,11 @@ function focusableWithin(node: HTMLElement): HTMLElement[] {
     const doc = node.ownerDocument;
     return Array.from(
         node.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-    ).filter((el) => el.offsetParent !== null || el === doc.activeElement);
+    ).filter(
+        (el) =>
+            (el.offsetParent !== null || el === doc.activeElement) &&
+            !el.closest("[inert]"),
+    );
 }
 
 /**

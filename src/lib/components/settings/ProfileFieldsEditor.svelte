@@ -1,4 +1,6 @@
 <script lang="ts">
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
+    import Select from "$lib/components/ui/Select.svelte";
     import { t } from "$lib/i18n";
     import {
         fetchOwnExtendedProfile,
@@ -340,7 +342,7 @@
     });
 
     const inputClass =
-        "w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none";
+        "w-full bg-zam-raised text-zam-textPrimary text-sm rounded px-3 py-2 outline-none";
     const smallButtonClass =
         "px-2 py-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-30 transition-colors";
 </script>
@@ -385,7 +387,7 @@
                         type="button"
                         onclick={() => bannerInput?.click()}
                         disabled={bannerUploading}
-                        class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm disabled:opacity-50"
+                        class="button button-primary"
                         >{bannerUploading
                             ? t("common.uploading")
                             : t("profileFieldsEditor.changeBanner")}</button
@@ -394,7 +396,7 @@
                         <button
                             type="button"
                             onclick={() => (bannerMxc = null)}
-                            class="px-3 py-1.5 bg-zam-backgroundTertiary text-zam-textPrimary rounded text-sm"
+                            class="button button-secondary"
                             >{t("common.remove")}</button
                         >
                     {/if}
@@ -410,21 +412,16 @@
         {/if}
 
         {#if allowed(PROFILE_FIELDS.call)}
-            <div class="flex items-center gap-3">
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("profileFieldsEditor.showWhenIAmInA")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("profileFieldsEditor.addsInACallToYour")}
-                    </p>
-                </div>
+            <SettingRow
+                title={t("profileFieldsEditor.showWhenIAmInA")}
+                hint={t("profileFieldsEditor.addsInACallToYour")}
+            >
                 <ToggleSwitch
                     checked={settingsState.shareCallStatus}
                     onChange={setShareCallStatus}
                     label={t("profileFieldsEditor.showWhenIAmInA")}
                 />
-            </div>
+            </SettingRow>
         {/if}
 
         {#if allowed(PROFILE_FIELDS.pronouns)}
@@ -456,14 +453,14 @@
                         maxlength={MAX_STATUS_EMOJI_LENGTH}
                         placeholder="🌴"
                         aria-label={t("profileFieldsEditor.statusEmoji")}
-                        class="w-16 bg-zam-backgroundTertiary text-zam-textPrimary text-sm text-center rounded px-2 py-2 outline-none"
+                        class="field w-16 text-center"
                     />
                     <button
                         type="button"
                         onclick={() => (emojiPickerOpen = !emojiPickerOpen)}
                         aria-label={t("profileFieldsEditor.pickAStatusEmoji")}
                         aria-expanded={emojiPickerOpen}
-                        class="px-2 rounded bg-zam-backgroundTertiary text-zam-textMuted hover:text-zam-textPrimary"
+                        class="px-2 rounded bg-zam-raised text-zam-textMuted hover:text-zam-textPrimary"
                     >
                         <Smile size={18} />
                     </button>
@@ -474,7 +471,7 @@
                             "profileFieldsEditor.onHolidayUntilThe23rd",
                         )}
                         aria-label={t("profileFieldsEditor.statusText")}
-                        class="flex-1 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none"
+                        class="field flex-1"
                     />
                 </div>
                 {#if emojiPickerOpen}
@@ -516,12 +513,12 @@
                 >
                 <div class="mt-1 flex gap-2">
                     {#if timezones.length > 0}
-                        <select
+                        <Select
+                            label={t("profileFieldsEditor.timezoneRegion")}
+                            class="w-2/5"
                             value={tzRegion}
                             onchange={(e) =>
                                 chooseTzRegion(e.currentTarget.value)}
-                            aria-label={t("profileFieldsEditor.timezoneRegion")}
-                            class="w-2/5 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-2 py-2 outline-none"
                         >
                             <option value=""
                                 >{t("profileFieldsEditor.notSet")}</option
@@ -529,14 +526,14 @@
                             {#each tzGroups.regions as region (region)}
                                 <option value={region}>{region}</option>
                             {/each}
-                        </select>
-                        <select
+                        </Select>
+                        <Select
+                            label={t("profileFieldsEditor.timezoneCity")}
+                            class="flex-1 min-w-0"
                             value={tzCity}
                             onchange={(e) =>
                                 chooseTzCity(e.currentTarget.value)}
                             disabled={!tzRegion}
-                            aria-label={t("profileFieldsEditor.timezoneCity")}
-                            class="flex-1 min-w-0 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-2 py-2 outline-none disabled:opacity-50"
                         >
                             <option value=""
                                 >{t("profileFieldsEditor.chooseACity")}</option
@@ -546,20 +543,20 @@
                                     >{timezoneCityLabel(city)}</option
                                 >
                             {/each}
-                        </select>
+                        </Select>
                     {:else}
                         <!-- Old engines cannot list zones: type the name. -->
                         <input
                             bind:value={timezoneText}
                             placeholder={t("profileFieldsEditor.europeLondon")}
                             aria-label={t("profileFieldsEditor.timezone")}
-                            class="flex-1 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none"
+                            class="field flex-1"
                         />
                     {/if}
                     <button
                         type="button"
                         onclick={useBrowserTimezone}
-                        class="px-3 py-1.5 bg-zam-backgroundTertiary text-zam-textPrimary rounded text-sm"
+                        class="button button-secondary"
                         >{t("profileFieldsEditor.useMine")}</button
                     >
                 </div>
@@ -625,7 +622,7 @@
                         <button
                             type="button"
                             onclick={chooseColour}
-                            class="px-3 py-1.5 bg-zam-backgroundTertiary text-zam-textPrimary rounded text-sm"
+                            class="button button-secondary"
                             >{t("profileFieldsEditor.chooseAColour")}</button
                         >
                     </div>
@@ -649,7 +646,7 @@
                                 maxlength={MAX_CONNECTION_DESCRIPTION}
                                 placeholder={t("profileFieldsEditor.label")}
                                 aria-label={t("profileFieldsEditor.linkLabel")}
-                                class="w-1/3 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none"
+                                class="field w-1/3"
                             />
                             <input
                                 bind:value={row.uri}
@@ -659,7 +656,7 @@
                                 aria-label={t(
                                     "profileFieldsEditor.linkAddress",
                                 )}
-                                class="flex-1 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none"
+                                class="field flex-1"
                             />
                             <button
                                 type="button"
@@ -674,7 +671,7 @@
                         type="button"
                         onclick={addConnection}
                         disabled={connectionRows.length >= MAX_CONNECTIONS}
-                        class="px-3 py-1.5 bg-zam-backgroundTertiary text-zam-textPrimary rounded text-sm disabled:opacity-50"
+                        class="button button-secondary"
                         >{t("profileFieldsEditor.addLink")}</button
                     >
                 </div>
@@ -688,7 +685,7 @@
             <button
                 onclick={save}
                 disabled={busy || !dirty || !!problem || bannerUploading}
-                class="px-4 py-2 bg-zam-accent text-white rounded text-sm disabled:opacity-50"
+                class="button button-primary"
                 >{busy ? t("common.saving") : t("common.save")}</button
             >
             {#if error}<span class="text-xs text-zam-danger">{error}</span

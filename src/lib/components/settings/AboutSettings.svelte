@@ -1,4 +1,5 @@
 <script lang="ts">
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import { t } from "$lib/i18n";
     import { onMount } from "svelte";
@@ -365,7 +366,7 @@
         <button
             onclick={run}
             disabled={v.busy}
-            class="px-3 py-1.5 rounded text-sm font-medium bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary transition-colors disabled:opacity-50 flex-shrink-0"
+            class="button button-secondary flex-shrink-0"
         >
             {v.actionLabel}
         </button>
@@ -373,11 +374,11 @@
 {/snippet}
 
 {#snippet updaterStatus(v: UpdateStatusView, autoDesc: string)}
-    <div class="py-2 border-b border-zam-divider space-y-2">
+    <div class="setting-row block space-y-2">
         <p class="text-sm text-zam-textMuted">{v.label}</p>
         {#if v.percent !== null}
             <div
-                class="h-1.5 w-full overflow-hidden rounded-full bg-zam-backgroundTertiary"
+                class="h-1.5 w-full overflow-hidden rounded-full bg-zam-raised"
             >
                 <div
                     class="h-full rounded-full bg-zam-accent transition-all"
@@ -386,35 +387,24 @@
             </div>
         {/if}
     </div>
-    <div class="flex items-center gap-3 py-2">
-        <div class="flex-1 min-w-0">
-            <p class="text-sm text-zam-textPrimary">
-                {t("aboutSettings.automaticUpdates")}
-            </p>
-            <p class="text-xs text-zam-textMuted">{autoDesc}</p>
-        </div>
+    <SettingRow title={t("aboutSettings.automaticUpdates")} hint={autoDesc}>
         <ToggleSwitch
             checked={settingsState.autoUpdateEnabled}
             onChange={onToggleAuto}
             label={t("aboutSettings.automaticUpdates")}
         />
-    </div>
+    </SettingRow>
     {#if settingsState.autoUpdateEnabled}
-        <div class="flex items-center gap-3 py-2">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("aboutSettings.updateOnMetered")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("aboutSettings.updateOnMeteredHint")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("aboutSettings.updateOnMetered")}
+            hint={t("aboutSettings.updateOnMeteredHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.autoUpdateOnMetered}
                 onChange={onToggleMetered}
                 label={t("aboutSettings.updateOnMetered")}
             />
-        </div>
+        </SettingRow>
     {/if}
 {/snippet}
 
@@ -425,7 +415,7 @@
         >
             {t("aboutSettings.version")}
         </p>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
+        <div class="setting-row">
             <div class="flex-1 min-w-0">
                 <p class="text-sm text-zam-textPrimary">Zam</p>
                 <p class="text-xs text-zam-textMuted">
@@ -465,7 +455,7 @@
                 <button
                     onclick={check}
                     disabled={checking}
-                    class="px-3 py-1.5 rounded text-sm font-medium bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary transition-colors disabled:opacity-50 flex-shrink-0"
+                    class="button button-secondary flex-shrink-0"
                 >
                     {checking
                         ? t("common.checking")
@@ -489,29 +479,22 @@
 
     {#if installPrompt.canPrompt || installPrompt.iosManualHint}
         <section>
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            <SettingRow
+                title={t("aboutSettings.installApp")}
+                hint={installPrompt.iosManualHint
+                    ? t("aboutSettings.installIosHint")
+                    : t("aboutSettings.installAppDesc")}
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("aboutSettings.installApp")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {installPrompt.iosManualHint
-                            ? t("aboutSettings.installIosHint")
-                            : t("aboutSettings.installAppDesc")}
-                    </p>
-                </div>
                 {#if installPrompt.canPrompt}
                     <button
                         onclick={installApp}
                         disabled={installing}
-                        class="px-3 py-1.5 rounded text-sm font-medium bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50 flex-shrink-0"
+                        class="button button-primary flex-shrink-0"
                     >
                         {t("aboutSettings.install")}
                     </button>
                 {/if}
-            </div>
+            </SettingRow>
         </section>
     {/if}
 
@@ -533,7 +516,7 @@
                 <button
                     onclick={() => apply(info!)}
                     disabled={reloading}
-                    class="px-4 py-2 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors flex-shrink-0 disabled:opacity-50"
+                    class="button button-primary flex-shrink-0"
                 >
                     {reloading
                         ? t("aboutSettings.reloading")
@@ -557,25 +540,20 @@
         >
             {t("aboutSettings.troubleshooting")}
         </p>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("aboutSettings.clearCacheAndResync")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("aboutSettings.reDownloadsYourRoomsFromThe")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("aboutSettings.clearCacheAndResync")}
+            hint={t("aboutSettings.reDownloadsYourRoomsFromThe")}
+        >
             <button
                 onclick={clearCache}
                 disabled={clearingCache}
-                class="px-3 py-1.5 rounded text-sm font-medium bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary transition-colors disabled:opacity-50 flex-shrink-0"
+                class="button button-secondary flex-shrink-0"
             >
                 {clearingCache
                     ? t("aboutSettings.resyncing")
                     : t("aboutSettings.clearCache")}
             </button>
-        </div>
+        </SettingRow>
     </section>
 
     <!-- Attribution for the bundled sound bank's sources. Collapsed: it's

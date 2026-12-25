@@ -277,7 +277,7 @@
                 <button
                     type="button"
                     onclick={startShowing}
-                    class="px-3 py-2 bg-zam-accent hover:bg-zam-accentHover text-white font-semibold rounded text-sm"
+                    class="button button-primary"
                 >
                     {t("qrLogin.showRetry")}
                 </button>
@@ -292,14 +292,14 @@
             <div class="mt-2 flex items-center gap-2">
                 <!-- One line: the code is for copying, not reading. -->
                 <code
-                    class="flex-1 min-w-0 px-2 py-1 font-mono text-xs truncate whitespace-nowrap select-all bg-zam-backgroundTertiary text-zam-textPrimary rounded"
+                    class="flex-1 min-w-0 px-2 py-1 font-mono text-xs truncate whitespace-nowrap select-all bg-zam-raised text-zam-textPrimary rounded"
                 >
                     {shownText}
                 </code>
                 <button
                     type="button"
                     onclick={copyShownText}
-                    class="shrink-0 px-3 py-1 text-xs rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary"
+                    class="button button-small button-secondary shrink-0"
                 >
                     {copied ? t("qrLogin.copied") : t("qrLogin.copyCode")}
                 </button>
@@ -325,13 +325,13 @@
                 bind:value={password}
                 autocomplete="current-password"
                 autofocus
-                class="w-full px-3 py-2 bg-zam-backgroundTertiary text-zam-textPrimary rounded border border-zam-divider focus:border-zam-accent focus:outline-none"
+                class="w-full px-3 py-2 bg-zam-raised text-zam-textPrimary rounded border border-zam-divider focus:border-zam-accent focus:outline-none"
             />
             <div class="flex gap-2">
                 <button
                     type="button"
                     onclick={cancelPassword}
-                    class="flex-1 py-2 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary text-sm"
+                    class="flex-1 py-2 rounded bg-zam-raised hover:bg-zam-messageHover text-zam-textPrimary text-sm"
                 >
                     {t("qrLogin.cancel")}
                 </button>
@@ -360,7 +360,7 @@
                 autocomplete="off"
                 maxlength="2"
                 autofocus
-                class="w-24 px-3 py-2 text-lg tracking-widest text-center bg-zam-backgroundTertiary text-zam-textPrimary rounded border border-zam-divider focus:border-zam-accent focus:outline-none"
+                class="w-24 px-3 py-2 text-lg tracking-widest text-center bg-zam-raised text-zam-textPrimary rounded border border-zam-divider focus:border-zam-accent focus:outline-none"
             />
             <button
                 type="submit"
@@ -386,7 +386,7 @@
                             pickDevice = null;
                             step = "approve";
                         }}
-                        class="w-full text-start px-3 py-2 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-sm text-zam-textPrimary"
+                        class="w-full text-start px-3 py-2 rounded bg-zam-raised hover:bg-zam-messageHover text-sm text-zam-textPrimary"
                     >
                         <span class="block font-medium"
                             >{device.displayName || device.deviceId}</span
@@ -421,7 +421,7 @@
                 autocomplete="off"
                 autocapitalize="characters"
                 spellcheck="false"
-                class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-center text-xl tracking-widest uppercase rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+                class="w-full bg-zam-raised text-zam-textPrimary text-center text-xl tracking-widest uppercase rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
             />
             <button
                 type="submit"
@@ -514,7 +514,7 @@
     <button
         type="button"
         onclick={close}
-        class="mt-5 w-full py-2 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary text-sm"
+        class="mt-5 w-full py-2 rounded bg-zam-raised hover:bg-zam-messageHover text-zam-textPrimary text-sm"
     >
         {step === "done" ? t("qrLogin.linkClose") : t("qrLogin.cancel")}
     </button>

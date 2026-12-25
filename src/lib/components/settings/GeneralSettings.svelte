@@ -1,4 +1,5 @@
 <script lang="ts">
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import { t } from "$lib/i18n";
     import { onMount } from "svelte";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
@@ -58,66 +59,47 @@
                 {t("generalSettings.desktop")}
             </p>
             {#if autostartInfo?.available}
-                <div
-                    class="flex items-center gap-3 py-2 border-b border-zam-divider"
+                <SettingRow
+                    title={t("generalSettings.runAtStartup")}
+                    hint={t("generalSettings.startZamWhenYouLogIn")}
                 >
-                    <div class="flex-1 min-w-0">
-                        <p class="text-sm text-zam-textPrimary">
-                            {t("generalSettings.runAtStartup")}
-                        </p>
-                        <p class="text-xs text-zam-textMuted">
-                            {t("generalSettings.startZamWhenYouLogIn")}
-                        </p>
+                    {#snippet details()}
                         {#if autostartFailed}
                             <p class="text-xs text-zam-danger">
                                 {t("generalSettings.runAtStartupFailed")}
                             </p>
                         {/if}
-                    </div>
+                    {/snippet}
                     <ToggleSwitch
                         checked={autostartInfo.enabled}
                         onChange={onToggleAutostart}
                         label={t("generalSettings.runAtStartup")}
                     />
-                </div>
+                </SettingRow>
                 {#if autostart?.setStartMinimized && autostartInfo.startMinimized !== undefined}
-                    <div
-                        class="flex items-center gap-3 py-2 border-b border-zam-divider"
+                    <SettingRow
+                        title={t("generalSettings.startMinimized")}
+                        hint={t("generalSettings.startMinimizedDesc")}
                     >
-                        <div class="flex-1 min-w-0">
-                            <p class="text-sm text-zam-textPrimary">
-                                {t("generalSettings.startMinimized")}
-                            </p>
-                            <p class="text-xs text-zam-textMuted">
-                                {t("generalSettings.startMinimizedDesc")}
-                            </p>
-                        </div>
                         <ToggleSwitch
                             checked={autostartInfo.startMinimized}
                             disabled={!autostartInfo.enabled}
                             onChange={onToggleStartMinimized}
                             label={t("generalSettings.startMinimized")}
                         />
-                    </div>
+                    </SettingRow>
                 {/if}
             {/if}
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            <SettingRow
+                title={t("generalSettings.minimiseToTrayOnClose")}
+                hint={t("generalSettings.keepZamRunningInTheSystem")}
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("generalSettings.minimiseToTrayOnClose")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("generalSettings.keepZamRunningInTheSystem")}
-                    </p>
-                </div>
                 <ToggleSwitch
                     checked={settingsState.minimizeToTrayOnClose}
                     onChange={onToggleMinimizeToTray}
                     label={t("generalSettings.minimiseToTrayOnClose")}
                 />
-            </div>
+            </SettingRow>
         </section>
     {/if}
     {#if proxyBridge()}

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import { t } from "$lib/i18n";
     import ExtendedProfileDebug from "$lib/components/settings/ExtendedProfileDebug.svelte";
     import GpuDebug from "$lib/components/settings/GpuDebug.svelte";
@@ -533,9 +534,7 @@
         >
             {t("debugSettings.clientLogs")}
         </p>
-        <div
-            class="flex flex-wrap items-center gap-3 py-2 border-b border-zam-divider"
-        >
+        <div class="setting-row flex-wrap">
             <p class="flex-1 min-w-48 text-xs text-zam-textMuted">
                 {t("debugSettings.clientLogsHint")}
             </p>
@@ -557,23 +556,16 @@
             </div>
         </div>
         {#if webViewDebugAvailable}
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            <SettingRow
+                title={t("debugSettings.webViewDebugging")}
+                hint={t("debugSettings.webViewDebuggingHint")}
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("debugSettings.webViewDebugging")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("debugSettings.webViewDebuggingHint")}
-                    </p>
-                </div>
                 <ToggleSwitch
                     checked={webViewDebug}
                     onChange={toggleWebViewDebug}
                     label={t("debugSettings.webViewDebugging")}
                 />
-            </div>
+            </SettingRow>
         {/if}
     </section>
 
@@ -583,9 +575,7 @@
         >
             {t("debugSettings.startupTiming")}
         </p>
-        <div
-            class="flex flex-wrap items-center gap-3 py-2 border-b border-zam-divider"
-        >
+        <div class="setting-row flex-wrap">
             <p class="flex-1 min-w-48 text-xs text-zam-textMuted">
                 {t("debugSettings.startupTimingHint")}
             </p>
@@ -624,117 +614,81 @@
         >
             {t("debugSettings.developer")}
         </p>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.showAllEvents")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.displayEveryMatrixTimelineEventIn")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("debugSettings.showAllEvents")}
+            hint={t("debugSettings.displayEveryMatrixTimelineEventIn")}
+        >
             <ToggleSwitch
                 checked={settingsState.showAllEvents}
                 onChange={setShowAllEvents}
                 label={t("debugSettings.showAllEvents")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.orderHints")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.orderHintsHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("debugSettings.orderHints")}
+            hint={t("debugSettings.orderHintsHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.orderHints}
                 onChange={setOrderHints}
                 label={t("debugSettings.orderHints")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.disableGallerySend")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.disableGallerySendHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("debugSettings.disableGallerySend")}
+            hint={t("debugSettings.disableGallerySendHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.disableGallerySend}
                 onChange={setDisableGallerySend}
                 label={t("debugSettings.disableGallerySend")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.preUploadAttachments")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.preUploadAttachmentsHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("debugSettings.preUploadAttachments")}
+            hint={t("debugSettings.preUploadAttachmentsHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.preUploadAttachments}
                 onChange={setPreUploadAttachments}
                 label={t("debugSettings.preUploadAttachments")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.matrixUriRoomLinks")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.matrixUriRoomLinksHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("debugSettings.matrixUriRoomLinks")}
+            hint={t("debugSettings.matrixUriRoomLinksHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.matrixUriRoomLinks}
                 onChange={setMatrixUriRoomLinks}
                 label={t("debugSettings.matrixUriRoomLinks")}
             />
-        </div>
+        </SettingRow>
         {#if window.desktop?.contextMenu}
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            <SettingRow
+                title={t("debugSettings.nativeMessageMenuOnDesktop")}
+                hint={t("debugSettings.nativeMessageMenuOnDesktopHint")}
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("debugSettings.nativeMessageMenuOnDesktop")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("debugSettings.nativeMessageMenuOnDesktopHint")}
-                    </p>
-                </div>
                 <ToggleSwitch
                     checked={settingsState.nativeMessageMenuOnDesktop}
                     onChange={setNativeMessageMenuOnDesktop}
                     label={t("debugSettings.nativeMessageMenuOnDesktop")}
                 />
-            </div>
+            </SettingRow>
         {/if}
         {#each [{ id: "image-max-mb", label: t("debugSettings.imageMaxMegabytes"), hint: t("debugSettings.imageMaxMegabytesHint"), value: settingsState.imageMaxMegabytes, set: setImageMaxMegabytes }, { id: "image-max-mp", label: t("debugSettings.imageMaxMegapixels"), hint: t("debugSettings.imageMaxMegapixelsHint"), value: settingsState.imageMaxMegapixels, set: setImageMaxMegapixels }] as limit (limit.id)}
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            <SettingRow
+                controlId={limit.id}
+                title={limit.label}
+                hint={limit.hint}
             >
-                <div class="flex-1 min-w-0">
-                    <label for={limit.id} class="text-sm text-zam-textPrimary">
-                        {limit.label}
-                    </label>
-                    <p class="text-xs text-zam-textMuted">{limit.hint}</p>
-                </div>
                 <input
                     id={limit.id}
                     type="number"
                     min="0"
                     step="1"
                     inputmode="numeric"
-                    class="w-24 flex-shrink-0 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+                    class="field w-24 flex-shrink-0"
                     value={limit.value}
                     onchange={(e) => {
                         const n = Number(e.currentTarget.value);
@@ -744,38 +698,30 @@
                         );
                     }}
                 />
-            </div>
+            </SettingRow>
         {/each}
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.stickyCallMembership")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.stickyCallMembershipHint")}
-                </p>
+        <SettingRow
+            title={t("debugSettings.stickyCallMembership")}
+            hint={t("debugSettings.stickyCallMembershipHint")}
+        >
+            {#snippet details()}
                 {#if stickyDisabled}
                     <p class="text-xs text-zam-textMuted">
                         {t("debugSettings.stickyCallMembershipUnsupported")}
                     </p>
                 {/if}
-            </div>
+            {/snippet}
             <ToggleSwitch
                 checked={settingsState.stickyCallMembership}
                 onChange={setStickyCallMembership}
                 label={t("debugSettings.stickyCallMembership")}
                 disabled={stickyDisabled}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.ignoreCodecSupport")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.ignoreCodecSupportHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("debugSettings.ignoreCodecSupport")}
+            hint={t("debugSettings.ignoreCodecSupportHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.ignoreCodecSupport}
                 onChange={(v) => {
@@ -784,16 +730,11 @@
                 }}
                 label={t("debugSettings.ignoreCodecSupport")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.h264ProfileFix")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.h264ProfileFixHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("debugSettings.h264ProfileFix")}
+            hint={t("debugSettings.h264ProfileFixHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.h264ProfileFix}
                 onChange={(v) => {
@@ -802,7 +743,7 @@
                 }}
                 label={t("debugSettings.h264ProfileFix")}
             />
-        </div>
+        </SettingRow>
     </section>
 
     <section>
@@ -811,15 +752,10 @@
         >
             {t("debugSettings.voiceProcessing")}
         </p>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.pauseGate")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.pauseGateHint")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("debugSettings.pauseGate")}
+            hint={t("debugSettings.pauseGateHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.micPauseGate}
                 onChange={(v) => {
@@ -828,23 +764,16 @@
                 }}
                 label={t("debugSettings.pauseGate")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <label
-                    for="df-attenuation"
-                    class="text-sm text-zam-textPrimary"
-                >
-                    {t("debugSettings.noiseAttenuationLimit", {
-                        value: settingsState.dfAttenuationDb,
-                    })}
-                </label>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.noiseAttenuationLimitHint", {
-                        value: DEFAULT_ATTENUATION_DB,
-                    })}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            controlId="df-attenuation"
+            title={t("debugSettings.noiseAttenuationLimit", {
+                value: settingsState.dfAttenuationDb,
+            })}
+            hint={t("debugSettings.noiseAttenuationLimitHint", {
+                value: DEFAULT_ATTENUATION_DB,
+            })}
+        >
             <input
                 id="df-attenuation"
                 type="range"
@@ -857,21 +786,14 @@
                     setDfAttenuationDb(Number(e.currentTarget.value))}
                 onchange={applyMicTuning}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <label
-                    for="sound-interval"
-                    class="text-sm text-zam-textPrimary"
-                >
-                    {t("debugSettings.soundboardInterval", {
-                        value: settingsState.soundIntervalMs,
-                    })}
-                </label>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.soundboardIntervalHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            controlId="sound-interval"
+            title={t("debugSettings.soundboardInterval", {
+                value: settingsState.soundIntervalMs,
+            })}
+            hint={t("debugSettings.soundboardIntervalHint")}
+        >
             <input
                 id="sound-interval"
                 type="range"
@@ -883,7 +805,7 @@
                 oninput={(e) =>
                     setSoundIntervalMs(Number(e.currentTarget.value))}
             />
-        </div>
+        </SettingRow>
     </section>
 
     <section>
@@ -892,15 +814,10 @@
         >
             {t("debugSettings.syncStatus")}
         </p>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.useSlidingSync")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.experimentalLoadsRoomsInAGrowing")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("debugSettings.useSlidingSync")}
+            hint={t("debugSettings.experimentalLoadsRoomsInAGrowing")}
+        >
             <ToggleSwitch
                 checked={auth.userId
                     ? isSlidingSyncEnabled(auth.userId)
@@ -908,7 +825,7 @@
                 onChange={toggleSlidingSync}
                 label={t("debugSettings.useSlidingSync")}
             />
-        </div>
+        </SettingRow>
         {#each syncRows as [label, value]}
             <div
                 class="flex items-start gap-3 text-sm py-1 border-b border-zam-divider"
@@ -946,7 +863,7 @@
             </p>
         {:else}
             <pre
-                class="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-zam-backgroundTertiary p-2 text-xs font-mono text-zam-textPrimary select-text">{syncLog.join(
+                class="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-zam-raised p-2 text-xs font-mono text-zam-textPrimary select-text">{syncLog.join(
                     "\n",
                 )}</pre>
         {/if}
@@ -988,7 +905,7 @@
         {/each}
         {#if indexSync.log.length > 0}
             <pre
-                class="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-zam-backgroundTertiary p-2 text-xs font-mono text-zam-textPrimary select-text">{indexSync.log.join(
+                class="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-zam-raised p-2 text-xs font-mono text-zam-textPrimary select-text">{indexSync.log.join(
                     "\n",
                 )}</pre>
         {/if}
@@ -1024,7 +941,7 @@
                 aria-valuemin="0"
                 aria-valuemax="100"
                 aria-valuenow={buildPercent}
-                class="h-2 w-full overflow-hidden rounded bg-zam-backgroundTertiary"
+                class="h-2 w-full overflow-hidden rounded bg-zam-raised"
             >
                 <div
                     class="h-full bg-zam-accent transition-[width] duration-300"
@@ -1178,11 +1095,7 @@
         {/if}
     </section>
 
-    <button
-        onclick={diagnose}
-        disabled={loading}
-        class="px-3 py-1.5 rounded text-sm font-medium bg-zam-accent hover:bg-zam-accentHover text-white disabled:opacity-50"
-    >
+    <button onclick={diagnose} disabled={loading} class="button button-primary">
         {loading ? t("common.checking") : t("debugSettings.runDiagnostics")}
     </button>
 
@@ -1215,7 +1128,7 @@
                 </p>
                 {#each pushers ?? [] as pusher}
                     <div
-                        class="text-xs font-mono bg-zam-backgroundTertiary rounded p-2 break-all"
+                        class="text-xs font-mono bg-zam-raised rounded p-2 break-all"
                     >
                         <div>
                             {t("debugSettings.appId", {
@@ -1369,20 +1282,15 @@
     {/if}
 
     <section>
-        <div class="flex items-center gap-3 py-2">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.hideUpdatePrompts")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.hideUpdatePromptsHint")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("debugSettings.hideUpdatePrompts")}
+            hint={t("debugSettings.hideUpdatePromptsHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.updateNagDisabled}
                 onChange={setUpdateNagDisabled}
                 label={t("debugSettings.hideUpdatePrompts")}
             />
-        </div>
+        </SettingRow>
     </section>
 </div>

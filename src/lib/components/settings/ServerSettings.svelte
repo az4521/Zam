@@ -130,10 +130,7 @@
     {:else if error}
         <div class="space-y-2">
             <p class="text-sm text-zam-danger">{error}</p>
-            <button
-                type="button"
-                onclick={load}
-                class="px-3 py-1.5 rounded text-sm bg-zam-backgroundTertiary text-zam-textPrimary hover:bg-zam-messageHover"
+            <button type="button" onclick={load} class="button button-secondary"
                 >{t("common.retry")}</button
             >
         </div>
@@ -152,9 +149,7 @@
             </p>
             {#each features as feature}
                 {@const status = badge(feature.support)}
-                <div
-                    class="flex justify-between items-center py-2 border-b border-zam-divider text-sm"
-                >
+                <div class="setting-row justify-between text-sm">
                     <span class="text-zam-textSecondary">{feature.label}</span>
                     <span class="text-xs {status.cls}">{status.text}</span>
                 </div>
@@ -169,9 +164,7 @@
             </p>
             {#each callingFeatures as feature}
                 {@const status = badge(feature.support)}
-                <div
-                    class="flex justify-between items-center py-2 border-b border-zam-divider text-sm"
-                >
+                <div class="setting-row justify-between text-sm">
                     <span class="text-zam-textSecondary">{feature.label}</span>
                     <span class="text-xs {status.cls}">{status.text}</span>
                 </div>
@@ -184,9 +177,7 @@
             >
                 {t("serverSettings.server")}
             </p>
-            <div
-                class="flex justify-between items-center py-2 border-b border-zam-divider text-sm"
-            >
+            <div class="setting-row justify-between text-sm">
                 <span class="text-zam-textMuted"
                     >{t("serverSettings.latestSpecVersion")}</span
                 >
@@ -195,9 +186,7 @@
                 >
             </div>
             {#if roomVersion}
-                <div
-                    class="flex justify-between items-center py-2 border-b border-zam-divider text-sm"
-                >
+                <div class="setting-row justify-between text-sm">
                     <span class="text-zam-textMuted"
                         >{t("serverSettings.defaultRoomVersion")}</span
                     >
@@ -220,7 +209,7 @@
                 <div class="flex flex-wrap gap-1.5">
                     {#each unstableLabels as feature}
                         <span
-                            class="px-2 py-0.5 rounded text-xs bg-zam-backgroundTertiary text-zam-textSecondary border border-zam-divider"
+                            class="px-2 py-0.5 rounded text-xs bg-zam-raised text-zam-textSecondary border border-zam-divider"
                             >{feature}</span
                         >
                     {/each}

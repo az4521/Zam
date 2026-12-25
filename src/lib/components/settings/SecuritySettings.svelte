@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { Circle, CircleAlert, CircleCheck } from "lucide-svelte";
+    import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import { t } from "$lib/i18n";
     import KeyRestoreProgress from "$lib/components/settings/KeyRestoreProgress.svelte";
     import { Check } from "lucide-svelte";
@@ -558,6 +560,14 @@
         unlockResult = null;
         unlockStep = "idle";
     }
+
+    type StatusTone = "attention" | "active" | "off";
+
+    const verificationTone = $derived.by((): StatusTone => {
+        const tone = verificationStatusState.view?.tone;
+        if (tone === "verified") return "active";
+        return tone === "warning" ? "attention" : "off";
+    });
 </script>
 
 {#snippet approvalPrompt()}
@@ -587,18 +597,17 @@
                     target="_blank"
                     data-in-app
                     rel="noopener noreferrer"
-                    class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm"
+                    class="button button-primary"
                     >{t("securitySettings.openAccountPage")}</a
                 >
                 <button
                     onclick={() => answerApproval(true)}
-                    class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
+                    class="button button-secondary"
                     >{t("securitySettings.iVeApprovedIt")}</button
                 >
                 <button
                     onclick={() => answerApproval(false)}
-                    class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
-                    >{t("common.cancel")}</button
+                    class="button button-secondary">{t("common.cancel")}</button
                 >
             </div>
         </div>
@@ -654,7 +663,7 @@
                     spellcheck="false"
                     onkeydown={(e) =>
                         e.key === "Enter" && unlockReady && runUnlock()}
-                    class="w-full bg-zam-backgroundDark text-zam-textPrimary font-mono text-sm rounded px-3 py-1.5 outline-none"
+                    class="field bg-zam-backgroundSecondary w-full font-mono"
                 />
             {:else}
                 <input
@@ -664,19 +673,17 @@
                     autocomplete="current-password"
                     onkeydown={(e) =>
                         e.key === "Enter" && unlockReady && runUnlock()}
-                    class="w-full bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-3 py-1.5 outline-none"
+                    class="field bg-zam-backgroundSecondary w-full"
                 />
             {/if}
             <div class="flex gap-2">
                 <button
                     onclick={runUnlock}
                     disabled={!unlockReady}
-                    class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm disabled:opacity-50"
+                    class="button button-primary"
                     >{t("securitySettings.continue")}</button
                 >
-                <button
-                    onclick={cancelUnlock}
-                    class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
+                <button onclick={cancelUnlock} class="button button-secondary"
                     >{t("common.cancel")}</button
                 >
             </div>
@@ -698,21 +705,28 @@
     {/if}
 {/snippet}
 
+{#snippet statusLine(label: string, state: StatusTone, text: string)}
+    <div class="flex items-center gap-2 h-[30px] text-sm">
+        {#if state === "attention"}
+            <CircleAlert size={16} class="flex-shrink-0 text-zam-warning" />
+        {:else if state === "active"}
+            <CircleCheck size={16} class="flex-shrink-0 text-zam-online" />
+        {:else}
+            <Circle size={16} class="flex-shrink-0 text-zam-textMuted" />
+        {/if}
+        <span class="flex-1 min-w-0 truncate text-zam-textPrimary">{label}</span
+        >
+        <span class="flex-shrink-0 text-xs text-zam-textMuted">{text}</span>
+    </div>
+{/snippet}
+
 {#snippet statusRow(
     label: string,
     ok: boolean,
     okText: string,
     offText: string,
 )}
-    <div class="flex items-center justify-between gap-3 py-1.5">
-        <span class="text-sm text-zam-textPrimary">{label}</span>
-        <span
-            class="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase {ok
-                ? 'bg-zam-online/20 text-zam-online'
-                : 'bg-zam-messageHover text-zam-textMuted'}"
-            >{ok ? okText : offText}</span
-        >
-    </div>
+    {@render statusLine(label, ok ? "active" : "off", ok ? okText : offText)}
 {/snippet}
 
 <div class="space-y-6">
@@ -728,28 +742,16 @@
     <!-- Status rows. Rendered only from a reading that actually landed: a
          failed read shows the notice below instead, because the all-false
          placeholder underneath it is indistinguishable from a fresh account. -->
-    <section class="rounded bg-zam-backgroundTertiary px-4 py-2">
+    <section class="rounded bg-zam-raised px-4 py-2">
         {#if status && showRows}
             {#if panel.stale}
                 {@render staleMarker()}
             {/if}
-            <div class="flex items-center justify-between gap-3 py-1.5">
-                <span class="text-sm text-zam-textPrimary"
-                    >{t("securitySettings.verification")}</span
-                >
-                <span
-                    class="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase {verificationStatusState
-                        .view?.tone === 'verified'
-                        ? 'bg-zam-online/20 text-zam-online'
-                        : verificationStatusState.view?.tone === 'warning'
-                          ? 'bg-zam-warning/20 text-zam-warning'
-                          : verificationStatusState.view?.tone === 'unverified'
-                            ? 'bg-zam-messageHover text-zam-textMuted'
-                            : 'bg-zam-messageHover text-zam-textMuted'}"
-                    >{verificationStatusState.view?.label ??
-                        t("common.checking")}</span
-                >
-            </div>
+            {@render statusLine(
+                t("securitySettings.verification"),
+                verificationTone,
+                verificationStatusState.view?.label ?? t("common.checking"),
+            )}
             {@render statusRow(
                 "End-to-end encryption",
                 statusRead === "ok",
@@ -814,7 +816,7 @@
     <!-- MSC3814 dehydrated device. Turning it on needs the recovery key (the
          dehydration key lives in secret storage), so it reuses the unlock form. -->
     {#if showOffline || (unlockPurpose === "offline" && unlockStep !== "idle")}
-        <section class="rounded bg-zam-backgroundTertiary px-4 py-3 space-y-2">
+        <section class="rounded bg-zam-raised px-4 py-3 space-y-2">
             {@render statusRow(
                 t("securitySettings.offlineMessages"),
                 offline === "on",
@@ -833,7 +835,7 @@
                     {/if}
                     <button
                         onclick={finishUnlock}
-                        class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
+                        class="button button-secondary"
                         >{t("securitySettings.done")}</button
                     >
                 {:else}
@@ -848,7 +850,7 @@
             {:else if canTurnOnOffline && unlockStep === "idle"}
                 <button
                     onclick={() => beginUnlock("offline")}
-                    class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm font-medium"
+                    class="button button-primary"
                     >{t("securitySettings.turnOnOfflineMessages")}</button
                 >
             {/if}
@@ -867,7 +869,7 @@
          the Set-up wizard — non-destructive, but its Cancel walks away from an
          account with nothing to recover with, and the explanation is gone. -->
     {#if (canSetUp || step === "show") && !resetView.blocking}
-        <section class="rounded bg-zam-backgroundTertiary px-4 py-4 space-y-3">
+        <section class="rounded bg-zam-raised px-4 py-4 space-y-3">
             {#if step === "idle" || step === "password" || step === "working"}
                 <div class="space-y-1">
                     <p class="text-sm font-medium text-zam-textPrimary">
@@ -882,9 +884,7 @@
             {/if}
 
             {#if step === "idle"}
-                <button
-                    onclick={beginSetup}
-                    class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm font-medium"
+                <button onclick={beginSetup} class="button button-primary"
                     >{t("securitySettings.setUpRecovery")}</button
                 >
             {:else if step === "password" || step === "working"}
@@ -906,21 +906,21 @@
                             disabled={step === "working"}
                             onkeydown={(e) =>
                                 e.key === "Enter" && password && runSetup()}
-                            class="w-full bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-3 py-1.5 outline-none disabled:opacity-50"
+                            class="field bg-zam-backgroundSecondary w-full"
                         />
                     {/if}
-                    <label
-                        class="flex items-start gap-2 text-xs text-zam-textMuted cursor-pointer"
+                    <div
+                        class="flex items-center gap-3 text-sm text-zam-textPrimary"
                     >
-                        <input
-                            type="checkbox"
-                            bind:checked={usePassphrase}
+                        <span class="flex-1 min-w-0"
+                            >{t("securitySettings.alsoLetMeUnlockWithA")}</span
+                        ><ToggleSwitch
+                            checked={usePassphrase}
+                            onChange={(checked) => (usePassphrase = checked)}
+                            label={t("securitySettings.alsoLetMeUnlockWithA")}
                             disabled={step === "working"}
-                            class="mt-0.5"
                         />
-                        <span>{t("securitySettings.alsoLetMeUnlockWithA")}</span
-                        >
-                    </label>
+                    </div>
                     {#if usePassphrase}
                         <input
                             type="password"
@@ -930,7 +930,7 @@
                             )}
                             autocomplete="new-password"
                             disabled={step === "working"}
-                            class="w-full bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-3 py-1.5 outline-none disabled:opacity-50"
+                            class="field bg-zam-backgroundSecondary w-full"
                         />
                         {#if passphraseError}
                             <p class="text-xs text-zam-danger">
@@ -948,7 +948,7 @@
                         <button
                             onclick={runSetup}
                             disabled={step === "working" || setupBlocked}
-                            class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm disabled:opacity-50"
+                            class="button button-primary"
                             >{step === "working"
                                 ? t("securitySettings.settingUp")
                                 : t("securitySettings.continue")}</button
@@ -956,7 +956,7 @@
                         <button
                             onclick={cancel}
                             disabled={step === "working"}
-                            class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm disabled:opacity-50"
+                            class="button button-secondary"
                             >{t("common.cancel")}</button
                         >
                     </div>
@@ -979,7 +979,7 @@
                     </div>
                     <button
                         onclick={copyKey}
-                        class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-xs"
+                        class="button button-small button-secondary"
                         >{#if copied}<Check size={14} />{t(
                                 "securitySettings.copied",
                             )}{:else}{t(
@@ -1006,7 +1006,7 @@
                     <button
                         onclick={finishSetup}
                         disabled={!saved}
-                        class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm disabled:opacity-50"
+                        class="button button-primary"
                         >{t("securitySettings.done")}</button
                     >
                 </div>
@@ -1019,7 +1019,7 @@
             {/if}
         </section>
     {:else if step === "done" || recoveryDone || resetView.blocking}
-        <section class="rounded bg-zam-backgroundTertiary px-4 py-4 space-y-3">
+        <section class="rounded bg-zam-raised px-4 py-4 space-y-3">
             <!-- The repair branch below lives in this same section, so this
                  header cannot be unconditional: "Recovery is set up" directly
                  above "the new recovery wasn't created" (and a status row
@@ -1074,13 +1074,13 @@
                             disabled={publishBusy}
                             onkeydown={(e) =>
                                 e.key === "Enter" && password && runPublish()}
-                            class="w-full bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-3 py-1.5 outline-none disabled:opacity-50"
+                            class="field bg-zam-backgroundSecondary w-full"
                         />
                     {/if}
                     <button
                         onclick={runPublish}
                         disabled={publishBusy || publishBlocked}
-                        class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm disabled:opacity-50"
+                        class="button button-primary"
                         >{publishBusy
                             ? t("securitySettings.working")
                             : t("securitySettings.uploadKeys")}</button
@@ -1113,12 +1113,12 @@
                     <div class="flex gap-2">
                         <button
                             onclick={() => advanceReset({ type: "confirmed" })}
-                            class="px-3 py-1.5 bg-zam-danger text-white rounded text-sm"
+                            class="button button-danger"
                             >{t("securitySettings.continue")}</button
                         >
                         <button
                             onclick={cancelReset}
-                            class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
+                            class="button button-secondary"
                             >{t("common.cancel")}</button
                         >
                     </div>
@@ -1142,21 +1142,21 @@
                             disabled={resetView.busy}
                             onkeydown={(e) =>
                                 e.key === "Enter" && password && runRepair()}
-                            class="w-full bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-3 py-1.5 outline-none disabled:opacity-50"
+                            class="field bg-zam-backgroundSecondary w-full"
                         />
                     {/if}
-                    <label
-                        class="flex items-start gap-2 text-xs text-zam-textMuted cursor-pointer"
+                    <div
+                        class="flex items-center gap-3 text-sm text-zam-textPrimary"
                     >
-                        <input
-                            type="checkbox"
-                            bind:checked={usePassphrase}
+                        <span class="flex-1 min-w-0"
+                            >{t("securitySettings.alsoLetMeUnlockWithA")}</span
+                        ><ToggleSwitch
+                            checked={usePassphrase}
+                            onChange={(checked) => (usePassphrase = checked)}
+                            label={t("securitySettings.alsoLetMeUnlockWithA")}
                             disabled={resetView.busy}
-                            class="mt-0.5"
                         />
-                        <span>{t("securitySettings.alsoLetMeUnlockWithA")}</span
-                        >
-                    </label>
+                    </div>
                     {#if usePassphrase}
                         <input
                             type="password"
@@ -1166,7 +1166,7 @@
                             )}
                             autocomplete="new-password"
                             disabled={resetView.busy}
-                            class="w-full bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-3 py-1.5 outline-none disabled:opacity-50"
+                            class="field bg-zam-backgroundSecondary w-full"
                         />
                         {#if passphraseError}
                             <p class="text-xs text-zam-danger">
@@ -1183,7 +1183,7 @@
                     <button
                         onclick={runRepair}
                         disabled={resetView.busy || setupBlocked}
-                        class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm disabled:opacity-50"
+                        class="button button-primary"
                         >{resetView.busy
                             ? t("securitySettings.working")
                             : t(
@@ -1210,21 +1210,21 @@
                             disabled={resetView.busy}
                             onkeydown={(e) =>
                                 e.key === "Enter" && password && runReset()}
-                            class="w-full bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-3 py-1.5 outline-none disabled:opacity-50"
+                            class="field bg-zam-backgroundSecondary w-full"
                         />
                     {/if}
-                    <label
-                        class="flex items-start gap-2 text-xs text-zam-textMuted cursor-pointer"
+                    <div
+                        class="flex items-center gap-3 text-sm text-zam-textPrimary"
                     >
-                        <input
-                            type="checkbox"
-                            bind:checked={usePassphrase}
+                        <span class="flex-1 min-w-0"
+                            >{t("securitySettings.alsoLetMeUnlockWithA")}</span
+                        ><ToggleSwitch
+                            checked={usePassphrase}
+                            onChange={(checked) => (usePassphrase = checked)}
+                            label={t("securitySettings.alsoLetMeUnlockWithA")}
                             disabled={resetView.busy}
-                            class="mt-0.5"
                         />
-                        <span>{t("securitySettings.alsoLetMeUnlockWithA")}</span
-                        >
-                    </label>
+                    </div>
                     {#if usePassphrase}
                         <input
                             type="password"
@@ -1234,7 +1234,7 @@
                             )}
                             autocomplete="new-password"
                             disabled={resetView.busy}
-                            class="w-full bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-3 py-1.5 outline-none disabled:opacity-50"
+                            class="field bg-zam-backgroundSecondary w-full"
                         />
                         {#if passphraseError}
                             <p class="text-xs text-zam-danger">
@@ -1252,7 +1252,7 @@
                         <button
                             onclick={runReset}
                             disabled={resetView.busy || setupBlocked}
-                            class="px-3 py-1.5 bg-zam-danger text-white rounded text-sm disabled:opacity-50"
+                            class="button button-danger"
                             >{resetView.busy
                                 ? t("securitySettings.resetting")
                                 : t(
@@ -1262,7 +1262,7 @@
                         <button
                             onclick={cancelReset}
                             disabled={resetView.busy}
-                            class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm disabled:opacity-50"
+                            class="button button-secondary"
                             >{t("common.cancel")}</button
                         >
                     </div>
@@ -1283,23 +1283,22 @@
          means "we don't know" — and that line is what talks users into resetting
          recovery they still have (audit CRYPTO-02). The notice above covers it. -->
     {#if panel.authoritative && backup}
-        <section class="rounded bg-zam-backgroundTertiary px-4 py-4 space-y-3">
-            <div class="flex items-center justify-between gap-3">
-                <p class="text-sm font-medium text-zam-textPrimary">
+        <section class="rounded bg-zam-raised px-4 py-4 space-y-3">
+            {#if badge}
+                {@render statusLine(
+                    t("securitySettings.messageHistoryBackup"),
+                    badge.tone === "active"
+                        ? "active"
+                        : badge.tone === "warning"
+                          ? "attention"
+                          : "off",
+                    badge.label,
+                )}
+            {:else}
+                <p class="text-sm text-zam-textPrimary">
                     {t("securitySettings.messageHistoryBackup")}
                 </p>
-                {#if badge}
-                    <span
-                        class="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase {badge.tone ===
-                        'active'
-                            ? 'bg-zam-online/20 text-zam-online'
-                            : badge.tone === 'warning'
-                              ? 'bg-zam-warning/20 text-zam-warning'
-                              : 'bg-zam-messageHover text-zam-textMuted'}"
-                        >{badge.label}</span
-                    >
-                {/if}
-            </div>
+            {/if}
             {#if summary}
                 <p class="text-xs text-zam-textMuted">{summary}</p>
             {/if}
@@ -1329,7 +1328,7 @@
                     <div class="flex flex-wrap gap-2">
                         <button
                             onclick={() => beginUnlock()}
-                            class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm font-medium"
+                            class="button button-primary"
                             >{t(
                                 "securitySettings.verifyThisSessionRestoreHistory",
                             )}</button
@@ -1337,7 +1336,7 @@
                         {#if canVerifyWithDevice}
                             <button
                                 onclick={startVerifyWithAnotherDevice}
-                                class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm font-medium"
+                                class="button button-secondary"
                                 >{t(
                                     "verification.verifyWithAnotherDevice",
                                 )}</button
@@ -1353,7 +1352,7 @@
             {:else if canVerifyWithDevice}
                 <button
                     onclick={startVerifyWithAnotherDevice}
-                    class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm font-medium"
+                    class="button button-primary"
                     >{t("verification.verifyWithAnotherDevice")}</button
                 >
             {/if}
@@ -1374,7 +1373,7 @@
                     {/if}
                     <button
                         onclick={finishUnlock}
-                        class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
+                        class="button button-secondary"
                         >{t("securitySettings.done")}</button
                     >
                 </div>

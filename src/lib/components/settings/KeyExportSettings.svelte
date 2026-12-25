@@ -107,7 +107,7 @@
     }
 </script>
 
-<section class="rounded bg-zam-backgroundTertiary px-4 py-4 space-y-4">
+<section class="rounded bg-zam-raised px-4 py-4 space-y-4">
     <div>
         <p class="text-sm font-medium text-zam-textPrimary">
             {t("keyExportSettings.exportOrImportRoomKeys")}

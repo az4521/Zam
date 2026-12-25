@@ -125,13 +125,15 @@ export interface SettingsPlatform {
     /** The desktop app's rich presence bridge exists (`richPresenceAvailable()`),
      *  or a plugin has published rich presence. */
     richPresence: boolean;
+    /** Shortcuts can be pressed: a computer, or a phone with a keyboard. */
+    keyboard: boolean;
 }
 
 /**
  * Whether a tab has content on this platform. General holds the desktop
  * tray toggles and the proxy setting (desktop and Android), so the web hides
  * it (and its search entries) instead of showing an empty panel; Rich
- * presence needs the desktop bridge.
+ * presence needs the desktop bridge, and Keybinds a keyboard.
  */
 export function isSettingsTabAvailable(
     tab: SettingsTab,
@@ -139,6 +141,7 @@ export function isSettingsTabAvailable(
 ): boolean {
     if (tab === "general") return platform.desktopTray || platform.nativeApp;
     if (tab === "rich-presence") return platform.richPresence;
+    if (tab === "keybinds") return platform.keyboard;
     return true;
 }
 
@@ -146,7 +149,6 @@ export function isSettingsTabAvailable(
 export function visibleSettingsGroups(
     platform: SettingsPlatform,
 ): typeof SETTINGS_GROUPS {
-    if (platform.desktopTray && platform.richPresence) return SETTINGS_GROUPS;
     return SETTINGS_GROUPS.map((g) => ({
         title: g.title,
         tabs: g.tabs.filter((t) => isSettingsTabAvailable(t.id, platform)),

@@ -163,7 +163,7 @@
         placeholder={t("telegramImport.linkPlaceholder")}
         autocomplete="off"
         spellcheck="false"
-        class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm px-3 py-2 rounded outline-none border border-transparent focus:border-zam-accent/50"
+        class="field w-full"
     />
 
     <details
@@ -191,7 +191,7 @@
                 placeholder={t("telegramImport.tokenPlaceholder")}
                 autocomplete="off"
                 spellcheck="false"
-                class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm px-3 py-2 rounded outline-none border border-transparent focus:border-zam-accent/50"
+                class="field w-full"
             />
             <p class="text-xs text-zam-textMuted">
                 {t("telegramImport.tokenHelp")}
@@ -204,7 +204,7 @@
             type="button"
             onclick={run}
             disabled={running}
-            class="px-3 py-2 rounded bg-zam-accent text-white text-sm font-semibold disabled:opacity-50"
+            class="button button-primary"
         >
             {running
                 ? t("telegramImport.importing")
@@ -223,7 +223,7 @@
 
     {#if progress}
         <div
-            class="h-2 rounded bg-zam-backgroundTertiary overflow-hidden"
+            class="h-2 rounded bg-zam-raised overflow-hidden"
             role="progressbar"
             aria-valuemin="0"
             aria-valuemax={progress.total}

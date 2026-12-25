@@ -98,7 +98,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "aboutSettings.automaticUpdates": "Автоматичні оновлення",
     "aboutSettings.updateOnMetered": "Оновлювати на лімітних з'єднаннях",
     "aboutSettings.updateOnMeteredHint":
-        "Автоматично завантажувати оновлення також через мобільний інтернет та інші лімітні з'єднання. Якщо вимкнено, натомість з'явиться кнопка завантаження.",
+        "Автозавантаження і через мобільний інтернет",
     "aboutSettings.version": "Версія",
     "aboutSettings.currentVersionV": "Поточна версія v{APP_VERSION}",
     "aboutSettings.checkForUpdates": "Перевірити наявність оновлень",
@@ -114,15 +114,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "aboutSettings.creditsSoundFontGaps":
         "Інструменти, яких бракує в MT-32: {microgm} від {microgmAuthor} (WTFPL) та {generalUser} від {generalUserAuthor}.",
     "aboutSettings.installApp": "Встановити застосунок",
-    "aboutSettings.installAppDesc":
-        "Додайте Zam на головний екран або в Dock, щоб користуватися ним як повноекранним застосунком.",
+    "aboutSettings.installAppDesc": "Додати Zam на головний екран або в док",
     "aboutSettings.installIosHint":
         "Натисніть «Поділитися», а потім «На екран «Початок»».",
     "aboutSettings.install": "Встановити",
     "aboutSettings.troubleshooting": "Усунення несправностей",
     "aboutSettings.clearCacheAndResync": "Очистити кеш і синхронізувати знову",
     "aboutSettings.reDownloadsYourRoomsFromThe":
-        "Повторно завантажує ваші кімнати із сервера. Виправляє кімнати, які зникли або зависли. Ви залишаєтеся в обліковому записі.",
+        "Виправляє зниклі та завислі кімнати. Вхід збережеться.",
     "aboutSettings.resyncing": "Повторна синхронізація…",
     "aboutSettings.clearCache": "Очистити кеш",
     "aboutSettings.updateCheckFailed": "Не вдалося перевірити оновлення",
@@ -216,37 +215,33 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/settings/AppearanceSettings.svelte
     "appearanceSettings.rightAlignMyMessagesBubbleLayout":
         "Вирівнювати мої повідомлення праворуч (компонування «бульбашки»)",
-    "appearanceSettings.displayYourOwnMessagesOnThe":
-        "Показувати ваші повідомлення праворуч у кольоровій бульбашці",
     "appearanceSettings.bubbleAllMessages": "Бульбашки для всіх повідомлень",
     "appearanceSettings.bubbleAllMessagesDesc":
-        "Показувати повідомлення всіх у бульбашках, а не лише свої",
+        "Повідомлення всіх, а не лише ваші",
     "appearanceSettings.highlightMentions": "Виділяти згадки",
     "appearanceSettings.highlightMentionsDesc":
-        "Показувати жовте виділення на повідомленнях, які згадують вас, відповідають вам або відповідають вашим правилам виділення. Вимкніть, щоб повністю приховати виділення.",
+        "Згадки, відповіді та правила виділення жовтим",
     "appearanceSettings.showNameColours": "Показувати кольори імен",
     "appearanceSettings.drawPeopleSNamesInThe":
-        "Малювати імена людей кольором, який вони вибрали у своєму профілі. Вимкніть, щоб для всіх використовувався звичайний колір тексту.",
-    "appearanceSettings.spaceClickOverview":
-        "Показувати огляд простору замість відкриття кімнати",
+        "Імена в кольорі, який обрала сама людина",
+    "appearanceSettings.spaceClickOverview": "Показувати огляд простору",
     "appearanceSettings.spaceClickOverviewDesc":
-        "Клацання на простір, «Головна» або особисті повідомлення на панелі просторів показує їхній огляд без відкриття кімнати. Перемикання клавіатурою не змінюється.",
+        "Замість відкриття останньої кімнати",
     "appearanceSettings.hideMutedUnread":
         "Приховувати крапки непрочитаного в кімнатах без звуку",
     "appearanceSettings.hideMutedUnreadDesc":
-        "Кімнати без звуку не показуються як непрочитані у списку кімнат, на головній і біля свого простору. Згадки та кімнати, які ви самі позначили непрочитаними, і далі видно.",
+        "Згадки та позначені вами кімнати лишаться видимими",
     "appearanceSettings.splitHomeDms":
         "Відокремити особисті повідомлення від головної",
-    "appearanceSettings.splitHomeDmsDesc":
-        "Особисті повідомлення показуються під окремою кнопкою в панелі просторів, а на головній лише кімнати.",
+    "appearanceSettings.splitHomeDmsDesc": "Окрема кнопка на панелі просторів",
     "appearanceSettings.keepRoomListOpen": "Тримати список кімнат відкритим",
     "appearanceSettings.roomListStyle": "Вигляд списку кімнат",
     "appearanceSettings.roomListStyleHint":
-        "Канали показує кімнати в порядку їхнього простору. Класичний збирає все в один список за останньою активністю, з зображеннями й останнім повідомленням, а на Головній додає особисті повідомлення.",
+        "Канали в порядку простору або спільний список за активністю",
     "appearanceSettings.roomListChannels": "Канали",
     "appearanceSettings.roomListClassic": "Класичний",
     "appearanceSettings.donTAutoCloseTheRoom":
-        "Не закривати список кімнат автоматично під час перемикання між просторами чи Домівкою. Відкриття кімнати або особистого чату завжди закриває його.",
+        "Під час зміни простору. Відкриття кімнати закриє його.",
     "appearanceSettings.timestamps": "Позначки часу",
     "appearanceSettings.timeFormat": "Формат часу",
     "appearanceSettings.dateFormat": "Формат дати",
@@ -260,10 +255,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.alwaysShowAbsoluteDates":
         "Завжди показувати точні дати",
     "appearanceSettings.replaceTodayAndYesterdayWithThe":
-        "Скрізь замінювати «Сьогодні» та «Вчора» повною датою.",
+        "Замість «Сьогодні» і «Вчора»",
     "appearanceSettings.reduceMotion": "Зменшити анімацію",
     "appearanceSettings.minimizeAnimationsAndTransitionsYourDevice":
-        "Мінімізувати анімації та переходи. Системне налаштування «зменшити рух» на вашому пристрої також завжди враховується.",
+        "Налаштування пристрою теж завжди діє",
     "appearanceSettings.custom": "Власний",
     "appearanceSettings.12Hour": "12-годинний",
     "appearanceSettings.24Hour": "24-годинний",
@@ -271,13 +266,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.layout": "Компонування",
     "appearanceSettings.displayLanguage": "Мова інтерфейсу",
     "appearanceSettings.displayLanguageHint":
-        "Мова, якою показуються меню та кнопки Zam. Зміна перезавантажує застосунок.",
+        "Після зміни застосунок перезавантажиться.",
 
     // src/routes/app/+page.svelte
     "appPage.redirecting": "Перенаправлення…",
 
     // src/lib/components/layout/AppSettings.svelte
-    "appSettings.backToSettings": "Назад до налаштувань",
     "appSettings.closeSettings": "Закрити налаштування",
     "appSettings.searchSettings": "Пошук налаштувань…",
     "appSettings.searchSettings2": "Пошук налаштувань",
@@ -606,14 +600,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.title": "GPU",
     "gpuDebug.hardwareAcceleration": "Апаратне прискорення",
     "gpuDebug.hardwareAccelerationHint":
-        "Вимкніть, якщо відео чорне або вікно малюється неправильно. Застосовується після перезапуску.",
+        "Вимкніть, якщо відео чорне. Потрібен перезапуск.",
     "gpuDebug.gameAuto": "Вимикати GPU на час гри",
     "gpuDebug.gameAutoHint":
         "Якщо GPU постійно падає, поки йде гра (гра займає його пам'ять), Zam перезапускається без апаратного прискорення і знову з ним після закриття гри. Потрібне визначення ігор у Налаштування > Загальні. Чекає завершення дзвінка.",
     "gpuDebug.gameAutoActive": "Робота без GPU до закриття гри.",
     "gpuDebug.nvidiaVideo": "Декодування відео NVIDIA",
     "gpuDebug.nvidiaVideoHint":
-        "Декодує відео на GPU NVIDIA через рендерер Vulkan у Chromium. Режим «Автоматично» вмикає його, коли ваші екрани керуються GPU NVIDIA. У Wayland Vulkan не використовується, і «Автоматично» залишає його вимкненим; вибір Vulkan там спробує натомість апаратне декодування через OpenGL (експериментально).",
+        "Авто використовує Vulkan, крім Wayland, де вимкнено",
     "gpuDebug.nvidiaVideoActive": "Зараз використовується.",
     "gpuDebug.nvidiaVideoInactive": "Зараз не використовується.",
     "gpuDebug.nvidiaVideoFailed":
@@ -629,7 +623,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.decodeUnsupported": "Не підтримується",
     "gpuDebug.videoEncode": "Апаратне кодування відео",
     "gpuDebug.videoEncodeHint":
-        "Кодує відео з вашої камери та показ екрана на GPU для кодеків, які підтримує ваш драйвер. Вимкніть, якщо інші бачать від вас чорний, завмерлий або спотворений потік. Застосовується після перезапуску.",
+        "Вимкніть, якщо в інших картинка спотворена. Потрібен перезапуск.",
     "gpuDebug.videoEncodeCrashed":
         "Вимкнено автоматично, бо графічний драйвер аварійно завершився під час кодування. Увімкнеться знову після оновлення драйвера, або увімкніть вручну, щоб спробувати ще раз.",
     "gpuDebug.videoEncoding": "Кодування відео",
@@ -640,12 +634,12 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Розбиває пам’ять, яку використовують процеси Zam, зокрема відеопам’ять у процесі GPU, за тим, що її займає. Вимірюйте, коли на екрані видно проблему, а потім скопіюйте звіт у повідомлення про помилку.",
     "gpuDebug.repaint": "Перемалювати",
     "gpuDebug.repaintHint":
-        "Перезапускає процес GPU, щоб вікно було намальовано заново. Скористайтеся, якщо частини вікна показуються чорними чи білими блоками або не на своєму місці, що може статися після вичерпання відеопам’яті. Виклики тривають. Також є в меню в треї.",
+        "Перемальовує вікно, якщо щось не так. Дзвінки триватимуть.",
     "gpuDebug.memoryMeasure": "Виміряти",
     "gpuDebug.memoryMeasuring": "Вимірювання…",
     "gpuDebug.memoryRecord": "Записувати пам’ять у часі",
     "gpuDebug.memoryRecordHint":
-        "Знімає звіт про пам’ять через певний інтервал і продовжує, поки налаштування закриті, тож ви можете звичайно користуватися Zam і повернутися. Показує перший, найменший, найбільший і останній розмір кожного, а кожен зразок зберігає як CSV для побудови графіка.",
+        "Працює і з закритими налаштуваннями. Зберігає CSV.",
     "gpuDebug.memoryRecordInterval": "Інтервал",
     "gpuDebug.memoryRecordEvery": "Кожні {seconds} с",
     "gpuDebug.memoryRecordStart": "Записувати",
@@ -659,12 +653,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.encodeTestResult": "Фрагментів: {chunks}, {ms} мс на кадр",
     "gpuDebug.skiaGraphite": "Рендерер Skia Graphite (експериментально)",
     "gpuDebug.skiaGraphiteHint":
-        "Малює інтерфейс новішим рендерером Graphite з Chromium замість Ganesh. Увімкніть, щоб протестувати відтворення, або вимкніть, якщо вікно мерехтить чи малюється неправильно. Потребує апаратного прискорення. Застосовується після перезапуску.",
+        "Вимкніть, якщо вікно мерехтить. Потрібен перезапуск.",
     "gpuDebug.skiaGraphiteFailed":
         "Автоматично вимкнено, бо не вдалося запуститися або стався збій процесу GPU. Увімкніть знову, щоб повторити спробу.",
     "gpuDebug.nvidiaEncode": "Кодування відео NVIDIA (експериментально)",
     "gpuDebug.nvidiaEncodeHint":
-        "Кодує виклики H.264 і показ екрана за допомогою NVENC через власний драйвер VA-API від Zam. Декодування відео залишається таким, як налаштовано вище. Застосовується після перезапуску.",
+        "Дзвінки та показ екрана H.264 через NVENC. Потрібен перезапуск.",
     "gpuDebug.featureStatus": "Стан функцій",
     "gpuDebug.details": "Подробиці",
     "settingsNav.keybinds": "Гарячі клавіші",
@@ -689,7 +683,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.pushToMuteHint": "Ваш мікрофон вимкнено, поки це утримується.",
     "keybinds.globalVoice": "Працювати, коли Zam не у фокусі",
     "keybinds.globalVoiceHint":
-        "«Натисни й говори», «Натисни, щоб вимкнути мікрофон», перемикання мікрофона, перемикання звуку та перемикання режиму стрімера також працюють, коли ви в іншому застосунку. Zam слухає лише призначені їм клавіші й не заважає іншим застосункам їх отримувати.",
+        "Клавіші голосу й режиму стримера працюють і в інших програмах",
     "keybinds.globalWayland":
         "Тут недоступно: цей робочий стіл Wayland не надає застосункам глобальних комбінацій (портал GlobalShortcuts), тому голосові комбінації працюють, лише коли Zam у фокусі.",
     "keybinds.globalPermission":
@@ -698,7 +692,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.globalError":
         "Zam не зміг почати слухати клавіші в інших застосунках ({error}). Голосові комбінації працюють, коли Zam у фокусі.",
     "keybinds.globalPortalHint":
-        "«Натисни й говори», «Натисни, щоб вимкнути мікрофон», перемикання мікрофона, перемикання звуку та перемикання режиму стрімера також працюють, коли ви в іншому застосунку. У Wayland ці комбінації виконує ваш робочий стіл замість Zam: він може попросити підтвердити їх або вибрати інші клавіші, а інші застосунки перестануть отримувати ці клавіші.",
+        "Працює в інших програмах. Система може попросити підтвердити клавіші.",
     "keybinds.globalPortalAssigned":
         "Клавіші, призначені вашим робочим столом:",
     "keybinds.globalPortalMouse":
@@ -781,21 +775,21 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.showAllEvents": "Показувати всі події",
     "debugSettings.orderHints": "Підказки порядку повідомлень",
     "debugSettings.orderHintsHint":
-        "Zam додає до ваших повідомлень підказку про те, що було внизу вашого журналу чату, і розміщує повідомлення інших користувачів Zam під тим, яке вони вказують. Коли вимкнено, повідомлення показуються в порядку сервера, як в Element.",
+        "Порядок за останнім побаченим відправником, а не за сервером",
     "debugSettings.disableGallerySend": "Не надсилати галереї",
     "debugSettings.disableGallerySendHint":
-        "Вкладення, вибрані разом, зазвичай ідуть одним повідомленням-галереєю з одним підписом (MSC4274, надсилається як dm.filament.gallery). Якщо увімкнено, кожне йде окремим повідомленням. Галереї інших і далі показуються.",
+        "Надсилати файли окремо, а не галереєю (MSC4274)",
     "debugSettings.preUploadAttachments":
         "Завантажувати вкладення до надсилання",
     "debugSettings.preUploadAttachmentsHint":
-        "Починає завантажувати файли одразу після додавання, щоб надсилання було швидшим. Файли, які ви видалите до надсилання, все одно враховуються в ліміті завантаження вашого сервера. Вимкніть, щоб економити трафік.",
+        "Швидше надсилання. Видалені файли теж витрачають ліміт.",
     "debugSettings.matrixUriRoomLinks": "Посилання на кімнати як URI matrix:",
     "debugSettings.matrixUriRoomLinksHint":
-        "Кімнати, вибрані через #, надсилаються посиланнями matrix: замість посилань matrix.to. Деякі інші клієнти не вміють відкривати посилання matrix:.",
+        "Замість matrix.to. Деякі клієнти їх не відкривають.",
     "debugSettings.nativeMessageMenuOnDesktop":
         "Системне меню повідомлень на комп'ютері",
     "debugSettings.nativeMessageMenuOnDesktopHint":
-        "Правий клік на повідомленні відкриває системне меню замість меню Zam. Без цього повторний правий клік при відкритому меню Zam показує системне меню.",
+        "Правий клік відкриває системне меню замість меню Zam",
     "debugSettings.imageMaxMegabytes": "Максимальний розмір зображення (МБ)",
     "debugSettings.imageMaxMegabytesHint":
         "Більші зображення не завантажуються, натомість показується картка для завантаження. 0 = без обмеження.",
@@ -807,7 +801,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Ваш домашній сервер не підтримує sticky-події.",
     "debugSettings.stickyCallMembership": "Sticky-участь у дзвінках",
     "debugSettings.stickyCallMembershipHint":
-        "Приєднуватися до дзвінків за допомогою sticky-події m.rtc.member (MSC4354) замість події стану m.call.member. Клієнти, які читають лише події стану, зокрема Zam до 1.51, не побачать вас у дзвінку. Діє з наступного дзвінка.",
+        "MSC4354. Клієнти, що читають лише стан кімнати, вас не побачать.",
     "debugSettings.indexSync": "Синхронізація індексу повідомлень",
     "debugSettings.indexSyncHint":
         "Записи пошукового індексу обмінюються з вашими іншими підтвердженими сеансами. На обох сеансах має бути ця версія. Сеанси: придатні / підтверджені / усі. Фрагменти: надіслано / отримано.",
@@ -867,20 +861,20 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.ignoreCodecSupport":
         "Ігнорувати повідомлену підтримку кодеків",
     "debugSettings.ignoreCodecSupportHint":
-        "Надсилати вибраний кодек, навіть якщо інші кажуть, що не можуть його декодувати, і приймати кожен кодек, який перелічує цей пристрій (зокрема заблоковані як несправні). Для тестування, наприклад HEVC на Linux.",
+        "Надсилати обраний кодек, навіть якщо інші його не відтворять",
     "debugSettings.h264ProfileFix": "Виправлення профілю H.264 на GPU",
     "debugSettings.h264ProfileFixHint":
-        "Виклики використовують кодувальник H.264 на GPU, навіть коли сервер відповідає Constrained Baseline, який Chromium кодує програмно. Вимкніть, щоб побачити, який кодувальник отримує виклик без цього. У настільній версії для Windows прапорець Chromium змінюється після перезапуску.",
+        "Лишати H.264 на GPU, якщо сервер просить Constrained Baseline",
     "debugSettings.voiceProcessing": "Обробка голосу",
     "debugSettings.pauseGate": "Шумова брама для пауз",
     "debugSettings.pauseGateHint":
-        "Знижує паузи ще на 20 дБ після видалення шуму. Типово вимкнено; може обрізати тихий початок слів.",
+        "Паузи тихіші на 20 дБ. Може зрізати тихий початок слів.",
     "debugSettings.noiseAttenuationLimit": "Межа видалення шуму: {value} дБ",
     "debugSettings.noiseAttenuationLimitHint":
-        "Найбільше, що фільтр шуму (DeepFilterNet3 або DPDFNet) може зняти з будь-якої частини сигналу (типово {value}). 100 - без обмежень.",
+        "Для DeepFilterNet3 і DPDFNet. 100 без обмежень (типово {value}).",
     "debugSettings.soundboardInterval": "Інтервал саундборду: {value} мс",
     "debugSettings.soundboardIntervalHint":
-        "Найкоротша пауза між звуками саундборду однієї людини. Звуки інших, що надходять швидше, ігноруються (типово 250).",
+        "Частіші звуки однієї людини ігноруються (типово 250)",
     "debugSettings.syncStatus": "Стан синхронізації",
     "debugSettings.clientLogs": "Журнали клієнта",
     "debugSettings.clientLogsHint":
@@ -891,7 +885,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.clientLogsSaveFailed": "Не вдалося зберегти журнали",
     "debugSettings.webViewDebugging": "Налагодження WebView",
     "debugSettings.webViewDebuggingHint":
-        "Дозволяє комп’ютеру, підключеному через USB, інспектувати застосунок на chrome://inspect. Залишається ввімкненим після перезапусків, доки ви його не вимкнете.",
+        "Налагодження по USB через chrome://inspect. Зберігається після перезапуску.",
     "debugSettings.syncLog": "Журнал синхронізації",
     "debugSettings.syncLogEmpty":
         "Поки що нічого не записано. Тут з’являтимуться перезапуски, невдалі запити та скидання стрічки.",
@@ -905,7 +899,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.copyTiming": "Копіювати час",
     "debugSettings.useSlidingSync": "Використовувати sliding sync",
     "debugSettings.experimentalLoadsRoomsInAGrowing":
-        "Експериментально. Завантажує кімнати у вікні, що росте. Для застосування перезавантажує застосунок.",
+        "Експериментально. Після зміни застосунок перезавантажиться.",
     "debugSettings.pushStatus": "Стан Push",
     "debugSettings.lastError": "Остання помилка: {lastError}",
     "debugSettings.runDiagnostics": "Запустити діагностику",
@@ -956,7 +950,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.no": "Ні",
     "debugSettings.hideUpdatePrompts": "Приховувати сповіщення про оновлення",
     "debugSettings.hideUpdatePromptsHint":
-        "Вимикає банер і сповіщення про оновлення. Оновлення все одно перевіряються і, коли автоматичні оновлення ввімкнено, усе одно встановлюються самі.",
+        "Без банерів. Автооновлення й далі встановлюються.",
     "debugSettings.gatewayUrl": "URL шлюзу",
     "debugSettings.appId2": "ID застосунку",
     "debugSettings.notificationPermission": "Дозвіл на сповіщення",
@@ -1057,7 +1051,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "proxySettings.applyFailed": "Не вдалося застосувати: {error}",
     "generalSettings.minimiseToTrayOnClose": "Згортати в трей під час закриття",
     "generalSettings.keepZamRunningInTheSystem":
-        "Залишати Zam запущеним у системному треї після закриття вікна замість виходу. Скористайтеся піктограмою в треї, щоб знову відкрити застосунок або вийти.",
+        "Лишати Zam у треї замість виходу",
     "generalSettings.runAtStartup": "Запускати разом із системою",
     "generalSettings.startZamWhenYouLogIn":
         "Запускати Zam, коли ви входите на комп’ютер.",
@@ -1072,13 +1066,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "richPresence.heading": "Розширена присутність",
     "richPresence.share": "Ділитися тим, що ви робите",
     "richPresence.shareHint":
-        "Дозволити застосункам на цьому комп’ютері показувати у вашому профілі, у що ви граєте чи що слухаєте. Типово дозволено всі застосунки; вимкніть ті, яких не хочете, нижче.",
+        "Із програм на цьому комп’ютері. Нижче їх можна вимкнути окремо.",
     "richPresence.arrpc": "Застосунки, що використовують Discord Rich Presence",
-    "richPresence.arrpcHint":
-        "Також приймати застосунки, які звітують до Discord. Якщо Discord запущено, застосунки зазвичай звітують спершу йому, тож найкраще це працює, коли Discord закрито.",
+    "richPresence.arrpcHint": "Найкраще працює, коли Discord закрито",
     "richPresence.scan": "Виявляти ігри",
-    "richPresence.scanHint":
-        "Шукати запущені на цьому комп’ютері ігри, щоб з’являлися й ті, що нічого не повідомляють. Для цього кожні кілька секунд зчитується список запущених програм.",
+    "richPresence.scanHint": "Перевіряє запущені програми кожні кілька секунд",
     "richPresence.scanNeedsPermission":
         "Пісочниця Flatpak не бачить інших програм. Щоб дозволити Zam шукати ігри, виконайте цю команду, а потім перезапустіть Zam:",
     "richPresence.scanGrantCommand":
@@ -1086,7 +1078,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "richPresence.scanFailed": "Не вдалося шукати ігри: {error}",
     "richPresence.media": "Повідомляти про відтворення медіа",
     "richPresence.mediaHint":
-        "Показувати пісню чи відео, які відтворює медіапрогравач на цьому комп’ютері, за системною інформацією «зараз відтворюється». Щойно це ввімкнено, типово дозволено кожен програвач; вимкніть тих, яких не хочете, нижче.",
+        "Музика й відео. Нижче плеєри можна вимкнути окремо.",
     "richPresence.mediaFailed":
         "Не вдалося прочитати відтворення медіа: {error}",
     "richPresence.socket": "Також слухає на {path}.",
@@ -1098,7 +1090,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Пісочниця Flatpak не може керувати іншими програмами. Щоб дозволити Zam це робити, виконайте цю команду, а потім перезапустіть Zam:",
     "richPresence.fake": "Прикидатися, що Discord запущено",
     "richPresence.fakeHint":
-        "Деякі застосунки відмовляються надсилати Rich Presence, якщо не запущено процес із назвою Discord. Це запускає неактивний процес, лише коли сам Discord не запущено.",
+        "Деякі програми діляться, лише якщо Discord запущено",
     "richPresence.fakeFailed": "Не вдалося запустити: {error}",
     "richPresence.discordFirst":
         "Discord запустився раніше за Zam, тому застосунки звітують до Discord, а Zam їх не бачить.",
@@ -1110,7 +1102,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Не вдалося перезапустити Discord: {error}",
     "richPresence.autoRestart": "Перезапускати Discord автоматично",
     "richPresence.autoRestartHint":
-        "Коли Zam запускається, а Discord уже працює раніше, закрити й знову відкрити Discord, щоб застосунки звітували до Zam. Це перериває будь-який виклик чи трансляцію, в яких ви перебуваєте. Відбувається один раз при кожному запуску Zam.",
+        "Раз за запуск Zam. Перерве дзвінок або стрим у Discord.",
     "richPresence.publishFailed": "Не вдалося оновити ваш профіль.",
     "richPresence.gameList": "Список ігор: {count}, оновлено {when}",
     "richPresence.gameListDownloading": "Завантаження списку ігор із Discord…",
@@ -1142,8 +1134,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "richPresence.viaWidget": "Віджет Matrix",
     "richPresence.widgetsTitle": "Віджети Matrix",
     "richPresence.widgetsToggle": "Ділитися відкритим віджетом",
-    "richPresence.widgetsHint":
-        "Показує назву відкритого віджета кімнати, наприклад гри або дошки. Кімната ніколи не передається.",
+    "richPresence.widgetsHint": "Показує назву віджета, але не кімнату",
     "richPresence.widget.details": "Використовує віджет",
     "richPresence.blocked": "Заблоковано",
     "richPresence.allowed": "Дозволено",
@@ -1179,8 +1170,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Ваші улюблені GIF зашифровані. Щоб читати їх на цьому пристрої, отримайте ключ з іншого свого пристрою або введіть ключ відновлення.",
     "settingsSearch.encryptFavouriteGifs": "Шифрувати вибрані GIF",
     "privateData.toggleLabel": "Шифрувати вибрані GIF",
-    "privateData.toggleHelp":
-        "Приховує вибрані GIF від домашнього сервера. Іншим пристроям для читання потрібні ключ відновлення або підтверджена сесія, а старі версії Zam їх не побачать.",
+    "privateData.toggleHelp": "Іншим пристроям знадобиться ключ відновлення",
     "privateData.offWarning":
         "Після вимкнення вибрані GIF знову стануть доступними для читання домашньому серверу.",
     "privateData.turnOff": "Вимкнути шифрування",
@@ -1342,7 +1332,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.fitImagesToScreen":
         "Розтягувати зображення на екран",
     "messagesMediaSettings.fitImagesToScreenDescription":
-        "У переглядачі зображення, менші за екран, збільшуються, щоб заповнити його. Кнопка припасування в переглядачі перемикає це для відкритого зображення.",
+        "Збільшувати малі зображення під час перегляду",
 
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "Відео YouTube",
@@ -1667,7 +1657,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "membershipLine.reason": "Причина: {reason}",
     "messagesMediaSettings.pingOnReply": "Сповіщати при відповіді",
     "messagesMediaSettings.pingOnReplyDescription":
-        "Нові відповіді сповіщають автора повідомлення, на яке ви відповідаєте, як @-згадка. У панелі відповіді це можна вимкнути для кожної відповіді.",
+        "Відповіді сповіщають автора. Можна змінити для кожної.",
     "messageInput.pingOn": "@ УВІМК",
     "messageInput.pingOff": "@ ВИМК",
     "messageInput.pingOnTitle": "Сповістити автора",
@@ -1887,67 +1877,65 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.messages": "Повідомлення",
     "messagesMediaSettings.showMatrixIds": "Показувати ID Matrix",
     "messagesMediaSettings.showFullMatrixIdsLikeUser":
-        "Показувати в усьому застосунку повні ID Matrix на кшталт @user:server замість показуваних імен.",
+        "@user:server замість показуваних імен",
     "messagesMediaSettings.readReceiptAvatars":
         "Аватари підтверджень прочитання",
     "messagesMediaSettings.showWhoHasReadEachMessage":
-        "Показувати, хто прочитав кожне повідомлення, у вигляді маленьких аватарів під ним. Це змінює лише те, що ви бачите на цьому пристрої - щоб інші не бачили, до якого місця ви прочитали, скористайтеся «Приватні підтвердження прочитання» в розділі «Приватність і безпека».",
+        "Хто прочитав повідомлення. Ваші позначки видно іншим.",
     "messagesMediaSettings.holdToOpenMessageMenu":
         "Утримувати для відкриття меню повідомлення",
     "messagesMediaSettings.onTouchDevicesOpenAMessage":
-        "На сенсорних пристроях відкривати дії з повідомленням утриманням замість дотику. Коли вимкнено, меню відкривається дотиком.",
+        "На сенсорних екранах. Якщо вимкнено, меню відкриває дотик.",
     "messagesMediaSettings.checkSpelling": "Перевіряти правопис",
     "messagesMediaSettings.underlineMisspelledWordsAnd":
-        "Підкреслювати слова з помилками й пропонувати виправлення під час друку. Вимкніть, щоб зупинити перевірку правопису й автовиправлення клавіатури в редакторах повідомлень на цьому пристрої.",
+        "Також керує автозаміною на цьому пристрої",
     "messagesMediaSettings.linkPreviews": "Попередній перегляд посилань",
     "messagesMediaSettings.whenOffNoLinkPreviewIs":
-        "Коли вимкнено, попередній перегляд посилань не завантажується, а ваш домашній сервер ніколи не отримує сторінку за посиланням від вашого імені. Де завантажувати медіа попереднього перегляду, керується в розділі «Приватність і безпека».",
+        "Якщо вимкнено, сервер не завантажує сторінки за посиланнями",
     "messagesMediaSettings.sendLinkPreviews":
         "Додавати попередній перегляд посилань до надсиланих повідомлень",
     "messagesMediaSettings.sendLinkPreviewsDescription":
-        "Створює попередній перегляд кожного посилання і надсилає його разом із повідомленням, щоб інші клієнти могли показати його без завантаження сторінки. На комп'ютері та Android сторінка завантажується з цього пристрою, тож сайт за посиланням бачить вашу IP-адресу; у вебі її завантажує ваш домашній сервер.",
+        "У застосунках для ПК та Android сайти бачать ваш IP",
     "messagesMediaSettings.autoplayGifVideos": "Автовідтворення GIF-відео",
     "messagesMediaSettings.autoplayGifVideosDescription":
-        "Відео, надіслані як GIF, відтворюються самі. Коли вимкнено, натисніть на відео, щоб відтворити його.",
+        "Якщо вимкнено, торкніться, щоб відтворити",
     "messagesMediaSettings.pauseVideosOffScreen":
         "Призупиняти відео поза екраном",
     "messagesMediaSettings.pauseAPlayingVideoWhenIt":
-        "Призупиняти відео, що відтворюється, коли воно прокручується з поля зору, щоб заощадити заряд. Коли ви прокрутите назад, його потрібно запустити самостійно.",
+        "Заощаджує заряд. Продовжувати треба вручну.",
     "messagesMediaSettings.sendVideosThatStreamFaster":
         "Надсилати відео, що завантажуються швидше",
     "messagesMediaSettings.rearrangeMp4VideosYouSend":
-        "Переупорядковувати відео MP4, які ви надсилаєте, щоб вони могли починати відтворюватися під час завантаження. Нічого не перекодовується, а зображення не змінюється. Вимкніть, щоб надсилати файли точно такими, якими вони є.",
+        "MP4 відтворюється під час завантаження. Якість та сама.",
     "messagesMediaSettings.sendPhotosThatAppearSooner":
         "Надсилати фото, що з’являються швидше",
     "messagesMediaSettings.rewriteJpegPhotosYouSend":
-        "Переписувати фото JPEG, які ви надсилаєте, щоб люди одразу бачили все зображення, а воно ставало чіткішим під час завантаження. Нічого не перекодовується, а зображення не змінюється. Вимкніть, щоб надсилати файли точно такими, якими вони є.",
+        "JPEG стає чіткішим під час завантаження. Якість та сама.",
     "messagesMediaSettings.removeLocationAndMetadata":
         "Вилучати місцезнаходження та інші метадані із вивантажень",
     "messagesMediaSettings.stripMetadataDescription":
-        "Вилучати EXIF, GPS-координати, відомості про камеру й інші приховані метадані з фото та відео, які ви надсилаєте. Зображення не змінюється, а поворот зберігається, щоб фото й далі виглядали рівно.",
+        "GPS-координати, дані камери та інші приховані відомості",
     "messagesMediaSettings.stripMetadataWarning":
         "Попередження: коли це вимкнено, файли, які ви надсилаєте, можуть розкрити вашу особисту інформацію, зокрема місце, де їх було зроблено.",
     "messagesMediaSettings.hideRecentEmoji":
         "Приховати розділ нещодавно використаних емодзі",
-    "messagesMediaSettings.hideRecentEmojiDescription":
-        "Не показувати останні використані емодзі на початку вікна вибору емодзі.",
+    "messagesMediaSettings.hideRecentEmojiDescription": "Угорі панелі емодзі",
     "messagesMediaSettings.recentEmojiCount":
         "Скільки нещодавніх емодзі показувати",
-    "messagesMediaSettings.recentEmojiCountDescription":
-        "Скільки останніх використаних емодзі показувати на початку панелі емодзі.",
+    "messagesMediaSettings.recentEmojiCountDescription": "Угорі панелі емодзі",
     "messagesMediaSettings.quickReactions": "Швидкі реакції",
     "messagesMediaSettings.quickReactionsDescription":
-        "Нещодавно використані емодзі як реакції в один клік на панелі, що з'являється при наведенні на повідомлення (на комп'ютері). Вони є й у меню за правим кліком.",
+        "Нещодавні емодзі як швидкі реакції в меню повідомлень",
     "messagesMediaSettings.quickReactionsOff": "Вимк.",
     "messagesMediaSettings.randomizeFileNames": "Випадкові імена файлів",
     "messagesMediaSettings.randomizeFileNamesDescription":
-        "Вивантажувати файли під випадковою назвою з літер і цифр замість справжньої. Розширення файлу зберігається, зокрема такі, як .tar.gz.",
+        "Випадкові літери та цифри. Розширення зберігається.",
     "messagesMediaSettings.sendGifsAsGifv": "Надсилати GIF як GIF-відео",
     "messagesMediaSettings.sendGifsAsGifvDescription":
-        "Анімовані GIF перед надсиланням перетворюються на зациклене відео WebM без звуку. Значно менше, і прозорість зберігається. Інші застосунки можуть показувати його як звичайне відео.",
+        "Набагато менші. Деякі застосунки покажуть звичайне відео.",
     "messagesMediaSettings.discordImportTitle": "Імпорт обраного з Discord",
     "messagesMediaSettings.discordImportDescription":
-        "Копіює GIF, додані до обраного в настільному застосунку Discord на цьому комп'ютері. GIF, завантажені в Discord, копіюються лише тоді, коли нижче налаштовано службу оновлення.",
+        "Із застосунку Discord. Завантаженим GIF потрібен сервіс оновлення посилань.",
     "messagesMediaSettings.discordImportButton": "Імпортувати",
     "messagesMediaSettings.discordImportBusy": "Перевірка посилань...",
     "messagesMediaSettings.discordImportChecking":
@@ -2064,7 +2052,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.iosPushSendUnencryptedLabel":
         "Надсилати деталі незашифрованих повідомлень через ретранслятор push",
     "notificationSettings.iosPushSendUnencryptedDescription":
-        "Включати імена відправників, назви кімнат і текст незашифрованих повідомлень у банери Bark або ntfy замість загальних сповіщень.",
+        "Імена та незашифрований текст проходять через шлюз",
     "notificationSettings.iosPushSendUnencryptedWarning":
         'Попередження про конфіденційність: увімкнення цього параметра надсилає імена відправників, назви кімнат і текст повідомлень із незашифрованих кімнат через шлюз push Sygnal, Bark/ntfy та Apple APNs. Зашифровані кімнати й надалі розкривають лише метадані відправника й кімнати та відображають "Зашифроване повідомлення". Залиште цей параметр вимкненим, щоб пуши містили лише ID події.',
     "notificationSettings.iosPushPwaDescription":
@@ -2083,7 +2071,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Push-сповіщення вимкнено на цьому пристрої iOS.",
     "notificationSettings.pushServiceLabel": "Доставка через",
     "notificationSettings.pushServiceDescription":
-        "Як сповіщення надходять на цей пристрій, поки застосунок закрито. UnifiedPush працює без служб Google через застосунок-дистриб’ютор, наприклад ntfy.",
+        "Коли застосунок закрито. UnifiedPush працює без Google.",
     "notificationSettings.pushServiceAutomatic": "Автоматично",
     "notificationSettings.pushServiceFcm": "Google (Firebase)",
     "notificationSettings.pushServiceFcmUnavailable":
@@ -2106,17 +2094,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.desktopAlerts": "Сповіщення на комп’ютері",
     "notificationSettings.popUpAndTaskbarFlash":
         "Спливаюче вікно та мигання на панелі завдань",
-    "notificationSettings.whichNotificationsShowASystemPop":
-        "Які сповіщення показують системне спливаюче вікно й змушують мигати піктограму на панелі завдань, коли вікно у фоні.",
+    "notificationSettings.whichNotificationsShowASystemPop": "Поки Zam у фоні",
     "notificationSettings.popUps": "Спливаючі вікна",
     "notificationSettings.popUpNotifications": "Спливаючі сповіщення",
     "notificationSettings.whichNotificationsShowASystemPopUp":
-        "Які сповіщення показують системне спливаюче вікно, коли застосунок у фоні.",
+        "Поки Zam у фоні",
     "notificationSettings.multipleDevices": "Кілька пристроїв",
     "notificationSettings.quietOnMyOtherDevices":
         "Тиша на моїх інших пристроях",
     "notificationSettings.whileYouReActivelyUsingOne":
-        "Поки ви активно користуєтеся одним пристроєм, інші пропускають звук сповіщення й спливаюче вікно, доки цей пристрій не простоюватиме вказаний час. Застосовується до кожного пристрою у вашому обліковому записі; сповіщення все одно з’являються у вашій скриньці, а лічильники непрочитаного не змінюються.",
+        "Доки пристрій, яким ви користуєтеся, не простоїть стільки",
     "notificationSettings.custom": "Власне…",
     "notificationSettings.customQuietDurationInMinutes":
         "Власна тривалість тиші, у хвилинах",
@@ -2169,15 +2156,15 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.accountNotificationsOff":
         "Сповіщення для цього облікового запису вимкнено",
     "notificationSettings.accountNotificationsOffDetail":
-        "Усі сповіщення для цього облікового запису вимкнено на сервері, імовірно з іншого застосунку, тож жодне сповіщення не надходить на жодному пристрої, що б не казали налаштування нижче.",
+        "Вимкнено на сервері, жоден пристрій не сповіщає",
     "notificationSettings.accountNotifications":
         "Сповіщення для цього облікового запису",
     "notificationSettings.accountNotificationsDetail":
-        "Вмикає або вимикає сповіщення для цього облікового запису на всіх ваших пристроях.",
+        "На всіх ваших пристроях",
     "notificationSettings.thisDeviceNotifications":
         "Сповіщення на цьому пристрої",
     "notificationSettings.thisDeviceNotificationsDetail":
-        "Вимикає спливні вікна, звуки та push лише на цьому пристрої. Інші пристрої й надалі сповіщатимуть.",
+        "Спливні вікна, звуки та push. Інші пристрої не зачіпає.",
     "notificationSettings.couldNotUpdateNotifications":
         "Не вдалося оновити налаштування сповіщень",
     "notificationSettings.turnOn": "Увімкнути",
@@ -2347,29 +2334,29 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.indexEncryptedRooms":
         "Індексувати зашифровані кімнати на цьому пристрої",
     "privacySafetySettings.indexEncryptedRoomsHint":
-        "Зберігає на цьому пристрої стиснуту копію повідомлень ваших зашифрованих кімнат, щоб у них працювали пошук і список медіа. Історія повільно підвантажується у фоні. Вимкнення видаляє цю копію.",
+        "Дає змогу шукати в них. Після вимкнення копію буде видалено.",
     "privacySafetySettings.pauseIndexOnMetered":
         "Призупиняти фонове індексування на лімітних з'єднаннях",
     "privacySafetySettings.pauseIndexOnMeteredHint":
-        "За мобільного інтернету або режиму економії трафіку історія не завантажується й індекс не синхронізується з іншими пристроями до підключення до Wi-Fi. Вимкніть, щоб продовжувати за будь-якого з'єднання.",
+        "Чекає на Wi-Fi за мобільного інтернету чи заощадження даних",
     "privacySafetySettings.letOthersInARoomSee":
-        "Дозволити іншим людям у кімнаті бачити, коли ви друкуєте. Вимкніть, щоб друкувати, нікого про це не сповіщаючи.",
+        "Інші в кімнаті бачать, що ви друкуєте",
     "privacySafetySettings.hideYourReadReceiptsFromOther":
-        "Приховувати ваші підтвердження прочитання від інших користувачів. Лічильники непрочитаного й далі працюють; інші просто не бачать, до якого місця ви прочитали.",
+        "Інші не бачать, докуди ви дочитали. Можна змінити для кімнат.",
     "privacySafetySettings.streamerMode": "Режим стрімера",
     "privacySafetySettings.streamerModeHint":
-        "Розмиває ID облікового запису, адреси електронної пошти та ключ відновлення, аватари інших людей, імена в особистих повідомленнях і в списку учасників, а також приховує текст повідомлень у сповіщеннях, щоб у трансляції не з'являлося нічого приватного. Діє лише на цьому пристрої.",
+        "Розмиває імена, фото й дані акаунта на цьому пристрої",
     "privacySafetySettings.hideFromCapture":
         "Приховувати Zam під час захоплення екрана",
     "privacySafetySettings.hideFromCaptureHint":
-        "На знімках, записах і трансляціях екрана замість Zam видно те, що за його вікнами, а ви й далі бачите Zam як зазвичай. Ви також не зможете самі зняти Zam. У macOS деякі новіші застосунки для захоплення все ще можуть його бачити. Діє лише на цьому пристрої.",
+        "Від знімків і показу екрана, навіть ваших. Не від усіх програм на macOS.",
     "privacySafetySettings.hideMessageTextInNotifications":
         "Приховувати текст повідомлень у сповіщеннях",
     "privacySafetySettings.notificationsOnThisDeviceSayWho":
-        "Сповіщення на цьому пристрої вказують, хто вам написав, але не що саме. Імена відправника й кімнати все одно показуються. Застосовується лише до цього пристрою.",
+        "Показує лише відправника та кімнату, на цьому пристрої",
     "privacySafetySettings.gifPickerMedia": "Медіа у виборі GIF",
     "privacySafetySettings.gifPickerMediaHint":
-        "Обрані GIF із посилань Tenor, GIPHY та KLIPY. «Напряму» завантажує їх просто з цих сайтів, тож вони працюють, навіть коли медіа вашого домашнього сервера гальмують або недоступні, а ці сайти дізнаються вашу IP-адресу, коли ви відкриваєте вибір. «Домашній сервер» завантажує лише копію, збережену під час додавання до обраного. Результати пошуку KLIPY завжди надходять із KLIPY.",
+        "«Напряму» вантажить із сайтів GIF, вони побачать ваш IP",
     "privacySafetySettings.gifPickerDirect": "Напряму",
     "privacySafetySettings.gifPickerDirectTitle":
         "Завантажувати обрані GIF просто з Tenor, GIPHY та KLIPY",
@@ -2379,7 +2366,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.linkPreviewMedia":
         "Медіа попереднього перегляду посилань",
     "privacySafetySettings.previewImagesAndVideosUsuallyCome":
-        "Зображення й відео у звичайних попередніх переглядах посилань надходять через ваш домашній сервер. «Усі» також завантажує програвачі YouTube, картки X/Twitter і GIF із Tenor, GIPHY та KLIPY безпосередньо з тих сайтів, тож вони дізнаються вашу IP-адресу й коли ви прочитали повідомлення. «Лише домашній сервер» стримує їх; «Вимкнено» стримує також те, що віддає ваш сервер. В обох випадках кожен зачеплений попередній перегляд зберігає кнопку для завантаження свого медіа. Перемикач попереднього перегляду посилань міститься в розділі «Повідомлення та медіа».",
+        "«Усе» вантажить і з інших сайтів, вони побачать ваш IP",
     "privacySafetySettings.blockedUsers": "Заблоковані користувачі",
     "privacySafetySettings.hiddenStickerSenders":
         "Приховані відправники стікерів",
@@ -2401,7 +2388,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "profileFieldsEditor.changeBanner": "Змінити банер",
     "profileFieldsEditor.showWhenIAmInA": "Показувати, коли я у виклику",
     "profileFieldsEditor.addsInACallToYour":
-        "Додає «У виклику» до вашого профілю, поки ви підключені до голосового виклику, і прибирає, коли ви виходите.",
+        "Показує «У дзвінку» в профілі під час дзвінків",
     "profileFieldsEditor.pronouns": "Займенники",
     "profileFieldsEditor.pronounsPlaceholder": "він/його, вона/її, вони/їх",
     "profileFieldsEditor.separateWithCommasMostPreferredFirst":
@@ -2702,7 +2689,6 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/layout/RoomSettings.svelte
     "roomSettings.closeSettings": "Закрити налаштування",
-    "roomSettings.backToSettings": "Назад до налаштувань",
     "roomSettings.settings": "{name} - Налаштування",
     "roomSettings.roomAvatar": "Аватар кімнати",
     "roomSettings.roomName": "Назва кімнати",
@@ -2739,6 +2725,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettings.main": "Основна",
     "roomSettings.remove": "Вилучити {alias}",
     "roomSettings.mainAddress": "Основна адреса",
+    "roomSettings.joinPublic": "Відкрита",
+    "roomSettings.joinInvite": "За запрошенням",
+    "roomSettings.joinKnock": "За запитом",
+    "roomSettings.joinSpace": "Учасники простору",
     "roomSettings.noMainAddress": "Немає основної адреси",
     "roomSettings.set": "Задати",
     "roomSettings.myRoom": "my-room",
@@ -3188,7 +3178,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "sessionSettings.encryptNewDirectMessages":
         "Шифрувати нові особисті повідомлення",
     "sessionSettings.newDmsYouStartAreEncrypted":
-        "Нові особисті чати, які ви розпочинаєте, типово шифруються. Наявні чати залишаються без змін. Вимкніть це, якщо ви пишете людям, чиї клієнти не підтримують шифрування.",
+        "Вимкніть, якщо застосунок співрозмовника не вміє розшифровувати",
     "identityChange.own":
         "Ваші ключі перехресного підписування змінилися. Верифікуйте цей сеанс знову або скиньте й повторно підпишіть свої пристрої, перш ніж довіряти зашифрованим повідомленням.",
     "identityChange.other":
@@ -3199,11 +3189,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "sessionSettings.excludeInsecureDevices":
         "Виключати пристрої без перехресного підписування",
     "sessionSettings.excludeInsecureDevicesHelp":
-        "Передавати ключі повідомлень і показувати повідомлення лише з пристроїв, які їхній власник підписав перехресно (MSC4153). Повідомлення з пристроїв без перехресного підписування показуватимуться як нерозшифровувані.",
+        "Ви не прочитаєте їхні повідомлення, а вони ваші",
     "sessionSettings.onlySendToVerifiedDevices":
         "Надсилати лише на верифіковані пристрої",
     "sessionSettings.refuseToEncryptMessagesForSessions":
-        "Відмовлятися шифрувати повідомлення для сеансів, які ви не верифікували. Вони взагалі не отримуватимуть ваших повідомлень - зокрема й ваші власні неверифіковані сеанси. Типово вимкнено.",
+        "Непідтверджені пристрої, навіть ваші, їх не отримають",
     "sessionSettings.devicesCurrentlySignedInToThis":
         "Пристрої, на яких зараз виконано вхід у цей обліковий запис.",
     "sessionSettings.refreshing": "Оновлення…",
@@ -3651,70 +3641,66 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.noiseSuppression": "Шумозаглушення",
     "voiceAudioSettings.nsFastEnhancer": "FastEnhancer",
     "voiceAudioSettings.nsFastEnhancerHint":
-        "Працює на вашому пристрої та постачається із застосунком, тож нічого завантажувати не потрібно. Невеликий і стабільний: тримає ваш голос на рівному рівні. Типовий.",
+        "Типово. Тримає голос на рівному рівні.",
     "voiceAudioSettings.nsFastEnhancerUnsupported":
-        "Цей браузер не може запустити FastEnhancer, тому натомість використовується RNNoise.",
+        "FastEnhancer тут не працює. Використовується RNNoise.",
     "voiceAudioSettings.nsFastEnhancerTiny": "FastEnhancer Tiny",
     "voiceAudioSettings.nsFastEnhancerTinyHint":
-        "Менший FastEnhancer, що використовує приблизно третину процесора. Очищує трохи гірше; усе одно стабільніший за RNNoise.",
+        "Третина навантаження на CPU, очищає трохи слабше",
     "voiceAudioSettings.noiseSuppressionGpu": "Прискорення GPU",
     "voiceAudioSettings.noiseSuppressionGpuHint":
-        "Виконує шумозаглушення на вашій відеокарті, щоб розвантажити процесор. Додає приблизно 11 мс затримки. Повертається до процесора, якщо ваш GPU не справляється.",
+        "Розвантажує CPU, додає близько 11 мс затримки",
     "voiceAudioSettings.nsRnnoise": "RNNoise",
     "voiceAudioSettings.nsRnnoiseHint":
-        "Працює на вашому пристрої та постачається із застосунком, тож нічого завантажувати не потрібно. Невеликий і стабільний: тримає ваш голос на рівному рівні.",
+        "Легкий і стабільний, працює на вашому пристрої",
     "voiceAudioSettings.nsRnnoiseUnsupported":
-        "Цей браузер не може запустити RNNoise, тому натомість використовується власне шумозаглушення браузера.",
+        "RNNoise тут не працює. Використовується базове приглушення.",
     "voiceAudioSettings.nsDeepFilter": "DeepFilterNet3",
-    "voiceAudioSettings.nsPluginHint":
-        "Видалення шуму від плагіна, що працює на вашому пристрої. Там, де він не може працювати, натомість використовується FastEnhancer.",
+    "voiceAudioSettings.nsPluginHint": "Із плагіна, працює на вашому пристрої",
     "voiceAudioSettings.nsPluginUnavailable":
-        "Плагін для цього фільтра шуму не ввімкнено, тому натомість використовується FastEnhancer.",
+        "Плагін вимкнено. Використовується FastEnhancer.",
     "voiceAudioSettings.nsPluginCantRun":
-        "Цей фільтр шуму не може працювати на цьому пристрої, тому натомість використовується FastEnhancer.",
+        "Не працює на цьому пристрої. Використовується FastEnhancer.",
     "voiceAudioSettings.nsPluginUnsupported":
-        "Цей браузер не може запускати плагіни фільтрів шуму, тому натомість використовується власне шумозаглушення браузера.",
+        "Плагіни тут не працюють. Використовується базове приглушення.",
     "voiceAudioSettings.nsPluginMissing": "Фільтр плагіна (не ввімкнено)",
     "voiceAudioSettings.nsBrowser": "Браузер",
     "voiceAudioSettings.nsOff": "Вимкнено",
     "voiceAudioSettings.nsDeepFilterHint":
-        "Видалення шуму зі штучним інтелектом, що працює на вашому пристрої. Під час першого використання завантажує близько 11 МБ.",
+        "ШІ на вашому пристрої. Уперше завантажить 11 МБ.",
     "voiceAudioSettings.nsDeepFilterUnsupported":
-        "Цей браузер не може запустити DeepFilterNet3, тому натомість використовується власне шумозаглушення браузера.",
-    "voiceAudioSettings.nsBrowserHint":
-        "Вбудоване шумозаглушення вашого браузера. Воно прибирає лише рівномірний фоновий гул.",
+        "DeepFilterNet3 тут не працює. Використовується базове приглушення.",
+    "voiceAudioSettings.nsBrowserHint": "Прибирає лише рівний фоновий гул",
     "voiceAudioSettings.nsOffHint":
         "Ваш мікрофон надсилається без видалення шуму.",
     "voiceAudioSettings.echoCancellation": "Усунення відлуння",
     "voiceAudioSettings.autoGainControl": "Автоматичне регулювання підсилення",
     "voiceAudioSettings.agcNormalize": "Нормалізація",
     "voiceAudioSettings.agcNormalizeHint":
-        "Те саме вирівнювання гучності, яке отримують вхідні голоси, застосоване до вашого мікрофона після видалення шуму. Не змінює системну гучність мікрофона.",
+        "Вирівнює гучність після видалення шуму",
     "voiceAudioSettings.agcZam": "AGC2",
     "voiceAudioSettings.agcBrowser": "Браузер",
     "voiceAudioSettings.agcOff": "Вимкнено",
-    "voiceAudioSettings.agcZamHint":
-        "AGC2 з WebRTC, що працює після видалення шуму. Вирівнює ваш голос, не змінюючи системну гучність мікрофона.",
+    "voiceAudioSettings.agcZamHint": "AGC2 з WebRTC, після видалення шуму",
     "voiceAudioSettings.agcBrowserHint":
-        "Вбудований AGC вашого браузера. Він може змінювати системну гучність вашого мікрофона.",
-    "voiceAudioSettings.agcOffHint":
-        "Ваш мікрофон надсилається на рівні, який надає система.",
+        "Може змінювати гучність мікрофона в системі",
+    "voiceAudioSettings.agcOffHint": "Надсилається з гучністю вашої системи",
     "voiceAudioSettings.normalizeVoices": "Вирівнювати гучність голосів",
     "voiceAudioSettings.normalizeVoicesHint":
-        "Автоматично підсилює тихих людей і приглушує гучних, щоб вам не доводилося налаштовувати гучність кожного вручну.",
+        "Тихих робить гучнішими, гучних тихішими",
     "voiceAudioSettings.normalizeSoundboard": "Вирівнювати гучність саундборда",
     "voiceAudioSettings.normalizeSoundboardHint":
-        "Відтворює звуки саундборда у дзвінках з подібною гучністю: тихі чути, а гучні не оглушують.",
+        "Відтворює всі звуки з подібною гучністю",
     "voiceAudioSettings.shareVocalCut":
         "Зберігати розбірливість голосів поверх спільного звуку",
     "voiceAudioSettings.shareVocalCutHint":
-        "Приглушує мовні частоти у звуці демонстрації екрана та у звуках саундборду, як музику в магазині, щоб тих, хто говорить, було краще чути.",
+        "Приглушує мовні частоти у звуці показу та саундборді",
     "voiceAudioSettings.shareVocalCutOnlyTalking": "Лише поки хтось говорить",
     "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
         "Коли ніхто не говорить, звук демонстрації грає повністю.",
     "voiceAudioSettings.pushToTalk": "Натисни й говори",
     "voiceAudioSettings.pushToTalkHint":
-        "У викликах ваш мікрофон передає звук, лише поки утримується клавіша «натисни й говори».",
+        "Мікрофон працює, лише поки утримується клавіша",
     "voiceAudioSettings.pushToTalkNoKey":
         "Щоб «натисни й говори» запрацювало, потрібна клавіша.",
     "voiceAudioSettings.pushToTalkSetKey": "Задати клавішу «натисни й говори»",
@@ -3722,20 +3708,20 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.cameraDisabled": "Вимкнено",
     "voiceAudioSettings.mirrorMyCamera": "Віддзеркалювати мою камеру",
     "voiceAudioSettings.flipYourOwnPreviewOthersAlways":
-        "Віддзеркалює ваш власний попередній перегляд. Інші завжди бачать вас без віддзеркалення.",
+        "Лише ваш перегляд. Інші бачать вас як зазвичай.",
     "voiceAudioSettings.cannotWatch": "Відео, яке я не можу переглянути",
     "voiceAudioSettings.cannotWatchHint":
         "Виберіть кодеки, що нічого не показують (або показують чорну картинку) на цьому пристрої. Тоді інші учасники виклику надсилатимуть вам H.264. Zam також заповнює це, коли потік надходить, але ніколи не декодується.",
     "voiceAudioSettings.videoCodec": "Відеокодек",
     "voiceAudioSettings.videoCodecHint":
-        "У якому вигляді надсилаються ваша камера та показ екрана. «Автоматично» вибирає найкращий кодек, який кодує ваш GPU і який можуть відтворити всі учасники виклику. Той, хто не може його відтворити, отримує копію H.264, і її також можна перемкнути з виклику. Застосовується під час наступного їх увімкнення.",
+        "Авто обирає найкращий, який відтворять усі",
     "voiceAudioSettings.videoCodecAuto": "Автоматично",
     "voiceAudioSettings.adaptiveStream": "Адаптивна якість відео",
     "voiceAudioSettings.adaptiveStreamHint":
-        "Отримувати кожне відео в тому розмірі, в якому його показано, і призупиняти відео, якого немає на екрані або коли Zam згорнуто. Заощаджує пропускну здатність і декодування. Застосовується під час наступного приєднання до виклику.",
+        "Заощаджує трафік. Діє з наступного дзвінка.",
     "voiceAudioSettings.shareSmoothing": "Згладжувати вхідні трансляції екрана",
     "voiceAudioSettings.shareSmoothingHint":
-        "Трохи затримує трансляцію екрана, щоб нестабільне з'єднання не проявлялося ривками й ефектом гумки. Додає таку саму затримку.",
+        "Менше ривків, але картинка відстає на цей час",
     "voiceAudioSettings.shareSmoothingOff": "Вимк.",
     "voiceAudioSettings.stopPreview": "Зупинити перегляд",
     "voiceAudioSettings.preview": "Попередній перегляд",
@@ -3743,7 +3729,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.playCallSounds": "Відтворювати звуки викликів",
     "voiceAudioSettings.customJoinSounds": "Відтворювати звуки входу інших",
     "voiceAudioSettings.customJoinSoundsHint":
-        "Коли хтось входить, відтворювати обраний ним звук замість стандартного.",
+        "Звук, який кожен обрав для входу",
     "voiceAudioSettings.yourJoinSound": "Ваш звук входу",
     "voiceAudioSettings.yourJoinSoundHint":
         "Що чують інші, коли ви входите до виклику.",
@@ -3754,7 +3740,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.ringForIncomingDmCalls":
         "Дзвонити під час вхідних викликів в особистих чатах",
     "voiceAudioSettings.directMessagesRingRoomsNeverDo":
-        "Особисті повідомлення дзвонять. Кімнати - ніколи: до них ви приєднуєтеся з самої кімнати.",
+        "Дзвінки в кімнатах не дзвонять",
     "voiceAudioSettings.ringtoneVolume": "Гучність мелодії дзвінка",
     "voiceAudioSettings.ringtone": "Мелодія дзвінка",
     "voiceAudioSettings.ringtoneDefault": "Типова",
@@ -3764,7 +3750,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.fullScreenCalls":
         "Показувати виклики на екрані блокування",
     "voiceAudioSettings.fullScreenCallsHint":
-        "Дозволяє вхідному виклику в особистому чаті розбудити екран і дзвонити на весь екран, як телефонний дзвінок. Android запитує це окремо.",
+        "Вмикає екран. Android запитує про це окремо.",
     "voiceAudioSettings.fullScreenCallsAllow": "Дозволити",
     "voiceAudioSettings.microphoneUnavailableCheckBrowserPermissions":
         "Мікрофон недоступний - перевірте дозволи браузера",
@@ -5397,8 +5383,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettings.readReceiptsHide": "Приховувати мої позначки про прочитання",
     "roomSettings.readReceiptsHideDesc":
         "Стан непрочитаного і далі синхронізується, але інші не бачать, що ви прочитали.",
-    "privacySafetySettings.receiptsOverrideHint":
-        "Кімнати та простори можуть перевизначити це в своїх налаштуваннях сповіщень.",
     "richPresence.steam": "Розширена присутність Steam",
     "richPresence.steamHint":
         "Показувати гру Steam, у яку ви граєте, разом із її станом розширеної присутності, наприклад картою чи режимом. Це вмикає локальний порт налагодження Steam, який слухає лише цей комп’ютер. Щоб зміни набули чинності, Steam потрібно перезапустити один раз.",
@@ -5467,7 +5451,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.meshRelayOnly":
         "Вимагати ретранслятор для однорангових дзвінків",
     "voiceAudioSettings.meshRelayOnlyHint":
-        "Однорангові дзвінки й передавання файлів ідуть через сервер-ретранслятор (TURN) вашого домашнього сервера, якщо він є, тож ніхто не бачить вашу IP-адресу. Без нього, або якщо через ретранслятор когось не вдається досягти, з'єднання пряме, і адресу видно. Якщо увімкнено, прямих з'єднань не буде ніколи: без робочого ретранслятора з'єднання не встановлюється.",
+        "Приховує ваш IP від інших. Без ретранслятора зв’язку не буде.",
     "voiceCall.meshPeerUnreachable":
         "Когось у цьому дзвінку можна досягти лише напряму, але ретранслятор обов'язковий, а ваш домашній сервер його не має (TURN), тож ви його не почуєте.",
     "meshConsent.usePublicStun": "Використовувати публічний STUN-сервер.",
@@ -5476,7 +5460,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.meshPublicStun":
         "Використовувати публічний STUN-сервер",
     "voiceAudioSettings.meshPublicStunHint":
-        "Лише якщо домашній сервер не пропонує ні ретранслятора, ні STUN-сервера: однорангові дзвінки запитують у STUN-сервера Cloudflare вашу публічну адресу, яка потрібна більшості домашніх маршрутизаторів. Він бачить вашу IP-адресу, але не сам дзвінок.",
+        "Cloudflare бачить ваш IP, але не дзвінок. Лише якщо на вашому сервері його немає.",
     "settingsSearch.meshPublicStun": "Використовувати публічний STUN-сервер",
     "voiceCall.meshFailed":
         "Не вдалося з’єднатися напряму з {name}. Мережа співрозмовника може це блокувати, або домашній сервер співрозмовника не пропонує способу пройти через домашні маршрутизатори.",
@@ -5577,10 +5561,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "auditLog.settings.spaceParentRemoved":
         "{actor} вилучив цей простір із {target}",
     "inviteBlocking.blockAllInvites": "Блокувати всі запрошення",
-    "inviteBlocking.blockAllInvitesHintServer":
-        "Ваш домашній сервер застосовує це правило: запрошення від будь-кого відхиляються.",
+    "inviteBlocking.blockAllInvitesHintServer": "Ваш сервер їх відхиляє",
     "inviteBlocking.blockAllInvitesHintClient":
-        "Домашній сервер не застосовує це правило, тож застосунок приховує очікувані запрошення й пропускає їхні сповіщення. Самі запрошення все одно надходять на сервер.",
+        "Застосунок їх приховує. На сервер вони все одно надходять.",
     "inviteBlocking.hiddenNote": "Запрошення заблоковано. Приховано: {count}.",
     "inviteBlocking.showingAnyway":
         "Запрошення заблоковано. Усе одно показуємо їх.",
@@ -5891,7 +5874,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.backgroundHistoryPrefetch":
         "Завантажувати історію кімнат у фоні",
     "privacySafetySettings.backgroundHistoryPrefetchHint":
-        "Попередньо завантажує старі зашифровані повідомлення, поки застосунок закритий, щоб пошук завершився швидше (на Android лише під час заряджання). Вимкніть, щоб індексувати лише коли застосунок відкритий.",
+        "Пошук завершиться швидше. На Android лише під час заряджання.",
     "messageSearchPanel.searchingOtherDevice": "Пошук на іншому пристрої...",
     "messageSearchPanel.searchedOtherDevice": "Знайдено на іншому пристрої",
     "messageSearchPanel.includesOtherDevice":

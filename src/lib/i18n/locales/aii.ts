@@ -164,8 +164,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/settings/AppearanceSettings.svelte
     "appearanceSettings.rightAlignMyMessagesBubbleLayout":
         "ܣܕܪ ܐܓܪ̈ܬܝ ܠܓܢܒܐ ܐܚܪܢܐ (ܛܘܦܣܐ ܕܒܥܒܘ̈ܥܐ)",
-    "appearanceSettings.displayYourOwnMessagesOnThe":
-        "ܚܘܝ ܐܓܪ̈ܬܐ ܕܝܘܟ ܒܓܢܒܐ ܐܚܪܢܐ ܓܘ ܒܥܒܘܥܐ ܓܘܢܝܐ",
     "appearanceSettings.showNameColours": "ܚܘܝ ܓܘܢ̈ܐ ܕܫܡ̈ܗܐ",
     "appearanceSettings.drawPeopleSNamesInThe":
         "ܚܘܝ ܫܡ̈ܗܐ ܕܢܫ̈ܐ ܒܓܘܢܐ ܕܓܒܝܠܗܘܢ ܓܘ ܦܪܨܘܦܐ ܕܝܗܘܢ. ܛܦܝ ܩܐ ܦܠܚܬܐ ܕܓܘܢܐ ܥܕܝܠܐ ܕܟܬܒܐ ܩܐ ܟܠ ܢܫܐ.",
@@ -200,7 +198,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appPage.redirecting": "ܒܡܫܢܝܐ…",
 
     // src/lib/components/layout/AppSettings.svelte
-    "appSettings.backToSettings": "ܠܒܣܬܪܐ ܠܛܘܝܒ̈ܐ",
     "appSettings.closeSettings": "ܣܟܘܪ ܛܘܝܒ̈ܐ",
     "appSettings.searchSettings": "ܒܨܝ ܛܘܝܒ̈ܐ…",
     "appSettings.searchSettings2": "ܒܨܝ ܛܘܝܒ̈ܐ",
@@ -1756,7 +1753,6 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/layout/RoomSettings.svelte
     "roomSettings.closeSettings": "ܣܟܘܪ ܛܘܝܒ̈ܐ",
-    "roomSettings.backToSettings": "ܠܒܣܬܪܐ ܠܛܘܝܒ̈ܐ",
     "roomSettings.settings": "{name} - ܛܘܝܒ̈ܐ",
     "roomSettings.roomAvatar": "ܨܘܪܬܐ ܕܓܘܡܐ",
     "roomSettings.roomName": "ܫܡܐ ܕܓܘܡܐ",

@@ -116,8 +116,18 @@ describe("settingsNavView", () => {
 });
 
 describe("platform-gated tabs", () => {
-    const web = { desktopTray: false, nativeApp: false, richPresence: false };
-    const desktop = { desktopTray: true, nativeApp: false, richPresence: true };
+    const web = {
+        desktopTray: false,
+        nativeApp: false,
+        richPresence: false,
+        keyboard: true,
+    };
+    const desktop = {
+        desktopTray: true,
+        nativeApp: false,
+        richPresence: true,
+        keyboard: true,
+    };
 
     it("hides General and Rich presence off the desktop app", () => {
         expect(isSettingsTabAvailable("general", web)).toBe(false);
@@ -144,6 +154,23 @@ describe("platform-gated tabs", () => {
         expect(account.tabs.at(-1)?.id).toBe("rich-presence");
         expect(app.tabs[0].id).toBe("general");
     });
+    it("hides Keybinds on a phone without a keyboard, in the list and by itself", () => {
+        const phone = {
+            desktopTray: false,
+            nativeApp: true,
+            richPresence: true,
+            keyboard: false,
+        };
+
+        const tabs = visibleSettingsGroups(phone).flatMap((g) =>
+            g.tabs.map((tab) => tab.id),
+        );
+
+        expect(isSettingsTabAvailable("keybinds", phone)).toBe(false);
+        expect(tabs).not.toContain("keybinds");
+        expect(tabs).toContain("voice");
+    });
+
     it("keeps every other tab regardless of platform", () => {
         for (const t of SETTINGS_TABS) {
             if (t.id === "general" || t.id === "rich-presence") continue;

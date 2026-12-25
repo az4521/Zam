@@ -7,12 +7,14 @@
         title: string;
         /** Id for the heading, so a dialog can be labelled by it. */
         titleId?: string;
+        /** Read out before the title, such as the room a page belongs to. */
+        context?: string;
         onBack: () => void;
         /** Buttons at the end of the header. */
         actions?: Snippet;
     }
 
-    let { title, titleId, onBack, actions }: Props = $props();
+    let { title, titleId, context, onBack, actions }: Props = $props();
 </script>
 
 <!-- The 48px header of a full page on phones, the same height as the chat's. -->
@@ -31,7 +33,7 @@
         id={titleId}
         class="flex-1 min-w-0 truncate text-base leading-5 font-semibold text-zam-textPrimary"
     >
-        {title}
+        {#if context}<span class="sr-only">{context} - </span>{/if}{title}
     </h2>
     {@render actions?.()}
 </div>

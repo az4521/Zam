@@ -28,7 +28,7 @@
     >
         {t("pushDiagnostics.pushGateway")}
     </p>
-    <div class="py-2 border-b border-zam-divider">
+    <div class="setting-row block">
         <p class="text-sm text-zam-textPrimary">
             {t("pushDiagnostics.notificationRelay")}
         </p>
