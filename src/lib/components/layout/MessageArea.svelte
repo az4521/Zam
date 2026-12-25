@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { pageSlide } from "$lib/utils/pageTransition";
     import { roomLabel } from "$lib/utils/roomLabel";
     import { localeInfo, t } from "$lib/i18n";
     import { tick, untrack, onMount } from "svelte";
@@ -4731,7 +4732,10 @@
          with an expand toggle that swaps it to fullscreen. -->
         {#if threadRootId}
             {#if isMobile}
-                <div class="absolute inset-0 z-40 pt-safe bg-zam-background">
+                <div
+                    transition:pageSlide|global
+                    class="absolute inset-0 z-40 pt-safe bg-zam-background"
+                >
                     <ThreadPanel
                         bind:this={threadPanelEl}
                         {room}
