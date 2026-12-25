@@ -39,7 +39,6 @@ export type ModalId =
     | "space-add-menu"
     | "account-switcher"
     | "color-picker"
-    | "create-room"
     | "add-room"
     | "invite"
     | "room-directory"

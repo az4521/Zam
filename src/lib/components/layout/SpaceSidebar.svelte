@@ -7,6 +7,8 @@
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
     import RoomDirectory from "$lib/components/layout/RoomDirectory.svelte";
     import QuickActions from "$lib/components/layout/QuickActions.svelte";
+    import QuickActionRows from "$lib/components/layout/QuickActionRows.svelte";
+    import FormDialog from "$lib/components/ui/FormDialog.svelte";
     import SpaceHoverCard from "$lib/components/layout/SpaceHoverCard.svelte";
     import { Circle, Volume2 } from "lucide-svelte";
     import { untrack } from "svelte";
@@ -65,7 +67,11 @@
         sumBadgeCounts,
     } from "$lib/utils/mentionBadges";
     import { mentionBadgeSpecs } from "$lib/stores/plugins.svelte";
-    import { openModal, closeModal } from "$lib/stores/interface.svelte";
+    import {
+        interfaceState,
+        openModal,
+        closeModal,
+    } from "$lib/stores/interface.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import { voiceCallState } from "$lib/stores/voiceCall.svelte";
     import { settingsState } from "$lib/stores/settings.svelte";
@@ -1000,25 +1006,9 @@
         }
     }
 
-    // ── Create room / Add room modals ─────────────────────────────────────────
+    // ── Add room modal ─────────────────────────────────────────
 
-    let createRoomModal = $state<{ spaceId: string } | null>(null);
     let addRoomModal = $state<{ spaceId: string } | null>(null);
-    let modalInput1 = $state("");
-    let modalInput2 = $state("");
-    let modalLoading = $state(false);
-    let modalError = $state("");
-    let modalVideoRoom = $state(false);
-
-    function openCreateRoom(spaceId: string) {
-        // Claim first — a same-id handover runs the outgoing close.
-        openModal("create-room", () => (createRoomModal = null));
-        modalInput1 = "";
-        modalInput2 = "";
-        modalError = "";
-        modalVideoRoom = false;
-        createRoomModal = { spaceId };
-    }
 
     function openAddRoom(spaceId: string) {
         // Claim first — a same-id handover runs the outgoing close.
@@ -1076,50 +1066,6 @@
         // Claim first — a same-id handover runs the outgoing close.
         openModal("space-add-menu", () => (addMenuOpen = false));
         addMenuOpen = true;
-    }
-
-    // A created room whose follow-up write failed (or timed out unconfirmed):
-    // the room is real, so we open it and offer a retry of ONLY the failed
-    // step. Reporting a failure here would send the user back to the form to
-    // create a duplicate (TX-01).
-    function surfaceFollowUp(followUp: RoomFollowUp) {
-        // Deliberately silent on success — this store is an ERROR surface (red,
-        // role="alert"), and a landed follow-up is already visible without it:
-        // the room appears in the space, the DM moves into the DM list.
-        if (followUp.status === "none" || followUp.status === "ok") return;
-        const task = followUp.task;
-        showErrorToast(followUp.message, {
-            label: t("common.retry"),
-            // retryRoomFollowUp is bounded, so a retry into a wedged sync comes
-            // back as its own "unconfirmed" toast instead of hanging forever
-            // with the affordance already expired.
-            run: () => void retryRoomFollowUp(task).then(surfaceFollowUp),
-        });
-    }
-
-    async function submitCreateRoom() {
-        if (!createRoomModal) return;
-        modalError = "";
-        modalLoading = true;
-        try {
-            const { roomId, followUp } = await createRoomFn(
-                modalInput1.trim(),
-                modalInput2.trim(),
-                createRoomModal.spaceId,
-                false,
-                modalVideoRoom,
-            );
-            surfaceFollowUp(followUp);
-            setActiveRoom(roomId);
-            closeModal();
-        } catch (e: any) {
-            modalError =
-                e?.data?.error ??
-                e?.message ??
-                t("spaceSidebar.somethingWentWrong");
-        } finally {
-            modalLoading = false;
-        }
     }
 
     async function submitAddRoom(roomId: string) {
@@ -2037,7 +1983,14 @@
          MOUNTED (class-toggled, not `{#if}`) so QuickActions' own Portaled form
          modal survives this flyout closing when picking an action supersedes
          the "space-add-menu" slot. Positioned `fixed` from the button's rect. -->
-    {#if addMenuOpen}
+    {#if addMenuOpen && interfaceState.isMobile}
+        <BottomSheet title={t("spaceSidebar.addASpace")} onClose={closeModal}>
+            <QuickActionRows
+                compact
+                onpick={(mode) => railQuickActions?.openMode(mode)}
+            />
+        </BottomSheet>
+    {:else if addMenuOpen}
         <button
             type="button"
             aria-label={t("common.closeMenu")}
@@ -2048,8 +2001,12 @@
     <div
         role="menu"
         aria-label={t("spaceSidebar.addASpace")}
-        use:activeFocusTrap={{ active: addMenuOpen, onEscape: closeModal }}
-        class="fixed z-50 bg-zam-backgroundTertiary border border-zam-divider rounded-lg shadow-xl py-1 min-w-52 {addMenuOpen
+        use:activeFocusTrap={{
+            active: addMenuOpen && !interfaceState.isMobile,
+            onEscape: closeModal,
+        }}
+        class="fixed z-50 bg-zam-backgroundTertiary border border-zam-divider rounded-lg shadow-xl py-1 min-w-52 {addMenuOpen &&
+        !interfaceState.isMobile
             ? ''
             : 'hidden'}"
         style="left: {addMenuX}px; top: {addMenuY}px;"
@@ -2174,107 +2131,13 @@
         </ModalDialog>
     {/if}
 
-    <!-- Create room in space modal -->
-    {#if createRoomModal}
-        <ModalDialog
-            onClose={closeModal}
-            labelledBy="space-create-room-title"
-            panelClass="relative bg-zam-background rounded-lg shadow-xl w-full max-w-md mx-4 p-6 flex flex-col gap-4"
-            onKeydown={(e) => {
-                if (e.key === "Enter") submitCreateRoom();
-            }}
-        >
-            <h2
-                id="space-create-room-title"
-                class="text-lg font-bold text-zam-textPrimary"
-            >
-                {t("spaceSidebar.createRoomInSpace")}
-            </h2>
-            <div class="flex flex-col gap-3">
-                <div>
-                    <label
-                        for="create-room-name"
-                        class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1.5"
-                        >{t("spaceSidebar.roomName")}</label
-                    >
-                    <input
-                        id="create-room-name"
-                        data-autofocus
-                        bind:value={modalInput1}
-                        placeholder={t("spaceSidebar.myRoom")}
-                        class="field w-full"
-                    />
-                </div>
-                <div>
-                    <label
-                        for="create-room-topic"
-                        class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1.5"
-                        >{t("common.topic")}
-                        <span class="normal-case font-normal"
-                            >{t("spaceSidebar.optional")}</span
-                        ></label
-                    >
-                    <input
-                        id="create-room-topic"
-                        bind:value={modalInput2}
-                        placeholder={t("spaceSidebar.whatSThisRoomAbout")}
-                        class="field w-full"
-                    />
-                </div>
-                <label class="flex items-start gap-2.5 cursor-pointer">
-                    <input
-                        type="checkbox"
-                        bind:checked={modalVideoRoom}
-                        class="mt-0.5 accent-zam-accent"
-                    />
-                    <span class="text-sm text-zam-textPrimary"
-                        >{t("common.videoRoom")}
-                        <span class="block text-xs text-zam-textMuted"
-                            >{t(
-                                "spaceSidebar.opensStraightIntoACallMessages",
-                            )}</span
-                        ></span
-                    >
-                </label>
-            </div>
-            {#if modalError}<p class="text-sm text-zam-danger">
-                    {modalError}
-                </p>{/if}
-            <div class="flex justify-end gap-2 mt-1">
-                <button
-                    onclick={closeModal}
-                    disabled={modalLoading}
-                    class="px-4 py-2 rounded text-sm font-medium text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-50"
-                    >{t("common.cancel")}</button
-                >
-                <button
-                    onclick={submitCreateRoom}
-                    disabled={modalLoading || !modalInput1.trim()}
-                    class="button button-primary"
-                >
-                    {#if modalLoading}<div
-                            class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"
-                        ></div>{/if}
-                    {t("spaceSidebar.create")}
-                </button>
-            </div>
-        </ModalDialog>
-    {/if}
-
     <!-- Add existing room to space modal -->
     {#if addRoomModal}
         {@const candidates = getRoomsNotInSpace(addRoomModal.spaceId)}
-        <ModalDialog
+        <FormDialog
+            title={t("spaceSidebar.addExistingRoomToSpace")}
             onClose={closeModal}
-            labelledBy="space-add-room-title"
-            panelClass="relative bg-zam-background rounded-lg shadow-xl w-full max-w-md mx-4 p-6 flex flex-col gap-4"
         >
-            <h2
-                id="space-add-room-title"
-                class="text-lg font-bold text-zam-textPrimary"
-            >
-                {t("spaceSidebar.addExistingRoomToSpace")}
-            </h2>
             {#if candidates.length === 0}
                 <p class="text-sm text-zam-textMuted">
                     {t("spaceSidebar.noRoomsAvailableToAdd")}
@@ -2300,14 +2163,12 @@
                     {/each}
                 </div>
             {/if}
-            <div class="flex justify-end">
-                <button
-                    onclick={closeModal}
-                    class="px-4 py-2 rounded text-sm font-medium text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+            {#snippet footer()}
+                <button onclick={closeModal} class="button button-secondary"
                     >{t("common.cancel")}</button
                 >
-            </div>
-        </ModalDialog>
+            {/snippet}
+        </FormDialog>
     {/if}
 
     <!-- Explore rooms modal -->
@@ -2321,31 +2182,31 @@
             {#if cm.kind === "space"}
                 <button
                     onclick={() => handleOpenSpaceSettings(cm.spaceId)}
-                    class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                    class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
                     >{t("spaceSidebar.spaceSettings")}</button
                 >
                 {#if (void roomsState.roomsTick, canInviteToRoom(cm.spaceId))}
                     <button
                         onclick={() => handleInviteToSpace(cm.spaceId)}
-                        class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                        class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
                         >{t("common.invitePeople")}</button
                     >
                 {/if}
                 <button
                     onclick={() => handleCopySpaceLink(cm.spaceId)}
-                    class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                    class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
                     >{t("spaceSidebar.copySpaceLink")}</button
                 >
                 <button
                     onclick={() => handleMarkSpaceRead(cm.spaceId)}
-                    class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                    class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
                     >{t("spaceSidebar.markAsRead")}</button
                 >
                 <div class="w-full h-px bg-zam-divider my-1"></div>
                 {@const currentNotif = getRoomNotificationSetting(cm.spaceId)}
                 <!-- px-3 matches this menu's buttons; twin of RoomList's context menu. -->
                 <p
-                    class="px-3 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                    class="menu-heading text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
                 >
                     {t("common.notifications")}
                 </p>
@@ -2357,7 +2218,7 @@
                                 val as RoomNotificationSetting,
                             )}
                         aria-pressed={currentNotif === val}
-                        class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                        class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
                     >
                         <span class="w-3 flex items-center justify-center">
                             {#if currentNotif === val}<Circle
@@ -2371,8 +2232,12 @@
                 {#if canAddRoomToSpace(cm.spaceId)}
                     <div class="w-full h-px bg-zam-divider my-1"></div>
                     <button
-                        onclick={() => openCreateRoom(cm.spaceId)}
-                        class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                        onclick={() =>
+                            railQuickActions?.openMode(
+                                "create-room",
+                                cm.spaceId,
+                            )}
+                        class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
                         >{t("spaceSidebar.createRoom")}</button
                     >
                     <button
@@ -2381,12 +2246,12 @@
                                 "create-space",
                                 cm.spaceId,
                             )}
-                        class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                        class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
                         >{t("spaceSidebar.createSubspace")}</button
                     >
                     <button
                         onclick={() => openAddRoom(cm.spaceId)}
-                        class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                        class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
                         >{t("spaceSidebar.addExistingRoom")}</button
                     >
                 {/if}
@@ -2395,14 +2260,14 @@
                     <button
                         onclick={() =>
                             handleRemoveFromFolder(cm.spaceId, cm.folderId!)}
-                        class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                        class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
                         >{t("spaceSidebar.removeFromFolder")}</button
                     >
                     <div class="w-full h-px bg-zam-divider my-1"></div>
                 {:else}
                     <button
                         onclick={() => handleNewFolder(cm.spaceId)}
-                        class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                        class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
                         >{t("spaceSidebar.newFolder")}</button
                     >
                     <div class="w-full h-px bg-zam-divider my-1"></div>
@@ -2410,7 +2275,7 @@
                 {#if leaveConfirmId === cm.spaceId}
                     <button
                         onclick={() => handleLeaveSpace(cm.spaceId)}
-                        class="w-full flex items-center gap-2 px-3 py-1.5 text-sm bg-zam-danger text-white font-medium text-start"
+                        class="menu-row w-full flex items-center gap-2 bg-zam-danger text-white font-medium text-start"
                         >{isLastJoinedMember(cm.spaceId)
                             ? t("spaceSidebar.clickAgainToLeaveLastMember")
                             : t("spaceSidebar.clickAgainToLeave")}</button
@@ -2418,26 +2283,26 @@
                 {:else}
                     <button
                         onclick={() => (leaveConfirmId = cm.spaceId)}
-                        class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-danger hover:bg-zam-danger hover:text-white text-start"
+                        class="menu-row w-full flex items-center gap-2 text-zam-danger hover:bg-zam-danger hover:text-white text-start"
                         >{t("spaceSidebar.leaveSpace")}</button
                     >
                 {/if}
             {:else if cm.kind === "pinned"}
                 <button
                     onclick={() => handleUnpinRoom(cm.roomId)}
-                    class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                    class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
                     >{t("pinnedRooms.unpinFromSidebar")}</button
                 >
             {:else if cm.kind === "folder"}
                 <button
                     onclick={() => openColorPicker(cm.folderId)}
-                    class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                    class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
                     >{t("spaceSidebar.setColor")}</button
                 >
                 <div class="w-full h-px bg-zam-divider my-1"></div>
                 <button
                     onclick={() => handleDissolveFolder(cm.folderId)}
-                    class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-danger hover:bg-zam-danger hover:text-white text-start"
+                    class="menu-row w-full flex items-center gap-2 text-zam-danger hover:bg-zam-danger hover:text-white text-start"
                     >{t("spaceSidebar.dissolveFolder")}</button
                 >
             {/if}

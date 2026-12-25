@@ -157,10 +157,11 @@
             <div class="flex gap-2">
                 <input
                     type="email"
+                    enterkeyhint="send"
                     bind:value={emailAddress}
                     placeholder={t("invitePanel.nameExampleCom")}
                     onkeydown={(e) => {
-                        if (e.key === "Enter") doEmailInvite();
+                        if (e.key === "Enter") void doEmailInvite();
                     }}
                     class="field flex-1"
                 />
@@ -217,7 +218,7 @@
         <button
             onclick={doInvite}
             disabled={!selected.length || inviting}
-            class="button button-primary"
+            class="button button-primary {onClose ? '' : 'w-full'}"
             >{inviting
                 ? t("invitePanel.inviting")
                 : selected.length > 1
