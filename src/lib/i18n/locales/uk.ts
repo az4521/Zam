@@ -230,6 +230,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Показувати огляд простору замість відкриття кімнати",
     "appearanceSettings.spaceClickOverviewDesc":
         "Клацання на простір, «Головна» або особисті повідомлення на панелі просторів показує їхній огляд без відкриття кімнати. Перемикання клавіатурою не змінюється.",
+    "appearanceSettings.hideMutedUnread":
+        "Приховувати крапки непрочитаного в кімнатах без звуку",
+    "appearanceSettings.hideMutedUnreadDesc":
+        "Кімнати без звуку не показуються як непрочитані у списку кімнат, на головній і біля свого простору. Згадки та кімнати, які ви самі позначили непрочитаними, і далі видно.",
     "appearanceSettings.splitHomeDms":
         "Відокремити особисті повідомлення від головної",
     "appearanceSettings.splitHomeDmsDesc":
@@ -4973,6 +4977,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.startMinimized": "Запускати згорнутим у трей",
     "settingsSearch.proxy": "Проксі",
     "settingsSearch.reduceMotion": "Зменшити анімацію",
+    "settingsSearch.hideMutedUnread":
+        "Приховувати крапки непрочитаного в кімнатах без звуку",
     "settingsSearch.splitHomeDms":
         "Відокремити особисті повідомлення від головної",
     "settingsSearch.keepRoomListOpen": "Тримати список кімнат відкритим",

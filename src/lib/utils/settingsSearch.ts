@@ -469,6 +469,12 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "appearance",
+        label: t("settingsSearch.hideMutedUnread"),
+        keywords: ["mute", "muted", "unread", "dot", "badge", "room"],
+        anchor: "appearance-hidemutedunread",
+    },
+    {
+        tab: "appearance",
         label: t("settingsSearch.spaceClickOverview"),
         keywords: [
             "space",

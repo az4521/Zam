@@ -218,6 +218,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.spaceClickOverview": "显示空间概览，而不是打开房间",
     "appearanceSettings.spaceClickOverviewDesc":
         "在空间栏中点击空间、主页或私信会显示其概览，而不会打开房间。键盘切换保持不变。",
+    "appearanceSettings.hideMutedUnread": "隐藏已静音房间的未读圆点",
+    "appearanceSettings.hideMutedUnreadDesc":
+        "已静音的房间不会在房间列表、主页或所属空间中显示为未读。提及以及你手动标为未读的房间仍会显示。",
     "appearanceSettings.splitHomeDms": "将私信与主页分开",
     "appearanceSettings.splitHomeDmsDesc":
         "在空间栏中为私信单独显示一个按钮，主页下只显示房间。",
@@ -4545,6 +4548,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.startMinimized": "启动时最小化到托盘",
     "settingsSearch.proxy": "代理",
     "settingsSearch.reduceMotion": "减少动态效果",
+    "settingsSearch.hideMutedUnread": "隐藏已静音房间的未读圆点",
     "settingsSearch.splitHomeDms": "将私信与主页分开",
     "settingsSearch.keepRoomListOpen": "保持房间列表打开",
     "settingsSearch.roomListStyle": "房间列表样式",

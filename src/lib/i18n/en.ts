@@ -245,6 +245,9 @@ export const en = {
     "appearanceSettings.showNameColours": "Show name colours",
     "appearanceSettings.drawPeopleSNamesInThe":
         "Draw people's names in the colour they picked in their profile. Turn off to use the normal text colour for everyone.",
+    "appearanceSettings.hideMutedUnread": "Hide unread dots for muted rooms",
+    "appearanceSettings.hideMutedUnreadDesc":
+        "Muted rooms don't show as unread in the room list, on Home or on their space. Mentions and rooms you mark as unread still show.",
     "appearanceSettings.splitHomeDms": "Separate Direct Messages from Home",
     "appearanceSettings.splitHomeDmsDesc":
         "Show direct messages under their own button in the space bar, and only rooms under Home.",
@@ -4934,6 +4937,7 @@ export const en = {
     "settingsSearch.startMinimized": "Start minimised to tray",
     "settingsSearch.proxy": "Proxy",
     "settingsSearch.reduceMotion": "Reduce motion",
+    "settingsSearch.hideMutedUnread": "Hide unread dots for muted rooms",
     "settingsSearch.splitHomeDms": "Separate Direct Messages from Home",
     "settingsSearch.spaceClickOverview":
         "Show space overview instead of opening a room",

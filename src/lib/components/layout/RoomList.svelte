@@ -12,8 +12,8 @@
         getTombstone,
         getRoomDisplayName,
         getHighlightCount,
-        getRoomUnreadInfo,
-        roomHasThreadUnread,
+        getShownUnreadInfo,
+        showsThreadUnread,
         joinRoom,
         knockRoom,
         cancelKnock,
@@ -1365,9 +1365,9 @@
         const isActive =
             roomsState.activeRoomId === room.roomId && !roomsState.draftDm;
         roomsState.unreadTick; // track read receipt / new message changes
-        const { unread, highlight } = getRoomUnreadInfo(room);
+        const { unread, highlight } = getShownUnreadInfo(room);
         const loud = hasLoudInRoom(room.roomId);
-        const threadUnread = roomHasThreadUnread(room);
+        const threadUnread = showsThreadUnread(room);
         // Mentions: server highlights, or local loud notifications where the
         // server cannot count mentions (encrypted rooms). Plugin mention badges
         // are part of that total and get their own badges: red is the rest.

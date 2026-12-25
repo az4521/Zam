@@ -21,7 +21,7 @@
         getMemberAvatar,
         leaveRoom,
         setSpaceLayout,
-        getRoomUnreadInfo,
+        getShownUnreadInfo,
         getRoomsInSpace,
         getSpaceChildIds,
         getNestedSpaceIds,
@@ -95,7 +95,7 @@
         const specs = mentionBadgeSpecs();
         const split = splitMentionCounts(
             mentionCount(
-                getRoomUnreadInfo(r).highlight,
+                getShownUnreadInfo(r).highlight,
                 getLoudCount(r.roomId),
             ),
             getMentionBadgeCounts(
@@ -152,7 +152,7 @@
                 loud = true;
                 unread = true;
             }
-            const info = getRoomUnreadInfo(r);
+            const info = getShownUnreadInfo(r);
             if (info.highlight) {
                 highlight = true;
                 unread = true;
@@ -205,7 +205,7 @@
                     loud = true;
                     unread = true;
                 }
-                const info = getRoomUnreadInfo(r);
+                const info = getShownUnreadInfo(r);
                 if (info.highlight) {
                     highlight = true;
                     unread = true;
@@ -850,7 +850,7 @@
         loud: boolean;
     } {
         void roomsState.unreadTick;
-        const info = getRoomUnreadInfo(room);
+        const info = getShownUnreadInfo(room);
         const loud = hasLoudInRoom(room.roomId);
         const split = roomMentions(room);
         return {

@@ -236,6 +236,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Space-Übersicht statt Raum öffnen",
     "appearanceSettings.spaceClickOverviewDesc":
         "Ein Klick auf einen Space, Start oder Direktnachrichten in der Space-Leiste zeigt deren Übersicht, ohne einen Raum zu öffnen. Die Tastaturnavigation bleibt unverändert.",
+    "appearanceSettings.hideMutedUnread":
+        "Ungelesen-Punkte bei stummgeschalteten Räumen ausblenden",
+    "appearanceSettings.hideMutedUnreadDesc":
+        "Stummgeschaltete Räume werden in der Raumliste, bei Start und bei ihrem Space nicht als ungelesen angezeigt. Erwähnungen und Räume, die du als ungelesen markierst, werden weiterhin angezeigt.",
     "appearanceSettings.splitHomeDms": "Direktnachrichten von Start trennen",
     "appearanceSettings.splitHomeDmsDesc":
         "Direktnachrichten erscheinen unter einer eigenen Schaltfläche in der Serverleiste, unter Start nur Räume.",
@@ -5016,6 +5020,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.startMinimized": "Minimiert im Infobereich starten",
     "settingsSearch.proxy": "Proxy",
     "settingsSearch.reduceMotion": "Bewegung reduzieren",
+    "settingsSearch.hideMutedUnread":
+        "Ungelesen-Punkte bei stummgeschalteten Räumen ausblenden",
     "settingsSearch.splitHomeDms": "Direktnachrichten von Start trennen",
     "settingsSearch.keepRoomListOpen": "Raumliste geöffnet lassen",
     "settingsSearch.roomListStyle": "Stil der Raumliste",

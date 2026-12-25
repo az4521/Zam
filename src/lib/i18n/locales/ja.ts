@@ -233,6 +233,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "ルームを開く代わりにスペースの概要を表示",
     "appearanceSettings.spaceClickOverviewDesc":
         "スペースバーでスペース、ホーム、ダイレクトメッセージをクリックすると、ルームを開かずに概要を表示します。キーボードでの切り替えは変わりません。",
+    "appearanceSettings.hideMutedUnread":
+        "ミュートしたルームの未読マークを隠す",
+    "appearanceSettings.hideMutedUnreadDesc":
+        "ミュートしたルームは、ルーム一覧、ホーム、所属スペースで未読として表示されません。メンションと、自分で未読にしたルームは引き続き表示されます。",
     "appearanceSettings.splitHomeDms": "ホームからダイレクトメッセージを分ける",
     "appearanceSettings.splitHomeDmsDesc":
         "ダイレクトメッセージはスペースバーの専用ボタンに表示し、ホームにはルームだけを表示します。",
@@ -4400,6 +4404,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.startMinimized": "トレイに最小化して起動",
     "settingsSearch.proxy": "プロキシ",
     "settingsSearch.reduceMotion": "モーションを減らす",
+    "settingsSearch.hideMutedUnread": "ミュートしたルームの未読マークを隠す",
     "settingsSearch.splitHomeDms": "ホームからダイレクトメッセージを分ける",
     "settingsSearch.keepRoomListOpen": "ルームリストを開いたままにする",
     "settingsSearch.roomListStyle": "ルーム一覧のスタイル",

@@ -178,7 +178,7 @@
         getRoomIdForAlias,
         getThreadSummary,
         getReactions,
-        getRoomUnreadInfo,
+        getShownUnreadInfo,
         getThreadName,
         getStickerAttachments,
         hydrateStickerAttachments,
@@ -3277,7 +3277,7 @@
             : bridgedThreadForEvent(room.roomId, eventId);
         if (!info) return (lastBridgedChip = null);
         const counts = info.room
-            ? getRoomUnreadInfo(info.room)
+            ? getShownUnreadInfo(info.room)
             : { unread: false, highlight: 0 };
         const next: BridgedChip = {
             roomId: info.roomId,

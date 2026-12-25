@@ -20,7 +20,7 @@
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import { pinnedDate } from "$lib/utils/timeFormat";
     import { ChevronRight, Circle, MessagesSquare } from "lucide-svelte";
-    import { getRoomUnreadInfo } from "$lib/matrix/client";
+    import { getShownUnreadInfo } from "$lib/matrix/client";
     import {
         bridgedThreadsOf,
         openBridgedThread,
@@ -84,7 +84,7 @@
         return bridgedThreadsOf(room.roomId).map((info) => ({
             ...info,
             counts: info.room
-                ? getRoomUnreadInfo(info.room)
+                ? getShownUnreadInfo(info.room)
                 : { unread: false, highlight: 0 },
         }));
     });

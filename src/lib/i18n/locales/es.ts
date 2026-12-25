@@ -232,6 +232,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Mostrar la vista general del espacio en lugar de abrir una sala",
     "appearanceSettings.spaceClickOverviewDesc":
         "Al hacer clic en un espacio, en Inicio o en Mensajes directos de la barra de espacios se muestra su vista general sin abrir una sala. El cambio con el teclado no cambia.",
+    "appearanceSettings.hideMutedUnread":
+        "Ocultar los puntos de no leído en las salas silenciadas",
+    "appearanceSettings.hideMutedUnreadDesc":
+        "Las salas silenciadas no aparecen como no leídas en la lista de salas, en Inicio ni en su espacio. Las menciones y las salas que marques como no leídas se siguen mostrando.",
     "appearanceSettings.splitHomeDms":
         "Separar los mensajes directos de Inicio",
     "appearanceSettings.splitHomeDmsDesc":
@@ -5043,6 +5047,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.startMinimized": "Iniciar minimizado en la bandeja",
     "settingsSearch.proxy": "Proxy",
     "settingsSearch.reduceMotion": "Reducir el movimiento",
+    "settingsSearch.hideMutedUnread":
+        "Ocultar los puntos de no leído en las salas silenciadas",
     "settingsSearch.splitHomeDms": "Separar los mensajes directos de Inicio",
     "settingsSearch.keepRoomListOpen": "Mantener abierta la lista de salas",
     "settingsSearch.roomListStyle": "Estilo de la lista de salas",

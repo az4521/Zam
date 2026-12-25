@@ -16,6 +16,7 @@
         setKeepSidebarOpen,
         setRoomListStyle,
         setSplitHomeDms,
+        setHideMutedUnread,
         setSpaceClickOverview,
         type RoomListStyle,
         settingsState,
@@ -229,6 +230,24 @@
                 checked={settingsState.splitHomeDms}
                 onChange={setSplitHomeDms}
                 label={t("appearanceSettings.splitHomeDms")}
+            />
+        </div>
+        <div
+            data-setting-anchor="appearance-hidemutedunread"
+            class="flex items-center justify-between gap-3 py-2 border-b border-zam-divider"
+        >
+            <div class="min-w-0">
+                <p class="text-sm text-zam-textPrimary">
+                    {t("appearanceSettings.hideMutedUnread")}
+                </p>
+                <p class="text-xs text-zam-textMuted">
+                    {t("appearanceSettings.hideMutedUnreadDesc")}
+                </p>
+            </div>
+            <ToggleSwitch
+                checked={settingsState.hideMutedUnread}
+                onChange={setHideMutedUnread}
+                label={t("appearanceSettings.hideMutedUnread")}
             />
         </div>
         <div

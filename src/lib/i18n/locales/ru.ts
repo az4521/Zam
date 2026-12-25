@@ -232,6 +232,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Показывать обзор пространства вместо открытия комнаты",
     "appearanceSettings.spaceClickOverviewDesc":
         "Нажатие на пространство, «Главная» или личные сообщения на панели пространств показывает их обзор без открытия комнаты. Переключение с клавиатуры не меняется.",
+    "appearanceSettings.hideMutedUnread":
+        "Скрывать точки непрочитанного у комнат без звука",
+    "appearanceSettings.hideMutedUnreadDesc":
+        "Комнаты без звука не отображаются как непрочитанные в списке комнат, на главной и у своего пространства. Упоминания и комнаты, которые вы сами отметили непрочитанными, по-прежнему видны.",
     "appearanceSettings.splitHomeDms": "Отделить личные сообщения от главной",
     "appearanceSettings.splitHomeDmsDesc":
         "Личные сообщения показываются под отдельной кнопкой в панели пространств, а на главной только комнаты.",
@@ -4975,6 +4979,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.startMinimized": "Запускать свёрнутым в трей",
     "settingsSearch.proxy": "Прокси",
     "settingsSearch.reduceMotion": "Уменьшить анимацию",
+    "settingsSearch.hideMutedUnread":
+        "Скрывать точки непрочитанного у комнат без звука",
     "settingsSearch.splitHomeDms": "Отделить личные сообщения от главной",
     "settingsSearch.keepRoomListOpen": "Не закрывать список комнат",
     "settingsSearch.roomListStyle": "Вид списка комнат",

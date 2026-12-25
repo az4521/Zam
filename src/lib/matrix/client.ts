@@ -492,6 +492,7 @@ import {
     isStaleLocalUnread,
     receiptCoversEvent,
 } from "$lib/utils/roomUnread";
+import { shownUnread } from "$lib/utils/mutedUnread";
 import { localReadVerdict, type LocalReadMark } from "$lib/utils/localRead";
 import { shouldMarkRoomReadAfterThread } from "$lib/utils/threadReadMark";
 import { callMemberSendersMissingMembership } from "$lib/utils/callMemberSenders";
@@ -8064,6 +8065,39 @@ export function getRoomUnreadInfo(room: Room): {
         receiptTs: ownReceiptTs(room, userId),
     });
     return { unread, highlight };
+}
+
+/**
+ * getRoomUnreadInfo for display (dots, bold names, unread lists): a muted room
+ * reads as not unread when the user hides those. Never use it to decide what is
+ * read; the room's real state is unchanged.
+ */
+export function getShownUnreadInfo(room: Room): {
+    unread: boolean;
+    highlight: number;
+} {
+    return applyMutedUnread(room, getRoomUnreadInfo(room));
+}
+
+/** roomHasThreadUnread for display; see getShownUnreadInfo. */
+export function showsThreadUnread(room: Room): boolean {
+    return applyMutedUnread(room, {
+        unread: roomHasThreadUnread(room),
+        highlight: 0,
+    }).unread;
+}
+
+function applyMutedUnread(
+    room: Room,
+    info: { unread: boolean; highlight: number },
+): { unread: boolean; highlight: number } {
+    // Checked first so the push rules are only searched when it matters.
+    if (!settingsState.hideMutedUnread || !info.unread) return info;
+    return shownUnread(info, {
+        hideMuted: true,
+        muted: getRoomNotificationSetting(room.roomId) === "mute",
+        markedUnread: getMarkedUnread(room) !== null,
+    });
 }
 
 /** Zero an encrypted room's main unread counts when our receipt already covers its newest message (see isStaleLocalUnread). Returns whether it changed anything. */

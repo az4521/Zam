@@ -233,6 +233,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Afficher l'aperçu de l'espace au lieu d'ouvrir un salon",
     "appearanceSettings.spaceClickOverviewDesc":
         "Un clic sur un espace, sur l'accueil ou sur les messages privés de la barre des espaces affiche leur aperçu sans ouvrir de salon. La navigation au clavier ne change pas.",
+    "appearanceSettings.hideMutedUnread":
+        "Masquer les points de non-lus des salons en sourdine",
+    "appearanceSettings.hideMutedUnreadDesc":
+        "Les salons en sourdine n'apparaissent pas comme non lus dans la liste des salons, sur Accueil ni sur leur espace. Les mentions et les salons que vous marquez comme non lus restent affichés.",
     "appearanceSettings.splitHomeDms":
         "Séparer les messages privés de l'accueil",
     "appearanceSettings.splitHomeDmsDesc":
@@ -4993,6 +4997,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Démarrer réduit dans la zone de notification",
     "settingsSearch.proxy": "Proxy",
     "settingsSearch.reduceMotion": "Réduire les animations",
+    "settingsSearch.hideMutedUnread":
+        "Masquer les points de non-lus des salons en sourdine",
     "settingsSearch.splitHomeDms": "Séparer les messages privés de l'accueil",
     "settingsSearch.keepRoomListOpen": "Garder la liste des salons ouverte",
     "settingsSearch.roomListStyle": "Style de la liste des salons",

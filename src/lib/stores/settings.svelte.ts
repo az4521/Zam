@@ -858,6 +858,8 @@ export const settingsState = $state({
         "splitHomeDms",
         appearance.splitHomeDms ?? false,
     ),
+    /** Muted rooms show no unread dot (Appearance); per account. */
+    hideMutedUnread: readAccountBool("hideMutedUnread", false),
     /** Single-clicking a space or Home in the space bar shows its overview
      *  instead of opening a room (Appearance); per account. */
     spaceClickOverview: readAccountBool(
@@ -1535,6 +1537,7 @@ export function reloadAccountSettings(): void {
         "splitHomeDms",
         appearance.splitHomeDms ?? false,
     );
+    settingsState.hideMutedUnread = readAccountBool("hideMutedUnread", false);
     settingsState.spaceClickOverview = readAccountBool(
         "spaceClickOverview",
         appearance.spaceClickOverview ?? false,
@@ -2235,6 +2238,11 @@ export function setRoomSortOrder(
 export function setSplitHomeDms(value: boolean): void {
     settingsState.splitHomeDms = value;
     writeAccountBool("splitHomeDms", value);
+}
+
+export function setHideMutedUnread(value: boolean): void {
+    settingsState.hideMutedUnread = value;
+    writeAccountBool("hideMutedUnread", value);
 }
 
 export function setSpaceClickOverview(value: boolean): void {

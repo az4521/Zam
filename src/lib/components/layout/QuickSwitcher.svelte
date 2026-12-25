@@ -9,7 +9,7 @@
         getRoom,
         getRoomDisplayName,
         getRoomAvatar,
-        getRoomUnreadInfo,
+        getShownUnreadInfo,
         findSpaceForRoom,
         getDirectRoomIds,
     } from "$lib/matrix/client";
@@ -57,7 +57,7 @@
             const spaceRoom = spaceId ? getRoom(spaceId) : null;
             const info = space
                 ? { unread: false, highlight: 0 }
-                : getRoomUnreadInfo(room);
+                : getShownUnreadInfo(room);
             return {
                 room,
                 name: getRoomDisplayName(room),
