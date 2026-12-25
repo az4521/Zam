@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { watchKeyboardInset } from "$lib/actions/aboveKeyboard";
+    import Portal from "$lib/components/ui/Portal.svelte";
+    import BottomSheet from "$lib/components/ui/BottomSheet.svelte";
     import { guardInertImages } from "$lib/stores/mediaAuth.svelte";
     import { t } from "$lib/i18n";
     import { keybindsState, pickerForKey } from "$lib/stores/keybinds.svelte";
@@ -1235,21 +1238,7 @@
             keyboardOffset = 0;
             return;
         }
-        const vv = window.visualViewport;
-        if (!vv) return;
-        const update = () => {
-            keyboardOffset = Math.max(
-                0,
-                window.innerHeight - vv.height - vv.offsetTop,
-            );
-        };
-        vv.addEventListener("resize", update);
-        vv.addEventListener("scroll", update);
-        update();
-        return () => {
-            vv.removeEventListener("resize", update);
-            vv.removeEventListener("scroll", update);
-        };
+        return watchKeyboardInset((inset) => (keyboardOffset = inset));
     });
 
     function anyPickerOpen() {
@@ -3234,6 +3223,42 @@
     }
 </script>
 
+{#snippet actionsMenu(layout: "menu" | "sheet")}
+    <ComposerActionsMenu
+        {layout}
+        {roomId}
+        onClose={closeModal}
+        onUpload={() => fileInputEl?.click()}
+        onPickPhotos={mobileMediaPicker
+            ? () => photoInputEl?.click()
+            : undefined}
+        onTakePhoto={mobileMediaPicker && cameraSupported
+            ? () => cameraInputEl?.click()
+            : undefined}
+        onSendDirectly={isThread ? undefined : () => directFileInputEl?.click()}
+        onCreatePoll={roomId ? () => openCreatePollDialog(roomId) : undefined}
+        onSendSound={soundPackCount > 0 ? () => openPicker("sound") : undefined}
+        onRecordVoice={voiceSupported && !isThread
+            ? () => {
+                  closeModal();
+                  voiceRecorderOpen = true;
+              }
+            : undefined}
+        onShareLocation={roomId
+            ? () => openShareLocationDialog(roomId)
+            : undefined}
+        onCreateThread={roomId && onThreadCreated && !isThread
+            ? () => (createThreadArmed = true)
+            : undefined}
+        onInviteToGame={roomId ? () => openGameInviteDialog(roomId) : undefined}
+        onInsertTimestamp={openTimestampPicker}
+        onScheduleMessage={scheduleAvailable ? openSchedulePicker : undefined}
+        onAddWidget={canAddWidget
+            ? () => openAddWidgetDialog(roomId)
+            : undefined}
+    />
+{/snippet}
+
 <div
     data-zam-region={isThread ? undefined : "composer"}
     class="px-4 pt-2 pb-[calc(1rem_+_env(safe-area-inset-bottom,0px))] md:pb-[calc(0.5rem_+_env(safe-area-inset-bottom,0px))] flex-shrink-0 relative"
@@ -3752,7 +3777,13 @@
                 >
                     <Plus size={20} />
                 </button>
-                {#if showActionsMenu}
+                {#if showActionsMenu && interfaceState.isMobile}
+                    <Portal>
+                        <BottomSheet onClose={closeModal}>
+                            {@render actionsMenu("sheet")}
+                        </BottomSheet>
+                    </Portal>
+                {:else if showActionsMenu}
                     <!-- svelte-ignore a11y_no_static_element_interactions -->
                     <!-- svelte-ignore a11y_click_events_have_key_events -->
                     <div class="fixed inset-0 z-40" onclick={closeModal}></div>
@@ -3761,99 +3792,11 @@
                             class="fixed start-2 z-50"
                             style="bottom: {keyboardOffset + 8}px;"
                         >
-                            <ComposerActionsMenu
-                                {roomId}
-                                onClose={closeModal}
-                                onUpload={() => fileInputEl?.click()}
-                                onPickPhotos={mobileMediaPicker
-                                    ? () => photoInputEl?.click()
-                                    : undefined}
-                                onTakePhoto={mobileMediaPicker &&
-                                cameraSupported
-                                    ? () => cameraInputEl?.click()
-                                    : undefined}
-                                onSendDirectly={isThread
-                                    ? undefined
-                                    : () => directFileInputEl?.click()}
-                                onCreatePoll={roomId
-                                    ? () => openCreatePollDialog(roomId)
-                                    : undefined}
-                                onSendSound={soundPackCount > 0
-                                    ? () => openPicker("sound")
-                                    : undefined}
-                                onRecordVoice={voiceSupported && !isThread
-                                    ? () => {
-                                          closeModal();
-                                          voiceRecorderOpen = true;
-                                      }
-                                    : undefined}
-                                onShareLocation={roomId
-                                    ? () => openShareLocationDialog(roomId)
-                                    : undefined}
-                                onCreateThread={roomId &&
-                                onThreadCreated &&
-                                !isThread
-                                    ? () => (createThreadArmed = true)
-                                    : undefined}
-                                onInviteToGame={roomId
-                                    ? () => openGameInviteDialog(roomId)
-                                    : undefined}
-                                onInsertTimestamp={openTimestampPicker}
-                                onScheduleMessage={scheduleAvailable
-                                    ? openSchedulePicker
-                                    : undefined}
-                                onAddWidget={canAddWidget
-                                    ? () => openAddWidgetDialog(roomId)
-                                    : undefined}
-                            />
+                            {@render actionsMenu("menu")}
                         </div>
                     {:else}
                         <div class="absolute bottom-full start-0 mb-2 z-50">
-                            <ComposerActionsMenu
-                                {roomId}
-                                onClose={closeModal}
-                                onUpload={() => fileInputEl?.click()}
-                                onPickPhotos={mobileMediaPicker
-                                    ? () => photoInputEl?.click()
-                                    : undefined}
-                                onTakePhoto={mobileMediaPicker &&
-                                cameraSupported
-                                    ? () => cameraInputEl?.click()
-                                    : undefined}
-                                onSendDirectly={isThread
-                                    ? undefined
-                                    : () => directFileInputEl?.click()}
-                                onCreatePoll={roomId
-                                    ? () => openCreatePollDialog(roomId)
-                                    : undefined}
-                                onSendSound={soundPackCount > 0
-                                    ? () => openPicker("sound")
-                                    : undefined}
-                                onRecordVoice={voiceSupported && !isThread
-                                    ? () => {
-                                          closeModal();
-                                          voiceRecorderOpen = true;
-                                      }
-                                    : undefined}
-                                onShareLocation={roomId
-                                    ? () => openShareLocationDialog(roomId)
-                                    : undefined}
-                                onCreateThread={roomId &&
-                                onThreadCreated &&
-                                !isThread
-                                    ? () => (createThreadArmed = true)
-                                    : undefined}
-                                onInviteToGame={roomId
-                                    ? () => openGameInviteDialog(roomId)
-                                    : undefined}
-                                onInsertTimestamp={openTimestampPicker}
-                                onScheduleMessage={scheduleAvailable
-                                    ? openSchedulePicker
-                                    : undefined}
-                                onAddWidget={canAddWidget
-                                    ? () => openAddWidgetDialog(roomId)
-                                    : undefined}
-                            />
+                            {@render actionsMenu("menu")}
                         </div>
                     {/if}
                 {/if}
