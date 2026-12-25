@@ -3658,12 +3658,15 @@
     bind:this={rootEl}
     class="group {interfaceState.isTouchscreen
         ? 'select-none [-webkit-touch-callout:none]'
-        : 'hover:bg-zam-messageHover'} relative px-4 py-0.5 rounded transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zam-accent {selectionOn
+        : 'hover:bg-zam-messageHover'} relative px-4 py-0.5 {mentionHighlight ||
+    isBeingEdited
+        ? ''
+        : 'rounded'} transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zam-accent {selectionOn
         ? '!ps-12 cursor-pointer'
         : ''} {selected ? 'bg-zam-accent/10' : ''} {mentionHighlight
-        ? 'bg-zam-warning/10 border-s-2 border-zam-warning'
+        ? 'bg-zam-warning/10 shadow-[inset_3px_0_0_var(--zam-warning)] mirror:shadow-[inset_-3px_0_0_var(--zam-warning)]'
         : isBeingEdited
-          ? 'bg-zam-accent/10 border-s-2 border-zam-accent'
+          ? 'bg-zam-accent/10 shadow-[inset_3px_0_0_var(--zam-accent)] mirror:shadow-[inset_-3px_0_0_var(--zam-accent)]'
           : ''} {isStickerDropTarget
         ? 'ring-1 ring-inset ring-zam-accent/70 bg-zam-accent/5'
         : ''}"
