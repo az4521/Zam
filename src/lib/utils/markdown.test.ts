@@ -373,6 +373,20 @@ describe("parseMarkdown — edge cases and combinations", () => {
         expect(result.formattedBody).toContain("More text");
     });
 
+    it("adds no line breaks for blank lines around a list", () => {
+        const result = parseMarkdown("Before\n\n- one\n- two\n\nAfter");
+
+        expect(result.formattedBody).toBe(
+            "Before<br>\n<ul><li>one</li><li>two</li></ul><br>\nAfter",
+        );
+    });
+
+    it("keeps blank lines between plain paragraphs", () => {
+        const result = parseMarkdown("one\n\ntwo");
+
+        expect(result.formattedBody).toBe("one<br>\n<br>\ntwo");
+    });
+
     it("returns hasFormatting=false for plain text", () => {
         const result = parseMarkdown("just plain text, no special chars");
         expect(result.hasFormatting).toBe(false);

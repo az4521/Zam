@@ -107,6 +107,28 @@ function processInline(raw: string): { html: string; changed: boolean } {
     };
 }
 
+const BLOCK_HTML = /^<(?:pre|h[1-3]|ul|ol)\b/;
+
+/**
+ * Block elements bring their own spacing, so blank lines next to one would
+ * show up as a second gap.
+ */
+function dropBlankLinesAroundBlocks(parts: string[]): string[] {
+    const isBlock = (part: string | undefined) =>
+        part !== undefined && BLOCK_HTML.test(part);
+    const isBesideBlock = (index: number, step: 1 | -1) => {
+        let neighbour = index + step;
+        while (parts[neighbour] === "") neighbour += step;
+        return isBlock(parts[neighbour]);
+    };
+
+    return parts.filter(
+        (part, index) =>
+            part !== "" ||
+            (!isBesideBlock(index, -1) && !isBesideBlock(index, 1)),
+    );
+}
+
 export function parseMarkdown(input: string): {
     formattedBody: string;
     hasFormatting: boolean;
@@ -237,5 +259,8 @@ export function parseMarkdown(input: string): {
         i++;
     }
 
-    return { formattedBody: parts.join("<br>\n"), hasFormatting };
+    return {
+        formattedBody: dropBlankLinesAroundBlocks(parts).join("<br>\n"),
+        hasFormatting,
+    };
 }

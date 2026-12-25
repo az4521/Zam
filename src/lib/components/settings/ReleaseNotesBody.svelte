@@ -17,6 +17,9 @@
 </div>
 
 <style>
+    .whats-new-prose {
+        overflow-wrap: anywhere;
+    }
     .whats-new-prose :global(h1),
     .whats-new-prose :global(h2),
     .whats-new-prose :global(h3) {
