@@ -873,7 +873,7 @@
                     </p>
                     <input
                         type="url"
-                        class="w-full px-3 py-2 rounded bg-zam-inputBg text-zam-textPrimary border border-zam-border text-sm"
+                        class="w-full px-3 py-2 rounded bg-zam-raised text-zam-textPrimary border border-zam-divider text-sm"
                         placeholder="https://api.day.app/your-key"
                         bind:value={iosBarkUrl}
                     />
@@ -904,7 +904,7 @@
                     </p>
                     <input
                         type="url"
-                        class="w-full px-3 py-2 rounded bg-zam-inputBg text-zam-textPrimary border border-zam-border text-sm"
+                        class="w-full px-3 py-2 rounded bg-zam-raised text-zam-textPrimary border border-zam-divider text-sm"
                         placeholder="https://ntfy.sh/your-topic"
                         bind:value={iosNtfyUrl}
                     />
@@ -923,7 +923,7 @@
                     </p>
                     <input
                         type="password"
-                        class="w-full px-3 py-2 rounded bg-zam-inputBg text-zam-textPrimary border border-zam-border text-sm"
+                        class="w-full px-3 py-2 rounded bg-zam-raised text-zam-textPrimary border border-zam-divider text-sm"
                         placeholder="tk_..."
                         bind:value={iosNtfyToken}
                     />
@@ -943,7 +943,7 @@
                         {t("notificationSettings.iosPushPwaDescription")}
                     </p>
                     <div
-                        class="p-2 rounded bg-zam-inputBg border border-zam-border font-mono text-xs text-zam-textPrimary break-all"
+                        class="p-2 rounded bg-zam-raised border border-zam-divider font-mono text-xs text-zam-textPrimary break-all"
                     >
                         {pwaSetupUrl}
                     </div>
