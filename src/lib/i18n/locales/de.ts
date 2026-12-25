@@ -5227,6 +5227,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "verificationStatus.thisSessionIsVerifiedAndEncryption":
         "Diese Sitzung ist verifiziert und die Verschlüsselung ist vollständig eingerichtet.",
     "verificationStatus.notSetUp": "Nicht eingerichtet",
+    "verificationStatus.recoveryNotSetUp":
+        "Wiederherstellung nicht eingerichtet",
     "verificationStatus.setUpEncryptionToSecureYour":
         "Richte die Verschlüsselung ein, um deine Nachrichten auf allen Geräten zu schützen.",
     "verificationStatus.setUp": "Einrichten",

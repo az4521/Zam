@@ -19,6 +19,8 @@ export interface VerificationStatusView {
     kind: VerificationStatusKind;
     /** Short badge/status-row label. */
     label: string;
+    /** Label where nothing around it says what it is about, when it differs. */
+    standaloneLabel?: string;
     /** One-sentence nudge for the app-shell indicator. */
     detail: string;
     /** Styling tone. */
@@ -84,6 +86,7 @@ export function reconcileVerification(args: {
             return {
                 kind: "needs-setup",
                 label: t("verificationStatus.notSetUp"),
+                standaloneLabel: t("verificationStatus.recoveryNotSetUp"),
                 detail: t("verificationStatus.setUpEncryptionToSecureYour"),
                 tone: "warning",
                 actionable: true,

@@ -5186,6 +5186,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "verificationStatus.thisSessionIsVerifiedAndEncryption":
         "Этот сеанс подтверждён, шифрование полностью настроено.",
     "verificationStatus.notSetUp": "Не настроено",
+    "verificationStatus.recoveryNotSetUp": "Восстановление не настроено",
     "verificationStatus.setUpEncryptionToSecureYour":
         "Настройте шифрование, чтобы защитить сообщения на всех устройствах.",
     "verificationStatus.setUp": "Настроить",

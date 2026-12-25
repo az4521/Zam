@@ -4735,6 +4735,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "verificationStatus.thisSessionIsVerifiedAndEncryption":
         "此会话已验证，加密已完全设置好。",
     "verificationStatus.notSetUp": "未设置",
+    "verificationStatus.recoveryNotSetUp": "尚未设置恢复",
     "verificationStatus.setUpEncryptionToSecureYour":
         "设置加密，以便在各设备间保护你的消息。",
     "verificationStatus.setUp": "设置",

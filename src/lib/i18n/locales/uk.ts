@@ -5183,6 +5183,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "verificationStatus.thisSessionIsVerifiedAndEncryption":
         "Цей сеанс верифіковано, а шифрування повністю налаштовано.",
     "verificationStatus.notSetUp": "Не налаштовано",
+    "verificationStatus.recoveryNotSetUp": "Відновлення не налаштовано",
     "verificationStatus.setUpEncryptionToSecureYour":
         "Налаштуйте шифрування, щоб захистити свої повідомлення на всіх пристроях.",
     "verificationStatus.setUp": "Налаштувати",

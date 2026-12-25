@@ -5210,6 +5210,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "verificationStatus.thisSessionIsVerifiedAndEncryption":
         "Cette session est vérifiée et le chiffrement est entièrement configuré.",
     "verificationStatus.notSetUp": "Non configuré",
+    "verificationStatus.recoveryNotSetUp": "Récupération non configurée",
     "verificationStatus.setUpEncryptionToSecureYour":
         "Configurez le chiffrement pour sécuriser vos messages sur tous vos appareils.",
     "verificationStatus.setUp": "Configurer",

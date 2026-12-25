@@ -5136,6 +5136,7 @@ export const en = {
     "verificationStatus.thisSessionIsVerifiedAndEncryption":
         "This session is verified and encryption is fully set up.",
     "verificationStatus.notSetUp": "Not set up",
+    "verificationStatus.recoveryNotSetUp": "Recovery not set up",
     "verificationStatus.setUpEncryptionToSecureYour":
         "Set up encryption to secure your messages across devices.",
     "verificationStatus.setUp": "Set up",

@@ -4577,6 +4577,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "verificationStatus.thisSessionIsVerifiedAndEncryption":
         "このセッションは検証済みで、暗号化も完全に設定されています。",
     "verificationStatus.notSetUp": "未設定",
+    "verificationStatus.recoveryNotSetUp": "復元が未設定です",
     "verificationStatus.setUpEncryptionToSecureYour":
         "デバイス間でメッセージを保護するには暗号化を設定してください。",
     "verificationStatus.setUp": "設定",

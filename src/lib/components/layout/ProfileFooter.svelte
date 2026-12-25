@@ -212,7 +212,7 @@
             class="flex-1 min-w-0 text-xs {toneClass} truncate"
             title={nudge.detail}
         >
-            {nudge.label}
+            {nudge.standaloneLabel ?? nudge.label}
         </p>
         <div class="flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
             {#if nudge.actionLabel}
