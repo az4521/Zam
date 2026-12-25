@@ -221,9 +221,11 @@ first scoped read.
 
 ## The UI slot system
 
-`interfaceState` coordinates **three dismissal slots**, plus `callViewRoomId` (which flips a room
+`interfaceState` coordinates **four dismissal slots**, plus `callViewRoomId` (which flips a room
 between its timeline and the call UI):
 
+- **`sheet`** — a short-lived sheet or question on top of anything else, such as the options of a
+  setting on phones (`LayerSheet`) or "Delete this pack?" (`ConfirmDialog`).
 - **`subPage`** — a page layered _inside_ an open modal (the mobile settings drill-down).
 - **`modal`** — one `ModalId` at a time (app settings, room settings, quick actions, the various
   context menus, pickers, lightbox, live map, …).
@@ -232,7 +234,7 @@ between its timeline and the call UI):
 
 Each slot holds at most one owner, but **the slots are not exclusive of one another** — a sub-page
 exists precisely while its modal is also open. `dismissTopmost()` (and therefore Escape, and the
-mobile back button) walks them in order: sub-page → modal → sidebar.
+mobile back button) walks them in order: sheet → sub-page → modal → sidebar.
 
 **Ownership tokens.** `openModal(id, close)` / `openSidebar(id, close)` return an opaque
 `SlotToken`. Two properties make this safe:
@@ -250,6 +252,29 @@ their associated data (coordinates, target room) local, set just before calling 
 `close` function you pass is what resets that local data, so dismissal works no matter who
 triggered it.
 
+## Phone and desktop layout
+
+`interfaceState.isMobile` (narrow screen) decides the layout and `isTouchscreen` decides the input.
+Both come from `trackViewport()`. The shared parts in `components/ui/` hold the two variants, so
+features rarely branch on them:
+
+| Part                          | Phone                                         | Desktop             |
+| ----------------------------- | --------------------------------------------- | ------------------- |
+| `FormDialog`, `ConfirmDialog` | bottom sheet                                  | `ModalDialog`       |
+| `Select`                      | a value that opens a sheet                    | native `<select>`   |
+| `SettingRow`, `GroupRow`      | grouped rows; wide controls go below the text | grouped rows        |
+| `FullPage`, `PhonePages`      | full page that slides in                      | the caller's dialog |
+
+- **Colours.** Rows, fields and cards use `zam-raised` on a page and `zam-raisedInSheet` in a sheet.
+  In the AMOLED theme the other surfaces are all `#000000`, so a part without these is invisible.
+- **Hover.** On touchscreens `hover:` styles apply while the finger is down, and `group-hover:` never
+  applies. A control that only shows on hover also needs `touch:` or `touchReveal`.
+- **Screen edges.** The page lies under the status bar, navigation bar and notch
+  (`viewport-fit=cover`). Every full-height surface keeps its content clear with `pt-safe` and
+  `pb-safe`. `applyPreset` colours the bars.
+- **Keyboard.** Every text field sets `enterkeyhint`, and `followEnterKeyHint` makes Enter do that.
+  `aboveKeyboard` keeps sheets above the on-screen keyboard.
+
 ## Keyboard and back-button handling
 
 Centralised in **`AppShell.svelte`**: `onWindowKeydown` behind the app's primary
@@ -259,7 +284,7 @@ Enter-to-submit, picker selection). Two components take a global listener of the
 (its own `<svelte:window onkeydown>`) and `Lightbox` (a `window.addEventListener`, deliberately
 arranged not to swallow the back-button `popstate`).
 
-- **Escape** → `dismissTopmost()` (sub-page → modal → sidebar).
+- **Escape** → `dismissTopmost()` (sheet → sub-page → modal → sidebar).
 - **Ctrl+Shift+D** → toggle the debug panel.
 - **Ctrl+E / Ctrl+S / Ctrl+G** → open the emoji/sticker/gif composer picker, when a room with a
   composer is visible.
@@ -599,7 +624,9 @@ updates, screenShare }`. Plugins' raw sockets run in main through `pluginSockets
 `MatrixMessagingService.java` is a `FirebaseMessagingService` that enriches data-only Sygnal pushes
 by calling the homeserver with the credentials `src/lib/nativeSession.ts` mirrors into
 SharedPreferences. `ApkUpdaterPlugin.java` is a custom Capacitor plugin that downloads an APK and
-hands it to the system installer. `MainActivity.java` registers the plugin and routes notification
+hands it to the system installer. `WindowColorPlugin.java` colours the window behind the system bars,
+which shows on WebViews before 140: Capacitor keeps the page clear of the bars there.
+`MainActivity.java` registers the plugin and routes notification
 taps into the web layer.
 
 ### iOS native (`ios/`)
@@ -956,11 +983,13 @@ file can leave every test green.
 9. **Failures must surface.** Optimistic UI updates roll back on rejection, and the error goes to
    the toast store. Never let a rejected write leave the UI claiming success.
 10. **Extract pure logic to `utils/` with a test**; keep components about rendering.
-11. **Svelte 5 only** — `$state`/`$derived`/`$effect`, no `svelte/store`. `{@const}` must be an
+11. **Text that names the browser needs a second version.** Add a `<key>.app` string and look it up
+    with `tForPlatform`; the Android, iOS and desktop apps show that one.
+12. **Svelte 5 only** — `$state`/`$derived`/`$effect`, no `svelte/store`. `{@const}` must be an
     immediate child of a block, not of a plain element.
-12. **The timeline is a plain chronological flex column** — DOM order is visual order. Do not
+13. **The timeline is a plain chronological flex column** — DOM order is visual order. Do not
     reintroduce `flex-col-reverse`; it breaks cross-message text selection.
-13. **Plugins extend, never gate.** New optional or compose-side behaviour can be a plugin, but
+14. **Plugins extend, never gate.** New optional or compose-side behaviour can be a plugin, but
     never gate the _rendering_ of any inbound event or msgtype behind one — Zam displays everything
     with zero plugins installed. Plugins call the `zam` host API only; only `hostApi.ts` and
     `pluginBoot.ts` reach `client.ts`, and any plugin HTML the host renders goes through
