@@ -744,6 +744,22 @@ details[open] > summary > .disclosure-arrow {
         padding: 4px 12px;
     }
 
+    /* The page under one that slides in moves a quarter as far, and dims. */
+    .page-below {
+        transition:
+            transform 200ms cubic-bezier(0.2, 0, 0, 1),
+            filter 200ms;
+    }
+
+    .page-below-covered {
+        transform: translateX(-25%);
+        filter: brightness(0.6);
+    }
+
+    .page-below-covered:dir(rtl) {
+        transform: translateX(25%);
+    }
+
     /* Grouped rows: 2px apart, large corners outside the group and small ones
        inside. A row keeps its corners whatever its state. */
     .row-group {
@@ -769,6 +785,159 @@ details[open] > summary > .disclosure-arrow {
 
     [data-bottom-sheet] .row-group > * {
         background-color: var(--zam-bg-raised-in-sheet);
+    }
+
+    /* One setting. Neighbouring rows look like a .row-group without a wrapper, so
+       rows can come and go with their conditions. */
+    .setting-row {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 44px;
+        padding: 6px 12px;
+        border-radius: 4px;
+        background-color: var(--zam-bg-raised);
+    }
+
+    .setting-row + .setting-row {
+        margin-top: 2px;
+    }
+
+    /* :where() keeps this weak enough for a margin utility to win. */
+    :where(:not(.setting-row)) + .setting-row,
+    .setting-row + :where(:not(.setting-row)) {
+        margin-top: 8px;
+    }
+
+    .setting-row:not(.setting-row + .setting-row) {
+        border-start-start-radius: 16px;
+        border-start-end-radius: 16px;
+    }
+
+    .setting-row:not(:has(+ .setting-row)) {
+        border-end-start-radius: 16px;
+        border-end-end-radius: 16px;
+    }
+
+    @media (min-width: 768px) {
+        .setting-row {
+            padding-inline: 14px;
+        }
+    }
+
+    @media (max-width: 767px) {
+        .setting-row-stacked {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 8px;
+            padding-block: 8px;
+        }
+    }
+
+    /* A field, and the buttons that can stand next to it at the same height. */
+    .field,
+    .button {
+        height: 36px;
+        border-radius: 4px;
+        font-size: 14px;
+        line-height: 20px;
+    }
+
+    .field {
+        padding: 0 10px;
+        border: 1px solid transparent;
+        background-color: var(--zam-bg-raised);
+        color: var(--zam-text-primary);
+    }
+
+    select.field {
+        border-color: var(--zam-divider);
+    }
+
+    .field:focus-visible {
+        border-color: var(--zam-accent);
+        outline: none;
+    }
+
+    .field::placeholder {
+        color: var(--zam-text-muted);
+    }
+
+    /* On a raised surface the field takes the page's colour instead. */
+    [data-bottom-sheet] .field {
+        background-color: var(--zam-bg-raised-in-sheet);
+    }
+
+    :is(.setting-row, .row-group) .field {
+        background-color: var(--zam-bg-secondary);
+    }
+
+    .button {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 0 14px;
+        font-weight: 500;
+        white-space: nowrap;
+        transition: background-color 0.15s;
+    }
+
+    .button-small {
+        height: 32px;
+        padding: 0 10px;
+        font-size: 13px;
+    }
+
+    .button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .button-primary {
+        background-color: var(--zam-accent-fill);
+        color: #fff;
+    }
+
+    .button-secondary {
+        background-color: var(--zam-button-secondary);
+        color: #fff;
+    }
+
+    .button-danger {
+        background-color: var(--zam-danger-fill);
+        color: #fff;
+    }
+
+    @media (hover: hover) {
+        .button-primary:hover:enabled {
+            background-color: var(--zam-accent-fill-hover);
+        }
+
+        .button-secondary:hover:enabled {
+            filter: brightness(1.12);
+        }
+
+        .button-danger:hover:enabled {
+            background-color: var(--zam-danger-fill-hover);
+        }
+    }
+
+    .button:active:enabled {
+        filter: brightness(0.88);
+    }
+
+    @media (min-width: 768px) {
+        .field,
+        .button {
+            height: 32px;
+        }
+
+        .button-small {
+            height: 28px;
+        }
     }
 
     [data-bottom-sheet] .menu-row {

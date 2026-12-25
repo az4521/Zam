@@ -11,6 +11,9 @@ import {
     openComposerActions,
     releaseComposerActions,
     openSubPage,
+    openSheet,
+    closeSheet,
+    clearSheetIfOwner,
     closeSubPage,
     clearSubPageIfOwner,
 } from "./interface.svelte";
@@ -20,6 +23,7 @@ beforeEach(() => {
     closeModal();
     closeSidebar();
     interfaceState.subPageClose = null;
+    interfaceState.sheetClose = null;
 });
 
 describe("modal slot ownership", () => {
@@ -275,6 +279,56 @@ describe("openComposerActions", () => {
         openModal("room-menu", () => {});
         expect(interfaceState.modal).toBe("room-menu");
         expect(interfaceState.composerActionsOwner).toBeNull();
+    });
+});
+
+describe("sheet layer", () => {
+    it("closes only the sheet when a sub-page and a modal are open below it", () => {
+        const closeModalHandler = vi.fn();
+        const closeSubPageHandler = vi.fn();
+        const closeSheetHandler = vi.fn();
+        openModal("app-settings", closeModalHandler);
+        openSubPage(closeSubPageHandler);
+        openSheet(closeSheetHandler);
+
+        const closed = closeSheet();
+
+        expect(closed).toBe(true);
+        expect(closeSheetHandler).toHaveBeenCalledTimes(1);
+        expect(closeSubPageHandler).not.toHaveBeenCalled();
+        expect(interfaceState.modal).toBe("app-settings");
+        expect(closeSheet()).toBe(false);
+    });
+
+    it("closes the previous sheet when another one opens", () => {
+        const closeFirst = vi.fn();
+        const closeSecond = vi.fn();
+        openSheet(closeFirst);
+
+        openSheet(closeSecond);
+
+        expect(closeFirst).toHaveBeenCalledTimes(1);
+        expect(interfaceState.sheetClose).toBe(closeSecond);
+    });
+
+    it("keeps the newer sheet when an older owner unmounts late", () => {
+        const older = vi.fn();
+        const newer = vi.fn();
+        openSheet(older);
+        openSheet(newer);
+
+        clearSheetIfOwner(older);
+
+        expect(interfaceState.sheetClose).toBe(newer);
+    });
+
+    it("drops the sheet when its modal closes", () => {
+        openModal("app-settings", vi.fn());
+        openSheet(vi.fn());
+
+        closeModal();
+
+        expect(interfaceState.sheetClose).toBe(null);
     });
 });
 

@@ -1,4 +1,5 @@
 <script module>
+    import { watchKeyboard } from "$lib/stores/keyboard.svelte";
     let handledLaunchDeepLink: string | null = null;
 </script>
 
@@ -166,6 +167,7 @@
         closeModal,
         closeSidebar,
         closeSubPage,
+        closeSheet,
         closeThreadPanel,
         openAppSettingsTab,
         openSidebar,
@@ -705,6 +707,7 @@
     // driven by the interfaceState slots; no component manages its own
     // Escape/back shortcuts.
     function dismissTopmost(): boolean {
+        if (closeSheet()) return true;
         // A sub-page (mobile settings drill-down) sits INSIDE the modal, so it
         // must pop first — one back press returns to the category list rather
         // than throwing the user out of Settings entirely.
@@ -2597,6 +2600,8 @@
             clearDeliveredNativeNotifications,
         );
 
+        const stopWatchingKeyboard = watchKeyboard();
+
         const mq = window.matchMedia("(max-width: 767px)");
         const pq = window.matchMedia("(pointer: coarse)");
         const hq = window.matchMedia("(hover: none)");
@@ -3354,6 +3359,7 @@
             unsubThreadSummaries();
             unsubUpdateWatch();
             stopRichPresence();
+            stopWatchingKeyboard();
             mq.removeEventListener("change", onMqChange);
             pq.removeEventListener("change", onPqHqChange);
             hq.removeEventListener("change", onPqHqChange);
