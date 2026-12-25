@@ -1,4 +1,9 @@
-import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
+import {
+    Capacitor,
+    registerPlugin,
+    SystemBars,
+    SystemBarsStyle,
+} from "@capacitor/core";
 import { contrastRatio, parseHexColor } from "./contrast";
 import {
     DEFAULT_THEME_COLORS,
@@ -51,7 +56,23 @@ function applyBarColor(background: string): void {
         .querySelector<HTMLMetaElement>('meta[name="theme-color"]')
         ?.setAttribute("content", background);
     if (!Capacitor.isNativePlatform()) return;
-    void SystemBars.setStyle({ style: systemBarsStyle(background) });
+    void colourSystemBars(background);
+}
+
+interface WindowColorPlugin {
+    set(options: { color: string }): Promise<void>;
+}
+const WindowColor = registerPlugin<WindowColorPlugin>("WindowColor");
+
+async function colourSystemBars(background: string): Promise<void> {
+    // An older Android app that got this page as an update can't colour the window
+    // behind the bars, so it keeps the icons that match the system's colour.
+    const isAndroid = Capacitor.getPlatform() === "android";
+    if (isAndroid && !Capacitor.isPluginAvailable("WindowColor")) return;
+
+    await SystemBars.setStyle({ style: systemBarsStyle(background) });
+    // last, because setStyle also resets the window's colour
+    if (isAndroid) await WindowColor.set({ color: background });
 }
 
 /** `Dark` means light icons, for a dark background. */

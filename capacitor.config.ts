@@ -18,6 +18,8 @@ const config: CapacitorConfig = {
         // Avoids a jump on Android while Capacitor reads the viewport tag.
         SystemBars: {
             initialViewportFitValueHint: "cover",
+            // Light icons for the default dark theme, until the page has loaded.
+            style: "DARK",
         },
         PushNotifications: {
             presentationOptions: ["badge", "sound", "alert"],
