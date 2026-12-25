@@ -4398,6 +4398,10 @@ export function getThreadMessages(
     return [...threadEvents, ...pending];
 }
 
+function sendersOf(events: readonly MatrixEvent[]): string[] {
+    return events.map((e) => e.getSender()).filter((id) => id !== undefined);
+}
+
 export function getThreadSummary(
     room: Room,
     rootEventId: string,
@@ -4414,13 +4418,20 @@ export function getThreadSummary(
             length: messages.length,
             latestEventId: latest?.getId() ?? null,
             latestTs: latest?.getTs() ?? 0,
+            senders: sendersOf(messages),
         });
     }
     const latest = thread.replyToEvent ?? null;
+    // The SDK holds only part of a long thread, but always its latest reply.
+    const replies = thread.events.filter(
+        (e) => e.getId() !== rootEventId && !e.isRedacted(),
+    );
+    if (latest && !replies.includes(latest)) replies.push(latest);
     return summarizeThread({
         length: thread.length,
         latestEventId: latest?.getId() ?? null,
         latestTs: latest?.getTs() ?? 0,
+        senders: sendersOf(replies),
     });
 }
 

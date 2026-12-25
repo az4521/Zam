@@ -19,6 +19,8 @@
         setThreadName,
         getDirectRoomIds,
     } from "$lib/matrix/client";
+    import { Pencil } from "lucide-svelte";
+    import PageHeader from "$lib/components/ui/PageHeader.svelte";
     import RenameThreadDialog from "$lib/components/layout/RenameThreadDialog.svelte";
     import {
         interfaceState,
@@ -286,6 +288,13 @@
         if (prev.getSender() !== curr.getSender()) return true;
         return curr.getTs() - prev.getTs() > 5 * 60 * 1000;
     }
+
+    const threadTitle = $derived(threadName ?? t("threadPanel.thread"));
+    const renameLabel = $derived(
+        threadName
+            ? t("renameThreadDialog.renameThread")
+            : t("renameThreadDialog.nameThread"),
+    );
 </script>
 
 <div
@@ -294,26 +303,87 @@
         ? 'w-full'
         : 'w-80 border-l'} h-full flex-shrink-0 flex flex-col border-zam-divider bg-zam-background overflow-hidden"
 >
-    <!-- Header -->
-    <div
-        class="h-12 px-4 flex items-center justify-between border-b border-zam-divider flex-shrink-0"
-    >
-        <span
-            class="font-semibold text-zam-textPrimary text-sm truncate min-w-0"
-            title={threadName ?? undefined}
-            >{threadName ?? t("threadPanel.thread")}</span
-        >
-        <div class="flex items-center gap-1 flex-shrink-0">
+    {#if interfaceState.isMobile}
+        {#snippet renameButton()}
             {#if mayName}
                 <button
+                    type="button"
                     onclick={openRename}
+                    aria-label={renameLabel}
+                    class="w-11 h-11 flex-shrink-0 grid place-items-center rounded text-zam-textMuted hover:text-zam-textPrimary transition-colors"
+                >
+                    <Pencil size={18} />
+                </button>
+            {/if}
+        {/snippet}
+        <PageHeader
+            title={threadTitle}
+            onBack={onClose}
+            actions={renameButton}
+        />
+    {:else}
+        <!-- Header -->
+        <div
+            class="h-12 px-4 flex items-center justify-between border-b border-zam-divider flex-shrink-0"
+        >
+            <span
+                class="font-semibold text-zam-textPrimary text-sm truncate min-w-0"
+                title={threadName ?? undefined}>{threadTitle}</span
+            >
+            <div class="flex items-center gap-1 flex-shrink-0">
+                {#if mayName}
+                    <button
+                        onclick={openRename}
+                        class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                        title={renameLabel}
+                        aria-label={renameLabel}
+                    >
+                        <svg
+                            class="w-4 h-4"
+                            fill="currentColor"
+                            viewBox="0 0 24 24"
+                        >
+                            <path
+                                d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"
+                            />
+                        </svg>
+                    </button>
+                {/if}
+                {#if onToggleFullscreen}
+                    <button
+                        onclick={onToggleFullscreen}
+                        class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                        title={fullscreen
+                            ? t("threadPanel.collapseThread")
+                            : t("threadPanel.expandThread")}
+                    >
+                        {#if fullscreen}
+                            <svg
+                                class="w-4 h-4"
+                                fill="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path
+                                    d="M22 3.41 16.71 8.7 20 12h-8V4l3.29 3.29L20.59 2 22 3.41zM3.41 22l5.29-5.29L12 20v-8H4l3.29 3.29L2 20.59 3.41 22z"
+                                />
+                            </svg>
+                        {:else}
+                            <svg
+                                class="w-4 h-4"
+                                fill="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path
+                                    d="M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10L21 11z"
+                                />
+                            </svg>
+                        {/if}
+                    </button>
+                {/if}
+                <button
+                    onclick={onClose}
                     class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                    title={threadName
-                        ? t("renameThreadDialog.renameThread")
-                        : t("renameThreadDialog.nameThread")}
-                    aria-label={threadName
-                        ? t("renameThreadDialog.renameThread")
-                        : t("renameThreadDialog.nameThread")}
+                    title={t("threadPanel.closeThread")}
                 >
                     <svg
                         class="w-4 h-4"
@@ -321,55 +391,13 @@
                         viewBox="0 0 24 24"
                     >
                         <path
-                            d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"
+                            d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
                         />
                     </svg>
                 </button>
-            {/if}
-            {#if onToggleFullscreen}
-                <button
-                    onclick={onToggleFullscreen}
-                    class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                    title={fullscreen
-                        ? t("threadPanel.collapseThread")
-                        : t("threadPanel.expandThread")}
-                >
-                    {#if fullscreen}
-                        <svg
-                            class="w-4 h-4"
-                            fill="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                d="M22 3.41 16.71 8.7 20 12h-8V4l3.29 3.29L20.59 2 22 3.41zM3.41 22l5.29-5.29L12 20v-8H4l3.29 3.29L2 20.59 3.41 22z"
-                            />
-                        </svg>
-                    {:else}
-                        <svg
-                            class="w-4 h-4"
-                            fill="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                d="M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10L21 11z"
-                            />
-                        </svg>
-                    {/if}
-                </button>
-            {/if}
-            <button
-                onclick={onClose}
-                class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                title={t("threadPanel.closeThread")}
-            >
-                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                    <path
-                        d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
-                    />
-                </svg>
-            </button>
+            </div>
         </div>
-    </div>
+    {/if}
 
     <!-- Thread root message, rendered like any other message (media,
          formatting, reactions) but capped so a long root can't push the

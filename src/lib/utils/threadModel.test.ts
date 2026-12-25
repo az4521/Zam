@@ -145,22 +145,58 @@ describe("summarizeThread", () => {
                 length: 3,
                 latestEventId: "$last",
                 latestTs: 1700,
+                senders: ["@a:x"],
             }),
-        ).toEqual({ count: 3, latestEventId: "$last", latestTs: 1700 });
+        ).toEqual({
+            count: 3,
+            latestEventId: "$last",
+            latestTs: 1700,
+            repliers: ["@a:x"],
+        });
     });
 
     it("maps a zero-reply root", () => {
         expect(
-            summarizeThread({ length: 0, latestEventId: null, latestTs: 0 }),
-        ).toEqual({ count: 0, latestEventId: null, latestTs: 0 });
+            summarizeThread({
+                length: 0,
+                latestEventId: null,
+                latestTs: 0,
+                senders: [],
+            }),
+        ).toEqual({
+            count: 0,
+            latestEventId: null,
+            latestTs: 0,
+            repliers: [],
+        });
+    });
+
+    it("names the last two people who replied, each once, most recent first", () => {
+        const { repliers } = summarizeThread({
+            length: 5,
+            latestEventId: "$last",
+            latestTs: 1700,
+            senders: ["@old:x", "@b:x", "@a:x", "@b:x", "@b:x"],
+        });
+        expect(repliers).toEqual(["@b:x", "@a:x"]);
     });
 });
 
 describe("sameThreadSummary", () => {
-    const base = { count: 2, latestEventId: "$b", latestTs: 1000 };
+    const base = {
+        count: 2,
+        latestEventId: "$b",
+        latestTs: 1000,
+        repliers: ["@b:x", "@a:x"],
+    };
 
     it("is true for two structurally identical summaries", () => {
-        expect(sameThreadSummary({ ...base }, { ...base })).toBe(true);
+        expect(
+            sameThreadSummary(
+                { ...base },
+                { ...base, repliers: [...base.repliers] },
+            ),
+        ).toBe(true);
     });
 
     it("is false when the reply count changes", () => {
@@ -177,6 +213,12 @@ describe("sameThreadSummary", () => {
         expect(sameThreadSummary(base, { ...base, latestTs: 1001 })).toBe(
             false,
         );
+    });
+
+    it("is false when other people replied last", () => {
+        expect(
+            sameThreadSummary(base, { ...base, repliers: ["@b:x", "@c:x"] }),
+        ).toBe(false);
     });
 
     it("handles null on either side", () => {

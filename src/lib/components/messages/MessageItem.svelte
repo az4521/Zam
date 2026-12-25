@@ -5005,29 +5005,39 @@
             {#if isThreadRoot && onOpenThread}
                 <button
                     onclick={() => onOpenThread?.(eventId)}
-                    class="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 rounded text-xs text-zam-textMuted bg-zam-backgroundSecondary border border-zam-divider hover:text-zam-textPrimary hover:border-zam-accent/50 transition-colors"
+                    class="flex w-fit max-w-full items-center gap-1.5 h-[26px] mt-0.5 ps-[5px] pe-2 rounded text-xs text-zam-textMuted bg-zam-raisedInSheet border border-zam-divider hover:border-zam-accent/50 transition-colors"
                     title={t("messageItem.openThread")}
                 >
-                    <svg
-                        class="w-3 h-3 flex-shrink-0"
-                        fill="currentColor"
-                        viewBox="0 0 24 24"
-                    >
-                        <path
-                            d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"
-                        />
-                    </svg>
+                    <span class="flex flex-shrink-0">
+                        {#each threadSummary.repliers as userId, i (userId)}
+                            <span
+                                class="flex rounded-full {i > 0
+                                    ? '-ms-[5px] ring-[1.5px] ring-zam-backgroundSecondary'
+                                    : ''}"
+                            >
+                                <Avatar
+                                    src={getMemberAvatar(room, userId)}
+                                    name={getMemberName(room, userId)}
+                                    id={userId}
+                                    size={16}
+                                />
+                            </span>
+                        {/each}
+                    </span>
                     {#if threadName}
                         <span
                             class="font-semibold text-zam-textPrimary truncate max-w-48"
                             >{threadName}</span
                         >
-                        <span>&middot;</span>
                     {/if}
-                    {t("common.replyCount", { count: threadSummary.count })}
+                    <span class="flex-shrink-0 font-semibold text-zam-accent"
+                        >{t("common.replyCount", {
+                            count: threadSummary.count,
+                        })}</span
+                    >
                     {#if threadSummary.latestTs > 0}
-                        <span class="text-zam-textMuted"
-                            >&middot; {timeOnly(threadSummary.latestTs)}</span
+                        <span class="flex-shrink-0"
+                            >{timeOnly(threadSummary.latestTs)}</span
                         >
                     {/if}
                 </button>
