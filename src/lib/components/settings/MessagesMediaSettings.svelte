@@ -1,4 +1,5 @@
 <script lang="ts">
+    import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import {
         MAX_QUICK_REACTIONS,
         RECENT_EMOJI_COUNT_OPTIONS,
@@ -1067,7 +1068,7 @@
                 >
                     <summary
                         class="cursor-pointer text-xs text-zam-textMuted hover:text-zam-textPrimary"
-                        >{t(
+                        ><DisclosureArrow />{t(
                             "messagesMediaSettings.discordRefreshServiceUseOwn",
                         )}</summary
                     >

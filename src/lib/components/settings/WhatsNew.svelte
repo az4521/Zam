@@ -1,4 +1,5 @@
 <script lang="ts">
+    import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import { intlLocale, t } from "$lib/i18n";
     import { onMount } from "svelte";
     import {
@@ -84,7 +85,7 @@
             <details class="py-2 border-b border-zam-divider">
                 <summary
                     class="text-sm text-zam-textPrimary cursor-pointer select-none"
-                >
+                    ><DisclosureArrow />
                     {r.name}
                     {#if formatDate(r.published_at)}
                         <span class="text-xs text-zam-textMuted">

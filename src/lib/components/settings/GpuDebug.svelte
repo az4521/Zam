@@ -1,4 +1,5 @@
 <script lang="ts">
+    import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import { onMount } from "svelte";
     import { t } from "$lib/i18n";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
@@ -928,7 +929,7 @@
             <details class="mt-3">
                 <summary
                     class="cursor-pointer text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                    >{t("gpuDebug.details")}</summary
+                    ><DisclosureArrow />{t("gpuDebug.details")}</summary
                 >
                 <pre
                     class="mt-1 max-h-80 overflow-auto whitespace-pre-wrap break-all rounded bg-zam-backgroundTertiary p-2 text-xs font-mono text-zam-textPrimary select-text">{reportJson}</pre>

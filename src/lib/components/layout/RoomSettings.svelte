@@ -1,4 +1,5 @@
 <script lang="ts">
+    import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import { t } from "$lib/i18n";
     import { isInviteBlockedError } from "$lib/utils/inviteBlocking";
     import type { Room, RoomMember } from "matrix-js-sdk";
@@ -2098,7 +2099,8 @@
                                                     >
                                                         <summary
                                                             class="cursor-pointer select-none text-sm text-zam-textPrimary"
-                                                            >{t(
+                                                            ><DisclosureArrow
+                                                            />{t(
                                                                 "roomSettings.additionalCreators",
                                                             )}
                                                             <span

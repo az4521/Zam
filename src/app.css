@@ -619,6 +619,38 @@ body {
     outline-offset: 2px;
 }
 
+/* These fields already change their border on focus, so the outline above would
+   be a second one. */
+.input-dark:focus-visible,
+:is(input, textarea, select)[class*="focus:border-zam-accent"]:focus-visible {
+    outline: none;
+}
+
+/* Expandable rows: ui/DisclosureArrow.svelte replaces the browser's triangle. */
+summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    list-style: none;
+}
+
+summary::-webkit-details-marker {
+    display: none;
+}
+
+.disclosure-arrow {
+    flex: none;
+    transition: transform 0.15s;
+}
+
+.disclosure-arrow:dir(rtl) {
+    transform: rotate(180deg);
+}
+
+details[open] > summary > .disclosure-arrow {
+    transform: rotate(90deg);
+}
+
 /* Button hover effects. The canonical white-on-accent surface, so it takes
    the FILL token, not the brand one (A11Y-10). The :focus-visible outline
    above deliberately stays on --zam-accent: it is a non-text UI component
@@ -672,7 +704,56 @@ body {
     }
 }
 
+/* The selected room, whose highlight fades out towards the timeline. Unlayered so
+   it beats Tailwind's background and border utilities on the row. */
+.selected-room {
+    border-inline-start: 3px solid var(--zam-accent);
+    background: linear-gradient(
+        to var(--end-side),
+        var(--zam-bg-selected) 35%,
+        var(--zam-bg-secondary)
+    );
+}
+
+/* iOS before 16.2 has no color-mix() and keeps the plain fade above. */
+@supports (color: color-mix(in srgb, red, blue)) {
+    .selected-room {
+        --row: var(--zam-bg-selected);
+        --page: var(--zam-bg-secondary);
+        background: linear-gradient(
+            to var(--end-side),
+            var(--row) 0%,
+            color-mix(in srgb, var(--row) 88%, var(--page)) 35%,
+            color-mix(in srgb, var(--row) 50%, var(--page)) 70%,
+            color-mix(in srgb, var(--row) 14%, var(--page)) 92%,
+            var(--page) 100%
+        );
+    }
+}
+
 @layer components {
+    /* Rows of a context menu. BottomSheet shows the same rows on phones, with
+       larger text and the sheet's wider margin. */
+    .menu-row {
+        padding: 6px 12px;
+        font-size: 14px;
+        line-height: 20px;
+    }
+
+    .menu-heading {
+        padding: 4px 12px;
+    }
+
+    [data-bottom-sheet] .menu-row {
+        padding: 7px 16px;
+        font-size: 15px;
+        line-height: 22px;
+    }
+
+    [data-bottom-sheet] .menu-heading {
+        padding-inline: 16px;
+    }
+
     /* Centred single-glyph text in an icon or avatar box (placeholder initials,
        letter icons). Put it on the glyph inside a flex or grid box that centres
        it. The line box centres font metrics, which are wrong for many custom

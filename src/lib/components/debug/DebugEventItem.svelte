@@ -1,4 +1,5 @@
 <script lang="ts">
+    import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import { t } from "$lib/i18n";
     import type { MatrixEvent } from "matrix-js-sdk";
     import { format } from "date-fns";
@@ -40,7 +41,7 @@
 >
     <summary
         class="px-2 py-1 cursor-pointer select-none flex flex-wrap items-center gap-2 text-zam-textMuted"
-    >
+        ><DisclosureArrow />
         <span class="text-zam-warning/80">{time}</span>
         <span class="text-zam-accent">{type}</span>
         {#if stateKey !== undefined && stateKey !== null}

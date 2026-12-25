@@ -1,4 +1,5 @@
 <script lang="ts">
+    import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import { t } from "$lib/i18n";
     import { onMount } from "svelte";
     import {
@@ -582,7 +583,7 @@
     <details class="group">
         <summary
             class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide cursor-pointer select-none hover:text-zam-textPrimary"
-        >
+            ><DisclosureArrow />
             {t("aboutSettings.credits")}
         </summary>
         <div class="py-2 space-y-1">

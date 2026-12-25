@@ -64,6 +64,7 @@
 ></button>
 <div
     bind:this={sheetEl}
+    data-bottom-sheet
     use:focusTrap={{ onEscape: onClose }}
     use:sheetDrag={{
         onDismiss: dismissBySwipe,

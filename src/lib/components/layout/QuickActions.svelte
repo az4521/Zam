@@ -1,4 +1,5 @@
 <script lang="ts">
+    import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import { onDestroy } from "svelte";
     import { intlLocale, t } from "$lib/i18n";
     import {
@@ -673,7 +674,9 @@
                         >
                             <summary
                                 class="cursor-pointer select-none text-sm text-zam-textPrimary"
-                                >{t("quickActions.additionalCreators")}
+                                ><DisclosureArrow />{t(
+                                    "quickActions.additionalCreators",
+                                )}
                                 <span class="text-xs text-zam-textMuted"
                                     >{t("quickActions.optional")}</span
                                 ></summary

@@ -1892,8 +1892,9 @@
                 class:text-zam-textSecondary={!roomsState.showInbox}
                 class:hover:bg-zam-messageHover={!roomsState.showInbox}
                 class:hover:text-zam-textPrimary={!roomsState.showInbox}
+                class:selected-room={roomsState.showInbox}
                 style={roomsState.showInbox
-                    ? "border-inline-start: 3px solid var(--zam-accent); background: linear-gradient(to var(--end-side), var(--zam-bg-selected) 85%, var(--zam-bg-secondary)); padding-inline-start: calc(0.5rem - 3px);"
+                    ? "padding-inline-start: calc(0.5rem - 3px);"
                     : "padding-inline-start: 0.5rem;"}
             >
                 <svg
@@ -2094,9 +2095,7 @@
                 class:touch-none={draggable}
                 class:cursor-grab={draggable}
                 class:select-none={isVideo}
-                style={isActive
-                    ? "border-inline-start: 3px solid var(--zam-accent); background: linear-gradient(to var(--end-side), var(--zam-bg-selected) 85%, var(--zam-bg-secondary));"
-                    : ""}
+                class:selected-room={isActive}
                 data-room-id={room.roomId}
                 data-section={draggable ? section : undefined}
                 data-list={draggable ? "main" : undefined}
@@ -2376,8 +2375,9 @@
                         class:font-semibold={unread}
                         class:hover:bg-zam-messageHover={!isActive}
                         class:hover:text-zam-textPrimary={!isActive}
+                        class:selected-room={isActive}
                         style={isActive
-                            ? "border-inline-start: 3px solid var(--zam-accent); background: linear-gradient(to var(--end-side), var(--zam-bg-selected) 85%, var(--zam-bg-secondary)); padding-inline-start: calc(0.5rem - 3px);"
+                            ? "padding-inline-start: calc(0.5rem - 3px);"
                             : "padding-inline-start: 0.5rem;"}
                     >
                         <div class="relative flex-shrink-0">
@@ -2986,36 +2986,36 @@
         {#snippet menuItems()}
             <button
                 onclick={() => handleOpenSettings(cm.roomId)}
-                class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                class="w-full text-start menu-row text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
                 >{t("common.settings")}</button
             >
             {#if (void roomsState.roomsTick, canInviteToRoom(cm.roomId))}
                 <button
                     onclick={() => handleInvite(cm.roomId)}
-                    class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                    class="w-full text-start menu-row text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
                     >{t("common.invitePeople")}</button
                 >
             {/if}
             <button
                 onclick={() => handleCopyLink(cm.roomId)}
-                class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                class="w-full text-start menu-row text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
                 >{t("roomList.copyRoomLink")}</button
             >
             {#if !isSpaceMenu}
                 <button
                     onclick={() => handleMarkRead(cm.roomId)}
-                    class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                    class="w-full text-start menu-row text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
                     >{t("roomList.markAsRead")}</button
                 >
                 <button
                     onclick={() => handleMarkUnread(cm.roomId)}
-                    class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                    class="w-full text-start menu-row text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
                     >{t("roomList.markAsUnread")}</button
                 >
                 <div class="w-full h-px bg-zam-divider my-1"></div>
                 <!-- px-3 matches this menu's buttons, not the sidebar's list headings. -->
                 <p
-                    class="px-3 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                    class="menu-heading text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
                 >
                     {t("common.notifications")}
                 </p>
@@ -3023,7 +3023,7 @@
                     <button
                         onclick={() => handleSetNotification(cm.roomId, val)}
                         aria-pressed={currentSetting === val}
-                        class="w-full text-start px-3 py-1.5 text-sm transition-colors flex items-center gap-2"
+                        class="w-full text-start menu-row transition-colors flex items-center gap-2"
                         class:text-zam-textPrimary={currentSetting === val}
                         class:text-zam-textSecondary={currentSetting !== val}
                         class:hover:bg-zam-messageHover={true}
@@ -3045,7 +3045,7 @@
                     <button
                         onclick={() => handleToggleTag(cm.roomId, kind)}
                         aria-pressed={activeTagKind === kind}
-                        class="w-full text-start px-3 py-1.5 text-sm transition-colors flex items-center gap-2"
+                        class="w-full text-start menu-row transition-colors flex items-center gap-2"
                         class:text-zam-textPrimary={activeTagKind === kind}
                         class:text-zam-textSecondary={activeTagKind !== kind}
                         class:hover:bg-zam-messageHover={true}
@@ -3067,14 +3067,13 @@
                 <button
                     onclick={() => handleTogglePin(cm.roomId)}
                     aria-pressed={pinned}
-                    class="w-full text-start px-3 py-1.5 text-sm transition-colors flex items-center gap-2 hover:bg-zam-messageHover hover:text-zam-textPrimary {pinned
+                    class="w-full text-start menu-row transition-colors flex items-center gap-2 hover:bg-zam-messageHover hover:text-zam-textPrimary {pinned
                         ? 'text-zam-textPrimary'
                         : 'text-zam-textSecondary'}"
                     >{pinned
                         ? t("pinnedRooms.unpinFromSidebar")
                         : t("pinnedRooms.pinToSidebar")}</button
                 >
-                <div class="w-full h-px bg-zam-divider my-1"></div>
             {/if}
             {#if isSpaceMenu && (void roomsState.roomsTick, canAddRoomToSpace(cm.roomId))}
                 <div class="w-full h-px bg-zam-divider my-1"></div>
@@ -3084,7 +3083,7 @@
                             "create-room",
                             cm.roomId,
                         )}
-                    class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                    class="w-full text-start menu-row text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
                     >{t("spaceSidebar.createRoom")}</button
                 >
                 <button
@@ -3093,14 +3092,14 @@
                             "create-space",
                             cm.roomId,
                         )}
-                    class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                    class="w-full text-start menu-row text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
                     >{t("spaceSidebar.createSubspace")}</button
                 >
             {/if}
             {#if eligibleSpaceIds.length > 0}
                 <div class="w-full h-px bg-zam-divider my-1"></div>
                 <p
-                    class="px-3 py-1 text-xs text-zam-textMuted uppercase font-semibold tracking-wide"
+                    class="menu-heading text-xs text-zam-textMuted uppercase font-semibold tracking-wide"
                 >
                     {t("roomList.addToSpace")}
                 </p>
@@ -3113,7 +3112,7 @@
                         .join(" › ")}
                     <button
                         onclick={() => handleAddToSpace(cm.roomId, sid)}
-                        class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors truncate"
+                        class="w-full text-start menu-row text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors truncate"
                         >{@html renderPlainTextWithTwemoji(spaceLabel)}</button
                     >
                 {/each}
@@ -3122,7 +3121,7 @@
             {#if leaveConfirmId === cm.roomId}
                 <button
                     onclick={() => handleLeave(cm.roomId)}
-                    class="w-full text-start px-3 py-1.5 text-sm bg-zam-danger text-white font-medium transition-colors"
+                    class="w-full text-start menu-row bg-zam-danger text-white font-medium transition-colors"
                     >{isSpaceMenu
                         ? isLastJoinedMember(cm.roomId)
                             ? t("spaceSidebar.clickAgainToLeaveLastMember")
@@ -3134,7 +3133,7 @@
             {:else}
                 <button
                     onclick={() => (leaveConfirmId = cm.roomId)}
-                    class="w-full text-start px-3 py-1.5 text-sm text-zam-danger hover:bg-zam-danger hover:text-white transition-colors"
+                    class="w-full text-start menu-row text-zam-danger hover:bg-zam-danger hover:text-white transition-colors"
                     >{isSpaceMenu
                         ? t("spaceSidebar.leaveSpace")
                         : t("roomList.leaveRoom")}</button
@@ -3146,7 +3145,7 @@
                     <button
                         onclick={() => runPluginRoomAction(entry.run)}
                         data-zam-plugin={entry.pluginId}
-                        class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                        class="w-full text-start menu-row text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
                         >{entry.label}</button
                     >
                 {/each}

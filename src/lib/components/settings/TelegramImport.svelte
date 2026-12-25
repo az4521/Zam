@@ -1,4 +1,5 @@
 <script lang="ts">
+    import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import { t } from "$lib/i18n";
     import {
         createTelegramTransport,
@@ -174,7 +175,7 @@
     >
         <summary
             class="cursor-pointer text-xs text-zam-textMuted hover:text-zam-textPrimary"
-            >{t("telegramImport.useOwnToken")}</summary
+            ><DisclosureArrow />{t("telegramImport.useOwnToken")}</summary
         >
         <div class="space-y-2 pt-2">
             <label
