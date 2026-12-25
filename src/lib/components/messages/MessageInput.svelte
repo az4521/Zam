@@ -1240,6 +1240,12 @@
                   !isSending &&
                   !disabled,
     );
+    // 44px touch areas on phones; the box keeps its height.
+    const composerButton = $derived(
+        interfaceState.isMobile
+            ? "w-11 h-11 grid place-items-center rounded"
+            : "p-1.5 rounded",
+    );
     let textareaFocusedBeforePicker = false;
 
     // Track keyboard height on mobile so pickers stay above it
@@ -3772,7 +3778,9 @@
             </div>
         {/if}
         <div
-            class="input-box relative flex items-end gap-2 bg-zam-backgroundSecondary rounded-lg px-2.5 py-2.5 border border-transparent transition-colors"
+            class="input-box relative flex items-end bg-zam-backgroundSecondary rounded-lg border border-transparent transition-colors {interfaceState.isMobile
+                ? 'p-1'
+                : 'gap-2 p-2.5'}"
             class:rounded-ss-none={!!replyToEvent ||
                 !!activeEdit ||
                 scheduleAt !== null}
@@ -3795,7 +3803,7 @@
                         }
                     }}
                     disabled={disabled || !!activeEdit}
-                    class="relative p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    class="relative {composerButton} text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     class:z-50={showActionsMenu}
                     title={t("common.add")}
                 >
@@ -3948,7 +3956,9 @@
                     ? {}
                     : { autocorrect: "off" }}
                 tabindex={disabled ? -1 : 0}
-                class="composer-editor flex-1 min-w-0 self-center bg-transparent text-zam-textPrimary outline-none focus-visible:outline-none composer-text leading-relaxed py-[3px] !min-h-[32px] max-h-48 overflow-y-auto disabled:cursor-not-allowed"
+                class="composer-editor flex-1 min-w-0 self-center bg-transparent text-zam-textPrimary outline-none focus-visible:outline-none composer-text leading-relaxed {interfaceState.isMobile
+                    ? 'py-[9px] !min-h-[44px]'
+                    : 'py-[3px] !min-h-[32px]'} max-h-48 overflow-y-auto disabled:cursor-not-allowed"
             ></div>
 
             {#if !interfaceState.isTouchscreen}
@@ -3957,7 +3967,7 @@
                     <button
                         onclick={() => openPicker("gif")}
                         disabled={disabled || !!activeEdit}
-                        class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        class="{composerButton} text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                         title={t("messageInput.favouriteGifs")}
                     >
                         <ImagePlay size={20} />
@@ -3980,7 +3990,7 @@
                 <div class="flex-shrink-0">
                     <button
                         onclick={() => openPicker("sticker")}
-                        class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        class="{composerButton} text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                         title={t("common.stickers")}
                         disabled={disabled || !!activeEdit}
                     >
@@ -4006,7 +4016,7 @@
             <div class="flex-shrink-0">
                 <button
                     onclick={() => openPicker("emoji")}
-                    class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    class="{composerButton} text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     title={t("common.emoji")}
                     {disabled}
                 >
@@ -4065,7 +4075,7 @@
                             }
                         }}
                         disabled={disabled || !!activeEdit}
-                        class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        class="{composerButton} text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                         title={btn.label}
                         aria-label={btn.label}
                     >
@@ -4092,7 +4102,7 @@
                     : (!text.trim() && fileQueue.length === 0) ||
                       isSending ||
                       disabled}
-                class="flex-shrink-0 p-1.5 rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed {canSend
+                class="flex-shrink-0 {composerButton} transition-colors disabled:opacity-40 disabled:cursor-not-allowed {canSend
                     ? 'text-zam-accent hover:text-zam-accentHover hover:bg-zam-messageHover'
                     : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
                 title={scheduleAt !== null
