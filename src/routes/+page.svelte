@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { tForPlatform } from "$lib/i18n/appText";
     import { t } from "$lib/i18n";
     import { onMount } from "svelte";
     import { page } from "$app/state";
@@ -441,10 +442,13 @@
             const recovered = await recoverRegistryFromBackup();
             bootMark("registry-recovered");
             if (recovered) {
-                showToast(t("rootPage.storageWipedSessionRecovered"), {
-                    tone: "accent",
-                    sticky: true,
-                });
+                showToast(
+                    tForPlatform("rootPage.storageWipedSessionRecovered"),
+                    {
+                        tone: "accent",
+                        sticky: true,
+                    },
+                );
             }
             // Finish any crypto-store wipe a previous logout could not complete
             // (another tab held the IndexedDB open, so the delete was blocked
@@ -691,7 +695,7 @@
     <div class="fixed inset-0 z-[200]" out:fade={{ duration: splashFadeMs }}>
         <Splash
             message={sessionInUse
-                ? t("rootPage.sessionOpenInAnotherTab")
+                ? tForPlatform("rootPage.sessionOpenInAnotherTab")
                 : null}
             quiet={hadSessionAtInit}
         />

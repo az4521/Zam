@@ -405,6 +405,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "cryptoUnavailableBanner.freeUpSpaceFirst": "请先释放空间",
     "cryptoUnavailableBanner.syncPaused":
         "加密无法启动，因此此会话已停止同步，以保留他人发给你的加密密钥。请重新加载后重试。",
+    "cryptoUnavailableBanner.syncPaused.app":
+        "加密无法启动，因此此会话已停止同步，以保留他人发给你的加密密钥。请重启 Zam 后重试。",
     "cryptoUnavailableBanner.dismissEncryptionWarning": "忽略加密警告",
 
     // src/lib/components/layout/SoundboardPopover.svelte, settings/SoundPackEditor.svelte
@@ -1339,8 +1341,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "loginView.oauthRegistrationNetworkError":
         "Zam 无法连接服务器完成登录注册，请检查网络连接后重试。",
     "loginView.checkingServer": "正在检查服务器…",
-    "loginView.homeserverHint":
-        "你的账户所在的服务器：@you:server 中冒号后面的部分。",
+    "loginView.homeserverHint": "@you:server 中冒号后面的部分。",
     "loginView.homeserverHintRegister":
         "你的账户将位于此服务器上。不确定？matrix.org 免费且向所有人开放。",
     "loginView.oauthLoginExplainer":
@@ -2744,7 +2745,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "screenShareQualityChips.mbps": "{n} Mbps",
     "screenShareQualityChips.nativeCapture": "Windows 捕获辅助程序",
     "screenShareQualityChips.nativeCaptureHint":
-        "在浏览器之外捕获并编码共享画面，因此占用大的游戏不会让共享卡顿。将应用于下一次共享。",
+        "在单独的进程中捕获并编码共享画面，避免大型游戏造成卡顿。下次共享时生效。",
     "screenShareQualityChips.obsCapture": "OBS 游戏捕获",
     "screenShareQualityChips.obsCaptureBusy": "正在下载 OBS 游戏捕获文件...",
     "screenShareQualityChips.obsCaptureSource":
@@ -3104,6 +3105,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.fontNotAFont": "该文件不是可用的字体。",
     "themeColorEditor.fontLoadTimedOut":
         "浏览器始终未能完成加载此字体。iPhone 和 iPad 上的锁定模式会阻止自定义字体。",
+    "themeColorEditor.fontLoadTimedOut.app":
+        "此字体始终未能加载完成。iPhone 和 iPad 的锁定模式会阻止自定义字体。",
     "themeColorEditor.fontUnsupportedType":
         "请选择 .woff2、.woff、.ttf 或 .otf 字体。",
     "themeColorEditor.fontUploadFailed": "无法上传字体，请重试。",
@@ -3352,6 +3355,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.nsPluginUnsupported": "此处无法运行插件，改用基本降噪",
     "voiceAudioSettings.nsPluginMissing": "插件滤波器（未启用）",
     "voiceAudioSettings.nsBrowser": "浏览器",
+    "voiceAudioSettings.nsBrowser.app": "内置",
     "voiceAudioSettings.nsOff": "关闭",
     "voiceAudioSettings.nsDeepFilterHint":
         "在设备上运行的 AI，首次需下载 11 MB",
@@ -3365,6 +3369,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.agcNormalizeHint": "降噪后均衡你的音量",
     "voiceAudioSettings.agcZam": "AGC2",
     "voiceAudioSettings.agcBrowser": "浏览器",
+    "voiceAudioSettings.agcBrowser.app": "内置",
     "voiceAudioSettings.agcOff": "关闭",
     "voiceAudioSettings.agcZamHint": "WebRTC 的 AGC2，在降噪之后",
     "voiceAudioSettings.agcBrowserHint": "可能会改变系统麦克风音量",
@@ -3423,8 +3428,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.fullScreenCallsAllow": "允许",
     "voiceAudioSettings.microphoneUnavailableCheckBrowserPermissions":
         "麦克风不可用，请检查浏览器权限",
+    "voiceAudioSettings.microphoneUnavailableCheckBrowserPermissions.app":
+        "Zam 无法使用麦克风。",
     "voiceAudioSettings.cameraUnavailableCheckBrowserPermissions":
         "摄像头不可用，请检查浏览器权限",
+    "voiceAudioSettings.cameraUnavailableCheckBrowserPermissions.app":
+        "Zam 无法使用摄像头。",
 
     // src/lib/components/layout/VoiceCallPanel.svelte
     "voiceCallPanel.enableAudio": "启用音频",
@@ -3748,6 +3757,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "client.couldnTSwitchToThatPick": "无法切换到该{what}，请选择其他设备",
     "client.encryptedCallsUnsupported":
         "此通话已端到端加密，而此浏览器无法加密通话媒体。请尝试较新版本的 Chrome、Firefox 或 Safari，或使用桌面应用。",
+    "client.encryptedCallsUnsupported.app":
+        "此通话已端到端加密，而 Zam 无法在此设备上加密通话媒体。请更新 Zam 和系统，或使用其他设备加入。",
     "client.codecCouldNotBeDecoded":
         "此设备无法解码 {codec} 视频。改为请求 H.264。",
     "client.couldNotSwitchVideoCodec": "无法切换视频编解码器",
@@ -3777,8 +3788,12 @@ const messages: Partial<Record<MessageKey, string>> = {
         "你在这里的下一条消息将使用新的房间密钥，并再次与房间内的每个会话共享。",
     "crypto.encryptionKeysUnchecked":
         "无法与服务器核对此会话的加密密钥。请检查你的连接并重新加载。",
+    "crypto.encryptionKeysUnchecked.app":
+        "无法与服务器核对此会话的加密密钥。请检查网络连接并重启 Zam。",
     "crypto.encryptionDataLost":
         "此会话的加密数据已丢失（清除了浏览器数据或重新安装），因此它已被登出，以防别人向它已不再拥有的密钥加密。请重新登录。",
+    "crypto.encryptionDataLost.app":
+        "此会话的加密数据已丢失（清除了应用数据或重新安装），因此它已被登出，以防别人向它已不再拥有的密钥加密。请重新登录。",
     "crypto.restoredFromVault":
         "加密数据已从存储中丢失，并已从此设备的备份中恢复。",
     "crypto.accountApprovalCancelled": "在你的账户页面上的批准已被取消。",
@@ -3978,6 +3993,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/stores/voiceCall.svelte.ts
     "voiceCall.couldnTLoadTheCallComponent":
         "无法加载通话组件。请检查你的连接，然后重新加载页面重试。",
+    "voiceCall.couldnTLoadTheCallComponent.app":
+        "无法加载通话组件。请检查网络连接，然后重启 Zam 再试。",
     "voiceCall.rejoin": "重新加入",
     "voiceCall.rejoinVoicePrompt": "你之前在 {room} 的语音通话中。重新加入？",
     "voiceCall.rejoinVideoPrompt": "你之前在 {room} 的视频通话中。重新加入？",
@@ -4124,6 +4141,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "geoErrors.timedOutGettingYourLocation": "获取你的位置超时。",
     "geoErrors.couldnTGetYourLocation": "无法获取你的位置。",
     "geoErrors.locationIsnTAvailableInThis": "此浏览器不支持定位。",
+    "geoErrors.locationIsnTAvailableInThis.app": "此设备无法使用位置信息。",
 
     // src/lib/utils/joinRules.ts
     "joinRules.onlyAvailableForRoomsInsideA": "仅适用于空间内的房间",
@@ -4245,6 +4263,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/utils/micErrorMessage.ts
     "micErrorMessage.microphoneAccessIsBlockedAllowIt":
         "麦克风访问被阻止，请在浏览器或系统设置中允许后再说话",
+    "micErrorMessage.microphoneAccessIsBlockedAllowIt.app":
+        "Zam 无法使用麦克风。",
+    "micErrorMessage.allowInSettings": "在设置中允许",
     "micErrorMessage.noMicrophoneFoundConnectOneOr":
         "未找到麦克风，请连接一个，或选择其他输入设备后再说话",
     "micErrorMessage.couldNotOpenYourMicrophoneAnother":
@@ -4271,6 +4292,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "通知已被禁止，因此窗口隐藏时来电不会提醒你。请在系统设置中取消禁止通知。",
     "notifyPermission.thisBrowserCanTShowCall":
         "此浏览器无法在窗口隐藏时显示来电提醒。",
+    "notifyPermission.thisBrowserCanTShowCall.app":
+        "Zam 隐藏时，此设备无法显示来电提醒。",
 
     // src/lib/utils/pollContent.ts
     "pollContent.addAQuestion": "请添加问题。",
@@ -4429,6 +4452,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "无法读取此账户的加密状态。在加载完成之前，这里的内容都不可靠，请先不要设置或重置恢复。",
     "securityStatusView.encryptionIsnTReadyOnThis":
         "此会话的加密尚未就绪。如果这种情况持续存在，请重新加载。",
+    "securityStatusView.encryptionIsnTReadyOnThis.app":
+        "此会话的加密尚未就绪。如果一直如此，请重启 Zam。",
 
     // src/lib/utils/serverAcl.ts
     "serverAcl.allowListIsEmptyWhichDenies":
@@ -4722,8 +4747,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "rootPage.failedToReconnectPleaseLogIn": "重新连接失败。请重新登录。",
     "rootPage.storageWipedSessionRecovered":
         "浏览器重置了 Zam 的存储，可能是因为磁盘已满。你的登录已恢复，但部分设置可能已恢复为默认值。",
+    "rootPage.storageWipedSessionRecovered.app":
+        "Zam 的存储已被重置，可能是因为磁盘已满。你的登录已恢复，但部分设置可能已恢复为默认值。",
     "rootPage.sessionOpenInAnotherTab":
         "此会话在另一个标签页中打开。待那个标签页关闭后，此标签页将继续。",
+    "rootPage.sessionOpenInAnotherTab.app":
+        "此会话已在另一个 Zam 窗口中打开。关闭那个窗口后，此处将继续。",
     "rootPage.signedInButSyncingCouldNot": "已登录，但无法开始同步。请重试。",
     "rootPage.yourSessionHasExpiredPleaseSign": "你的会话已过期。请重新登录。",
 
@@ -5128,6 +5157,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.origin.from": "此小组件加载自：",
     "widgets.origin.warning":
         "加载时，您的浏览器会直接连接到 {host}。该网站可以看到您的 IP 地址和浏览器，可以显示任何内容，而且 Zam 不会对其进行审查。",
+    "widgets.origin.warning.app":
+        "加载时，您的设备会直接连接到 {host}。该网站可以看到您的 IP 地址和设备类型，可以显示任何内容，而且 Zam 不会对其进行审查。",
     "widgets.origin.sendsUserId":
         "此地址还包含您的 Matrix ID，它将被发送到 {host}。",
     "widgets.origin.load": "加载小组件",

@@ -6,6 +6,7 @@
  * when no VAPID key is configured, because it is about push subscriptions.
  * Ringing needs the Notification API and nothing else.
  */
+import { tForPlatform } from "$lib/i18n/appText";
 import { t } from "$lib/i18n";
 export async function requestNotificationPermission(): Promise<
     NotificationPermission | "unsupported"
@@ -34,6 +35,6 @@ export function callAlertHint(
     if (permission === "denied")
         return t("notifyPermission.notificationsAreBlockedSoIncomingCalls");
     if (permission === "unsupported")
-        return t("notifyPermission.thisBrowserCanTShowCall");
+        return tForPlatform("notifyPermission.thisBrowserCanTShowCall");
     return null;
 }

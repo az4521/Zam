@@ -440,6 +440,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "cryptoUnavailableBanner.freeUpSpaceFirst": "Спершу звільніть місце",
     "cryptoUnavailableBanner.syncPaused":
         "Шифрування не вдалося запустити, тому цей сеанс припинив синхронізацію, щоб зберегти ключі шифрування, які вам надсилають інші. Перезавантажте, щоб спробувати знову.",
+    "cryptoUnavailableBanner.syncPaused.app":
+        "Шифрування не вдалося запустити, тому цей сеанс припинив синхронізацію, щоб зберегти ключі шифрування, які вам надсилають інші. Перезапустіть Zam, щоб спробувати знову.",
     "cryptoUnavailableBanner.dismissEncryptionWarning":
         "Закрити попередження про шифрування",
 
@@ -1461,8 +1463,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "loginView.oauthRegistrationNetworkError":
         "Zam не вдалося зв'язатися із сервером для реєстрації входу. Перевірте з'єднання і спробуйте ще раз.",
     "loginView.checkingServer": "Перевірка сервера…",
-    "loginView.homeserverHint":
-        "Сервер, на якому розміщено ваш обліковий запис: частина після двокрапки в @you:server.",
+    "loginView.homeserverHint": "Частина після двокрапки в @you:server.",
     "loginView.homeserverHintRegister":
         "Ваш обліковий запис розміщуватиметься на цьому сервері. Не знаєте, який вибрати? matrix.org безкоштовний і відкритий для всіх.",
     "loginView.oauthLoginExplainer":
@@ -3006,7 +3007,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "screenShareQualityChips.mbps": "{n} Мбіт/с",
     "screenShareQualityChips.nativeCapture": "Помічник захоплення Windows",
     "screenShareQualityChips.nativeCaptureHint":
-        "Захоплює й кодує трансляцію поза браузером, тож важка гра її не смикає. Застосовується до наступної трансляції.",
+        "Захоплює та кодує трансляцію в окремому процесі, щоб вимоглива гра не спричиняла ривків. Застосується до наступної трансляції.",
     "screenShareQualityChips.obsCapture": "Захоплення ігор OBS",
     "screenShareQualityChips.obsCaptureBusy":
         "Завантаження файлів захоплення ігор OBS...",
@@ -3402,6 +3403,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Не вдалося завантажити цей шрифт на цьому пристрої: {reason}",
     "themeColorEditor.fontLoadTimedOut":
         "Браузер так і не завершив завантаження цього шрифта. Режим блокування на iPhone і iPad блокує користувацькі шрифти.",
+    "themeColorEditor.fontLoadTimedOut.app":
+        "Завантаження цього шрифту не завершилося. Режим блокування на iPhone та iPad забороняє власні шрифти.",
     "themeColorEditor.fontNotAFont": "Цей файл не є придатним шрифтом.",
     "themeColorEditor.fontUnsupportedType":
         "Виберіть шрифт .woff2, .woff, .ttf або .otf.",
@@ -3678,6 +3681,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Плагіни тут не працюють. Використовується базове приглушення.",
     "voiceAudioSettings.nsPluginMissing": "Фільтр плагіна (не ввімкнено)",
     "voiceAudioSettings.nsBrowser": "Браузер",
+    "voiceAudioSettings.nsBrowser.app": "Вбудоване",
     "voiceAudioSettings.nsOff": "Вимкнено",
     "voiceAudioSettings.nsDeepFilterHint":
         "ШІ на вашому пристрої. Уперше завантажить 11 МБ.",
@@ -3693,6 +3697,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Вирівнює гучність після видалення шуму",
     "voiceAudioSettings.agcZam": "AGC2",
     "voiceAudioSettings.agcBrowser": "Браузер",
+    "voiceAudioSettings.agcBrowser.app": "Вбудоване",
     "voiceAudioSettings.agcOff": "Вимкнено",
     "voiceAudioSettings.agcZamHint": "AGC2 з WebRTC, після видалення шуму",
     "voiceAudioSettings.agcBrowserHint":
@@ -3767,8 +3772,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.fullScreenCallsAllow": "Дозволити",
     "voiceAudioSettings.microphoneUnavailableCheckBrowserPermissions":
         "Мікрофон недоступний - перевірте дозволи браузера",
+    "voiceAudioSettings.microphoneUnavailableCheckBrowserPermissions.app":
+        "Zam не може використовувати мікрофон.",
     "voiceAudioSettings.cameraUnavailableCheckBrowserPermissions":
         "Камера недоступна - перевірте дозволи браузера",
+    "voiceAudioSettings.cameraUnavailableCheckBrowserPermissions.app":
+        "Zam не може використовувати камеру.",
 
     // src/lib/components/layout/VoiceCallPanel.svelte
     "voiceCallPanel.enableAudio": "Увімкнути звук",
@@ -4120,6 +4129,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Не вдалося перемкнутися на цей пристрій ({what}) - виберіть інший",
     "client.encryptedCallsUnsupported":
         "Цей виклик має наскрізне шифрування, а цей браузер не може шифрувати медіа виклику. Спробуйте свіжу версію Chrome, Firefox чи Safari або настільний застосунок.",
+    "client.encryptedCallsUnsupported.app":
+        "Цей виклик має наскрізне шифрування, а Zam не може шифрувати медіа виклику на цьому пристрої. Оновіть Zam і систему або приєднайтеся з іншого пристрою.",
     "client.codecCouldNotBeDecoded":
         "Цей пристрій не може декодувати відео {codec}. Натомість запитується H.264.",
     "client.couldNotSwitchVideoCodec": "Не вдалося перемкнути відеокодек",
@@ -4153,8 +4164,12 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Ваше наступне повідомлення тут використає новий ключ кімнати, яким знову поділяться з кожним сеансом у кімнаті.",
     "crypto.encryptionKeysUnchecked":
         "Не вдалося звірити ключі шифрування цього сеансу із сервером. Перевірте з’єднання й перезавантажте.",
+    "crypto.encryptionKeysUnchecked.app":
+        "Не вдалося перевірити ключі шифрування цього сеансу на сервері. Перевірте з'єднання та перезапустіть Zam.",
     "crypto.encryptionDataLost":
         "Дані шифрування цього сеансу втрачено (очищено дані браузера або виконано перевстановлення), тому з нього вийшли, щоб інші не шифрували для ключів, яких він більше не має. Увійдіть знову.",
+    "crypto.encryptionDataLost.app":
+        "Дані шифрування цього сеансу втрачено (очищено дані застосунку або виконано перевстановлення), тому з нього вийшли, щоб інші не шифрували для ключів, яких він більше не має. Увійдіть знову.",
     "crypto.restoredFromVault":
         "Дані шифрування було втрачено зі сховища і відновлено з резервної копії цього пристрою.",
     "crypto.accountApprovalCancelled":
@@ -4385,6 +4400,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/stores/voiceCall.svelte.ts
     "voiceCall.couldnTLoadTheCallComponent":
         "Не вдалося завантажити компонент виклику. Перевірте з’єднання, а потім перезавантажте сторінку, щоб спробувати знову.",
+    "voiceCall.couldnTLoadTheCallComponent.app":
+        "Не вдалося завантажити компонент викликів. Перевірте з'єднання та перезапустіть Zam, щоб спробувати знову.",
     "voiceCall.rejoin": "Повернутися",
     "voiceCall.rejoinVoicePrompt":
         "Ви були в голосовому виклику в {room}. Повернутися?",
@@ -4549,6 +4566,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Не вдалося визначити ваше місцезнаходження.",
     "geoErrors.locationIsnTAvailableInThis":
         "Визначення місцезнаходження недоступне в цьому браузері.",
+    "geoErrors.locationIsnTAvailableInThis.app":
+        "Геопозиція недоступна на цьому пристрої.",
 
     // src/lib/utils/joinRules.ts
     "joinRules.onlyAvailableForRoomsInsideA":
@@ -4692,6 +4711,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/utils/micErrorMessage.ts
     "micErrorMessage.microphoneAccessIsBlockedAllowIt":
         "Доступ до мікрофона заблоковано - дозвольте його в налаштуваннях браузера чи системи, щоб говорити",
+    "micErrorMessage.microphoneAccessIsBlockedAllowIt.app":
+        "Zam не може використовувати мікрофон.",
+    "micErrorMessage.allowInSettings": "Дозволити в налаштуваннях",
     "micErrorMessage.noMicrophoneFoundConnectOneOr":
         "Мікрофон не знайдено - підключіть його або виберіть інший пристрій введення, щоб говорити",
     "micErrorMessage.couldNotOpenYourMicrophoneAnother":
@@ -4720,6 +4742,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Сповіщення заблоковано, тож вхідні виклики не сповіщатимуть вас, коли це вікно приховано. Розблокуйте сповіщення в системних налаштуваннях.",
     "notifyPermission.thisBrowserCanTShowCall":
         "Цей браузер не може показувати сповіщення про виклики, коли вікно приховано.",
+    "notifyPermission.thisBrowserCanTShowCall.app":
+        "Цей пристрій не може показувати сповіщення про виклики, коли Zam приховано.",
 
     // src/lib/utils/pollContent.ts
     "pollContent.addAQuestion": "Додайте питання.",
@@ -4888,6 +4912,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Не вдалося прочитати стан шифрування цього облікового запису. Тут нічого не є достовірним, доки він не завантажиться - поки що не налаштовуйте й не скидайте відновлення.",
     "securityStatusView.encryptionIsnTReadyOnThis":
         "Шифрування в цьому сеансі ще не готове. Перезавантажте, якщо це триває.",
+    "securityStatusView.encryptionIsnTReadyOnThis.app":
+        "Шифрування в цьому сеансі ще не готове. Перезапустіть Zam, якщо це не минає.",
 
     // src/lib/utils/serverAcl.ts
     "serverAcl.allowListIsEmptyWhichDenies":
@@ -5212,8 +5238,12 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Не вдалося перепідключитися. Увійдіть знову.",
     "rootPage.storageWipedSessionRecovered":
         "Браузер скинув сховище Zam, імовірно, через заповнений диск. Вхід відновлено, але деякі налаштування могли повернутися до типових значень.",
+    "rootPage.storageWipedSessionRecovered.app":
+        "Сховище Zam було скинуто, ймовірно, через брак місця на диску. Вхід відновлено, але деякі налаштування могли повернутися до типових.",
     "rootPage.sessionOpenInAnotherTab":
         "Цей сеанс відкрито в іншій вкладці. Ця вкладка продовжить роботу, щойно та закриється.",
+    "rootPage.sessionOpenInAnotherTab.app":
+        "Цей сеанс відкрито в іншому вікні Zam. Це вікно продовжить роботу, коли те закриється.",
     "rootPage.signedInButSyncingCouldNot":
         "Вхід виконано, але синхронізацію не вдалося запустити. Спробуйте ще раз.",
     "rootPage.yourSessionHasExpiredPleaseSign":
@@ -5682,6 +5712,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.origin.from": "Цей віджет завантажується з:",
     "widgets.origin.warning":
         "Завантаження напряму з'єднає ваш браузер із {host}. Цей сайт може бачити вашу IP-адресу та браузер, може показати що завгодно, а Zam його не перевіряє.",
+    "widgets.origin.warning.app":
+        "Завантаження напряму з'єднає ваш пристрій із {host}. Цей сайт може бачити вашу IP-адресу та тип пристрою, може показати що завгодно, а Zam його не перевіряє.",
     "widgets.origin.sendsUserId":
         "Ця адреса також містить ваш Matrix ID, який буде надіслано на {host}.",
     "widgets.origin.load": "Завантажити віджет",

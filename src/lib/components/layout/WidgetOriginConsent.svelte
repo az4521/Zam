@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { tForPlatform } from "$lib/i18n/appText";
     import { t } from "$lib/i18n";
     import { TriangleAlert } from "lucide-svelte";
 
@@ -35,7 +36,7 @@
             {origin}
         </p>
         <p class="text-sm text-zam-textSecondary">
-            {t("widgets.origin.warning", { host: origin })}
+            {tForPlatform("widgets.origin.warning", { host: origin })}
         </p>
         {#if sendsUserId}
             <p class="text-sm text-zam-danger" role="note">

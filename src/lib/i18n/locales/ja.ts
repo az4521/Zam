@@ -421,6 +421,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "先に空き容量を確保してください",
     "cryptoUnavailableBanner.syncPaused":
         "暗号化を開始できなかったため、他のユーザーから届く暗号化キーを保持する目的で、このセッションの同期を停止しました。再読み込みして再試行してください。",
+    "cryptoUnavailableBanner.syncPaused.app":
+        "暗号化を開始できなかったため、他のユーザーから届く暗号化キーを保持する目的で、このセッションの同期を停止しました。Zamを再起動して再試行してください。",
     "cryptoUnavailableBanner.dismissEncryptionWarning": "暗号化の警告を閉じる",
     "soundboard.title": "サウンドボード",
     "soundboard.yourVolume": "自分のサウンドの音量",
@@ -1238,8 +1240,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "loginView.oauthRegistrationNetworkError":
         "サインインのための登録でサーバーに接続できませんでした。接続を確認してもう一度お試しください。",
     "loginView.checkingServer": "サーバーを確認しています…",
-    "loginView.homeserverHint":
-        "アカウントのあるサーバーです。@you:server のコロンより後ろの部分です。",
+    "loginView.homeserverHint": "@you:server のコロンより後ろの部分です。",
     "loginView.homeserverHintRegister":
         "アカウントはこのサーバー上に作られます。迷ったら matrix.org が無料で誰でも使えます。",
     "loginView.oauthLoginExplainer":
@@ -2669,7 +2670,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "screenShareQualityChips.mbps": "{n} Mbps",
     "screenShareQualityChips.nativeCapture": "Windows キャプチャヘルパー",
     "screenShareQualityChips.nativeCaptureHint":
-        "ブラウザの外で共有をキャプチャしてエンコードするため、負荷の高いゲーム中も映像がかくつきません。次の共有から適用されます。",
+        "画面共有を別プロセスでキャプチャしてエンコードするため、負荷の高いゲームでもカクつきません。次回の共有から適用されます。",
     "screenShareQualityChips.obsCapture": "OBS ゲームキャプチャ",
     "screenShareQualityChips.obsCaptureBusy":
         "OBS ゲームキャプチャのファイルをダウンロード中...",
@@ -3041,6 +3042,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "この端末ではこのフォントを読み込めませんでした: {reason}",
     "themeColorEditor.fontLoadTimedOut":
         "ブラウザーがこのフォントの読み込みを完了しませんでした。iPhone と iPad のロックダウンモードはカスタムフォントをブロックします。",
+    "themeColorEditor.fontLoadTimedOut.app":
+        "このフォントの読み込みが完了しませんでした。iPhoneとiPadのロックダウンモードはカスタムフォントをブロックします。",
     "themeColorEditor.fontNotAFont":
         "このファイルは使用できるフォントではありません。",
     "themeColorEditor.fontUnsupportedType":
@@ -3294,6 +3297,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "ここではプラグインを使えません。基本の抑制を使用します。",
     "voiceAudioSettings.nsPluginMissing": "プラグインフィルター（無効）",
     "voiceAudioSettings.nsBrowser": "ブラウザ",
+    "voiceAudioSettings.nsBrowser.app": "標準",
     "voiceAudioSettings.nsOff": "オフ",
     "voiceAudioSettings.nsDeepFilterHint":
         "端末上の AI。初回に 11 MB をダウンロードします。",
@@ -3308,6 +3312,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.agcNormalizeHint": "ノイズ除去後に音量を均一化",
     "voiceAudioSettings.agcZam": "AGC2",
     "voiceAudioSettings.agcBrowser": "ブラウザ",
+    "voiceAudioSettings.agcBrowser.app": "標準",
     "voiceAudioSettings.agcOff": "オフ",
     "voiceAudioSettings.agcZamHint": "WebRTC の AGC2 (ノイズ除去後)",
     "voiceAudioSettings.agcBrowserHint":
@@ -3378,8 +3383,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.fullScreenCallsAllow": "許可",
     "voiceAudioSettings.microphoneUnavailableCheckBrowserPermissions":
         "マイクを利用できません - ブラウザの権限を確認してください",
+    "voiceAudioSettings.microphoneUnavailableCheckBrowserPermissions.app":
+        "Zamはマイクを使用できません。",
     "voiceAudioSettings.cameraUnavailableCheckBrowserPermissions":
         "カメラを利用できません - ブラウザの権限を確認してください",
+    "voiceAudioSettings.cameraUnavailableCheckBrowserPermissions.app":
+        "Zamはカメラを使用できません。",
     "voiceCallPanel.enableAudio": "音声を有効にする",
     "voiceCallPanel.openCallView": "通話ビューを開く",
     "voiceCallPanel.connectionStats": "接続統計",
@@ -3703,6 +3712,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "{what} に切り替えられませんでした - 別のデバイスを選択してください",
     "client.encryptedCallsUnsupported":
         "この通話はエンドツーエンド暗号化されていますが、このブラウザは通話メディアを暗号化できません。最新のChrome、Firefox、Safari、またはデスクトップアプリをお試しください。",
+    "client.encryptedCallsUnsupported.app":
+        "この通話はエンドツーエンド暗号化されていますが、このデバイスではZamが通話メディアを暗号化できません。Zamとシステムを更新するか、別のデバイスから参加してください。",
     "client.codecCouldNotBeDecoded":
         "このデバイスは {codec} 映像をデコードできません。代わりにH.264を要求します。",
     "client.couldNotSwitchVideoCodec":
@@ -3736,8 +3747,12 @@ const messages: Partial<Record<MessageKey, string>> = {
         "次にここへ送るメッセージは新しいルームキーを使い、再びルーム内のすべてのセッションと共有されます。",
     "crypto.encryptionKeysUnchecked":
         "このセッションの暗号鍵をサーバーと照合できませんでした。接続を確認して再読み込みしてください。",
+    "crypto.encryptionKeysUnchecked.app":
+        "このセッションの暗号化キーをサーバーで確認できませんでした。接続を確認してZamを再起動してください。",
     "crypto.encryptionDataLost":
         "このセッションの暗号化データが失われた(ブラウザデータの消去または再インストール)ため、もう持っていない鍵への暗号化を防ぐためにサインアウトしました。もう一度サインインしてください。",
+    "crypto.encryptionDataLost.app":
+        "このセッションの暗号化データが失われた(アプリデータの消去または再インストール)ため、もう持っていない鍵への暗号化を防ぐためにサインアウトしました。もう一度サインインしてください。",
     "crypto.restoredFromVault":
         "暗号化データがストレージから失われたため、この端末のバックアップから復元されました。",
     "crypto.accountApprovalCancelled":
@@ -3926,6 +3941,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "このリクエストを承認できませんでした。もう一度お試しください。",
     "voiceCall.couldnTLoadTheCallComponent":
         "通話コンポーネントを読み込めませんでした。接続を確認してから、ページを再読み込みしてお試しください。",
+    "voiceCall.couldnTLoadTheCallComponent.app":
+        "通話コンポーネントを読み込めませんでした。接続を確認し、Zamを再起動して再試行してください。",
     "voiceCall.rejoin": "再参加",
     "voiceCall.rejoinVoicePrompt":
         "{room} の音声通話に参加していました。再参加しますか？",
@@ -4061,6 +4078,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "geoErrors.couldnTGetYourLocation": "現在地を取得できませんでした。",
     "geoErrors.locationIsnTAvailableInThis":
         "このブラウザでは位置情報を利用できません。",
+    "geoErrors.locationIsnTAvailableInThis.app":
+        "このデバイスでは位置情報を利用できません。",
     "joinRules.onlyAvailableForRoomsInsideA":
         "スペース内のルームでのみ利用できます",
     "joinRules.thisRoomSVersionDoesnT":
@@ -4175,6 +4194,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageDisplay.systemDefault": "システム設定に従う",
     "micErrorMessage.microphoneAccessIsBlockedAllowIt":
         "マイクへのアクセスがブロックされています - 話すにはブラウザーまたはシステムの設定で許可してください",
+    "micErrorMessage.microphoneAccessIsBlockedAllowIt.app":
+        "Zamはマイクを使用できません。",
+    "micErrorMessage.allowInSettings": "設定で許可する",
     "micErrorMessage.noMicrophoneFoundConnectOneOr":
         "マイクが見つかりません - 通話に参加するにはマイクを接続するか、別の入力デバイスを選択してください",
     "micErrorMessage.couldNotOpenYourMicrophoneAnother":
@@ -4194,6 +4216,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "通知がブロックされているため、このウインドウが非表示のとき着信通話を通知できません。システム設定で通知を許可してください。",
     "notifyPermission.thisBrowserCanTShowCall":
         "このブラウザはウインドウが非表示のときに通話の通知を表示できません。",
+    "notifyPermission.thisBrowserCanTShowCall.app":
+        "このデバイスでは、Zamが非表示のときに着信通知を表示できません。",
     "pollContent.addAQuestion": "質問を追加してください。",
     "pollContent.addAtLeastTwoOptions": "選択肢を2つ以上追加してください。",
     "pollContent.atMostOptions": "選択肢は最大 {MAX_ANSWERS} 件です。",
@@ -4328,6 +4352,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "このアカウントの暗号化状態を読み取れませんでした。読み込まれるまでここに表示される内容は信頼できません - リカバリーの設定やリセットはまだ行わないでください。",
     "securityStatusView.encryptionIsnTReadyOnThis":
         "このセッションではまだ暗号化の準備ができていません。続く場合は再読み込みしてください。",
+    "securityStatusView.encryptionIsnTReadyOnThis.app":
+        "このセッションではまだ暗号化の準備ができていません。続く場合はZamを再起動してください。",
     "serverAcl.allowListIsEmptyWhichDenies":
         "許可リストが空のため、すべてのサーバーのフェデレーションが拒否されます。",
     "serverAcl.denyListContainsWhichBansAll":
@@ -4599,8 +4625,12 @@ const messages: Partial<Record<MessageKey, string>> = {
         "再接続に失敗しました。もう一度ログインしてください。",
     "rootPage.storageWipedSessionRecovered":
         "ディスクがいっぱいになったため、ブラウザーが Zam のストレージをリセットした可能性があります。サインインは復元されましたが、一部の設定が既定値に戻っている場合があります。",
+    "rootPage.storageWipedSessionRecovered.app":
+        "Zamのストレージがリセットされました。ディスクの空き容量不足が原因と思われます。サインインは復元されましたが、一部の設定が既定値に戻っている可能性があります。",
     "rootPage.sessionOpenInAnotherTab":
         "このセッションは別のタブで開かれています。そのタブを閉じると、このタブで続行します。",
+    "rootPage.sessionOpenInAnotherTab.app":
+        "このセッションは別のZamウィンドウで開かれています。そちらを閉じると、ここで続行します。",
     "rootPage.signedInButSyncingCouldNot":
         "サインインしましたが、同期を開始できませんでした。もう一度お試しください。",
     "rootPage.yourSessionHasExpiredPleaseSign":
@@ -5191,6 +5221,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.origin.from": "このウィジェットの読み込み元:",
     "widgets.origin.warning":
         "読み込むと、ブラウザが{host}へ直接接続します。そのサイトはあなたのIPアドレスとブラウザを確認でき、任意の内容を表示することもできます。Zamは内容を検証しません。",
+    "widgets.origin.warning.app":
+        "読み込むと、デバイスが{host}へ直接接続します。そのサイトはあなたのIPアドレスとデバイスの種類を確認でき、任意の内容を表示することもできます。Zamは内容を検証しません。",
     "widgets.origin.sendsUserId":
         "このアドレスにはあなたのMatrix IDも含まれており、{host}に送信されます。",
     "widgets.origin.load": "ウィジェットを読み込む",

@@ -64,6 +64,7 @@ interface CallServicePlugin {
     resume(): Promise<void>;
     canUseFullScreenIntent(): Promise<{ granted: boolean }>;
     openFullScreenIntentSettings(): Promise<void>;
+    openAppSettings(): Promise<void>;
     addListener<E extends keyof NativeCallEvents>(
         eventName: E,
         listenerFunc: (data: NativeCallEvents[E]) => void,
@@ -175,6 +176,12 @@ export async function canUseFullScreenCalls(): Promise<boolean> {
 export async function openFullScreenCallSettings(): Promise<void> {
     if (!hasNativeCallService()) return;
     await CallService.openFullScreenIntentSettings().catch(() => {});
+}
+
+/** The system's page about Zam, with its permissions. */
+export async function openAndroidAppSettings(): Promise<void> {
+    if (!hasNativeCallService()) return;
+    await CallService.openAppSettings().catch(() => {});
 }
 
 /** Subscribe to a native call event. Returns an unsub. */

@@ -247,6 +247,26 @@ ipcMain.on("sso:open-external", (e, rawUrl) => {
     if (isSignInUrl(rawUrl)) shell.openExternal(rawUrl);
 });
 
+// The system's page for one of Zam's permissions. The page names the permission
+// and never a URL, so it can't open anything else.
+const PERMISSION_SETTINGS = {
+    win32: {
+        microphone: "ms-settings:privacy-microphone",
+        camera: "ms-settings:privacy-webcam",
+    },
+    darwin: {
+        microphone:
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
+        camera: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera",
+    },
+};
+ipcMain.on("permission-settings:open", (e, permission) => {
+    if (!mainWindow || e.sender !== mainWindow.webContents) return;
+    const pages = PERMISSION_SETTINGS[process.platform];
+    if (pages && Object.hasOwn(pages, permission))
+        shell.openExternal(pages[permission]);
+});
+
 // The Twemoji pack of the site being served, opened on first use and again
 // when a web bundle changes webRoot (twemojiPack.cjs).
 let twemojiPack = { root: null, pack: null };

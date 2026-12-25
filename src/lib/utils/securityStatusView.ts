@@ -9,6 +9,7 @@
  */
 
 /** Outcome of one status read. */
+import { tForPlatform } from "$lib/i18n/appText";
 import { t } from "$lib/i18n";
 export type SecurityRead = "ok" | "unavailable" | "error";
 
@@ -56,7 +57,9 @@ export function securitySetupState(p: SecurityPosture): SecuritySetupState {
 }
 
 const READ_FAILED_NOTICE = t("securityStatusView.couldnTReadThisAccountS");
-const UNAVAILABLE_NOTICE = t("securityStatusView.encryptionIsnTReadyOnThis");
+const UNAVAILABLE_NOTICE = tForPlatform(
+    "securityStatusView.encryptionIsnTReadyOnThis",
+);
 
 export interface SecurityPanelView {
     state: SecuritySetupState;

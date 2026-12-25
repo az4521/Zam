@@ -157,6 +157,11 @@ declare global {
          *  arbitrates screen-share source selection. */
         desktop?: {
             showWindow?: () => void;
+            /** The system's permission pages; not on Linux. */
+            permissionSettings?: {
+                available: boolean;
+                open: (permission: "microphone" | "camera") => void;
+            };
             /** Settings > Messages > GIFs: the GIFs favourited in the Discord
              *  desktop app on this machine (electron, read-only). Discord's
              *  links are unverified: the renderer checks each one. */

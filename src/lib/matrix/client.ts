@@ -1,3 +1,4 @@
+import { tForPlatform } from "$lib/i18n/appText";
 import { t } from "$lib/i18n";
 import { clearPrivateAccountDataLocal } from "$lib/utils/privateAccountDataStorage";
 import { clearThemeCacheLocal } from "$lib/utils/themeStorage";
@@ -2271,7 +2272,7 @@ export async function startSync(
             deferredKeysVerdicts.delete(client);
             void keysVerdict.then((verdict) => {
                 if (verdict !== "replaced" || !ownedClient(owner)) return;
-                showErrorToast(t("crypto.encryptionDataLost"));
+                showErrorToast(tForPlatform("crypto.encryptionDataLost"));
                 onSessionExpired?.();
             });
         }

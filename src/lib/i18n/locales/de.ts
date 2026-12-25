@@ -445,6 +445,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "cryptoUnavailableBanner.freeUpSpaceFirst": "Gib zuerst Speicherplatz frei",
     "cryptoUnavailableBanner.syncPaused":
         "Die Verschlüsselung konnte nicht starten, daher synchronisiert diese Sitzung nicht mehr, damit die Schlüssel, die andere dir senden, erhalten bleiben. Neu laden, um es erneut zu versuchen.",
+    "cryptoUnavailableBanner.syncPaused.app":
+        "Die Verschlüsselung konnte nicht starten, daher synchronisiert diese Sitzung nicht mehr, damit die Schlüssel, die andere dir senden, erhalten bleiben. Starte Zam neu, um es erneut zu versuchen.",
     "cryptoUnavailableBanner.dismissEncryptionWarning":
         "Verschlüsselungswarnung schließen",
 
@@ -1306,8 +1308,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "loginView.oauthRegistrationNetworkError":
         "Zam konnte den Server für die Anmeldung nicht erreichen. Prüfe deine Verbindung und versuche es erneut.",
     "loginView.checkingServer": "Server wird geprüft…",
-    "loginView.homeserverHint":
-        "Der Server, auf dem dein Konto liegt: der Teil nach dem Doppelpunkt in @du:server.",
+    "loginView.homeserverHint": "Der Teil nach dem Doppelpunkt in @du:server.",
     "loginView.homeserverHintRegister":
         "Dein Konto liegt auf diesem Server. Unsicher? matrix.org ist kostenlos und für alle offen.",
     "loginView.oauthLoginExplainer":
@@ -2826,7 +2827,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "screenShareQualityChips.mbps": "{n} Mbit/s",
     "screenShareQualityChips.nativeCapture": "Windows-Aufnahmehilfe",
     "screenShareQualityChips.nativeCaptureHint":
-        "Erfasst und kodiert die Freigabe außerhalb des Browsers, damit ein stark belastetes Spiel sie nicht ruckeln lässt. Gilt für die nächste Freigabe.",
+        "Nimmt die Übertragung in einem eigenen Prozess auf und kodiert sie, damit ein forderndes Spiel sie nicht ruckeln lässt. Gilt ab der nächsten Übertragung.",
     "screenShareQualityChips.obsCapture": "OBS-Spielaufnahme",
     "screenShareQualityChips.obsCaptureBusy":
         "OBS-Spielaufnahmedateien werden heruntergeladen...",
@@ -3369,6 +3370,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Diese Schriftart konnte auf diesem Gerät nicht geladen werden: {reason}",
     "themeColorEditor.fontLoadTimedOut":
         "Der Browser hat das Laden dieser Schriftart nie abgeschlossen. Der Lockdown-Modus auf iPhone und iPad blockiert eigene Schriftarten.",
+    "themeColorEditor.fontLoadTimedOut.app":
+        "Diese Schriftart wurde nie fertig geladen. Der Blockierungsmodus auf iPhone und iPad blockiert eigene Schriftarten.",
     "themeColorEditor.fontNotAFont":
         "Diese Datei ist keine verwendbare Schriftart.",
     "themeColorEditor.fontUnsupportedType":
@@ -3653,6 +3656,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Plugins laufen hier nicht. Einfache Unterdrückung aktiv.",
     "voiceAudioSettings.nsPluginMissing": "Plugin-Filter (nicht aktiviert)",
     "voiceAudioSettings.nsBrowser": "Browser",
+    "voiceAudioSettings.nsBrowser.app": "Integriert",
     "voiceAudioSettings.nsOff": "Aus",
     "voiceAudioSettings.nsDeepFilterHint":
         "KI auf deinem Gerät. Lädt beim ersten Mal 11 MB.",
@@ -3668,6 +3672,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Gleicht deine Lautstärke nach der Rauschfilterung aus",
     "voiceAudioSettings.agcZam": "AGC2",
     "voiceAudioSettings.agcBrowser": "Browser",
+    "voiceAudioSettings.agcBrowser.app": "Integriert",
     "voiceAudioSettings.agcOff": "Aus",
     "voiceAudioSettings.agcZamHint":
         "AGC2 von WebRTC, nach der Rauschfilterung",
@@ -3742,8 +3747,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.fullScreenCallsAllow": "Erlauben",
     "voiceAudioSettings.microphoneUnavailableCheckBrowserPermissions":
         "Mikrofon nicht verfügbar - prüfe die Browserberechtigungen",
+    "voiceAudioSettings.microphoneUnavailableCheckBrowserPermissions.app":
+        "Zam kann das Mikrofon nicht verwenden.",
     "voiceAudioSettings.cameraUnavailableCheckBrowserPermissions":
         "Kamera nicht verfügbar - prüfe die Browserberechtigungen",
+    "voiceAudioSettings.cameraUnavailableCheckBrowserPermissions.app":
+        "Zam kann die Kamera nicht verwenden.",
 
     // src/lib/components/layout/VoiceCallPanel.svelte
     "voiceCallPanel.enableAudio": "Audio aktivieren",
@@ -4149,6 +4158,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "{what}-Wechsel fehlgeschlagen - wähle ein anderes Gerät",
     "client.encryptedCallsUnsupported":
         "Dieser Anruf ist Ende-zu-Ende-verschlüsselt, und dieser Browser kann Anrufmedien nicht verschlüsseln. Versuche ein aktuelles Chrome, Firefox oder Safari oder die Desktop-App.",
+    "client.encryptedCallsUnsupported.app":
+        "Dieser Anruf ist Ende-zu-Ende-verschlüsselt, und Zam kann Anrufmedien auf diesem Gerät nicht verschlüsseln. Aktualisiere Zam und dein System oder nimm mit einem anderen Gerät teil.",
     "client.couldNotSwitchVideoCodec":
         "Der Videocodec konnte nicht gewechselt werden",
     "client.androidShareNeedsWebView":
@@ -4187,8 +4198,12 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Deine nächste Nachricht hier nutzt einen neuen Raumschlüssel, der wieder an alle Sitzungen im Raum geht.",
     "crypto.encryptionKeysUnchecked":
         "Die Verschlüsselungsschlüssel dieser Sitzung konnten nicht mit dem Server abgeglichen werden. Prüfe deine Verbindung und lade neu.",
+    "crypto.encryptionKeysUnchecked.app":
+        "Die Verschlüsselungsschlüssel dieser Sitzung konnten nicht mit dem Server abgeglichen werden. Prüfe deine Verbindung und starte Zam neu.",
     "crypto.encryptionDataLost":
         "Die Verschlüsselungsdaten dieser Sitzung sind verloren (Browserdaten gelöscht oder neu installiert), daher wurde sie abgemeldet, damit niemand mehr an Schlüssel verschlüsselt, die sie nicht mehr hat. Bitte melde dich erneut an.",
+    "crypto.encryptionDataLost.app":
+        "Die Verschlüsselungsdaten dieser Sitzung sind verloren (App-Daten gelöscht oder neu installiert), daher wurde sie abgemeldet, damit niemand mehr an Schlüssel verschlüsselt, die sie nicht mehr hat. Bitte melde dich erneut an.",
     "crypto.restoredFromVault":
         "Die Verschlüsselungsdaten wurden aus dem Speicher verloren und aus der Gerätesicherung dieses Geräts wiederhergestellt.",
     "crypto.accountApprovalCancelled":
@@ -4416,6 +4431,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/stores/voiceCall.svelte.ts
     "voiceCall.couldnTLoadTheCallComponent":
         "Die Anrufkomponente konnte nicht geladen werden. Prüfe deine Verbindung und lade die Seite dann neu.",
+    "voiceCall.couldnTLoadTheCallComponent.app":
+        "Die Anrufkomponente konnte nicht geladen werden. Prüfe deine Verbindung und starte Zam neu, um es erneut zu versuchen.",
     "voiceCall.rejoin": "Wieder beitreten",
     "voiceCall.rejoinVoicePrompt":
         "Du warst in einem Sprachanruf in {room}. Wieder beitreten?",
@@ -4586,6 +4603,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Dein Standort konnte nicht ermittelt werden.",
     "geoErrors.locationIsnTAvailableInThis":
         "Der Standort ist in diesem Browser nicht verfügbar.",
+    "geoErrors.locationIsnTAvailableInThis.app":
+        "Der Standort ist auf diesem Gerät nicht verfügbar.",
 
     // src/lib/utils/joinRules.ts
     "joinRules.onlyAvailableForRoomsInsideA":
@@ -4737,6 +4756,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/utils/micErrorMessage.ts
     "micErrorMessage.microphoneAccessIsBlockedAllowIt":
         "Der Mikrofonzugriff ist blockiert - erlaube ihn im Browser oder in den Systemeinstellungen, um zu sprechen",
+    "micErrorMessage.microphoneAccessIsBlockedAllowIt.app":
+        "Zam kann das Mikrofon nicht verwenden.",
+    "micErrorMessage.allowInSettings": "In den Einstellungen erlauben",
     "micErrorMessage.noMicrophoneFoundConnectOneOr":
         "Kein Mikrofon gefunden - schließe eines an oder wähle ein anderes Eingabegerät, um zu sprechen",
     "micErrorMessage.couldNotOpenYourMicrophoneAnother":
@@ -4764,6 +4786,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Benachrichtigungen sind blockiert, daher wirst du bei eingehenden Anrufen nicht benachrichtigt, wenn dieses Fenster verborgen ist. Hebe die Blockierung in deinen Systemeinstellungen auf.",
     "notifyPermission.thisBrowserCanTShowCall":
         "Dieser Browser kann keine Anrufhinweise anzeigen, während das Fenster verborgen ist.",
+    "notifyPermission.thisBrowserCanTShowCall.app":
+        "Dieses Gerät kann keine Anrufhinweise zeigen, wenn Zam ausgeblendet ist.",
 
     // src/lib/utils/pollContent.ts
     "pollContent.addAQuestion": "Füge eine Frage hinzu.",
@@ -4940,6 +4964,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Der Verschlüsselungsstatus dieses Kontos konnte nicht gelesen werden. Nichts hier ist verlässlich, bis er geladen ist - richte die Wiederherstellung noch nicht ein und setze sie nicht zurück.",
     "securityStatusView.encryptionIsnTReadyOnThis":
         "Die Verschlüsselung ist in dieser Sitzung noch nicht bereit. Lade neu, falls das anhält.",
+    "securityStatusView.encryptionIsnTReadyOnThis.app":
+        "Die Verschlüsselung ist in dieser Sitzung noch nicht bereit. Starte Zam neu, falls das so bleibt.",
 
     // src/lib/utils/serverAcl.ts
     "serverAcl.allowListIsEmptyWhichDenies":
@@ -5264,8 +5290,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/routes/+page.svelte
     "rootPage.storageWipedSessionRecovered":
         "Dein Browser hat den Speicher von Zam zurückgesetzt, vermutlich weil der Datenträger voll war. Deine Anmeldung wurde wiederhergestellt, aber einige Einstellungen sind eventuell wieder auf den Standardwerten.",
+    "rootPage.storageWipedSessionRecovered.app":
+        "Der Speicher von Zam wurde zurückgesetzt, wahrscheinlich weil der Datenträger voll war. Deine Anmeldung wurde wiederhergestellt, aber einige Einstellungen stehen eventuell wieder auf Standard.",
     "rootPage.sessionOpenInAnotherTab":
         "Diese Sitzung ist in einem anderen Tab geöffnet. Dieser Tab macht weiter, sobald der andere geschlossen wird.",
+    "rootPage.sessionOpenInAnotherTab.app":
+        "Diese Sitzung ist in einem anderen Zam-Fenster geöffnet. Dieses hier macht weiter, sobald das andere geschlossen wird.",
     "rootPage.failedToReconnectPleaseLogIn":
         "Erneute Verbindung fehlgeschlagen. Bitte melde dich erneut an.",
     "rootPage.signedInButSyncingCouldNot":
@@ -5810,6 +5840,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.origin.from": "Dieses Widget wird geladen von:",
     "widgets.origin.warning":
         "Beim Laden verbindet sich dein Browser direkt mit {host}. Diese Seite kann deine IP-Adresse und deinen Browser sehen, kann beliebige Inhalte zeigen, und Zam prüft sie nicht.",
+    "widgets.origin.warning.app":
+        "Beim Laden verbindet sich dein Gerät direkt mit {host}. Diese Seite kann deine IP-Adresse und deinen Gerätetyp sehen, kann beliebige Inhalte zeigen, und Zam prüft sie nicht.",
     "widgets.origin.sendsUserId":
         "Diese Adresse enthält außerdem deine Matrix-ID, die an {host} gesendet wird.",
     "widgets.origin.load": "Widget laden",

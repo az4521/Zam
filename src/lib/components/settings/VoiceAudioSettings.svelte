@@ -1,4 +1,9 @@
 <script lang="ts">
+    import {
+        systemSettingsOpener,
+        type SystemPermission,
+    } from "$lib/systemSettings";
+    import { tForPlatform } from "$lib/i18n/appText";
     import { keyboardUsable } from "$lib/stores/keyboard.svelte";
     import Select from "$lib/components/ui/Select.svelte";
     import SettingRow from "$lib/components/settings/SettingRow.svelte";
@@ -278,7 +283,7 @@
             });
         } catch {
             if (isCaptureCurrent(micCapture, ticket))
-                micError = t(
+                micError = tForPlatform(
                     "voiceAudioSettings.microphoneUnavailableCheckBrowserPermissions",
                 );
             return;
@@ -373,7 +378,7 @@
             }
         } catch {
             if (isCaptureCurrent(cameraCapture, ticket))
-                cameraError = t(
+                cameraError = tForPlatform(
                     "voiceAudioSettings.cameraUnavailableCheckBrowserPermissions",
                 );
             return;
@@ -514,6 +519,21 @@
     }
 </script>
 
+{#snippet permissionError(message: string, permission: SystemPermission)}
+    {@const openSettings = systemSettingsOpener(permission)}
+    <p class="text-xs text-zam-danger mt-2">
+        {message}
+        {#if openSettings}
+            <button
+                type="button"
+                onclick={openSettings}
+                class="font-medium text-zam-accent hover:underline"
+                >{t("micErrorMessage.allowInSettings")}</button
+            >
+        {/if}
+    </p>
+{/snippet}
+
 <div class="space-y-6">
     <section>
         <p
@@ -538,7 +558,7 @@
             </p>
         {/if}
         {#if micError}
-            <p class="text-xs text-zam-danger mt-2">{micError}</p>
+            {@render permissionError(micError, "microphone")}
         {:else}
             <div
                 class="mt-3 h-2 rounded bg-zam-raised overflow-hidden"
@@ -786,7 +806,7 @@
                     >{t("voiceAudioSettings.nsDeepFilter")}</option
                 >
                 <option value="browser"
-                    >{t("voiceAudioSettings.nsBrowser")}</option
+                    >{tForPlatform("voiceAudioSettings.nsBrowser")}</option
                 >
                 <option value="off">{t("voiceAudioSettings.nsOff")}</option>
             </Select>
@@ -870,7 +890,7 @@
                 >
                 <option value="zam">{t("voiceAudioSettings.agcZam")}</option>
                 <option value="browser"
-                    >{t("voiceAudioSettings.agcBrowser")}</option
+                    >{tForPlatform("voiceAudioSettings.agcBrowser")}</option
                 >
                 <option value="off">{t("voiceAudioSettings.agcOff")}</option>
             </Select>
@@ -1008,7 +1028,7 @@
             </button>
         {/if}
         {#if cameraError}
-            <p class="text-xs text-zam-danger mt-2">{cameraError}</p>
+            {@render permissionError(cameraError, "camera")}
         {/if}
         <!-- svelte-ignore a11y_media_has_caption -->
         <video

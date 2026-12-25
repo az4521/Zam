@@ -455,6 +455,8 @@ export const en = {
     "cryptoUnavailableBanner.freeUpSpaceFirst": "Free up space first",
     "cryptoUnavailableBanner.syncPaused":
         "Encryption couldn't start, so this session has stopped syncing to keep the encryption keys others send you. Reload to try again.",
+    "cryptoUnavailableBanner.syncPaused.app":
+        "Encryption couldn't start, so this session has stopped syncing to keep the encryption keys others send you. Restart Zam to try again.",
     "cryptoUnavailableBanner.dismissEncryptionWarning":
         "Dismiss encryption warning",
 
@@ -1420,8 +1422,7 @@ export const en = {
     "loginView.oauthRegistrationNetworkError":
         "Zam could not reach the server to register for sign-in. Check your connection and try again.",
     "loginView.checkingServer": "Checking server…",
-    "loginView.homeserverHint":
-        "The server your account is on: the part after the colon in @you:server.",
+    "loginView.homeserverHint": "The part after the colon in @you:server.",
     "loginView.homeserverHintRegister":
         "Your account lives on this server. Not sure? matrix.org is free and open to everyone.",
     "loginView.oauthLoginExplainer":
@@ -2979,7 +2980,7 @@ export const en = {
     "screenShareQualityChips.mbps": "{n} Mbps",
     "screenShareQualityChips.nativeCapture": "Windows capture helper",
     "screenShareQualityChips.nativeCaptureHint":
-        "Captures and encodes the share outside the browser, so a busy game doesn't stutter it. Applies to the next share.",
+        "Captures and encodes the share in a separate process, so a busy game doesn't stutter it. Applies to the next share.",
     "screenShareQualityChips.obsCapture": "OBS game capture",
     "screenShareQualityChips.obsCaptureBusy":
         "Downloading OBS game capture files...",
@@ -3381,6 +3382,8 @@ export const en = {
         "This font could not be loaded on this device: {reason}",
     "themeColorEditor.fontLoadTimedOut":
         "The browser never finished loading this font. Lockdown Mode on iPhone and iPad blocks custom fonts.",
+    "themeColorEditor.fontLoadTimedOut.app":
+        "This font never finished loading. Lockdown Mode on iPhone and iPad blocks custom fonts.",
     "themeColorEditor.fontNotAFont": "That file is not a usable font.",
     "themeColorEditor.fontUnsupportedType":
         "Choose a .woff2, .woff, .ttf or .otf font.",
@@ -3650,6 +3653,7 @@ export const en = {
         "Plugins can't run here. Basic suppression is used.",
     "voiceAudioSettings.nsPluginMissing": "Plugin filter (not enabled)",
     "voiceAudioSettings.nsBrowser": "Browser",
+    "voiceAudioSettings.nsBrowser.app": "Built-in",
     "voiceAudioSettings.nsOff": "Off",
     "voiceAudioSettings.nsDeepFilterHint":
         "AI on your device. Downloads 11 MB the first time.",
@@ -3665,6 +3669,7 @@ export const en = {
         "Evens out your volume after noise removal",
     "voiceAudioSettings.agcZam": "AGC2",
     "voiceAudioSettings.agcBrowser": "Browser",
+    "voiceAudioSettings.agcBrowser.app": "Built-in",
     "voiceAudioSettings.agcOff": "Off",
     "voiceAudioSettings.agcZamHint": "WebRTC's AGC2, after noise removal",
     "voiceAudioSettings.agcBrowserHint":
@@ -3737,8 +3742,12 @@ export const en = {
     "voiceAudioSettings.fullScreenCallsAllow": "Allow",
     "voiceAudioSettings.microphoneUnavailableCheckBrowserPermissions":
         "Microphone unavailable - check browser permissions",
+    "voiceAudioSettings.microphoneUnavailableCheckBrowserPermissions.app":
+        "Zam can't use the microphone.",
     "voiceAudioSettings.cameraUnavailableCheckBrowserPermissions":
         "Camera unavailable - check browser permissions",
+    "voiceAudioSettings.cameraUnavailableCheckBrowserPermissions.app":
+        "Zam can't use the camera.",
 
     // src/lib/components/layout/VoiceCallPanel.svelte
     "voiceCallPanel.enableAudio": "Enable audio",
@@ -4086,6 +4095,8 @@ export const en = {
         "Couldn't switch to that {what} - pick another device",
     "client.encryptedCallsUnsupported":
         "This call is end-to-end encrypted, and this browser can't encrypt call media. Try a recent Chrome, Firefox or Safari, or the desktop app.",
+    "client.encryptedCallsUnsupported.app":
+        "This call is end-to-end encrypted, and Zam can't encrypt call media on this device. Update Zam and your system, or join from another device.",
     "client.codecCouldNotBeDecoded":
         "This device can't decode {codec} video. Asking for H.264 instead.",
     "client.couldNotSwitchVideoCodec": "Couldn't switch the video codec",
@@ -4120,8 +4131,12 @@ export const en = {
         "Your next message here will use a new room key, shared with every session in the room again.",
     "crypto.encryptionKeysUnchecked":
         "Couldn't check this session's encryption keys with the server. Check your connection and reload.",
+    "crypto.encryptionKeysUnchecked.app":
+        "Couldn't check this session's encryption keys with the server. Check your connection and restart Zam.",
     "crypto.encryptionDataLost":
         "This session's encryption data was lost (cleared browser data or a reinstall), so it was signed out to keep others from encrypting to keys it no longer has. Sign in again.",
+    "crypto.encryptionDataLost.app":
+        "This session's encryption data was lost (cleared app data or a reinstall), so it was signed out to keep others from encrypting to keys it no longer has. Sign in again.",
     "crypto.restoredFromVault":
         "Your encryption data was lost from storage and has been restored from this device's backup.",
     "crypto.accountApprovalCancelled":
@@ -4338,6 +4353,8 @@ export const en = {
     // src/lib/stores/voiceCall.svelte.ts
     "voiceCall.couldnTLoadTheCallComponent":
         "Couldn't load the call component. Check your connection, then reload the page to try again.",
+    "voiceCall.couldnTLoadTheCallComponent.app":
+        "Couldn't load the call component. Check your connection, then restart Zam to try again.",
     "voiceCall.rejoin": "Rejoin",
     "voiceCall.rejoinVoicePrompt":
         "You were in a voice call in {room}. Rejoin?",
@@ -4496,6 +4513,8 @@ export const en = {
     "geoErrors.couldnTGetYourLocation": "Couldn't get your location.",
     "geoErrors.locationIsnTAvailableInThis":
         "Location isn't available in this browser.",
+    "geoErrors.locationIsnTAvailableInThis.app":
+        "Location isn't available on this device.",
 
     // src/lib/utils/joinRules.ts
     "joinRules.onlyAvailableForRoomsInsideA":
@@ -4688,6 +4707,9 @@ export const en = {
     // src/lib/utils/micErrorMessage.ts
     "micErrorMessage.microphoneAccessIsBlockedAllowIt":
         "Microphone access is blocked - allow it in your browser or system settings to talk",
+    "micErrorMessage.microphoneAccessIsBlockedAllowIt.app":
+        "Zam can't use the microphone.",
+    "micErrorMessage.allowInSettings": "Allow it in settings",
     "micErrorMessage.noMicrophoneFoundConnectOneOr":
         "No microphone found - connect one or pick another input device to talk",
     "micErrorMessage.couldNotOpenYourMicrophoneAnother":
@@ -4715,6 +4737,8 @@ export const en = {
         "Notifications are blocked, so incoming calls won't alert you when this window is hidden. Unblock notifications in your system settings.",
     "notifyPermission.thisBrowserCanTShowCall":
         "This browser can't show call alerts when the window is hidden.",
+    "notifyPermission.thisBrowserCanTShowCall.app":
+        "This device can't show call alerts when Zam is hidden.",
 
     // src/lib/utils/pollContent.ts
     "pollContent.addAQuestion": "Add a question.",
@@ -4854,6 +4878,8 @@ export const en = {
         "Couldn't read this account's encryption status. Nothing here is reliable until it loads - don't set up or reset recovery yet.",
     "securityStatusView.encryptionIsnTReadyOnThis":
         "Encryption isn't ready on this session yet. Reload if this persists.",
+    "securityStatusView.encryptionIsnTReadyOnThis.app":
+        "Encryption isn't ready on this session yet. Restart Zam if this persists.",
 
     // src/lib/utils/serverAcl.ts
     "serverAcl.allowListIsEmptyWhichDenies":
@@ -5164,8 +5190,12 @@ export const en = {
         "Failed to reconnect. Please log in again.",
     "rootPage.storageWipedSessionRecovered":
         "Your browser reset Zam's storage, probably because the disk was full. Your sign-in was recovered, but some settings may be back to their defaults.",
+    "rootPage.storageWipedSessionRecovered.app":
+        "Zam's storage was reset, probably because the disk was full. Your sign-in was recovered, but some settings may be back to their defaults.",
     "rootPage.sessionOpenInAnotherTab":
         "This session is open in another tab. This tab will continue once that one closes.",
+    "rootPage.sessionOpenInAnotherTab.app":
+        "This session is open in another Zam window. This one will continue once that one closes.",
     "rootPage.signedInButSyncingCouldNot":
         "Signed in, but syncing could not start. Please try again.",
     "rootPage.yourSessionHasExpiredPleaseSign":
@@ -5603,6 +5633,8 @@ export const en = {
     "widgets.origin.from": "This widget loads from:",
     "widgets.origin.warning":
         "Loading it connects your browser directly to {host}. That site can see your IP address and browser, can show anything, and Zam does not check it.",
+    "widgets.origin.warning.app":
+        "Loading it connects your device directly to {host}. That site can see your IP address and device type, can show anything, and Zam does not check it.",
     "widgets.origin.sendsUserId":
         "This address also includes your Matrix ID, which is sent to {host}.",
     "widgets.origin.load": "Load widget",
