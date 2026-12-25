@@ -7,12 +7,13 @@
     interface Props {
         title: string;
         onClose: () => void;
+        backIcon?: "back" | "close";
         /** Buttons at the end of the header. */
         actions?: Snippet;
         children: Snippet;
     }
 
-    let { title, onClose, actions, children }: Props = $props();
+    let { title, onClose, backIcon, actions, children }: Props = $props();
 
     const titleId = $props.id();
 </script>
@@ -27,7 +28,7 @@
     transition:pageSlide|global
     class="fixed inset-0 z-50 flex flex-col bg-zam-backgroundSecondary text-zam-textPrimary pt-safe pb-safe"
 >
-    <PageHeader {title} {titleId} onBack={onClose} {actions} />
+    <PageHeader {title} {titleId} onBack={onClose} {backIcon} {actions} />
     <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3">
         {@render children()}
     </div>

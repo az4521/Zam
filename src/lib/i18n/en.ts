@@ -426,6 +426,9 @@ export const en = {
 
     // src/lib/components/messages/CreatePollDialog.svelte
     "createPollDialog.createPoll": "Create poll",
+    "createPollDialog.create": "Create",
+    "createPollDialog.hideResultsUntilClosed":
+        "Hide results until the poll is closed",
     "createPollDialog.question": "Question",
     "createPollDialog.askSomething": "Ask something…",
     "createPollDialog.options": "Options",
@@ -983,6 +986,7 @@ export const en = {
 
     // src/lib/components/messages/ForwardMessageDialog.svelte
     "forwardMessageDialog.forwardMessage": "Forward message",
+    "forwardMessageDialog.directMessage": "Direct message",
     "forwardMessageDialog.searchRooms": "Search rooms",
     "forwardMessageDialog.noJoinedRoomsFound": "No joined rooms found",
     "forwardMessageDialog.forwarding": "Forwarding…",
@@ -2802,6 +2806,8 @@ export const en = {
         "Any state event type without its own level above.",
     "roomSettings.perm.inherited": "default",
     "roomSettings.perm.mixed": "mixed",
+    "roomSettings.perm.mixedValue": "Mixed",
+    "roomSettings.perm.customLevel": "Custom level",
     "roomSettings.perm.mixedHint":
         "These event types have different levels. Changing this sets them all.",
     "roomSettings.perm.useDefault": "Use default",
@@ -3912,12 +3918,18 @@ export const en = {
     "composerActionsMenu.camera": "Camera",
     "composerActionsMenu.photosAndVideos": "Photos & videos",
     "composerActionsMenu.files": "Files",
-    "composerActionsMenu.sendFileDirectly": "Send a file directly",
+    "composerActionsMenu.sendFileDirectly": "Send file directly",
     "composerActionsMenu.createPoll": "Create poll",
     "composerActionsMenu.recordVoiceMessage": "Record voice message",
     "composerActionsMenu.shareLocation": "Share location",
     "composerActionsMenu.createThread": "Create thread",
     "composerActionsMenu.insertTimestamp": "Insert timestamp",
+    "composerActionsMenu.voiceMessage": "Voice message",
+    "composerActionsMenu.poll": "Poll",
+    "composerActionsMenu.location": "Location",
+    "composerActionsMenu.thread": "Thread",
+    "composerActionsMenu.timestamp": "Timestamp",
+    "composerActionsMenu.widget": "Widget",
     "timestampPicker.title": "Insert a timestamp",
     "timestampPicker.dateAndTime": "Date and time",
     "timestampPicker.format": "Format",

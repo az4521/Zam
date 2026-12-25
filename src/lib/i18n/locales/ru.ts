@@ -413,6 +413,9 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/CreatePollDialog.svelte
     "createPollDialog.createPoll": "Создать опрос",
+    "createPollDialog.create": "Создать",
+    "createPollDialog.hideResultsUntilClosed":
+        "Скрывать результаты до закрытия опроса",
     "createPollDialog.question": "Вопрос",
     "createPollDialog.askSomething": "Задайте вопрос…",
     "createPollDialog.options": "Варианты",
@@ -983,6 +986,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/ForwardMessageDialog.svelte
     "forwardMessageDialog.forwardMessage": "Переслать сообщение",
+    "forwardMessageDialog.directMessage": "Личные сообщения",
     "forwardMessageDialog.searchRooms": "Поиск комнат",
     "forwardMessageDialog.noJoinedRoomsFound":
         "Комнаты, в которых вы состоите, не найдены",
@@ -2799,6 +2803,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Любой тип события состояния без собственного уровня выше.",
     "roomSettings.perm.inherited": "по умолчанию",
     "roomSettings.perm.mixed": "смешанный",
+    "roomSettings.perm.mixedValue": "Разные",
+    "roomSettings.perm.customLevel": "Свой уровень",
     "roomSettings.perm.mixedHint":
         "У этих типов событий разные уровни. Изменение здесь задаст их все.",
     "roomSettings.perm.useDefault": "Использовать по умолчанию",
@@ -3955,6 +3961,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "composerActionsMenu.shareLocation": "Поделиться местоположением",
     "composerActionsMenu.createThread": "Создать обсуждение",
     "composerActionsMenu.insertTimestamp": "Вставить метку времени",
+    "composerActionsMenu.voiceMessage": "Голосовое",
+    "composerActionsMenu.poll": "Опрос",
+    "composerActionsMenu.location": "Местоположение",
+    "composerActionsMenu.thread": "Ветка",
+    "composerActionsMenu.timestamp": "Метка времени",
+    "composerActionsMenu.widget": "Виджет",
     "timestampPicker.title": "Вставить метку времени",
     "timestampPicker.dateAndTime": "Дата и время",
     "timestampPicker.format": "Формат",

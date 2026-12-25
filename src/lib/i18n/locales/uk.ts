@@ -411,6 +411,9 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/CreatePollDialog.svelte
     "createPollDialog.createPoll": "Створити опитування",
+    "createPollDialog.create": "Створити",
+    "createPollDialog.hideResultsUntilClosed":
+        "Приховувати результати до закриття опитування",
     "createPollDialog.question": "Питання",
     "createPollDialog.askSomething": "Запитайте щось…",
     "createPollDialog.options": "Варіанти",
@@ -1005,6 +1008,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/ForwardMessageDialog.svelte
     "forwardMessageDialog.forwardMessage": "Переслати повідомлення",
+    "forwardMessageDialog.directMessage": "Особисті повідомлення",
     "forwardMessageDialog.searchRooms": "Пошук кімнат",
     "forwardMessageDialog.noJoinedRoomsFound":
         "Кімнат, до яких ви приєдналися, не знайдено",
@@ -2825,6 +2829,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Будь-який тип події стану без власного рівня вище.",
     "roomSettings.perm.inherited": "за замовчуванням",
     "roomSettings.perm.mixed": "змішаний",
+    "roomSettings.perm.mixedValue": "Різні",
+    "roomSettings.perm.customLevel": "Власний рівень",
     "roomSettings.perm.mixedHint":
         "Ці типи подій мають різні рівні. Зміна тут задасть їх усі.",
     "roomSettings.perm.useDefault": "Використовувати за замовчуванням",
@@ -3949,6 +3955,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "composerActionsMenu.shareLocation": "Поділитися місцезнаходженням",
     "composerActionsMenu.createThread": "Створити гілку",
     "composerActionsMenu.insertTimestamp": "Вставити мітку часу",
+    "composerActionsMenu.voiceMessage": "Голосове",
+    "composerActionsMenu.poll": "Опитування",
+    "composerActionsMenu.location": "Місцезнаходження",
+    "composerActionsMenu.thread": "Гілка",
+    "composerActionsMenu.timestamp": "Мітка часу",
+    "composerActionsMenu.widget": "Віджет",
     "timestampPicker.title": "Вставити мітку часу",
     "timestampPicker.dateAndTime": "Дата і час",
     "timestampPicker.format": "Формат",

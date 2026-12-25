@@ -408,6 +408,9 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/CreatePollDialog.svelte
     "createPollDialog.createPoll": "Criar enquete",
+    "createPollDialog.create": "Criar",
+    "createPollDialog.hideResultsUntilClosed":
+        "Ocultar resultados até encerrar a enquete",
     "createPollDialog.question": "Pergunta",
     "createPollDialog.askSomething": "Pergunte algo…",
     "createPollDialog.options": "Opções",
@@ -976,6 +979,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/ForwardMessageDialog.svelte
     "forwardMessageDialog.forwardMessage": "Encaminhar mensagem",
+    "forwardMessageDialog.directMessage": "Mensagem direta",
     "forwardMessageDialog.searchRooms": "Pesquisar salas",
     "forwardMessageDialog.noJoinedRoomsFound":
         "Nenhuma sala em que você está foi encontrada",
@@ -2797,6 +2801,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Qualquer tipo de evento de estado que não tenha nível próprio acima.",
     "roomSettings.perm.inherited": "padrão",
     "roomSettings.perm.mixed": "misto",
+    "roomSettings.perm.mixedValue": "Misto",
+    "roomSettings.perm.customLevel": "Nível personalizado",
     "roomSettings.perm.mixedHint":
         "Esses tipos de evento têm níveis diferentes. Alterar isto define todos.",
     "roomSettings.perm.useDefault": "Usar padrão",
@@ -3973,6 +3979,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "composerActionsMenu.shareLocation": "Compartilhar localização",
     "composerActionsMenu.createThread": "Criar tópico",
     "composerActionsMenu.insertTimestamp": "Inserir data e hora",
+    "composerActionsMenu.voiceMessage": "Mensagem de voz",
+    "composerActionsMenu.poll": "Enquete",
+    "composerActionsMenu.location": "Localização",
+    "composerActionsMenu.thread": "Tópico",
+    "composerActionsMenu.timestamp": "Data e hora",
+    "composerActionsMenu.widget": "Widget",
     "timestampPicker.title": "Inserir data e hora",
     "timestampPicker.dateAndTime": "Data e hora",
     "timestampPicker.format": "Formato",

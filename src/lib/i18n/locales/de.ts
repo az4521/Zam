@@ -415,6 +415,9 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/CreatePollDialog.svelte
     "createPollDialog.createPoll": "Umfrage erstellen",
+    "createPollDialog.create": "Erstellen",
+    "createPollDialog.hideResultsUntilClosed":
+        "Ergebnisse bis zum Ende verbergen",
     "createPollDialog.question": "Frage",
     "createPollDialog.askSomething": "Stell eine Frage…",
     "createPollDialog.options": "Optionen",
@@ -975,6 +978,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/ForwardMessageDialog.svelte
     "forwardMessageDialog.forwardMessage": "Nachricht weiterleiten",
+    "forwardMessageDialog.directMessage": "Direktnachricht",
     "forwardMessageDialog.searchRooms": "Räume suchen",
     "forwardMessageDialog.noJoinedRoomsFound":
         "Keine beigetretenen Räume gefunden",
@@ -2649,6 +2653,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Jeder Zustandsereignistyp ohne eigene Stufe oben.",
     "roomSettings.perm.inherited": "Standard",
     "roomSettings.perm.mixed": "gemischt",
+    "roomSettings.perm.mixedValue": "Gemischt",
+    "roomSettings.perm.customLevel": "Eigene Stufe",
     "roomSettings.perm.mixedHint":
         "Diese Ereignistypen haben unterschiedliche Stufen. Eine Änderung hier setzt sie alle.",
     "roomSettings.perm.useDefault": "Standard verwenden",
@@ -3972,6 +3978,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "composerActionsMenu.shareLocation": "Standort teilen",
     "composerActionsMenu.createThread": "Thread erstellen",
     "composerActionsMenu.insertTimestamp": "Zeitstempel einfügen",
+    "composerActionsMenu.voiceMessage": "Sprachnachricht",
+    "composerActionsMenu.poll": "Umfrage",
+    "composerActionsMenu.location": "Standort",
+    "composerActionsMenu.thread": "Thread",
+    "composerActionsMenu.timestamp": "Zeitstempel",
+    "composerActionsMenu.widget": "Widget",
     "timestampPicker.title": "Zeitstempel einfügen",
     "timestampPicker.dateAndTime": "Datum und Uhrzeit",
     "timestampPicker.format": "Format",

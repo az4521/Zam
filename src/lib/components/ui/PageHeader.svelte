@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
-    import { ArrowLeft } from "lucide-svelte";
+    import { ArrowLeft, X } from "lucide-svelte";
     import { t } from "$lib/i18n";
 
     interface Props {
@@ -10,11 +10,20 @@
         /** Read out before the title, such as the room a page belongs to. */
         context?: string;
         onBack: () => void;
+        /** `close` for a form that is dropped, `back` for a page. */
+        backIcon?: "back" | "close";
         /** Buttons at the end of the header. */
         actions?: Snippet;
     }
 
-    let { title, titleId, context, onBack, actions }: Props = $props();
+    let {
+        title,
+        titleId,
+        context,
+        onBack,
+        backIcon = "back",
+        actions,
+    }: Props = $props();
 </script>
 
 <!-- The 48px header of a full page on phones, the same height as the chat's. -->
@@ -24,10 +33,14 @@
     <button
         type="button"
         onclick={onBack}
-        aria-label={t("common.back")}
+        aria-label={backIcon === "close" ? t("common.close") : t("common.back")}
         class="w-11 h-11 flex-shrink-0 grid place-items-center rounded text-zam-textMuted hover:text-zam-textPrimary transition-colors"
     >
-        <ArrowLeft size={20} class="mirror:-scale-x-100" />
+        {#if backIcon === "close"}
+            <X size={20} />
+        {:else}
+            <ArrowLeft size={20} class="mirror:-scale-x-100" />
+        {/if}
     </button>
     <h2
         id={titleId}

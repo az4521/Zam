@@ -411,6 +411,9 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/CreatePollDialog.svelte
     "createPollDialog.createPoll": "Crear encuesta",
+    "createPollDialog.create": "Crear",
+    "createPollDialog.hideResultsUntilClosed":
+        "Ocultar resultados hasta cerrar la encuesta",
     "createPollDialog.question": "Pregunta",
     "createPollDialog.askSomething": "Pregunta algo…",
     "createPollDialog.options": "Opciones",
@@ -971,6 +974,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/ForwardMessageDialog.svelte
     "forwardMessageDialog.forwardMessage": "Reenviar mensaje",
+    "forwardMessageDialog.directMessage": "Mensaje directo",
     "forwardMessageDialog.searchRooms": "Buscar salas",
     "forwardMessageDialog.noJoinedRoomsFound":
         "No se encontraron salas a las que te hayas unido",
@@ -2694,6 +2698,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Cualquier tipo de evento de estado que no tenga nivel propio arriba.",
     "roomSettings.perm.inherited": "predeterminado",
     "roomSettings.perm.mixed": "mixto",
+    "roomSettings.perm.mixedValue": "Mixto",
+    "roomSettings.perm.customLevel": "Nivel personalizado",
     "roomSettings.perm.mixedHint":
         "Estos tipos de evento tienen niveles distintos. Cambiar esto los establece todos.",
     "roomSettings.perm.useDefault": "Usar predeterminado",
@@ -4016,6 +4022,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "composerActionsMenu.shareLocation": "Compartir ubicación",
     "composerActionsMenu.createThread": "Crear hilo",
     "composerActionsMenu.insertTimestamp": "Insertar marca de tiempo",
+    "composerActionsMenu.voiceMessage": "Mensaje de voz",
+    "composerActionsMenu.poll": "Encuesta",
+    "composerActionsMenu.location": "Ubicación",
+    "composerActionsMenu.thread": "Hilo",
+    "composerActionsMenu.timestamp": "Fecha y hora",
+    "composerActionsMenu.widget": "Widget",
     "timestampPicker.title": "Insertar una marca de tiempo",
     "timestampPicker.dateAndTime": "Fecha y hora",
     "timestampPicker.format": "Formato",

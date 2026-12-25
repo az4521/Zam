@@ -415,6 +415,9 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/CreatePollDialog.svelte
     "createPollDialog.createPoll": "Créer un sondage",
+    "createPollDialog.create": "Créer",
+    "createPollDialog.hideResultsUntilClosed":
+        "Masquer les résultats jusqu’à la clôture",
     "createPollDialog.question": "Question",
     "createPollDialog.askSomething": "Posez une question…",
     "createPollDialog.options": "Options",
@@ -975,6 +978,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/ForwardMessageDialog.svelte
     "forwardMessageDialog.forwardMessage": "Transférer le message",
+    "forwardMessageDialog.directMessage": "Message privé",
     "forwardMessageDialog.searchRooms": "Rechercher des salons",
     "forwardMessageDialog.noJoinedRoomsFound": "Aucun salon rejoint trouvé",
     "forwardMessageDialog.forwarding": "Transfert…",
@@ -2635,6 +2639,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Tout type d'événement d'état qui n'a pas de niveau propre ci-dessus.",
     "roomSettings.perm.inherited": "par défaut",
     "roomSettings.perm.mixed": "mixte",
+    "roomSettings.perm.mixedValue": "Mixte",
+    "roomSettings.perm.customLevel": "Niveau personnalisé",
     "roomSettings.perm.mixedHint":
         "Ces types d'événements ont des niveaux différents. Modifier ceci les définit tous.",
     "roomSettings.perm.useDefault": "Utiliser la valeur par défaut",
@@ -3961,6 +3967,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "composerActionsMenu.shareLocation": "Partager la position",
     "composerActionsMenu.createThread": "Créer un fil",
     "composerActionsMenu.insertTimestamp": "Insérer un horodatage",
+    "composerActionsMenu.voiceMessage": "Message vocal",
+    "composerActionsMenu.poll": "Sondage",
+    "composerActionsMenu.location": "Position",
+    "composerActionsMenu.thread": "Fil",
+    "composerActionsMenu.timestamp": "Horodatage",
+    "composerActionsMenu.widget": "Widget",
     "timestampPicker.title": "Insérer un horodatage",
     "timestampPicker.dateAndTime": "Date et heure",
     "timestampPicker.format": "Format",

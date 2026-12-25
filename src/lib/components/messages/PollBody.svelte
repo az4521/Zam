@@ -2,7 +2,7 @@
     import { matrixErrorMessage } from "$lib/utils/knock";
     import { t } from "$lib/i18n";
     import type { MatrixEvent, Room } from "matrix-js-sdk";
-    import { Check } from "lucide-svelte";
+    import { ChartColumn, Check } from "lucide-svelte";
     import {
         getPollView,
         fetchPollRelations,
@@ -127,45 +127,21 @@
 </script>
 
 {#if view}
-    <div
-        class="mt-1 max-w-md rounded-lg border border-zam-divider bg-zam-backgroundSecondary px-3 py-2.5"
-    >
-        <div class="flex items-start gap-2">
-            <svg
-                class="w-4 h-4 mt-0.5 text-zam-textMuted flex-shrink-0"
-                fill="currentColor"
-                viewBox="0 0 24 24"
-            >
-                <path
-                    d="M5 9.2h3V19H5V9.2zM10.6 5h2.8v14h-2.8V5zm5.6 8H19v6h-2.8v-6z"
-                />
-            </svg>
-            <div class="min-w-0">
-                <p
-                    class="text-sm font-semibold text-zam-textPrimary break-words"
-                >
-                    {view.poll.question}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {#if view.ended}
-                        {t("pollBody.finalResults")}
-                    {:else if view.showResults}
-                        {t("pollBody.livePoll")}
-                    {:else}
-                        {t("pollBody.resultsAreRevealedWhenThePoll")}
-                    {/if}
-                    {#if view.poll.maxSelections > 1}
-                        {t("pollBody.chooseUpTo", {
-                            maxSelections: view.poll.maxSelections,
-                        })}
-                    {/if}
-                </p>
-            </div>
-        </div>
+    <div class="mt-1 max-w-md rounded-lg border border-zam-divider p-3">
+        <p
+            class="flex items-start gap-1.5 text-sm font-semibold text-zam-textPrimary"
+        >
+            <ChartColumn
+                size={16}
+                class="flex-shrink-0 mt-0.5 text-zam-textMuted"
+            />
+            <span class="min-w-0 break-words">{view.poll.question}</span>
+        </p>
 
-        <div class="mt-2 flex flex-col gap-1.5">
+        <div class="mt-1.5 flex flex-col gap-1">
             {#each view.poll.answers as answer (answer.id)}
                 {@const count = view.counts[answer.id] ?? 0}
+                {@const share = pct(count, view.totalVotes)}
                 {@const isWinner =
                     view.ended && view.winners.includes(answer.id)}
                 {@const isMine = selectedAnswers.includes(answer.id)}
@@ -174,45 +150,37 @@
                     onclick={() => toggleAnswer(answer.id)}
                     disabled={view.ended || isVoting}
                     aria-pressed={isMine}
-                    class="rounded border px-2.5 py-1.5 {isWinner
-                        ? 'border-zam-accent bg-zam-accent/10'
-                        : isMine
-                          ? 'border-zam-accent bg-zam-accent/10'
-                          : 'border-zam-divider bg-zam-backgroundTertiary'} text-start transition-colors disabled:cursor-default enabled:hover:border-zam-accent/60"
+                    class="relative min-h-8 flex items-center gap-2 px-2.5 py-1 rounded overflow-hidden bg-zam-raised text-start text-sm text-zam-textPrimary disabled:cursor-default {isWinner
+                        ? 'font-semibold'
+                        : ''} {isMine && !view.showResults
+                        ? 'ring-1 ring-inset ring-zam-accent'
+                        : ''}"
                 >
-                    <div class="flex items-center justify-between gap-2">
-                        <span
-                            class="text-sm text-zam-textPrimary break-words min-w-0"
-                        >
-                            {answer.text}
-                            {#if isMine}
-                                <span
-                                    class="inline-flex items-center gap-1 text-xs text-zam-accent font-semibold whitespace-nowrap"
-                                    ><Check size={12} />{t(
-                                        "pollBody.selected",
-                                    )}</span
-                                >
-                            {/if}
-                        </span>
-                        {#if view.showResults}
-                            <span
-                                class="text-xs text-zam-textMuted whitespace-nowrap flex-shrink-0"
-                            >
-                                {count} · {pct(count, view.totalVotes)}%
-                            </span>
-                        {/if}
-                    </div>
                     {#if view.showResults}
-                        <div
-                            class="mt-1 h-1 rounded-full bg-zam-background overflow-hidden"
+                        <span
+                            aria-hidden="true"
+                            class="absolute inset-y-0 start-0 transition-[width] duration-200 {isMine
+                                ? 'bg-[rgb(var(--zam-accent-rgb)/0.45)]'
+                                : 'bg-zam-textPrimary opacity-[0.09]'}"
+                            style="width: {share}%"
+                        ></span>
+                    {/if}
+                    <span
+                        class="relative flex-1 min-w-0 flex items-center gap-1.5"
+                    >
+                        <span class="min-w-0 break-words">{answer.text}</span>
+                        {#if isMine}
+                            <Check size={14} class="flex-shrink-0" />
+                            <span class="sr-only">{t("pollBody.selected")}</span
+                            >
+                        {/if}
+                    </span>
+                    {#if view.showResults}
+                        <span
+                            class="relative flex-shrink-0 text-xs font-normal text-zam-textMuted"
                         >
-                            <div
-                                class="h-full rounded-full {isWinner
-                                    ? 'bg-zam-accent'
-                                    : 'bg-zam-divider'}"
-                                style="width: {pct(count, view.totalVotes)}%"
-                            ></div>
-                        </div>
+                            {count} · {share}%
+                        </span>
                     {/if}
                 </button>
             {/each}
@@ -223,53 +191,59 @@
                 type="button"
                 onclick={() => submitVote()}
                 disabled={isVoting || draftAnswers === null}
-                class="mt-2 px-3 py-1.5 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                class="button button-small button-primary mt-2"
             >
                 {isVoting ? t("pollBody.submitting") : t("pollBody.submitVote")}
             </button>
         {/if}
 
-        <p class="mt-2 text-xs text-zam-textMuted">
-            {#if view.showResults}
-                {t("pollBody.voteCount", { count: view.totalVotes })}
-            {:else}
-                {t("pollBody.votesAreHidden")}
+        <div
+            class="mt-2 flex flex-wrap items-center gap-x-1 text-xs text-zam-textMuted"
+        >
+            <span>
+                {#if view.showResults}
+                    {t("pollBody.voteCount", { count: view.totalVotes })}
+                {:else}
+                    {t("pollBody.resultsAreRevealedWhenThePoll")}
+                {/if}
+            </span>
+            {#if view.ended}
+                <span>· {t("pollBody.finalResults")}</span>
+            {:else if view.poll.maxSelections > 1}
+                <span
+                    >{t("pollBody.chooseUpTo", {
+                        maxSelections: view.poll.maxSelections,
+                    })}</span
+                >
             {/if}
-            {#if !view.ended && isVoting}
-                {t("pollBody.savingVote")}{/if}
-        </p>
-
-        {#if view.canEnd}
-            {#if confirmingEnd}
-                <div class="mt-2 flex items-center gap-2">
-                    <span class="text-xs text-zam-textMuted"
-                        >{t("pollBody.closeThisPoll")}</span
-                    >
-                    <button
-                        type="button"
-                        onclick={endPoll}
-                        disabled={endingPoll}
-                        class="px-2.5 py-1 rounded bg-zam-danger hover:bg-zam-dangerHover text-white text-xs font-semibold transition-colors disabled:opacity-50"
-                        >{endingPoll
-                            ? t("pollBody.closing")
-                            : t("pollBody.closePoll")}</button
-                    >
-                    <button
-                        type="button"
-                        onclick={() => (confirmingEnd = false)}
-                        class="px-2.5 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary"
-                        >{t("common.cancel")}</button
-                    >
-                </div>
-            {:else}
+            {#if view.canEnd && confirmingEnd}
+                <span>· {t("pollBody.closeThisPoll")}</span>
+                <button
+                    type="button"
+                    onclick={endPoll}
+                    disabled={endingPoll}
+                    class="font-medium text-zam-danger disabled:opacity-50"
+                    >{endingPoll
+                        ? t("pollBody.closing")
+                        : t("pollBody.closePoll")}</button
+                >
+                <span>·</span>
+                <button
+                    type="button"
+                    onclick={() => (confirmingEnd = false)}
+                    class="hover:text-zam-textPrimary"
+                    >{t("common.cancel")}</button
+                >
+            {:else if view.canEnd}
+                <span>·</span>
                 <button
                     type="button"
                     onclick={() => (confirmingEnd = true)}
-                    class="mt-2 text-xs text-zam-textMuted hover:text-zam-textPrimary underline"
+                    class="relative text-zam-accent hover:underline after:absolute after:-inset-x-2 after:-inset-y-3"
                     >{t("pollBody.closePoll")}</button
                 >
             {/if}
-        {/if}
+        </div>
     </div>
 {:else}
     <p class="text-xs text-zam-textMuted italic">

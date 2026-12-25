@@ -378,6 +378,8 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/CreatePollDialog.svelte
     "createPollDialog.createPoll": "创建投票",
+    "createPollDialog.create": "创建",
+    "createPollDialog.hideResultsUntilClosed": "投票结束前隐藏结果",
     "createPollDialog.question": "问题",
     "createPollDialog.askSomething": "问点什么…",
     "createPollDialog.options": "选项",
@@ -930,6 +932,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/ForwardMessageDialog.svelte
     "forwardMessageDialog.forwardMessage": "转发消息",
+    "forwardMessageDialog.directMessage": "私信",
     "forwardMessageDialog.searchRooms": "搜索房间",
     "forwardMessageDialog.noJoinedRoomsFound": "未找到已加入的房间",
     "forwardMessageDialog.forwarding": "正在转发…",
@@ -2577,6 +2580,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "任何未在上方设置独立级别的状态事件类型。",
     "roomSettings.perm.inherited": "默认",
     "roomSettings.perm.mixed": "混合",
+    "roomSettings.perm.mixedValue": "不同",
+    "roomSettings.perm.customLevel": "自定义等级",
     "roomSettings.perm.mixedHint":
         "这些事件类型的级别各不相同。在此更改会将它们全部设为同一级别。",
     "roomSettings.perm.useDefault": "使用默认值",
@@ -3600,6 +3605,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "composerActionsMenu.shareLocation": "共享位置",
     "composerActionsMenu.createThread": "创建消息列",
     "composerActionsMenu.insertTimestamp": "插入时间戳",
+    "composerActionsMenu.voiceMessage": "语音消息",
+    "composerActionsMenu.poll": "投票",
+    "composerActionsMenu.location": "位置",
+    "composerActionsMenu.thread": "消息列",
+    "composerActionsMenu.timestamp": "时间戳",
+    "composerActionsMenu.widget": "小组件",
     "timestampPicker.title": "插入时间戳",
     "timestampPicker.dateAndTime": "日期和时间",
     "timestampPicker.format": "格式",
