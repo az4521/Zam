@@ -198,7 +198,7 @@
         {/if}
 
         <div
-            class="mt-2 flex flex-wrap items-center gap-x-1 text-xs text-zam-textMuted"
+            class="poll-footer mt-2 flex flex-wrap items-center gap-x-1 text-xs text-zam-textMuted"
         >
             <span>
                 {#if view.showResults}

@@ -552,6 +552,11 @@ body {
     border: 1px solid var(--zam-divider);
     background: rgb(128 128 128 / 0.12);
 }
+/* The muted and accent colours disappear on the accent-coloured bubble. */
+.own-bubble .poll-footer,
+.own-bubble .poll-footer button {
+    color: rgb(255 255 255 / 0.85);
+}
 /* Links in own bubbles: white + underline (computed link colour is ~1.8:1 on the bubble). */
 .own-bubble .message-body .room-mention,
 .own-bubble .message-body .group-mention,
