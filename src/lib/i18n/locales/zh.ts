@@ -1575,7 +1575,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.selectARoomToStartChatting": "选择一个房间开始聊天",
     "messageInput.replyInThread": "在消息列中回复...",
     "messageInput.replyTo": "回复 {replyTargetName}...",
-    "messageInput.message": "给 #{roomName} 发消息",
+    "messageInput.message": "给 {roomName} 发消息",
     "messageInput.isNotAValidUser": "“{token}”不是有效的用户",
     "messageInput.noRoomSelected": "未选择房间",
     "messageInput.isNotInThisRoom": "{userId} 不在此房间中",
@@ -2008,7 +2008,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "无法刷新服务器通知。点按重试。",
     "notificationsPanel.noNotifications": "没有通知。",
     "notificationsPanel.jumpToMessage": "跳转到消息：",
-    "notificationsPanel.in": "在 #{roomName}",
+    "notificationsPanel.in": "在 {roomName}",
     "notificationsPanel.message": "（消息）",
 
     // src/lib/components/messages/OutboxStrip.svelte

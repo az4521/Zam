@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { roomLabel } from "$lib/utils/roomLabel";
     import { t } from "$lib/i18n";
     import { displayContent } from "$lib/utils/displayContent";
     import type { MatrixEvent } from "matrix-js-sdk";
@@ -10,6 +11,7 @@
         fetchServerNotifications,
         onTimelineEvent,
         type ServerNotification,
+        getDirectRoomIds,
     } from "$lib/matrix/client";
     import {
         getAllNotifications,
@@ -17,7 +19,7 @@
         clearAllForRoom,
         type LoudNotification,
     } from "$lib/stores/notifications.svelte";
-    import { navigateToRoom } from "$lib/stores/rooms.svelte";
+    import { navigateToRoom, roomsState } from "$lib/stores/rooms.svelte";
     import { interfaceState } from "$lib/stores/interface.svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import { compactDateTime } from "$lib/utils/timeFormat";
@@ -118,6 +120,10 @@
         }
         return getAllNotifications().map(fromLocal);
     });
+
+    const directRoomIds = $derived(
+        (void roomsState.roomsTick, getDirectRoomIds()),
+    );
 
     function jump(roomId: string, eventId: string) {
         // Queued like a notification tap: MessageArea runs it once its room
@@ -242,7 +248,12 @@
                             >
                         </div>
                         <p class="text-xs text-zam-textMuted truncate mb-1">
-                            {t("notificationsPanel.in", { roomName })}
+                            {t("notificationsPanel.in", {
+                                roomName: roomLabel(
+                                    roomName,
+                                    directRoomIds.has(n.roomId),
+                                ),
+                            })}
                         </p>
                         <p
                             class="text-xs text-zam-textPrimary line-clamp-3 break-words"

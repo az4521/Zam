@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { roomLabel } from "$lib/utils/roomLabel";
     import { t } from "$lib/i18n";
     import { tick, untrack } from "svelte";
     import type { Room, MatrixEvent } from "matrix-js-sdk";
@@ -16,6 +17,7 @@
         getThreadName,
         canNameThread,
         setThreadName,
+        getDirectRoomIds,
     } from "$lib/matrix/client";
     import RenameThreadDialog from "$lib/components/layout/RenameThreadDialog.svelte";
     import {
@@ -441,7 +443,10 @@
         <MessageInput
             bind:this={messageInputEl}
             roomId={room.roomId}
-            roomName={room.name ?? ""}
+            roomName={roomLabel(
+                room.name ?? "",
+                getDirectRoomIds().has(room.roomId),
+            )}
             {room}
             threadRootId={rootEventId}
             {replyToEvent}

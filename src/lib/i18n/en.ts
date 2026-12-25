@@ -1650,7 +1650,7 @@ export const en = {
         "Select a room to start chatting",
     "messageInput.replyInThread": "Reply in thread...",
     "messageInput.replyTo": "Reply to {replyTargetName}...",
-    "messageInput.message": "Message #{roomName}",
+    "messageInput.message": "Message {roomName}",
     "messageInput.isNotAValidUser": '"{token}" is not a valid user',
     "messageInput.noRoomSelected": "No room selected",
     "messageInput.isNotInThisRoom": "{userId} is not in this room",
@@ -2140,7 +2140,7 @@ export const en = {
         "Could not refresh server notifications. Tap to retry.",
     "notificationsPanel.noNotifications": "No notifications.",
     "notificationsPanel.jumpToMessage": "Jump to message:",
-    "notificationsPanel.in": "in #{roomName}",
+    "notificationsPanel.in": "in {roomName}",
     "notificationsPanel.message": "(message)",
 
     // src/lib/components/messages/OutboxStrip.svelte

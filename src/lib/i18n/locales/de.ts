@@ -1540,7 +1540,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Wähle einen Raum, um zu chatten",
     "messageInput.replyInThread": "Im Thread antworten...",
     "messageInput.replyTo": "{replyTargetName} antworten...",
-    "messageInput.message": "Nachricht an #{roomName}",
+    "messageInput.message": "Nachricht an {roomName}",
     "messageInput.isNotAValidUser": "„{token}“ ist kein gültiger Benutzer",
     "messageInput.noRoomSelected": "Kein Raum ausgewählt",
     "messageInput.isNotInThisRoom": "{userId} ist nicht in diesem Raum",
@@ -2034,7 +2034,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Serverbenachrichtigungen konnten nicht aktualisiert werden. Tippe, um es erneut zu versuchen.",
     "notificationsPanel.noNotifications": "Keine Benachrichtigungen.",
     "notificationsPanel.jumpToMessage": "Zur Nachricht springen:",
-    "notificationsPanel.in": "in #{roomName}",
+    "notificationsPanel.in": "in {roomName}",
     "notificationsPanel.message": "(Nachricht)",
 
     // src/lib/components/messages/OutboxStrip.svelte

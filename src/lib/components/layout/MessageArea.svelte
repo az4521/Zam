@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { roomLabel } from "$lib/utils/roomLabel";
     import { localeInfo, t } from "$lib/i18n";
     import { tick, untrack, onMount } from "svelte";
     import { innerWidth } from "svelte/reactivity/window";
@@ -4450,7 +4451,9 @@
                     bind:this={messageInputEl}
                     bind:autocompleteOpen={composerAutocompleteOpen}
                     {roomId}
-                    roomName={hideDmName ? "•••" : roomName}
+                    roomName={hideDmName
+                        ? "•••"
+                        : roomLabel(roomName, isDirectRoom)}
                     {room}
                     {replyToEvent}
                     {editEvent}

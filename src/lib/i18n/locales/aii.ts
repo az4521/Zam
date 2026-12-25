@@ -1105,7 +1105,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.selectARoomToStartChatting": "ܓܒܝ ܓܘܡܐ ܩܐ ܫܘܪܝܐ ܕܡܡܠܠܐ",
     "messageInput.replyInThread": "ܦܢܝ ܓܘ ܚܘܛܐ...",
     "messageInput.replyTo": "ܦܢܝ ܠ {replyTargetName}...",
-    "messageInput.message": "ܐܓܪܬܐ ܠ #{roomName}",
+    "messageInput.message": "ܐܓܪܬܐ ܠ {roomName}",
     "messageInput.isNotAValidUser": '"{token}" ܠܐ ܝܠܗ ܡܦܠܚܢܐ ܬܪܝܨܐ',
     "messageInput.noRoomSelected": "ܠܝܬ ܓܘܡܐ ܓܒܝܐ",
     "messageInput.isNotInThisRoom": "{userId} ܠܐ ܝܠܗ ܓܘ ܗܢܐ ܓܘܡܐ",
@@ -1382,7 +1382,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "ܚܘܕܬܐ ܕܡܘܕܥܢܘ̈ܬܐ ܕܣܝܪܒܪ ܠܐ ܦܠܚܠܗ̇. ܕܥܘܨ ܩܐ ܢܣܝܢܐ ܡܢ ܕܪܝܫ.",
     "notificationsPanel.noNotifications": "ܠܝܬ ܡܘܕܥܢܘ̈ܬܐ.",
     "notificationsPanel.jumpToMessage": "ܫܘܪ ܠܐܓܪܬܐ:",
-    "notificationsPanel.in": "ܓܘ #{roomName}",
+    "notificationsPanel.in": "ܓܘ {roomName}",
     "notificationsPanel.message": "(ܐܓܪܬܐ)",
 
     // src/lib/components/messages/OutboxStrip.svelte

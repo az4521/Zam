@@ -1535,7 +1535,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Choisissez un salon pour commencer à discuter",
     "messageInput.replyInThread": "Répondre dans le fil...",
     "messageInput.replyTo": "Répondre à {replyTargetName}...",
-    "messageInput.message": "Message dans #{roomName}",
+    "messageInput.message": "Message dans {roomName}",
     "messageInput.isNotAValidUser":
         "« {token} » n'est pas un utilisateur valide",
     "messageInput.noRoomSelected": "Aucun salon sélectionné",
@@ -2022,7 +2022,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Impossible d'actualiser les notifications du serveur. Touchez pour réessayer.",
     "notificationsPanel.noNotifications": "Aucune notification.",
     "notificationsPanel.jumpToMessage": "Aller au message :",
-    "notificationsPanel.in": "dans #{roomName}",
+    "notificationsPanel.in": "dans {roomName}",
     "notificationsPanel.message": "(message)",
 
     // src/lib/components/messages/OutboxStrip.svelte

@@ -1696,7 +1696,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Виберіть кімнату, щоб почати спілкування",
     "messageInput.replyInThread": "Відповісти в гілці...",
     "messageInput.replyTo": "Відповісти {replyTargetName}...",
-    "messageInput.message": "Повідомлення в #{roomName}",
+    "messageInput.message": "Повідомлення в {roomName}",
     "messageInput.isNotAValidUser": "«{token}» не є дійсним користувачем",
     "messageInput.noRoomSelected": "Кімнату не вибрано",
     "messageInput.isNotInThisRoom": "{userId} немає в цій кімнаті",
@@ -2189,7 +2189,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Не вдалося оновити сповіщення із сервера. Торкніться, щоб повторити.",
     "notificationsPanel.noNotifications": "Сповіщень немає.",
     "notificationsPanel.jumpToMessage": "Перейти до повідомлення:",
-    "notificationsPanel.in": "у #{roomName}",
+    "notificationsPanel.in": "у {roomName}",
     "notificationsPanel.message": "(повідомлення)",
 
     // src/lib/components/messages/OutboxStrip.svelte

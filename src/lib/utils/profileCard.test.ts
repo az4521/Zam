@@ -65,14 +65,21 @@ describe("popoutPosition below the anchor", () => {
 
 describe("summarizeMutualRooms", () => {
     it("sorts names case-insensitively and caps the list", () => {
-        const res = summarizeMutualRooms(["zeta", "Alpha", "beta", "Gamma"], 3);
-        expect(res.shown).toEqual(["Alpha", "beta", "Gamma"]);
+        const res = summarizeMutualRooms(
+            ["zeta", "Alpha", "beta", "Gamma"].map((name) => ({ name })),
+            3,
+        );
+        expect(res.shown.map((r) => r.name)).toEqual([
+            "Alpha",
+            "beta",
+            "Gamma",
+        ]);
         expect(res.moreCount).toBe(1);
     });
 
     it("returns everything when under the cap", () => {
-        const res = summarizeMutualRooms(["b", "a"], 3);
-        expect(res.shown).toEqual(["a", "b"]);
+        const res = summarizeMutualRooms([{ name: "b" }, { name: "a" }], 3);
+        expect(res.shown.map((r) => r.name)).toEqual(["a", "b"]);
         expect(res.moreCount).toBe(0);
     });
 

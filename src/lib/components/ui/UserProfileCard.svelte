@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { roomLabel } from "$lib/utils/roomLabel";
     import { bannerThumbSize } from "$lib/utils/bannerThumb";
     import { untrack } from "svelte";
     import { t } from "$lib/i18n";
@@ -53,6 +54,7 @@
         getRoom,
         memberDisplayName,
         mxcToHttp,
+        getDirectRoomIds,
     } from "$lib/matrix/client";
     import {
         colourForPreference,
@@ -329,8 +331,15 @@
         void roomsState.roomsTick;
         if (!userId || isSelf) return { shown: [], moreCount: 0, total: 0 };
         const rooms = getMutualRoomsWith(userId);
+        const directIds = getDirectRoomIds();
         return {
-            ...summarizeMutualRooms(rooms.map((r) => r.name)),
+            ...summarizeMutualRooms(
+                rooms.map((r) => ({
+                    id: r.roomId,
+                    name: r.name,
+                    label: roomLabel(r.name, directIds.has(r.roomId)),
+                })),
+            ),
             total: rooms.length,
         };
     });
@@ -870,9 +879,9 @@
                         total: mutual.total,
                     })}
                 </p>
-                {#each mutual.shown as name (name)}
+                {#each mutual.shown as mutualRoom (mutualRoom.id)}
                     <p class="text-xs text-zam-textSecondary truncate">
-                        #{name}
+                        {mutualRoom.label}
                     </p>
                 {/each}
                 {#if mutual.moreCount > 0}

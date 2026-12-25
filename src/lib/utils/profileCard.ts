@@ -49,15 +49,15 @@ export function popoutPosition(
 }
 
 /**
- * Sort mutual room names (case-insensitive) and cap the list for display,
+ * Sort mutual rooms by name (case-insensitive) and cap the list for display,
  * reporting how many were folded into a "+N more" line.
  */
-export function summarizeMutualRooms(
-    names: string[],
+export function summarizeMutualRooms<T extends { name: string }>(
+    rooms: T[],
     max = 3,
-): { shown: string[]; moreCount: number } {
-    const sorted = [...names].sort((a, b) =>
-        a.localeCompare(b, undefined, { sensitivity: "base" }),
+): { shown: T[]; moreCount: number } {
+    const sorted = [...rooms].sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
     );
     return {
         shown: sorted.slice(0, max),
