@@ -462,7 +462,9 @@
         if (tab === "access" && stateLoaded) return joinRuleName(joinRule);
         if (tab === "notifications")
             return NOTIF_LEVELS.find(([level]) => level === notifSetting)?.[1];
-        if (tab === "members") return allMembers.length;
+        // The member list may still be loading, but the server's count is known.
+        if (tab === "members")
+            return (void roomsState.roomsTick, room.getJoinedMemberCount());
         return undefined;
     }
 
