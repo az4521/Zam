@@ -4,6 +4,54 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.70.1
+
+✨ **New**
+
+- **Ignore someone without blocking them.** Their messages collapse and can be shown one at a time, DMs and invites with them are hidden, and they no longer notify you or count as unread. Blocking still stops their messages on the server.
+- **Pick photos and videos from a grid in the phone apps.** The + button opens a sheet with tabs for media, files, the camera and other actions.
+- **Record a video from the attachment menu** on Android.
+- **Playback speed for voice messages.** Choose 1x, 1.5x or 2x, and Zam remembers it. Every voice message now has a seek bar.
+- **Notification buttons at the top of the room and space sheets** on phones.
+
+🔒 **Security and privacy**
+
+- **Lost room keys are only sent again to people the key was meant for.** Someone who joined later can no longer use a key request to read earlier messages. Keys made before this update can only be sent again to your own verified sessions.
+- **A call link from another app or website can no longer join a call for you.** It opens the room instead. Call notifications still join.
+- **Pages embedded in the iOS app can't reach its native features**, and embedded pages on desktop can't open call windows.
+- **Other Android apps can't make Zam share its own private files.**
+- **Signing out removes more from the device**, including recent notification texts, scheduled messages, cached rooms and the second copy of the encryption keys.
+- **Old notification pictures are deleted when the app starts.**
+
+🔄 **Changed**
+
+- **Tidier settings.** Lists, dropdowns and choices share one style, pages no longer jump while they load, and the settings window on desktop is wider. Switching between settings pages is instant.
+- **Settings search scrolls to every result**, and sits in the top bar on phones.
+- **The same hover everywhere**, which is now visible in the AMOLED theme too.
+- **The message menu fits on phones without scrolling**, with reply, thread, forward and edit in one row.
+- **Faster start and smoother chats.** Zam does less work while it starts, and when images and code blocks scroll in.
+- **Attaching many photos uses far less memory**, and the app stays responsive while they are prepared.
+
+🐛 **Fixed**
+
+- **Saving large files no longer crashes the Android app**, and a full device gets its own error message.
+- **Files with common names save again on Android** after many downloads with the same name, and a failed save no longer replaces the app with the image.
+- **The camera opens from the attachment menu on Android.**
+- **Deleting or editing the first message of a DM invite** now also changes the copy shown on the invite.
+- **An account you signed out of no longer comes back** if you close the page right after.
+- **Rooms in a sub-space you haven't joined no longer show in Home**, and profiles list all the rooms you share with someone.
+- **GIFs play in galleries in the chat.**
+- **The emoji and sticker panel opens without flicker**, and emoji are sharper.
+- **Sheets and pages slide in without a flash or a bounce** on phones.
+- **The chat stays still below an image that changes size.**
+- **The search key on the phone keyboard starts the search.**
+- **Custom emoji show in reply quotes.**
+- **Android no longer offers to fill in your password** when you open the Account page.
+- **People have the same avatar colour in the DM list and the chat.**
+- **Polls show properly in the notification list.**
+- **More of the settings are translated.**
+- **Small visual fixes**, such as unread badges touching the edge of the room list, the sidebar line reaching into the status bar, thin code text on Android and outlines flashing with reduced motion.
+
 ## v1.70.0
 
 ✨ **New**
