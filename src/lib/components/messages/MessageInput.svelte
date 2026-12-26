@@ -3601,11 +3601,13 @@
                                 }}
                             ></video>
                         {:else if item.previewUrl}
-                            <img
-                                src={item.previewUrl}
-                                alt={item.name}
-                                class="w-full h-full object-cover"
-                            />
+                            {#if !item.thumbnailPending}
+                                <img
+                                    src={item.previewUrl}
+                                    alt={item.name}
+                                    class="w-full h-full object-cover"
+                                />
+                            {/if}
                         {:else}
                             <svg
                                 class="w-8 h-8 text-zam-textMuted"

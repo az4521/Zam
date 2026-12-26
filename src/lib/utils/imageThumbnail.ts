@@ -21,6 +21,7 @@
 import { shrinkAnimatedImage } from "./gifToWebp";
 import { maybeDecodeHeif } from "./heif";
 import { isAnimatedJxl } from "./jxl";
+import { createSerialQueue } from "./serialQueue";
 import { encodeStillThumbnail, type StillThumbnail } from "./stillThumbnail";
 import { animatedMime, fitSize, isAnimatedImage } from "./tileImage";
 import { runInUploadWorker } from "./uploadPrep";
@@ -100,6 +101,90 @@ function encodeStill(bitmap: ImageBitmap): Promise<StillThumbnail | null> {
     return runInUploadWorker("encodeStillThumbnail", bitmap, [bitmap]);
 }
 
+/** The whole picture, or null when the browser cannot decode it. */
+async function decodeImage(file: Blob): Promise<ImageBitmap | null> {
+    const options = { imageOrientation: "from-image" } as const;
+    try {
+        return await createImageBitmap(file, options);
+    } catch {
+        const decoded = await maybeDecodeHeif(file, { skipNativeCheck: true });
+        return decoded && createImageBitmap(decoded, options);
+    }
+}
+
+interface PictureSize {
+    w: number;
+    h: number;
+}
+
+// A decoded phone photo takes about 50 MB. Many are often attached together,
+// so only one is held in memory at a time.
+const decodeQueue = createSerialQueue();
+
+/** Decode `file` and pass the picture to `use`. Null when the browser cannot
+ *  decode it. */
+function withImage<T>(
+    file: Blob,
+    use: (bitmap: ImageBitmap, size: PictureSize) => T | Promise<T>,
+): Promise<T | null> {
+    return decodeQueue.run(async () => {
+        const bitmap = await decodeImage(file);
+        if (!bitmap) return null;
+        try {
+            const { width: w, height: h } = bitmap;
+            return w && h ? await use(bitmap, { w, h }) : null;
+        } finally {
+            bitmap.close();
+        }
+    });
+}
+
+function imageSize(file: Blob): Promise<PictureSize | null> {
+    return withImage(file, (_, size) => size);
+}
+
+type StillImage = PictureSize & { still: StillThumbnail | null };
+
+const stillImages = new WeakMap<Blob, Promise<StillImage | null>>();
+
+/** The size and still thumbnail of `file`. Kept per file, because the composer
+ *  shows the same thumbnail that the upload sends. */
+function stillImage(file: Blob): Promise<StillImage | null> {
+    let image = stillImages.get(file);
+    if (!image) {
+        image = withImage(file, async (bitmap, size) => ({
+            ...size,
+            still: await encodeStill(bitmap),
+        }));
+        stillImages.set(file, image);
+        // A later attempt may work.
+        image.catch(() => stillImages.delete(file));
+    }
+    return image;
+}
+
+/**
+ * A small still of a picture attached in the composer. Null when the file
+ * itself should be shown: it is small, animated, or cannot be decoded here.
+ */
+export async function attachmentStill(file: Blob): Promise<Blob | null> {
+    if (file.size < THUMBNAIL_MIN_SOURCE_BYTES || !canDecode(file)) return null;
+    if (await sniffAnimation(file)) return null;
+    try {
+        return (await stillImage(file))?.still?.blob ?? null;
+    } catch {
+        return null;
+    }
+}
+
+/** An SVG decodes through createImageBitmap in some engines only, and is
+ *  usually tiny anyway. */
+function canDecode(file: Blob): boolean {
+    return (
+        file.type !== "image/svg+xml" && typeof createImageBitmap === "function"
+    );
+}
+
 /**
  * Decode `file` and build a thumbnail for it. Returns the full dimensions
  * alone (`blob` null) when the file is small enough not to need one, and null when
@@ -113,72 +198,50 @@ export async function createImageThumbnail(
     | { blob: null; w: number; h: number; animated?: boolean }
     | null
 > {
-    // An SVG decodes through createImageBitmap in some engines only, and is
-    // usually tiny anyway.
-    if (file.type === "image/svg+xml") return null;
-    if (typeof createImageBitmap !== "function") return null;
-    let bitmap: ImageBitmap;
+    if (!canDecode(file)) return null;
     try {
-        bitmap = await createImageBitmap(file, {
-            imageOrientation: "from-image",
-        });
-    } catch {
-        const decoded = await maybeDecodeHeif(file, { skipNativeCheck: true });
-        if (!decoded) return null;
-        try {
-            bitmap = await createImageBitmap(decoded, {
-                imageOrientation: "from-image",
-            });
-        } catch {
-            return null;
-        }
-    }
-    try {
-        const w = bitmap.width;
-        const h = bitmap.height;
-        if (!w || !h) return null;
         const animType = await sniffAnimation(file);
         let animated = animType !== null;
         if (file.size < THUMBNAIL_MIN_SOURCE_BYTES) {
-            return { blob: null, w, h, animated };
+            const size = await imageSize(file);
+            return size && { blob: null, ...size, animated };
         }
+
         if (animType) {
-            const out = await shrinkAnimatedImage(file, animType, (sw, sh) =>
+            const size = await imageSize(file);
+            if (!size) return null;
+            const { w, h } = size;
+            const fit = (sw: number, sh: number) =>
                 fitSize(
                     sw,
                     sh,
                     ANIMATED_THUMBNAIL_EDGE,
                     ANIMATED_THUMBNAIL_EDGE,
-                ),
-            );
+                );
+            const out = await shrinkAnimatedImage(file, animType, fit);
             if (out === "still") animated = false;
             else if (out && out.size < file.size) {
-                const size = fitSize(
-                    w,
-                    h,
-                    ANIMATED_THUMBNAIL_EDGE,
-                    ANIMATED_THUMBNAIL_EDGE,
-                ) ?? { w, h };
+                const thumb = fit(w, h) ?? size;
                 return {
                     blob: out,
                     w,
                     h,
-                    thumbW: size.w,
-                    thumbH: size.h,
-                    animated: true,
+                    thumbW: thumb.w,
+                    thumbH: thumb.h,
+                    animated,
                 };
             }
         }
 
-        const fit = await encodeStill(bitmap);
+        const image = await stillImage(file);
+        if (!image) return null;
+        const { w, h, still } = image;
         // Not worth sending one that saves nothing over the original.
-        if (!fit || fit.blob.size >= file.size) {
+        if (!still || still.blob.size >= file.size) {
             return { blob: null, w, h, animated };
         }
-        return { ...fit, w, h, animated };
+        return { ...still, w, h, animated };
     } catch {
         return null;
-    } finally {
-        bitmap.close();
     }
 }

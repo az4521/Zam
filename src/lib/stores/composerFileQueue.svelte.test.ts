@@ -11,6 +11,12 @@ import {
     clearFileQueue,
 } from "./composerFileQueue.svelte";
 
+const attachmentStill = vi.hoisted(() => vi.fn());
+vi.mock("$lib/utils/imageThumbnail", () => ({
+    THUMBNAIL_MIN_SOURCE_BYTES: 1024,
+    attachmentStill,
+}));
+
 const A = "!a:server";
 const B = "!b:server";
 
@@ -214,6 +220,58 @@ describe("composerFileQueue", () => {
     it("emptying a room by removal leaves an empty queue, not a stale entry", () => {
         const item = addQueuedFile(A, makeFile(), "one.png", null);
         removeQueuedFile(A, item.id);
+        expect(getFileQueue(A)).toEqual([]);
+    });
+});
+
+describe("attachment thumbnails", () => {
+    const photo = () =>
+        new File([new Uint8Array(2048)], "photo.jpg", { type: "image/jpeg" });
+    let finish: (still: Blob | null) => void;
+
+    beforeEach(() => {
+        URL.createObjectURL = vi.fn(() => "blob:still");
+        attachmentStill.mockReturnValue(
+            new Promise((resolve) => (finish = resolve)),
+        );
+    });
+
+    it("shows the small picture once it is ready, and revokes it", async () => {
+        const item = addQueuedFile(A, photo(), "photo.jpg", "blob:photo");
+        expect(item.thumbnailPending).toBe(true);
+
+        finish(new Blob(["still"]));
+        await vi.waitFor(() =>
+            expect(getFileQueue(A)[0]).toMatchObject({
+                thumbnailUrl: "blob:still",
+                thumbnailPending: false,
+            }),
+        );
+
+        removeQueuedFile(A, item.id);
+        expect(revoke).toHaveBeenCalledWith("blob:photo");
+        expect(revoke).toHaveBeenCalledWith("blob:still");
+    });
+
+    it("falls back to the file when no small picture can be made", async () => {
+        addQueuedFile(A, photo(), "photo.jpg", "blob:photo");
+        finish(null);
+        await vi.waitFor(() =>
+            expect(getFileQueue(A)[0]).toMatchObject({
+                previewUrl: "blob:photo",
+                thumbnailUrl: undefined,
+                thumbnailPending: false,
+            }),
+        );
+    });
+
+    it("makes no URL for a file that was removed meanwhile", async () => {
+        const item = addQueuedFile(A, photo(), "photo.jpg", "blob:photo");
+        removeQueuedFile(A, item.id);
+        finish(new Blob(["still"]));
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(URL.createObjectURL).not.toHaveBeenCalled();
         expect(getFileQueue(A)).toEqual([]);
     });
 });
