@@ -3278,19 +3278,28 @@ async function createWindow() {
     // One exception: the call's floating video (src/lib/stores/callPip.svelte.ts),
     // a blank popup the page fills itself. Chromium's own picture-in-picture
     // window prints the page origin on it, our loopback address and port.
-    // Only the app's own page may open a widget window. A widget's frame has
+    // Only the app's own page may open these windows. A widget's frame has
     // no referrer (referrerpolicy="no-referrer"), so a widget cannot open an
     // always-on-top window of its own through this name.
     const fromAppPage = (referrer) => {
         try {
-            return new URL(referrer?.url ?? "").origin === appOrigin;
+            const page = new URL(referrer?.url ?? "");
+            // The bundle widget runner is served from the app's origin too.
+            return (
+                page.origin === appOrigin &&
+                page.pathname !== "/widget-runner.html"
+            );
         } catch {
             return false;
         }
     };
     mainWindow.webContents.setWindowOpenHandler(
         ({ url, frameName, referrer }) => {
-            if (url === "about:blank" && frameName === CALL_PIP_FRAME) {
+            if (
+                url === "about:blank" &&
+                frameName === CALL_PIP_FRAME &&
+                fromAppPage(referrer)
+            ) {
                 const size = pendingCallPipSize ?? { width: 480, height: 270 };
                 pendingCallPipSize = null;
                 return {
@@ -3322,7 +3331,11 @@ async function createWindow() {
                 };
             }
             // The call's pop-out: a normal framed, resizable window the page fills.
-            if (url === "about:blank" && frameName === CALL_POPOUT_FRAME) {
+            if (
+                url === "about:blank" &&
+                frameName === CALL_POPOUT_FRAME &&
+                fromAppPage(referrer)
+            ) {
                 return {
                     action: "allow",
                     overrideBrowserWindowOptions: {
@@ -3419,6 +3432,7 @@ async function createWindow() {
             callPopoutWindows.add(win);
             win.on("closed", () => callPopoutWindows.delete(win));
             win.removeMenu();
+            win.webContents.on("will-navigate", (e) => e.preventDefault());
             win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
             return;
         }
