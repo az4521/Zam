@@ -1,5 +1,25 @@
 import UIKit
 import Capacitor
+import WebKit
+
+/// Passes the page's messages on to Capacitor. Only the main frame is the app;
+/// embedded pages share the message handler and are ignored, as Capacitor does
+/// on Android.
+private final class MainFrameMessages: NSObject, WKScriptMessageHandler {
+    private let target: WKScriptMessageHandler
+
+    init(target: WKScriptMessageHandler) {
+        self.target = target
+    }
+
+    func userContentController(
+        _ controller: WKUserContentController,
+        didReceive message: WKScriptMessage
+    ) {
+        guard message.frameInfo.isMainFrame else { return }
+        target.userContentController(controller, didReceive: message)
+    }
+}
 
 /// The bridge view controller (Main.storyboard points here). Registers the
 /// app's own Capacitor plugins, the iOS counterparts of the ones
@@ -16,6 +36,14 @@ class ZamViewController: CAPBridgeViewController {
     }
 
     override func capacitorDidLoad() {
+        // Capacitor's delegate receives the "bridge" messages itself.
+        if let webView = webView,
+           let handler = webView.navigationDelegate as? WKScriptMessageHandler {
+            let controller = webView.configuration.userContentController
+            controller.removeScriptMessageHandler(forName: "bridge")
+            controller.add(MainFrameMessages(target: handler), name: "bridge")
+        }
+
         bridge?.registerPluginInstance(LinkPagePlugin())
         bridge?.registerPluginInstance(MediaSaverPlugin())
         bridge?.registerPluginInstance(DebugToolsPlugin())
