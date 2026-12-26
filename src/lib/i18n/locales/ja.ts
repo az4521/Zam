@@ -3570,6 +3570,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceCallPanel.disconnect": "切断",
     "voiceCallPanel.moreControls": "その他の通話操作",
     "voiceMessagePlayer.seek": "シーク",
+    "voiceMessagePlayer.speed": "再生速度",
     "voiceMessagePlayer.voiceMessage": "ボイスメッセージ",
     "midiPlayer.play": "再生",
     "midiPlayer.pause": "一時停止",

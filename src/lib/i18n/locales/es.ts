@@ -3986,6 +3986,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/VoiceMessagePlayer.svelte
     "voiceMessagePlayer.seek": "Buscar posición",
+    "voiceMessagePlayer.speed": "Velocidad de reproducción",
     "voiceMessagePlayer.voiceMessage": "Mensaje de voz",
     "midiPlayer.play": "Reproducir",
     "midiPlayer.pause": "Pausar",

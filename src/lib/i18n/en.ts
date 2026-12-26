@@ -3928,6 +3928,7 @@ export const en = {
 
     // src/lib/components/messages/VoiceMessagePlayer.svelte
     "voiceMessagePlayer.seek": "Seek",
+    "voiceMessagePlayer.speed": "Playback speed",
     "voiceMessagePlayer.voiceMessage": "Voice message",
     "midiPlayer.play": "Play",
     "midiPlayer.pause": "Pause",

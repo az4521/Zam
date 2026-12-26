@@ -8,6 +8,11 @@
     } from "$lib/matrix/client";
     import { formatCallDuration } from "$lib/utils/callDuration";
     import { fitWaveform } from "$lib/utils/voiceMessage";
+    import {
+        nextPlaybackSpeed,
+        setPlaybackSpeed,
+        voicePlayback,
+    } from "$lib/utils/playbackSpeed.svelte";
 
     type EncryptedFile = {
         url: string;
@@ -46,6 +51,10 @@
     let mediaDurationMs = $state(0);
     let raf = 0;
     let waveWidth = $state(0);
+
+    $effect(() => {
+        if (audioEl) audioEl.playbackRate = voicePlayback.speed;
+    });
 
     // Each bar needs 2px of width plus a 2px gap; a long stored waveform would
     // otherwise overrun the slot, so shrink it to what fits.
@@ -131,7 +140,9 @@
 </script>
 
 <div
-    class="flex items-center gap-3 p-3 bg-zam-backgroundTertiary rounded-lg mt-1 max-w-sm w-full"
+    role="group"
+    aria-label={t("voiceMessagePlayer.voiceMessage")}
+    class="flex items-center gap-3 p-3 bg-zam-backgroundTertiary rounded-lg mt-1 w-80 max-w-full"
 >
     <!-- svelte-ignore a11y_consider_explicit_label -->
     <button
@@ -159,32 +170,32 @@
     </button>
 
     <div class="flex-1 min-w-0">
-        {#if waveform.length > 0}
-            <div
-                data-tap-target
-                role="slider"
-                tabindex="0"
-                aria-label={t("voiceMessagePlayer.seek")}
-                aria-valuemin="0"
-                aria-valuemax="100"
-                aria-valuenow={Math.round(progress * 100)}
-                class="relative h-6 w-full overflow-hidden"
-                bind:clientWidth={waveWidth}
-                onclick={(e) => seekFromEvent(e, e.currentTarget)}
-                onkeydown={(e) => {
-                    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-                        e.preventDefault();
-                        const delta =
-                            (e.key === "ArrowRight" ? 0.05 : -0.05) * totalMs;
-                        currentMs = Math.min(
-                            totalMs,
-                            Math.max(0, currentMs + delta),
-                        );
-                        if (audioEl && blobUrl)
-                            audioEl.currentTime = currentMs / 1000;
-                    }
-                }}
-            >
+        <div
+            data-tap-target
+            role="slider"
+            tabindex="0"
+            aria-label={t("voiceMessagePlayer.seek")}
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow={Math.round(progress * 100)}
+            class="relative h-6 w-full overflow-hidden cursor-pointer"
+            bind:clientWidth={waveWidth}
+            onclick={(e) => seekFromEvent(e, e.currentTarget)}
+            onkeydown={(e) => {
+                if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                    e.preventDefault();
+                    const delta =
+                        (e.key === "ArrowRight" ? 0.05 : -0.05) * totalMs;
+                    currentMs = Math.min(
+                        totalMs,
+                        Math.max(0, currentMs + delta),
+                    );
+                    if (audioEl && blobUrl)
+                        audioEl.currentTime = currentMs / 1000;
+                }
+            }}
+        >
+            {#if waveform.length > 0}
                 <!-- Base (unplayed) bars -->
                 <div
                     class="absolute inset-0 flex items-center gap-[2px] pointer-events-none"
@@ -209,12 +220,18 @@
                         ></div>
                     {/each}
                 </div>
-            </div>
-        {:else}
-            <p class="text-zam-textPrimary text-xs font-medium truncate">
-                {t("voiceMessagePlayer.voiceMessage")}
-            </p>
-        {/if}
+            {:else}
+                <!-- The sender stored no waveform: a plain line. -->
+                <div
+                    class="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-zam-divider overflow-hidden pointer-events-none"
+                >
+                    <div
+                        class="h-full bg-zam-accent"
+                        style="width: {progress * 100}%"
+                    ></div>
+                </div>
+            {/if}
+        </div>
     </div>
 
     <span
@@ -222,6 +239,15 @@
     >
         {timeLabel}
     </span>
+
+    <button
+        type="button"
+        onclick={() => setPlaybackSpeed(nextPlaybackSpeed(voicePlayback.speed))}
+        title={t("voiceMessagePlayer.speed")}
+        aria-label="{t('voiceMessagePlayer.speed')}: {voicePlayback.speed}x"
+        class="flex-shrink-0 w-10 py-0.5 rounded-full bg-zam-backgroundSecondary text-xs font-semibold tabular-nums text-zam-textSecondary hover:text-zam-textPrimary transition-colors"
+        >{voicePlayback.speed}x</button
+    >
 
     {#if blobUrl}
         <!-- svelte-ignore a11y_media_has_caption -->
