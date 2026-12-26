@@ -110,6 +110,15 @@ export function codeBlocks(node: HTMLElement, params?: CodeBlocksParams) {
         if (destroyed) return;
         const pres = node.querySelectorAll<HTMLElement>("pre");
         if (pres.length === 0) return;
+        if (!fontsHooked) {
+            fontsHooked = true;
+            // Code font loads change block heights without changing the body's
+            // size. Reading `ready` makes the browser lay out the page, so it is
+            // read here, where the blocks are measured anyway.
+            void document.fonts?.ready.then(() => {
+                if (!destroyed && active) schedule();
+            });
+        }
         const cap = codeBlockCapPx(rootFontPx());
         pres.forEach((pre, index) => {
             const code = pre.querySelector<HTMLElement>(":scope > code");
@@ -170,13 +179,6 @@ export function codeBlocks(node: HTMLElement, params?: CodeBlocksParams) {
             active = true;
             node.addEventListener("click", onClick);
             observeResize(node, schedule);
-        }
-        if (!fontsHooked) {
-            fontsHooked = true;
-            // Code font loads change block heights without changing the body's size.
-            void document.fonts?.ready.then(() => {
-                if (!destroyed && active) schedule();
-            });
         }
         schedule();
     }

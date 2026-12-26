@@ -49,6 +49,7 @@
     } from "$lib/webPush";
     import {
         checkNativeNotificationPermission,
+        lastNativeNotificationPermission,
         pushDebug,
         requestNativeNotificationPermission,
         switchPushProvider,
@@ -76,6 +77,7 @@
     import {
         getPushProviderPref,
         getUnifiedPushStatus,
+        lastUnifiedPushStatus,
         unifiedPushSupported,
         type PushProviderPref,
         type UnifiedPushStatus,
@@ -315,10 +317,8 @@
             : Notification.permission;
     }
 
-    // Native starts as "granted" so the row doesn't flash in before the
-    // async check says otherwise.
     let permission = $state<NotificationPermission | "unsupported">(
-        nativeApp ? "granted" : currentPermission(),
+        nativeApp ? lastNativeNotificationPermission() : currentPermission(),
     );
     let permissionLoading = $state(false);
 
@@ -327,7 +327,7 @@
 
     // ── Push service (Android): FCM or a UnifiedPush distributor ──────────
     const pushServiceSupported = unifiedPushSupported();
-    let upStatus = $state<UnifiedPushStatus | null>(null);
+    let upStatus = $state<UnifiedPushStatus | null>(lastUnifiedPushStatus());
     let pushPref = $state<PushProviderPref>(getPushProviderPref());
     let pushSwitching = $state(false);
     // pushDebug is a plain object; mirror the bit this panel shows.
@@ -740,7 +740,7 @@
         </section>
     {/if}
 
-    {#if pushServiceSupported && upStatus}
+    {#if pushServiceSupported}
         <section data-setting-anchor="notif-push-service">
             <p class="section-heading mb-2">
                 {t("notificationSettings.pushService")}
@@ -753,7 +753,7 @@
                     variant="row"
                     label={t("notificationSettings.pushService")}
                     value={pushSelectValue}
-                    disabled={pushSwitching}
+                    disabled={pushSwitching || !upStatus}
                     onchange={(e) => pickPushService(e.currentTarget.value)}
                 >
                     <option value="auto"
@@ -762,13 +762,13 @@
                         )}</option
                     >
                     <option value="fcm"
-                        >{upStatus.fcmAvailable
+                        >{upStatus?.fcmAvailable !== false
                             ? t("notificationSettings.pushServiceFcm")
                             : t(
                                   "notificationSettings.pushServiceFcmUnavailable",
                               )}</option
                     >
-                    {#each upStatus.distributors as d (d.packageName)}
+                    {#each upStatus?.distributors ?? [] as d (d.packageName)}
                         <option value={`up:${d.packageName}`}
                             >{t("notificationSettings.pushServiceUnifiedPush", {
                                 label: d.label,
@@ -788,7 +788,7 @@
                     {t("notificationSettings.pushServiceActiveNone")}
                 {/if}
             </p>
-            {#if upStatus.distributors.length === 0}
+            {#if upStatus?.distributors.length === 0}
                 <p class="text-xs text-zam-textMuted mt-1">
                     {t("notificationSettings.pushServiceNoDistributor")}
                 </p>

@@ -207,14 +207,25 @@ export const roomsState = $state({
     draftDm: null as { userId: string; encrypt: boolean } | null,
 });
 
+// Every bump recomputes the whole sidebar. A sync delivers its rooms one after
+// another and each of them bumps, so bumps this close together share one tick.
+const UNREAD_TICK_GAP_MS = 100;
+
 let unreadTickQueued = false;
+let lastUnreadTickAt = -Infinity;
+
 export function bumpUnreadTick(): void {
     if (unreadTickQueued) return;
     unreadTickQueued = true;
-    queueMicrotask(() => {
+
+    const tick = () => {
         unreadTickQueued = false;
+        lastUnreadTickAt = performance.now();
         roomsState.unreadTick++;
-    });
+    };
+    const wait = lastUnreadTickAt + UNREAD_TICK_GAP_MS - performance.now();
+    if (wait > 0) setTimeout(tick, wait);
+    else queueMicrotask(tick);
 }
 
 /**

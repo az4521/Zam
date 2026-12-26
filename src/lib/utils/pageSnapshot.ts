@@ -4,14 +4,9 @@
 //
 // A snapshot is only a stand-in: never base a destructive action on one.
 
-import {
-    readScoped,
-    removeScoped,
-    writeScoped,
-} from "$lib/utils/scopedStorage";
+import { readScoped, writeScoped } from "$lib/utils/scopedStorage";
 
-const PAGES = ["security", "account", "profile"] as const;
-export type SnapshotPage = (typeof PAGES)[number];
+export type SnapshotPage = "security" | "account" | "profile";
 
 const storageKey = (page: SnapshotPage) => `page-snapshot:${page}`;
 
@@ -43,9 +38,4 @@ export function writePageSnapshot<T>(
         userId,
         JSON.stringify({ version: APP_VERSION, data }),
     );
-}
-
-/** Forget every page of an account that is removed from this device. */
-export function clearPageSnapshots(userId: string): void {
-    for (const page of PAGES) removeScoped(storageKey(page), userId);
 }

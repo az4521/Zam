@@ -4,6 +4,7 @@
  * draws a whole photo, which is long enough to stop the page from scrolling and
  * animating. Driven by $lib/utils/uploadPrep.ts.
  */
+import { createSerialQueue } from "$lib/utils/serialQueue";
 import { encodeStillThumbnail } from "$lib/utils/stillThumbnail";
 import { stripLocationMetadata } from "$lib/utils/stripMetadata";
 import { prefixThumbnail } from "$lib/utils/thumbnailPrefix";
@@ -24,8 +25,15 @@ export interface JobRequest {
 export type JobResponse =
     { id: number; output: JobOutput<JobName> } | { id: number; error: string };
 
-self.onmessage = async (e: MessageEvent<JobRequest>) => {
-    const { id, job, input } = e.data;
+// Most jobs read a whole file into memory, so many files attached together are
+// handled one after another.
+const queue = createSerialQueue();
+
+self.onmessage = (e: MessageEvent<JobRequest>) => {
+    void queue.run(() => runJob(e.data));
+};
+
+async function runJob({ id, job, input }: JobRequest): Promise<void> {
     const scope = self as DedicatedWorkerGlobalScope;
     try {
         const run = jobs[job] as (
@@ -39,4 +47,4 @@ self.onmessage = async (e: MessageEvent<JobRequest>) => {
             error: err instanceof Error ? err.message : String(err),
         } satisfies JobResponse);
     }
-};
+}

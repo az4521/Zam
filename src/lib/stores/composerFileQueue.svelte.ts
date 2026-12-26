@@ -13,6 +13,10 @@
 
 import type { ReusableMedia } from "$lib/matrix/favouriteFile";
 import { imageMimeHint } from "$lib/utils/attachmentMime";
+import {
+    attachmentStill,
+    THUMBNAIL_MIN_SOURCE_BYTES,
+} from "$lib/utils/imageThumbnail";
 import { preUploads } from "./preUploads.svelte";
 
 export type QueuedFile = {
@@ -22,9 +26,11 @@ export type QueuedFile = {
     name: string;
     /** Object URL for image and video previews, null otherwise. */
     previewUrl: string | null;
-    /** A small picture of the file (a data: URL) for the attachment strip, when
-     *  there already is one. Decoding a whole photo for it stalls phones. */
+    /** A small picture of the file for the attachment strip. Showing the whole
+     *  photo there stalls phones. */
     thumbnailUrl?: string;
+    /** `thumbnailUrl` is still being made. */
+    thumbnailPending?: boolean;
     /** Sent as a direct file offer (matrix/fileTransfer) instead of uploaded. */
     direct: boolean;
     /** Media already on the server (a starred GIF): sent by reference, not
@@ -76,6 +82,11 @@ export function addQueuedFile(
         name,
         previewUrl,
         thumbnailUrl,
+        thumbnailPending:
+            !!previewUrl &&
+            !thumbnailUrl &&
+            !file.type.startsWith("video/") &&
+            file.size >= THUMBNAIL_MIN_SOURCE_BYTES,
         direct,
         reuse,
         gif,
@@ -86,7 +97,29 @@ export function addQueuedFile(
         ...queueState.queues,
         [roomId]: [...(queueState.queues[roomId] ?? []), item],
     };
+    if (item.thumbnailPending) void addThumbnail(roomId, item);
     return item;
+}
+
+async function addThumbnail(
+    roomId: string,
+    { id, file }: QueuedFile,
+): Promise<void> {
+    const still = await attachmentStill(file);
+    const queue = queueState.queues[roomId];
+    if (!queue?.some((q) => q.id === id)) return;
+    const thumbnailUrl = still ? URL.createObjectURL(still) : undefined;
+    queueState.queues = {
+        ...queueState.queues,
+        [roomId]: queue.map((q) =>
+            q.id === id ? { ...q, thumbnailUrl, thumbnailPending: false } : q,
+        ),
+    };
+}
+
+function revokeUrls({ previewUrl, thumbnailUrl }: QueuedFile): void {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    if (thumbnailUrl) URL.revokeObjectURL(thumbnailUrl);
 }
 
 export function removeQueuedFile(roomId: string, id: string): void {
@@ -95,7 +128,7 @@ export function removeQueuedFile(roomId: string, id: string): void {
     const item = queue.find((q) => q.id === id);
     if (!item) return;
     preUploads.discard(id);
-    if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+    revokeUrls(item);
     const next = queue.filter((q) => q.id !== id);
     const queues = { ...queueState.queues };
     if (next.length > 0) queues[roomId] = next;
@@ -195,7 +228,7 @@ export function clearFileQueue(roomId: string): void {
     if (!queue) return;
     for (const item of queue) {
         preUploads.discard(item.id);
-        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+        revokeUrls(item);
     }
     const queues = { ...queueState.queues };
     delete queues[roomId];

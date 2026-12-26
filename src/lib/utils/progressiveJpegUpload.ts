@@ -2,6 +2,10 @@ import type {
     JpegProgressiveRequest,
     JpegProgressiveResponse,
 } from "$lib/workers/jpegProgressive.worker";
+import { createSerialQueue } from "./serialQueue";
+
+// Each photo is read into memory when its turn comes, not all of them up front.
+const queue = createSerialQueue();
 
 let worker: Worker | null = null;
 let nextId = 0;
@@ -61,7 +65,9 @@ export async function progressiveJpegForUpload(file: File): Promise<File> {
             return file;
         }
         if (typeof Worker === "undefined") return file;
-        const out = await convertInWorker(await file.arrayBuffer());
+        const out = await queue.run(async () =>
+            convertInWorker(await file.arrayBuffer()),
+        );
         if (!out) return file;
         return new File([out], file.name, {
             type: file.type || "image/jpeg",

@@ -575,7 +575,10 @@ import {
     waitForCryptoEngineIdle,
     getCachedDeviceDisplayNames,
     ENGINE_IDLE_TIMEOUT_MS,
+    deleteCryptoStore,
+    deleteDatabaseWithOutcome,
 } from "$lib/matrix/crypto";
+import { deletePackSheets } from "$lib/matrix/packSheets";
 export { getCachedDeviceDisplayNames };
 import { mxcToHttp, resetMediaUploadSizeLimit, sendFile } from "./media";
 import { getCryptoDbName } from "$lib/utils/cryptoStore";
@@ -783,11 +786,48 @@ function getLocalStorage(): Storage | undefined {
     }
 }
 
-function getSyncDbName(userId: string, deviceId: string): string {
+function getSyncDbName(
+    userId: string,
+    deviceId: string,
+    sliding = isSlidingSyncEnabled(userId),
+): string {
     // Sliding sync feeds the store differently from /sync v2, so the two never
     // share a cache: flipping the toggle must not replay one's data as the other's.
-    const suffix = isSlidingSyncEnabled(userId) ? "sliding-sync" : "sync";
+    const suffix = sliding ? "sliding-sync" : "sync";
     return `matrix-client:${encodeURIComponent(userId)}:${encodeURIComponent(deviceId)}:${suffix}`;
+}
+
+/** Delete one of an account's sync stores, under the name the SDK gives it. */
+async function deleteSyncDb(name: string): Promise<void> {
+    const factory = getIndexedDBFactory();
+    if (factory)
+        await deleteDatabaseWithOutcome(
+            factory,
+            `matrix-js-sdk:${name}`,
+            5_000,
+        );
+}
+
+/**
+ * Delete everything cached for an account that is not running and leaves this
+ * device: its rooms and messages, encryption store, search index and pack
+ * images. The running account goes through logout().
+ */
+export async function deleteStoredAccountData(
+    userId: string,
+    deviceId: string,
+): Promise<void> {
+    const key = snapshotKey(userId, deviceId);
+    await Promise.all([
+        deleteCryptoStore(userId, deviceId),
+        deleteEventIndex(userId, deviceId),
+        deleteSyncDb(getSyncDbName(userId, deviceId, true)),
+        deleteSyncDb(getSyncDbName(userId, deviceId, false)),
+        deleteSnapshot(key),
+        deleteHierarchies(key),
+        deleteMediaSizes(key),
+        deletePackSheets(userId),
+    ]);
 }
 
 /** A refreshed OAuth token pair, handed to whoever persists the session. */
@@ -2910,6 +2950,7 @@ export async function logout(): Promise<void> {
             );
             // Decrypted message text: must not outlive the session.
             void deleteEventIndex(userId, deviceId);
+            void deletePackSheets(userId);
         }
         resetRoomListCache();
         resetHierarchyCache();
@@ -2950,6 +2991,15 @@ export async function logout(): Promise<void> {
                 if (userId && deviceId) {
                     await dropMirror(
                         cryptoDbNames(getCryptoDbName(userId, deviceId)),
+                    );
+                    // clearStores() below only knows the store in use. The
+                    // other one is left from before sliding sync was switched.
+                    void deleteSyncDb(
+                        getSyncDbName(
+                            userId,
+                            deviceId,
+                            !isSlidingSyncEnabled(userId),
+                        ),
                     );
                 }
                 return client.clearStores(
@@ -10152,14 +10202,14 @@ export async function sendReadReceipt(event: MatrixEvent): Promise<void> {
     // Reading the room ends a "mark as unread", as the spec asks. Before the
     // guard below: the receipt is usually already on the newest event then.
     if (room && getMarkedUnread(room)) void clearMarkedUnread(roomId);
+    // The room can be missing: at app start the timeline shows the cached room
+    // before sync has delivered the live one.
+    const serverReadUpTo =
+        room && myUserId ? room.getEventReadUpTo(myUserId, true) : null;
     if (
-        room &&
-        myUserId &&
-        (receiptAlreadySent(
-            roomId,
-            eventId,
-            room.getEventReadUpTo(myUserId, true),
-        ) ||
+        receiptAlreadySent(roomId, eventId, serverReadUpTo) ||
+        (room &&
+            myUserId &&
             // Our server receipt sits on an event the SDK cannot place (a
             // reaction whose parent was not loaded when it arrived) and is not
             // older than this event: it already covers it, and sending this
@@ -10168,7 +10218,7 @@ export async function sendReadReceipt(event: MatrixEvent): Promise<void> {
             // failed must not block the retry.
             receiptCoversEvent({
                 sdkRead: false,
-                receiptPlaced: room.getEventReadUpTo(myUserId, true) !== null,
+                receiptPlaced: serverReadUpTo !== null,
                 receiptTs: ownReceiptTs(room, myUserId, true),
                 eventTs: event.getTs(),
             }))

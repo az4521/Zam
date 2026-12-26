@@ -715,10 +715,26 @@ function toNotificationPermission(receive: string): NotificationPermission {
 export async function checkNativeNotificationPermission(): Promise<NotificationPermission> {
     try {
         const p = await PushNotifications.checkPermissions();
+        pushDebug.permission = p.receive;
         return toNotificationPermission(p.receive);
     } catch {
         return "default";
     }
+}
+
+/** The permission as last read since the app started. Counts as granted until
+ *  then, so the row that asks for it does not flash in. */
+export function lastNativeNotificationPermission(): NotificationPermission {
+    if (pushDebug.permission === "unknown") return "granted";
+    return toNotificationPermission(pushDebug.permission);
+}
+
+/** Read what Settings → Notifications shows before the user gets there, so
+ *  that the page does not move once it is open. */
+export function preloadNotificationSettings(): void {
+    if (!Capacitor.isNativePlatform()) return;
+    void checkNativeNotificationPermission();
+    void getUnifiedPushStatus();
 }
 
 /** Ask for the OS permission, then (if granted) finish push setup that

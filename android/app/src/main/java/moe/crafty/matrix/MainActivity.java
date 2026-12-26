@@ -141,8 +141,12 @@ public class MainActivity extends BridgeActivity {
         }
         // After the bridge, which sets debugging from the build type.
         DebugToolsPlugin.applySaved(this);
-        // Staged share copies the web layer never released (app killed mid-read).
-        new Thread(() -> SharedIncomingFiles.sweep(this), "shared-sweep").start();
+        // Staged share copies the web layer never released (app killed mid-read),
+        // and old pictures from message notifications.
+        new Thread(() -> {
+            SharedIncomingFiles.sweep(this);
+            MatrixMessagingService.sweepNotificationImages(this);
+        }, "cache-sweep").start();
         // Only a FRESH launch carries a fresh action. A recreated activity
         // (savedInstanceState) gets its old intent back, and Recents relaunches
         // with the task's original intent: acting on either again would re-send

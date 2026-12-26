@@ -248,15 +248,35 @@ final class NativeVaultStore {
 
     private static JSONObject mirrorDrop(SQLiteDatabase db, JSONObject a) throws JSONException {
         String name = a.getString("db");
+        int deleted;
         db.beginTransaction();
         try {
-            db.execSQL("DELETE FROM records WHERE db=?", new Object[] { name });
-            db.execSQL("DELETE FROM dbs WHERE db=?", new Object[] { name });
+            deleted = db.delete("records", "db=?", new String[] { name })
+                + db.delete("dbs", "db=?", new String[] { name });
             db.setTransactionSuccessful();
         } finally {
             db.endTransaction();
         }
+        if (deleted > 0) eraseDeleted(db);
         return new JSONObject();
+    }
+
+    /**
+     * SQLite can leave deleted rows readable in the file until something
+     * reuses their pages. A signed-out account's keys must be gone, so the
+     * file is rewritten without them and the write-ahead log emptied.
+     * Best-effort: the rows themselves are deleted either way.
+     */
+    private static void eraseDeleted(SQLiteDatabase db) {
+        try {
+            db.execSQL("VACUUM");
+            try (Cursor c = db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null)) {
+                c.moveToFirst();
+            }
+        } catch (RuntimeException e) {
+            // Another connection is reading, or the disk is full; the next
+            // drop tries again.
+        }
     }
 
     private static JSONObject mirrorList(SQLiteDatabase db) throws JSONException {

@@ -71,11 +71,23 @@ const EMPTY_STATUS: UnifiedPushStatus = {
     fcmAvailable: false,
 };
 
+let lastStatus: UnifiedPushStatus | null = null;
+
+/** The status as last read since the app started, for a page to show at once. */
+export function lastUnifiedPushStatus(): UnifiedPushStatus | null {
+    return lastStatus;
+}
+
 export async function getUnifiedPushStatus(): Promise<UnifiedPushStatus> {
     if (!unifiedPushSupported()) return EMPTY_STATUS;
     try {
         const s = await UnifiedPush.getStatus();
-        return { ...EMPTY_STATUS, ...s, distributors: s.distributors ?? [] };
+        lastStatus = {
+            ...EMPTY_STATUS,
+            ...s,
+            distributors: s.distributors ?? [],
+        };
+        return lastStatus;
     } catch {
         return EMPTY_STATUS;
     }
