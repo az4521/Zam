@@ -4,6 +4,12 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.70.2
+
+🔄 **Changed**
+
+- **A Done button in the photo sheet of the phone apps.** It appears once you pick a photo or video, shows how many you picked, and closes the sheet.
+
 ## v1.70.1
 
 ✨ **New**
