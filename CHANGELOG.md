@@ -4,6 +4,43 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.70.0
+
+✨ **New**
+
+- **A reworked phone interface.** Settings, room settings, Explore rooms, threads and new polls open as full pages that slide in, with a back arrow at the top. Menus, dialogs and choice lists open as sheets from the bottom of the screen and stay above the keyboard. Thanks to KraXen72 for building it.
+- **Settings are easier to scan.** They are now grouped rows with icons, short hints and switches, on desktop too. Room settings use the same list and show their current values.
+- **DM invites are hard to miss.** They count in the Home badge (or the Direct messages badge if you split Home), and the newest three show at the top of the list.
+- **See the first message of a DM invite before you accept it.** It is sent end-to-end encrypted, and shows when the person inviting you uses this version or later.
+- **Hide unread dots for muted rooms.** A new setting in Settings > Appearance, off by default. Mentions and rooms you mark as unread still show.
+- **One panel for emoji, stickers and GIFs on phones.** It stays open as you switch tabs, and keeps what you typed in the search.
+- **More colours for custom themes.** Raised rows, raised rows in sheets, secondary buttons and switches that are off can each have their own colour.
+- **Show your password while signing in**, with a new button in the password field.
+
+🔄 **Changed**
+
+- **Zam draws behind the system bars on Android and iOS**, and the bar icons follow your theme.
+- **Easier to use by touch.** Switches and the buttons in the room header and message box are larger, buttons light up only while pressed, and controls that needed a mouse to appear can be reached on touchscreens.
+- **The on-screen keyboard's Enter key says what it does**, such as search, next or send.
+- **Pick permissions by role name on phones**, from a list of the room's roles.
+- **Notifications are grouped by day**, with a dot on unread ones and the room's name on invites.
+- **Threads show who replied**, and forwarding a message shows where each room is.
+- **Direct messages and group chats no longer have a # in front of their name.**
+- **A softer highlight for the selected room**, and matching menus, buttons, fields and polls across the app.
+- **Deleting an emoji or sticker pack asks in Zam's own dialog.**
+- **Security status says when recovery is what's not set up.**
+- **The apps no longer talk about "your browser".** If the microphone or camera is blocked, they point you to the system settings.
+
+🐛 **Fixed**
+
+- **Copy image copies the full-size picture again on desktop**, and JPEGs stay JPEGs when you paste them into apps that support it.
+- **Large phone photos you send load using their own preview**, so they no longer fall back to a separate WebP thumbnail.
+- **Opening a thread no longer selects its first message.**
+- **No more extra blank lines around lists, headings and code** in messages.
+- **Mentions have a straight edge** that doesn't shift the text.
+- **Jump and Unpin are always visible on touchscreens** in pinned messages.
+- **Room settings show the server's member count.**
+
 ## v1.69.15
 
 🔄 **Changed**
