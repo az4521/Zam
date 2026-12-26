@@ -491,6 +491,24 @@ describe("installEncryptGuard", () => {
         expect(onCryptoEvent).toHaveBeenCalledTimes(1);
         expect(encryptEvent).toHaveBeenCalledTimes(2);
     });
+
+    it("reads a key's recipients before the key is shared", async () => {
+        const { backend, encryptEvent } = makeBackend();
+        const getEncryptionTargetMembers = vi.fn(() => Promise.resolve([]));
+        const room = { ...makeRoom({}), getEncryptionTargetMembers };
+        mod.installEncryptGuard(backend as never, "@me:example.org");
+        await send(backend, { getWireContent: () => ({}) }, room);
+        expect(
+            getEncryptionTargetMembers.mock.invocationCallOrder[0],
+        ).toBeLessThan(encryptEvent.mock.invocationCallOrder[0]);
+    });
+
+    it("still sends when the recipients can't be read", async () => {
+        const { backend, encryptEvent } = makeBackend();
+        mod.installEncryptGuard(backend as never, "@me:example.org");
+        await send(backend, { getWireContent: () => ({}) }, makeRoom({}));
+        expect(encryptEvent).toHaveBeenCalledTimes(1);
+    });
 });
 
 describe("getEventShield", () => {

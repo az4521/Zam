@@ -22,6 +22,7 @@ import { clearTinyAvatars } from "$lib/utils/avatarTiny";
 import { takeQuickReplyStashes } from "$lib/utils/notifReplyStash";
 import { clearThemeCacheLocal } from "$lib/utils/themeStorage";
 import { clearInvitePreviews } from "$lib/utils/invitePreview";
+import { clearRoomKeyRecipients } from "$lib/utils/roomKeyRecipients";
 import { syncServiceWorkerAccounts } from "$lib/swAccounts";
 import { isValidPushTag, newPushTag } from "$lib/utils/pushTag";
 import {
@@ -235,6 +236,7 @@ export async function removeAccountById(
     await Promise.all([
         persist(),
         clearInvitePreviews(userId),
+        clearRoomKeyRecipients(userId),
         // Reading an account's unsent notification replies also deletes them.
         expired ? undefined : takeQuickReplyStashes(userId),
     ]);

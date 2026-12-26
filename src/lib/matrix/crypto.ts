@@ -66,7 +66,11 @@ import type {
 import { createDirectMessage, holdSlidingSyncRoom } from "$lib/matrix/client";
 import { VerificationPhaseValue } from "$lib/utils/verification";
 import { getClient } from "$lib/matrix/runtime";
-import { attachKeyBackfill } from "$lib/matrix/keyBackfill";
+import {
+    attachKeyBackfill,
+    keyRecipients,
+    recordKeyRecipients,
+} from "$lib/matrix/keyBackfill";
 import { attachFileTransfer } from "$lib/matrix/fileTransfer";
 import { attachInvitePreviews } from "$lib/matrix/invitePreview";
 import { installRekeyRepair } from "$lib/matrix/rekeyRepair";
@@ -559,7 +563,7 @@ export async function initCrypto(
         detachInvitePreviews = attachInvitePreviews(client);
         // Every send goes through the backend's encryptEvent, which throws when
         // the room has no in-memory encryptor. Configure the room first.
-        installEncryptGuard(cryptoApi as CryptoSyncHooks | null);
+        installEncryptGuard(cryptoApi as CryptoSyncHooks | null, userId);
         if (!(await installRekeyRepair(cryptoApi, { userId, deviceId })))
             console.warn("[matrix] can't watch for re-keyed sessions");
         bootMark("rekey-repair-done");
@@ -1074,16 +1078,25 @@ function buildSyntheticEncryptionEvent(
  * Wrap the backend's encryptEvent so a send into a room whose encryptor was
  * never built (the in-memory map is filled only by the sync loop, so it is
  * empty after a resume or restart from cache) configures the room first.
- * Idempotent: a backend already wrapped is left alone.
+ * With `ownUserId`, the recipients of each new room key are recorded for
+ * keyBackfill. Idempotent: a backend already wrapped is left alone.
  */
-export function installEncryptGuard(backend: CryptoSyncHooks | null): void {
+export function installEncryptGuard(
+    backend: CryptoSyncHooks | null,
+    ownUserId?: string,
+): void {
     if (!backend?.encryptEvent) return;
     const original = backend.encryptEvent;
     if ((original as unknown as Record<symbol, unknown>)[ENCRYPT_GUARD_MARK])
         return;
     const guarded = async (event: MatrixEvent, room: Room): Promise<void> => {
         await configureRoomOn(backend, room);
+        // Read before the key is shared: that takes network requests, and
+        // someone who joins meanwhile is not a recipient.
+        const recipients = ownUserId ? keyRecipients(room) : null;
         await original.call(backend, event, room);
+        if (ownUserId && recipients)
+            void recordKeyRecipients(ownUserId, event, room.roomId, recipients);
     };
     Object.defineProperty(guarded, ENCRYPT_GUARD_MARK, { value: true });
     backend.encryptEvent = guarded;

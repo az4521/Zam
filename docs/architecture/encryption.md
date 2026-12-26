@@ -37,6 +37,13 @@ over sync) sends a second one that withdraws or replaces the copy. A deletion is
 it wins over a copy that arrives later. Previews live in IndexedDB because the push decryptor can be the
 one to receive them.
 
+**Lost room keys** (`matrix/keyBackfill.ts`). A session that never got a room key asks the sender's
+sessions for it over Olm. The answer starts at the key's first message, so it only goes to someone the key
+was for from the start: `utils/roomKeyRecipients.ts` records the room's members when a new key's first
+message is encrypted (from `installEncryptGuard`, read before the key is shared), in IndexedDB, for 60 days
+and at most 500 keys per account. A recipient's device must have been known then, or be signed by its owner.
+Without a record only our own verified sessions get an answer.
+
 ## Native vault (`nativeVault.ts`, `idbMirror.ts`)
 
 A small copy of what must survive Chromium storage loss, kept outside Chromium. It holds the

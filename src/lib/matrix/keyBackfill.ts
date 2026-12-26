@@ -14,9 +14,9 @@
 //   - a session that can't find the key for a message waits a moment (the
 //     key often lands just after the message), then asks the sender's
 //     sessions for that session id;
-//   - the sender session that created that key re-sends it, if the requester
-//     is in the room and could have read those messages anyway (see
-//     answerRefusal);
+//   - the sender session that created that key re-sends it, if it shared the
+//     key with that user when it made it (utils/roomKeyRecipients) and the
+//     requester is still in the room (see answerRefusal);
 //   - the requester imports it, but only if it asked for that session and the
 //     key came from the very device that created it (see responseRefusal),
 //     which is what an original m.room_key share proves too.
@@ -29,11 +29,20 @@
 // requestRoomKeys is the manual version, for a "request keys" button.
 
 import { ClientEvent, MatrixEventEvent } from "matrix-js-sdk";
-import type { MatrixClient, MatrixEvent } from "matrix-js-sdk";
+import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
 import { CryptoEvent } from "matrix-js-sdk/lib/crypto-api";
-import type { CryptoApi } from "matrix-js-sdk/lib/crypto-api";
+import type {
+    CryptoApi,
+    DeviceVerificationStatus,
+} from "matrix-js-sdk/lib/crypto-api";
 import { isUserBlocked } from "$lib/stores/ignoredUsers.svelte";
 import { readScoped } from "$lib/utils/scopedStorage";
+import {
+    loadRoomKeyRecipients,
+    megolmMessageIndex,
+    saveRoomKeyRecipients,
+    type RoomKeyRecipients,
+} from "$lib/utils/roomKeyRecipients";
 
 export const KEY_REQUEST_TYPE = "moe.crafty.room_key_request";
 export const KEY_RESPONSE_TYPE = "moe.crafty.room_key";
@@ -89,9 +98,7 @@ const MANUAL_CODES = new Set([
 export function deviceAllowed(
     crypto: CryptoApi,
     ownUserId: string,
-    status: Awaited<
-        ReturnType<CryptoApi["getDeviceVerificationStatus"]>
-    > | null,
+    status: DeviceVerificationStatus | null,
 ): boolean {
     if (!status) return false;
     if (crypto.globalBlacklistUnverifiedDevices && !status.isVerified())
@@ -126,11 +133,75 @@ export function requestRoomKeys(event: MatrixEvent): Promise<void> {
     return manualRequest?.(event) ?? Promise.resolve();
 }
 
+/** The user ids a message sent to `room` now is for. Null when unknown. */
+export async function keyRecipients(room: Room): Promise<string[] | null> {
+    try {
+        const members = await room.getEncryptionTargetMembers();
+        return members.map((m) => m.userId);
+    } catch (err) {
+        console.warn("[key-backfill] couldn't read a room's recipients", err);
+        return null;
+    }
+}
+
+/**
+ * Remember who a new key of ours goes to. Called after `event` was encrypted,
+ * with the keyRecipients read before that; only the first message of a key
+ * counts, since the room can have gained members by the later ones. Never
+ * throws.
+ */
+export async function recordKeyRecipients(
+    ownUserId: string,
+    event: MatrixEvent,
+    roomId: string,
+    recipients: Promise<string[] | null>,
+): Promise<void> {
+    try {
+        const { session_id, ciphertext } = event.getWireContent();
+        if (typeof session_id !== "string") return;
+        if (megolmMessageIndex(ciphertext) !== 0) return;
+        const at = Date.now();
+        const users = await recipients;
+        if (!users) return;
+        await saveRoomKeyRecipients(ownUserId, session_id, {
+            roomId,
+            at,
+            users,
+        });
+    } catch (err) {
+        console.warn("[key-backfill] couldn't record a key's recipients", err);
+    }
+}
+
+/**
+ * Whether the device asking was meant to have the key from its first message.
+ * Our own verified sessions always are. Anyone else had to be a recipient when
+ * the key was made, on a device we knew then or one its owner has signed since.
+ */
+export function keyWasForDevice(input: {
+    ownVerifiedDevice: boolean;
+    roomId: string;
+    requester: string;
+    record: RoomKeyRecipients | null;
+    /** When this session first saw the device (ms), if it knows it. */
+    deviceFirstSeen: number | null;
+    /** Signed by its owner, whose identity has not changed unnoticed. */
+    signedByOwner: boolean;
+}): boolean {
+    if (input.ownVerifiedDevice) return true;
+    const { record, deviceFirstSeen } = input;
+    if (!record || record.roomId !== input.roomId) return false;
+    if (!record.users.includes(input.requester)) return false;
+    return (
+        input.signedByOwner ||
+        (deviceFirstSeen !== null && deviceFirstSeen <= record.at)
+    );
+}
+
 /**
  * Why we won't re-send one of our room keys to the device asking, or null to
- * send it. The export starts at the key's first message, so the requester
- * must be someone who may read the room's history anyway: joined, and the
- * room's history shared with members.
+ * send it. The export starts at the key's first message, so the key must have
+ * been for that device from the start (keyWasForDevice).
  */
 export function answerRefusal(input: {
     /** The request arrived Olm-encrypted from a device we know. */
@@ -140,6 +211,8 @@ export function answerRefusal(input: {
     historyVisibility: string | null;
     /** We created this key ourselves (it isn't one we received). */
     ownKey: boolean;
+    /** The key was meant for that device when it was made. */
+    wasRecipient: boolean;
     /** The requesting device passes our "who gets keys" settings. */
     deviceAllowed: boolean;
 }): string | null {
@@ -152,6 +225,7 @@ export function answerRefusal(input: {
     )
         return `history visibility is ${input.historyVisibility}`;
     if (!input.ownKey) return "not a key this session created";
+    if (!input.wasRecipient) return "the key was not shared with it";
     if (!input.deviceAllowed) return "device excluded by our settings";
     return null;
 }
@@ -206,6 +280,11 @@ interface ExportHooks {
                 hasBeenImported(): boolean;
             }) => boolean,
         ): Promise<string>;
+        getDevice(
+            userId: unknown,
+            deviceId: unknown,
+            timeoutSecs?: number,
+        ): Promise<{ firstTimeSeen(): bigint } | undefined>;
     };
 }
 
@@ -295,6 +374,33 @@ export function attachKeyBackfill(client: MatrixClient): () => void {
         );
     }
 
+    async function wasRecipient(
+        roomId: string,
+        sessionId: string,
+        requester: string,
+        deviceId: string,
+        status: DeviceVerificationStatus | null,
+    ): Promise<boolean> {
+        const machine = (engine() as unknown as ExportHooks).olmMachine;
+        if (!machine) return false;
+        const { DeviceId, UserId } =
+            await import("@matrix-org/matrix-sdk-crypto-wasm");
+        const [record, device, owner] = await Promise.all([
+            loadRoomKeyRecipients(ownUserId!, sessionId),
+            machine.getDevice(new UserId(requester), new DeviceId(deviceId), 0),
+            engine().getUserVerificationStatus(requester),
+        ]);
+        return keyWasForDevice({
+            ownVerifiedDevice:
+                requester === ownUserId && !!status?.isVerified(),
+            roomId,
+            requester,
+            record,
+            deviceFirstSeen: device ? Number(device.firstTimeSeen()) : null,
+            signedByOwner: !!status?.signedByOwner && !owner.needsUserApproval,
+        });
+    }
+
     async function answer(payload: ReceivedToDevice): Promise<void> {
         const { message, encryptionInfo } = payload;
         const roomId = message.content.room_id;
@@ -327,6 +433,16 @@ export function attachKeyBackfill(client: MatrixClient): () => void {
             requesterJoined: room?.getMember(requester)?.membership === "join",
             historyVisibility: room?.getHistoryVisibility() ?? null,
             ownKey: keys.length === 1,
+            wasRecipient:
+                keys.length === 1 &&
+                !!deviceId &&
+                (await wasRecipient(
+                    roomId,
+                    sessionId,
+                    requester,
+                    deviceId,
+                    status,
+                )),
             deviceAllowed: deviceAllowed(engine(), ownUserId!, status),
         });
         if (refusal) {
