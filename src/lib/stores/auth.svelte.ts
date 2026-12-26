@@ -82,12 +82,16 @@ export function loadStoredSession(): StoredSession | null {
 
 /**
  * Voluntary sign-out of the active account. The registry activates the
- * successor account (if any) so the next visit to "/" restores it.
+ * successor account (if any) so the next visit to "/" restores it. Resolves
+ * once the account's stored data is deleted.
  */
-export function clearSession(): void {
+export function clearSession(): Promise<void> {
     const active: StoredAccount | null = getActiveAccount();
-    if (active) removeAccountById(active.userId);
+    const removed = active
+        ? removeAccountById(active.userId)
+        : Promise.resolve();
     resetAuthState();
+    return removed;
 }
 
 /**
@@ -97,7 +101,7 @@ export function clearSession(): void {
  */
 export function expireActiveSession(): void {
     const active: StoredAccount | null = getActiveAccount();
-    if (active) removeAccountById(active.userId, true);
+    if (active) void removeAccountById(active.userId, true);
     clearActiveAccount();
     resetAuthState();
 }

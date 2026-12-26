@@ -3434,8 +3434,12 @@
             logout(),
             new Promise((resolve) => setTimeout(resolve, 4000)),
         ]);
-        // Clear local session and leave.
-        clearSession();
+        // Clear local session and leave. Leaving stops writes still running, so
+        // they get a moment to finish.
+        await Promise.race([
+            clearSession(),
+            new Promise((resolve) => setTimeout(resolve, 2000)),
+        ]);
         window.location.replace("/");
     }
 
