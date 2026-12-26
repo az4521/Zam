@@ -3039,6 +3039,10 @@
         return queued ? "picked" : undefined;
     }
 
+    const galleryPickCount = $derived(
+        Object.keys(galleryPicks).filter((uri) => galleryPickState(uri)).length,
+    );
+
     async function toggleGalleryItem(item: GalleryItem, thumbnailUrl?: string) {
         const { uri } = item;
         if (galleryPickState(uri)) {
@@ -3380,6 +3384,7 @@
             ? () => openAddWidgetDialog(roomId)
             : undefined}
         {galleryPickState}
+        {galleryPickCount}
         onToggleGalleryItem={toggleGalleryItem}
     />
 {/snippet}

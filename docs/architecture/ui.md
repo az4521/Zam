@@ -49,7 +49,8 @@ features rarely branch on them:
 | `FullPage`, `PhonePages`      | full page                                     | the caller's dialog |
 
 - **Attachments.** In the Android and iOS apps the composer's "+" opens a sheet with the phone's
-  photos (`GalleryGrid`, `nativeGallery.ts`, `GalleryPlugin` on both platforms). Browsers cannot
+  photos (`GalleryGrid`, `nativeGallery.ts`, `GalleryPlugin` on both platforms). A tapped
+  photo is attached at once; the Done button only closes the sheet. Browsers cannot
   list photos, so they get the desktop options menu, as does an older app without the plugin.
 - **Colours.** Rows, fields and cards use `zam-raised` on a page and `zam-raisedInSheet` in a sheet.
   In the AMOLED theme the other surfaces are all `#000000`, so a part without these is invisible.

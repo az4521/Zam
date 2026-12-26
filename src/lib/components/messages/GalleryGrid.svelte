@@ -146,8 +146,9 @@
         </button>
     </div>
 {:else if access !== null}
+    <!-- The bottom padding clears the sheet's bar and its Done button. -->
     <div
-        class="h-full overflow-y-auto overscroll-contain scrollbar-hide px-1.5 pb-20"
+        class="h-full overflow-y-auto overscroll-contain scrollbar-hide px-1.5 pb-36"
         onscroll={onScroll}
     >
         {#if access === "limited"}

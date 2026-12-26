@@ -9,6 +9,7 @@
         Camera,
         CalendarClock,
         ChartColumn,
+        Check,
         Clock,
         FileText,
         Gamepad2,
@@ -49,6 +50,8 @@
         onAddWidget?: () => void;
         /** For the photo grid of the sheet. */
         galleryPickState?: (uri: string) => GalleryPickState | undefined;
+        /** How many photos are picked; from one on, the sheet has a Done button. */
+        galleryPickCount?: number;
         onToggleGalleryItem?: (
             item: GalleryItem,
             thumbnailUrl?: string,
@@ -73,6 +76,7 @@
         onScheduleMessage,
         onAddWidget,
         galleryPickState,
+        galleryPickCount = 0,
         onToggleGalleryItem,
     }: Props = $props();
 
@@ -352,6 +356,19 @@
                     onToggle={onToggleGalleryItem}
                 />
             </div>
+            {#if galleryPickCount > 0}
+                <!-- The picked photos are already attached, so this only closes. -->
+                <button
+                    type="button"
+                    onclick={onClose}
+                    class="absolute bottom-[4.75rem] end-4 h-12 ps-4 pe-5 flex items-center gap-2 rounded-full bg-zam-accent text-white text-[15px] font-medium shadow-xl active:brightness-125"
+                >
+                    <Check size={20} strokeWidth={3} />
+                    <span
+                        >{t("securitySettings.done")} ({galleryPickCount})</span
+                    >
+                </button>
+            {/if}
         {/if}
         <div
             class="absolute bottom-2 inset-x-4 h-14 flex overflow-hidden rounded-xl bg-zam-backgroundSecondary border border-zam-divider shadow-xl"
