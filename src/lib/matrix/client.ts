@@ -10152,14 +10152,14 @@ export async function sendReadReceipt(event: MatrixEvent): Promise<void> {
     // Reading the room ends a "mark as unread", as the spec asks. Before the
     // guard below: the receipt is usually already on the newest event then.
     if (room && getMarkedUnread(room)) void clearMarkedUnread(roomId);
+    // The room can be missing: at app start the timeline shows the cached room
+    // before sync has delivered the live one.
+    const serverReadUpTo =
+        room && myUserId ? room.getEventReadUpTo(myUserId, true) : null;
     if (
-        room &&
-        myUserId &&
-        (receiptAlreadySent(
-            roomId,
-            eventId,
-            room.getEventReadUpTo(myUserId, true),
-        ) ||
+        receiptAlreadySent(roomId, eventId, serverReadUpTo) ||
+        (room &&
+            myUserId &&
             // Our server receipt sits on an event the SDK cannot place (a
             // reaction whose parent was not loaded when it arrived) and is not
             // older than this event: it already covers it, and sending this
@@ -10168,7 +10168,7 @@ export async function sendReadReceipt(event: MatrixEvent): Promise<void> {
             // failed must not block the retry.
             receiptCoversEvent({
                 sdkRead: false,
-                receiptPlaced: room.getEventReadUpTo(myUserId, true) !== null,
+                receiptPlaced: serverReadUpTo !== null,
                 receiptTs: ownReceiptTs(room, myUserId, true),
                 eventTs: event.getTs(),
             }))
