@@ -5008,7 +5008,11 @@
                  own header renders the root without a handler. -->
             {#if isThreadRoot && onOpenThread}
                 <button
-                    onclick={() => onOpenThread?.(eventId)}
+                    onclick={(e) => {
+                        // a tap on the row itself would select the message
+                        e.stopPropagation();
+                        onOpenThread?.(eventId);
+                    }}
                     class="flex w-fit max-w-full items-center gap-1.5 h-[26px] mt-0.5 ps-[5px] pe-2 rounded text-xs text-zam-textMuted bg-zam-raisedInSheet border border-zam-divider hover:border-zam-accent/50 transition-colors"
                     title={t("messageItem.openThread")}
                 >

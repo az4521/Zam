@@ -373,6 +373,7 @@
     let threadJumpEventId = $state<string | null>(null);
     function openThread(rootEventId: string) {
         threadRootId = rootEventId;
+        clearSelectedMessage();
         closeSidebar();
     }
     function closeThread() {
