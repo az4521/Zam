@@ -5,6 +5,27 @@ import {
     type ImageCancelState,
 } from "$lib/utils/offscreenImage";
 
+/**
+ * `observeShared` with the element that scrolls `node` as its root. Finding that
+ * element reads computed styles. While rows are being added, each such read
+ * makes the browser compute them again, so it waits for the next frame, when
+ * all rows are in place.
+ */
+function observeInScroller(
+    node: Element,
+    rootMargin: string,
+    listener: (entry: IntersectionObserverEntry) => void,
+): () => void {
+    let stop: (() => void) | undefined;
+    const frame = requestAnimationFrame(() => {
+        stop = observeShared(node, scrollParent(node), rootMargin, listener);
+    });
+    return () => {
+        cancelAnimationFrame(frame);
+        stop?.();
+    };
+}
+
 /** A full scroller-height on each side: a row that is about to scroll in keeps
  *  its image in flight, one that has gone well past stops fetching it. */
 export const CANCEL_MARGIN = "100% 0px";
@@ -53,8 +74,6 @@ export function cancelOffscreenImage(
         };
     }
 
-    const root = scrollParent(node);
-
     /** While cancelled, watch the `src` attribute: if the owner writes one
      *  (its update may land after ours), cancel it again at once. */
     function watch(on: boolean) {
@@ -90,13 +109,13 @@ export function cancelOffscreenImage(
         watch(state.cancelled);
     }
 
-    const stopNear = observeShared(node, root, CANCEL_MARGIN, (entry) => {
+    const stopNear = observeInScroller(node, CANCEL_MARGIN, (entry) => {
         // A fullscreen element is drawn outside its scroller, so it reads as
         // gone; it is never cancelled.
         near = entry.isIntersecting || inFullscreen(node);
         apply();
     });
-    const stopView = observeShared(node, root, "0px", (entry) => {
+    const stopView = observeInScroller(node, "0px", (entry) => {
         // "auto" in view, not "high": an image must never tie with sync.
         node.fetchPriority = entry.isIntersecting ? "auto" : "low";
     });
@@ -165,17 +184,12 @@ export function onceNear(node: Element, onNear: () => void): () => void {
     let done = false;
     let release: (() => void) | undefined;
     // An observer may report synchronously, before `release` exists.
-    release = observeShared(
-        node,
-        scrollParent(node),
-        CANCEL_MARGIN,
-        (entry) => {
-            if (done || !entry.isIntersecting) return;
-            done = true;
-            release?.();
-            onNear();
-        },
-    );
+    release = observeInScroller(node, CANCEL_MARGIN, (entry) => {
+        if (done || !entry.isIntersecting) return;
+        done = true;
+        release?.();
+        onNear();
+    });
     if (done) release();
     return () => {
         done = true;
