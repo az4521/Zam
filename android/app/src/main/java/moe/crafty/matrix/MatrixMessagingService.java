@@ -2016,6 +2016,18 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         return BitmapFactory.decodeByteArray(data, 0, data.length, opts);
     }
 
+    private static java.io.File notificationImageDir(Context ctx) {
+        return new java.io.File(ctx.getCacheDir(), "notif-images");
+    }
+
+    /** Delete pictures older than a day. Also run once per app start. */
+    static void sweepNotificationImages(Context ctx) {
+        java.io.File[] files = notificationImageDir(ctx).listFiles();
+        if (files == null) return;
+        long cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000;
+        for (java.io.File f : files) if (f.lastModified() < cutoff) f.delete();
+    }
+
     /**
      * Write the picture where the system UI can read it: an app-private cache
      * file behind the FileProvider, granted to System UI for this URI only.
@@ -2023,11 +2035,9 @@ public class MatrixMessagingService extends FirebaseMessagingService {
      */
     private static Uri saveNotificationImage(Context ctx, Bitmap bmp) {
         try {
-            java.io.File dir = new java.io.File(ctx.getCacheDir(), "notif-images");
+            java.io.File dir = notificationImageDir(ctx);
             if (!dir.isDirectory() && !dir.mkdirs()) return null;
-            long cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000;
-            java.io.File[] old = dir.listFiles();
-            if (old != null) for (java.io.File f : old) if (f.lastModified() < cutoff) f.delete();
+            sweepNotificationImages(ctx);
             // PNG: a JPEG turned transparent pictures black and smeared the
             // text and edges of small graphics such as game invites.
             java.io.File out = java.io.File.createTempFile("img", ".png", dir);
