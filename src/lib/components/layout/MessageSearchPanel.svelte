@@ -17,8 +17,9 @@
         getRoomMembers,
         getRoom,
         getRooms,
-        getRoomsInSpace,
-        getSpaceChildIds,
+        findSpaceForRoom,
+        getJoinedSubspaceIds,
+        getRoomsUnderSpace,
         getDirectParentSpaceIds,
         getRoomDisplayName,
     } from "$lib/matrix/client";
@@ -123,22 +124,21 @@
     let localAbort: AbortController | null = null;
     let selectedIdx = $state(0);
 
-    function isJoinedSpace(id: string): boolean {
-        const r = getRoom(id);
-        return !!r && r.isSpaceRoom() && r.getMyMembership() === "join";
-    }
-
     /** "This space" scope for the current room: its direct parent space and
      *  every joined room below it. Null when the room is in no space. */
     const spaceScope = $derived.by(() => {
         void roomsState.roomsTick;
         if (!room) return null;
+        // A room in a sub-space we are not in counts as in the space above it.
+        const direct = getDirectParentSpaceIds(room.roomId);
+        const above = direct.length ? null : findSpaceForRoom(room.roomId);
         return resolveSpaceSearchScope({
-            directParentIds: getDirectParentSpaceIds(room.roomId),
+            directParentIds: above ? [above] : direct,
             activeSpaceId: roomsState.activeSpaceId,
             parentsOf: (id) => getDirectParentSpaceIds(id),
-            getRoomIdsInSpace: (id) => getRoomsInSpace(id).map((r) => r.roomId),
-            getSubspaceIds: (id) => getSpaceChildIds(id).filter(isJoinedSpace),
+            getRoomIdsInSpace: (id) =>
+                getRoomsUnderSpace(id).map((r) => r.roomId),
+            getSubspaceIds: getJoinedSubspaceIds,
         });
     });
     /** Global page opened from a space: that space and its joined rooms. */
@@ -147,8 +147,8 @@
         if (!isGlobal || !spaceId) return null;
         return resolveSpaceSearchRooms(
             spaceId,
-            (id) => getRoomsInSpace(id).map((r) => r.roomId),
-            (id) => getSpaceChildIds(id).filter(isJoinedSpace),
+            (id) => getRoomsUnderSpace(id).map((r) => r.roomId),
+            getJoinedSubspaceIds,
         );
     });
     /** The space whose rooms the search covers, in either host. */

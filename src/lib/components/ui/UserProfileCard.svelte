@@ -45,6 +45,7 @@
         getKnownUserAvatarUrl,
         getKnownUserDisplayName,
         getMemberAvatar,
+        fetchMutualRoomIds,
         getMutualRoomsWith,
         getMyPowerRank,
         getUserPowerLevel,
@@ -332,10 +333,28 @@
             : nameColourFor(userId),
     );
 
+    // The local member lists only know who has been seen this session, so ask
+    // the server as well.
+    let serverMutual = $state.raw<{ userId: string; ids: string[] } | null>(
+        null,
+    );
+    $effect(() => {
+        const id = userId;
+        if (!id || isSelf || preview) return;
+        let cancelled = false;
+        void fetchMutualRoomIds(id).then((ids) => {
+            if (!cancelled && ids) serverMutual = { userId: id, ids };
+        });
+        return () => (cancelled = true);
+    });
+
     const mutual = $derived.by(() => {
         void roomsState.roomsTick;
         if (!userId || isSelf) return { shown: [], moreCount: 0, total: 0 };
-        const rooms = getMutualRoomsWith(userId);
+        const rooms = getMutualRoomsWith(
+            userId,
+            serverMutual?.userId === userId ? serverMutual.ids : [],
+        );
         const directIds = getDirectRoomIds();
         return {
             ...summarizeMutualRooms(

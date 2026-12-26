@@ -89,8 +89,8 @@
         getRoomNotificationSetting,
         setRoomNotificationSetting,
         getParentSpaceIds,
-        getRoomsInSpace,
-        getSpaceChildIds,
+        getJoinedSubspaceIds,
+        getRoomsUnderSpace,
         type RoomNotificationSetting,
         type CustomEmoji,
     } from "$lib/matrix/client";
@@ -362,11 +362,8 @@
             if (isSpace) {
                 const ids = collectSpaceAndDescendantRoomIds(room.roomId, {
                     roomsInSpace: (id) =>
-                        getRoomsInSpace(id).map((r) => r.roomId),
-                    childSpaceIds: (id) =>
-                        getSpaceChildIds(id).filter(
-                            (cid) => getRoom(cid)?.isSpaceRoom() ?? false,
-                        ),
+                        getRoomsUnderSpace(id).map((r) => r.roomId),
+                    childSpaceIds: getJoinedSubspaceIds,
                 });
                 await mapWithConcurrency(ids, 4, (id) =>
                     setRoomNotificationSetting(id, setting),

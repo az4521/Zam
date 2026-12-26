@@ -226,6 +226,7 @@ import {
 } from "$lib/matrix/registration";
 import { resolveDisplayName } from "$lib/utils/displayName";
 import { nestedSpaceIds, topLevelSpaceOf } from "$lib/utils/spaceTree";
+import { spaceRoomIds } from "$lib/utils/spaceRooms";
 import { contextWindowCaughtUpToLive } from "$lib/utils/timelineWindow";
 import {
     CHANNEL_KEY,
@@ -3638,6 +3639,36 @@ export function getSpaceChildIds(spaceId: string): string[] {
     return ids;
 }
 
+function isJoinedSpace(roomId: string): boolean {
+    const r = lookupRoom(roomId);
+    return (
+        !!r &&
+        r.isSpaceRoom() &&
+        r.getMyMembership() === "join" &&
+        !pendingLeaves.has(roomId)
+    );
+}
+
+/**
+ * getSpaceChildIds plus the children of sub-spaces we have NOT joined, as far
+ * as their /hierarchy listings have been read (see utils/spaceRooms). This is
+ * what "in this space" means everywhere outside the space's own editing UI: a
+ * room joined through such a sub-space belongs to the space, not to Home.
+ */
+export function getSpaceRoomIds(spaceId: string): string[] {
+    return spaceRoomIds(spaceId, {
+        isJoinedSpace,
+        childIdsOf: getSpaceChildIds,
+        listingOf: (id) => hierarchyCache.get(id),
+    });
+}
+
+/** Joined sub-spaces a space lists directly. With getRoomsUnderSpace on each,
+ *  a recursive walk covers every joined room below the space. */
+export function getJoinedSubspaceIds(spaceId: string): string[] {
+    return getSpaceChildIds(spaceId).filter(isJoinedSpace);
+}
+
 /**
  * Find a space (top-level, joined) that contains the given room as a child.
  * Returns null if the room isn't in any space (i.e. it's a home/DM/orphan room).
@@ -3646,7 +3677,12 @@ export function getSpaceChildIds(spaceId: string): string[] {
 export function findSpaceForRoom(roomId: string): string | null {
     // A room inside a sub-space opens under its top-level space, where the
     // sub-space renders as a category; the sub-space itself is not on the rail.
-    const parents = getDirectParentSpaceIds(roomId);
+    let parents = getDirectParentSpaceIds(roomId);
+    // Else through a sub-space we are not in, drawn as a category too.
+    if (!parents.length)
+        parents = getSpaces()
+            .filter((s) => getSpaceRoomIds(s.roomId).includes(roomId))
+            .map((s) => s.roomId);
     if (!parents.length) return null;
     const nested = getNestedSpaceIds();
     for (const p of parents) {
@@ -3676,8 +3712,17 @@ export function getDirectParentSpaceIds(roomId: string): string[] {
     return result;
 }
 
+/** Joined rooms a space lists directly. */
 export function getRoomsInSpace(spaceId: string): Room[] {
-    const childIds = getSpaceChildIds(spaceId);
+    return joinedRoomsOf(getSpaceChildIds(spaceId));
+}
+
+/** getRoomsInSpace plus joined rooms in sub-spaces we have not joined. */
+export function getRoomsUnderSpace(spaceId: string): Room[] {
+    return joinedRoomsOf(getSpaceRoomIds(spaceId));
+}
+
+function joinedRoomsOf(childIds: readonly string[]): Room[] {
     const hidden = getSoftIgnoredRoomIds();
     return childIds
         .map((id) => lookupRoom(id))
@@ -3784,9 +3829,7 @@ export function getDirectRoomIds(): Set<string> {
 export function getOrphanRooms(): Room[] {
     const allSpaceChildIds = new Set<string>();
     getSpaces().forEach((space) => {
-        getSpaceChildIds(space.roomId).forEach((id) =>
-            allSpaceChildIds.add(id),
-        );
+        getSpaceRoomIds(space.roomId).forEach((id) => allSpaceChildIds.add(id));
     });
 
     const directIds = getDirectRoomIds();
@@ -3849,7 +3892,7 @@ export function getRoomClassification(
     const spaceChildIds = new Map<string, readonly string[]>();
     for (const d of rooms) {
         if (!d.isSpace || d.membership !== "join" || d.pendingLeave) continue;
-        spaceChildIds.set(d.roomId, getSpaceChildIds(d.roomId));
+        spaceChildIds.set(d.roomId, getSpaceRoomIds(d.roomId));
     }
 
     const buckets = classifyRooms({
@@ -10292,11 +10335,8 @@ export async function markSpaceAsRead(spaceId: string): Promise<void> {
     if (!matrixClient) return;
     const roomIds = collectSpaceDescendantRoomIds(
         spaceId,
-        (id) => getRoomsInSpace(id).map((r) => r.roomId),
-        (id) =>
-            getSpaceChildIds(id).filter(
-                (cid) => matrixClient?.getRoom(cid)?.isSpaceRoom() ?? false,
-            ),
+        (id) => getRoomsUnderSpace(id).map((r) => r.roomId),
+        getJoinedSubspaceIds,
     );
     await mapWithConcurrency(roomIds, 6, (id) => markRoomAsRead(id));
 }
@@ -10713,6 +10753,56 @@ function setHierarchyCache(spaceId: string, list: SpaceChildInfo[]): void {
         if (oldest === undefined) break;
         hierarchyCache.delete(oldest);
         hierarchyFetchedAt.delete(oldest);
+    }
+    for (const cb of hierarchyListeners) cb();
+}
+
+const hierarchyListeners = new Set<() => void>();
+
+/** A space listing was read or restored: which rooms count as being in a
+ *  space (getSpaceRoomIds) may have changed. Returns the unsubscribe. */
+export function onSpaceListingsChanged(cb: () => void): () => void {
+    hierarchyListeners.add(cb);
+    return () => hierarchyListeners.delete(cb);
+}
+
+const MAX_LISTING_WARMUP = 40;
+
+/**
+ * Read the listings that decide whether Home's rooms are really in a space
+ * through a sub-space we have not joined. Opening a space reads them too, but
+ * until then such a room would sit in Home. One request at a time, only for
+ * spaces with no saved listing, so in practice once per device.
+ */
+export async function warmSpaceListings(): Promise<void> {
+    const owner = captureClient();
+    const queue = getSpaces()
+        .filter((s) => getSpaceChildIds(s.roomId).length > 0)
+        .map((s) => ({ id: s.roomId, joinedParent: s.roomId, depth: 0 }));
+    const seen = new Set(queue.map((q) => q.id));
+    let requests = 0;
+    for (let i = 0; i < queue.length; i++) {
+        const { id, joinedParent, depth } = queue[i];
+        let listing = hierarchyCache.get(id) ?? null;
+        if (!listing) {
+            if (requests >= MAX_LISTING_WARMUP) return;
+            // A full cache would only evict listings in use.
+            if (hierarchyCache.size >= MAX_HIERARCHY_CACHE) return;
+            if (getRoomClassification(null).orphanRooms.length === 0) return;
+            requests++;
+            listing = await fetchSpaceHierarchy(
+                id,
+                depth > 0 ? joinedParent : undefined,
+                depth || 1,
+            ).catch(() => null);
+            if (!ownedClient(owner)) return;
+        }
+        for (const child of listing ?? []) {
+            if (!child.isSpace || seen.has(child.roomId)) continue;
+            seen.add(child.roomId);
+            if (isJoinedSpace(child.roomId)) continue;
+            queue.push({ id: child.roomId, joinedParent, depth: depth + 1 });
+        }
     }
 }
 
@@ -16456,14 +16546,39 @@ export interface MutualRoomInfo {
     name: string;
 }
 
-/** Non-space rooms both the current user and `userId` are joined to, DM rooms
- *  with that user excluded (a shared DM is not a "mutual room"). */
-export function getMutualRoomsWith(userId: string): MutualRoomInfo[] {
+/**
+ * Ids of the rooms we share with `userId` as the server knows them, or null
+ * when it has no mutual rooms API or the request failed.
+ */
+export async function fetchMutualRoomIds(
+    userId: string,
+): Promise<string[] | null> {
+    if (!matrixClient) return null;
+    try {
+        if (!(await matrixClient.doesServerSupportMutualRooms())) return null;
+        return await matrixClient.getMutualRooms(userId);
+    } catch (err) {
+        console.warn("Failed to fetch mutual rooms:", err);
+        return null;
+    }
+}
+
+/**
+ * Non-space rooms both the current user and `userId` are joined to, DM rooms
+ * with that user excluded (a shared DM is not a "mutual room"). Members load
+ * lazily, so on its own this only finds rooms where that user has already been
+ * seen this session; `serverRoomIds` (fetchMutualRoomIds) supplies the rest.
+ */
+export function getMutualRoomsWith(
+    userId: string,
+    serverRoomIds: readonly string[] = [],
+): MutualRoomInfo[] {
     if (!matrixClient) return [];
     const direct = matrixClient
         .getAccountData(EventType.Direct)
         ?.getContent() as Record<string, string[]> | undefined;
     const dmRoomIds = new Set(direct?.[userId] ?? []);
+    const fromServer = new Set(serverRoomIds);
     return matrixClient
         .getRooms()
         .filter(
@@ -16471,7 +16586,8 @@ export function getMutualRoomsWith(userId: string): MutualRoomInfo[] {
                 !room.isSpaceRoom() &&
                 !dmRoomIds.has(room.roomId) &&
                 room.getMyMembership() === "join" &&
-                room.getMember(userId)?.membership === "join",
+                (fromServer.has(room.roomId) ||
+                    room.getMember(userId)?.membership === "join"),
         )
         .map((room) => ({
             roomId: room.roomId,

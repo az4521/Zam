@@ -305,6 +305,9 @@
     import {
         getRoomClassification,
         getRoomsInSpace,
+        isRoomListLoading,
+        onSpaceListingsChanged,
+        warmSpaceListings,
         getSpaceLayout,
         getPinnedRooms,
         getSpaceChildSignature,
@@ -2611,6 +2614,13 @@
         const stopTrackingViewport = trackViewport();
 
         const unsubRooms = onRoomUpdate(() => scheduleRefreshRooms());
+        const unsubListings = onSpaceListingsChanged(scheduleRefreshRooms);
+        // Well after boot: it only moves rooms between Home and their space.
+        let listingWarmTimer = setTimeout(function warm() {
+            if (isRoomListLoading())
+                listingWarmTimer = setTimeout(warm, 15_000);
+            else void warmSpaceListings();
+        }, 15_000);
         // Room updates that resolved between the first refreshRooms() and
         // this subscription (e.g. state seeding right after PREPARED) would
         // otherwise never re-derive the lists — catch up once.
@@ -3373,6 +3383,8 @@
             stopAccountPoller = null;
             unsubNativeAnswer();
             unsubNativeTap();
+            unsubListings();
+            clearTimeout(listingWarmTimer);
             if ("serviceWorker" in navigator) {
                 navigator.serviceWorker.removeEventListener(
                     "message",

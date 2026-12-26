@@ -18,7 +18,7 @@
     import {
         getRooms,
         getSpaces,
-        getSpaceChildIds,
+        getSpaceRoomIds,
         getDirectRoomIds,
         getRoomMentionLink,
         sendComposerContent,
@@ -716,7 +716,7 @@
         const spaceNames = new Map(spaces.map((s) => [s.roomId, s.name]));
         const parents = parentSpaceMap(
             spaces.map((s) => s.roomId),
-            getSpaceChildIds,
+            getSpaceRoomIds,
         );
         const direct = getDirectRoomIds();
         const active = roomsState.activeSpaceId;

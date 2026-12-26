@@ -39,7 +39,9 @@
         getRoomTags,
         getRoomCreatedTs,
         toggleRoomTag,
+        getJoinedSubspaceIds,
         getRoomsInSpace,
+        getRoomsUnderSpace,
         reorderRoomTag,
         reorderSpaceChild,
         setRoomTagOrderRaw,
@@ -870,9 +872,19 @@
         const rooms = getRoomsInSpace(spaceId);
         // A space we are not in has no local child state: the rooms of it we
         // did join come from its /hierarchy listing instead.
-        if (rooms.length === 0) {
+        // (A space we left may keep some state: the listing fills the rest.)
+        if (
+            rooms.length === 0 ||
+            getRoom(spaceId)?.getMyMembership() !== "join"
+        ) {
+            const known = new Set(rooms.map((r) => r.roomId));
             for (const h of hierarchy ?? []) {
-                if (h.isSpace || !isJoinedNow(h) || isChannelThread(h.roomId))
+                if (
+                    h.isSpace ||
+                    known.has(h.roomId) ||
+                    !isJoinedNow(h) ||
+                    isChannelThread(h.roomId)
+                )
                     continue;
                 const r = getRoom(h.roomId);
                 if (r && !r.isSpaceRoom()) rooms.push(r);
@@ -1214,11 +1226,8 @@
         void roomsState.roomsTick;
         void roomsState.unreadTick;
         const ids = collectSpaceAndDescendantRoomIds(spaceId, {
-            roomsInSpace: (id) => getRoomsInSpace(id).map((r) => r.roomId),
-            childSpaceIds: (id) =>
-                getSpaceChildIds(id).filter(
-                    (c) => getRoom(c)?.isSpaceRoom() ?? false,
-                ),
+            roomsInSpace: (id) => getRoomsUnderSpace(id).map((r) => r.roomId),
+            childSpaceIds: getJoinedSubspaceIds,
         });
         let unread = false;
         let alert = false;

@@ -25,7 +25,8 @@
         leaveRoom,
         setSpaceLayout,
         getShownUnreadInfo,
-        getRoomsInSpace,
+        getJoinedSubspaceIds,
+        getRoomsUnderSpace,
         getSpaceChildIds,
         getNestedSpaceIds,
         getRoom,
@@ -143,7 +144,7 @@
                 pings: [],
             };
         visited.add(spaceId);
-        const rooms = getRoomsInSpace(spaceId);
+        const rooms = getRoomsUnderSpace(spaceId);
         let unread = false;
         let highlight = false;
         let loud = false;
@@ -164,9 +165,7 @@
             redCounts.push(m.red);
             pingCounts.push(m.pings);
         }
-        for (const childId of getSpaceChildIds(spaceId)) {
-            const child = getRoom(childId);
-            if (!child?.isSpaceRoom()) continue;
+        for (const childId of getJoinedSubspaceIds(spaceId)) {
             const info = getSpaceNotifs(childId, visited);
             if (info.loud) {
                 loud = true;
@@ -257,11 +256,9 @@
         const out: Room[] = [];
         for (const spaceId of spaceIds) {
             const ids = collectSpaceAndDescendantRoomIds(spaceId, {
-                roomsInSpace: (id) => getRoomsInSpace(id).map((r) => r.roomId),
-                childSpaceIds: (id) =>
-                    getSpaceChildIds(id).filter(
-                        (cid) => getRoom(cid)?.isSpaceRoom() ?? false,
-                    ),
+                roomsInSpace: (id) =>
+                    getRoomsUnderSpace(id).map((r) => r.roomId),
+                childSpaceIds: getJoinedSubspaceIds,
             });
             for (const id of ids) {
                 if (seen.has(id)) continue;
@@ -983,11 +980,8 @@
         closeModal();
         // Apply to the space room itself and all its rooms recursively.
         const allRoomIds = collectSpaceAndDescendantRoomIds(spaceId, {
-            roomsInSpace: (id) => getRoomsInSpace(id).map((r) => r.roomId),
-            childSpaceIds: (id) =>
-                getSpaceChildIds(id).filter(
-                    (cid) => getRoom(cid)?.isSpaceRoom() ?? false,
-                ),
+            roomsInSpace: (id) => getRoomsUnderSpace(id).map((r) => r.roomId),
+            childSpaceIds: getJoinedSubspaceIds,
         });
         await mapWithConcurrency(allRoomIds, 4, (id) =>
             setRoomNotificationSetting(id, setting),

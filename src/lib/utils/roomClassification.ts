@@ -23,7 +23,8 @@ export interface ClassificationInput<T> {
     /** Room ids named by `m.direct` account data. */
     directIds: ReadonlySet<string>;
     /**
-     * JOINED spaces only, space id → ordered child room ids. This feeds the
+     * JOINED spaces only, space id → ordered child room ids, including those
+     * of sub-spaces we have not joined (client.ts getSpaceRoomIds). Feeds the
      * orphan test ONLY: master's `getOrphanRooms` derives its child set from
      * `getSpaces()`, which is join-filtered, so the children of a space we are
      * leaving (or were removed from) really are orphans.

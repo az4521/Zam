@@ -13,7 +13,7 @@
         getRoomAvatar,
         getRoomDisplayName,
         getDirectRoomIds,
-        getSpaceChildIds,
+        getSpaceRoomIds,
         getSpaces,
     } from "$lib/matrix/client";
     import { closeModal, interfaceState } from "$lib/stores/interface.svelte";
@@ -53,7 +53,7 @@
     );
     const spaceParents = parentSpaceMap(
         spaces.map((space) => space.roomId),
-        getSpaceChildIds,
+        getSpaceRoomIds,
     );
     const directIds = getDirectRoomIds();
 
