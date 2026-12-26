@@ -57,6 +57,7 @@
         ownShownUserId,
     } from "$lib/stores/ownProfile.svelte";
     import { verificationStatusState } from "$lib/stores/verificationStatus.svelte";
+    import { preloadNotificationSettings } from "$lib/push";
     import { pageSlide } from "$lib/utils/pageTransition";
     import { settingsIcon } from "$lib/utils/settingsIcons";
 
@@ -66,6 +67,8 @@
     }
 
     let { onClose, onLogout }: Props = $props();
+
+    preloadNotificationSettings();
 
     // null = "nothing drilled into yet": the mobile category list, or the
     // desktop default panel. Kept across a viewport change in both directions
