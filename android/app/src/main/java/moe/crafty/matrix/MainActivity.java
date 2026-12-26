@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.view.WindowManager;
 
+import androidx.activity.EdgeToEdge;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.app.RemoteInput;
 
@@ -111,6 +112,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PushDecryptPlugin.class);
         registerPlugin(PluginNativePlugin.class);
         registerPlugin(DebugToolsPlugin.class);
+        registerPlugin(WindowColorPlugin.class);
         registerPlugin(ProxyPlugin.class);
         registerPlugin(HistoryPrefetchPlugin.class);
         registerPlugin(ScreenSharePlugin.class);
@@ -126,6 +128,15 @@ public class MainActivity extends BridgeActivity {
             super.onCreate(savedInstanceState);
         } finally {
             inOnCreate = false;
+        }
+        // The page draws behind the system bars on every Android version, not
+        // only from 15 on; SystemBars passes it their sizes. After super.onCreate,
+        // which replaces the launch theme: enabling it creates the window's view,
+        // and with the launch theme that has a title bar.
+        EdgeToEdge.enable(this);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // Without this, three-button navigation gets a translucent strip.
+            getWindow().setNavigationBarContrastEnforced(false);
         }
         // After the bridge, which sets debugging from the build type.
         DebugToolsPlugin.applySaved(this);

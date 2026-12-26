@@ -107,7 +107,7 @@
     }
 </script>
 
-<section class="rounded bg-zam-backgroundTertiary px-4 py-4 space-y-4">
+<section class="rounded bg-zam-raised px-4 py-4 space-y-4">
     <div>
         <p class="text-sm font-medium text-zam-textPrimary">
             {t("keyExportSettings.exportOrImportRoomKeys")}
@@ -130,6 +130,7 @@
             {t("keyExportSettings.export")}
         </p>
         <input
+            enterkeyhint="next"
             type="password"
             bind:value={exportPass}
             autocomplete="new-password"
@@ -138,6 +139,7 @@
             class={inputClass}
         />
         <input
+            enterkeyhint="done"
             type="password"
             bind:value={exportConfirm}
             autocomplete="new-password"
@@ -195,6 +197,7 @@
             class="block w-full text-sm text-zam-textMuted file:me-3 file:rounded file:border-0 file:bg-zam-messageHover file:px-3 file:py-1.5 file:text-sm file:text-zam-textPrimary"
         />
         <input
+            enterkeyhint="done"
             type="password"
             bind:value={importPass}
             autocomplete="off"

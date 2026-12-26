@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { roomLabel } from "$lib/utils/roomLabel";
     import { bannerThumbSize } from "$lib/utils/bannerThumb";
     import { untrack } from "svelte";
     import { t } from "$lib/i18n";
@@ -53,6 +54,7 @@
         getRoom,
         memberDisplayName,
         mxcToHttp,
+        getDirectRoomIds,
     } from "$lib/matrix/client";
     import {
         colourForPreference,
@@ -329,8 +331,15 @@
         void roomsState.roomsTick;
         if (!userId || isSelf) return { shown: [], moreCount: 0, total: 0 };
         const rooms = getMutualRoomsWith(userId);
+        const directIds = getDirectRoomIds();
         return {
-            ...summarizeMutualRooms(rooms.map((r) => r.name)),
+            ...summarizeMutualRooms(
+                rooms.map((r) => ({
+                    id: r.roomId,
+                    name: r.name,
+                    label: roomLabel(r.name, directIds.has(r.roomId)),
+                })),
+            ),
             total: rooms.length,
         };
     });
@@ -508,6 +517,18 @@
     // In the sheet the banner tucks up under the grab handle (BottomSheet's
     // pt-2 + handle + mb-2 = 1.25rem) and the avatar rings match the sheet's
     // surface instead of the desktop card's.
+    // Dividers only on desktop; in the sheet the space between sections is enough.
+    const sectionClass = $derived(
+        asSheet ? "mt-3" : "mt-3 pt-3 border-t border-zam-divider",
+    );
+    const actionSize = $derived(
+        asSheet ? "flex-1 min-w-0 h-9 px-2 truncate" : "w-full px-3 py-1.5",
+    );
+    const quietAction = $derived(
+        asSheet
+            ? "bg-zam-raisedInSheet text-zam-danger active:brightness-125"
+            : "bg-zam-backgroundTertiary",
+    );
     const bannerPull = $derived(asSheet ? "-mt-5" : "");
     const ringColor = $derived(
         asSheet
@@ -731,7 +752,9 @@
             {/if}
         </div>
         <div class="flex items-center gap-1 min-w-0">
-            <p class="text-xs text-zam-textMuted truncate">{userId}</p>
+            <p class="text-xs text-zam-textMuted truncate select-text">
+                {userId}
+            </p>
             <button
                 onclick={copyUserId}
                 class="flex-shrink-0 p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
@@ -778,7 +801,7 @@
         {/if}
         {#if bio}
             <p
-                class="mt-2 text-xs text-zam-textSecondary whitespace-pre-wrap break-words max-h-24 overflow-y-auto"
+                class="mt-2 text-xs text-zam-textSecondary whitespace-pre-wrap break-words select-text max-h-24 overflow-y-auto"
             >
                 {@html renderPlainTextWithTwemoji(bio)}
             </p>
@@ -839,7 +862,7 @@
         {/if}
 
         {#if userMentionGroups.length > 0}
-            <div class="mt-3 pt-3 border-t border-zam-divider">
+            <div class={sectionClass}>
                 <p
                     class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1"
                 >
@@ -862,7 +885,7 @@
         {/if}
 
         {#if !isSelf && mutual.total > 0}
-            <div class="mt-3 pt-3 border-t border-zam-divider">
+            <div class={sectionClass}>
                 <p
                     class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1"
                 >
@@ -870,9 +893,9 @@
                         total: mutual.total,
                     })}
                 </p>
-                {#each mutual.shown as name (name)}
+                {#each mutual.shown as mutualRoom (mutualRoom.id)}
                     <p class="text-xs text-zam-textSecondary truncate">
-                        #{name}
+                        {mutualRoom.label}
                     </p>
                 {/each}
                 {#if mutual.moreCount > 0}
@@ -886,7 +909,7 @@
         {/if}
 
         {#if isCryptoAvailable()}
-            <div class="mt-3 pt-3 border-t border-zam-divider">
+            <div class={sectionClass}>
                 <div class="flex items-center gap-1">
                     <button
                         onclick={toggleSessions}
@@ -1006,76 +1029,97 @@
         {/if}
 
         {#if !isSelf}
-            <div class="mt-3 pt-3 border-t border-zam-divider space-y-1.5">
-                <button
-                    onclick={openDM}
-                    disabled={pending !== null}
-                    class="w-full px-3 py-1.5 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-sm font-semibold transition-colors disabled:opacity-50"
-                >
-                    {pending === "message"
-                        ? t("userProfileCard.opening")
-                        : t("userProfileCard.message")}
-                </button>
-                {#if trustBadge && trustBadge.tone !== "verified"}
+            <div
+                class="{sectionClass} flex flex-col {asSheet
+                    ? 'gap-2'
+                    : 'gap-1.5'}"
+            >
+                <!-- Two rows of buttons on phones, one below the other on desktop. -->
+                <div class={asSheet ? "flex gap-2" : "contents"}>
                     <button
-                        onclick={startVerifyUser}
+                        onclick={openDM}
                         disabled={pending !== null}
-                        class="w-full px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary text-sm font-semibold transition-colors disabled:opacity-50"
+                        class="{actionSize} rounded bg-zam-accent hover:bg-zam-accentHover text-white text-sm font-semibold transition-colors disabled:opacity-50"
                     >
-                        {pending === "verify"
-                            ? t("common.starting")
-                            : t("userProfileCard.verifyUser")}
+                        {pending === "message"
+                            ? t("userProfileCard.opening")
+                            : t("userProfileCard.message")}
                     </button>
-                {/if}
-                <button
-                    onclick={toggleBlock}
-                    disabled={pending !== null}
-                    class="w-full px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-sm font-semibold transition-colors disabled:opacity-50 {blocked
-                        ? 'text-zam-textPrimary'
-                        : 'text-zam-danger'}"
-                >
-                    {pending === "block"
-                        ? t("common.saving")
-                        : blocked
-                          ? t("common.unblock")
-                          : t("common.block")}
-                </button>
-                {#if canKickTarget || canBanTarget}
-                    <div class="flex gap-1.5">
-                        {#if canKickTarget}
-                            <button
-                                onclick={() => doModeration("kick")}
-                                disabled={pending !== null}
-                                class="flex-1 px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-zam-warning/20 text-zam-warning text-sm font-semibold transition-colors disabled:opacity-50"
-                            >
-                                {pending === "kick"
-                                    ? t("userProfileCard.kicking")
-                                    : confirming === "kick"
-                                      ? t("userProfileCard.confirmKick")
-                                      : t("userProfileCard.kick")}
-                            </button>
-                        {/if}
-                        {#if canBanTarget}
-                            <button
-                                onclick={() => doModeration("ban")}
-                                disabled={pending !== null}
-                                class="flex-1 px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-zam-danger/20 text-zam-danger text-sm font-semibold transition-colors disabled:opacity-50"
-                            >
-                                {pending === "ban"
-                                    ? t("userProfileCard.banning")
-                                    : confirming === "ban"
-                                      ? t("userProfileCard.confirmBan")
-                                      : t("userProfileCard.ban")}
-                            </button>
-                        {/if}
-                    </div>
-                {/if}
+                    {#if trustBadge && trustBadge.tone !== "verified"}
+                        <button
+                            onclick={startVerifyUser}
+                            disabled={pending !== null}
+                            class="{actionSize} rounded text-sm font-semibold transition-colors disabled:opacity-50 {asSheet
+                                ? 'bg-zam-buttonSecondary text-white'
+                                : 'bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary'}"
+                        >
+                            {pending === "verify"
+                                ? t("common.starting")
+                                : t("userProfileCard.verifyUser")}
+                        </button>
+                    {/if}
+                </div>
+                <div class={asSheet ? "flex gap-2" : "contents"}>
+                    <button
+                        onclick={toggleBlock}
+                        disabled={pending !== null}
+                        class="{actionSize} {quietAction} rounded hover:bg-zam-messageHover text-sm font-semibold transition-colors disabled:opacity-50 {asSheet
+                            ? ''
+                            : blocked
+                              ? 'text-zam-textPrimary'
+                              : 'text-zam-danger'}"
+                    >
+                        {pending === "block"
+                            ? t("common.saving")
+                            : blocked
+                              ? t("common.unblock")
+                              : t("common.block")}
+                    </button>
+                    {#if canKickTarget || canBanTarget}
+                        <div class={asSheet ? "contents" : "flex gap-1.5"}>
+                            {#if canKickTarget}
+                                <button
+                                    onclick={() => doModeration("kick")}
+                                    disabled={pending !== null}
+                                    class="{actionSize} {quietAction} rounded text-sm {asSheet
+                                        ? ''
+                                        : 'hover:bg-zam-warning/20 text-zam-warning'} font-semibold transition-colors disabled:opacity-50"
+                                >
+                                    {pending === "kick"
+                                        ? t("userProfileCard.kicking")
+                                        : confirming === "kick"
+                                          ? t("userProfileCard.confirmKick")
+                                          : t("userProfileCard.kick")}
+                                </button>
+                            {/if}
+                            {#if canBanTarget}
+                                <button
+                                    onclick={() => doModeration("ban")}
+                                    disabled={pending !== null}
+                                    class="{actionSize} {quietAction} rounded text-sm {asSheet
+                                        ? ''
+                                        : 'hover:bg-zam-danger/20 text-zam-danger'} font-semibold transition-colors disabled:opacity-50"
+                                >
+                                    {pending === "ban"
+                                        ? t("userProfileCard.banning")
+                                        : confirming === "ban"
+                                          ? t("userProfileCard.confirmBan")
+                                          : t("userProfileCard.ban")}
+                                </button>
+                            {/if}
+                        </div>
+                    {/if}
+                </div>
             </div>
         {/if}
 
         {#if isSelf && !preview}
             <!-- Same card others see, plus what only the owner can do. -->
-            <div class="mt-3 pt-3 border-t border-zam-divider space-y-1.5">
+            <div
+                class="{sectionClass} flex flex-col {asSheet
+                    ? 'gap-2'
+                    : 'gap-1.5'}"
+            >
                 <button
                     onclick={editOwnProfile}
                     class="w-full px-3 py-1.5 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-sm font-semibold transition-colors"
@@ -1086,7 +1130,11 @@
         {/if}
 
         {#if pluginActions.length > 0 && !preview}
-            <div class="mt-3 pt-3 border-t border-zam-divider space-y-1.5">
+            <div
+                class="{sectionClass} flex flex-col {asSheet
+                    ? 'gap-2'
+                    : 'gap-1.5'}"
+            >
                 {#each pluginActions as entry (entry.entryId)}
                     <button
                         onclick={() => runPluginAction(entry.value)}
@@ -1117,7 +1165,7 @@
 {:else if open}
     {#if asSheet}
         <Portal>
-            <BottomSheet onClose={closeProfileCard}>
+            <BottomSheet banner onClose={closeProfileCard}>
                 {@render cardBody()}
             </BottomSheet>
         </Portal>

@@ -14,9 +14,7 @@
 {#if keyRestoreState.running}
     <div class="space-y-1.5" role="status">
         <p class="text-xs text-zam-textMuted">{view.label}</p>
-        <div
-            class="h-1.5 w-full rounded bg-zam-backgroundTertiary overflow-hidden"
-        >
+        <div class="h-1.5 w-full rounded bg-zam-raised overflow-hidden">
             <div
                 class="h-full bg-zam-accent transition-all"
                 style="width: {view.percent ?? 15}%"

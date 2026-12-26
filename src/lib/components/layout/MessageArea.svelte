@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { pageSlide } from "$lib/utils/pageTransition";
+    import { roomLabel } from "$lib/utils/roomLabel";
     import { localeInfo, t } from "$lib/i18n";
     import { tick, untrack, onMount } from "svelte";
     import { innerWidth } from "svelte/reactivity/window";
@@ -371,6 +373,7 @@
     let threadJumpEventId = $state<string | null>(null);
     function openThread(rootEventId: string) {
         threadRootId = rootEventId;
+        clearSelectedMessage();
         closeSidebar();
     }
     function closeThread() {
@@ -1055,6 +1058,13 @@
         }
     }
 
+    // 44px touch areas on phones, touching each other inside the 48px header.
+    const headerButton = $derived(
+        isMobile
+            ? "w-11 h-11 grid place-items-center rounded"
+            : "p-1.5 rounded",
+    );
+
     // Animated right drawer (mobile member list)
     const MEMBER_WIDTH = 280;
     // The side drawers always slide in from the right: the panel arrangement
@@ -1190,7 +1200,9 @@
     // beside a sliver of chat, so on a phone it takes the whole width. The
     // width is set when a panel opens and kept while it slides shut, so a
     // closing drawer does not jump narrower mid-animation.
-    const PINNED_WIDTH_DEFAULT = 280;
+    const PINNED_WIDTH_DEFAULT = 320;
+    // Kept visible beside the drawer on narrow screens, to tap it closed.
+    const CHAT_STRIP_WIDTH = 48;
     let PINNED_WIDTH = $state(PINNED_WIDTH_DEFAULT);
     let pinnedTranslate = $state(PINNED_WIDTH_DEFAULT);
     let isPinnedDragging = $state(false);
@@ -1201,9 +1213,13 @@
 
     $effect(() => {
         if (showRightPanel) {
+            const screenWidth = innerWidth.current ?? PINNED_WIDTH_DEFAULT;
             PINNED_WIDTH = showMediaPanel
-                ? (innerWidth.current ?? PINNED_WIDTH_DEFAULT)
-                : PINNED_WIDTH_DEFAULT;
+                ? screenWidth
+                : Math.min(
+                      PINNED_WIDTH_DEFAULT,
+                      screenWidth - CHAT_STRIP_WIDTH,
+                  );
         }
         if (!isPinnedDragging) {
             pinnedTranslate = showRightPanel ? 0 : untrack(() => PINNED_WIDTH);
@@ -3646,7 +3662,7 @@
      language; the chat and each panel get the UI direction back. -->
 <div
     dir="ltr"
-    class="flex flex-1 min-w-0 overflow-hidden relative"
+    class="flex flex-1 min-w-0 overflow-hidden relative pt-safe"
     ondragenter={onDragEnter}
     ondragleave={onDragLeave}
     ondragover={onDragOver}
@@ -3706,12 +3722,14 @@
         <div
             data-zam-region="room-header"
             bind:clientWidth={headerWidth}
-            class="h-12 px-4 flex items-center gap-3 border-b border-zam-divider shadow-sm flex-shrink-0"
+            class="h-12 flex items-center border-b border-zam-divider shadow-sm flex-shrink-0 {isMobile
+                ? 'px-1'
+                : 'px-4 gap-3'}"
         >
             {#if isMobile}
                 <button
                     onclick={onMenuOpen}
-                    class="relative p-1.5 -ms-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors flex-shrink-0"
+                    class="relative {headerButton} text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors flex-shrink-0"
                     title={t("common.openRoomList")}
                 >
                     <svg
@@ -3725,7 +3743,7 @@
                     </svg>
                     {#if hasAnyLoud}
                         <span
-                            class="absolute top-0.5 end-0.5 w-2 h-2 rounded-full bg-zam-danger border border-zam-background"
+                            class="absolute top-2.5 end-2.5 w-2 h-2 rounded-full bg-zam-danger border border-zam-background"
                             aria-label={t("messageArea.unreadNotifications")}
                         ></span>
                     {/if}
@@ -3811,7 +3829,11 @@
                  (flex: 1 1 0). The name truncates only when it alone does not fit,
                  and the header buttons never shrink, so the name cannot push them
                  off-screen. A DM adds its partner's status line under the name. -->
-            <div class="flex-initial min-w-0 flex flex-col leading-tight">
+            <div
+                class="flex-initial min-w-0 flex flex-col leading-tight {isMobile
+                    ? 'ms-2'
+                    : ''}"
+            >
                 <h2 class="min-w-0 font-semibold truncate">
                     <button
                         type="button"
@@ -3840,7 +3862,9 @@
             </div>
             {#if roomEncrypted}
                 <span
-                    class="flex-shrink-0 text-zam-textMuted"
+                    class="flex-shrink-0 text-zam-textMuted {isMobile
+                        ? 'ms-2'
+                        : ''}"
                     title={t("messageArea.encryptionEnabled")}
                     aria-label={t("messageArea.encryptionEnabled")}
                 >
@@ -3848,7 +3872,9 @@
                 </span>
             {/if}
             {#if topic}
-                <div class="w-px h-5 bg-zam-divider"></div>
+                <div
+                    class="w-px h-5 bg-zam-divider {isMobile ? 'mx-2.5' : ''}"
+                ></div>
                 <button
                     type="button"
                     onclick={openRoomInfo}
@@ -3867,7 +3893,7 @@
                 <button
                     onclick={() => joinCall(room.roomId)}
                     disabled={voiceCallState.joinPendingRoomId !== null}
-                    class="p-1.5 rounded transition-colors text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50 {joining
+                    class="{headerButton} transition-colors flex-shrink-0 text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50 {joining
                         ? 'animate-pulse'
                         : ''}"
                     title={joining
@@ -3884,7 +3910,7 @@
             {#if callCount > 0 || isVideoRoomView}
                 <button
                     onclick={() => showCallView(room.roomId)}
-                    class="p-1.5 rounded transition-colors text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                    class="{headerButton} transition-colors flex-shrink-0 text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
                     title={t("messageArea.showCall")}
                     aria-label={t("messageArea.showCall")}
                 >
@@ -3895,7 +3921,7 @@
             {#if !searchState.unsupported}
                 <button
                     onclick={() => toggleSidebar("search")}
-                    class="p-1.5 rounded transition-colors {showSearchPanel
+                    class="{headerButton} transition-colors flex-shrink-0 {showSearchPanel
                         ? 'text-zam-accent bg-zam-messageHover'
                         : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
                     title={t("messageArea.searchMessages")}
@@ -4034,7 +4060,7 @@
                 <button
                     bind:this={moreButtonEl}
                     onclick={toggleOverflowMenu}
-                    class="relative p-1.5 rounded transition-colors flex-shrink-0 {overflowActive
+                    class="relative {headerButton} transition-colors flex-shrink-0 {overflowActive
                         ? 'text-zam-accent bg-zam-messageHover'
                         : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
                     title={t("messageArea.more")}
@@ -4045,14 +4071,18 @@
                     <MoreHorizontal size={20} />
                     {#if moreLiveGames > 0}
                         <span
-                            class="absolute bottom-0.5 end-0.5 w-2 h-2 rounded-full bg-zam-accent ring-2 ring-zam-backgroundSecondary"
+                            class="absolute {isMobile
+                                ? 'bottom-2.5 end-2.5'
+                                : 'bottom-0.5 end-0.5'} w-2 h-2 rounded-full bg-zam-accent ring-2 ring-zam-backgroundSecondary"
                         ></span>
                     {/if}
                     <!-- Only while the threads button is folded away; otherwise
                          it badges itself. -->
                     {#if headerHiddenKeys.has("threads") && threadRollup.mentions > 0}
                         <span
-                            class="absolute -top-1 -end-1 flex-shrink-0 bg-zam-danger text-white text-[10px] leading-none font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center ring-2 ring-zam-backgroundSecondary"
+                            class="absolute {isMobile
+                                ? 'top-1 end-1'
+                                : '-top-1 -end-1'} flex-shrink-0 bg-zam-danger text-white text-[10px] leading-none font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center ring-2 ring-zam-backgroundSecondary"
                             title={t("messageArea.unreadThreadMentions")}
                             >{threadRollup.mentions > 99
                                 ? "99+"
@@ -4060,7 +4090,9 @@
                         >
                     {:else if headerHiddenKeys.has("threads") && threadRollup.anyUnread}
                         <span
-                            class="absolute top-0.5 end-0.5 w-2 h-2 rounded-full bg-zam-accent ring-2 ring-zam-backgroundSecondary"
+                            class="absolute {isMobile
+                                ? 'top-2.5 end-2.5'
+                                : 'top-0.5 end-0.5'} w-2 h-2 rounded-full bg-zam-accent ring-2 ring-zam-backgroundSecondary"
                             title={t("messageArea.unreadThreads")}
                         ></span>
                     {/if}
@@ -4304,7 +4336,7 @@
                     <button
                         onclick={joinUpgrade}
                         disabled={joiningUpgrade}
-                        class="flex-shrink-0 px-3 py-1.5 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-sm font-semibold transition-colors disabled:opacity-50"
+                        class="button button-primary flex-shrink-0"
                     >
                         {replacementAlreadyJoined
                             ? t("messageArea.goToNewRoom")
@@ -4450,7 +4482,9 @@
                     bind:this={messageInputEl}
                     bind:autocompleteOpen={composerAutocompleteOpen}
                     {roomId}
-                    roomName={hideDmName ? "•••" : roomName}
+                    roomName={hideDmName
+                        ? "•••"
+                        : roomLabel(roomName, isDirectRoom)}
                     {room}
                     {replyToEvent}
                     {editEvent}
@@ -4487,8 +4521,7 @@
             <!-- Widgets take the whole room view on mobile: the 280px drawer
                  below is too narrow for a widget. -->
             <div
-                class="absolute inset-0 z-40 flex flex-col bg-zam-backgroundSecondary"
-                style="padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);"
+                class="absolute inset-0 z-40 flex flex-col pt-safe pb-safe bg-zam-backgroundSecondary"
             >
                 {#await loadWidgetsPanel() then { default: WidgetsPanel }}
                     <WidgetsPanel {room} onClose={closeSidebar} />
@@ -4507,7 +4540,7 @@
                 }}
             ></div>
             <div
-                class="absolute inset-y-0 right-0 z-40 h-full"
+                class="absolute inset-y-0 right-0 z-40 pt-safe pb-safe bg-zam-backgroundSecondary"
                 style="width: {PINNED_WIDTH}px; transform: translateX({pinnedTranslate *
                     DIR}px); {isPinnedDragging
                     ? ''
@@ -4618,7 +4651,7 @@
                 }}
             ></div>
             <div
-                class="absolute inset-y-0 right-0 z-40 h-full"
+                class="absolute inset-y-0 right-0 z-40 pt-safe pb-safe bg-zam-backgroundSecondary"
                 style="width: {MEMBER_WIDTH}px; transform: translateX({memberTranslate *
                     DIR}px); {isMemberDragging
                     ? ''
@@ -4642,7 +4675,7 @@
             {@const panel = pluginPanel.current}
             {#if isMobile}
                 <div
-                    class="absolute inset-0 z-40 flex flex-col bg-zam-backgroundPrimary"
+                    class="absolute inset-0 z-40 flex flex-col pt-safe pb-safe bg-zam-background"
                 >
                     <div
                         class="flex items-center justify-between px-4 h-12 flex-shrink-0 border-b border-zam-divider"
@@ -4700,7 +4733,10 @@
          with an expand toggle that swaps it to fullscreen. -->
         {#if threadRootId}
             {#if isMobile}
-                <div class="absolute inset-0 z-40">
+                <div
+                    transition:pageSlide|global
+                    class="absolute inset-0 z-40 pt-safe bg-zam-background"
+                >
                     <ThreadPanel
                         bind:this={threadPanelEl}
                         {room}
@@ -4712,7 +4748,7 @@
                     />
                 </div>
             {:else if threadFullscreen}
-                <div class="absolute inset-0 z-30">
+                <div class="absolute inset-0 z-30 pt-safe bg-zam-background">
                     <ThreadPanel
                         bind:this={threadPanelEl}
                         {room}

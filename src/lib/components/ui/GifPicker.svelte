@@ -62,6 +62,8 @@
     import { authedVideoSrc } from "$lib/actions/authedVideoSrc";
     import { resizeHandle } from "$lib/actions/resizeHandle";
     import { gifTileSlot, gifTileVideo } from "$lib/actions/gifTileVideo";
+    import PickerPlaceholder from "$lib/components/ui/PickerPlaceholder.svelte";
+    import type { PickerSearchBinding } from "$lib/utils/pickerSearch";
     import { COMPOSER_PICKER_SIZE } from "$lib/utils/pickerSize";
     import { safeAspectRatio } from "$lib/utils/mediaDimensions";
     import {
@@ -83,16 +85,21 @@
         /** Picked a favourite that has no URL (an encrypted GIF): attach it. */
         onSelectFile?: (file: File) => void;
         onClose: () => void;
-        onSwitchToEmoji?: () => void;
-        onSwitchToSticker?: () => void;
+        /** Inside the phone's PickerPanel, which draws the frame, the tabs and
+         *  the search field. */
+        embedded?: boolean;
+        search?: string;
+        /** Reported to the panel's search field. */
+        searchBinding?: PickerSearchBinding;
     }
 
     let {
         onSelect,
         onSelectFile,
         onClose,
-        onSwitchToEmoji,
-        onSwitchToSticker,
+        embedded = false,
+        search = $bindable(""),
+        searchBinding = $bindable(),
     }: Props = $props();
 
     // "gifs" is KLIPY; `plugin:<entryId>` is a plugin's GIF provider.
@@ -120,7 +127,6 @@
         settingsState.gifDefaultTab === "favourites" ? "favourites" : "gifs",
     );
 
-    let search = $state("");
     let searchEl: HTMLInputElement | undefined = $state();
     let gridEl: HTMLDivElement | undefined = $state();
 
@@ -130,7 +136,7 @@
 
     // Tab change → immediate KLIPY load. `search` is read untracked so
     // typing does NOT retrigger this effect; typing is debounced in
-    // onSearchInput instead. This avoids a wasted request on switch.
+    // the effect below instead. This avoids a wasted request on switch.
     $effect(() => {
         const t = tab;
         if (t === "favourites") return;
@@ -143,18 +149,19 @@
         untrack(() => loadGifs(kind, search, gifSource));
     });
 
-    function onSearchInput(e: Event & { currentTarget: HTMLInputElement }) {
-        search = e.currentTarget.value;
-        // Typing is text editing, not list navigation: drop the cursor so the
-        // caret gets Left/Right/Home/End back, and so the KLIPY results that
-        // land 350ms later cannot inherit a selection made against the ones
-        // they replace.
-        moveCursor(-1);
-        if (tab !== "favourites") {
-            const kind: GifKind = "gifs";
-            queueSearch(kind, search, gifSource);
-        }
-    }
+    // Typing is text editing, not list navigation: drop the cursor so the caret
+    // gets Left/Right/Home/End back, and so the KLIPY results that land 350ms
+    // later cannot inherit a selection made against the ones they replace.
+    let queriedSearch = untrack(() => search);
+    $effect(() => {
+        const query = search;
+        if (query === queriedSearch) return;
+        queriedSearch = query;
+        untrack(() => {
+            moveCursor(-1);
+            if (tab !== "favourites") queueSearch("gifs", query, gifSource);
+        });
+    });
 
     // Favourites tab: local text filter over the URL and the user's tags.
     const favourites = $derived(favouritesState.gifs);
@@ -595,14 +602,58 @@
         // The $effect above performs the immediate load when `tab` changes.
         tab = next;
     }
+
+    $effect(() => {
+        searchBinding = {
+            placeholder:
+                tab === "favourites"
+                    ? t("gifPicker.searchFavourites")
+                    : t("gifPicker.searchKlipy"),
+            label:
+                tab === "favourites"
+                    ? t("gifPicker.searchFavourites2")
+                    : t("gifPicker.searchGifs"),
+            hasOptions,
+            listboxId: `${listId}-listbox`,
+            activeOptionId,
+            onkeydown: onSearchKeydown,
+        };
+    });
 </script>
+
+{#snippet sourceTabs()}
+    <div
+        class="flex gap-1 px-2 flex-shrink-0 {embedded ? 'h-9 pb-1.5' : 'pt-2'}"
+    >
+        {#each [["gifs", "GIFs"], ...providerTabs.map( (p) => [p.value, p.label] ), ["favourites", "Favourites"]] as [value, label] (value)}
+            <button
+                onclick={() => selectTab(value as Tab)}
+                class="flex-1 {embedded
+                    ? ''
+                    : 'py-1.5'} text-xs font-semibold rounded transition-colors {tab ===
+                value
+                    ? 'bg-zam-backgroundTertiary text-zam-textPrimary'
+                    : 'text-zam-textMuted hover:text-zam-textPrimary'}"
+            >
+                <span class="flex items-center justify-center gap-1">
+                    {#if value === "favourites"}<Star size={14} />{/if}
+                    {label}
+                </span>
+            </button>
+        {/each}
+    </div>
+{/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-    class="{interfaceState.isTouchscreen
-        ? 'w-full rounded-t-xl'
-        : 'rounded-xl'} relative bg-zam-backgroundSecondary border border-zam-divider shadow-2xl flex flex-col"
-    style={interfaceState.isTouchscreen
+    class="relative flex flex-col {embedded
+        ? 'flex-1 min-h-0'
+        : `bg-zam-backgroundSecondary border border-zam-divider shadow-2xl ${
+              interfaceState.isTouchscreen
+                  ? 'w-full rounded-t-xl'
+                  : 'rounded-xl'
+          }`}"
+    style={interfaceState.isTouchscreen && !embedded
         ? "height: 50vh; height: 50dvh;"
         : undefined}
     onkeydown={onKeydown}
@@ -625,66 +676,32 @@
             </svg>
         </button>
     {/if}
-    {#if interfaceState.isTouchscreen}
-        <!-- Outer picker tabs (Emoji / Stickers / GIFs) -->
-        <div class="flex border-b border-zam-divider flex-shrink-0">
-            {#if onSwitchToEmoji}<button
-                    onclick={onSwitchToEmoji}
-                    class="flex-1 py-2 text-sm font-medium text-zam-textMuted hover:text-zam-textPrimary transition-colors"
-                    >{t("common.emoji")}</button
-                >{/if}
-            {#if onSwitchToSticker}<button
-                    onclick={onSwitchToSticker}
-                    class="flex-1 py-2 text-sm font-medium text-zam-textMuted hover:text-zam-textPrimary transition-colors"
-                    >{t("common.stickers")}</button
-                >{/if}
-            <button
-                class="flex-1 py-2 text-sm font-semibold text-zam-textPrimary border-b-2 border-zam-accent"
-                >{t("common.gifs")}</button
-            >
+    <!-- The phone panel has its search field above this. -->
+    {@render sourceTabs()}
+    {#if !embedded}
+        <!-- Search -->
+        <div class="px-3 pt-3 pb-2 flex-shrink-0">
+            <input
+                bind:this={searchEl}
+                type="text"
+                enterkeyhint="search"
+                bind:value={search}
+                onkeydown={onSearchKeydown}
+                placeholder={tab === "favourites"
+                    ? t("gifPicker.searchFavourites")
+                    : t("gifPicker.searchKlipy")}
+                role="combobox"
+                aria-label={tab === "favourites"
+                    ? t("gifPicker.searchFavourites2")
+                    : t("gifPicker.searchGifs")}
+                aria-expanded={hasOptions}
+                aria-controls={hasOptions ? `${listId}-listbox` : undefined}
+                aria-autocomplete="list"
+                aria-activedescendant={activeOptionId}
+                class="search-input w-full bg-zam-raised text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-1.5 outline-none border border-transparent"
+            />
         </div>
     {/if}
-
-    <!-- Inner content tabs -->
-    <div class="flex gap-1 px-2 pt-2 flex-shrink-0">
-        {#each [["gifs", "GIFs"], ...providerTabs.map( (p) => [p.value, p.label] ), ["favourites", "Favourites"]] as [value, label] (value)}
-            <button
-                onclick={() => selectTab(value as Tab)}
-                class="flex-1 py-1.5 text-xs font-semibold rounded transition-colors {tab ===
-                value
-                    ? 'bg-zam-backgroundTertiary text-zam-textPrimary'
-                    : 'text-zam-textMuted hover:text-zam-textPrimary'}"
-            >
-                <span class="flex items-center justify-center gap-1">
-                    {#if value === "favourites"}<Star size={14} />{/if}
-                    {label}
-                </span>
-            </button>
-        {/each}
-    </div>
-
-    <!-- Search -->
-    <div class="px-3 pt-3 pb-2 flex-shrink-0">
-        <input
-            bind:this={searchEl}
-            type="text"
-            value={search}
-            oninput={onSearchInput}
-            onkeydown={onSearchKeydown}
-            placeholder={tab === "favourites"
-                ? t("gifPicker.searchFavourites")
-                : t("gifPicker.searchKlipy")}
-            role="combobox"
-            aria-label={tab === "favourites"
-                ? t("gifPicker.searchFavourites2")
-                : t("gifPicker.searchGifs")}
-            aria-expanded={hasOptions}
-            aria-controls={hasOptions ? `${listId}-listbox` : undefined}
-            aria-autocomplete="list"
-            aria-activedescendant={activeOptionId}
-            class="search-input w-full bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded-lg px-3 py-1.5 outline-none border border-transparent"
-        />
-    </div>
 
     {#if tab === "favourites" && favouritesState.locked}
         <div
@@ -990,6 +1007,7 @@
                                         >
                                             <!-- svelte-ignore a11y_autofocus -->
                                             <input
+                                                enterkeyhint="done"
                                                 bind:this={tagInputEl}
                                                 bind:value={tagDraft}
                                                 onkeydown={onTagKeydown}
@@ -1017,14 +1035,18 @@
             {/if}
         {:else}
             <!-- KLIPY GIFs -->
-            {#if gifSearchState.error && gifSearchState.items.length === 0}
+            {#if gifSearchState.loading && gifSearchState.items.length === 0}
+                <div class="-mx-2 mt-1">
+                    <PickerPlaceholder kind="gif" gridOnly />
+                </div>
+            {:else if gifSearchState.error && gifSearchState.items.length === 0}
                 <button
                     onclick={() => loadGifs("gifs", search, gifSource)}
                     class="w-full text-center text-zam-textMuted text-sm py-8 px-4 hover:text-zam-textPrimary transition-colors"
                 >
                     {gifSearchState.error}
                 </button>
-            {:else if gifSearchState.items.length === 0 && !gifSearchState.loading}
+            {:else if gifSearchState.items.length === 0}
                 <p class="text-center text-zam-textMuted text-sm py-8 px-4">
                     {t("common.noResults")}
                 </p>
@@ -1118,7 +1140,7 @@
                                             ? 'text-zam-warning opacity-100'
                                             : activeIndex === idx
                                               ? 'text-white opacity-100'
-                                              : 'text-white opacity-0 group-hover/gif:opacity-100 group-focus-within/gif:opacity-100'}"
+                                              : 'text-white opacity-0 touch:opacity-100 group-hover/gif:opacity-100 group-focus-within/gif:opacity-100'}"
                                     >
                                         <svg
                                             class="w-3.5 h-3.5"

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import { roomLabelFor } from "$lib/matrix/widgetHost";
     import { t, type MessageKey } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
@@ -105,7 +106,7 @@
                 <details class="text-xs text-zam-textMuted">
                     <summary
                         class="cursor-pointer self-start font-medium text-zam-accent hover:underline"
-                    >
+                        ><DisclosureArrow />
                         {t("widgets.perm.details")}
                     </summary>
                     <ul
@@ -212,7 +213,7 @@
                     <button
                         type="button"
                         onclick={reset}
-                        class="rounded bg-zam-danger px-4 py-2 text-sm font-medium text-white hover:bg-zam-dangerHover"
+                        class="button button-danger"
                     >
                         {t("widgets.permissions.reset")}
                     </button>

@@ -40,7 +40,7 @@
             <button
                 type="button"
                 onclick={startSearch}
-                class="inline-flex items-center gap-2 px-3 py-1.5 rounded bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary text-sm font-semibold transition-colors shrink-0"
+                class="button button-secondary shrink-0"
             >
                 <Search size={16} />
                 {t("roomList.searchMessages")}

@@ -41,8 +41,8 @@ import { fileURLToPath } from "node:url";
  *   - the BODY of QuickActions' `onKeydown` (that it still keys off Enter).
  *     svelte-check already fails if the identifier disappears, and pinning the
  *     body text would go red on a param rename that changes nothing;
- *   - an `onKeydown` on the three adopters that intentionally have no Enter
- *     action of their own: AccountSwitcher, and SpaceSidebar's add-room and
+ *   - a key handler on the adopters that intentionally have no Enter action
+ *     of their own: AccountSwitcher, and SpaceSidebar's add-room and
  *     colour-picker dialogs (whose dismissal wiring IS asserted below);
  *   - that `data-autofocus` lands on an element the trap considers focusable —
  *     only that it lands on an `<input>`, which is the same claim in practice.
@@ -87,8 +87,9 @@ function stripComments(src: string): string {
 function readComponent(relative: string): string {
     const src = readFileSync(resolve(COMPONENTS, relative), "utf8");
     expect(src.length, `${relative} looks truncated`).toBeGreaterThan(1000);
-    expect(src, `${relative} no longer uses ModalDialog`).toContain(
-        "ModalDialog",
+    // FormDialog is ModalDialog on desktop and a BottomSheet on phones.
+    expect(src, `${relative} no longer uses the dialog shell`).toMatch(
+        /<(ModalDialog|FormDialog|FullPage|BottomSheet)\b/,
     );
     return stripComments(src);
 }
@@ -165,27 +166,26 @@ function enclosingTag(text: string, at: number, label: string): string {
 }
 
 /**
- * The `<ModalDialog>` opening tag identified by one of its attributes.
+ * The `<ModalDialog>` or `<FormDialog>` opening tag identified by one of its
+ * attributes.
  *
- * `marker` (the dialog's `labelledBy` or `label`, which is also its accessible
- * name) only IDENTIFIES which of the seven ModalDialog call sites this is —
- * QuickActions, RoomDirectory, AccountSwitcher, ForwardMessageDialog and
- * SpaceSidebar's three; asserting the enclosing tag is really `<ModalDialog` is
- * what pins the capability to the SHELL rather than to some inner wrapper that
- * would never forward it.
+ * `marker` (the attribute that names the dialog) only IDENTIFIES the call site;
+ * asserting the enclosing tag is really a dialog shell is what pins the
+ * capability to the SHELL rather than to some inner wrapper that would never
+ * forward it.
  *
  * A -1 from `indexOf` would silently slice from the end of the file and make
  * every assertion downstream vacuous, so a missing marker fails loudly.
  */
-function modalDialogTag(src: string, marker: string): string {
+function dialogTag(src: string, marker: string): string {
     const text = normalize(src);
     const at = text.indexOf(marker);
-    expect(at, `ModalDialog marker not found: ${marker}`).toBeGreaterThan(-1);
+    expect(at, `dialog marker not found: ${marker}`).toBeGreaterThan(-1);
     const tag = enclosingTag(text, at, marker);
     expect(
         tag,
-        `${marker} is no longer on a <ModalDialog> tag — found: ${tag.slice(0, 60)}`,
-    ).toMatch(/^<ModalDialog[\s>]/);
+        `${marker} is no longer on a dialog tag — found: ${tag.slice(0, 60)}`,
+    ).toMatch(/^<(ModalDialog|FormDialog)[\s>]/);
     return tag;
 }
 
@@ -231,47 +231,19 @@ const forwardDialog = () =>
 
 describe("ModalDialog adoption — Enter handlers reach the shell", () => {
     // QuickActions is the Ctrl+K create-room / create-space / join-room dialog.
-    // Its `onKeydown` is the ONLY thing that makes Enter submit; the buttons
+    // Its `onEnter` is the ONLY thing that makes Enter submit; the buttons
     // are plain <button onclick>, not a <form>, so there is no native submit
     // to fall back on.
     //
-    // Matches the shorthand `{onKeydown}` or the equivalent longhand, because
+    // Matches the shorthand `{onEnter}` or the equivalent longhand, because
     // expanding one into the other changes nothing at runtime and should not
     // redden a test.
-    it("QuickActions still forwards its onKeydown to ModalDialog", () => {
-        const tag = modalDialogTag(
-            quickActions(),
-            'labelledBy="quick-actions-title"',
-        );
+    it("QuickActions still forwards its onEnter to the dialog", () => {
+        const tag = dialogTag(quickActions(), "title={dialogTitle}");
         expect(
             tag,
-            "QuickActions' <ModalDialog> no longer receives onKeydown — Enter silently stops submitting the dialog",
-        ).toMatch(
-            /(?:^|\s)(?:\{onKeydown\}|onKeydown=\{onKeydown\})(?=\s|\/?>)/,
-        );
-    });
-
-    // SpaceSidebar's create-room dialog passes an inline handler instead of a
-    // named function, so it has a second way to rot: the arrow can survive
-    // while its body stops calling submitCreateRoom.
-    //
-    // Asserted as "mentions Enter" + "calls submitCreateRoom" rather than as
-    // the exact source text, so renaming the event param or reflowing the body
-    // stays green while gutting it does not.
-    it("SpaceSidebar's create-room dialog still submits on Enter", () => {
-        const tag = modalDialogTag(
-            spaceSidebar(),
-            'labelledBy="space-create-room-title"',
-        );
-        const handler = attributeExpression(tag, "onKeydown");
-        expect(
-            handler,
-            "the create-room dialog's onKeydown no longer keys off Enter",
-        ).toContain('"Enter"');
-        expect(
-            handler,
-            "the create-room dialog's onKeydown no longer calls submitCreateRoom",
-        ).toContain("submitCreateRoom(");
+            "QuickActions' dialog no longer receives onEnter — Enter silently stops submitting it",
+        ).toMatch(/(?:^|\s)(?:\{onEnter\}|onEnter=\{onEnter\})(?=\s|\/?>)/);
     });
 });
 
@@ -296,58 +268,53 @@ describe("ModalDialog adoption — initial focus nomination", () => {
         ).toContain("bind:value={searchInput}");
     });
 
-    it("ForwardMessageDialog nominates exactly its room-search field", () => {
-        const tags = autofocusTags(forwardDialog());
-        expect(
-            tags,
-            "ForwardMessageDialog must nominate exactly one initial field",
-        ).toHaveLength(1);
+    // Its field is the shared SearchField, whose `autofocus` prop becomes
+    // `data-autofocus` on the input. The phone's sheet leaves it out, because
+    // focus there covers the room list with the keyboard.
+    it("ForwardMessageDialog nominates its room-search field on desktop", () => {
+        const text = normalize(forwardDialog());
+        const searchFields = [...text.matchAll(/<SearchField\b/g)].map((m) =>
+            text.slice(m.index, tagEnd(text, m.index)),
+        );
+        const nominated = searchFields.filter((tag) =>
+            /\sautofocus(?=[\s/>=])/.test(tag),
+        );
+        expect(nominated).toHaveLength(1);
+        expect(nominated[0]).toContain("bind:value={query}");
+    });
+
+    // Only the colour picker's hex field. It is load-bearing in an unobvious
+    // way: the first focusable in that dialog is an unnamed preset swatch whose
+    // inline `outline: none` leaves a keyboard user with no visible focus at
+    // all, so losing the nomination looks like the dialog opened with focus
+    // nowhere.
+    it("SpaceSidebar nominates exactly its colour field", () => {
+        const tags = autofocusTags(spaceSidebar());
+        expect(tags).toHaveLength(1);
         expect(tags[0]).toMatch(/^<input[\s/>]/);
         expect(
             tags[0],
-            "ForwardMessageDialog's data-autofocus drifted off the search input",
-        ).toContain("bind:value={query}");
-    });
-
-    // Two, and only two: the create-room name field, and the colour picker's
-    // hex field. The hex one is load-bearing in an unobvious way — the first
-    // focusable in that dialog is an unnamed preset swatch whose inline
-    // `outline: none` leaves a keyboard user with no visible focus at all, so
-    // losing the nomination looks like the dialog opened with focus nowhere.
-    it("SpaceSidebar nominates exactly its two initial fields", () => {
-        const tags = autofocusTags(spaceSidebar());
-        expect(
-            tags,
-            "SpaceSidebar must nominate exactly two initial fields (create-room name, colour hex)",
-        ).toHaveLength(2);
-        for (const tag of tags) expect(tag).toMatch(/^<input[\s/>]/);
-        expect(
-            tags.filter((tag) => tag.includes('id="create-room-name"')),
-            "the create-room dialog no longer nominates its name field",
-        ).toHaveLength(1);
-        expect(
-            tags.filter((tag) => tag.includes("value={cpHex}")),
             "the colour picker no longer nominates its hex field",
-        ).toHaveLength(1);
+        ).toContain("value={cpHex}");
     });
 });
 
 /**
- * SpaceSidebar's three ModalDialog call sites must hand the shell a REAL
+ * SpaceSidebar's two dialog call sites must hand the shell a REAL
  * dismiss callback.
  *
  * WHY: `onClose` is not one dismissal path among several, it is BOTH of them.
  * The shell's backdrop is `<button onclick={onClose}>`, and the focus trap is
  * given `{ onEscape: onClose }` — so a no-op `onClose` does not degrade a
  * dialog, it makes it UNDISMISSABLE: outside click dead, Escape dead, and the
- * trap is still holding focus inside a panel the user cannot leave. None of
- * these three carries a ✕ of its own to fall back on. It is also silent in
- * every other check: the dialog opens, renders and (for create-room/add-room)
+ * trap is still holding focus inside a panel the user cannot leave. Neither
+ * of these carries a ✕ of its own to fall back on. It is also silent in
+ * every other check: the dialog opens, renders and (for add-room)
  * still submits, so nothing throws and `npm run check` stays clean.
  *
  * Demonstrated, not assumed: rewriting the add-room dialog's
  * `onClose={closeModal}` to `onClose={() => {}}` left this entire suite green
- * before these three assertions existed.
+ * before these assertions existed.
  *
  * Asserted as "the expression mentions closeModal" rather than as exact source
  * text, so wrapping it (`() => closeModal()`) stays green while gutting it does
@@ -355,16 +322,18 @@ describe("ModalDialog adoption — initial focus nomination", () => {
  */
 describe("ModalDialog adoption — the dialogs stay dismissable", () => {
     // Marker per dialog: the colour picker has no visible heading to point at,
-    // so it names itself with `label` where the other two use `labelledBy`.
+    // so it names itself with `label` where the other uses `title`.
     const DIALOGS: Array<[string, string]> = [
         ["the colour picker", 'label={t("spaceSidebar.folderColor")}'],
-        ["the create-room dialog", 'labelledBy="space-create-room-title"'],
-        ["the add-room dialog", 'labelledBy="space-add-room-title"'],
+        [
+            "the add-room dialog",
+            'title={t("spaceSidebar.addExistingRoomToSpace")}',
+        ],
     ];
 
     for (const [label, marker] of DIALOGS) {
         it(`${label} still closes through closeModal`, () => {
-            const tag = modalDialogTag(spaceSidebar(), marker);
+            const tag = dialogTag(spaceSidebar(), marker);
             expect(
                 attributeExpression(tag, "onClose"),
                 `${label} no longer dismisses through closeModal — backdrop click AND Escape are both dead, so the dialog cannot be closed at all`,
@@ -374,7 +343,7 @@ describe("ModalDialog adoption — the dialogs stay dismissable", () => {
 });
 
 /**
- * The four dialogs SpaceSidebar renders must sit inside its `<Portal>`, not
+ * The three dialogs SpaceSidebar renders must sit inside its `<Portal>`, not
  * inside its `<nav>`.
  *
  * WHY: on mobile the sidebar lives in AppShell's drawer, which always carries
@@ -388,7 +357,7 @@ describe("ModalDialog adoption — the dialogs stay dismissable", () => {
  * Textual, like the rest of this file, and for the same reason: SpaceSidebar
  * calls into the live matrix-js-sdk client at module scope, so nothing in this
  * repo can mount it. `Portal.test.ts` proves what a `<Portal>` DOES; this
- * proves these four still ask for one.
+ * proves these three still ask for one.
  */
 describe("SpaceSidebar dialogs are portaled out of the drawer", () => {
     const OPEN = "<Portal>";
@@ -471,7 +440,6 @@ describe("SpaceSidebar dialogs are portaled out of the drawer", () => {
 
     const MARKERS: Array<[string, string]> = [
         ["the colour picker", "{#if colorPicker}"],
-        ["the create-room dialog", "{#if createRoomModal}"],
         ["the add-room dialog", "{#if addRoomModal}"],
         ["the room directory", "{#if exploreOpen}"],
     ];

@@ -92,7 +92,7 @@
 </script>
 
 {#snippet packRow(pack: CustomImagePack, enabled: boolean)}
-    <div class="flex items-center gap-3 p-2 rounded bg-zam-backgroundTertiary">
+    <div class="flex items-center gap-3 p-2 rounded bg-zam-raised">
         {#if pack.avatarUrl}
             <img
                 src={pack.avatarUrl}
@@ -141,16 +141,18 @@
         </p>
         <div class="grid gap-2 sm:grid-cols-2">
             <input
+                enterkeyhint="next"
                 value={nameDraft ?? view.mine.name}
                 oninput={(e) => (nameDraft = e.currentTarget.value)}
                 placeholder={t("imagePackEditor.packName")}
-                class="min-w-0 bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+                class="field min-w-0"
             />
             <input
+                enterkeyhint="done"
                 value={attributionDraft ?? view.mine.attribution ?? ""}
                 oninput={(e) => (attributionDraft = e.currentTarget.value)}
                 placeholder={t("imagePackEditor.attributionPlaceholder")}
-                class="min-w-0 bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+                class="field min-w-0"
             />
         </div>
         <div class="flex items-center gap-2">
@@ -162,7 +164,7 @@
                 />
             {/if}
             <label
-                class="cursor-pointer px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-xs text-zam-textPrimary {avatarUploading
+                class="cursor-pointer px-3 py-1.5 rounded bg-zam-raised hover:bg-zam-messageHover text-xs text-zam-textPrimary {avatarUploading
                     ? 'opacity-50 pointer-events-none'
                     : ''}"
             >
@@ -192,7 +194,7 @@
                     })}
                 disabled={busy === "mine" ||
                     (nameDraft === null && attributionDraft === null)}
-                class="px-3 py-1.5 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-xs font-semibold disabled:opacity-50"
+                class="button button-small button-primary"
             >
                 {t("common.save")}
             </button>
@@ -214,9 +216,7 @@
             {@render packRow(pack, true)}
         {/each}
         {#each view.stale as ref (ref.roomId + ref.stateKey)}
-            <div
-                class="flex items-center gap-3 p-2 rounded bg-zam-backgroundTertiary"
-            >
+            <div class="flex items-center gap-3 p-2 rounded bg-zam-raised">
                 <div class="flex-1 min-w-0">
                     <p class="text-sm text-zam-textPrimary truncate">
                         {ref.stateKey || ref.roomId}
@@ -230,7 +230,7 @@
                 <button
                     onclick={() => toggle(ref.roomId, ref.stateKey, false)}
                     disabled={busy === `${ref.roomId}:${ref.stateKey}`}
-                    class="px-3 py-1.5 rounded text-xs font-semibold bg-zam-backgroundSecondary text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50"
+                    class="button button-small button-secondary"
                 >
                     {t("sharedPackSettings.remove")}
                 </button>
@@ -250,9 +250,10 @@
             {t("sharedPackSettings.availableInYourRooms")}
         </p>
         <input
+            enterkeyhint="search"
             bind:value={query}
             placeholder={t("sharedPackSettings.searchPacks")}
-            class="w-full bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+            class="field w-full"
         />
         {#each filtered as pack (pack.id)}
             {@render packRow(pack, false)}

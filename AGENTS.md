@@ -68,7 +68,7 @@ proves nothing about CSP (test with the built output, e.g. the `static-build` en
 - **UI slots.** Modals, sidebars and sub-pages go through `interfaceState`
   (`interface.svelte.ts`): `openModal`/`openSidebar` return a token, release with
   `clear*IfOwner(token)`, render from the slot. No ad-hoc `showX` booleans. Escape/back walk
-  sub-page → modal → sidebar.
+  sheet → sub-page → modal → sidebar.
 - **Sessions.** Accounts live in the registry (`accounts.svelte.ts`); per-account localStorage
   keys go through `src/lib/utils/scopedStorage.ts`. Never persist session data by hand.
 - **Sliding sync.** The main homeserver target is tuwunel; it matches `required_state` types

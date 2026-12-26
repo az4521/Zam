@@ -69,7 +69,9 @@
         use:sheetDrag={drag}
         in:fly|global={{ y: "100%", duration: duration(240), easing: cubicOut }}
         out:fly|global={{ y: "100%", duration: duration(180), easing: cubicIn }}
-        class="fixed start-0 end-0 z-50 overscroll-contain"
+        class="fixed start-0 end-0 z-50 overscroll-contain rounded-t-2xl bg-zam-backgroundSecondary {keyboardOffset
+            ? ''
+            : 'pb-safe'}"
         style="bottom: {keyboardOffset}px;"
     >
         {@render children()}

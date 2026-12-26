@@ -1,0 +1,180 @@
+<script lang="ts" module>
+    import { lazyOnce } from "$lib/utils/lazyOnce";
+
+    const loadEmoji = lazyOnce(
+        () => import("$lib/components/ui/EmojiPicker.svelte"),
+    );
+    const loadSticker = lazyOnce(
+        () => import("$lib/components/ui/StickerPicker.svelte"),
+    );
+    const loadGif = lazyOnce(
+        () => import("$lib/components/ui/GifPicker.svelte"),
+    );
+</script>
+
+<script lang="ts">
+    import { onMount } from "svelte";
+    import type { Room } from "matrix-js-sdk";
+    import PickerPlaceholder, {
+        type PickerKind,
+    } from "$lib/components/ui/PickerPlaceholder.svelte";
+    import { t } from "$lib/i18n";
+    import type { CustomEmoji, CustomSticker } from "$lib/matrix/client";
+    import type { PickerSearchBinding } from "$lib/utils/pickerSearch";
+
+    interface Props {
+        tab: PickerKind;
+        onTab: (tab: PickerKind) => void;
+        room: Room | null;
+        onEmoji: (emoji: string, opts?: { keepOpen: boolean }) => void;
+        onCustomEmoji: (
+            emoji: CustomEmoji,
+            opts?: { keepOpen: boolean },
+        ) => void;
+        onSticker: (sticker: CustomSticker) => void;
+        onGif: (url: string) => void;
+        onGifFile: (file: File) => void;
+        onClose: () => void;
+    }
+
+    let {
+        tab,
+        onTab,
+        room,
+        onEmoji,
+        onCustomEmoji,
+        onSticker,
+        onGif,
+        onGifFile,
+        onClose,
+    }: Props = $props();
+
+    const TABS: { kind: PickerKind; label: string; placeholder: string }[] = [
+        {
+            kind: "emoji",
+            label: t("common.emoji"),
+            placeholder: t("emojiPicker.searchEmoji"),
+        },
+        {
+            kind: "sticker",
+            label: t("common.stickers"),
+            placeholder: t("stickerPicker.searchStickers"),
+        },
+        {
+            kind: "gif",
+            label: t("common.gifs"),
+            placeholder: t("gifPicker.searchKlipy"),
+        },
+    ];
+
+    let search = $state("");
+    // Unset while the picker of this tab is still loading.
+    let picker = $state.raw<PickerSearchBinding>();
+    const placeholder = $derived(
+        picker?.placeholder ?? TABS.find((x) => x.kind === tab)!.placeholder,
+    );
+
+    function selectTab(next: PickerKind) {
+        if (next === tab) return;
+        picker = undefined;
+        onTab(next);
+    }
+
+    // The tab in view asks for its picker first; the others follow, so changing
+    // tabs does not wait for the network. A failed one is retried when opened.
+    onMount(() => {
+        for (const load of [loadEmoji, loadSticker, loadGif])
+            void load().catch(() => {});
+    });
+</script>
+
+<!-- The phone's emoji, sticker and GIF panel. The handle, tabs and search field
+     stay mounted; only the part below them depends on the tab. -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+    class="relative w-full pt-[13px] flex flex-col overflow-hidden rounded-t-2xl bg-zam-backgroundSecondary border-t border-zam-divider shadow-2xl"
+    style="height: 50vh; height: 50dvh;"
+    onkeydown={(e) => {
+        if (e.key === "Escape") onClose();
+    }}
+>
+    <div
+        class="absolute top-[7px] inset-x-0 mx-auto w-10 h-1 rounded-full bg-zam-divider"
+    ></div>
+    <div
+        role="tablist"
+        class="h-[39px] flex-shrink-0 flex border-b border-zam-divider"
+    >
+        {#each TABS as { kind, label } (kind)}
+            <button
+                type="button"
+                role="tab"
+                aria-selected={tab === kind}
+                onclick={() => selectTab(kind)}
+                class="flex-1 text-sm border-b-2 {tab === kind
+                    ? 'font-semibold text-zam-textPrimary border-zam-accent'
+                    : 'font-medium text-zam-textMuted border-transparent'}"
+                >{label}</button
+            >
+        {/each}
+    </div>
+    <div class="h-[54px] flex-shrink-0 px-3 pt-3 pb-2">
+        <input
+            type="search"
+            enterkeyhint="search"
+            bind:value={search}
+            {placeholder}
+            onkeydown={(e) => picker?.onkeydown(e)}
+            role="combobox"
+            aria-label={picker?.label ?? placeholder}
+            aria-expanded={picker?.hasOptions ?? false}
+            aria-controls={picker?.hasOptions ? picker.listboxId : undefined}
+            aria-autocomplete="list"
+            aria-activedescendant={picker?.activeOptionId}
+            class="field w-full !h-[34px]"
+        />
+    </div>
+
+    {#if tab === "emoji"}
+        {#await loadEmoji()}
+            <PickerPlaceholder kind="emoji" />
+        {:then { default: EmojiPicker }}
+            <EmojiPicker
+                embedded
+                bind:search
+                bind:searchBinding={picker}
+                {room}
+                keepOpenEnabled
+                onSelect={onEmoji}
+                onSelectCustom={onCustomEmoji}
+                {onClose}
+            />
+        {/await}
+    {:else if tab === "sticker"}
+        {#await loadSticker()}
+            <PickerPlaceholder kind="sticker" />
+        {:then { default: StickerPicker }}
+            <StickerPicker
+                embedded
+                bind:search
+                bind:searchBinding={picker}
+                roomId={room?.roomId}
+                onSelect={onSticker}
+                {onClose}
+            />
+        {/await}
+    {:else}
+        {#await loadGif()}
+            <PickerPlaceholder kind="gif" />
+        {:then { default: GifPicker }}
+            <GifPicker
+                embedded
+                bind:search
+                bind:searchBinding={picker}
+                onSelect={onGif}
+                onSelectFile={onGifFile}
+                {onClose}
+            />
+        {/await}
+    {/if}
+</div>

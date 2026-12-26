@@ -1,4 +1,5 @@
 <script lang="ts">
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import { t } from "$lib/i18n";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
@@ -250,21 +251,16 @@
     >
         {t("richPresence.widgetsTitle")}
     </p>
-    <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-        <div class="flex-1 min-w-0">
-            <p class="text-sm text-zam-textPrimary">
-                {t("richPresence.widgetsToggle")}
-            </p>
-            <p class="text-xs text-zam-textMuted">
-                {t("richPresence.widgetsHint")}
-            </p>
-        </div>
+    <SettingRow
+        title={t("richPresence.widgetsToggle")}
+        hint={t("richPresence.widgetsHint")}
+    >
         <ToggleSwitch
             checked={settingsState.richPresenceWidgets}
             onChange={onToggleWidgets}
             label={t("richPresence.widgetsToggle")}
         />
-    </div>
+    </SettingRow>
 </section>
 
 {#if desktop || hasClientApps}
@@ -281,16 +277,11 @@
             </p>
         {/if}
         {#if desktop}
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            <SettingRow
+                title={t("richPresence.share")}
+                hint={t("richPresence.shareHint")}
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("richPresence.share")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("richPresence.shareHint")}
-                    </p>
+                {#snippet details()}
                     {#if settingsState.richPresenceEnabled && status?.msc4544.listening}
                         <p class="text-xs text-zam-textMuted">
                             {t("richPresence.listening", {
@@ -318,23 +309,18 @@
                             {richPresenceState.error}
                         </p>
                     {/if}
-                </div>
+                {/snippet}
                 <ToggleSwitch
                     checked={settingsState.richPresenceEnabled}
                     onChange={onToggleShare}
                     label={t("richPresence.share")}
                 />
-            </div>
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            </SettingRow>
+            <SettingRow
+                title={t("richPresence.arrpc")}
+                hint={t("richPresence.arrpcHint")}
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("richPresence.arrpc")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("richPresence.arrpcHint")}
-                    </p>
+                {#snippet details()}
                     {#if !settingsState.richPresenceEnabled}
                         <p class="text-xs text-zam-textMuted">
                             {t("richPresence.arrpcNeedsShare")}
@@ -358,7 +344,7 @@
                                 {t("richPresence.hostNeedsPermission")}
                             </p>
                             <code
-                                class="mt-1 block select-all break-all rounded bg-zam-backgroundTertiary p-2 text-xs text-zam-textPrimary"
+                                class="mt-1 block select-all break-all rounded bg-zam-raised p-2 text-xs text-zam-textPrimary"
                             >
                                 {t("richPresence.scanGrantCommand")}
                             </code>
@@ -378,51 +364,41 @@
                             })}
                         </p>
                     {/if}
-                </div>
+                {/snippet}
                 <ToggleSwitch
                     checked={settingsState.richPresenceArrpc}
                     onChange={onToggleArrpc}
                     label={t("richPresence.arrpc")}
                 />
-            </div>
+            </SettingRow>
 
             {#if settingsState.richPresenceEnabled && settingsState.richPresenceArrpc && status?.arrpc.canRestartDiscord}
-                <div
-                    class="flex items-center gap-3 py-2 ps-4 border-b border-zam-divider"
+                <SettingRow
+                    nested
+                    title={t("richPresence.autoRestart")}
+                    hint={t("richPresence.autoRestartHint")}
                 >
-                    <div class="flex-1 min-w-0">
-                        <p class="text-sm text-zam-textPrimary">
-                            {t("richPresence.autoRestart")}
-                        </p>
-                        <p class="text-xs text-zam-textMuted">
-                            {t("richPresence.autoRestartHint")}
-                        </p>
-                    </div>
                     <ToggleSwitch
                         checked={settingsState.richPresenceAutoRestartDiscord}
                         onChange={onToggleAutoRestart}
                         label={t("richPresence.autoRestart")}
                     />
-                </div>
+                </SettingRow>
             {/if}
 
             {#if settingsState.richPresenceEnabled && settingsState.richPresenceArrpc && status?.fake?.supported}
-                <div
-                    class="flex items-center gap-3 py-2 ps-4 border-b border-zam-divider"
+                <SettingRow
+                    nested
+                    title={t("richPresence.fake")}
+                    hint={t("richPresence.fakeHint")}
                 >
-                    <div class="flex-1 min-w-0">
-                        <p class="text-sm text-zam-textPrimary">
-                            {t("richPresence.fake")}
-                        </p>
-                        <p class="text-xs text-zam-textMuted">
-                            {t("richPresence.fakeHint")}
-                        </p>
+                    {#snippet details()}
                         {#if status.fake.needsPermission}
                             <p class="text-xs text-zam-textMuted">
                                 {t("richPresence.hostNeedsPermission")}
                             </p>
                             <code
-                                class="mt-1 block select-all break-all rounded bg-zam-backgroundTertiary p-2 text-xs text-zam-textPrimary"
+                                class="mt-1 block select-all break-all rounded bg-zam-raised p-2 text-xs text-zam-textPrimary"
                             >
                                 {t("richPresence.scanGrantCommand")}
                             </code>
@@ -434,31 +410,26 @@
                                 })}
                             </p>
                         {/if}
-                    </div>
+                    {/snippet}
                     <ToggleSwitch
                         checked={settingsState.richPresenceFakeDiscord}
                         onChange={onToggleFake}
                         label={t("richPresence.fake")}
                     />
-                </div>
+                </SettingRow>
             {/if}
 
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            <SettingRow
+                title={t("richPresence.scan")}
+                hint={t("richPresence.scanHint")}
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("richPresence.scan")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("richPresence.scanHint")}
-                    </p>
+                {#snippet details()}
                     {#if settingsState.richPresenceEnabled && settingsState.richPresenceScan && status?.scan.needsPermission}
                         <p class="text-xs text-zam-textMuted">
                             {t("richPresence.scanNeedsPermission")}
                         </p>
                         <code
-                            class="mt-1 block select-all break-all rounded bg-zam-backgroundTertiary p-2 text-xs text-zam-textPrimary"
+                            class="mt-1 block select-all break-all rounded bg-zam-raised p-2 text-xs text-zam-textPrimary"
                         >
                             {t("richPresence.scanGrantCommand")}
                         </code>
@@ -497,17 +468,17 @@
                             </p>
                         {/if}
                     {/if}
-                </div>
+                {/snippet}
                 <ToggleSwitch
                     checked={settingsState.richPresenceScan}
                     onChange={onToggleScan}
                     label={t("richPresence.scan")}
                 />
-            </div>
+            </SettingRow>
 
             {#if steamVisible}
                 <div
-                    class="flex items-center gap-3 py-2 border-b border-zam-divider {steamBusy
+                    class="setting-row {steamBusy
                         ? 'opacity-50 pointer-events-none'
                         : ''}"
                     aria-busy={steamBusy}
@@ -529,7 +500,7 @@
                                 {t("richPresence.hostNeedsPermission")}
                             </p>
                             <code
-                                class="mt-1 block select-all break-all rounded bg-zam-backgroundTertiary p-2 text-xs text-zam-textPrimary"
+                                class="mt-1 block select-all break-all rounded bg-zam-raised p-2 text-xs text-zam-textPrimary"
                             >
                                 {t("richPresence.scanGrantCommand")}
                             </code>
@@ -596,16 +567,11 @@
                 </div>
             {/if}
 
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            <SettingRow
+                title={t("richPresence.media")}
+                hint={t("richPresence.mediaHint")}
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("richPresence.media")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("richPresence.mediaHint")}
-                    </p>
+                {#snippet details()}
                     {#if !settingsState.richPresenceEnabled}
                         <p class="text-xs text-zam-textMuted">
                             {t("richPresence.arrpcNeedsShare")}
@@ -618,13 +584,13 @@
                             })}
                         </p>
                     {/if}
-                </div>
+                {/snippet}
                 <ToggleSwitch
                     checked={settingsState.richPresenceMedia}
                     onChange={onToggleMedia}
                     label={t("richPresence.media")}
                 />
-            </div>
+            </SettingRow>
         {/if}
         {#if desktop}
             <p class="text-sm text-zam-textPrimary mt-4 mb-1">
@@ -644,9 +610,7 @@
                     {@const added = richPresenceState.games.find(
                         (g) => `arrpc:${g.id}` === key,
                     )}
-                    <li
-                        class="flex items-center gap-3 py-2 border-b border-zam-divider"
-                    >
+                    <li class="setting-row">
                         <div class="flex-1 min-w-0">
                             <p class="text-sm text-zam-textPrimary truncate">
                                 {app.name}
@@ -719,7 +683,7 @@
             </ul>
         {/if}
         {#if picking}
-            <div class="mt-2 rounded bg-zam-backgroundTertiary p-3 space-y-2">
+            <div class="mt-2 rounded bg-zam-raised p-3 space-y-2">
                 {#if chosen}
                     <p class="text-xs text-zam-textMuted break-all">
                         {chosen.path}
@@ -727,16 +691,17 @@
                     <label class="block text-xs text-zam-textMuted">
                         {t("richPresence.gameName")}
                         <input
+                            enterkeyhint="done"
                             type="text"
                             maxlength="64"
                             bind:value={gameName}
-                            class="mt-1 w-full rounded bg-zam-background px-2 py-1.5 text-sm text-zam-textPrimary"
+                            class="field mt-1 w-full"
                         />
                     </label>
                     <div class="flex gap-2">
                         <button
                             type="button"
-                            class="px-3 py-1.5 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-sm font-semibold disabled:opacity-50"
+                            class="button button-primary"
                             disabled={!gameName.trim()}
                             onclick={confirmAdd}
                         >
@@ -753,11 +718,12 @@
                 {:else}
                     <div class="flex items-center gap-2">
                         <input
+                            enterkeyhint="search"
                             type="search"
                             bind:value={query}
                             placeholder={t("richPresence.searchPrograms")}
                             aria-label={t("richPresence.searchPrograms")}
-                            class="flex-1 min-w-0 rounded bg-zam-background px-2 py-1.5 text-sm text-zam-textPrimary"
+                            class="field flex-1 min-w-0"
                         />
                         <button
                             type="button"
@@ -808,7 +774,7 @@
         {:else if desktop}
             <button
                 type="button"
-                class="mt-2 px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-sm font-semibold text-zam-textPrimary"
+                class="button button-secondary mt-2"
                 onclick={startPicking}
             >
                 {t("richPresence.addGame")}
@@ -842,7 +808,7 @@
             </button>
             <button
                 type="button"
-                class="rounded bg-zam-accent px-3 py-1 text-sm text-white"
+                class="button button-primary"
                 onclick={restartDiscord}
             >
                 {t("richPresence.restartDiscord")}
@@ -876,7 +842,7 @@
             </button>
             <button
                 type="button"
-                class="rounded bg-zam-accent px-3 py-1 text-sm text-white"
+                class="button button-primary"
                 onclick={restartSteam}
             >
                 {t("richPresence.restartSteam")}

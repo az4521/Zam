@@ -1514,7 +1514,7 @@
              its size and the name truncates. -->
         {#if position || shownName}
             <div
-                class="absolute top-3 start-3 z-10 flex items-center gap-2 max-w-[calc(100%-10rem)]"
+                class="absolute top-[calc(0.75rem_+_env(safe-area-inset-top,0px))] start-3 z-10 flex items-center gap-2 max-w-[calc(100%-10rem)]"
             >
                 {#if position}
                     <!-- aria-hidden: the live region below carries the same
@@ -1546,7 +1546,7 @@
         <!-- Top-right action buttons; the star is always the last one,
              as on the timeline's media. -->
         <div
-            class="absolute top-3 end-3 z-10 flex items-center gap-2 pointer-events-auto"
+            class="absolute top-[calc(0.75rem_+_env(safe-area-inset-top,0px))] end-3 z-10 flex items-center gap-2 pointer-events-auto"
         >
             {#if onJumpToMessage}
                 <button
@@ -1730,7 +1730,7 @@
                         ></canvas>
                         {#if !webmCanvasReady}
                             <div
-                                class="absolute inset-x-0 bottom-3 flex justify-center px-4 pointer-events-none"
+                                class="absolute inset-x-0 bottom-[calc(0.75rem_+_env(safe-area-inset-bottom,0px))] flex justify-center px-4 pointer-events-none"
                             >
                                 <MediaProgress
                                     label={t("common.loading")}
@@ -1798,7 +1798,7 @@
                         {/key}
                         {#if videoStreamUrl && !videoReady}
                             <div
-                                class="absolute inset-x-0 bottom-3 flex justify-center px-4 pointer-events-none"
+                                class="absolute inset-x-0 bottom-[calc(0.75rem_+_env(safe-area-inset-bottom,0px))] flex justify-center px-4 pointer-events-none"
                             >
                                 <MediaProgress
                                     label={t("common.loading")}
@@ -1959,7 +1959,7 @@
                  Only the buttons take pointer events, so the rest of this
                  strip still reaches the backdrop and closes the viewer. -->
             <div
-                class="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 p-1 rounded-full bg-black/50 text-white pointer-events-auto opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+                class="absolute bottom-[calc(0.75rem_+_env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 p-1 rounded-full bg-black/50 text-white pointer-events-auto opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
             >
                 <button
                     type="button"

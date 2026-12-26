@@ -1,4 +1,5 @@
 <script lang="ts">
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import { t } from "$lib/i18n";
     // Settings > Keybinds: every keyboard shortcut, Discord's defaults, and
     // a recorder to change them. Push to talk / push to mute also take a bare
@@ -200,7 +201,7 @@
             <button
                 type="button"
                 onclick={resetAll}
-                class="flex-shrink-0 px-3 py-1.5 rounded text-sm font-medium bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary"
+                class="button button-secondary flex-shrink-0"
                 >{t("keybinds.resetAll")}</button
             >
         </div>
@@ -220,7 +221,7 @@
             </p>
             {#if g.category === "voice" && globalHotkeysState.status}
                 {@const status = globalHotkeysState.status}
-                <div class="py-2 border-b border-zam-divider">
+                <div class="setting-row block">
                     {#if status.state === "wayland"}
                         <p class="text-sm text-zam-textPrimary">
                             {t("keybinds.globalVoice")}
@@ -229,23 +230,18 @@
                             {t("keybinds.globalWayland")}
                         </p>
                     {:else}
-                        <div class="flex items-center gap-3">
-                            <div class="flex-1">
-                                <p class="text-sm text-zam-textPrimary">
-                                    {t("keybinds.globalVoice")}
-                                </p>
-                                <p class="text-xs text-zam-textMuted">
-                                    {status.backend === "portal"
-                                        ? t("keybinds.globalPortalHint")
-                                        : t("keybinds.globalVoiceHint")}
-                                </p>
-                            </div>
+                        <SettingRow
+                            title={t("keybinds.globalVoice")}
+                            hint={status.backend === "portal"
+                                ? t("keybinds.globalPortalHint")
+                                : t("keybinds.globalVoiceHint")}
+                        >
                             <ToggleSwitch
                                 checked={keybindsState.globalVoice}
                                 onChange={setGlobalVoiceKeybinds}
                                 label={t("keybinds.globalVoice")}
                             />
-                        </div>
+                        </SettingRow>
                         {#if keybindsState.globalVoice && status.state === "permission"}
                             <div
                                 class="mt-2 flex flex-wrap items-center gap-2"
@@ -260,7 +256,7 @@
                                     type="button"
                                     onclick={() =>
                                         void requestGlobalHotkeyPermission()}
-                                    class="px-3 py-1.5 rounded text-sm font-medium bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary"
+                                    class="button button-secondary"
                                     >{t("keybinds.globalOpenSettings")}</button
                                 >
                             </div>
@@ -304,7 +300,7 @@
                                     <button
                                         type="button"
                                         onclick={configureGlobalShortcuts}
-                                        class="self-start mt-1 px-3 py-1.5 rounded text-sm font-medium bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary"
+                                        class="button button-secondary self-start mt-1"
                                         >{t(
                                             "keybinds.globalPortalConfigure",
                                         )}</button
@@ -318,10 +314,8 @@
             {#each g.rows as row (row.def.id)}
                 {@const id = row.def.id}
                 {@const recording = recordingId === id}
-                <div
-                    class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 border-b border-zam-divider"
-                >
-                    <div class="flex-1 min-w-[10rem]">
+                <div class="setting-row flex-wrap gap-y-1">
+                    <div class="flex-1 min-w-[7rem]">
                         <p class="text-sm text-zam-textPrimary">
                             {keybindLabel(id)}
                         </p>
@@ -339,9 +333,9 @@
                             action: keybindLabel(id),
                         })}
                         aria-pressed={recording}
-                        class="min-w-[9rem] px-2 py-1 rounded border text-start {recording
-                            ? 'border-zam-accent bg-zam-backgroundTertiary'
-                            : 'border-transparent bg-zam-backgroundTertiary hover:border-zam-divider'}"
+                        class="px-2 py-1 rounded border text-start {recording
+                            ? 'border-zam-accent bg-zam-raised'
+                            : 'border-transparent bg-zam-raised hover:border-zam-divider'}"
                     >
                         {#if recording}
                             <span class="text-xs text-zam-accent"
@@ -357,7 +351,9 @@
                             >
                         {/if}
                     </button>
-                    <div class="flex items-center gap-1 w-[4.5rem] justify-end">
+                    <div
+                        class="flex items-center gap-1 w-[3.25rem] justify-end"
+                    >
                         {#if row.binding}
                             <button
                                 type="button"

@@ -79,7 +79,7 @@
                 <button
                     onclick={onAction}
                     disabled={acting || view.busy}
-                    class="rounded bg-zam-accent px-3 py-1 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
+                    class="button button-primary"
                 >
                     {view.actionLabel}
                 </button>

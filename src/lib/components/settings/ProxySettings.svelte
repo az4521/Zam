@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Select from "$lib/components/ui/Select.svelte";
     import { t } from "$lib/i18n";
     import { onMount } from "svelte";
     import { proxyBridge } from "$lib/proxyBridge";
@@ -65,10 +66,8 @@
         }
     }
 
-    const selectClass =
-        "w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50";
     const inputClass =
-        "w-full px-3 py-2 rounded text-sm bg-zam-backgroundTertiary text-zam-textPrimary placeholder:text-zam-textMuted focus:outline-none focus:ring-1 focus:ring-zam-accent";
+        "w-full px-3 py-2 rounded text-sm bg-zam-raised text-zam-textPrimary placeholder:text-zam-textMuted focus:outline-none focus:ring-1 focus:ring-zam-accent";
     const labelClass = "block text-sm text-zam-textPrimary mb-1";
     const hintClass = "text-xs text-zam-textMuted mt-1";
 
@@ -112,14 +111,19 @@
             <label class={labelClass} for="proxy-mode"
                 >{t("proxySettings.proxy")}</label
             >
-            <select id="proxy-mode" class={selectClass} bind:value={draft.mode}>
+            <Select
+                label={t("proxySettings.proxy")}
+                class="w-full"
+                id="proxy-mode"
+                bind:value={draft.mode}
+            >
                 <option value="system">{t("proxySettings.modeSystem")}</option>
                 <option value="direct">{t("proxySettings.modeDirect")}</option>
                 <option value="manual">{t("proxySettings.modeManual")}</option>
                 {#if offers("pac")}
                     <option value="pac">{t("proxySettings.modePac")}</option>
                 {/if}
-            </select>
+            </Select>
             {#if draft.mode === "system" && info?.launchFlags.length}
                 <p class={hintClass}>
                     {t("proxySettings.launchFlagsInUse")}
@@ -134,6 +138,7 @@
                     >{t("proxySettings.server")}</label
                 >
                 <input
+                    enterkeyhint="next"
                     id="proxy-rules"
                     type="text"
                     class={inputClass}
@@ -154,6 +159,7 @@
                     >{t("proxySettings.bypass")}</label
                 >
                 <input
+                    enterkeyhint="done"
                     id="proxy-bypass"
                     type="text"
                     class={inputClass}
@@ -169,6 +175,7 @@
                     >{t("proxySettings.pacUrl")}</label
                 >
                 <input
+                    enterkeyhint="done"
                     id="proxy-pac"
                     type="text"
                     class={inputClass}
@@ -184,9 +191,10 @@
             <label class={labelClass} for="proxy-calls"
                 >{t("proxySettings.calls")}</label
             >
-            <select
+            <Select
+                label={t("proxySettings.calls")}
+                class="w-full"
                 id="proxy-calls"
-                class={selectClass}
                 bind:value={draft.calls}
             >
                 <option value="default"
@@ -198,7 +206,7 @@
                         >{t("proxySettings.callsProxy")}</option
                     >
                 {/if}
-            </select>
+            </Select>
             <p class={hintClass}>
                 {draft.calls === "direct"
                     ? t("proxySettings.callsDirectHint")
@@ -225,7 +233,7 @@
 
         <div class="flex items-center gap-3">
             <button
-                class="px-3 py-1.5 rounded text-sm font-medium bg-zam-accent hover:bg-zam-accentHover text-white disabled:opacity-50"
+                class="button button-primary"
                 disabled={!dirty || saving}
                 onclick={() => void save()}
             >

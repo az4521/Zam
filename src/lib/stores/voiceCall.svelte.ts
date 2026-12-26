@@ -1,3 +1,4 @@
+import { tForPlatform } from "$lib/i18n/appText";
 import { t } from "$lib/i18n";
 import { untrack } from "svelte";
 import { bindingFor } from "$lib/stores/keybinds.svelte";
@@ -155,7 +156,7 @@ import { interfaceState, showCallView } from "$lib/stores/interface.svelte";
 import { navigateToRoom, roomsState } from "$lib/stores/rooms.svelte";
 import { callPipState, closePipWindow } from "$lib/stores/callPip.svelte";
 import { matrixErrorMessage } from "$lib/utils/knock";
-import { micErrorMessage } from "$lib/utils/micErrorMessage";
+import { micErrorAction, micErrorMessage } from "$lib/utils/micErrorMessage";
 import { isChunkLoadError } from "$lib/utils/chunkLoadError";
 import {
     startNativeCall,
@@ -178,7 +179,9 @@ const MODEL_PREFETCH_DELAY_MS = 15_000;
  *  this page fails instantly and identically — retrying is pointless and only
  *  a reload clears it. Say that, instead of toasting the raw
  *  "Failed to fetch dynamically imported module: …/CkYjDUEM.js". */
-const CHUNK_LOAD_MESSAGE = t("voiceCall.couldnTLoadTheCallComponent");
+const CHUNK_LOAD_MESSAGE = tForPlatform(
+    "voiceCall.couldnTLoadTheCallComponent",
+);
 
 // Active-call view state plus a tick for "who is in a call" derivations
 // anywhere in the app (room list, banners). Media/SDK wiring stays in
@@ -852,6 +855,7 @@ export function initVoiceCall(): () => void {
         voiceCallState.micMuted = true;
         showErrorToast(
             micErrorMessage(err) ?? t("voiceCall.joinedWithoutAMicrophone"),
+            micErrorAction(err),
         );
     });
     // Android system call stack: hang-up / hold / mute from the notification,

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import { t } from "$lib/i18n";
     import {
         deleteOwnDevice,
@@ -260,30 +261,31 @@
                   ownDevice: true,
               })
         : null}
-    <div class="rounded bg-zam-backgroundTertiary px-4 py-3 space-y-3">
+    <div class="rounded bg-zam-raised px-4 py-3 space-y-3">
         <div class="flex items-start justify-between gap-3">
             <div class="min-w-0 flex-1">
                 {#if renamingId === device.deviceId}
                     <div class="flex gap-2">
                         <input
+                            enterkeyhint="done"
                             bind:value={renameValue}
                             maxlength="100"
                             placeholder={t("sessionSettings.sessionName")}
                             onkeydown={(event) =>
                                 event.key === "Enter" && saveRename()}
-                            class="flex-1 bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-2 py-1 outline-none"
+                            class="field bg-zam-backgroundSecondary flex-1"
                         />
                         <button
                             onclick={saveRename}
                             disabled={renameSaving}
-                            class="px-2.5 py-1 bg-zam-accent text-white rounded text-xs"
+                            class="button button-small button-primary"
                             >{renameSaving
                                 ? t("common.saving")
                                 : t("common.save")}</button
                         >
                         <button
                             onclick={() => (renamingId = null)}
-                            class="px-2.5 py-1 bg-zam-messageHover text-zam-textPrimary rounded text-xs"
+                            class="button button-small button-secondary"
                             >{t("common.cancel")}</button
                         >
                     </div>
@@ -345,7 +347,7 @@
                 {#if renamingId !== device.deviceId}
                     <button
                         onclick={() => startRename(device)}
-                        class="px-2.5 py-1 bg-zam-messageHover text-zam-textPrimary rounded text-xs"
+                        class="button button-small button-secondary"
                         >{t("sessionSettings.rename")}</button
                     >
                 {/if}
@@ -355,7 +357,7 @@
                             href={sessionsUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="px-2.5 py-1 bg-zam-messageHover text-zam-textPrimary rounded text-xs"
+                            class="button button-small button-secondary"
                             >{t("sessionSettings.manageAtProvider")}</a
                         >
                     {/if}
@@ -381,6 +383,7 @@
                 </p>
                 <div class="flex gap-2">
                     <input
+                        enterkeyhint="done"
                         type="password"
                         bind:value={password}
                         placeholder={t("sessionSettings.accountPassword")}
@@ -388,20 +391,20 @@
                             event.key === "Enter" &&
                             password &&
                             performSignOut(device.deviceId, password)}
-                        class="flex-1 bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-3 py-1.5 outline-none"
+                        class="field bg-zam-backgroundSecondary flex-1"
                     />
                     <button
                         onclick={() =>
                             performSignOut(device.deviceId, password)}
                         disabled={signOutBusy || !password}
-                        class="px-3 py-1.5 bg-zam-danger text-white rounded text-xs disabled:opacity-50"
+                        class="button button-small button-danger"
                         >{signOutBusy
                             ? t("sessionSettings.signingOut")
                             : t("sessionSettings.signOut2")}</button
                     >
                     <button
                         onclick={cancelSignOut}
-                        class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-xs"
+                        class="button button-small button-secondary"
                         >{t("common.cancel")}</button
                     >
                 </div>
@@ -411,7 +414,7 @@
 {/snippet}
 
 <div class="space-y-6">
-    <section class="rounded bg-zam-backgroundTertiary px-4 py-3 space-y-1.5">
+    <section class="rounded bg-zam-raised px-4 py-3 space-y-1.5">
         <div class="flex items-center gap-2">
             <span
                 class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
@@ -443,62 +446,41 @@
                 {t("sessionSettings.endToEndEncryptionCouldNot")}
             </p>
         {/if}
+    </section>
+    <div>
         {#if cryptoActive}
-            <div
-                class="flex items-center gap-3 pt-2 mt-1 border-t border-zam-divider"
+            <SettingRow
+                title={t("sessionSettings.encryptNewDirectMessages")}
+                hint={t("sessionSettings.newDmsYouStartAreEncrypted")}
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("sessionSettings.encryptNewDirectMessages")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("sessionSettings.newDmsYouStartAreEncrypted")}
-                    </p>
-                </div>
                 <ToggleSwitch
                     checked={settingsState.encryptNewDms}
                     onChange={setEncryptNewDms}
                     label={t("sessionSettings.encryptNewDirectMessages")}
                 />
-            </div>
-            <div
-                class="flex items-center gap-3 pt-2 mt-1 border-t border-zam-divider"
+            </SettingRow>
+            <SettingRow
+                title={t("sessionSettings.excludeInsecureDevices")}
+                hint={t("sessionSettings.excludeInsecureDevicesHelp")}
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("sessionSettings.excludeInsecureDevices")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("sessionSettings.excludeInsecureDevicesHelp")}
-                    </p>
-                </div>
                 <ToggleSwitch
                     checked={settingsState.excludeInsecureDevices}
                     onChange={toggleExcludeInsecure}
                     label={t("sessionSettings.excludeInsecureDevices")}
                 />
-            </div>
-            <div
-                class="flex items-center gap-3 pt-2 mt-1 border-t border-zam-divider"
+            </SettingRow>
+            <SettingRow
+                title={t("sessionSettings.onlySendToVerifiedDevices")}
+                hint={t("sessionSettings.refuseToEncryptMessagesForSessions")}
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("sessionSettings.onlySendToVerifiedDevices")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t(
-                            "sessionSettings.refuseToEncryptMessagesForSessions",
-                        )}
-                    </p>
-                </div>
                 <ToggleSwitch
                     checked={settingsState.sendToVerifiedOnly}
                     onChange={toggleVerifiedOnly}
                     label={t("sessionSettings.onlySendToVerifiedDevices")}
                 />
-            </div>
+            </SettingRow>
         {/if}
-    </section>
+    </div>
     <div class="flex items-center justify-between gap-3">
         <p class="text-xs text-zam-textMuted">
             {t("sessionSettings.devicesCurrentlySignedInToThis")}
@@ -506,7 +488,7 @@
         <button
             onclick={load}
             disabled={loading}
-            class="px-3 py-1.5 rounded text-xs bg-zam-backgroundTertiary text-zam-textPrimary disabled:opacity-50"
+            class="button button-small button-secondary"
             >{loading
                 ? t("sessionSettings.refreshing")
                 : t("sessionSettings.refresh")}</button

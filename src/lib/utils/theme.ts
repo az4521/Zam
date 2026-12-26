@@ -1,4 +1,12 @@
 import {
+    Capacitor,
+    registerPlugin,
+    SystemBars,
+    SystemBarsStyle,
+} from "@capacitor/core";
+import { contrastRatio, parseHexColor } from "./contrast";
+import {
+    DEFAULT_THEME_COLORS,
     themeColorsToCssVars,
     ALL_MANAGED_CSS_VARS,
     type ThemeColors,
@@ -41,18 +49,44 @@ export function applyStreamerMode(on: boolean): void {
     else delete document.documentElement.dataset.streamerMode;
 }
 
+/** Colours the browser's bars like the page, and gives the app's status and
+ *  navigation bar icons that stay readable on it. */
+function applyBarColor(background: string): void {
+    document
+        .querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+        ?.setAttribute("content", background);
+    if (!Capacitor.isNativePlatform()) return;
+    void colourSystemBars(background);
+}
+
+interface WindowColorPlugin {
+    set(options: { color: string }): Promise<void>;
+}
+const WindowColor = registerPlugin<WindowColorPlugin>("WindowColor");
+
+async function colourSystemBars(background: string): Promise<void> {
+    // An older Android app that got this page as an update can't colour the window
+    // behind the bars, so it keeps the icons that match the system's colour.
+    const isAndroid = Capacitor.getPlatform() === "android";
+    if (isAndroid && !Capacitor.isPluginAvailable("WindowColor")) return;
+
+    await SystemBars.setStyle({ style: systemBarsStyle(background) });
+    // last, because setStyle also resets the window's colour
+    if (isAndroid) await WindowColor.set({ color: background });
+}
+
+/** `Dark` means light icons, for a dark background. */
+export function systemBarsStyle(background: string): SystemBarsStyle {
+    const whiteIsReadable =
+        contrastRatio(background, "#ffffff") >
+        contrastRatio(background, "#000000");
+    return whiteIsReadable ? SystemBarsStyle.Dark : SystemBarsStyle.Light;
+}
+
 export function applyTheme(theme: Theme): void {
     if (typeof document === "undefined") return;
     document.documentElement.dataset.theme = theme;
-    const themeColor =
-        theme === "light"
-            ? "#f2f3f5"
-            : theme === "amoled"
-              ? "#000000"
-              : "#313338";
-    document
-        .querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-        ?.setAttribute("content", themeColor);
+    applyBarColor(DEFAULT_THEME_COLORS[theme].background);
 }
 
 /**
@@ -96,4 +130,11 @@ export function applyPreset(
 ): void {
     applyTheme(base);
     applyThemeColors(colors);
+    const background = colors?.background;
+    if (
+        typeof document !== "undefined" &&
+        background &&
+        parseHexColor(background)
+    )
+        applyBarColor(background);
 }

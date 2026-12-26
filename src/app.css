@@ -97,6 +97,12 @@ html,
     --zam-bg-dark: #202226;
     --zam-bg-hover: #32353b;
     --zam-bg-selected: #282b30;
+    /* Rows, fields and cards: on a page (which is --zam-bg-secondary), and in a
+       bottom sheet (which is --zam-bg-tertiary). */
+    --zam-bg-raised: var(--zam-bg-tertiary);
+    --zam-bg-raised-in-sheet: var(--zam-bg-secondary);
+    --zam-button-secondary: #4f545c;
+    --zam-switch-off: #72767d;
     /* RGB channels for opacity modifier support */
     --zam-bg-rgb: 54 57 63;
     --zam-bg-secondary-rgb: 47 49 54;
@@ -195,6 +201,10 @@ html,
     --zam-bg-dark: #dfe1e5;
     --zam-bg-hover: #e7e9ed;
     --zam-bg-selected: #d8dbe0;
+    --zam-bg-raised: var(--zam-bg-tertiary);
+    --zam-bg-raised-in-sheet: var(--zam-bg-secondary);
+    --zam-button-secondary: #4f545c;
+    --zam-switch-off: #72767d;
     --zam-bg-rgb: 242 243 245;
     --zam-bg-secondary-rgb: 255 255 255;
 
@@ -271,6 +281,11 @@ html,
     /* Near-black interactive elevations (kept visibly distinct from #000) */
     --zam-bg-hover: #17191d;
     --zam-bg-selected: #202329;
+    /* The base surfaces are all #000, so raised parts need their own colour. */
+    --zam-bg-raised: #16181c;
+    --zam-bg-raised-in-sheet: #16181c;
+    --zam-button-secondary: #33363d;
+    --zam-switch-off: #4e525a;
     /* RGB twins MUST match the hex above (Tailwind <alpha-value> support) */
     --zam-bg-rgb: 0 0 0;
     --zam-bg-secondary-rgb: 0 0 0;
@@ -537,6 +552,11 @@ body {
     border: 1px solid var(--zam-divider);
     background: rgb(128 128 128 / 0.12);
 }
+/* The muted and accent colours disappear on the accent-coloured bubble. */
+.own-bubble .poll-footer,
+.own-bubble .poll-footer button {
+    color: rgb(255 255 255 / 0.85);
+}
 /* Links in own bubbles: white + underline (computed link colour is ~1.8:1 on the bubble). */
 .own-bubble .message-body .room-mention,
 .own-bubble .message-body .group-mention,
@@ -604,6 +624,38 @@ body {
     outline-offset: 2px;
 }
 
+/* These fields already change their border on focus, so the outline above would
+   be a second one. */
+.input-dark:focus-visible,
+:is(input, textarea, select)[class*="focus:border-zam-accent"]:focus-visible {
+    outline: none;
+}
+
+/* Expandable rows: ui/DisclosureArrow.svelte replaces the browser's triangle. */
+summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    list-style: none;
+}
+
+summary::-webkit-details-marker {
+    display: none;
+}
+
+.disclosure-arrow {
+    flex: none;
+    transition: transform 0.15s;
+}
+
+.disclosure-arrow:dir(rtl) {
+    transform: rotate(180deg);
+}
+
+details[open] > summary > .disclosure-arrow {
+    transform: rotate(90deg);
+}
+
 /* Button hover effects. The canonical white-on-accent surface, so it takes
    the FILL token, not the brand one (A11Y-10). The :focus-visible outline
    above deliberately stays on --zam-accent: it is a non-text UI component
@@ -657,7 +709,281 @@ body {
     }
 }
 
+/* A long press on a label or button in an app does not select it. Text worth
+   copying stays selectable: fields, code, IDs, addresses and keys, and anything
+   marked `select-text`. Messages have their own text view in the message menu. */
+@media (hover: none) and (pointer: coarse) {
+    body {
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+    }
+
+    :where(
+        input,
+        textarea,
+        [contenteditable]:not([contenteditable="false"]),
+        :is(code, pre, .font-mono):not(.message-body *),
+        .select-text,
+        .select-all
+    ) {
+        user-select: text;
+        -webkit-user-select: text;
+        -webkit-touch-callout: default;
+    }
+
+    img,
+    svg {
+        -webkit-user-drag: none;
+    }
+}
+
+/* The selected room, whose highlight fades out towards the timeline. Unlayered so
+   it beats Tailwind's background and border utilities on the row. */
+.selected-room {
+    border-inline-start: 3px solid var(--zam-accent);
+    background: linear-gradient(
+        to var(--end-side),
+        var(--zam-bg-selected) 35%,
+        var(--zam-bg-secondary)
+    );
+}
+
+/* iOS before 16.2 has no color-mix() and keeps the plain fade above. */
+@supports (color: color-mix(in srgb, red, blue)) {
+    .selected-room {
+        --row: var(--zam-bg-selected);
+        --page: var(--zam-bg-secondary);
+        background: linear-gradient(
+            to var(--end-side),
+            var(--row) 0%,
+            color-mix(in srgb, var(--row) 88%, var(--page)) 35%,
+            color-mix(in srgb, var(--row) 50%, var(--page)) 70%,
+            color-mix(in srgb, var(--row) 14%, var(--page)) 92%,
+            var(--page) 100%
+        );
+    }
+}
+
 @layer components {
+    /* Rows of a context menu. BottomSheet shows the same rows on phones, with
+       larger text and the sheet's wider margin. */
+    .menu-row {
+        padding: 6px 12px;
+        font-size: 14px;
+        line-height: 20px;
+    }
+
+    .menu-heading {
+        padding: 4px 12px;
+    }
+
+    /* The page under one that slides in moves a quarter as far, and dims. */
+    .page-below {
+        transition:
+            transform 200ms cubic-bezier(0.2, 0, 0, 1),
+            filter 200ms;
+    }
+
+    .page-below-covered {
+        transform: translateX(-25%);
+        filter: brightness(0.6);
+    }
+
+    .page-below-covered:dir(rtl) {
+        transform: translateX(25%);
+    }
+
+    /* Grouped rows: 2px apart, large corners outside the group and small ones
+       inside. A row keeps its corners whatever its state. */
+    .row-group {
+        display: grid;
+        gap: 2px;
+    }
+
+    .row-group > * {
+        min-width: 0;
+        border-radius: 4px;
+        background-color: var(--zam-bg-raised);
+    }
+
+    .row-group > :first-child {
+        border-start-start-radius: 16px;
+        border-start-end-radius: 16px;
+    }
+
+    .row-group > :last-child {
+        border-end-start-radius: 16px;
+        border-end-end-radius: 16px;
+    }
+
+    [data-bottom-sheet] .row-group > * {
+        background-color: var(--zam-bg-raised-in-sheet);
+    }
+
+    /* One setting. Neighbouring rows look like a .row-group without a wrapper, so
+       rows can come and go with their conditions. */
+    .setting-row {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 44px;
+        padding: 6px 12px;
+        border-radius: 4px;
+        background-color: var(--zam-bg-raised);
+    }
+
+    .setting-row + .setting-row {
+        margin-top: 2px;
+    }
+
+    /* :where() keeps this weak enough for a margin utility to win. */
+    :where(:not(.setting-row)) + .setting-row,
+    .setting-row + :where(:not(.setting-row)) {
+        margin-top: 8px;
+    }
+
+    .setting-row:not(.setting-row + .setting-row) {
+        border-start-start-radius: 16px;
+        border-start-end-radius: 16px;
+    }
+
+    .setting-row:not(:has(+ .setting-row)) {
+        border-end-start-radius: 16px;
+        border-end-end-radius: 16px;
+    }
+
+    @media (min-width: 768px) {
+        .setting-row {
+            padding-inline: 14px;
+        }
+    }
+
+    @media (max-width: 767px) {
+        .setting-row-stacked {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 8px;
+            padding-block: 8px;
+        }
+    }
+
+    /* A field, and the buttons that can stand next to it at the same height. */
+    .field,
+    .button {
+        height: 36px;
+        border-radius: 4px;
+        font-size: 14px;
+        line-height: 20px;
+    }
+
+    .field {
+        padding: 0 10px;
+        border: 1px solid transparent;
+        background-color: var(--zam-bg-raised);
+        color: var(--zam-text-primary);
+    }
+
+    select.field {
+        border-color: var(--zam-divider);
+    }
+
+    .field:focus-visible {
+        border-color: var(--zam-accent);
+        outline: none;
+    }
+
+    .field::placeholder {
+        color: var(--zam-text-muted);
+    }
+
+    /* On a raised surface the field takes the page's colour instead. */
+    [data-bottom-sheet] .field {
+        background-color: var(--zam-bg-raised-in-sheet);
+    }
+
+    :is(.setting-row, .row-group) .field {
+        background-color: var(--zam-bg-secondary);
+    }
+
+    .button {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 0 14px;
+        font-weight: 500;
+        white-space: nowrap;
+        transition: background-color 0.15s;
+    }
+
+    .button-small {
+        height: 32px;
+        padding: 0 10px;
+        font-size: 13px;
+    }
+
+    .button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .button-primary {
+        background-color: var(--zam-accent-fill);
+        color: #fff;
+    }
+
+    .button-secondary {
+        background-color: var(--zam-button-secondary);
+        color: #fff;
+    }
+
+    .button-danger {
+        background-color: var(--zam-danger-fill);
+        color: #fff;
+    }
+
+    @media (hover: hover) {
+        .button-primary:hover:enabled {
+            background-color: var(--zam-accent-fill-hover);
+        }
+
+        .button-secondary:hover:enabled {
+            filter: brightness(1.12);
+        }
+
+        .button-danger:hover:enabled {
+            background-color: var(--zam-danger-fill-hover);
+        }
+    }
+
+    .button:active:enabled {
+        filter: brightness(0.88);
+    }
+
+    @media (min-width: 768px) {
+        .field,
+        .button {
+            height: 32px;
+        }
+
+        .button-small {
+            height: 28px;
+        }
+    }
+
+    [data-bottom-sheet] .menu-row {
+        padding: 7px 16px;
+        font-size: 15px;
+        line-height: 22px;
+    }
+
+    [data-bottom-sheet] .menu-heading {
+        padding-inline: 16px;
+    }
+
     /* Centred single-glyph text in an icon or avatar box (placeholder initials,
        letter icons). Put it on the glyph inside a flex or grid box that centres
        it. The line box centres font metrics, which are wrong for many custom
@@ -679,6 +1005,10 @@ body {
        Define it once here. */
     .pb-safe {
         padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    .pt-safe {
+        padding-top: env(safe-area-inset-top, 0px);
     }
 }
 

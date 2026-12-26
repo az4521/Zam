@@ -52,8 +52,7 @@
         <button
             type="button"
             onclick={onCustomize}
-            class="px-3 py-1.5 rounded text-sm font-medium bg-zam-accent hover:bg-zam-accentHover text-white"
-            >{t("keybinds.customize")}</button
+            class="button button-primary">{t("keybinds.customize")}</button
         >
         <button
             type="button"

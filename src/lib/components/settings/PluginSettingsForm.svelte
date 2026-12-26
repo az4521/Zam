@@ -1,4 +1,6 @@
 <script lang="ts">
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
+    import Select from "$lib/components/ui/Select.svelte";
     import { t } from "$lib/i18n";
     import { untrack } from "svelte";
     import {
@@ -115,7 +117,6 @@
 
     const inputClass =
         "w-full px-2.5 py-1.5 rounded bg-zam-backgroundSecondary text-sm text-zam-textPrimary border border-zam-divider focus:border-zam-accent outline-none";
-    const selectClass = inputClass;
 </script>
 
 <div class="space-y-4">
@@ -141,23 +142,18 @@
         <div class="space-y-4">
             {#each schema as field (field.key)}
                 {#if field.type === "toggle"}
-                    <div class="flex items-center gap-3">
-                        <div class="flex-1 min-w-0">
-                            <p class="text-sm text-zam-textPrimary">
-                                {field.label}
-                            </p>
-                            {#if field.description}
+                    <SettingRow title={field.label}
+                        >{#snippet details()}{#if field.description}
                                 <p class="text-xs text-zam-textMuted">
                                     {field.description}
                                 </p>
-                            {/if}
-                        </div>
+                            {/if}{/snippet}
                         <ToggleSwitch
                             checked={values[field.key] === true}
                             onChange={(next) => setScalar(field.key, next)}
                             label={field.label}
                         />
-                    </div>
+                    </SettingRow>
                 {:else if field.type === "text"}
                     <div>
                         <label
@@ -170,6 +166,7 @@
                             </p>
                         {/if}
                         <input
+                            enterkeyhint="done"
                             id="pf-{field.key}"
                             type="text"
                             class={inputClass}
@@ -191,6 +188,7 @@
                             </p>
                         {/if}
                         <input
+                            enterkeyhint="done"
                             id="pf-{field.key}"
                             type="number"
                             class={inputClass}
@@ -218,9 +216,10 @@
                                 {field.description}
                             </p>
                         {/if}
-                        <select
+                        <Select
+                            label={field.label}
+                            class="w-full"
                             id="pf-{field.key}"
-                            class={selectClass}
                             value={String(values[field.key] ?? "")}
                             onchange={(e) =>
                                 setScalar(field.key, e.currentTarget.value)}
@@ -228,7 +227,7 @@
                             {#each field.options as opt (opt.value)}
                                 <option value={opt.value}>{opt.label}</option>
                             {/each}
-                        </select>
+                        </Select>
                     </div>
                 {:else if field.type === "list"}
                     <div>
@@ -243,7 +242,7 @@
                         <div class="space-y-2">
                             {#each rowsOf(field.key) as row, i (i)}
                                 <div
-                                    class="flex items-start gap-2 p-2 rounded bg-zam-backgroundTertiary"
+                                    class="flex items-start gap-2 p-2 rounded bg-zam-raised"
                                 >
                                     <div class="flex-1 min-w-0 space-y-2">
                                         {#each field.fields as sub (sub.key)}
@@ -272,9 +271,9 @@
                                             {:else if sub.type === "select"}
                                                 {@const selectField =
                                                     sub as SelectField}
-                                                <select
-                                                    class={selectClass}
-                                                    aria-label={selectField.label}
+                                                <Select
+                                                    label={selectField.label}
+                                                    class="w-full"
                                                     value={String(
                                                         row[selectField.key] ??
                                                             "",
@@ -294,11 +293,12 @@
                                                             >{opt.label}</option
                                                         >
                                                     {/each}
-                                                </select>
+                                                </Select>
                                             {:else if sub.type === "number"}
                                                 {@const numberField =
                                                     sub as NumberField}
                                                 <input
+                                                    enterkeyhint="done"
                                                     type="number"
                                                     class={inputClass}
                                                     aria-label={numberField.label}
@@ -329,6 +329,7 @@
                                                 {@const textField =
                                                     sub as TextField}
                                                 <input
+                                                    enterkeyhint="done"
                                                     type="text"
                                                     class={inputClass}
                                                     aria-label={textField.label}
@@ -398,7 +399,7 @@
                         <button
                             type="button"
                             onclick={() => addRow(field)}
-                            class="mt-2 flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-semibold bg-zam-backgroundTertiary text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                            class="button button-small button-secondary mt-2"
                         >
                             <Plus size={14} />
                             {t("common.add")}

@@ -10,11 +10,17 @@ const config: CapacitorConfig = {
         },
     },
     ios: {
-        // The web layer only pads for the bottom safe area in a few places,
-        // so let the scroll view keep content out of the notch and home bar.
-        contentInset: "always",
+        // The page covers the whole screen (viewport-fit=cover in app.html) and
+        // keeps its content clear of the notch and home bar itself.
+        contentInset: "never",
     },
     plugins: {
+        // Avoids a jump on Android while Capacitor reads the viewport tag.
+        SystemBars: {
+            initialViewportFitValueHint: "cover",
+            // Light icons for the default dark theme, until the page has loaded.
+            style: "DARK",
+        },
         PushNotifications: {
             presentationOptions: ["badge", "sound", "alert"],
         },

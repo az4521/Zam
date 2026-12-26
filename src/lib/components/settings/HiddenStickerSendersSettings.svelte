@@ -43,9 +43,7 @@
     {:else}
         <div class="space-y-1">
             {#each senders as sender (sender.userId)}
-                <div
-                    class="flex items-center gap-3 p-2 rounded bg-zam-backgroundTertiary"
-                >
+                <div class="flex items-center gap-3 p-2 rounded bg-zam-raised">
                     <Avatar
                         src={getKnownUserAvatarUrl(sender.userId)}
                         name={sender.label}
@@ -66,7 +64,7 @@
                     </div>
                     <button
                         onclick={() => unhideStickerSender(sender.userId)}
-                        class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary transition-colors"
+                        class="button button-small button-secondary"
                         >{t("hiddenStickerSendersSettings.unhide")}</button
                     >
                 </div>

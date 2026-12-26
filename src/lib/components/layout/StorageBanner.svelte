@@ -63,7 +63,7 @@
             <button
                 onclick={checkAgain}
                 disabled={checking}
-                class="flex-shrink-0 rounded bg-zam-accent px-3 py-1 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+                class="button button-primary flex-shrink-0"
             >
                 {t("storageBanner.checkAgain")}
             </button>

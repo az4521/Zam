@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { roomLabel } from "$lib/utils/roomLabel";
     import { t } from "$lib/i18n";
     import { displayContent } from "$lib/utils/displayContent";
     import type { MatrixEvent } from "matrix-js-sdk";
@@ -10,6 +11,7 @@
         fetchServerNotifications,
         onTimelineEvent,
         type ServerNotification,
+        getDirectRoomIds,
     } from "$lib/matrix/client";
     import {
         getAllNotifications,
@@ -17,10 +19,11 @@
         clearAllForRoom,
         type LoudNotification,
     } from "$lib/stores/notifications.svelte";
-    import { navigateToRoom } from "$lib/stores/rooms.svelte";
+    import { navigateToRoom, roomsState } from "$lib/stores/rooms.svelte";
     import { interfaceState } from "$lib/stores/interface.svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
-    import { compactDateTime } from "$lib/utils/timeFormat";
+    import { groupByDay } from "$lib/utils/notificationGroups";
+    import { daySeparator, timeOnly } from "$lib/utils/timeFormat";
 
     interface Props {
         onClose: () => void;
@@ -93,6 +96,7 @@
         sender: string;
         body: string;
         read: boolean;
+        isInvite: boolean;
     }
 
     function fromServer(n: ServerNotification): DisplayItem {
@@ -105,10 +109,13 @@
             sender: e.getSender() ?? "",
             body: typeof content?.body === "string" ? content.body : "",
             read: n.read,
+            isInvite:
+                e.getType() === "m.room.member" &&
+                content?.membership === "invite",
         };
     }
     function fromLocal(n: LoudNotification): DisplayItem {
-        return { ...n, read: false };
+        return { ...n, read: false, isInvite: false };
     }
 
     const items = $derived.by(() => {
@@ -118,6 +125,20 @@
         }
         return getAllNotifications().map(fromLocal);
     });
+
+    const days = $derived(groupByDay(items, (ts) => daySeparator(ts)));
+
+    const directRoomIds = $derived(
+        (void roomsState.roomsTick, getDirectRoomIds()),
+    );
+
+    /** The room, for the line with the sender. A chat with only the sender in it
+     *  would repeat the name. */
+    function placeLabel(roomId: string, roomName: string, senderName: string) {
+        const isDirect = directRoomIds.has(roomId);
+        if (isDirect && roomName === senderName) return "";
+        return roomLabel(roomName, isDirect);
+    }
 
     function jump(roomId: string, eventId: string) {
         // Queued like a notification tap: MessageArea runs it once its room
@@ -184,74 +205,76 @@
                 {t("notificationsPanel.noNotifications")}
             </p>
         {:else}
-            <div class="p-2 space-y-1">
-                {#each items as n (n.eventId)}
-                    {@const room = getRoom(n.roomId)}
-                    {@const roomName = room
-                        ? getRoomDisplayName(room)
-                        : n.roomId}
-                    {@const avatarUrl = room
-                        ? getMemberAvatar(room, n.sender)
-                        : null}
-                    {@const name = room
-                        ? getMemberName(room, n.sender)
-                        : n.sender}
-                    <!--
-                        A real <button>, not a role: activation is the browser's
-                        (Enter and Space both reach the same `onclick`), and the
-                        card renders only text, spans and an avatar image — no
-                        nested link or control to swallow.
-                        `block w-full text-start` restores the <div>'s layout,
-                        which the UA button styles would otherwise shrink-wrap
-                        and centre.
-
-                        The purpose is an sr-only span INSIDE the button, never
-                        `aria-label`: aria-label (accname step 2C) outranks
-                        name-from-content (2F), so labelling the button would
-                        suppress the sender, timestamp, room and body preview
-                        entirely — a screen reader would hear the purpose and
-                        nothing else. As a child it *prefixes* the content
-                        instead. Same pattern as RoomHeaderOverflowMenu's badge
-                        announcements. `sr-only` is position:absolute, so it is
-                        out of flow and cannot disturb the card's layout.
-                    -->
-                    <button
-                        type="button"
-                        onclick={() => jump(n.roomId, n.eventId)}
-                        class="block w-full text-start p-2 rounded-lg hover:bg-zam-messageHover transition-colors cursor-pointer border-s-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zam-accent {n.read
-                            ? 'border-zam-warning/30 opacity-60'
-                            : 'border-zam-warning/70'}"
-                    >
-                        <span class="sr-only"
-                            >{t("notificationsPanel.jumpToMessage")}</span
-                        >
-                        <div class="flex items-center gap-2 mb-1">
-                            <Avatar
-                                src={avatarUrl}
-                                {name}
-                                id={n.sender}
-                                size={18}
-                            />
-                            <span
-                                class="text-xs font-semibold text-zam-textPrimary truncate"
-                                >{name}</span
-                            >
-                            <span
-                                class="text-xs text-zam-textMuted ms-auto flex-shrink-0"
-                                >{compactDateTime(n.ts)}</span
-                            >
-                        </div>
-                        <p class="text-xs text-zam-textMuted truncate mb-1">
-                            {t("notificationsPanel.in", { roomName })}
-                        </p>
-                        <p
-                            class="text-xs text-zam-textPrimary line-clamp-3 break-words"
-                        >
-                            {n.body || t("notificationsPanel.message")}
-                        </p>
-                    </button>
+            {#each days as day (day.label)}
+                <h4
+                    class="mx-3 mt-2.5 mb-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                >
+                    {day.label}
+                </h4>
+                {#each day.items as n (n.eventId)}
+                    {@render notification(n)}
                 {/each}
-            </div>
+            {/each}
         {/if}
     </div>
 </div>
+
+{#snippet notification(n: DisplayItem)}
+    {@const room = getRoom(n.roomId)}
+    {@const roomName = room ? getRoomDisplayName(room) : n.roomId}
+    {@const name = room ? getMemberName(room, n.sender) : n.sender}
+    <!--
+        A real <button>, not a role: activation is the browser's (Enter and Space
+        both reach the same `onclick`), and the row renders only text, spans and an
+        avatar image, so there is no nested link or control to swallow.
+
+        The purpose is an sr-only span INSIDE the button, never `aria-label`:
+        aria-label (accname step 2C) outranks name-from-content (2F), so labelling
+        the button would suppress the sender, time, room and message. As a child it
+        *prefixes* the content instead.
+    -->
+    <button
+        type="button"
+        onclick={() => jump(n.roomId, n.eventId)}
+        class="w-full flex gap-2.5 px-3 py-[7px] text-start hover:bg-zam-messageHover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zam-accent"
+    >
+        <span class="sr-only">{t("notificationsPanel.jumpToMessage")}</span>
+        <Avatar
+            src={room ? getMemberAvatar(room, n.sender) : null}
+            {name}
+            id={n.sender}
+            size={32}
+        />
+        <span class="flex-1 min-w-0">
+            <span class="flex items-baseline gap-1.5 leading-5">
+                <span class="flex-1 min-w-0 truncate">
+                    <span class="text-sm font-semibold text-zam-textPrimary"
+                        >{name}</span
+                    >
+                    {#if !n.isInvite}
+                        <span class="text-xs text-zam-textMuted"
+                            >{placeLabel(n.roomId, roomName, name)}</span
+                        >
+                    {/if}
+                </span>
+                <span class="flex-shrink-0 text-xs text-zam-textMuted"
+                    >{timeOnly(n.ts)}</span
+                >
+            </span>
+            <span
+                class="line-clamp-3 break-words text-[13px] leading-[18px] text-zam-textSecondary"
+            >
+                {n.isInvite
+                    ? t("notificationsPanel.invitedYouTo", { roomName })
+                    : n.body || t("notificationsPanel.message")}
+            </span>
+        </span>
+        {#if !n.read}
+            <span
+                role="img"
+                aria-label={t("notificationsPanel.unread")}
+                class="self-center w-2 h-2 flex-shrink-0 rounded-full bg-zam-textPrimary"
+            ></span>
+        {/if}
+    </button>
+{/snippet}

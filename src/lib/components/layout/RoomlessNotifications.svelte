@@ -29,7 +29,7 @@
         onclick={closeSidebar}
     ></div>
     <div
-        class="absolute inset-y-0 end-0 z-40 w-[280px] shadow-2xl"
+        class="absolute inset-y-0 end-0 z-40 w-[min(320px,calc(100%_-_48px))] pt-safe pb-safe bg-zam-backgroundSecondary shadow-2xl"
         transition:fade={fadeOptions}
     >
         <NotificationsPanel onClose={onOpened} onJumpTo={() => {}} />

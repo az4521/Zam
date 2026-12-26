@@ -264,7 +264,7 @@
     }
 
     const inputClass =
-        "w-full bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-1.5 outline-none border border-transparent focus:border-zam-accent/50 disabled:opacity-50";
+        "w-full bg-zam-raised text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-1.5 outline-none border border-transparent focus:border-zam-accent/50 disabled:opacity-50";
 </script>
 
 <div class="space-y-6">
@@ -280,10 +280,7 @@
     <section class="space-y-3">
         {#if canEdit && draft === null}
             <div class="flex items-center">
-                <button
-                    onclick={openNew}
-                    class="px-3 py-1.5 rounded text-sm font-medium bg-zam-accent hover:bg-zam-accentHover text-white transition-colors flex items-center gap-1.5"
-                >
+                <button onclick={openNew} class="button button-primary">
                     <Plus size={14} />{t("mentionGroups.create")}
                 </button>
             </div>
@@ -291,7 +288,7 @@
 
         {#if draft !== null}
             <div
-                class="rounded-lg border border-zam-border bg-zam-backgroundSecondary p-4 space-y-4"
+                class="rounded-lg border border-zam-divider bg-zam-backgroundSecondary p-4 space-y-4"
             >
                 <div class="space-y-1">
                     <label
@@ -300,6 +297,7 @@
                         >{t("mentionGroups.name")}</label
                     >
                     <input
+                        enterkeyhint="done"
                         id="mention-group-name"
                         type="text"
                         value={draft.name}
@@ -342,7 +340,7 @@
                         <div class="flex flex-wrap gap-2">
                             {#each draft.users as userId (userId)}
                                 <span
-                                    class="inline-flex items-center gap-1.5 bg-zam-backgroundTertiary text-zam-textPrimary text-xs rounded-full ps-1 pe-1 py-0.5"
+                                    class="inline-flex items-center gap-1.5 bg-zam-raised text-zam-textPrimary text-xs rounded-full ps-1 pe-1 py-0.5"
                                 >
                                     <Avatar
                                         src={avatarFor(userId)}
@@ -375,6 +373,7 @@
                         >{t("mentionGroups.addMember")}</label
                     >
                     <input
+                        enterkeyhint="search"
                         id="mention-group-add"
                         type="text"
                         bind:value={memberQuery}
@@ -440,13 +439,13 @@
                     <button
                         onclick={closeEditor}
                         disabled={saving}
-                        class="px-3 py-1.5 rounded text-sm font-medium bg-zam-backgroundTertiary text-zam-textMuted hover:text-zam-textPrimary transition-colors disabled:opacity-50"
+                        class="px-3 py-1.5 rounded text-sm font-medium bg-zam-raised text-zam-textMuted hover:text-zam-textPrimary transition-colors disabled:opacity-50"
                         >{t("mentionGroups.cancel")}</button
                     >
                     <button
                         onclick={save}
                         disabled={!canSave}
-                        class="px-3 py-1.5 rounded text-sm font-medium bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                        class="button button-primary"
                         >{t("mentionGroups.save")}</button
                     >
                 </div>
@@ -510,13 +509,13 @@
                                         onclick={() =>
                                             onDeleteClick(group.handle)}
                                         disabled={deletingHandle !== null}
-                                        class="px-2 py-1 rounded text-xs font-medium bg-zam-danger text-white disabled:opacity-50"
+                                        class="button button-small button-danger"
                                         >{t("mentionGroups.delete")}</button
                                     >
                                     <button
                                         onclick={() => (armedDelete = null)}
                                         disabled={deletingHandle !== null}
-                                        class="px-2 py-1 rounded text-xs font-medium bg-zam-backgroundTertiary text-zam-textMuted hover:text-zam-textPrimary disabled:opacity-50"
+                                        class="px-2 py-1 rounded text-xs font-medium bg-zam-raised text-zam-textMuted hover:text-zam-textPrimary disabled:opacity-50"
                                         >{t("mentionGroups.cancel")}</button
                                     >
                                 {:else}

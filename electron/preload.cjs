@@ -76,6 +76,13 @@ ipcRenderer.on("native-share:port", (e, meta) => {
 
 contextBridge.exposeInMainWorld("desktop", {
     showWindow: () => ipcRenderer.send("show-window"),
+    // The system's microphone and camera permission pages.
+    permissionSettings: {
+        available:
+            process.platform === "win32" || process.platform === "darwin",
+        open: (permission) =>
+            ipcRenderer.send("permission-settings:open", String(permission)),
+    },
     // Discord's synced favourite GIFs (discordFavourites.cjs).
     discordFavourites: {
         read: () => ipcRenderer.invoke("discord-favourites:read"),

@@ -1,12 +1,7 @@
 <script lang="ts">
+    import SearchField from "$lib/components/ui/SearchField.svelte";
     import { t } from "$lib/i18n";
-    import {
-        X,
-        ArrowLeft,
-        Search,
-        Image as ImageIcon,
-        FileText,
-    } from "lucide-svelte";
+    import { X, ArrowLeft, Image as ImageIcon, FileText } from "lucide-svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
     import Portal from "$lib/components/ui/Portal.svelte";
@@ -170,25 +165,18 @@
             bind:value={caption}
             rows="2"
             placeholder={t("shareTargetSheet.addAMessage")}
-            class="w-full resize-none rounded bg-zam-backgroundTertiary px-3 py-2 text-sm text-zam-textPrimary outline-none placeholder:text-zam-textMuted focus:ring-1 focus:ring-zam-accent"
+            class="field w-full resize-none h-auto py-2"
         ></textarea>
     </div>
 {/snippet}
 
 {#snippet roomSearch()}
     <div class="px-3 pb-2 pt-3">
-        <label class="relative block">
-            <Search
-                size={16}
-                class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-zam-textMuted"
-            />
-            <input
-                data-autofocus
-                bind:value={query}
-                placeholder={t("shareTargetSheet.searchRooms")}
-                class="w-full rounded bg-zam-backgroundTertiary py-2 ps-9 pe-3 text-sm text-zam-textPrimary outline-none placeholder:text-zam-textMuted focus:ring-1 focus:ring-zam-accent"
-            />
-        </label>
+        <SearchField
+            bind:value={query}
+            placeholder={t("shareTargetSheet.searchRooms")}
+            autofocus
+        />
     </div>
 {/snippet}
 
@@ -229,15 +217,13 @@
         <button
             type="button"
             onclick={clearShare}
-            class="px-3 py-2 text-sm font-semibold text-zam-textMuted hover:text-zam-textPrimary"
-            >{t("common.cancel")}</button
+            class="button button-secondary">{t("common.cancel")}</button
         >
         <button
             type="button"
             onclick={submit}
             disabled={!selectedRoomId || empty}
-            class="rounded bg-zam-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-zam-accentHover disabled:cursor-not-allowed disabled:opacity-50"
-            >{t("shareTargetSheet.send")}</button
+            class="button button-primary">{t("shareTargetSheet.send")}</button
         >
     </div>
 {/snippet}
@@ -246,7 +232,7 @@
     {#if interfaceState.isTouchscreen}
         <Portal>
             <div
-                class="fixed inset-0 z-[90] flex flex-col bg-zam-background"
+                class="fixed inset-0 z-[90] flex flex-col pt-safe pb-safe bg-zam-background"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="share-target-title"

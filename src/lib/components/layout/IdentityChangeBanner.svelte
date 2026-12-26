@@ -22,7 +22,7 @@
 
 {#if visible.length > 0}
     <div
-        class="fixed top-16 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col gap-2"
+        class="fixed top-[calc(4rem_+_env(safe-area-inset-top,0px))] left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col gap-2"
     >
         {#each visible as alert (alert.userId)}
             <div
@@ -37,7 +37,7 @@
                 {#if !alert.own}
                     <button
                         onclick={() => acceptIdentityChange(alert.userId)}
-                        class="flex-shrink-0 rounded bg-zam-accent px-3 py-1 text-sm font-medium text-white hover:opacity-90"
+                        class="button button-primary flex-shrink-0"
                     >
                         {t("identityChange.accept")}
                     </button>
@@ -45,7 +45,7 @@
                         <button
                             onclick={() =>
                                 withdrawVerificationRequirement(alert.userId)}
-                            class="flex-shrink-0 rounded bg-zam-backgroundTertiary px-3 py-1 text-sm text-zam-textPrimary"
+                            class="button button-secondary flex-shrink-0"
                         >
                             {t("identityChange.withdraw")}
                         </button>

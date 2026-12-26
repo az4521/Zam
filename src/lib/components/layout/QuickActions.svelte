@@ -1,4 +1,5 @@
 <script lang="ts">
+    import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import { onDestroy } from "svelte";
     import { intlLocale, t } from "$lib/i18n";
     import {
@@ -7,7 +8,6 @@
         createDirectMessage,
         hasExistingDirectMessage,
         knockRoom,
-        canAddRoomToSpace,
         getRoom,
         retryRoomFollowUp,
         markRoomPendingArrival,
@@ -52,11 +52,12 @@
         closeModal,
     } from "$lib/stores/interface.svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
-    import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
+    import FormDialog from "$lib/components/ui/FormDialog.svelte";
+    import SwitchField from "$lib/components/ui/SwitchField.svelte";
+    import QuickActionRows from "$lib/components/layout/QuickActionRows.svelte";
+    import type { QuickActionMode } from "$lib/utils/quickActions";
     import Portal from "$lib/components/ui/Portal.svelte";
     import UserPicker from "$lib/components/ui/UserPicker.svelte";
-
-    type Mode = "create-room" | "create-space" | "create-dm" | "join-room";
 
     interface Props {
         /** If set, new rooms are created inside this space */
@@ -81,7 +82,7 @@
         headless = false,
     }: Props = $props();
 
-    let mode = $state<Mode | null>(null);
+    let mode = $state<QuickActionMode | null>(null);
     let overrideSpaceId = $state<string | undefined>(undefined);
     const targetSpaceId = $derived(overrideSpaceId ?? spaceId);
     const isSubspace = $derived(mode === "create-space" && !!targetSpaceId);
@@ -302,7 +303,7 @@
 
     onDestroy(releaseJoin);
 
-    function open(m: Mode, target?: string) {
+    function open(m: QuickActionMode, target?: string) {
         onaction?.();
         // Claim first — a same-id handover runs the outgoing close, which nulls mode.
         openModal("quick-actions", () => {
@@ -331,7 +332,7 @@
         closeModal();
     }
 
-    export function openMode(m: Mode, targetSpaceId?: string) {
+    export function openMode(m: QuickActionMode, targetSpaceId?: string) {
         open(m, targetSpaceId);
     }
 
@@ -454,155 +455,46 @@
         }
     }
 
-    function onKeydown(e: KeyboardEvent) {
-        if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            if (mode === "join-room" && knockSent) close();
-            else if (mode === "join-room" && knockOffered) submitKnock();
-            else if (mode !== "create-dm") submit();
-        }
+    function onEnter(e: KeyboardEvent) {
+        if (e.shiftKey) return;
+        e.preventDefault();
+        if (mode === "join-room" && knockSent) close();
+        else if (mode === "join-room" && knockOffered) submitKnock();
+        else if (mode !== "create-dm") submit();
     }
+
+    const dialogTitle = $derived.by(() => {
+        if (mode === "create-dm") return t("quickActions.newDirectMessage");
+        if (mode === "join-room") return t("quickActions.joinARoom");
+        if (mode === "create-room") {
+            if (targetSpaceName)
+                return t("quickActions.createRoomInNamedSpace", {
+                    name: targetSpaceName,
+                });
+            return targetSpaceId
+                ? t("quickActions.createRoomInSpace")
+                : t("quickActions.createARoom");
+        }
+        if (!isSubspace) return t("quickActions.createASpace");
+        return targetSpaceName
+            ? t("quickActions.createSubspaceInNamedSpace", {
+                  name: targetSpaceName,
+              })
+            : t("quickActions.createSubspace");
+    });
 </script>
 
 <!-- Action buttons -->
 {#if !headless}
     <div class="flex flex-col">
-        {#if !spaceId && !compact}
-            <button
-                onclick={() => open("create-dm")}
-                class="w-full flex items-center gap-2 pe-2 py-1.5 text-start text-sm text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                style="padding-inline-start: 0.5rem;"
-            >
-                <svg
-                    class="w-4 h-4 flex-shrink-0 opacity-70"
-                    fill="currentColor"
-                    viewBox="0 0 24 24"
-                >
-                    <path
-                        d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"
-                    />
-                </svg>
-                <span class="flex-1 truncate">{t("quickActions.newDm")}</span>
-            </button>
-        {/if}
-        {#if !compact && (!spaceId || canAddRoomToSpace(spaceId))}
-            <button
-                onclick={() => open("create-room")}
-                class="w-full flex items-center gap-2 pe-2 py-1.5 text-start text-sm text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                style="padding-inline-start: 0.5rem;"
-            >
-                <svg
-                    class="w-4 h-4 flex-shrink-0 opacity-70"
-                    fill="currentColor"
-                    viewBox="0 0 24 24"
-                >
-                    <path
-                        d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"
-                    />
-                </svg>
-                <span class="flex-1 truncate"
-                    >{spaceId
-                        ? t("quickActions.createRoomInSpace")
-                        : t("quickActions.createNewRoom")}</span
-                >
-            </button>
-        {/if}
-        {#if !compact && spaceId && canAddRoomToSpace(spaceId)}
-            <button
-                onclick={() => open("create-space")}
-                class="w-full flex items-center gap-2 pe-2 py-1.5 text-start text-sm text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                style="padding-inline-start: 0.5rem;"
-            >
-                <svg
-                    class="w-4 h-4 flex-shrink-0 opacity-70"
-                    fill="currentColor"
-                    viewBox="0 0 24 24"
-                >
-                    <path
-                        d="M20 6h-8l-2-2H4c-1.11 0-1.99.89-1.99 2L2 18c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-1 8h-3v3h-2v-3h-3v-2h3V9h2v3h3v2z"
-                    />
-                </svg>
-                <span class="flex-1 truncate"
-                    >{t("quickActions.createSubspace")}</span
-                >
-            </button>
-        {/if}
-        {#if !spaceId}
-            <button
-                onclick={() => open("create-space")}
-                role={compact ? "menuitem" : undefined}
-                class="w-full flex items-center gap-2 pe-2 py-1.5 text-start text-sm text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                style="padding-inline-start: 0.5rem;"
-            >
-                <svg
-                    class="w-4 h-4 flex-shrink-0 opacity-70"
-                    fill="currentColor"
-                    viewBox="0 0 24 24"
-                >
-                    <path
-                        d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"
-                    />
-                </svg>
-                <span class="flex-1 truncate"
-                    >{t("quickActions.createNewSpace")}</span
-                >
-            </button>
-            <button
-                onclick={() => open("join-room")}
-                role={compact ? "menuitem" : undefined}
-                class="w-full flex items-center gap-2 pe-2 py-1.5 text-start text-sm text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                style="padding-inline-start: 0.5rem;"
-            >
-                <svg
-                    class="w-4 h-4 flex-shrink-0 opacity-70"
-                    fill="currentColor"
-                    viewBox="0 0 24 24"
-                >
-                    <path
-                        d="M11 7 9.6 8.4l2.6 2.6H2v2h10.2l-2.6 2.6L11 17l5-5-5-5zm9 12h-8v2h8c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-8v2h8v14z"
-                    />
-                </svg>
-                <span class="flex-1 truncate"
-                    >{t("quickActions.joinRoomByAddress")}</span
-                >
-            </button>
-        {/if}
+        <QuickActionRows {spaceId} {compact} onpick={(m) => open(m)} />
     </div>
 {/if}
 
 <!-- Modal -->
 <Portal>
     {#if interfaceState.modal === "quick-actions" && mode !== null}
-        <ModalDialog
-            onClose={close}
-            labelledBy="quick-actions-title"
-            panelClass="relative bg-zam-background rounded-lg shadow-xl w-full max-w-md mx-4 p-6 flex flex-col gap-4"
-            {onKeydown}
-        >
-            <h2
-                id="quick-actions-title"
-                class="text-lg font-bold text-zam-textPrimary"
-            >
-                {#if mode === "create-room"}{targetSpaceName
-                        ? t("quickActions.createRoomInNamedSpace", {
-                              name: targetSpaceName,
-                          })
-                        : targetSpaceId
-                          ? t("quickActions.createRoomInSpace")
-                          : t("quickActions.createARoom")}
-                {:else if mode === "create-space"}{isSubspace
-                        ? targetSpaceName
-                            ? t("quickActions.createSubspaceInNamedSpace", {
-                                  name: targetSpaceName,
-                              })
-                            : t("quickActions.createSubspace")
-                        : t("quickActions.createASpace")}
-                {:else if mode === "create-dm"}{t(
-                        "quickActions.newDirectMessage",
-                    )}
-                {:else}{t("quickActions.joinARoom")}
-                {/if}
-            </h2>
+        <FormDialog title={dialogTitle} onClose={close} {onEnter}>
             {#if isSubspace}
                 <p class="text-xs text-zam-textMuted -mt-2">
                     {t("quickActions.subspaceHint")}
@@ -624,12 +516,14 @@
                         </label>
                         <input
                             bind:value={input1}
+                            enterkeyhint="next"
+                            data-autofocus
                             placeholder={isSubspace
                                 ? t("quickActions.mySubspace")
                                 : mode === "create-space"
                                   ? t("quickActions.mySpace")
                                   : "my-room"}
-                            class="w-full px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
+                            class="field w-full"
                         />
                     </div>
                     <div>
@@ -644,36 +538,43 @@
                         </label>
                         <input
                             bind:value={input2}
+                            enterkeyhint="done"
                             placeholder={mode === "create-space"
                                 ? t("quickActions.whatSThisSpaceAbout")
                                 : t("quickActions.whatSThisRoomAbout")}
-                            class="w-full px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
+                            class="field w-full"
                         />
                     </div>
                     {#if mode === "create-room"}
-                        <label class="flex items-start gap-2.5 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                bind:checked={videoRoom}
-                                class="mt-0.5 accent-zam-accent"
-                            />
-                            <span class="text-sm text-zam-textPrimary"
-                                >{t("common.videoRoom")}
-                                <span class="block text-xs text-zam-textMuted"
-                                    >{t(
-                                        "quickActions.opensStraightIntoACallMessages",
-                                    )}</span
-                                ></span
-                            >
-                        </label>
+                        <SwitchField
+                            label={t("common.videoRoom")}
+                            hint={t(
+                                "quickActions.opensStraightIntoACallMessages",
+                            )}
+                            bind:checked={videoRoom}
+                        />
+                    {/if}
+                    {#if mode === "create-space" && !targetSpaceId}
+                        <SwitchField
+                            label={t("quickActions.starterRooms")}
+                            hint={t("quickActions.starterRoomsHint")}
+                            bind:checked={starterRooms}
+                        />
+                    {/if}
+                    {#if mode === "create-room" && cryptoReady}
+                        <SwitchField
+                            label={t("quickActions.enableEncryption")}
+                            hint={t("quickActions.canTBeTurnedOffLater")}
+                            bind:checked={encrypt}
+                        />
                     {/if}
                     {#if mode === "create-room"}
-                        <details
-                            class="rounded border border-zam-divider px-3 py-2"
-                        >
+                        <details class="group">
                             <summary
-                                class="cursor-pointer select-none text-sm text-zam-textPrimary"
-                                >{t("quickActions.additionalCreators")}
+                                class="min-h-9 cursor-pointer select-none text-sm text-zam-textPrimary"
+                                ><DisclosureArrow />{t(
+                                    "quickActions.additionalCreators",
+                                )}
                                 <span class="text-xs text-zam-textMuted"
                                     >{t("quickActions.optional")}</span
                                 ></summary
@@ -691,38 +592,6 @@
                             </div>
                         </details>
                     {/if}
-                    {#if mode === "create-space" && !targetSpaceId}
-                        <label class="flex items-start gap-2.5 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                bind:checked={starterRooms}
-                                class="mt-0.5 accent-zam-accent"
-                            />
-                            <span class="text-sm text-zam-textPrimary"
-                                >{t("quickActions.starterRooms")}
-                                <span class="block text-xs text-zam-textMuted"
-                                    >{t("quickActions.starterRoomsHint")}</span
-                                ></span
-                            >
-                        </label>
-                    {/if}
-                    {#if mode === "create-room" && cryptoReady}
-                        <label class="flex items-start gap-2.5 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                bind:checked={encrypt}
-                                class="mt-0.5 accent-zam-accent"
-                            />
-                            <span class="text-sm text-zam-textPrimary"
-                                >{t("quickActions.enableEncryption")}
-                                <span class="block text-xs text-zam-textMuted"
-                                    >{t(
-                                        "quickActions.canTBeTurnedOffLater",
-                                    )}</span
-                                ></span
-                            >
-                        </label>
-                    {/if}
                 </div>
             {:else if mode === "create-dm"}
                 <div class="flex flex-col gap-3">
@@ -734,21 +603,11 @@
                         placeholder={t("quickActions.findSomeoneToMessage")}
                     />
                     {#if cryptoReady}
-                        <label class="flex items-start gap-2.5 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                bind:checked={encrypt}
-                                class="mt-0.5 accent-zam-accent"
-                            />
-                            <span class="text-sm text-zam-textPrimary"
-                                >{t("quickActions.encryptThisDm")}
-                                <span class="block text-xs text-zam-textMuted"
-                                    >{t(
-                                        "quickActions.canTBeTurnedOffLater",
-                                    )}</span
-                                ></span
-                            >
-                        </label>
+                        <SwitchField
+                            label={t("quickActions.encryptThisDm")}
+                            hint={t("quickActions.canTBeTurnedOffLater")}
+                            bind:checked={encrypt}
+                        />
                     {/if}
                     {#if notice}
                         <div
@@ -759,7 +618,7 @@
                             </p>
                             <button
                                 onclick={openNoticeRoom}
-                                class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-xs"
+                                class="button button-small button-secondary"
                                 >{t("quickActions.openTheDm")}</button
                             >
                         </div>
@@ -775,6 +634,7 @@
                         >
                         <input
                             bind:value={input1}
+                            enterkeyhint="go"
                             oninput={() => {
                                 resetKnock();
                                 error = "";
@@ -783,7 +643,7 @@
                             }}
                             disabled={!!activeJoin}
                             placeholder={t("quickActions.roomServerCom")}
-                            class="w-full px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm disabled:opacity-60"
+                            class="field w-full"
                         />
                     </div>
                     {#if preview}
@@ -892,8 +752,9 @@
                             </p>
                             <input
                                 bind:value={knockReason}
+                                enterkeyhint="send"
                                 placeholder={t("common.reasonOptional")}
-                                class="w-full px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
+                                class="field w-full"
                             />
                         </div>
                     {/if}
@@ -904,26 +765,28 @@
                 <p class="text-sm text-zam-danger" role="alert">{error}</p>
             {/if}
 
-            <div class="flex justify-end gap-2 mt-1">
+            {#snippet footer()}
                 <!-- Mid-join this only closes the dialog: the server can't be
                      told to stop a join, so it carries on in the room list. -->
-                <button
-                    onclick={close}
-                    disabled={loading}
-                    class="px-4 py-2 rounded text-sm font-medium text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-50"
-                    >{mode === "join-room" && knockSent
-                        ? t("common.close")
-                        : mode === "join-room" && activeJoin
-                          ? t("joins.continueInBackground")
-                          : t("common.cancel")}</button
-                >
+                {#if !interfaceState.isMobile || (mode === "join-room" && (knockSent || activeJoin))}
+                    <button
+                        onclick={close}
+                        disabled={loading}
+                        class="px-4 py-2 rounded text-sm font-medium text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-50"
+                        >{mode === "join-room" && knockSent
+                            ? t("common.close")
+                            : mode === "join-room" && activeJoin
+                              ? t("joins.continueInBackground")
+                              : t("common.cancel")}</button
+                    >
+                {/if}
                 {#if mode === "join-room" && knockSent}
                     <!-- Request already sent; nothing left to submit -->
                 {:else if mode === "join-room" && knockOffered}
                     <button
                         onclick={submitKnock}
                         disabled={loading || !input1.trim()}
-                        class="px-4 py-2 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50 flex items-center gap-2"
+                        class="button button-primary"
                     >
                         {#if loading}
                             <div
@@ -936,7 +799,7 @@
                     <button
                         onclick={submit}
                         disabled={loading || !!activeJoin || !input1.trim()}
-                        class="px-4 py-2 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50 flex items-center gap-2"
+                        class="button button-primary"
                     >
                         {#if loading}
                             <div
@@ -953,7 +816,7 @@
                         {/if}
                     </button>
                 {/if}
-            </div>
-        </ModalDialog>
+            {/snippet}
+        </FormDialog>
     {/if}
 </Portal>

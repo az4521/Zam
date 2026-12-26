@@ -8,7 +8,7 @@
 
 {#if toastsState.toasts.length}
     <div
-        class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 pointer-events-none"
+        class="fixed bottom-[calc(1.5rem_+_env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 pointer-events-none"
     >
         {#each toastsState.toasts as toast (toast.id)}
             <!-- Definite width on mobile (w-[90vw]) so the toast never shrink-

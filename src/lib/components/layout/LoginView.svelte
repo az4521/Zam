@@ -1,7 +1,11 @@
 <script lang="ts">
     import { LOCALES, getLocale, setLocale, t, type Locale } from "$lib/i18n";
-    import { ChevronDown, ChevronRight } from "lucide-svelte";
-    import { onMount } from "svelte";
+    import { ChevronDown, ChevronRight, Eye, EyeOff } from "lucide-svelte";
+    import { onMount, tick } from "svelte";
+    import Select from "$lib/components/ui/Select.svelte";
+    import SwitchField from "$lib/components/ui/SwitchField.svelte";
+    import { trackViewport } from "$lib/stores/interface.svelte";
+    import { scrollBehavior } from "$lib/utils/motionPreference";
     import ProxySettings from "$lib/components/settings/ProxySettings.svelte";
     import { page } from "$app/state";
     import { replaceState } from "$app/navigation";
@@ -103,6 +107,7 @@
     let password = $state("");
     let confirmPassword = $state("");
     let registrationToken = $state("");
+    let showPassword = $state(false);
     let isLoading = $state(false);
     let error = $state("");
     let statusMsg = $state("");
@@ -635,6 +640,21 @@
             statusMsg = "";
         }
     }
+
+    let advancedEl = $state<HTMLElement>();
+
+    /** The phone's link is below the options, which can open out of view. */
+    async function toggleAdvanced() {
+        showAdvanced = !showAdvanced;
+        if (!showAdvanced) return;
+        await tick();
+        advancedEl?.scrollIntoView({
+            block: "nearest",
+            behavior: scrollBehavior(),
+        });
+    }
+
+    onMount(trackViewport);
 </script>
 
 <svelte:head>
@@ -652,52 +672,68 @@
      page is its own scroller: a short screen or a tall card scrolls instead of
      being cut off. -->
 <div
-    class="fixed inset-0 overflow-y-auto bg-zam-backgroundTertiary"
+    class="fixed inset-0 overflow-y-auto bg-zam-backgroundSecondary md:bg-zam-backgroundTertiary"
     style="overscroll-behavior: contain;"
 >
-    <div class="flex min-h-full items-center justify-center p-4">
-        <div class="w-full max-w-md">
+    <div
+        class="flex min-h-full flex-col pt-safe pb-safe md:items-center md:justify-center md:p-4"
+    >
+        <div
+            class="w-full flex-1 flex flex-col px-4 md:block md:flex-none md:px-0 md:max-w-md"
+        >
             <!-- Language picker: the app's locale otherwise follows the browser, with
          no way to change it before signing in. Changing it reloads the page.
          In the flow above the card so it can never overlap it. -->
-            <div class="mb-3 flex justify-end">
-                <select
-                    class="max-w-[10rem] bg-zam-background text-zam-textPrimary text-sm rounded px-2 py-1.5 border border-zam-divider focus:outline-none focus:ring-2 focus:ring-zam-accent"
+            <div class="flex justify-end py-3 md:pt-0">
+                <Select
+                    label={t("appearanceSettings.displayLanguage")}
+                    variant="inline"
+                    class="max-w-[10rem]"
                     value={getLocale()}
                     onchange={(e) => setLocale(e.currentTarget.value as Locale)}
-                    aria-label={t("appearanceSettings.displayLanguage")}
                 >
                     {#each LOCALES as l (l.code)}
                         <option value={l.code}>{l.nativeName}</option>
                     {/each}
-                </select>
+                </Select>
             </div>
-            <!-- Card -->
-            <div class="bg-zam-background rounded-lg shadow-2xl p-8">
+            <!-- A card on desktop. Phones have no box, so the fields get the full
+                 width. -->
+            <div
+                class="flex-1 flex flex-col justify-center pb-10 md:block md:bg-zam-background md:rounded-lg md:shadow-2xl md:p-8"
+            >
                 <!-- Header -->
-                <div class="text-center mb-8">
+                <div class="text-center mb-3 md:mb-8">
                     <img
                         src="/favicon.svg"
                         alt=""
                         aria-hidden="true"
-                        class="inline-block w-16 h-16 mb-4"
+                        class="inline-block w-[51px] h-[51px] mb-2.5 md:w-16 md:h-16 md:mb-4"
                     />
                     {#if mode === "login"}
-                        <h1 class="text-2xl font-bold text-zam-textPrimary">
+                        <h1
+                            class="text-xl font-bold text-zam-textPrimary md:text-2xl"
+                        >
                             {isAddAccountMode
                                 ? t("loginView.addAnAccount")
                                 : t("loginView.welcomeBack")}
                         </h1>
-                        <p class="text-zam-textSecondary mt-1">
+                        <p
+                            class="text-sm text-zam-textSecondary md:mt-1 md:text-base"
+                        >
                             {isAddAccountMode
                                 ? t("loginView.signInWithAnotherMatrixAccount")
                                 : t("loginView.signInToYourMatrixAccount")}
                         </p>
                     {:else}
-                        <h1 class="text-2xl font-bold text-zam-textPrimary">
+                        <h1
+                            class="text-xl font-bold text-zam-textPrimary md:text-2xl"
+                        >
                             {t("loginView.createAnAccount")}
                         </h1>
-                        <p class="text-zam-textSecondary mt-1">
+                        <p
+                            class="text-sm text-zam-textSecondary md:mt-1 md:text-base"
+                        >
                             {t("loginView.registerOnAMatrixHomeserver")}
                         </p>
                     {/if}
@@ -761,6 +797,7 @@
                                       })}
                             </p>
                             <input
+                                enterkeyhint="go"
                                 type="text"
                                 bind:value={stageToken}
                                 autocomplete="off"
@@ -775,7 +812,7 @@
                                         answerStage(stageToken.trim());
                                     }
                                 }}
-                                class="w-full px-3 py-2.5 bg-zam-background text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
+                                class="field w-full disabled:opacity-60"
                             />
                             <div class="flex gap-2">
                                 <button
@@ -783,13 +820,13 @@
                                     onclick={() =>
                                         answerStage(stageToken.trim())}
                                     disabled={!stageToken.trim()}
-                                    class="flex-1 py-2 bg-zam-accent hover:bg-zam-accentHover text-white font-semibold rounded text-sm disabled:opacity-60"
+                                    class="button button-primary flex-1"
                                     >{t("loginView.continue")}</button
                                 >
                                 <button
                                     type="button"
                                     onclick={() => answerStage(null)}
-                                    class="px-4 py-2 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
+                                    class="button button-secondary"
                                     >{t("common.cancel")}</button
                                 >
                             </div>
@@ -833,13 +870,13 @@
                                     type="button"
                                     onclick={() => answerStage("accepted")}
                                     disabled={!stageAccepted}
-                                    class="flex-1 py-2 bg-zam-accent hover:bg-zam-accentHover text-white font-semibold rounded text-sm disabled:opacity-60"
+                                    class="button button-primary flex-1"
                                     >{t("loginView.continue")}</button
                                 >
                                 <button
                                     type="button"
                                     onclick={() => answerStage(null)}
-                                    class="px-4 py-2 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
+                                    class="button button-secondary"
                                     >{t("common.cancel")}</button
                                 >
                             </div>
@@ -857,6 +894,7 @@
                                     })}
                                 </p>
                                 <input
+                                    enterkeyhint="send"
                                     type="email"
                                     bind:value={stageEmail}
                                     autocomplete="email"
@@ -870,7 +908,7 @@
                                             void sendStageEmail();
                                         }
                                     }}
-                                    class="w-full px-3 py-2.5 bg-zam-background text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm disabled:opacity-60"
+                                    class="field w-full disabled:opacity-60"
                                 />
                                 <div class="flex gap-2">
                                     <button
@@ -878,7 +916,7 @@
                                         onclick={sendStageEmail}
                                         disabled={!stageEmail.trim() ||
                                             stageBusy}
-                                        class="flex-1 py-2 bg-zam-accent hover:bg-zam-accentHover text-white font-semibold rounded text-sm disabled:opacity-60"
+                                        class="button button-primary flex-1"
                                         >{stageBusy
                                             ? t("loginView.pleaseWait")
                                             : t(
@@ -888,7 +926,7 @@
                                     <button
                                         type="button"
                                         onclick={() => answerStage(null)}
-                                        class="px-4 py-2 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
+                                        class="button button-secondary"
                                         >{t("common.cancel")}</button
                                     >
                                 </div>
@@ -908,7 +946,7 @@
                                     <button
                                         type="button"
                                         onclick={() => answerStage("confirmed")}
-                                        class="flex-1 py-2 bg-zam-accent hover:bg-zam-accentHover text-white font-semibold rounded text-sm"
+                                        class="button button-primary flex-1"
                                         >{t(
                                             "registration.emailConfirmed",
                                         )}</button
@@ -916,7 +954,7 @@
                                     <button
                                         type="button"
                                         onclick={() => answerStage(null)}
-                                        class="px-4 py-2 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
+                                        class="button button-secondary"
                                         >{t("common.cancel")}</button
                                     >
                                 </div>
@@ -946,13 +984,13 @@
                                     href={prompt.url}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    class="px-4 py-2 bg-zam-accent hover:bg-zam-accentHover text-white font-semibold rounded text-sm"
+                                    class="button button-primary"
                                     >{t("registration.openStepPage")}</a
                                 >
                                 <button
                                     type="button"
                                     onclick={() => answerStage("done")}
-                                    class="px-4 py-2 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
+                                    class="button button-secondary"
                                     >{t("registration.stepDone")}</button
                                 >
                                 <button
@@ -983,7 +1021,7 @@
                         }
                         mode === "login" ? handleLogin() : handleRegister();
                     }}
-                    class="space-y-4"
+                    class="space-y-3 md:space-y-4"
                 >
                     <!-- Homeserver -->
                     <div>
@@ -997,6 +1035,7 @@
                          shifts the form below. -->
                         <div class="relative">
                             <input
+                                enterkeyhint="next"
                                 id="server"
                                 type="text"
                                 bind:value={homeserverUrl}
@@ -1004,7 +1043,7 @@
                                 placeholder={defaultHomeserver}
                                 disabled={isLoading}
                                 readonly={lockedHomeserver}
-                                class="w-full ps-3 pe-9 py-2.5 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none transition-colors disabled:opacity-60 text-sm"
+                                class="field w-full disabled:opacity-60"
                                 required
                             />
                             {#if optionsLoading}
@@ -1027,7 +1066,7 @@
                                     : ""}</span
                             >
                         </div>
-                        <p class="mt-1.5 text-xs text-zam-textMuted">
+                        <p class="mt-1 text-xs text-zam-textMuted">
                             {mode === "register"
                                 ? t("loginView.homeserverHintRegister")
                                 : t("loginView.homeserverHint")}
@@ -1067,6 +1106,7 @@
                                 {t("loginView.username")}
                             </label>
                             <input
+                                enterkeyhint="next"
                                 id="username"
                                 type="text"
                                 bind:value={username}
@@ -1088,7 +1128,7 @@
                                 autocomplete="username"
                                 autocapitalize="none"
                                 spellcheck="false"
-                                class="w-full px-3 py-2.5 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none transition-colors disabled:opacity-60 text-sm"
+                                class="field w-full disabled:opacity-60"
                                 required
                             />
                             {#if mode === "register"}
@@ -1131,22 +1171,41 @@
                             >
                                 {t("loginView.password")}
                             </label>
-                            <input
-                                id="password"
-                                type="password"
-                                bind:value={password}
-                                placeholder="••••••••••"
-                                disabled={isLoading}
-                                aria-invalid={error ? "true" : undefined}
-                                aria-describedby={error
-                                    ? "login-error"
-                                    : undefined}
-                                autocomplete={mode === "register"
-                                    ? "new-password"
-                                    : "current-password"}
-                                class="w-full px-3 py-2.5 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none transition-colors disabled:opacity-60 text-sm"
-                                required
-                            />
+                            <div class="relative">
+                                <input
+                                    enterkeyhint={mode === "login"
+                                        ? "go"
+                                        : "next"}
+                                    id="password"
+                                    type={showPassword ? "text" : "password"}
+                                    bind:value={password}
+                                    placeholder="••••••••••"
+                                    disabled={isLoading}
+                                    aria-invalid={error ? "true" : undefined}
+                                    aria-describedby={error
+                                        ? "login-error"
+                                        : undefined}
+                                    autocomplete={mode === "register"
+                                        ? "new-password"
+                                        : "current-password"}
+                                    class="field w-full pe-11 md:pe-2.5 disabled:opacity-60"
+                                    required
+                                />
+                                <button
+                                    type="button"
+                                    onclick={() =>
+                                        (showPassword = !showPassword)}
+                                    aria-pressed={showPassword}
+                                    aria-label={t("loginView.showPassword")}
+                                    class="absolute inset-y-0 end-0 w-11 grid place-items-center text-zam-textMuted md:hidden"
+                                >
+                                    {#if showPassword}
+                                        <EyeOff size={18} />
+                                    {:else}
+                                        <Eye size={18} />
+                                    {/if}
+                                </button>
+                            </div>
                         </div>
 
                         {#if mode === "register"}
@@ -1158,6 +1217,9 @@
                                     {t("registration.confirmPassword")}
                                 </label>
                                 <input
+                                    enterkeyhint={showTokenField
+                                        ? "next"
+                                        : "go"}
                                     id="confirm-password"
                                     type="password"
                                     bind:value={confirmPassword}
@@ -1170,7 +1232,7 @@
                                     aria-describedby={passwordsMismatch
                                         ? "confirm-hint"
                                         : undefined}
-                                    class="w-full px-3 py-2.5 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none transition-colors disabled:opacity-60 text-sm"
+                                    class="field w-full disabled:opacity-60"
                                     required
                                 />
                                 {#if passwordsMismatch}
@@ -1210,6 +1272,7 @@
                                     </p>
                                 {/if}
                                 <input
+                                    enterkeyhint="go"
                                     id="token"
                                     type="text"
                                     bind:value={registrationToken}
@@ -1221,7 +1284,7 @@
                                     autocomplete="off"
                                     spellcheck="false"
                                     disabled={isLoading}
-                                    class="w-full px-3 py-2.5 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none transition-colors disabled:opacity-60 text-sm"
+                                    class="field w-full disabled:opacity-60"
                                 />
                             </div>
                         {/if}
@@ -1245,7 +1308,7 @@
                             type="submit"
                             disabled={isLoading || !optionsCurrent}
                             aria-busy={isLoading ? "true" : undefined}
-                            class="w-full py-2.5 bg-zam-accent hover:bg-zam-accentHover text-white font-semibold rounded transition-colors disabled:opacity-60 disabled:cursor-not-allowed text-sm mt-2"
+                            class="button button-primary w-full !mt-4"
                         >
                             {#if isLoading}
                                 <span
@@ -1285,7 +1348,7 @@
                                 !optionsCurrent ||
                                 !canSubmitPasswordForm}
                             aria-busy={isLoading ? "true" : undefined}
-                            class="w-full py-2.5 bg-zam-accent hover:bg-zam-accentHover text-white font-semibold rounded transition-colors disabled:opacity-60 disabled:cursor-not-allowed text-sm mt-2"
+                            class="button button-primary w-full !mt-4"
                         >
                             {#if isLoading}
                                 <span
@@ -1311,7 +1374,7 @@
                             type="button"
                             disabled={isLoading || !optionsCurrent}
                             onclick={() => (showQr = true)}
-                            class="w-full py-2.5 bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary rounded transition-colors disabled:opacity-60 text-sm"
+                            class="button button-secondary w-full"
                         >
                             {t("qrLogin.signInButton")}
                         </button>
@@ -1342,7 +1405,7 @@
                                     type="button"
                                     onclick={() => startSso(provider.id)}
                                     disabled={isLoading || !optionsCurrent}
-                                    class="w-full py-2.5 bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary font-semibold rounded border border-zam-divider transition-colors disabled:opacity-60 disabled:cursor-not-allowed text-sm"
+                                    class="button button-secondary w-full"
                                 >
                                     {t("loginView.continueWith", {
                                         name: provider.name,
@@ -1354,10 +1417,10 @@
                                 type="button"
                                 onclick={() => startSso()}
                                 disabled={isLoading || !optionsCurrent}
-                                class="w-full py-2.5 {showPasswordForm &&
+                                class="button w-full {showPasswordForm &&
                                 !sso.preferred
-                                    ? 'bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary border border-zam-divider'
-                                    : 'bg-zam-accent hover:bg-zam-accentHover text-white'} font-semibold rounded transition-colors disabled:opacity-60 disabled:cursor-not-allowed text-sm"
+                                    ? 'button-secondary'
+                                    : 'button-primary'}"
                             >
                                 {t("loginView.continueWithSso")}
                             </button>
@@ -1374,7 +1437,7 @@
                 {/if}
 
                 <!-- Toggle mode -->
-                <div class="mt-5 text-center">
+                <div class="mt-3.5 text-center md:mt-5">
                     {#if mode === "login"}
                         <p class="text-sm text-zam-textMuted">
                             {t("loginView.donTHaveAnAccount")}
@@ -1405,10 +1468,10 @@
                 <div class="mt-4">
                     <button
                         type="button"
-                        onclick={() => (showAdvanced = !showAdvanced)}
+                        onclick={toggleAdvanced}
                         aria-expanded={showAdvanced}
                         aria-controls="login-advanced"
-                        class="text-xs text-zam-textMuted hover:text-zam-textPrimary"
+                        class="hidden md:inline text-xs text-zam-textMuted hover:text-zam-textPrimary"
                         >{#if showAdvanced}<ChevronDown
                                 size={12}
                                 class="inline-block align-[-2px]"
@@ -1419,28 +1482,18 @@
                         {t("loginView.advancedOptions")}</button
                     >
                     {#if showAdvanced}
-                        <div id="login-advanced" class="mt-2 space-y-4">
-                            <label
-                                class="flex items-start gap-3 cursor-pointer"
-                            >
-                                <input
-                                    id="sliding-sync"
-                                    type="checkbox"
-                                    bind:checked={useSlidingSync}
-                                    disabled={isLoading}
-                                    class="mt-0.5 w-4 h-4 accent-zam-accent"
-                                />
-                                <span class="text-sm text-zam-textSecondary">
-                                    {t("loginView.useSlidingSync")}
-                                    <span
-                                        class="block text-xs text-zam-textMuted"
-                                    >
-                                        {t(
-                                            "loginView.fasterStartupOnServersThatSupport",
-                                        )}
-                                    </span>
-                                </span>
-                            </label>
+                        <div
+                            id="login-advanced"
+                            bind:this={advancedEl}
+                            class="mt-2 space-y-4"
+                        >
+                            <SwitchField
+                                label={t("loginView.useSlidingSync")}
+                                hint={t(
+                                    "loginView.fasterStartupOnServersThatSupport",
+                                )}
+                                bind:checked={useSlidingSync}
+                            />
                             <!-- The app-wide proxy (desktop and Android only; the
                          browser owns it on the web), so a first launch
                          behind a proxy can reach the homeserver at all. -->
@@ -1495,14 +1548,14 @@
                 {/if}
 
                 <p
-                    class="text-center text-xs text-zam-textMuted mt-4 leading-relaxed"
+                    class="hidden md:block text-center text-xs text-zam-textMuted mt-4 leading-relaxed"
                 >
                     {t("loginView.yourCredentialsAreSentDirectlyTo")}
                 </p>
 
                 {#if !CAN_INSTALL_UPDATE && !isMobileNative()}
                     <p
-                        class="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs mt-3"
+                        class="hidden md:flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs mt-3"
                     >
                         <a
                             href={WEBSITE_URL}
@@ -1526,6 +1579,29 @@
                             >{t("links.github")}</a
                         >
                     </p>
+                {/if}
+            </div>
+            <div
+                class="flex justify-center gap-5 pb-4 text-xs text-zam-accent md:hidden"
+            >
+                <button
+                    type="button"
+                    onclick={toggleAdvanced}
+                    aria-expanded={showAdvanced}
+                    aria-controls="login-advanced"
+                    >{t("loginView.advancedOptions")}</button
+                >
+                {#if !isMobileNative()}
+                    <a
+                        href={WEBSITE_URL}
+                        target="_blank"
+                        rel="noopener noreferrer">{t("links.website")}</a
+                    >
+                    <a
+                        href={GITHUB_URL}
+                        target="_blank"
+                        rel="noopener noreferrer">{t("links.github")}</a
+                    >
                 {/if}
             </div>
         </div>

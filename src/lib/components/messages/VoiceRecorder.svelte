@@ -8,7 +8,10 @@
         computeWaveform,
         pickAudioMimeType,
     } from "$lib/utils/voiceMessage";
-    import { micErrorMessage } from "$lib/utils/micErrorMessage";
+    import {
+        micErrorAction,
+        micErrorMessage,
+    } from "$lib/utils/micErrorMessage";
     import { formatCallDuration } from "$lib/utils/callDuration";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import { holdPageAlive } from "$lib/stores/pageKeepAlive";
@@ -97,6 +100,7 @@
             showErrorToast(
                 micErrorMessage(err) ??
                     t("voiceRecorder.microphoneAccessWasDenied"),
+                micErrorAction(err),
             );
             onClose();
             return;

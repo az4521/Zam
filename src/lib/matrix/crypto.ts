@@ -12,6 +12,7 @@
  * and enable-encryption UI are Layers 2–4.
  */
 
+import { tForPlatform } from "$lib/i18n/appText";
 import { t, type MessageKey } from "$lib/i18n";
 import { clearDecryptedImageCache } from "$lib/utils/decryptedImageCache";
 import { bootMark } from "$lib/utils/bootTiming";
@@ -2100,7 +2101,7 @@ async function queryUserKeysNow(
  */
 export class CryptoStoreLostError extends Error {
     constructor() {
-        super(t("crypto.encryptionDataLost"));
+        super(tForPlatform("crypto.encryptionDataLost"));
         this.name = "CryptoStoreLostError";
     }
 }
@@ -2112,7 +2113,7 @@ export class CryptoStoreLostError extends Error {
  */
 export class CryptoKeysUncheckedError extends Error {
     constructor() {
-        super(t("crypto.encryptionKeysUnchecked"));
+        super(tForPlatform("crypto.encryptionKeysUnchecked"));
         this.name = "CryptoKeysUncheckedError";
     }
 }
@@ -2120,7 +2121,7 @@ export class CryptoKeysUncheckedError extends Error {
 /** Thrown when another tab is running this session (claimSessionOwnership). */
 export class SessionInUseError extends Error {
     constructor() {
-        super(t("rootPage.sessionOpenInAnotherTab"));
+        super(tForPlatform("rootPage.sessionOpenInAnotherTab"));
         this.name = "SessionInUseError";
     }
 }

@@ -118,12 +118,13 @@
                     >{t("renameAttachmentDialog.filename")}</span
                 >
                 <input
+                    enterkeyhint="done"
                     bind:this={inputEl}
                     bind:value
                     type="text"
                     spellcheck="false"
                     autocomplete="off"
-                    class="rounded bg-zam-backgroundTertiary px-3 py-2 text-sm text-zam-textPrimary outline-none focus:ring-2 focus:ring-zam-accent"
+                    class="field"
                 />
             </label>
             {#if canSpoiler}
@@ -189,7 +190,7 @@
                 <button
                     type="submit"
                     disabled={!cleaned}
-                    class="rounded bg-zam-accent px-4 py-2 text-sm font-medium text-white hover:bg-zam-accentHover disabled:opacity-50"
+                    class="button button-primary"
                 >
                     {t("common.save")}
                 </button>

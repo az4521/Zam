@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { micErrorMessage } from "./micErrorMessage";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { micErrorAction, micErrorMessage } from "./micErrorMessage";
 
 const dom = (name: string) => new DOMException("raw browser text", name);
 
@@ -34,5 +34,31 @@ describe("micErrorMessage", () => {
         expect(micErrorMessage({ name: "NotFoundError" })).toBeNull();
         expect(micErrorMessage(null)).toBeNull();
         expect(micErrorMessage("NotAllowedError")).toBeNull();
+    });
+});
+
+describe("micErrorAction", () => {
+    afterEach(() => {
+        delete window.desktop;
+    });
+
+    it("opens the system settings when the system blocks the microphone", () => {
+        const open = vi.fn();
+        window.desktop = { permissionSettings: { available: true, open } };
+
+        micErrorAction(dom("NotAllowedError"))?.run();
+
+        expect(open).toHaveBeenCalledWith("microphone");
+    });
+
+    it("offers nothing when the settings would not help", () => {
+        window.desktop = {
+            permissionSettings: { available: true, open: vi.fn() },
+        };
+        expect(micErrorAction(dom("NotFoundError"))).toBeUndefined();
+    });
+
+    it("offers nothing where Zam can't open the settings", () => {
+        expect(micErrorAction(dom("NotAllowedError"))).toBeUndefined();
     });
 });

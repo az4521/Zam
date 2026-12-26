@@ -223,6 +223,7 @@
 
     <!-- svelte-ignore a11y_autofocus -->
     <input
+        enterkeyhint="done"
         bind:value={input}
         onkeydown={onKeydown}
         oninput={() => (activeIndexRaw = -1)}
@@ -236,7 +237,7 @@
         aria-activedescendant={activeIndex >= 0
             ? optionId(listId, activeIndex)
             : undefined}
-        class="w-full bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+        class="field w-full"
     />
 
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">

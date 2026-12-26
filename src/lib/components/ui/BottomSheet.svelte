@@ -1,18 +1,36 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
+    import { ArrowLeft } from "lucide-svelte";
     import { fade, fly } from "svelte/transition";
     import { cubicIn, cubicOut } from "svelte/easing";
     import { t } from "$lib/i18n";
     import { focusTrap } from "$lib/actions/focusTrap";
+    import { aboveKeyboard } from "$lib/actions/aboveKeyboard";
     import { sheetDrag } from "$lib/actions/sheetDrag";
     import { motionOK } from "$lib/utils/motionPreference";
 
     interface Props {
         /** Dismiss the sheet (backdrop tap, Escape, or a swipe down). */
         onClose: () => void;
+        /** Shown as the heading, and names the sheet as a dialog. */
+        title?: string;
+        /** Adds a back arrow to the title, for a second step in the same sheet. */
+        onBack?: () => void;
+        /** The content starts with a banner that runs up under the grab handle. */
+        banner?: boolean;
+        onKeydown?: (event: KeyboardEvent) => void;
         children: Snippet;
     }
-    let { onClose, children }: Props = $props();
+    let {
+        onClose,
+        title,
+        onBack,
+        banner = false,
+        onKeydown,
+        children,
+    }: Props = $props();
+
+    const titleId = $props.id();
 
     let backdropEl: HTMLElement | undefined = $state();
     let sheetEl: HTMLElement | undefined = $state();
@@ -62,9 +80,17 @@
     out:fade|global={{ duration: duration(200) }}
     onclick={onClose}
 ></button>
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
     bind:this={sheetEl}
+    data-bottom-sheet
+    role={title ? "dialog" : undefined}
+    aria-modal={title ? "true" : undefined}
+    aria-labelledby={title ? titleId : undefined}
+    tabindex="-1"
+    onkeydown={onKeydown}
     use:focusTrap={{ onEscape: onClose }}
+    use:aboveKeyboard
     use:sheetDrag={{
         onDismiss: dismissBySwipe,
         onProgress: fadeBackdrop,
@@ -72,10 +98,32 @@
     }}
     in:fly|global={{ y: "100%", duration: duration(260), easing: cubicOut }}
     out:fly|global={{ y: "100%", duration: duration(200), easing: cubicIn }}
-    class="fixed bottom-0 start-0 end-0 z-50 bg-zam-backgroundTertiary border-t border-zam-divider rounded-t-2xl shadow-2xl pb-safe pt-2 max-h-[70vh] overflow-y-auto overscroll-contain"
+    class="fixed bottom-0 start-0 end-0 z-50 bg-zam-backgroundTertiary border-t border-zam-divider rounded-t-2xl shadow-2xl pb-safe pt-2 max-h-[min(70vh,calc(100dvh_-_var(--keyboard-inset,0px)_-_2rem))] overflow-y-auto overscroll-contain"
 >
     <div
-        class="relative z-10 w-10 h-1 bg-zam-divider rounded-full mx-auto mb-2"
+        class="relative z-10 w-10 h-1 rounded-full mx-auto mb-2 {banner
+            ? 'bg-black/35'
+            : 'bg-zam-divider'}"
     ></div>
+    {#if title}
+        <div class="flex items-center {onBack ? 'ps-1 pe-4' : 'px-4'}">
+            {#if onBack}
+                <button
+                    type="button"
+                    onclick={onBack}
+                    aria-label={t("common.back")}
+                    class="w-11 h-9 flex-shrink-0 grid place-items-center text-zam-textMuted"
+                >
+                    <ArrowLeft size={20} class="mirror:-scale-x-100" />
+                </button>
+            {/if}
+            <h2
+                id={titleId}
+                class="min-w-0 pt-0.5 pb-1.5 text-base font-semibold text-zam-textPrimary break-words"
+            >
+                {title}
+            </h2>
+        </div>
+    {/if}
     {@render children()}
 </div>

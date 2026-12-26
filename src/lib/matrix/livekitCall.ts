@@ -8,6 +8,7 @@
  * in which call, call summaries) and re-exports this module's API. Reads the
  * client through the runtime slot, like `media.ts`.
  */
+import { tForPlatform } from "$lib/i18n/appText";
 import { t } from "$lib/i18n";
 import {
     ClientEvent,
@@ -3801,7 +3802,7 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
     // end to end by itself: DTLS keyed over Olm.)
     const encrypted = room.hasEncryptionStateEvent();
     if (encrypted && !lk.isE2EESupported()) {
-        throw new Error(t("client.encryptedCallsUnsupported"));
+        throw new Error(tForPlatform("client.encryptedCallsUnsupported"));
     }
     const e2ee = encrypted ? await setupCallE2EE(lk, session) : null;
     if (seq !== voiceJoinSeq) {

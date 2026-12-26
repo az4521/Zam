@@ -810,11 +810,12 @@
         class="p-2 border-b border-zam-divider flex-shrink-0"
     >
         <input
+            enterkeyhint="search"
             bind:this={inputEl}
             bind:value={term}
             type="text"
             placeholder={t("messageSearchPanel.searchTryFromOrHasImage")}
-            class="w-full px-2 py-1.5 text-sm rounded bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted outline-none focus:ring-1 focus:ring-zam-accent"
+            class="field w-full"
             oninput={() => {
                 updateActiveToken();
             }}

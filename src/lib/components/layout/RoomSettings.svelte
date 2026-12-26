@@ -1,4 +1,10 @@
 <script lang="ts">
+    import SearchField from "$lib/components/ui/SearchField.svelte";
+    import PermissionRow from "$lib/components/layout/PermissionRow.svelte";
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
+    import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
+    import Select from "$lib/components/ui/Select.svelte";
+    import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import { t } from "$lib/i18n";
     import { isInviteBlockedError } from "$lib/utils/inviteBlocking";
     import type { Room, RoomMember } from "matrix-js-sdk";
@@ -126,16 +132,14 @@
         roomSettingsTabLabel,
         type RoomSettingsTab,
     } from "$lib/utils/roomSettingsNav";
+    import GroupRow from "$lib/components/ui/GroupRow.svelte";
+    import PhonePages from "$lib/components/ui/PhonePages.svelte";
+    import SidebarRow from "$lib/components/ui/SidebarRow.svelte";
+    import { pageSlide } from "$lib/utils/pageTransition";
+    import { roomSettingsIcon } from "$lib/utils/settingsIcons";
     import { roomStateTrustBadge } from "$lib/utils/roomStateTrust";
     import { focusTrap } from "$lib/actions/focusTrap";
-    import {
-        ChevronDown,
-        ChevronRight,
-        ArrowLeft,
-        Circle,
-        TriangleAlert,
-        Smile,
-    } from "lucide-svelte";
+    import { Circle, TriangleAlert, Smile } from "lucide-svelte";
 
     import { discardRoomSession, isRoomEncrypted } from "$lib/matrix/crypto";
     import {
@@ -184,6 +188,7 @@
     import {
         safeTagColor,
         sortedTagLevels,
+        roleChoices,
         tagForPowerLevel,
         type PowerLevelTag,
         type PowerLevelTags,
@@ -416,44 +421,60 @@
         return () => clearSubPageIfOwner(goBackToList);
     });
 
-    // Plain `let`, not `$state`: these are transition bookkeeping, not view
-    // data. Reading them inside the effect below must register no dependency
-    // (and `bind:this` writing a `$state` ref would retrigger it). Nothing
-    // renders from them, so the non-reactivity the warning describes is the
-    // whole point.
-    // svelte-ignore non_reactive_update
-    let backButtonEl: HTMLButtonElement | null = null;
-    // Only index 0 is ever read, and it is always "general" — the tab set has
-    // the same length for a room and a space, but not the same members, so an
-    // index means different things in the two shapes.
-    let categoryEls: HTMLButtonElement[] = [];
-    let sidebarEls: Record<string, HTMLButtonElement | null> = {};
+    let sidebarEls: Record<string, HTMLButtonElement | null> = $state({});
+    let dialogEl: HTMLDivElement | null = null;
     let lastMode: string | null = null;
 
-    // EVERY mode change destroys the element that had focus — drilling in,
-    // backing out, and crossing the 768px breakpoint in either direction —
-    // dropping focus to <body>, outside the focus trap, where the trap's
-    // node-level keydown never fires and Tab escapes to the app shell behind
-    // the modal. So re-anchor focus on every change, including into "desktop"
-    // (never on first mount: focusTrap's rAF owns that). Writes no reactive
-    // state, so it cannot retrigger itself.
+    // Crossing the 768px breakpoint destroys the element that had focus and drops
+    // focus to <body>, outside the focus trap. Moves between the two phone pages
+    // are PhonePages' job.
     $effect(() => {
         const mode = view.mode;
-        // Free: the effect already depends on `view`, so reading a second
-        // property off the same object registers nothing new.
         const tab = mode === "list" ? null : view.tab;
-        if (lastMode === null || lastMode === mode) {
-            lastMode = mode;
-            return;
-        }
+        const crossed =
+            lastMode !== null &&
+            (lastMode === "desktop") !== (mode === "desktop");
         lastMode = mode;
-        // After the DOM is patched — `bind:this` has not necessarily landed yet.
+        if (!crossed) return;
         void tick().then(() => {
-            if (mode === "detail") backButtonEl?.focus();
-            else if (mode === "list") categoryEls[0]?.focus();
-            else if (tab) sidebarEls[tab]?.focus();
+            if (mode === "desktop" && tab) sidebarEls[tab]?.focus();
+            else dialogEl?.querySelector("button")?.focus();
         });
     });
+
+    const permissionListClass = $derived(
+        interfaceState.isMobile ? "row-group" : "space-y-3",
+    );
+
+    const directoryLabel = $derived(
+        isSpace
+            ? t("roomSettings.listThisSpaceInTheServerDirectory")
+            : t("roomSettings.listThisRoomInTheServerDirectory"),
+    );
+
+    function openTab(tab: RoomSettingsTab) {
+        selectedTab = tab;
+        showInvite = false;
+    }
+
+    /** The current value next to a category in the phone list. */
+    function tabValue(tab: RoomSettingsTab): string | number | undefined {
+        if (tab === "access" && stateLoaded) return joinRuleName(joinRule);
+        if (tab === "notifications")
+            return NOTIF_LEVELS.find(([level]) => level === notifSetting)?.[1];
+        // The member list may still be loading, but the server's count is known.
+        if (tab === "members")
+            return (void roomsState.roomsTick, room.getJoinedMemberCount());
+        return undefined;
+    }
+
+    function joinRuleName(rule: string): string | undefined {
+        if (rule === "public") return t("roomSettings.joinPublic");
+        if (rule === "invite") return t("roomSettings.joinInvite");
+        if (rule === "knock") return t("roomSettings.joinKnock");
+        if (rule === RESTRICTED_JOIN_RULE) return t("roomSettings.joinSpace");
+        return undefined;
+    }
 
     const myPowerLevel = $derived(
         (void roomsState.roomsTick, getMyPowerLevel(room)),
@@ -1382,6 +1403,13 @@
     // The name of the room's tag covering `level` (its own tags, or the
     // defaults when the room has none). Levels no tag covers fall back to
     // Muted for negatives and Member otherwise.
+    const permissionRoles = $derived(
+        roleChoices(
+            effectiveRoomTags(room.roomId).tags,
+            t("roomSettings.member"),
+        ),
+    );
+
     function plLabel(level: number): string {
         const resolved = tagForPowerLevel(
             effectiveRoomTags(room.roomId).tags,
@@ -1771,9 +1799,7 @@
         <p class="text-sm text-zam-danger">
             {stateLoadError}
         </p>
-        <button
-            onclick={loadFullState}
-            class="mt-2 px-4 py-2 bg-zam-accent hover:bg-zam-accentHover text-white rounded font-medium text-sm transition-colors"
+        <button onclick={loadFullState} class="button button-primary mt-2"
             >{t("common.retry")}</button
         >
     {:else}
@@ -1783,11 +1809,2055 @@
     {/if}
 {/snippet}
 
+{#snippet tabContent()}
+    {#if stateTrust.unverified}
+        <div
+            class="mb-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-zam-textPrimary"
+            role="note"
+            title={stateTrust.tooltip}
+        >
+            <p class="font-semibold text-amber-400">
+                {stateTrust.label}
+            </p>
+            <p class="mt-1 text-zam-textMuted">
+                {stateTrust.tooltip}
+            </p>
+        </div>
+    {/if}
+
+    <!-- ── Plugin tab ────────────────────────────────────── -->
+    {#if activePluginTab}
+        {@const tab = activePluginTab}
+        {#key `${tab.entryId}:${room.roomId}`}
+            <div
+                data-zam-plugin={tab.pluginId}
+                use:pluginMount={(el) =>
+                    tab.value.render(el, {
+                        roomId: room.roomId,
+                        isSpace,
+                    })}
+            ></div>
+        {/key}
+        <!-- ── General ─────────────────────────────────────────── -->
+    {:else if activeTab === "general"}
+        <div class="space-y-5">
+            <!-- Avatar -->
+            <div>
+                <p
+                    class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
+                >
+                    {t("roomSettings.roomAvatar")}
+                </p>
+                <div class="flex items-center gap-4">
+                    <div
+                        class="w-16 h-16 rounded-full bg-zam-raised overflow-hidden flex-shrink-0 flex items-center justify-center"
+                    >
+                        {#if currentAvatarUrl}
+                            <img
+                                src={currentAvatarUrl}
+                                alt=""
+                                class="w-full h-full object-cover"
+                            />
+                        {:else}
+                            <span class="text-2xl font-bold text-zam-textMuted"
+                                >{room.name?.[0]?.toUpperCase() ?? "#"}</span
+                            >
+                        {/if}
+                    </div>
+                    {#if canEditState}
+                        <label
+                            class="cursor-pointer px-3 py-1.5 rounded bg-zam-raised hover:bg-zam-messageHover text-zam-textPrimary text-sm font-medium transition-colors {avatarUploading
+                                ? 'opacity-50 pointer-events-none'
+                                : ''}"
+                        >
+                            {avatarUploading
+                                ? t("common.uploading")
+                                : t("common.uploadImage")}
+                            <input
+                                type="file"
+                                accept="image/*"
+                                class="hidden"
+                                onchange={handleAvatarUpload}
+                                disabled={avatarUploading}
+                            />
+                        </label>
+                    {/if}
+                </div>
+            </div>
+
+            <!-- Name -->
+            <div>
+                <label
+                    for="room-settings-name"
+                    class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1.5"
+                    >{t("roomSettings.roomName")}</label
+                >
+                <input
+                    enterkeyhint="done"
+                    id="room-settings-name"
+                    bind:value={nameInput}
+                    disabled={!canEditState}
+                    class="field w-full"
+                />
+            </div>
+
+            <!-- Topic -->
+            <div>
+                <label
+                    for="room-settings-topic"
+                    class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1.5"
+                    >{t("common.topic")}</label
+                >
+                <textarea
+                    id="room-settings-topic"
+                    bind:value={topicInput}
+                    disabled={!canEditState}
+                    rows="3"
+                    class="field w-full resize-none h-auto py-2"
+                ></textarea>
+            </div>
+
+            {#if generalError}<p class="text-sm text-zam-danger">
+                    {generalError}
+                </p>{/if}
+            {#if canEditState}
+                <button
+                    onclick={saveGeneral}
+                    disabled={generalSaving}
+                    class="button button-primary"
+                    >{generalSaving
+                        ? t("common.saving")
+                        : generalSuccess
+                          ? t("roomSettings.saved")
+                          : t("roomSettings.saveChanges")}</button
+                >
+            {/if}
+
+            <NicknameSection roomId={room.roomId} {isSpace} />
+            <div
+                class="pt-4 mt-2 border-t border-zam-backgroundTertiary space-y-3"
+            >
+                <p
+                    class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                >
+                    {t("roomSettings.advanced")}
+                </p>
+
+                <!-- Room / Space ID (read-only, copyable) -->
+                <div>
+                    <p
+                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1.5"
+                    >
+                        {isSpace
+                            ? t("roomSettings.spaceId")
+                            : t("roomSettings.roomId")}
+                    </p>
+                    <div class="flex items-center gap-2">
+                        <code
+                            class="flex-1 min-w-0 select-all truncate bg-zam-raised text-zam-textPrimary text-xs font-mono rounded px-3 py-2 streamer-hide"
+                            title={room.roomId}>{room.roomId}</code
+                        >
+                        <button
+                            onclick={copyRoomId}
+                            class="button button-secondary flex-shrink-0"
+                            >{idCopied
+                                ? t("roomSettings.copied")
+                                : t("common.copy")}</button
+                        >
+                    </div>
+                </div>
+
+                {#if !isSpace && roomVersionCap}
+                    <div class="space-y-2">
+                        <p class="text-xs text-zam-textMuted">
+                            {t("roomSettings.roomVersionV", {
+                                getVersion: room.getVersion(),
+                            })}
+                        </p>
+                        {#if upgradeState.isCurrentLatest || !upgradeState.available}
+                            <p class="text-sm text-zam-textMuted">
+                                {upgradeState.reason}
+                            </p>
+                        {:else if !upgradeShowConfirm}
+                            <button
+                                onclick={() => {
+                                    upgradeShowConfirm = true;
+                                    upgradeError = "";
+                                }}
+                                class="button button-danger"
+                                >{t("roomSettings.upgradeRoom")}</button
+                            >
+                        {:else}
+                            <div class="space-y-2">
+                                <p class="text-sm text-zam-textPrimary">
+                                    {t("roomSettings.thisCreatesANewRoomOn", {
+                                        recommendedVersion:
+                                            upgradeState.recommendedVersion,
+                                    })}
+                                </p>
+                                {#if roomVersionHasImmutableCreators(upgradeState.recommendedVersion)}
+                                    <details
+                                        class="rounded border border-zam-divider px-3 py-2"
+                                    >
+                                        <summary
+                                            class="cursor-pointer select-none text-sm text-zam-textPrimary"
+                                            ><DisclosureArrow />{t(
+                                                "roomSettings.additionalCreators",
+                                            )}
+                                            <span
+                                                class="text-xs text-zam-textMuted"
+                                                >{t(
+                                                    "quickActions.optional",
+                                                )}</span
+                                            ></summary
+                                        >
+                                        <div class="mt-2 flex flex-col gap-2">
+                                            <p
+                                                class="text-xs text-zam-textMuted"
+                                            >
+                                                {t(
+                                                    "roomSettings.additionalCreatorsHint",
+                                                )}
+                                            </p>
+                                            <UserPicker
+                                                mode="multi"
+                                                bind:selected={upgradeCreators}
+                                                excludeUserIds={[
+                                                    getOwnUserId() ?? "",
+                                                ]}
+                                                disabled={upgrading}
+                                            />
+                                        </div>
+                                    </details>
+                                {/if}
+                                {#if upgradeError}<p
+                                        class="text-sm text-zam-danger"
+                                    >
+                                        {upgradeError}
+                                    </p>{/if}
+                                <div class="flex gap-2">
+                                    <button
+                                        onclick={doUpgradeRoom}
+                                        disabled={upgrading}
+                                        class="button button-danger"
+                                        >{upgrading
+                                            ? t("roomSettings.upgrading")
+                                            : t(
+                                                  "roomSettings.upgradeRoom2",
+                                              )}</button
+                                    >
+                                    <button
+                                        onclick={() => {
+                                            upgradeShowConfirm = false;
+                                            upgradeError = "";
+                                            upgradeCreators = [];
+                                        }}
+                                        disabled={upgrading}
+                                        class="px-4 py-2 rounded text-sm font-medium text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-50"
+                                        >{t("common.cancel")}</button
+                                    >
+                                </div>
+                            </div>
+                        {/if}
+                    </div>
+                {/if}
+            </div>
+        </div>
+
+        <!-- ── Access ──────────────────────────────────────────── -->
+    {:else if activeTab === "access"}
+        {#if !stateLoaded}
+            {@render stateLoading()}
+        {:else}
+            <div class="space-y-5">
+                <div>
+                    <p
+                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
+                    >
+                        {t("roomSettings.whoCanJoin")}
+                    </p>
+                    <div class="space-y-1.5">
+                        {#each [["invite", "Invite only - members must be invited"], ["knock", "Knock - users can request to join"], ["public", "Public - anyone can join"]] as [value, label]}
+                            <label
+                                class="flex items-center gap-2.5 cursor-pointer {!canEditState
+                                    ? 'opacity-50 pointer-events-none'
+                                    : ''}"
+                            >
+                                <input
+                                    type="radio"
+                                    bind:group={joinRule}
+                                    {value}
+                                    class="accent-zam-accent"
+                                />
+                                <span class="text-sm text-zam-textPrimary"
+                                    >{label}</span
+                                >
+                            </label>
+                        {/each}
+                        <label
+                            class="flex items-center gap-2.5 cursor-pointer {!restrictedJoin.available
+                                ? 'opacity-50 pointer-events-none'
+                                : ''}"
+                        >
+                            <input
+                                type="radio"
+                                bind:group={joinRule}
+                                value={RESTRICTED_JOIN_RULE}
+                                disabled={!restrictedJoin.available}
+                                class="accent-zam-accent"
+                            />
+                            <span class="text-sm text-zam-textPrimary"
+                                >{parentSpaceNames
+                                    ? t(
+                                          "roomSettings.spaceMembersAnyoneInCanJoin",
+                                          { parentSpaceNames },
+                                      )
+                                    : t(
+                                          "roomSettings.spaceMembersAnyoneInTheParent",
+                                      )}</span
+                            >
+                        </label>
+                        {#if restrictedJoin.reason}
+                            <p class="text-xs text-zam-textMuted ms-6">
+                                {restrictedJoin.reason}
+                            </p>
+                        {/if}
+                    </div>
+                </div>
+
+                <div>
+                    <p
+                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
+                    >
+                        {t("roomSettings.messageHistory")}
+                    </p>
+                    <div class="space-y-1.5">
+                        {#each [["world_readable", "Anyone (including guests)"], ["shared", "Anyone once joined"], ["invited", "Members since invited"], ["joined", "Members since joining"]] as [value, label]}
+                            <label
+                                class="flex items-center gap-2.5 cursor-pointer {!canEditState
+                                    ? 'opacity-50 pointer-events-none'
+                                    : ''}"
+                            >
+                                <input
+                                    type="radio"
+                                    bind:group={historyVisibility}
+                                    {value}
+                                    class="accent-zam-accent"
+                                />
+                                <span class="text-sm text-zam-textPrimary"
+                                    >{label}</span
+                                >
+                            </label>
+                        {/each}
+                    </div>
+                </div>
+
+                <div>
+                    <p
+                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
+                    >
+                        {t("roomSettings.guestAccess")}
+                    </p>
+                    <SettingRow
+                        title={t("roomSettings.allowGuestsToJoinWithoutAn")}
+                        ><ToggleSwitch
+                            checked={guestAccessAllowed}
+                            onChange={(checked) =>
+                                (guestAccessAllowed = checked)}
+                            disabled={!canEditState}
+                            label={t("roomSettings.allowGuestsToJoinWithoutAn")}
+                        /></SettingRow
+                    >
+                    <p class="text-xs text-zam-textMuted mt-1">
+                        {t(
+                            "roomSettings.guestsAreAnonymousAccountsTheHomeserver",
+                        )}
+                    </p>
+                </div>
+
+                <div>
+                    <p
+                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
+                    >
+                        {t("roomSettings.discoverability")}
+                    </p>
+                    <SettingRow title={directoryLabel}
+                        ><ToggleSwitch
+                            checked={dirVisibility === "public"}
+                            onChange={(checked) =>
+                                toggleDirVisibility(
+                                    checked ? "public" : "private",
+                                )}
+                            disabled={!canEditState || dirSaving || !dirLoaded}
+                            label={directoryLabel}
+                        /></SettingRow
+                    >
+                    <p class="text-xs text-zam-textMuted mt-1">
+                        {isSpace
+                            ? t("roomSettings.listsTheSpaceByIdBeingFound")
+                            : t("roomSettings.listsTheRoomByIdBeingFound")}
+                    </p>
+                    {#if dirError}<p class="text-sm text-zam-danger mt-1">
+                            {dirError}
+                        </p>{/if}
+                </div>
+
+                <div>
+                    <p
+                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
+                    >
+                        {t("roomSettings.addresses")}
+                    </p>
+                    <p class="text-xs text-zam-textMuted mb-2">
+                        {isSpace
+                            ? t(
+                                  "roomSettings.aPublishedAddressLetsPeopleFindSpace",
+                              )
+                            : t(
+                                  "roomSettings.aPublishedAddressLetsPeopleFindRoom",
+                              )}
+                    </p>
+                    {#if !aliasesLoaded}
+                        <p class="text-xs text-zam-textMuted">
+                            {t("roomSettings.loadingAddresses")}
+                        </p>
+                    {:else}
+                        {#if sortedAliases.length === 0}
+                            {#if !aliasError}
+                                <p class="text-xs text-zam-textMuted">
+                                    {t("roomSettings.noAddressesYet")}
+                                </p>
+                            {/if}
+                        {:else}
+                            <ul class="space-y-1">
+                                {#each sortedAliases as alias (alias)}
+                                    <li class="flex items-center gap-2 min-w-0">
+                                        <span
+                                            class="text-sm text-zam-textPrimary font-mono truncate"
+                                            title={alias}>{alias}</span
+                                        >
+                                        {#if alias === canonicalAlias}
+                                            <span
+                                                class="shrink-0 text-[10px] uppercase tracking-wide bg-zam-accent text-white rounded px-1.5 py-0.5"
+                                                >{t("roomSettings.main")}</span
+                                            >
+                                        {/if}
+                                        <button
+                                            onclick={() => removeAlias(alias)}
+                                            disabled={aliasBusy}
+                                            aria-label={t(
+                                                "roomSettings.remove",
+                                                { alias },
+                                            )}
+                                            class="ms-auto shrink-0 text-xs text-zam-danger hover:underline disabled:opacity-50"
+                                            >{t("common.remove")}</button
+                                        >
+                                    </li>
+                                {/each}
+                            </ul>
+                        {/if}
+
+                        {#if canSetCanonicalAlias && mainAliasOptions.length > 0}
+                            <div class="flex items-end gap-1.5 mt-3 min-w-0">
+                                <label class="flex-1 min-w-0">
+                                    <span
+                                        class="block text-xs text-zam-textMuted mb-1"
+                                        >{t("roomSettings.mainAddress")}</span
+                                    >
+                                    <Select
+                                        label={t("roomSettings.mainAddress")}
+                                        class="w-full"
+                                        bind:value={mainAliasChoice}
+                                        disabled={aliasBusy}
+                                    >
+                                        <option value=""
+                                            >{t(
+                                                "roomSettings.noMainAddress",
+                                            )}</option
+                                        >
+                                        {#each mainAliasOptions as alias (alias)}
+                                            <option value={alias}
+                                                >{alias}</option
+                                            >
+                                        {/each}
+                                    </Select>
+                                </label>
+                                <button
+                                    onclick={saveMainAlias}
+                                    disabled={aliasBusy || !mainAliasDirty}
+                                    class="button button-primary shrink-0"
+                                    >{t("roomSettings.set")}</button
+                                >
+                            </div>
+                        {/if}
+
+                        <div class="flex items-center gap-1.5 mt-3">
+                            <span class="text-sm text-zam-textMuted shrink-0"
+                                >#</span
+                            >
+                            <input
+                                enterkeyhint="done"
+                                type="text"
+                                bind:value={newAliasLocalpart}
+                                placeholder={t("roomSettings.myRoom")}
+                                disabled={addAliasBusy}
+                                onkeydown={(e) => {
+                                    if (
+                                        e.key === "Enter" &&
+                                        !e.shiftKey &&
+                                        !e.ctrlKey &&
+                                        !e.altKey &&
+                                        !e.metaKey
+                                    ) {
+                                        e.preventDefault();
+                                        addAlias();
+                                    }
+                                }}
+                                class="field flex-1 min-w-0"
+                            />
+                            <span
+                                class="text-sm text-zam-textMuted shrink-0 max-w-[40%] truncate"
+                                title={ownServer}>:{ownServer}</span
+                            >
+                            <button
+                                onclick={addAlias}
+                                disabled={addAliasBusy ||
+                                    !ownServer ||
+                                    !newAliasCheck.valid}
+                                class="button button-primary shrink-0"
+                                >{t("common.add")}</button
+                            >
+                        </div>
+                        {#if newAliasLocalpart.trim() && newAliasCheck.reason}
+                            <p class="text-xs text-zam-danger mt-1">
+                                {newAliasCheck.reason}
+                            </p>
+                        {/if}
+                    {/if}
+                    {#if aliasError}<p class="text-sm text-zam-danger mt-1">
+                            {aliasError}
+                        </p>{/if}
+                </div>
+
+                {#if accessError}<p class="text-sm text-zam-danger">
+                        {accessError}
+                    </p>{/if}
+                {#if canEditState}
+                    <button
+                        onclick={saveAccess}
+                        disabled={accessSaving}
+                        class="button button-primary"
+                        >{accessSaving
+                            ? t("common.saving")
+                            : accessSuccess
+                              ? t("roomSettings.saved")
+                              : t("roomSettings.saveChanges")}</button
+                    >
+                {/if}
+
+                <div>
+                    <p
+                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
+                    >
+                        {t("roomSettings.serverAccessControl")}
+                    </p>
+                    <p class="text-xs text-zam-textMuted mb-3">
+                        {t(
+                            "roomSettings.controlWhichHomeserversMayParticipateIn",
+                        )} <code>*</code>
+                        {t("roomSettings.matchesAnyCharacters")}
+                        <code>?</code>
+                        {t("roomSettings.matchesOneDeniedServersAreRemoved")}
+                    </p>
+
+                    {#if !aclPresent}
+                        <p class="text-xs text-zam-textMuted mb-3">
+                            {t("roomSettings.noServerAclIsSetAll")}
+                        </p>
+                    {/if}
+
+                    <label
+                        for="acl-allow"
+                        class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1"
+                        >{t("roomSettings.allowedServersOnePerLine")}</label
+                    >
+                    <textarea
+                        id="acl-allow"
+                        bind:value={aclAllowText}
+                        rows="3"
+                        disabled={!canEditServerAcl}
+                        placeholder="*"
+                        class="field w-full font-mono h-auto py-2"
+                    ></textarea>
+
+                    <label
+                        for="acl-deny"
+                        class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1 mt-3"
+                        >{t("roomSettings.deniedServersOnePerLine")}</label
+                    >
+                    <textarea
+                        id="acl-deny"
+                        bind:value={aclDenyText}
+                        rows="3"
+                        disabled={!canEditServerAcl}
+                        class="field w-full font-mono h-auto py-2"
+                    ></textarea>
+
+                    <SettingRow
+                        title={t("roomSettings.allowServersIdentifiedByARaw")}
+                        ><ToggleSwitch
+                            checked={aclAllowIp}
+                            onChange={(checked) => (aclAllowIp = checked)}
+                            disabled={!canEditServerAcl}
+                            label={t(
+                                "roomSettings.allowServersIdentifiedByARaw",
+                            )}
+                        /></SettingRow
+                    >
+
+                    {#if aclWarnings.length > 0}
+                        <div class="mt-3 space-y-1">
+                            {#each aclWarnings as w}
+                                <p class="text-sm text-zam-danger">
+                                    <TriangleAlert
+                                        size={14}
+                                        class="inline-block align-[-2px]"
+                                    />
+                                    {w}
+                                </p>
+                            {/each}
+                        </div>
+                    {/if}
+                    {#if aclError}<p class="text-sm text-zam-danger mt-2">
+                            {aclError}
+                        </p>{/if}
+
+                    {#if canEditServerAcl}
+                        <button
+                            onclick={saveServerAcl}
+                            disabled={aclSaving}
+                            class="button button-primary mt-3"
+                            >{aclSaving
+                                ? t("common.saving")
+                                : aclSuccess
+                                  ? t("roomSettings.saved")
+                                  : t("roomSettings.saveServerAcl")}</button
+                        >
+                    {:else}
+                        <p class="text-xs text-zam-textMuted mt-2">
+                            {t("roomSettings.youDoNotHavePermissionTo")}
+                        </p>
+                    {/if}
+                </div>
+
+                <div>
+                    <p
+                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
+                    >
+                        {t("roomSettings.policyServer")}
+                    </p>
+                    <p class="text-sm text-zam-textPrimary">
+                        {policyServer
+                            ? policyServer.via
+                            : t("roomSettings.policyServerNone")}
+                    </p>
+                    {#if policyServer}
+                        <p class="text-xs text-zam-textMuted mt-1">
+                            {t("roomSettings.policyServerHint")}
+                        </p>
+                    {/if}
+                </div>
+            </div>
+        {/if}
+
+        <!-- ── Notifications ───────────────────────────────── -->
+    {:else if activeTab === "notifications"}
+        <div class="space-y-5">
+            <div>
+                <p
+                    class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
+                >
+                    {t("common.notifications")}
+                </p>
+                <p class="text-xs text-zam-textMuted mb-3">
+                    {isSpace
+                        ? t("roomSettings.chooseHowThisSpaceNotifiesYou")
+                        : t(
+                              "roomSettings.chooseHowThisRoomNotifiesYou",
+                          )}{#if isSpace}{" "}{t(
+                            "roomSettings.appliesToTheSpaceAndAll",
+                        )}{/if}
+                </p>
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+                <div
+                    class="flex flex-col gap-1"
+                    role="radiogroup"
+                    aria-label={t("roomSettings.notificationLevel")}
+                    tabindex="-1"
+                    onkeydown={onNotifKeydown}
+                >
+                    {#each NOTIF_LEVELS as [val, label, desc] (val)}
+                        <button
+                            type="button"
+                            role="radio"
+                            aria-checked={notifSetting === val}
+                            tabindex={notifSetting === val ? 0 : -1}
+                            disabled={notifSaving}
+                            onclick={() => applyNotification(val)}
+                            class="w-full text-start px-3 py-2 rounded flex items-start gap-3 transition-colors hover:bg-zam-messageHover disabled:opacity-60"
+                            class:bg-zam-messageHover={notifSetting === val}
+                        >
+                            <span
+                                class="mt-0.5 w-3 flex items-center justify-center flex-shrink-0 text-zam-accent"
+                            >
+                                {#if notifSetting === val}<Circle
+                                        size={8}
+                                        fill="currentColor"
+                                    />{/if}
+                            </span>
+                            <span class="min-w-0">
+                                <span
+                                    class="block text-sm font-medium text-zam-textPrimary"
+                                    >{label}</span
+                                >
+                                <span class="block text-xs text-zam-textMuted"
+                                    >{desc}</span
+                                >
+                            </span>
+                        </button>
+                    {/each}
+                </div>
+            </div>
+            <div>
+                <p
+                    class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
+                >
+                    {t("roomSettings.readReceipts")}
+                </p>
+                <p class="text-xs text-zam-textMuted mb-3">
+                    {isSpace
+                        ? t("roomSettings.readReceiptsSpaceHelp")
+                        : t("roomSettings.readReceiptsRoomHelp")}
+                </p>
+                <div
+                    class="flex flex-col gap-1"
+                    role="radiogroup"
+                    aria-label={t("roomSettings.readReceipts")}
+                >
+                    {#each RECEIPT_CHOICES as [val, label, desc] (val ?? "default")}
+                        <button
+                            type="button"
+                            role="radio"
+                            aria-checked={receiptChoice === val}
+                            onclick={() => setReceiptOverride(room.roomId, val)}
+                            class="w-full text-start px-3 py-2 rounded flex items-start gap-3 transition-colors hover:bg-zam-messageHover"
+                            class:bg-zam-messageHover={receiptChoice === val}
+                        >
+                            <span
+                                class="mt-0.5 w-3 flex items-center justify-center flex-shrink-0 text-zam-accent"
+                            >
+                                {#if receiptChoice === val}<Circle
+                                        size={8}
+                                        fill="currentColor"
+                                    />{/if}
+                            </span>
+                            <span class="min-w-0">
+                                <span
+                                    class="block text-sm font-medium text-zam-textPrimary"
+                                    >{label}</span
+                                >
+                                <span class="block text-xs text-zam-textMuted"
+                                    >{desc}</span
+                                >
+                            </span>
+                        </button>
+                    {/each}
+                </div>
+            </div>
+            <div>
+                <p
+                    class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
+                >
+                    {t("roomSettings.mediaPreviews")}
+                </p>
+                <Select
+                    label={t("roomSettings.mediaPreviews")}
+                    class="w-full"
+                    value={mediaPreviewOverride ?? "default"}
+                    onchange={onRoomMediaPreviewsChange}
+                >
+                    <option value="default"
+                        >{t("roomSettings.mediaPreviewsDefault", {
+                            label: mediaPreviewLabel(globalMediaPreviews()),
+                        })}</option
+                    >
+                    <option value="on">{mediaPreviewLabel("on")}</option>
+                    <option value="private"
+                        >{mediaPreviewLabel("private")}</option
+                    >
+                    <option value="off">{mediaPreviewLabel("off")}</option>
+                </Select>
+            </div>
+        </div>
+
+        <!-- ── Security ────────────────────────────────────────── -->
+    {:else if activeTab === "security"}
+        <div class="space-y-5">
+            <div>
+                <p
+                    class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
+                >
+                    {t("roomSettings.encryption")}
+                </p>
+                <span
+                    class="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase {encrypted
+                        ? 'bg-zam-accent/20 text-zam-accent'
+                        : 'bg-zam-messageHover text-zam-textMuted'}"
+                    >{encrypted
+                        ? t("roomSettings.encrypted")
+                        : t("roomSettings.notEncrypted")}</span
+                >
+                <p class="text-xs text-zam-textMuted mt-2">
+                    {#if encrypted}
+                        {t("roomSettings.messagesInThisRoomAreEnd")}
+                    {:else}
+                        {ENABLE_ENCRYPTION_WARNING}
+                    {/if}
+                </p>
+            </div>
+
+            {#if encrypted}
+                <div>
+                    <p
+                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
+                    >
+                        {t("roomSettings.roomKey")}
+                    </p>
+                    <p class="text-xs text-zam-textMuted mb-2">
+                        {t("roomSettings.resetRoomKeyHint")}
+                    </p>
+                    <button
+                        onclick={doResetRoomKey}
+                        disabled={roomKeyResetting}
+                        class="button button-secondary"
+                        >{t("roomSettings.resetRoomKey")}</button
+                    >
+                    {#if roomKeyResetDone}
+                        <p class="text-sm text-zam-online mt-2">
+                            {t("crypto.roomKeyDiscarded")}
+                        </p>
+                    {/if}
+                    {#if roomKeyResetError}
+                        <p class="text-sm text-zam-danger mt-2">
+                            {roomKeyResetError}
+                        </p>
+                    {/if}
+                </div>
+            {/if}
+
+            {#if !encrypted}
+                {#if !encState.canEnable}
+                    <p class="text-sm text-zam-textMuted">
+                        {encState.reason}
+                    </p>
+                {:else if !encShowConfirm}
+                    <button
+                        onclick={() => {
+                            encShowConfirm = true;
+                            encConfirmInput = "";
+                            encError = "";
+                        }}
+                        class="button button-primary"
+                        >{t("roomSettings.enableEncryption")}</button
+                    >
+                {:else}
+                    <div class="space-y-2">
+                        <label
+                            for="room-settings-enc-confirm"
+                            class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                            >{t("roomSettings.typeToConfirm", {
+                                ENABLE_ENCRYPTION_CONFIRM_PHRASE,
+                            })}</label
+                        >
+                        <input
+                            enterkeyhint="done"
+                            id="room-settings-enc-confirm"
+                            bind:value={encConfirmInput}
+                            placeholder={ENABLE_ENCRYPTION_CONFIRM_PHRASE}
+                            class="field w-full"
+                        />
+                        {#if encError}<p class="text-sm text-zam-danger">
+                                {encError}
+                            </p>{/if}
+                        <div class="flex gap-2">
+                            <button
+                                onclick={doEnableEncryption}
+                                disabled={encEnabling ||
+                                    !matchesEnableEncryptionConfirmation(
+                                        encConfirmInput,
+                                    )}
+                                class="button button-danger"
+                                >{encEnabling
+                                    ? t("roomSettings.enabling")
+                                    : t(
+                                          "roomSettings.enableEncryption",
+                                      )}</button
+                            >
+                            <button
+                                onclick={() => {
+                                    encShowConfirm = false;
+                                    encConfirmInput = "";
+                                    encError = "";
+                                }}
+                                disabled={encEnabling}
+                                class="px-4 py-2 rounded text-sm font-medium text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-50"
+                                >{t("common.cancel")}</button
+                            >
+                        </div>
+                    </div>
+                {/if}
+            {/if}
+        </div>
+
+        <!-- ── Permissions ─────────────────────────────────────── -->
+    {:else if activeTab === "permissions"}
+        <div class="space-y-4">
+            {#snippet levelInput(
+                value: number,
+                onChange: (v: number) => void,
+                disabled: boolean,
+            )}
+                <input
+                    enterkeyhint="done"
+                    type="number"
+                    min="0"
+                    max="100"
+                    {value}
+                    oninput={(e) =>
+                        onChange(Number((e.target as HTMLInputElement).value))}
+                    {disabled}
+                    class="field w-16 text-center"
+                />
+            {/snippet}
+            {#snippet scalarRow(
+                label: string,
+                value: number,
+                onChange: (v: number) => void,
+                hint: string | null,
+            )}
+                {#if interfaceState.isMobile}
+                    <PermissionRow
+                        {label}
+                        level={value}
+                        roles={permissionRoles}
+                        {onChange}
+                        {hint}
+                        disabled={!canEditState}
+                    />
+                {:else}
+                    <div class="space-y-1">
+                        <div
+                            class="flex flex-wrap items-center gap-x-3 gap-y-2"
+                        >
+                            <span class="text-sm text-zam-textPrimary"
+                                >{label}</span
+                            >
+                            <div class="ml-auto flex items-center gap-2">
+                                {@render levelInput(
+                                    value,
+                                    onChange,
+                                    !canEditState,
+                                )}
+                                <span class="text-xs text-zam-textMuted w-16"
+                                    >{plLabel(value)}</span
+                                >
+                            </div>
+                        </div>
+                        {#if hint}
+                            <p class="text-[11px] text-zam-textMuted">
+                                {hint}
+                            </p>
+                        {/if}
+                    </div>
+                {/if}
+            {/snippet}
+
+            {#if !interfaceState.isMobile}
+                <p class="text-xs text-zam-textMuted">
+                    {t("roomSettings.powerLevelRequiredForEachAction")}
+                </p>
+            {/if}
+            {#if !stateLoaded}
+                {@render stateLoading()}
+            {:else}
+                {#if encrypted && !isSpace}
+                    <p class="text-xs text-zam-textMuted italic">
+                        {t("roomSettings.perm.encryptedNote")}
+                    </p>
+                {/if}
+
+                {#each permGroups as { group, entries } (group)}
+                    {#if entries.length > 0}
+                        <div class="space-y-3">
+                            <h4
+                                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                            >
+                                {t(PERM_GROUP_LABEL_KEYS[group] as any)}
+                            </h4>
+                            <div class={permissionListClass}>
+                                {#each entries as entry (entry.id)}
+                                    {@const rs = rowState(
+                                        plEvents,
+                                        entry,
+                                        permDefaults,
+                                    )}
+                                    {@const locked = isLockedByEncryption(
+                                        entry,
+                                        encrypted,
+                                    )}
+                                    {#if interfaceState.isMobile}
+                                        <PermissionRow
+                                            label={t(entry.labelKey as any)}
+                                            level={rs.level}
+                                            roles={permissionRoles}
+                                            mixed={rs.mixed}
+                                            onChange={(level) =>
+                                                (plEvents = withRowLevel(
+                                                    plEvents,
+                                                    entry,
+                                                    level,
+                                                ))}
+                                            onUseDefault={rs.inherited
+                                                ? undefined
+                                                : () =>
+                                                      (plEvents = withRowLevel(
+                                                          plEvents,
+                                                          entry,
+                                                          null,
+                                                      ))}
+                                            hint={locked
+                                                ? t(
+                                                      "roomSettings.perm.encryptedLocked",
+                                                  )
+                                                : null}
+                                            disabled={!canEditState || locked}
+                                        />
+                                    {:else}
+                                        <div class="space-y-1">
+                                            <div
+                                                class="flex flex-wrap items-center gap-x-3 gap-y-2"
+                                                class:opacity-60={locked}
+                                            >
+                                                <span
+                                                    class="text-sm text-zam-textPrimary"
+                                                    title={entry.types
+                                                        .map(([type]) => type)
+                                                        .join(", ")}
+                                                    >{t(
+                                                        entry.labelKey as any,
+                                                    )}</span
+                                                >
+                                                {#if !locked}
+                                                    {#if rs.inherited}
+                                                        <span
+                                                            class="text-[11px] text-zam-textMuted"
+                                                            >{t(
+                                                                "roomSettings.perm.inherited",
+                                                            )}</span
+                                                        >
+                                                    {/if}
+                                                    {#if rs.mixed}
+                                                        <span
+                                                            class="text-[11px] text-zam-textMuted italic"
+                                                            title={t(
+                                                                "roomSettings.perm.mixedHint",
+                                                            )}
+                                                            >{t(
+                                                                "roomSettings.perm.mixed",
+                                                            )}</span
+                                                        >
+                                                    {/if}
+                                                    {#if !rs.inherited && canEditState}
+                                                        <button
+                                                            type="button"
+                                                            class="text-[11px] text-zam-accent hover:underline"
+                                                            onclick={() =>
+                                                                (plEvents =
+                                                                    withRowLevel(
+                                                                        plEvents,
+                                                                        entry,
+                                                                        null,
+                                                                    ))}
+                                                            >{t(
+                                                                "roomSettings.perm.useDefault",
+                                                            )}</button
+                                                        >
+                                                    {/if}
+                                                {/if}
+                                                <div
+                                                    class="ml-auto flex items-center gap-2"
+                                                >
+                                                    {@render levelInput(
+                                                        rs.level,
+                                                        (v) =>
+                                                            (plEvents =
+                                                                withRowLevel(
+                                                                    plEvents,
+                                                                    entry,
+                                                                    v,
+                                                                )),
+                                                        !canEditState || locked,
+                                                    )}
+                                                    <span
+                                                        class="text-xs text-zam-textMuted w-16"
+                                                        >{plLabel(
+                                                            rs.level,
+                                                        )}</span
+                                                    >
+                                                </div>
+                                            </div>
+                                            {#if locked}
+                                                <p
+                                                    class="text-[11px] text-zam-textMuted"
+                                                >
+                                                    {t(
+                                                        "roomSettings.perm.encryptedLocked",
+                                                    )}
+                                                </p>
+                                            {/if}
+                                        </div>
+                                    {/if}
+                                {/each}
+                            </div>
+                        </div>
+                    {/if}
+                {/each}
+
+                <div class="space-y-3">
+                    <h4
+                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                    >
+                        {t("roomSettings.perm.groupModeration")}
+                    </h4>
+                    <div class={permissionListClass}>
+                        {@render scalarRow(
+                            t("roomSettings.perm.invite"),
+                            plInvite,
+                            (v) => (plInvite = v),
+                            null,
+                        )}
+                        {@render scalarRow(
+                            t("roomSettings.perm.kick"),
+                            plKick,
+                            (v) => (plKick = v),
+                            null,
+                        )}
+                        {@render scalarRow(
+                            t("roomSettings.perm.ban"),
+                            plBan,
+                            (v) => (plBan = v),
+                            null,
+                        )}
+                        {@render scalarRow(
+                            t("roomSettings.perm.redactOthers"),
+                            plRedact,
+                            (v) => (plRedact = v),
+                            null,
+                        )}
+                        {@render scalarRow(
+                            t("roomSettings.perm.usersDefault"),
+                            plUsersDefault,
+                            (v) => (plUsersDefault = v),
+                            null,
+                        )}
+                        {#if !isSpace}
+                            {@render scalarRow(
+                                t("roomSettings.nameAnyThread"),
+                                plThreadName,
+                                (v) => (plThreadName = v),
+                                null,
+                            )}
+                        {/if}
+                    </div>
+                </div>
+
+                <div class="space-y-3">
+                    <h4
+                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                    >
+                        {t("roomSettings.perm.groupDefaults")}
+                    </h4>
+                    <div class={permissionListClass}>
+                        {@render scalarRow(
+                            t("roomSettings.perm.eventsDefault"),
+                            plEventsDefault,
+                            (v) => (plEventsDefault = v),
+                            t("roomSettings.perm.eventsDefaultHint"),
+                        )}
+                        {@render scalarRow(
+                            t("roomSettings.perm.stateDefault"),
+                            plStateDefault,
+                            (v) => (plStateDefault = v),
+                            t("roomSettings.perm.stateDefaultHint"),
+                        )}
+                    </div>
+                </div>
+
+                <div class="space-y-3">
+                    <h4
+                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                    >
+                        {t("roomSettings.perm.groupCustom")}
+                    </h4>
+                    <p class="text-xs text-zam-textMuted">
+                        {t("roomSettings.perm.customHint")}
+                    </p>
+                    {#each customTypes as type (type)}
+                        <div
+                            class="flex flex-wrap items-center gap-x-3 gap-y-2"
+                        >
+                            <span
+                                class="font-mono text-xs text-zam-textPrimary break-all min-w-0"
+                                >{type}</span
+                            >
+                            <div class="ml-auto flex items-center gap-2">
+                                {@render levelInput(
+                                    plEvents[type],
+                                    (v) =>
+                                        (plEvents = {
+                                            ...plEvents,
+                                            [type]: v,
+                                        }),
+                                    !canEditState,
+                                )}
+                                <span class="text-xs text-zam-textMuted w-16"
+                                    >{plLabel(plEvents[type])}</span
+                                >
+                                {#if canEditState}
+                                    <button
+                                        type="button"
+                                        class="text-[11px] text-zam-textMuted hover:text-zam-danger hover:underline"
+                                        onclick={() => removeCustomType(type)}
+                                        >{t(
+                                            "roomSettings.perm.removeCustom",
+                                        )}</button
+                                    >
+                                {/if}
+                            </div>
+                        </div>
+                    {/each}
+                    {#if canEditState}
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <input
+                                    enterkeyhint="done"
+                                    type="text"
+                                    value={customTypeDraft}
+                                    placeholder={t(
+                                        "roomSettings.perm.customTypePlaceholder",
+                                    )}
+                                    oninput={(e) => {
+                                        customTypeDraft = (
+                                            e.target as HTMLInputElement
+                                        ).value;
+                                        customError = null;
+                                    }}
+                                    onkeydown={(e) => {
+                                        if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            addCustomType();
+                                        }
+                                    }}
+                                    class="field flex-1 min-w-0 font-mono"
+                                />
+                                {@render levelInput(
+                                    customLevelDraft,
+                                    (v) => (customLevelDraft = v),
+                                    false,
+                                )}
+                                <button
+                                    type="button"
+                                    onclick={addCustomType}
+                                    class="button button-secondary"
+                                    >{t("roomSettings.perm.addCustom")}</button
+                                >
+                            </div>
+                            {#if customError}
+                                <p class="text-xs text-zam-danger">
+                                    {t(
+                                        CUSTOM_TYPE_ERROR_KEYS[
+                                            customError
+                                        ] as any,
+                                    )}
+                                </p>
+                            {/if}
+                        </div>
+                    {/if}
+                </div>
+
+                {#if permError}<p class="text-sm text-zam-danger">
+                        {permError}
+                    </p>{/if}
+                {#if canEditState}
+                    <button
+                        onclick={savePermissions}
+                        disabled={permSaving}
+                        class="button button-primary"
+                        >{permSaving
+                            ? t("common.saving")
+                            : permSuccess
+                              ? t("roomSettings.saved")
+                              : t("roomSettings.saveChanges")}</button
+                    >
+                {/if}
+            {/if}
+        </div>
+
+        <!-- ── Role tags (MSC3949) ─────────────────────────────── -->
+        <div class="space-y-3 mt-6 pt-6 border-t border-zam-divider">
+            <div class="space-y-1">
+                <h4
+                    class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                >
+                    {t("roomSettings.roleTags")}
+                </h4>
+                <p class="text-xs text-zam-textMuted">
+                    {t("roomSettings.roleTagsHint")}
+                </p>
+                {#if roleTagsUsingDefaults}
+                    <p class="text-xs text-zam-textMuted italic">
+                        {t("roomSettings.roleTagsUsingDefaults")}
+                    </p>
+                {/if}
+            </div>
+
+            {#each roleTagRows as row (row.key)}
+                {@const imageIcon = row.icon.startsWith("mxc://")}
+                <div
+                    class="flex flex-wrap items-center gap-2 p-2 rounded bg-zam-raised"
+                >
+                    <input
+                        enterkeyhint="next"
+                        type="number"
+                        step="1"
+                        aria-label={t("roomSettings.roleTagLevel")}
+                        title={t("roomSettings.roleTagLevel")}
+                        value={row.level}
+                        oninput={(e) =>
+                            updateRoleTag(row.key, {
+                                level: (e.currentTarget as HTMLInputElement)
+                                    .value,
+                            })}
+                        disabled={!canEditTags || roleTagsSaving}
+                        class="field w-16 text-center"
+                    />
+                    <input
+                        enterkeyhint="done"
+                        type="text"
+                        maxlength="64"
+                        placeholder={t("roomSettings.roleTagName")}
+                        aria-label={t("roomSettings.roleTagName")}
+                        value={row.name}
+                        oninput={(e) =>
+                            updateRoleTag(row.key, {
+                                name: (e.currentTarget as HTMLInputElement)
+                                    .value,
+                            })}
+                        disabled={!canEditTags || roleTagsSaving}
+                        class="field flex-1 min-w-[8rem]"
+                    />
+                    <div class="flex items-center gap-1">
+                        <input
+                            type="color"
+                            aria-label={t("roomSettings.roleTagColor")}
+                            title={t("roomSettings.roleTagColor")}
+                            value={row.color || "#808080"}
+                            oninput={(e) =>
+                                updateRoleTag(row.key, {
+                                    color: (e.currentTarget as HTMLInputElement)
+                                        .value,
+                                })}
+                            disabled={!canEditTags || roleTagsSaving}
+                            class="w-9 h-8 rounded cursor-pointer bg-transparent border border-zam-divider disabled:opacity-50"
+                        />
+                        <button
+                            type="button"
+                            onclick={() =>
+                                updateRoleTag(row.key, {
+                                    color: "",
+                                })}
+                            disabled={!canEditTags ||
+                                !row.color ||
+                                roleTagsSaving}
+                            class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40"
+                            >{t("roomSettings.roleTagClearColor")}</button
+                        >
+                    </div>
+                    <div class="flex items-center gap-1">
+                        {#if row.icon}
+                            <PowerLevelTagBadge
+                                tag={{
+                                    name: row.name || "?",
+                                    icon: {
+                                        key: row.icon,
+                                        info: row.iconInfo,
+                                    },
+                                }}
+                                showName={false}
+                                size="md"
+                            />
+                        {/if}
+                        <div class="relative" data-role-tag-emoji>
+                            <button
+                                type="button"
+                                onclick={(e) => toggleRoleTagPicker(row, e)}
+                                disabled={!canEditTags || roleTagsSaving}
+                                aria-label={t("roomSettings.roleTagPickEmoji")}
+                                title={t("roomSettings.roleTagPickEmoji")}
+                                aria-expanded={roleTagPickerKey === row.key}
+                                class="button button-small button-secondary"
+                            >
+                                <Smile size={16} />
+                            </button>
+                            {#if roleTagPickerKey === row.key}
+                                <Portal>
+                                    <!-- svelte-ignore a11y_no_static_element_interactions -->
+                                    <div
+                                        class="fixed z-[1000]"
+                                        data-role-tag-emoji
+                                        style:left="{roleTagPickerPos.left}px"
+                                        style:top="{roleTagPickerPos.top}px"
+                                        onkeydown={(e) => {
+                                            // Escape closes just
+                                            // this picker, not the
+                                            // settings dialog.
+                                            if (e.key === "Escape")
+                                                e.stopPropagation();
+                                        }}
+                                    >
+                                        <EmojiPicker
+                                            {room}
+                                            onSelect={(emoji) =>
+                                                pickRoleTagEmoji(
+                                                    row.key,
+                                                    emoji,
+                                                )}
+                                            onSelectCustom={(emoji) =>
+                                                pickRoleTagCustomEmoji(
+                                                    row.key,
+                                                    emoji,
+                                                )}
+                                            onClose={() =>
+                                                (roleTagPickerKey = null)}
+                                        />
+                                    </div>
+                                </Portal>
+                            {/if}
+                        </div>
+                        <input
+                            enterkeyhint="done"
+                            type="text"
+                            maxlength="256"
+                            placeholder={t("roomSettings.roleTagIcon")}
+                            aria-label={t("roomSettings.roleTagIcon")}
+                            value={imageIcon ? "" : row.icon}
+                            oninput={(e) =>
+                                updateRoleTag(row.key, {
+                                    icon: (e.currentTarget as HTMLInputElement)
+                                        .value,
+                                    iconInfo: undefined,
+                                })}
+                            disabled={!canEditTags ||
+                                roleTagsSaving ||
+                                imageIcon}
+                            class="field w-28"
+                        />
+                        <label
+                            class="px-2 py-1 rounded text-xs bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary cursor-pointer transition-colors {!canEditTags ||
+                            roleTagsSaving ||
+                            roleTagIconBusy !== null
+                                ? 'opacity-50 pointer-events-none'
+                                : ''}"
+                            >{roleTagIconBusy === row.key
+                                ? t("common.uploading")
+                                : t("roomSettings.roleTagUploadIcon")}
+                            <input
+                                type="file"
+                                accept="image/*"
+                                class="hidden"
+                                onchange={(e) =>
+                                    handleRoleTagIconUpload(row, e)}
+                                disabled={!canEditTags ||
+                                    roleTagsSaving ||
+                                    roleTagIconBusy !== null}
+                            />
+                        </label>
+                        {#if row.icon}
+                            <button
+                                type="button"
+                                onclick={() =>
+                                    updateRoleTag(row.key, {
+                                        icon: "",
+                                        iconInfo: undefined,
+                                    })}
+                                disabled={!canEditTags || roleTagsSaving}
+                                class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40"
+                                >{t("roomSettings.roleTagRemoveIcon")}</button
+                            >
+                        {/if}
+                    </div>
+                    {#if canEditTags}
+                        <button
+                            type="button"
+                            onclick={() => removeRoleTag(row.key)}
+                            disabled={roleTagsSaving}
+                            class="ms-auto px-2 py-1 rounded text-xs text-zam-danger hover:bg-zam-messageHover transition-colors disabled:opacity-40"
+                            >{t("roomSettings.removeRoleTag")}</button
+                        >
+                    {/if}
+                </div>
+            {/each}
+
+            {#if canEditTags}
+                <div class="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onclick={addRoleTag}
+                        disabled={roleTagsSaving}
+                        class="button button-secondary"
+                        >{t("roomSettings.addRoleTag")}</button
+                    >
+                    <button
+                        type="button"
+                        onclick={saveRoleTags}
+                        disabled={roleTagsSaving}
+                        class="button button-primary"
+                        >{roleTagsSaving
+                            ? t("common.saving")
+                            : t("roomSettings.saveRoleTags")}</button
+                    >
+                </div>
+            {/if}
+        </div>
+
+        <!-- ── Members ─────────────────────────────────────────── -->
+    {:else if activeTab === "members"}
+        {#if showInvite}
+            <div class="space-y-3">
+                <InvitePanel
+                    roomId={room.roomId}
+                    onClose={() => (showInvite = false)}
+                />
+            </div>
+        {:else}
+            <div class="space-y-3">
+                <div
+                    class="grid gap-2 {canInvite && canBan
+                        ? 'grid-cols-2'
+                        : ''} md:flex md:items-center md:gap-3"
+                >
+                    <SearchField
+                        bind:value={memberSearch}
+                        placeholder={t("roomSettings.searchMembers")}
+                        class="col-span-full min-w-0 md:order-2 md:flex-1"
+                    />
+                    {#if canInvite}
+                        <button
+                            onclick={() => (showInvite = true)}
+                            class="button button-primary md:order-1"
+                            >{t("roomSettings.invite")}</button
+                        >
+                    {/if}
+                    {#if canBan}
+                        <button
+                            onclick={() => (showBanned = !showBanned)}
+                            aria-pressed={showBanned}
+                            class="button md:order-3 {showBanned
+                                ? 'button-danger'
+                                : 'button-secondary'}"
+                            >{t("roomSettings.banned", {
+                                length: bannedMembers.length,
+                            })}</button
+                        >
+                    {/if}
+                </div>
+
+                {#if memberError}<p class="text-sm text-zam-danger">
+                        {memberError}
+                    </p>{/if}
+
+                {#if canModerateKnocks && knockingMembers.length > 0}
+                    <div class="space-y-1">
+                        <p
+                            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                        >
+                            {t("roomSettings.pendingJoinRequests", {
+                                length: knockingMembers.length,
+                            })}
+                        </p>
+                        {#each knockingMembers as member (member.userId)}
+                            {@const reason = getMemberKnockReason(member)}
+                            <div class="rounded bg-zam-raised overflow-hidden">
+                                <div class="flex items-center gap-3 p-2">
+                                    <Avatar
+                                        src={mxcToHttp(
+                                            member.getMxcAvatarUrl(),
+                                        )}
+                                        name={member.name}
+                                        id={member.userId}
+                                        size={28}
+                                    />
+                                    <div class="flex-1 min-w-0">
+                                        <p
+                                            class="text-sm font-medium text-zam-textPrimary truncate"
+                                        >
+                                            {memberDisplayName(member)}
+                                        </p>
+                                        {#if settingsState.showMatrixIds}
+                                            <p
+                                                class="text-xs text-zam-textMuted truncate"
+                                            >
+                                                {member.userId}
+                                            </p>
+                                        {/if}
+                                    </div>
+                                    <div class="flex gap-2 flex-shrink-0">
+                                        {#if canKick}
+                                            <button
+                                                onclick={() =>
+                                                    doDenyKnock(member.userId)}
+                                                disabled={memberActionPending ===
+                                                    member.userId}
+                                                class="px-2.5 py-1 rounded text-xs font-semibold text-zam-textMuted hover:text-white hover:bg-zam-danger border border-zam-divider hover:border-zam-danger transition-colors disabled:opacity-50"
+                                                >{t(
+                                                    "roomSettings.deny",
+                                                )}</button
+                                            >
+                                        {/if}
+                                        {#if canInvite}
+                                            <button
+                                                onclick={() =>
+                                                    doApproveKnock(
+                                                        member.userId,
+                                                    )}
+                                                disabled={memberActionPending ===
+                                                    member.userId}
+                                                class="button button-small button-primary"
+                                                >{t(
+                                                    "roomSettings.approve",
+                                                )}</button
+                                            >
+                                        {/if}
+                                    </div>
+                                </div>
+                                {#if reason}
+                                    <div
+                                        class="px-3 pb-2 -mt-1 text-xs text-zam-textMuted break-words"
+                                    >
+                                        "{reason}"
+                                    </div>
+                                {/if}
+                            </div>
+                        {/each}
+                    </div>
+                {/if}
+
+                {#if showBanned}
+                    <!-- Banned members -->
+                    <div class="row-group">
+                        {#each bannedMembers as member (member.userId)}
+                            <div class="flex items-center gap-3 p-2">
+                                <Avatar
+                                    src={mxcToHttp(member.getMxcAvatarUrl())}
+                                    name={member.name}
+                                    id={member.userId}
+                                    size={28}
+                                />
+                                <div class="flex-1 min-w-0">
+                                    <p
+                                        class="text-sm font-medium text-zam-textPrimary truncate"
+                                    >
+                                        {memberDisplayName(member)}
+                                    </p>
+                                    {#if settingsState.showMatrixIds}
+                                        <p
+                                            class="text-xs text-zam-textMuted truncate"
+                                        >
+                                            {member.userId}
+                                        </p>
+                                    {/if}
+                                </div>
+                                {#if canBan}
+                                    <button
+                                        onclick={() => doUnban(member.userId)}
+                                        disabled={memberActionPending ===
+                                            member.userId}
+                                        class="button button-small button-secondary"
+                                        >{t("roomSettings.unban")}</button
+                                    >
+                                {/if}
+                            </div>
+                        {/each}
+                        {#if bannedMembers.length === 0}<p
+                                class="text-sm text-zam-textMuted text-center py-4"
+                            >
+                                {t("roomSettings.noBannedMembers")}
+                            </p>{/if}
+                    </div>
+                {:else}
+                    <!-- Active members -->
+                    <div class="row-group">
+                        {#each filteredMembers as member (member.userId)}
+                            {@const isSelf = member.userId === auth.userId}
+                            <!-- roomsTick: the SDK member object is
+                                                 reused across syncs, so nothing else
+                                                 re-runs this after a level change. -->
+                            {@const memberPl =
+                                (void roomsState.roomsTick,
+                                getUserPowerLevel(room, member.userId))}
+                            {@const memberRank =
+                                (void roomsState.roomsTick,
+                                getUserPowerRank(room, member.userId))}
+                            {@const isCreatorMember =
+                                (void roomsState.roomsTick,
+                                hasImmutableCreatorPower(room, member.userId))}
+                            {@const canActOnMember =
+                                !isSelf && myPowerRank > memberRank}
+                            {@const plResult = parseMutePowerLevelInput(
+                                plDrafts[member.userId] ?? String(memberPl),
+                                myPowerLevel,
+                            )}
+                            <div class="overflow-hidden">
+                                <div class="flex items-center gap-3 p-2">
+                                    <Avatar
+                                        src={mxcToHttp(
+                                            member.getMxcAvatarUrl(),
+                                        )}
+                                        name={member.name}
+                                        id={member.userId}
+                                        size={28}
+                                    />
+                                    <div class="flex-1 min-w-0">
+                                        <p
+                                            class="text-sm font-medium text-zam-textPrimary truncate"
+                                        >
+                                            {memberDisplayName(member)}{isSelf
+                                                ? t("roomSettings.you")
+                                                : ""}
+                                        </p>
+                                        {#if settingsState.showMatrixIds}
+                                            <p
+                                                class="text-xs text-zam-textMuted truncate"
+                                            >
+                                                {member.userId}
+                                            </p>
+                                        {/if}
+                                    </div>
+                                    <span
+                                        class="text-xs text-zam-textMuted flex-shrink-0 {isSelf
+                                            ? 'me-9'
+                                            : ''}"
+                                        >{isCreatorMember
+                                            ? t("roomSettings.creatorLabel")
+                                            : `${plLabel(memberPl)} (${memberPl})`}</span
+                                    >
+                                    {#if !isSelf}
+                                        <button
+                                            onclick={() =>
+                                                (showReasonFor =
+                                                    showReasonFor ===
+                                                    member.userId
+                                                        ? null
+                                                        : member.userId)}
+                                            class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                                            title={t("common.actions")}
+                                        >
+                                            <svg
+                                                class="w-4 h-4"
+                                                fill="currentColor"
+                                                viewBox="0 0 24 24"
+                                                ><path
+                                                    d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"
+                                                /></svg
+                                            >
+                                        </button>
+                                    {/if}
+                                </div>
+                                {#if showReasonFor === member.userId && !isSelf}
+                                    <div
+                                        class="px-3 pb-3 pt-1 border-t border-zam-divider space-y-2"
+                                    >
+                                        {#if canActOnMember && (canKick || canBan)}
+                                            <input
+                                                enterkeyhint="done"
+                                                bind:value={
+                                                    reasonInputs[member.userId]
+                                                }
+                                                placeholder={t(
+                                                    "common.reasonOptional",
+                                                )}
+                                                class="field w-full"
+                                            />
+                                        {/if}
+                                        <div class="flex flex-wrap gap-2">
+                                            {#if !isCreatorMember && (myPowerLevel >= 100 || myPowerRank > memberRank)}
+                                                <Select
+                                                    label={t(
+                                                        "roomSettings.setRole",
+                                                    )}
+                                                    class="w-full"
+                                                    value={String(memberPl)}
+                                                    onchange={(e) =>
+                                                        doSetPowerLevel(
+                                                            member,
+                                                            Number(
+                                                                (
+                                                                    e.target as HTMLSelectElement
+                                                                ).value,
+                                                            ),
+                                                        )}
+                                                    disabled={memberActionPending ===
+                                                        member.userId}
+                                                >
+                                                    {#each roleSelectOptions(myPowerLevel, memberPl) as opt (opt.level)}
+                                                        <option
+                                                            value={String(
+                                                                opt.level,
+                                                            )}
+                                                            >{opt.label}</option
+                                                        >
+                                                    {/each}
+                                                </Select>
+                                                <input
+                                                    enterkeyhint="done"
+                                                    type="number"
+                                                    min="-1"
+                                                    max={myPowerLevel}
+                                                    value={plDrafts[
+                                                        member.userId
+                                                    ] ?? String(memberPl)}
+                                                    oninput={(e) =>
+                                                        (plDrafts[
+                                                            member.userId
+                                                        ] =
+                                                            e.currentTarget.value)}
+                                                    disabled={memberActionPending ===
+                                                        member.userId}
+                                                    class="field w-16"
+                                                />
+                                                <button
+                                                    onclick={() =>
+                                                        doSetPowerLevel(
+                                                            member,
+                                                            plResult.value!,
+                                                        )}
+                                                    disabled={!plResult.ok ||
+                                                        memberActionPending ===
+                                                            member.userId}
+                                                    class="button button-small button-secondary"
+                                                    >{t(
+                                                        "roomSettings.set",
+                                                    )}</button
+                                                >
+                                                {#if !plResult.ok}
+                                                    <p
+                                                        class="text-xs text-zam-danger w-full"
+                                                    >
+                                                        {plResult.error}
+                                                    </p>
+                                                {/if}
+                                            {/if}
+                                            {#if canActOnMember && canKick}
+                                                <button
+                                                    onclick={() =>
+                                                        doKick(member.userId)}
+                                                    disabled={memberActionPending ===
+                                                        member.userId}
+                                                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-warning/20 text-zam-warning transition-colors disabled:opacity-50"
+                                                    >{t(
+                                                        "roomSettings.kick",
+                                                    )}</button
+                                                >
+                                            {/if}
+                                            {#if canActOnMember && canBan}
+                                                <button
+                                                    onclick={() =>
+                                                        doBan(member.userId)}
+                                                    disabled={memberActionPending ===
+                                                        member.userId}
+                                                    class="button button-small button-secondary !text-zam-danger"
+                                                    >{t(
+                                                        "roomSettings.ban",
+                                                    )}</button
+                                                >
+                                            {/if}
+                                            {#if isUserBlocked(member.userId)}
+                                                <button
+                                                    onclick={() =>
+                                                        doToggleBlock(
+                                                            member.userId,
+                                                        )}
+                                                    disabled={memberActionPending ===
+                                                        member.userId}
+                                                    class="button button-small button-secondary"
+                                                    >{t(
+                                                        "common.unblock",
+                                                    )}</button
+                                                >
+                                            {:else}
+                                                <button
+                                                    onclick={() =>
+                                                        doToggleBlock(
+                                                            member.userId,
+                                                        )}
+                                                    disabled={memberActionPending ===
+                                                        member.userId}
+                                                    title={t(
+                                                        "roomSettings.hideThisUserSMessagesEverywhere",
+                                                    )}
+                                                    class="button button-small button-secondary !text-zam-danger"
+                                                    >{t("common.block")}</button
+                                                >
+                                            {/if}
+                                        </div>
+                                    </div>
+                                {/if}
+                            </div>
+                        {/each}
+                    </div>
+                {/if}
+            </div>
+        {/if}
+
+        <!-- ── Audit log ───────────────────────────────────────── -->
+    {:else if activeTab === "audit"}
+        <RoomAuditLog roomId={room.roomId} {isSpace} />
+
+        <!-- ── Rooms (space only) ──────────────────────────────── -->
+    {:else if activeTab === "rooms"}
+        <div class="space-y-3">
+            <p class="text-xs text-zam-textMuted">
+                {t("roomSettings.setThe")}
+                <code class="font-mono bg-zam-raised px-1 rounded">order</code>
+                {t("roomSettings.fieldOnEachChildRoomTo")}
+            </p>
+            {#if roomsError}<p class="text-sm text-zam-danger">
+                    {roomsError}
+                </p>{/if}
+            <div class="space-y-1.5">
+                {#each spaceChildren as child (child.roomId)}
+                    <div
+                        class="flex items-center gap-3 p-2 rounded bg-zam-raised"
+                    >
+                        <div
+                            class="w-7 h-7 rounded-full bg-zam-backgroundSecondary flex-shrink-0 overflow-hidden flex items-center justify-center text-xs font-bold text-zam-textMuted"
+                        >
+                            {#if child.avatarUrl}
+                                <img
+                                    src={child.avatarUrl}
+                                    alt=""
+                                    class="w-full h-full object-cover"
+                                />
+                            {:else}
+                                {child.name[0]?.toUpperCase() ?? "#"}
+                            {/if}
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p
+                                class="text-sm font-medium text-zam-textPrimary truncate"
+                            >
+                                {child.name}
+                            </p>
+                            <p class="text-xs text-zam-textMuted truncate">
+                                {child.roomId}
+                            </p>
+                        </div>
+                        {#if child.suggested}
+                            <span
+                                class="text-xs font-semibold text-zam-accent bg-zam-accent/10 rounded px-2 py-0.5 flex-shrink-0"
+                                >{t("roomSettings.suggested")}</span
+                            >
+                        {/if}
+                        {#if canEditState}
+                            <button
+                                type="button"
+                                onclick={() => toggleSuggested(child)}
+                                disabled={roomActionPending === child.roomId}
+                                class="px-2.5 py-1 rounded text-xs font-semibold {child.suggested
+                                    ? 'text-zam-textMuted hover:text-zam-textPrimary'
+                                    : 'text-zam-accent hover:underline'} transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                title={child.suggested
+                                    ? t("roomSettings.removeSuggestedHint")
+                                    : t("roomSettings.markAsSuggested")}
+                                >{child.suggested
+                                    ? t("roomSettings.unsuggest")
+                                    : t("roomSettings.suggest")}</button
+                            >
+                        {/if}
+                        {#if canEditState}
+                            <input
+                                enterkeyhint="done"
+                                bind:value={orderEdits[child.roomId]}
+                                placeholder={t("roomSettings.order")}
+                                class="field w-24 font-mono"
+                            />
+                            <button
+                                onclick={() => saveOrder(child)}
+                                disabled={roomActionPending === child.roomId ||
+                                    (orderEdits[child.roomId] ?? "") ===
+                                        child.order}
+                                class="button button-small button-primary"
+                                >{roomActionPending === child.roomId
+                                    ? "…"
+                                    : t("roomSettings.set")}</button
+                            >
+                            <button
+                                onclick={() => doRemoveChild(child)}
+                                disabled={roomActionPending === child.roomId}
+                                class="p-1 rounded text-zam-textMuted hover:text-zam-danger hover:bg-zam-messageHover transition-colors disabled:opacity-50"
+                                title={t("roomSettings.removeFromSpace")}
+                            >
+                                <svg
+                                    class="w-4 h-4"
+                                    fill="currentColor"
+                                    viewBox="0 0 24 24"
+                                    ><path
+                                        d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+                                    /></svg
+                                >
+                            </button>
+                        {/if}
+                    </div>
+                {/each}
+                {#if spaceChildren.length === 0}<p
+                        class="text-sm text-zam-textMuted text-center py-4"
+                    >
+                        {t("roomSettings.noChildRooms")}
+                    </p>{/if}
+            </div>
+        </div>
+
+        <!-- ── Emotes ──────────────────────────────────────────── -->
+    {:else if activeTab === "emotes"}
+        <ImagePackEditor {room} canEdit={canEditEmojis} {onUpdate} />
+        <section class="mt-8 space-y-3">
+            <h2 class="text-lg font-semibold text-zam-textPrimary">
+                {t("soundboard.title")}
+            </h2>
+            <SoundPackEditor {room} />
+        </section>
+
+        <!-- ── Mention groups ──────────────────────────────────── -->
+    {:else if activeTab === "mentionGroups"}
+        <MentionGroupsSettings roomId={room.roomId} {isSpace} />
+    {/if}
+{/snippet}
+
 <div class="fixed inset-0 z-50 flex items-center justify-center p-0 md:p-4">
     <button
         type="button"
         aria-label={t("roomSettings.closeSettings")}
-        class="absolute inset-0 bg-black/60"
+        class="absolute inset-0 bg-black/60 hidden md:block"
         onclick={onClose}
     ></button>
     <!-- No `onEscape` on purpose: focusTrap's node-level keydown fires BEFORE
@@ -1795,2463 +3865,80 @@
          close the whole dialog on the first Escape and the mobile sub-page could
          never be popped. Escape is owned by AppShell.dismissTopmost(). -->
     <div
+        bind:this={dialogEl}
         role="dialog"
         aria-modal="true"
         aria-labelledby="room-settings-title"
-        class="relative z-10 bg-zam-backgroundSecondary rounded-none md:rounded-xl shadow-2xl w-full max-w-2xl flex flex-col overflow-hidden h-[100dvh] md:h-[85dvh]"
+        class="relative z-10 bg-zam-backgroundSecondary rounded-none md:rounded-xl shadow-2xl w-full max-w-2xl flex flex-col overflow-hidden h-[100dvh] md:h-[85dvh] pt-safe md:pt-0"
         use:focusTrap
+        transition:pageSlide|global={{ enabled: interfaceState.isMobile }}
     >
-        <!-- Header. On a mobile sub-page the close button is replaced by a back
-             arrow and the title names the category. -->
-        <div
-            class="flex items-center gap-2 px-6 py-4 border-b border-zam-divider flex-shrink-0"
-        >
-            {#if view.mode === "detail"}
-                <button
-                    bind:this={backButtonEl}
-                    onclick={goBackToList}
-                    aria-label={t("roomSettings.backToSettings")}
-                    class="-ms-2 p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors flex-shrink-0"
-                >
-                    <ArrowLeft class="mirror:-scale-x-100" size={20} />
-                </button>
-            {/if}
-            <h2
-                id="room-settings-title"
-                class="text-lg font-bold text-zam-textPrimary min-w-0 truncate flex-1"
+        {#if view.mode !== "desktop"}
+            <PhonePages
+                titleId="room-settings-title"
+                title={t("roomSettings.settings", { name: room.name })}
+                detailTitle={view.mode === "detail"
+                    ? roomSettingsTabLabel(view.tab, pluginTabs)
+                    : null}
+                detailContext={room.name}
+                {onClose}
+                onBack={goBackToList}
             >
-                {#if view.mode === "detail"}
-                    <!-- This heading IS the dialog's accessible name
-                         (aria-labelledby), and on a sub-page the visible text is
-                         only the category — so name the room for screen readers
-                         without repeating it on screen. -->
-                    <span class="sr-only">{`${room.name} - `}</span
-                    >{roomSettingsTabLabel(view.tab, pluginTabs)}
-                {:else}
-                    {t("roomSettings.settings", { name: room.name })}
-                {/if}
-            </h2>
-            <button
-                onclick={onClose}
-                aria-label={t("roomSettings.closeSettings")}
-                class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors flex-shrink-0"
-            >
-                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"
-                    ><path
-                        d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
-                    /></svg
-                >
-            </button>
-        </div>
-
-        {#if view.mode === "list"}
-            <!-- Mobile root: drill-down category list. -->
-            <nav class="flex-1 overflow-y-auto py-2">
-                {#each tabs as tab, i (tab.id)}
-                    <button
-                        bind:this={categoryEls[i]}
-                        onclick={() => {
-                            selectedTab = tab.id;
-                            showInvite = false;
-                        }}
-                        class="w-full flex items-center justify-between gap-3 px-6 py-3.5 text-start text-base font-medium text-zam-textPrimary hover:bg-zam-messageHover active:bg-zam-messageHover transition-colors"
-                    >
-                        <span class="min-w-0 truncate">{tab.label}</span>
-                        <ChevronRight
-                            size={20}
-                            aria-hidden="true"
-                            class="mirror:-scale-x-100 flex-shrink-0 text-zam-textMuted"
-                        />
-                    </button>
-                {/each}
-            </nav>
-        {:else}
-            <div class="flex flex-row flex-1 min-h-0">
-                {#if view.mode === "desktop"}
-                    <!-- Desktop: category sidebar beside the active panel. -->
-                    <nav
-                        class="flex flex-col flex-shrink-0 w-40 gap-0.5 border-e border-zam-divider px-2 py-3 min-h-0 overflow-y-auto overscroll-contain"
-                    >
+                <nav class="flex-1 overflow-y-auto overscroll-contain p-3">
+                    <div class="row-group">
                         {#each tabs as tab (tab.id)}
-                            <button
-                                bind:this={sidebarEls[tab.id]}
-                                onclick={() => {
-                                    selectedTab = tab.id;
-                                    showInvite = false;
-                                }}
-                                class="flex-shrink-0 w-full whitespace-nowrap text-start px-3 py-2 rounded text-sm font-medium transition-colors"
-                                class:bg-zam-messageHover={activeTab === tab.id}
-                                class:text-zam-textPrimary={activeTab ===
-                                    tab.id}
-                                class:text-zam-textMuted={activeTab !== tab.id}
-                                >{tab.label}</button
-                            >
+                            <GroupRow
+                                title={tab.label}
+                                icon={roomSettingsIcon(tab.id)}
+                                value={tabValue(tab.id)}
+                                onclick={() => openTab(tab.id)}
+                            />
                         {/each}
-                    </nav>
-                {/if}
+                    </div>
+                </nav>
+                {#snippet detail()}
+                    {@render tabContent()}
+                {/snippet}
+            </PhonePages>
+        {:else}
+            <div
+                class="flex items-center gap-2 px-6 py-4 border-b border-zam-divider flex-shrink-0"
+            >
+                <h2
+                    id="room-settings-title"
+                    class="text-lg font-bold text-zam-textPrimary min-w-0 truncate flex-1"
+                >
+                    {t("roomSettings.settings", { name: room.name })}
+                </h2>
+                <button
+                    onclick={onClose}
+                    aria-label={t("roomSettings.closeSettings")}
+                    class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors flex-shrink-0"
+                >
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"
+                        ><path
+                            d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+                        /></svg
+                    >
+                </button>
+            </div>
 
-                <!-- Tab content -->
-                <div class="flex-1 overflow-y-auto p-4 md:p-6 min-w-0">
-                    {#if stateTrust.unverified}
-                        <div
-                            class="mb-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-zam-textPrimary"
-                            role="note"
-                            title={stateTrust.tooltip}
-                        >
-                            <p class="font-semibold text-amber-400">
-                                {stateTrust.label}
-                            </p>
-                            <p class="mt-1 text-zam-textMuted">
-                                {stateTrust.tooltip}
-                            </p>
-                        </div>
-                    {/if}
-
-                    <!-- ── Plugin tab ────────────────────────────────────── -->
-                    {#if activePluginTab}
-                        {@const tab = activePluginTab}
-                        {#key `${tab.entryId}:${room.roomId}`}
-                            <div
-                                data-zam-plugin={tab.pluginId}
-                                use:pluginMount={(el) =>
-                                    tab.value.render(el, {
-                                        roomId: room.roomId,
-                                        isSpace,
-                                    })}
-                            ></div>
-                        {/key}
-                        <!-- ── General ─────────────────────────────────────────── -->
-                    {:else if activeTab === "general"}
-                        <div class="space-y-5">
-                            <!-- Avatar -->
-                            <div>
-                                <p
-                                    class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-                                >
-                                    {t("roomSettings.roomAvatar")}
-                                </p>
-                                <div class="flex items-center gap-4">
-                                    <div
-                                        class="w-16 h-16 rounded-full bg-zam-backgroundTertiary overflow-hidden flex-shrink-0 flex items-center justify-center"
-                                    >
-                                        {#if currentAvatarUrl}
-                                            <img
-                                                src={currentAvatarUrl}
-                                                alt=""
-                                                class="w-full h-full object-cover"
-                                            />
-                                        {:else}
-                                            <span
-                                                class="text-2xl font-bold text-zam-textMuted"
-                                                >{room.name?.[0]?.toUpperCase() ??
-                                                    "#"}</span
-                                            >
-                                        {/if}
-                                    </div>
-                                    {#if canEditState}
-                                        <label
-                                            class="cursor-pointer px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary text-sm font-medium transition-colors {avatarUploading
-                                                ? 'opacity-50 pointer-events-none'
-                                                : ''}"
-                                        >
-                                            {avatarUploading
-                                                ? t("common.uploading")
-                                                : t("common.uploadImage")}
-                                            <input
-                                                type="file"
-                                                accept="image/*"
-                                                class="hidden"
-                                                onchange={handleAvatarUpload}
-                                                disabled={avatarUploading}
-                                            />
-                                        </label>
-                                    {/if}
-                                </div>
-                            </div>
-
-                            <!-- Name -->
-                            <div>
-                                <label
-                                    for="room-settings-name"
-                                    class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1.5"
-                                    >{t("roomSettings.roomName")}</label
-                                >
-                                <input
-                                    id="room-settings-name"
-                                    bind:value={nameInput}
-                                    disabled={!canEditState}
-                                    class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50 disabled:opacity-50"
-                                />
-                            </div>
-
-                            <!-- Topic -->
-                            <div>
-                                <label
-                                    for="room-settings-topic"
-                                    class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1.5"
-                                    >{t("common.topic")}</label
-                                >
-                                <textarea
-                                    id="room-settings-topic"
-                                    bind:value={topicInput}
-                                    disabled={!canEditState}
-                                    rows="3"
-                                    class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50 resize-none disabled:opacity-50"
-                                ></textarea>
-                            </div>
-
-                            {#if generalError}<p
-                                    class="text-sm text-zam-danger"
-                                >
-                                    {generalError}
-                                </p>{/if}
-                            {#if canEditState}
-                                <button
-                                    onclick={saveGeneral}
-                                    disabled={generalSaving}
-                                    class="px-4 py-2 bg-zam-accent hover:bg-zam-accentHover text-white rounded font-medium text-sm transition-colors disabled:opacity-50"
-                                    >{generalSaving
-                                        ? t("common.saving")
-                                        : generalSuccess
-                                          ? t("roomSettings.saved")
-                                          : t(
-                                                "roomSettings.saveChanges",
-                                            )}</button
-                                >
-                            {/if}
-
-                            <NicknameSection roomId={room.roomId} {isSpace} />
-                            <div
-                                class="pt-4 mt-2 border-t border-zam-backgroundTertiary space-y-3"
-                            >
-                                <p
-                                    class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                                >
-                                    {t("roomSettings.advanced")}
-                                </p>
-
-                                <!-- Room / Space ID (read-only, copyable) -->
-                                <div>
-                                    <p
-                                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1.5"
-                                    >
-                                        {isSpace
-                                            ? t("roomSettings.spaceId")
-                                            : t("roomSettings.roomId")}
-                                    </p>
-                                    <div class="flex items-center gap-2">
-                                        <code
-                                            class="flex-1 min-w-0 select-all truncate bg-zam-backgroundTertiary text-zam-textPrimary text-xs font-mono rounded px-3 py-2 streamer-hide"
-                                            title={room.roomId}
-                                            >{room.roomId}</code
-                                        >
-                                        <button
-                                            onclick={copyRoomId}
-                                            class="flex-shrink-0 px-3 py-2 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary text-sm font-medium transition-colors"
-                                            >{idCopied
-                                                ? t("roomSettings.copied")
-                                                : t("common.copy")}</button
-                                        >
-                                    </div>
-                                </div>
-
-                                {#if !isSpace && roomVersionCap}
-                                    <div class="space-y-2">
-                                        <p class="text-xs text-zam-textMuted">
-                                            {t("roomSettings.roomVersionV", {
-                                                getVersion: room.getVersion(),
-                                            })}
-                                        </p>
-                                        {#if upgradeState.isCurrentLatest || !upgradeState.available}
-                                            <p
-                                                class="text-sm text-zam-textMuted"
-                                            >
-                                                {upgradeState.reason}
-                                            </p>
-                                        {:else if !upgradeShowConfirm}
-                                            <button
-                                                onclick={() => {
-                                                    upgradeShowConfirm = true;
-                                                    upgradeError = "";
-                                                }}
-                                                class="px-4 py-2 bg-zam-danger hover:opacity-90 text-white rounded font-medium text-sm transition-colors"
-                                                >{t(
-                                                    "roomSettings.upgradeRoom",
-                                                )}</button
-                                            >
-                                        {:else}
-                                            <div class="space-y-2">
-                                                <p
-                                                    class="text-sm text-zam-textPrimary"
-                                                >
-                                                    {t(
-                                                        "roomSettings.thisCreatesANewRoomOn",
-                                                        {
-                                                            recommendedVersion:
-                                                                upgradeState.recommendedVersion,
-                                                        },
-                                                    )}
-                                                </p>
-                                                {#if roomVersionHasImmutableCreators(upgradeState.recommendedVersion)}
-                                                    <details
-                                                        class="rounded border border-zam-divider px-3 py-2"
-                                                    >
-                                                        <summary
-                                                            class="cursor-pointer select-none text-sm text-zam-textPrimary"
-                                                            >{t(
-                                                                "roomSettings.additionalCreators",
-                                                            )}
-                                                            <span
-                                                                class="text-xs text-zam-textMuted"
-                                                                >{t(
-                                                                    "quickActions.optional",
-                                                                )}</span
-                                                            ></summary
-                                                        >
-                                                        <div
-                                                            class="mt-2 flex flex-col gap-2"
-                                                        >
-                                                            <p
-                                                                class="text-xs text-zam-textMuted"
-                                                            >
-                                                                {t(
-                                                                    "roomSettings.additionalCreatorsHint",
-                                                                )}
-                                                            </p>
-                                                            <UserPicker
-                                                                mode="multi"
-                                                                bind:selected={
-                                                                    upgradeCreators
-                                                                }
-                                                                excludeUserIds={[
-                                                                    getOwnUserId() ??
-                                                                        "",
-                                                                ]}
-                                                                disabled={upgrading}
-                                                            />
-                                                        </div>
-                                                    </details>
-                                                {/if}
-                                                {#if upgradeError}<p
-                                                        class="text-sm text-zam-danger"
-                                                    >
-                                                        {upgradeError}
-                                                    </p>{/if}
-                                                <div class="flex gap-2">
-                                                    <button
-                                                        onclick={doUpgradeRoom}
-                                                        disabled={upgrading}
-                                                        class="px-4 py-2 bg-zam-danger hover:opacity-90 text-white rounded font-medium text-sm transition-colors disabled:opacity-50"
-                                                        >{upgrading
-                                                            ? t(
-                                                                  "roomSettings.upgrading",
-                                                              )
-                                                            : t(
-                                                                  "roomSettings.upgradeRoom2",
-                                                              )}</button
-                                                    >
-                                                    <button
-                                                        onclick={() => {
-                                                            upgradeShowConfirm = false;
-                                                            upgradeError = "";
-                                                            upgradeCreators =
-                                                                [];
-                                                        }}
-                                                        disabled={upgrading}
-                                                        class="px-4 py-2 rounded text-sm font-medium text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-50"
-                                                        >{t(
-                                                            "common.cancel",
-                                                        )}</button
-                                                    >
-                                                </div>
-                                            </div>
-                                        {/if}
-                                    </div>
-                                {/if}
-                            </div>
-                        </div>
-
-                        <!-- ── Access ──────────────────────────────────────────── -->
-                    {:else if activeTab === "access"}
-                        {#if !stateLoaded}
-                            {@render stateLoading()}
-                        {:else}
-                            <div class="space-y-5">
-                                <div>
-                                    <p
-                                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-                                    >
-                                        {t("roomSettings.whoCanJoin")}
-                                    </p>
-                                    <div class="space-y-1.5">
-                                        {#each [["invite", "Invite only - members must be invited"], ["knock", "Knock - users can request to join"], ["public", "Public - anyone can join"]] as [value, label]}
-                                            <label
-                                                class="flex items-center gap-2.5 cursor-pointer {!canEditState
-                                                    ? 'opacity-50 pointer-events-none'
-                                                    : ''}"
-                                            >
-                                                <input
-                                                    type="radio"
-                                                    bind:group={joinRule}
-                                                    {value}
-                                                    class="accent-zam-accent"
-                                                />
-                                                <span
-                                                    class="text-sm text-zam-textPrimary"
-                                                    >{label}</span
-                                                >
-                                            </label>
-                                        {/each}
-                                        <label
-                                            class="flex items-center gap-2.5 cursor-pointer {!restrictedJoin.available
-                                                ? 'opacity-50 pointer-events-none'
-                                                : ''}"
-                                        >
-                                            <input
-                                                type="radio"
-                                                bind:group={joinRule}
-                                                value={RESTRICTED_JOIN_RULE}
-                                                disabled={!restrictedJoin.available}
-                                                class="accent-zam-accent"
-                                            />
-                                            <span
-                                                class="text-sm text-zam-textPrimary"
-                                                >{parentSpaceNames
-                                                    ? t(
-                                                          "roomSettings.spaceMembersAnyoneInCanJoin",
-                                                          { parentSpaceNames },
-                                                      )
-                                                    : t(
-                                                          "roomSettings.spaceMembersAnyoneInTheParent",
-                                                      )}</span
-                                            >
-                                        </label>
-                                        {#if restrictedJoin.reason}
-                                            <p
-                                                class="text-xs text-zam-textMuted ms-6"
-                                            >
-                                                {restrictedJoin.reason}
-                                            </p>
-                                        {/if}
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <p
-                                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-                                    >
-                                        {t("roomSettings.messageHistory")}
-                                    </p>
-                                    <div class="space-y-1.5">
-                                        {#each [["world_readable", "Anyone (including guests)"], ["shared", "Anyone once joined"], ["invited", "Members since invited"], ["joined", "Members since joining"]] as [value, label]}
-                                            <label
-                                                class="flex items-center gap-2.5 cursor-pointer {!canEditState
-                                                    ? 'opacity-50 pointer-events-none'
-                                                    : ''}"
-                                            >
-                                                <input
-                                                    type="radio"
-                                                    bind:group={
-                                                        historyVisibility
-                                                    }
-                                                    {value}
-                                                    class="accent-zam-accent"
-                                                />
-                                                <span
-                                                    class="text-sm text-zam-textPrimary"
-                                                    >{label}</span
-                                                >
-                                            </label>
-                                        {/each}
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <p
-                                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-                                    >
-                                        {t("roomSettings.guestAccess")}
-                                    </p>
-                                    <label
-                                        class="flex items-center gap-2.5 cursor-pointer {!canEditState
-                                            ? 'opacity-50 pointer-events-none'
-                                            : ''}"
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            bind:checked={guestAccessAllowed}
-                                            disabled={!canEditState}
-                                            class="accent-zam-accent"
-                                        />
-                                        <span
-                                            class="text-sm text-zam-textPrimary"
-                                            >{t(
-                                                "roomSettings.allowGuestsToJoinWithoutAn",
-                                            )}</span
-                                        >
-                                    </label>
-                                    <p class="text-xs text-zam-textMuted mt-1">
-                                        {t(
-                                            "roomSettings.guestsAreAnonymousAccountsTheHomeserver",
-                                        )}
-                                    </p>
-                                </div>
-
-                                <div>
-                                    <p
-                                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-                                    >
-                                        {t("roomSettings.discoverability")}
-                                    </p>
-                                    <label
-                                        class="flex items-center gap-2.5 cursor-pointer {!canEditState ||
-                                        dirSaving
-                                            ? 'opacity-50 pointer-events-none'
-                                            : ''}"
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            checked={dirVisibility === "public"}
-                                            onchange={(e) =>
-                                                toggleDirVisibility(
-                                                    e.currentTarget.checked
-                                                        ? "public"
-                                                        : "private",
-                                                )}
-                                            disabled={!canEditState ||
-                                                dirSaving ||
-                                                !dirLoaded}
-                                            class="accent-zam-accent"
-                                        />
-                                        <span
-                                            class="text-sm text-zam-textPrimary"
-                                            >{isSpace
-                                                ? t(
-                                                      "roomSettings.listThisSpaceInTheServerDirectory",
-                                                  )
-                                                : t(
-                                                      "roomSettings.listThisRoomInTheServerDirectory",
-                                                  )}</span
-                                        >
-                                    </label>
-                                    <p class="text-xs text-zam-textMuted mt-1">
-                                        {isSpace
-                                            ? t(
-                                                  "roomSettings.listsTheSpaceByIdBeingFound",
-                                              )
-                                            : t(
-                                                  "roomSettings.listsTheRoomByIdBeingFound",
-                                              )}
-                                    </p>
-                                    {#if dirError}<p
-                                            class="text-sm text-zam-danger mt-1"
-                                        >
-                                            {dirError}
-                                        </p>{/if}
-                                </div>
-
-                                <div>
-                                    <p
-                                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-                                    >
-                                        {t("roomSettings.addresses")}
-                                    </p>
-                                    <p class="text-xs text-zam-textMuted mb-2">
-                                        {isSpace
-                                            ? t(
-                                                  "roomSettings.aPublishedAddressLetsPeopleFindSpace",
-                                              )
-                                            : t(
-                                                  "roomSettings.aPublishedAddressLetsPeopleFindRoom",
-                                              )}
-                                    </p>
-                                    {#if !aliasesLoaded}
-                                        <p class="text-xs text-zam-textMuted">
-                                            {t("roomSettings.loadingAddresses")}
-                                        </p>
-                                    {:else}
-                                        {#if sortedAliases.length === 0}
-                                            {#if !aliasError}
-                                                <p
-                                                    class="text-xs text-zam-textMuted"
-                                                >
-                                                    {t(
-                                                        "roomSettings.noAddressesYet",
-                                                    )}
-                                                </p>
-                                            {/if}
-                                        {:else}
-                                            <ul class="space-y-1">
-                                                {#each sortedAliases as alias (alias)}
-                                                    <li
-                                                        class="flex items-center gap-2 min-w-0"
-                                                    >
-                                                        <span
-                                                            class="text-sm text-zam-textPrimary font-mono truncate"
-                                                            title={alias}
-                                                            >{alias}</span
-                                                        >
-                                                        {#if alias === canonicalAlias}
-                                                            <span
-                                                                class="shrink-0 text-[10px] uppercase tracking-wide bg-zam-accent text-white rounded px-1.5 py-0.5"
-                                                                >{t(
-                                                                    "roomSettings.main",
-                                                                )}</span
-                                                            >
-                                                        {/if}
-                                                        <button
-                                                            onclick={() =>
-                                                                removeAlias(
-                                                                    alias,
-                                                                )}
-                                                            disabled={aliasBusy}
-                                                            aria-label={t(
-                                                                "roomSettings.remove",
-                                                                { alias },
-                                                            )}
-                                                            class="ms-auto shrink-0 text-xs text-zam-danger hover:underline disabled:opacity-50"
-                                                            >{t(
-                                                                "common.remove",
-                                                            )}</button
-                                                        >
-                                                    </li>
-                                                {/each}
-                                            </ul>
-                                        {/if}
-
-                                        {#if canSetCanonicalAlias && mainAliasOptions.length > 0}
-                                            <div
-                                                class="flex items-end gap-1.5 mt-3 min-w-0"
-                                            >
-                                                <label class="flex-1 min-w-0">
-                                                    <span
-                                                        class="block text-xs text-zam-textMuted mb-1"
-                                                        >{t(
-                                                            "roomSettings.mainAddress",
-                                                        )}</span
-                                                    >
-                                                    <select
-                                                        bind:value={
-                                                            mainAliasChoice
-                                                        }
-                                                        disabled={aliasBusy}
-                                                        class="w-full px-2 py-1.5 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded border border-zam-divider disabled:opacity-50"
-                                                    >
-                                                        <option value=""
-                                                            >{t(
-                                                                "roomSettings.noMainAddress",
-                                                            )}</option
-                                                        >
-                                                        {#each mainAliasOptions as alias (alias)}
-                                                            <option
-                                                                value={alias}
-                                                                >{alias}</option
-                                                            >
-                                                        {/each}
-                                                    </select>
-                                                </label>
-                                                <button
-                                                    onclick={saveMainAlias}
-                                                    disabled={aliasBusy ||
-                                                        !mainAliasDirty}
-                                                    class="shrink-0 px-3 py-1.5 bg-zam-accent hover:bg-zam-accentHover text-white rounded text-sm font-medium transition-colors disabled:opacity-50"
-                                                    >{t(
-                                                        "roomSettings.set",
-                                                    )}</button
-                                                >
-                                            </div>
-                                        {/if}
-
-                                        <div
-                                            class="flex items-center gap-1.5 mt-3"
-                                        >
-                                            <span
-                                                class="text-sm text-zam-textMuted shrink-0"
-                                                >#</span
-                                            >
-                                            <input
-                                                type="text"
-                                                bind:value={newAliasLocalpart}
-                                                placeholder={t(
-                                                    "roomSettings.myRoom",
-                                                )}
-                                                disabled={addAliasBusy}
-                                                onkeydown={(e) => {
-                                                    if (
-                                                        e.key === "Enter" &&
-                                                        !e.shiftKey &&
-                                                        !e.ctrlKey &&
-                                                        !e.altKey &&
-                                                        !e.metaKey
-                                                    ) {
-                                                        e.preventDefault();
-                                                        addAlias();
-                                                    }
-                                                }}
-                                                class="flex-1 min-w-0 px-2 py-1.5 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded border border-zam-divider disabled:opacity-50"
-                                            />
-                                            <span
-                                                class="text-sm text-zam-textMuted shrink-0 max-w-[40%] truncate"
-                                                title={ownServer}
-                                                >:{ownServer}</span
-                                            >
-                                            <button
-                                                onclick={addAlias}
-                                                disabled={addAliasBusy ||
-                                                    !ownServer ||
-                                                    !newAliasCheck.valid}
-                                                class="shrink-0 px-3 py-1.5 bg-zam-accent hover:bg-zam-accentHover text-white rounded text-sm font-medium transition-colors disabled:opacity-50"
-                                                >{t("common.add")}</button
-                                            >
-                                        </div>
-                                        {#if newAliasLocalpart.trim() && newAliasCheck.reason}
-                                            <p
-                                                class="text-xs text-zam-danger mt-1"
-                                            >
-                                                {newAliasCheck.reason}
-                                            </p>
-                                        {/if}
-                                    {/if}
-                                    {#if aliasError}<p
-                                            class="text-sm text-zam-danger mt-1"
-                                        >
-                                            {aliasError}
-                                        </p>{/if}
-                                </div>
-
-                                {#if accessError}<p
-                                        class="text-sm text-zam-danger"
-                                    >
-                                        {accessError}
-                                    </p>{/if}
-                                {#if canEditState}
-                                    <button
-                                        onclick={saveAccess}
-                                        disabled={accessSaving}
-                                        class="px-4 py-2 bg-zam-accent hover:bg-zam-accentHover text-white rounded font-medium text-sm transition-colors disabled:opacity-50"
-                                        >{accessSaving
-                                            ? t("common.saving")
-                                            : accessSuccess
-                                              ? t("roomSettings.saved")
-                                              : t(
-                                                    "roomSettings.saveChanges",
-                                                )}</button
-                                    >
-                                {/if}
-
-                                <div>
-                                    <p
-                                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-                                    >
-                                        {t("roomSettings.serverAccessControl")}
-                                    </p>
-                                    <p class="text-xs text-zam-textMuted mb-3">
-                                        {t(
-                                            "roomSettings.controlWhichHomeserversMayParticipateIn",
-                                        )} <code>*</code>
-                                        {t("roomSettings.matchesAnyCharacters")}
-                                        <code>?</code>
-                                        {t(
-                                            "roomSettings.matchesOneDeniedServersAreRemoved",
-                                        )}
-                                    </p>
-
-                                    {#if !aclPresent}
-                                        <p
-                                            class="text-xs text-zam-textMuted mb-3"
-                                        >
-                                            {t(
-                                                "roomSettings.noServerAclIsSetAll",
-                                            )}
-                                        </p>
-                                    {/if}
-
-                                    <label
-                                        for="acl-allow"
-                                        class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1"
-                                        >{t(
-                                            "roomSettings.allowedServersOnePerLine",
-                                        )}</label
-                                    >
-                                    <textarea
-                                        id="acl-allow"
-                                        bind:value={aclAllowText}
-                                        rows="3"
-                                        disabled={!canEditServerAcl}
-                                        placeholder="*"
-                                        class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50 disabled:opacity-50 font-mono"
-                                    ></textarea>
-
-                                    <label
-                                        for="acl-deny"
-                                        class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1 mt-3"
-                                        >{t(
-                                            "roomSettings.deniedServersOnePerLine",
-                                        )}</label
-                                    >
-                                    <textarea
-                                        id="acl-deny"
-                                        bind:value={aclDenyText}
-                                        rows="3"
-                                        disabled={!canEditServerAcl}
-                                        class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50 disabled:opacity-50 font-mono"
-                                    ></textarea>
-
-                                    <label
-                                        class="flex items-center gap-2 mt-3 text-sm text-zam-textPrimary"
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            bind:checked={aclAllowIp}
-                                            disabled={!canEditServerAcl}
-                                            class="accent-zam-accent"
-                                        />
-                                        {t(
-                                            "roomSettings.allowServersIdentifiedByARaw",
-                                        )}
-                                    </label>
-
-                                    {#if aclWarnings.length > 0}
-                                        <div class="mt-3 space-y-1">
-                                            {#each aclWarnings as w}
-                                                <p
-                                                    class="text-sm text-zam-danger"
-                                                >
-                                                    <TriangleAlert
-                                                        size={14}
-                                                        class="inline-block align-[-2px]"
-                                                    />
-                                                    {w}
-                                                </p>
-                                            {/each}
-                                        </div>
-                                    {/if}
-                                    {#if aclError}<p
-                                            class="text-sm text-zam-danger mt-2"
-                                        >
-                                            {aclError}
-                                        </p>{/if}
-
-                                    {#if canEditServerAcl}
-                                        <button
-                                            onclick={saveServerAcl}
-                                            disabled={aclSaving}
-                                            class="mt-3 px-4 py-2 bg-zam-accent hover:bg-zam-accentHover text-white rounded font-medium text-sm transition-colors disabled:opacity-50"
-                                            >{aclSaving
-                                                ? t("common.saving")
-                                                : aclSuccess
-                                                  ? t("roomSettings.saved")
-                                                  : t(
-                                                        "roomSettings.saveServerAcl",
-                                                    )}</button
-                                        >
-                                    {:else}
-                                        <p
-                                            class="text-xs text-zam-textMuted mt-2"
-                                        >
-                                            {t(
-                                                "roomSettings.youDoNotHavePermissionTo",
-                                            )}
-                                        </p>
-                                    {/if}
-                                </div>
-
-                                <div>
-                                    <p
-                                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-                                    >
-                                        {t("roomSettings.policyServer")}
-                                    </p>
-                                    <p class="text-sm text-zam-textPrimary">
-                                        {policyServer
-                                            ? policyServer.via
-                                            : t(
-                                                  "roomSettings.policyServerNone",
-                                              )}
-                                    </p>
-                                    {#if policyServer}
-                                        <p
-                                            class="text-xs text-zam-textMuted mt-1"
-                                        >
-                                            {t("roomSettings.policyServerHint")}
-                                        </p>
-                                    {/if}
-                                </div>
-                            </div>
-                        {/if}
-
-                        <!-- ── Notifications ───────────────────────────────── -->
-                    {:else if activeTab === "notifications"}
-                        <div class="space-y-5">
-                            <div>
-                                <p
-                                    class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-                                >
-                                    {t("common.notifications")}
-                                </p>
-                                <p class="text-xs text-zam-textMuted mb-3">
-                                    {isSpace
-                                        ? t(
-                                              "roomSettings.chooseHowThisSpaceNotifiesYou",
-                                          )
-                                        : t(
-                                              "roomSettings.chooseHowThisRoomNotifiesYou",
-                                          )}{#if isSpace}{" "}{t(
-                                            "roomSettings.appliesToTheSpaceAndAll",
-                                        )}{/if}
-                                </p>
-                                <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-                                <div
-                                    class="flex flex-col gap-1"
-                                    role="radiogroup"
-                                    aria-label={t(
-                                        "roomSettings.notificationLevel",
-                                    )}
-                                    tabindex="-1"
-                                    onkeydown={onNotifKeydown}
-                                >
-                                    {#each NOTIF_LEVELS as [val, label, desc] (val)}
-                                        <button
-                                            type="button"
-                                            role="radio"
-                                            aria-checked={notifSetting === val}
-                                            tabindex={notifSetting === val
-                                                ? 0
-                                                : -1}
-                                            disabled={notifSaving}
-                                            onclick={() =>
-                                                applyNotification(val)}
-                                            class="w-full text-start px-3 py-2 rounded flex items-start gap-3 transition-colors hover:bg-zam-messageHover disabled:opacity-60"
-                                            class:bg-zam-messageHover={notifSetting ===
-                                                val}
-                                        >
-                                            <span
-                                                class="mt-0.5 w-3 flex items-center justify-center flex-shrink-0 text-zam-accent"
-                                            >
-                                                {#if notifSetting === val}<Circle
-                                                        size={8}
-                                                        fill="currentColor"
-                                                    />{/if}
-                                            </span>
-                                            <span class="min-w-0">
-                                                <span
-                                                    class="block text-sm font-medium text-zam-textPrimary"
-                                                    >{label}</span
-                                                >
-                                                <span
-                                                    class="block text-xs text-zam-textMuted"
-                                                    >{desc}</span
-                                                >
-                                            </span>
-                                        </button>
-                                    {/each}
-                                </div>
-                            </div>
-                            <div>
-                                <p
-                                    class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-                                >
-                                    {t("roomSettings.readReceipts")}
-                                </p>
-                                <p class="text-xs text-zam-textMuted mb-3">
-                                    {isSpace
-                                        ? t(
-                                              "roomSettings.readReceiptsSpaceHelp",
-                                          )
-                                        : t(
-                                              "roomSettings.readReceiptsRoomHelp",
-                                          )}
-                                </p>
-                                <div
-                                    class="flex flex-col gap-1"
-                                    role="radiogroup"
-                                    aria-label={t("roomSettings.readReceipts")}
-                                >
-                                    {#each RECEIPT_CHOICES as [val, label, desc] (val ?? "default")}
-                                        <button
-                                            type="button"
-                                            role="radio"
-                                            aria-checked={receiptChoice === val}
-                                            onclick={() =>
-                                                setReceiptOverride(
-                                                    room.roomId,
-                                                    val,
-                                                )}
-                                            class="w-full text-start px-3 py-2 rounded flex items-start gap-3 transition-colors hover:bg-zam-messageHover"
-                                            class:bg-zam-messageHover={receiptChoice ===
-                                                val}
-                                        >
-                                            <span
-                                                class="mt-0.5 w-3 flex items-center justify-center flex-shrink-0 text-zam-accent"
-                                            >
-                                                {#if receiptChoice === val}<Circle
-                                                        size={8}
-                                                        fill="currentColor"
-                                                    />{/if}
-                                            </span>
-                                            <span class="min-w-0">
-                                                <span
-                                                    class="block text-sm font-medium text-zam-textPrimary"
-                                                    >{label}</span
-                                                >
-                                                <span
-                                                    class="block text-xs text-zam-textMuted"
-                                                    >{desc}</span
-                                                >
-                                            </span>
-                                        </button>
-                                    {/each}
-                                </div>
-                            </div>
-                            <div>
-                                <p
-                                    class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-                                >
-                                    {t("roomSettings.mediaPreviews")}
-                                </p>
-                                <select
-                                    value={mediaPreviewOverride ?? "default"}
-                                    onchange={onRoomMediaPreviewsChange}
-                                    aria-label={t("roomSettings.mediaPreviews")}
-                                    class="w-full px-2 py-1.5 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded border border-zam-divider"
-                                >
-                                    <option value="default"
-                                        >{t(
-                                            "roomSettings.mediaPreviewsDefault",
-                                            {
-                                                label: mediaPreviewLabel(
-                                                    globalMediaPreviews(),
-                                                ),
-                                            },
-                                        )}</option
-                                    >
-                                    <option value="on"
-                                        >{mediaPreviewLabel("on")}</option
-                                    >
-                                    <option value="private"
-                                        >{mediaPreviewLabel("private")}</option
-                                    >
-                                    <option value="off"
-                                        >{mediaPreviewLabel("off")}</option
-                                    >
-                                </select>
-                            </div>
-                        </div>
-
-                        <!-- ── Security ────────────────────────────────────────── -->
-                    {:else if activeTab === "security"}
-                        <div class="space-y-5">
-                            <div>
-                                <p
-                                    class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-                                >
-                                    {t("roomSettings.encryption")}
-                                </p>
-                                <span
-                                    class="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase {encrypted
-                                        ? 'bg-zam-accent/20 text-zam-accent'
-                                        : 'bg-zam-messageHover text-zam-textMuted'}"
-                                    >{encrypted
-                                        ? t("roomSettings.encrypted")
-                                        : t("roomSettings.notEncrypted")}</span
-                                >
-                                <p class="text-xs text-zam-textMuted mt-2">
-                                    {#if encrypted}
-                                        {t(
-                                            "roomSettings.messagesInThisRoomAreEnd",
-                                        )}
-                                    {:else}
-                                        {ENABLE_ENCRYPTION_WARNING}
-                                    {/if}
-                                </p>
-                            </div>
-
-                            {#if encrypted}
-                                <div>
-                                    <p
-                                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-                                    >
-                                        {t("roomSettings.roomKey")}
-                                    </p>
-                                    <p class="text-xs text-zam-textMuted mb-2">
-                                        {t("roomSettings.resetRoomKeyHint")}
-                                    </p>
-                                    <button
-                                        onclick={doResetRoomKey}
-                                        disabled={roomKeyResetting}
-                                        class="px-4 py-2 bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary rounded font-medium text-sm transition-colors disabled:opacity-50"
-                                        >{t(
-                                            "roomSettings.resetRoomKey",
-                                        )}</button
-                                    >
-                                    {#if roomKeyResetDone}
-                                        <p class="text-sm text-zam-online mt-2">
-                                            {t("crypto.roomKeyDiscarded")}
-                                        </p>
-                                    {/if}
-                                    {#if roomKeyResetError}
-                                        <p class="text-sm text-zam-danger mt-2">
-                                            {roomKeyResetError}
-                                        </p>
-                                    {/if}
-                                </div>
-                            {/if}
-
-                            {#if !encrypted}
-                                {#if !encState.canEnable}
-                                    <p class="text-sm text-zam-textMuted">
-                                        {encState.reason}
-                                    </p>
-                                {:else if !encShowConfirm}
-                                    <button
-                                        onclick={() => {
-                                            encShowConfirm = true;
-                                            encConfirmInput = "";
-                                            encError = "";
-                                        }}
-                                        class="px-4 py-2 bg-zam-accent hover:bg-zam-accentHover text-white rounded font-medium text-sm transition-colors"
-                                        >{t(
-                                            "roomSettings.enableEncryption",
-                                        )}</button
-                                    >
-                                {:else}
-                                    <div class="space-y-2">
-                                        <label
-                                            for="room-settings-enc-confirm"
-                                            class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                                            >{t("roomSettings.typeToConfirm", {
-                                                ENABLE_ENCRYPTION_CONFIRM_PHRASE,
-                                            })}</label
-                                        >
-                                        <input
-                                            id="room-settings-enc-confirm"
-                                            bind:value={encConfirmInput}
-                                            placeholder={ENABLE_ENCRYPTION_CONFIRM_PHRASE}
-                                            class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
-                                        />
-                                        {#if encError}<p
-                                                class="text-sm text-zam-danger"
-                                            >
-                                                {encError}
-                                            </p>{/if}
-                                        <div class="flex gap-2">
-                                            <button
-                                                onclick={doEnableEncryption}
-                                                disabled={encEnabling ||
-                                                    !matchesEnableEncryptionConfirmation(
-                                                        encConfirmInput,
-                                                    )}
-                                                class="px-4 py-2 bg-zam-danger hover:opacity-90 text-white rounded font-medium text-sm transition-colors disabled:opacity-50"
-                                                >{encEnabling
-                                                    ? t("roomSettings.enabling")
-                                                    : t(
-                                                          "roomSettings.enableEncryption",
-                                                      )}</button
-                                            >
-                                            <button
-                                                onclick={() => {
-                                                    encShowConfirm = false;
-                                                    encConfirmInput = "";
-                                                    encError = "";
-                                                }}
-                                                disabled={encEnabling}
-                                                class="px-4 py-2 rounded text-sm font-medium text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-50"
-                                                >{t("common.cancel")}</button
-                                            >
-                                        </div>
-                                    </div>
-                                {/if}
-                            {/if}
-                        </div>
-
-                        <!-- ── Permissions ─────────────────────────────────────── -->
-                    {:else if activeTab === "permissions"}
-                        <div class="space-y-4">
-                            {#snippet levelInput(
-                                value: number,
-                                onChange: (v: number) => void,
-                                disabled: boolean,
-                            )}
-                                <input
-                                    type="number"
-                                    min="0"
-                                    max="100"
-                                    {value}
-                                    oninput={(e) =>
-                                        onChange(
-                                            Number(
-                                                (e.target as HTMLInputElement)
-                                                    .value,
-                                            ),
-                                        )}
-                                    {disabled}
-                                    class="w-16 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-2 py-1 outline-none border border-transparent focus:border-zam-accent/50 text-center disabled:opacity-50"
-                                />
-                            {/snippet}
-                            {#snippet scalarRow(
-                                label: string,
-                                value: number,
-                                onChange: (v: number) => void,
-                                hint: string | null,
-                            )}
-                                <div class="space-y-1">
-                                    <div
-                                        class="flex flex-wrap items-center gap-x-3 gap-y-2"
-                                    >
-                                        <span
-                                            class="text-sm text-zam-textPrimary"
-                                            >{label}</span
-                                        >
-                                        <div
-                                            class="ml-auto flex items-center gap-2"
-                                        >
-                                            {@render levelInput(
-                                                value,
-                                                onChange,
-                                                !canEditState,
-                                            )}
-                                            <span
-                                                class="text-xs text-zam-textMuted w-16"
-                                                >{plLabel(value)}</span
-                                            >
-                                        </div>
-                                    </div>
-                                    {#if hint}
-                                        <p
-                                            class="text-[11px] text-zam-textMuted"
-                                        >
-                                            {hint}
-                                        </p>
-                                    {/if}
-                                </div>
-                            {/snippet}
-
-                            <p class="text-xs text-zam-textMuted">
-                                {t(
-                                    "roomSettings.powerLevelRequiredForEachAction",
-                                )}
-                            </p>
-                            {#if !stateLoaded}
-                                {@render stateLoading()}
-                            {:else}
-                                {#if encrypted && !isSpace}
-                                    <p
-                                        class="text-xs text-zam-textMuted italic"
-                                    >
-                                        {t("roomSettings.perm.encryptedNote")}
-                                    </p>
-                                {/if}
-
-                                {#each permGroups as { group, entries } (group)}
-                                    {#if entries.length > 0}
-                                        <div class="space-y-3">
-                                            <h4
-                                                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                                            >
-                                                {t(
-                                                    PERM_GROUP_LABEL_KEYS[
-                                                        group
-                                                    ] as any,
-                                                )}
-                                            </h4>
-                                            {#each entries as entry (entry.id)}
-                                                {@const rs = rowState(
-                                                    plEvents,
-                                                    entry,
-                                                    permDefaults,
-                                                )}
-                                                {@const locked =
-                                                    isLockedByEncryption(
-                                                        entry,
-                                                        encrypted,
-                                                    )}
-                                                <div class="space-y-1">
-                                                    <div
-                                                        class="flex flex-wrap items-center gap-x-3 gap-y-2"
-                                                        class:opacity-60={locked}
-                                                    >
-                                                        <span
-                                                            class="text-sm text-zam-textPrimary"
-                                                            title={entry.types
-                                                                .map(
-                                                                    ([type]) =>
-                                                                        type,
-                                                                )
-                                                                .join(", ")}
-                                                            >{t(
-                                                                entry.labelKey as any,
-                                                            )}</span
-                                                        >
-                                                        {#if !locked}
-                                                            {#if rs.inherited}
-                                                                <span
-                                                                    class="text-[11px] text-zam-textMuted"
-                                                                    >{t(
-                                                                        "roomSettings.perm.inherited",
-                                                                    )}</span
-                                                                >
-                                                            {/if}
-                                                            {#if rs.mixed}
-                                                                <span
-                                                                    class="text-[11px] text-zam-textMuted italic"
-                                                                    title={t(
-                                                                        "roomSettings.perm.mixedHint",
-                                                                    )}
-                                                                    >{t(
-                                                                        "roomSettings.perm.mixed",
-                                                                    )}</span
-                                                                >
-                                                            {/if}
-                                                            {#if !rs.inherited && canEditState}
-                                                                <button
-                                                                    type="button"
-                                                                    class="text-[11px] text-zam-accent hover:underline"
-                                                                    onclick={() =>
-                                                                        (plEvents =
-                                                                            withRowLevel(
-                                                                                plEvents,
-                                                                                entry,
-                                                                                null,
-                                                                            ))}
-                                                                    >{t(
-                                                                        "roomSettings.perm.useDefault",
-                                                                    )}</button
-                                                                >
-                                                            {/if}
-                                                        {/if}
-                                                        <div
-                                                            class="ml-auto flex items-center gap-2"
-                                                        >
-                                                            {@render levelInput(
-                                                                rs.level,
-                                                                (v) =>
-                                                                    (plEvents =
-                                                                        withRowLevel(
-                                                                            plEvents,
-                                                                            entry,
-                                                                            v,
-                                                                        )),
-                                                                !canEditState ||
-                                                                    locked,
-                                                            )}
-                                                            <span
-                                                                class="text-xs text-zam-textMuted w-16"
-                                                                >{plLabel(
-                                                                    rs.level,
-                                                                )}</span
-                                                            >
-                                                        </div>
-                                                    </div>
-                                                    {#if locked}
-                                                        <p
-                                                            class="text-[11px] text-zam-textMuted"
-                                                        >
-                                                            {t(
-                                                                "roomSettings.perm.encryptedLocked",
-                                                            )}
-                                                        </p>
-                                                    {/if}
-                                                </div>
-                                            {/each}
-                                        </div>
-                                    {/if}
-                                {/each}
-
-                                <div class="space-y-3">
-                                    <h4
-                                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                                    >
-                                        {t("roomSettings.perm.groupModeration")}
-                                    </h4>
-                                    {@render scalarRow(
-                                        t("roomSettings.perm.invite"),
-                                        plInvite,
-                                        (v) => (plInvite = v),
-                                        null,
-                                    )}
-                                    {@render scalarRow(
-                                        t("roomSettings.perm.kick"),
-                                        plKick,
-                                        (v) => (plKick = v),
-                                        null,
-                                    )}
-                                    {@render scalarRow(
-                                        t("roomSettings.perm.ban"),
-                                        plBan,
-                                        (v) => (plBan = v),
-                                        null,
-                                    )}
-                                    {@render scalarRow(
-                                        t("roomSettings.perm.redactOthers"),
-                                        plRedact,
-                                        (v) => (plRedact = v),
-                                        null,
-                                    )}
-                                    {@render scalarRow(
-                                        t("roomSettings.perm.usersDefault"),
-                                        plUsersDefault,
-                                        (v) => (plUsersDefault = v),
-                                        null,
-                                    )}
-                                    {#if !isSpace}
-                                        {@render scalarRow(
-                                            t("roomSettings.nameAnyThread"),
-                                            plThreadName,
-                                            (v) => (plThreadName = v),
-                                            null,
-                                        )}
-                                    {/if}
-                                </div>
-
-                                <div class="space-y-3">
-                                    <h4
-                                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                                    >
-                                        {t("roomSettings.perm.groupDefaults")}
-                                    </h4>
-                                    {@render scalarRow(
-                                        t("roomSettings.perm.eventsDefault"),
-                                        plEventsDefault,
-                                        (v) => (plEventsDefault = v),
-                                        t(
-                                            "roomSettings.perm.eventsDefaultHint",
-                                        ),
-                                    )}
-                                    {@render scalarRow(
-                                        t("roomSettings.perm.stateDefault"),
-                                        plStateDefault,
-                                        (v) => (plStateDefault = v),
-                                        t("roomSettings.perm.stateDefaultHint"),
-                                    )}
-                                </div>
-
-                                <div class="space-y-3">
-                                    <h4
-                                        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                                    >
-                                        {t("roomSettings.perm.groupCustom")}
-                                    </h4>
-                                    <p class="text-xs text-zam-textMuted">
-                                        {t("roomSettings.perm.customHint")}
-                                    </p>
-                                    {#each customTypes as type (type)}
-                                        <div
-                                            class="flex flex-wrap items-center gap-x-3 gap-y-2"
-                                        >
-                                            <span
-                                                class="font-mono text-xs text-zam-textPrimary break-all min-w-0"
-                                                >{type}</span
-                                            >
-                                            <div
-                                                class="ml-auto flex items-center gap-2"
-                                            >
-                                                {@render levelInput(
-                                                    plEvents[type],
-                                                    (v) =>
-                                                        (plEvents = {
-                                                            ...plEvents,
-                                                            [type]: v,
-                                                        }),
-                                                    !canEditState,
-                                                )}
-                                                <span
-                                                    class="text-xs text-zam-textMuted w-16"
-                                                    >{plLabel(
-                                                        plEvents[type],
-                                                    )}</span
-                                                >
-                                                {#if canEditState}
-                                                    <button
-                                                        type="button"
-                                                        class="text-[11px] text-zam-textMuted hover:text-zam-danger hover:underline"
-                                                        onclick={() =>
-                                                            removeCustomType(
-                                                                type,
-                                                            )}
-                                                        >{t(
-                                                            "roomSettings.perm.removeCustom",
-                                                        )}</button
-                                                    >
-                                                {/if}
-                                            </div>
-                                        </div>
-                                    {/each}
-                                    {#if canEditState}
-                                        <div class="space-y-1">
-                                            <div
-                                                class="flex flex-wrap items-center gap-2"
-                                            >
-                                                <input
-                                                    type="text"
-                                                    value={customTypeDraft}
-                                                    placeholder={t(
-                                                        "roomSettings.perm.customTypePlaceholder",
-                                                    )}
-                                                    oninput={(e) => {
-                                                        customTypeDraft = (
-                                                            e.target as HTMLInputElement
-                                                        ).value;
-                                                        customError = null;
-                                                    }}
-                                                    onkeydown={(e) => {
-                                                        if (e.key === "Enter") {
-                                                            e.preventDefault();
-                                                            addCustomType();
-                                                        }
-                                                    }}
-                                                    class="flex-1 min-w-0 font-mono text-sm bg-zam-backgroundTertiary text-zam-textPrimary rounded px-2 py-1 outline-none border border-transparent focus:border-zam-accent/50"
-                                                />
-                                                {@render levelInput(
-                                                    customLevelDraft,
-                                                    (v) =>
-                                                        (customLevelDraft = v),
-                                                    false,
-                                                )}
-                                                <button
-                                                    type="button"
-                                                    onclick={addCustomType}
-                                                    class="px-3 py-1 bg-zam-backgroundTertiary hover:bg-zam-accent/20 text-zam-textPrimary text-sm rounded transition-colors"
-                                                    >{t(
-                                                        "roomSettings.perm.addCustom",
-                                                    )}</button
-                                                >
-                                            </div>
-                                            {#if customError}
-                                                <p
-                                                    class="text-xs text-zam-danger"
-                                                >
-                                                    {t(
-                                                        CUSTOM_TYPE_ERROR_KEYS[
-                                                            customError
-                                                        ] as any,
-                                                    )}
-                                                </p>
-                                            {/if}
-                                        </div>
-                                    {/if}
-                                </div>
-
-                                {#if permError}<p
-                                        class="text-sm text-zam-danger"
-                                    >
-                                        {permError}
-                                    </p>{/if}
-                                {#if canEditState}
-                                    <button
-                                        onclick={savePermissions}
-                                        disabled={permSaving}
-                                        class="px-4 py-2 bg-zam-accent hover:bg-zam-accentHover text-white rounded font-medium text-sm transition-colors disabled:opacity-50"
-                                        >{permSaving
-                                            ? t("common.saving")
-                                            : permSuccess
-                                              ? t("roomSettings.saved")
-                                              : t(
-                                                    "roomSettings.saveChanges",
-                                                )}</button
-                                    >
-                                {/if}
-                            {/if}
-                        </div>
-
-                        <!-- ── Role tags (MSC3949) ─────────────────────────────── -->
-                        <div
-                            class="space-y-3 mt-6 pt-6 border-t border-zam-divider"
-                        >
-                            <div class="space-y-1">
-                                <h4
-                                    class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                                >
-                                    {t("roomSettings.roleTags")}
-                                </h4>
-                                <p class="text-xs text-zam-textMuted">
-                                    {t("roomSettings.roleTagsHint")}
-                                </p>
-                                {#if roleTagsUsingDefaults}
-                                    <p
-                                        class="text-xs text-zam-textMuted italic"
-                                    >
-                                        {t(
-                                            "roomSettings.roleTagsUsingDefaults",
-                                        )}
-                                    </p>
-                                {/if}
-                            </div>
-
-                            {#each roleTagRows as row (row.key)}
-                                {@const imageIcon =
-                                    row.icon.startsWith("mxc://")}
-                                <div
-                                    class="flex flex-wrap items-center gap-2 p-2 rounded bg-zam-backgroundTertiary"
-                                >
-                                    <input
-                                        type="number"
-                                        step="1"
-                                        aria-label={t(
-                                            "roomSettings.roleTagLevel",
-                                        )}
-                                        title={t("roomSettings.roleTagLevel")}
-                                        value={row.level}
-                                        oninput={(e) =>
-                                            updateRoleTag(row.key, {
-                                                level: (
-                                                    e.currentTarget as HTMLInputElement
-                                                ).value,
-                                            })}
-                                        disabled={!canEditTags ||
-                                            roleTagsSaving}
-                                        class="w-16 bg-zam-backgroundSecondary text-zam-textPrimary text-sm rounded px-2 py-1 outline-none border border-transparent focus:border-zam-accent/50 text-center disabled:opacity-50"
-                                    />
-                                    <input
-                                        type="text"
-                                        maxlength="64"
-                                        placeholder={t(
-                                            "roomSettings.roleTagName",
-                                        )}
-                                        aria-label={t(
-                                            "roomSettings.roleTagName",
-                                        )}
-                                        value={row.name}
-                                        oninput={(e) =>
-                                            updateRoleTag(row.key, {
-                                                name: (
-                                                    e.currentTarget as HTMLInputElement
-                                                ).value,
-                                            })}
-                                        disabled={!canEditTags ||
-                                            roleTagsSaving}
-                                        class="flex-1 min-w-[8rem] bg-zam-backgroundSecondary text-zam-textPrimary text-sm rounded px-2 py-1 outline-none border border-transparent focus:border-zam-accent/50 disabled:opacity-50"
-                                    />
-                                    <div class="flex items-center gap-1">
-                                        <input
-                                            type="color"
-                                            aria-label={t(
-                                                "roomSettings.roleTagColor",
-                                            )}
-                                            title={t(
-                                                "roomSettings.roleTagColor",
-                                            )}
-                                            value={row.color || "#808080"}
-                                            oninput={(e) =>
-                                                updateRoleTag(row.key, {
-                                                    color: (
-                                                        e.currentTarget as HTMLInputElement
-                                                    ).value,
-                                                })}
-                                            disabled={!canEditTags ||
-                                                roleTagsSaving}
-                                            class="w-9 h-8 rounded cursor-pointer bg-transparent border border-zam-divider disabled:opacity-50"
-                                        />
-                                        <button
-                                            type="button"
-                                            onclick={() =>
-                                                updateRoleTag(row.key, {
-                                                    color: "",
-                                                })}
-                                            disabled={!canEditTags ||
-                                                !row.color ||
-                                                roleTagsSaving}
-                                            class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40"
-                                            >{t(
-                                                "roomSettings.roleTagClearColor",
-                                            )}</button
-                                        >
-                                    </div>
-                                    <div class="flex items-center gap-1">
-                                        {#if row.icon}
-                                            <PowerLevelTagBadge
-                                                tag={{
-                                                    name: row.name || "?",
-                                                    icon: {
-                                                        key: row.icon,
-                                                        info: row.iconInfo,
-                                                    },
-                                                }}
-                                                showName={false}
-                                                size="md"
-                                            />
-                                        {/if}
-                                        <div
-                                            class="relative"
-                                            data-role-tag-emoji
-                                        >
-                                            <button
-                                                type="button"
-                                                onclick={(e) =>
-                                                    toggleRoleTagPicker(row, e)}
-                                                disabled={!canEditTags ||
-                                                    roleTagsSaving}
-                                                aria-label={t(
-                                                    "roomSettings.roleTagPickEmoji",
-                                                )}
-                                                title={t(
-                                                    "roomSettings.roleTagPickEmoji",
-                                                )}
-                                                aria-expanded={roleTagPickerKey ===
-                                                    row.key}
-                                                class="px-2 py-1 rounded text-xs bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary transition-colors disabled:opacity-50"
-                                            >
-                                                <Smile size={16} />
-                                            </button>
-                                            {#if roleTagPickerKey === row.key}
-                                                <Portal>
-                                                    <!-- svelte-ignore a11y_no_static_element_interactions -->
-                                                    <div
-                                                        class="fixed z-[1000]"
-                                                        data-role-tag-emoji
-                                                        style:left="{roleTagPickerPos.left}px"
-                                                        style:top="{roleTagPickerPos.top}px"
-                                                        onkeydown={(e) => {
-                                                            // Escape closes just
-                                                            // this picker, not the
-                                                            // settings dialog.
-                                                            if (
-                                                                e.key ===
-                                                                "Escape"
-                                                            )
-                                                                e.stopPropagation();
-                                                        }}
-                                                    >
-                                                        <EmojiPicker
-                                                            {room}
-                                                            onSelect={(emoji) =>
-                                                                pickRoleTagEmoji(
-                                                                    row.key,
-                                                                    emoji,
-                                                                )}
-                                                            onSelectCustom={(
-                                                                emoji,
-                                                            ) =>
-                                                                pickRoleTagCustomEmoji(
-                                                                    row.key,
-                                                                    emoji,
-                                                                )}
-                                                            onClose={() =>
-                                                                (roleTagPickerKey =
-                                                                    null)}
-                                                        />
-                                                    </div>
-                                                </Portal>
-                                            {/if}
-                                        </div>
-                                        <input
-                                            type="text"
-                                            maxlength="256"
-                                            placeholder={t(
-                                                "roomSettings.roleTagIcon",
-                                            )}
-                                            aria-label={t(
-                                                "roomSettings.roleTagIcon",
-                                            )}
-                                            value={imageIcon ? "" : row.icon}
-                                            oninput={(e) =>
-                                                updateRoleTag(row.key, {
-                                                    icon: (
-                                                        e.currentTarget as HTMLInputElement
-                                                    ).value,
-                                                    iconInfo: undefined,
-                                                })}
-                                            disabled={!canEditTags ||
-                                                roleTagsSaving ||
-                                                imageIcon}
-                                            class="w-28 bg-zam-backgroundSecondary text-zam-textPrimary text-sm rounded px-2 py-1 outline-none border border-transparent focus:border-zam-accent/50 disabled:opacity-50"
-                                        />
-                                        <label
-                                            class="px-2 py-1 rounded text-xs bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary cursor-pointer transition-colors {!canEditTags ||
-                                            roleTagsSaving ||
-                                            roleTagIconBusy !== null
-                                                ? 'opacity-50 pointer-events-none'
-                                                : ''}"
-                                            >{roleTagIconBusy === row.key
-                                                ? t("common.uploading")
-                                                : t(
-                                                      "roomSettings.roleTagUploadIcon",
-                                                  )}
-                                            <input
-                                                type="file"
-                                                accept="image/*"
-                                                class="hidden"
-                                                onchange={(e) =>
-                                                    handleRoleTagIconUpload(
-                                                        row,
-                                                        e,
-                                                    )}
-                                                disabled={!canEditTags ||
-                                                    roleTagsSaving ||
-                                                    roleTagIconBusy !== null}
-                                            />
-                                        </label>
-                                        {#if row.icon}
-                                            <button
-                                                type="button"
-                                                onclick={() =>
-                                                    updateRoleTag(row.key, {
-                                                        icon: "",
-                                                        iconInfo: undefined,
-                                                    })}
-                                                disabled={!canEditTags ||
-                                                    roleTagsSaving}
-                                                class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40"
-                                                >{t(
-                                                    "roomSettings.roleTagRemoveIcon",
-                                                )}</button
-                                            >
-                                        {/if}
-                                    </div>
-                                    {#if canEditTags}
-                                        <button
-                                            type="button"
-                                            onclick={() =>
-                                                removeRoleTag(row.key)}
-                                            disabled={roleTagsSaving}
-                                            class="ms-auto px-2 py-1 rounded text-xs text-zam-danger hover:bg-zam-messageHover transition-colors disabled:opacity-40"
-                                            >{t(
-                                                "roomSettings.removeRoleTag",
-                                            )}</button
-                                        >
-                                    {/if}
-                                </div>
-                            {/each}
-
-                            {#if canEditTags}
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <button
-                                        type="button"
-                                        onclick={addRoleTag}
-                                        disabled={roleTagsSaving}
-                                        class="px-3 py-1.5 rounded text-sm font-medium bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary transition-colors disabled:opacity-50"
-                                        >{t("roomSettings.addRoleTag")}</button
-                                    >
-                                    <button
-                                        type="button"
-                                        onclick={saveRoleTags}
-                                        disabled={roleTagsSaving}
-                                        class="px-4 py-2 bg-zam-accent hover:bg-zam-accentHover text-white rounded font-medium text-sm transition-colors disabled:opacity-50"
-                                        >{roleTagsSaving
-                                            ? t("common.saving")
-                                            : t(
-                                                  "roomSettings.saveRoleTags",
-                                              )}</button
-                                    >
-                                </div>
-                            {/if}
-                        </div>
-
-                        <!-- ── Members ─────────────────────────────────────────── -->
-                    {:else if activeTab === "members"}
-                        {#if showInvite}
-                            <div class="space-y-3">
-                                <InvitePanel
-                                    roomId={room.roomId}
-                                    onClose={() => (showInvite = false)}
-                                />
-                            </div>
-                        {:else}
-                            <div class="space-y-3">
-                                <div class="flex items-center gap-3">
-                                    {#if canInvite}
-                                        <button
-                                            onclick={() => (showInvite = true)}
-                                            class="px-3 py-1.5 rounded text-sm font-medium bg-zam-accent hover:bg-zam-accentHover text-white transition-colors"
-                                            >{t("roomSettings.invite")}</button
-                                        >
-                                    {/if}
-                                    <input
-                                        bind:value={memberSearch}
-                                        placeholder={t(
-                                            "roomSettings.searchMembers",
-                                        )}
-                                        class="flex-1 bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-1.5 outline-none border border-transparent focus:border-zam-accent/50"
-                                    />
-                                    {#if canBan}
-                                        <button
-                                            onclick={() =>
-                                                (showBanned = !showBanned)}
-                                            class="px-3 py-1.5 rounded text-sm font-medium transition-colors {showBanned
-                                                ? 'bg-zam-danger text-white'
-                                                : 'bg-zam-backgroundTertiary text-zam-textMuted hover:text-zam-textPrimary'}"
-                                            >{t("roomSettings.banned", {
-                                                length: bannedMembers.length,
-                                            })}</button
-                                        >
-                                    {/if}
-                                </div>
-
-                                {#if memberError}<p
-                                        class="text-sm text-zam-danger"
-                                    >
-                                        {memberError}
-                                    </p>{/if}
-
-                                {#if canModerateKnocks && knockingMembers.length > 0}
-                                    <div class="space-y-1">
-                                        <p
-                                            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                                        >
-                                            {t(
-                                                "roomSettings.pendingJoinRequests",
-                                                {
-                                                    length: knockingMembers.length,
-                                                },
-                                            )}
-                                        </p>
-                                        {#each knockingMembers as member (member.userId)}
-                                            {@const reason =
-                                                getMemberKnockReason(member)}
-                                            <div
-                                                class="rounded bg-zam-backgroundTertiary overflow-hidden"
-                                            >
-                                                <div
-                                                    class="flex items-center gap-3 p-2"
-                                                >
-                                                    <Avatar
-                                                        src={mxcToHttp(
-                                                            member.getMxcAvatarUrl(),
-                                                        )}
-                                                        name={member.name}
-                                                        id={member.userId}
-                                                        size={28}
-                                                    />
-                                                    <div class="flex-1 min-w-0">
-                                                        <p
-                                                            class="text-sm font-medium text-zam-textPrimary truncate"
-                                                        >
-                                                            {memberDisplayName(
-                                                                member,
-                                                            )}
-                                                        </p>
-                                                        {#if settingsState.showMatrixIds}
-                                                            <p
-                                                                class="text-xs text-zam-textMuted truncate"
-                                                            >
-                                                                {member.userId}
-                                                            </p>
-                                                        {/if}
-                                                    </div>
-                                                    <div
-                                                        class="flex gap-2 flex-shrink-0"
-                                                    >
-                                                        {#if canKick}
-                                                            <button
-                                                                onclick={() =>
-                                                                    doDenyKnock(
-                                                                        member.userId,
-                                                                    )}
-                                                                disabled={memberActionPending ===
-                                                                    member.userId}
-                                                                class="px-2.5 py-1 rounded text-xs font-semibold text-zam-textMuted hover:text-white hover:bg-zam-danger border border-zam-divider hover:border-zam-danger transition-colors disabled:opacity-50"
-                                                                >{t(
-                                                                    "roomSettings.deny",
-                                                                )}</button
-                                                            >
-                                                        {/if}
-                                                        {#if canInvite}
-                                                            <button
-                                                                onclick={() =>
-                                                                    doApproveKnock(
-                                                                        member.userId,
-                                                                    )}
-                                                                disabled={memberActionPending ===
-                                                                    member.userId}
-                                                                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
-                                                                >{t(
-                                                                    "roomSettings.approve",
-                                                                )}</button
-                                                            >
-                                                        {/if}
-                                                    </div>
-                                                </div>
-                                                {#if reason}
-                                                    <div
-                                                        class="px-3 pb-2 -mt-1 text-xs text-zam-textMuted break-words"
-                                                    >
-                                                        "{reason}"
-                                                    </div>
-                                                {/if}
-                                            </div>
-                                        {/each}
-                                    </div>
-                                {/if}
-
-                                {#if showBanned}
-                                    <!-- Banned members -->
-                                    <div class="space-y-1">
-                                        {#each bannedMembers as member (member.userId)}
-                                            <div
-                                                class="flex items-center gap-3 p-2 rounded bg-zam-backgroundTertiary"
-                                            >
-                                                <Avatar
-                                                    src={mxcToHttp(
-                                                        member.getMxcAvatarUrl(),
-                                                    )}
-                                                    name={member.name}
-                                                    id={member.userId}
-                                                    size={28}
-                                                />
-                                                <div class="flex-1 min-w-0">
-                                                    <p
-                                                        class="text-sm font-medium text-zam-textPrimary truncate"
-                                                    >
-                                                        {memberDisplayName(
-                                                            member,
-                                                        )}
-                                                    </p>
-                                                    {#if settingsState.showMatrixIds}
-                                                        <p
-                                                            class="text-xs text-zam-textMuted truncate"
-                                                        >
-                                                            {member.userId}
-                                                        </p>
-                                                    {/if}
-                                                </div>
-                                                {#if canBan}
-                                                    <button
-                                                        onclick={() =>
-                                                            doUnban(
-                                                                member.userId,
-                                                            )}
-                                                        disabled={memberActionPending ===
-                                                            member.userId}
-                                                        class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary transition-colors disabled:opacity-50"
-                                                        >{t(
-                                                            "roomSettings.unban",
-                                                        )}</button
-                                                    >
-                                                {/if}
-                                            </div>
-                                        {/each}
-                                        {#if bannedMembers.length === 0}<p
-                                                class="text-sm text-zam-textMuted text-center py-4"
-                                            >
-                                                {t(
-                                                    "roomSettings.noBannedMembers",
-                                                )}
-                                            </p>{/if}
-                                    </div>
-                                {:else}
-                                    <!-- Active members -->
-                                    <div class="space-y-1">
-                                        {#each filteredMembers as member (member.userId)}
-                                            {@const isSelf =
-                                                member.userId === auth.userId}
-                                            <!-- roomsTick: the SDK member object is
-                                                 reused across syncs, so nothing else
-                                                 re-runs this after a level change. -->
-                                            {@const memberPl =
-                                                (void roomsState.roomsTick,
-                                                getUserPowerLevel(
-                                                    room,
-                                                    member.userId,
-                                                ))}
-                                            {@const memberRank =
-                                                (void roomsState.roomsTick,
-                                                getUserPowerRank(
-                                                    room,
-                                                    member.userId,
-                                                ))}
-                                            {@const isCreatorMember =
-                                                (void roomsState.roomsTick,
-                                                hasImmutableCreatorPower(
-                                                    room,
-                                                    member.userId,
-                                                ))}
-                                            {@const canActOnMember =
-                                                !isSelf &&
-                                                myPowerRank > memberRank}
-                                            {@const plResult =
-                                                parseMutePowerLevelInput(
-                                                    plDrafts[member.userId] ??
-                                                        String(memberPl),
-                                                    myPowerLevel,
-                                                )}
-                                            <div
-                                                class="rounded bg-zam-backgroundTertiary overflow-hidden"
-                                            >
-                                                <div
-                                                    class="flex items-center gap-3 p-2"
-                                                >
-                                                    <Avatar
-                                                        src={mxcToHttp(
-                                                            member.getMxcAvatarUrl(),
-                                                        )}
-                                                        name={member.name}
-                                                        id={member.userId}
-                                                        size={28}
-                                                    />
-                                                    <div class="flex-1 min-w-0">
-                                                        <p
-                                                            class="text-sm font-medium text-zam-textPrimary truncate"
-                                                        >
-                                                            {memberDisplayName(
-                                                                member,
-                                                            )}{isSelf
-                                                                ? t(
-                                                                      "roomSettings.you",
-                                                                  )
-                                                                : ""}
-                                                        </p>
-                                                        {#if settingsState.showMatrixIds}
-                                                            <p
-                                                                class="text-xs text-zam-textMuted truncate"
-                                                            >
-                                                                {member.userId}
-                                                            </p>
-                                                        {/if}
-                                                    </div>
-                                                    <span
-                                                        class="text-xs text-zam-textMuted flex-shrink-0"
-                                                        >{isCreatorMember
-                                                            ? t(
-                                                                  "roomSettings.creatorLabel",
-                                                              )
-                                                            : `${plLabel(memberPl)} (${memberPl})`}</span
-                                                    >
-                                                    {#if !isSelf}
-                                                        <button
-                                                            onclick={() =>
-                                                                (showReasonFor =
-                                                                    showReasonFor ===
-                                                                    member.userId
-                                                                        ? null
-                                                                        : member.userId)}
-                                                            class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                                                            title={t(
-                                                                "common.actions",
-                                                            )}
-                                                        >
-                                                            <svg
-                                                                class="w-4 h-4"
-                                                                fill="currentColor"
-                                                                viewBox="0 0 24 24"
-                                                                ><path
-                                                                    d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"
-                                                                /></svg
-                                                            >
-                                                        </button>
-                                                    {/if}
-                                                </div>
-                                                {#if showReasonFor === member.userId && !isSelf}
-                                                    <div
-                                                        class="px-3 pb-3 pt-1 border-t border-zam-divider space-y-2"
-                                                    >
-                                                        {#if canActOnMember && (canKick || canBan)}
-                                                            <input
-                                                                bind:value={
-                                                                    reasonInputs[
-                                                                        member
-                                                                            .userId
-                                                                    ]
-                                                                }
-                                                                placeholder={t(
-                                                                    "common.reasonOptional",
-                                                                )}
-                                                                class="w-full bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted text-xs rounded px-2 py-1.5 outline-none border border-transparent focus:border-zam-accent/50"
-                                                            />
-                                                        {/if}
-                                                        <div
-                                                            class="flex flex-wrap gap-2"
-                                                        >
-                                                            {#if !isCreatorMember && (myPowerLevel >= 100 || myPowerRank > memberRank)}
-                                                                <select
-                                                                    aria-label={t(
-                                                                        "roomSettings.setRole",
-                                                                    )}
-                                                                    value={String(
-                                                                        memberPl,
-                                                                    )}
-                                                                    onchange={(
-                                                                        e,
-                                                                    ) =>
-                                                                        doSetPowerLevel(
-                                                                            member,
-                                                                            Number(
-                                                                                (
-                                                                                    e.target as HTMLSelectElement
-                                                                                )
-                                                                                    .value,
-                                                                            ),
-                                                                        )}
-                                                                    disabled={memberActionPending ===
-                                                                        member.userId}
-                                                                    class="px-2 py-1 rounded text-xs bg-zam-backgroundSecondary text-zam-textPrimary border border-zam-divider disabled:opacity-50"
-                                                                >
-                                                                    {#each roleSelectOptions(myPowerLevel, memberPl) as opt (opt.level)}
-                                                                        <option
-                                                                            value={String(
-                                                                                opt.level,
-                                                                            )}
-                                                                            >{opt.label}</option
-                                                                        >
-                                                                    {/each}
-                                                                </select>
-                                                                <input
-                                                                    type="number"
-                                                                    min="-1"
-                                                                    max={myPowerLevel}
-                                                                    value={plDrafts[
-                                                                        member
-                                                                            .userId
-                                                                    ] ??
-                                                                        String(
-                                                                            memberPl,
-                                                                        )}
-                                                                    oninput={(
-                                                                        e,
-                                                                    ) =>
-                                                                        (plDrafts[
-                                                                            member.userId
-                                                                        ] =
-                                                                            e.currentTarget.value)}
-                                                                    disabled={memberActionPending ===
-                                                                        member.userId}
-                                                                    class="w-16 px-2 py-1 rounded text-xs bg-zam-backgroundSecondary text-zam-textPrimary border border-zam-divider disabled:opacity-50"
-                                                                />
-                                                                <button
-                                                                    onclick={() =>
-                                                                        doSetPowerLevel(
-                                                                            member,
-                                                                            plResult.value!,
-                                                                        )}
-                                                                    disabled={!plResult.ok ||
-                                                                        memberActionPending ===
-                                                                            member.userId}
-                                                                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary transition-colors disabled:opacity-50"
-                                                                    >{t(
-                                                                        "roomSettings.set",
-                                                                    )}</button
-                                                                >
-                                                                {#if !plResult.ok}
-                                                                    <p
-                                                                        class="text-xs text-zam-danger w-full"
-                                                                    >
-                                                                        {plResult.error}
-                                                                    </p>
-                                                                {/if}
-                                                            {/if}
-                                                            {#if canActOnMember && canKick}
-                                                                <button
-                                                                    onclick={() =>
-                                                                        doKick(
-                                                                            member.userId,
-                                                                        )}
-                                                                    disabled={memberActionPending ===
-                                                                        member.userId}
-                                                                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-warning/20 text-zam-warning transition-colors disabled:opacity-50"
-                                                                    >{t(
-                                                                        "roomSettings.kick",
-                                                                    )}</button
-                                                                >
-                                                            {/if}
-                                                            {#if canActOnMember && canBan}
-                                                                <button
-                                                                    onclick={() =>
-                                                                        doBan(
-                                                                            member.userId,
-                                                                        )}
-                                                                    disabled={memberActionPending ===
-                                                                        member.userId}
-                                                                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-danger/20 text-zam-danger transition-colors disabled:opacity-50"
-                                                                    >{t(
-                                                                        "roomSettings.ban",
-                                                                    )}</button
-                                                                >
-                                                            {/if}
-                                                            {#if isUserBlocked(member.userId)}
-                                                                <button
-                                                                    onclick={() =>
-                                                                        doToggleBlock(
-                                                                            member.userId,
-                                                                        )}
-                                                                    disabled={memberActionPending ===
-                                                                        member.userId}
-                                                                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary transition-colors disabled:opacity-50"
-                                                                    >{t(
-                                                                        "common.unblock",
-                                                                    )}</button
-                                                                >
-                                                            {:else}
-                                                                <button
-                                                                    onclick={() =>
-                                                                        doToggleBlock(
-                                                                            member.userId,
-                                                                        )}
-                                                                    disabled={memberActionPending ===
-                                                                        member.userId}
-                                                                    title={t(
-                                                                        "roomSettings.hideThisUserSMessagesEverywhere",
-                                                                    )}
-                                                                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-danger/20 text-zam-danger transition-colors disabled:opacity-50"
-                                                                    >{t(
-                                                                        "common.block",
-                                                                    )}</button
-                                                                >
-                                                            {/if}
-                                                        </div>
-                                                    </div>
-                                                {/if}
-                                            </div>
-                                        {/each}
-                                    </div>
-                                {/if}
-                            </div>
-                        {/if}
-
-                        <!-- ── Audit log ───────────────────────────────────────── -->
-                    {:else if activeTab === "audit"}
-                        <RoomAuditLog roomId={room.roomId} {isSpace} />
-
-                        <!-- ── Rooms (space only) ──────────────────────────────── -->
-                    {:else if activeTab === "rooms"}
-                        <div class="space-y-3">
-                            <p class="text-xs text-zam-textMuted">
-                                {t("roomSettings.setThe")}
-                                <code
-                                    class="font-mono bg-zam-backgroundTertiary px-1 rounded"
-                                    >order</code
-                                >
-                                {t("roomSettings.fieldOnEachChildRoomTo")}
-                            </p>
-                            {#if roomsError}<p class="text-sm text-zam-danger">
-                                    {roomsError}
-                                </p>{/if}
-                            <div class="space-y-1.5">
-                                {#each spaceChildren as child (child.roomId)}
-                                    <div
-                                        class="flex items-center gap-3 p-2 rounded bg-zam-backgroundTertiary"
-                                    >
-                                        <div
-                                            class="w-7 h-7 rounded-full bg-zam-backgroundSecondary flex-shrink-0 overflow-hidden flex items-center justify-center text-xs font-bold text-zam-textMuted"
-                                        >
-                                            {#if child.avatarUrl}
-                                                <img
-                                                    src={child.avatarUrl}
-                                                    alt=""
-                                                    class="w-full h-full object-cover"
-                                                />
-                                            {:else}
-                                                {child.name[0]?.toUpperCase() ??
-                                                    "#"}
-                                            {/if}
-                                        </div>
-                                        <div class="flex-1 min-w-0">
-                                            <p
-                                                class="text-sm font-medium text-zam-textPrimary truncate"
-                                            >
-                                                {child.name}
-                                            </p>
-                                            <p
-                                                class="text-xs text-zam-textMuted truncate"
-                                            >
-                                                {child.roomId}
-                                            </p>
-                                        </div>
-                                        {#if child.suggested}
-                                            <span
-                                                class="text-xs font-semibold text-zam-accent bg-zam-accent/10 rounded px-2 py-0.5 flex-shrink-0"
-                                                >{t(
-                                                    "roomSettings.suggested",
-                                                )}</span
-                                            >
-                                        {/if}
-                                        {#if canEditState}
-                                            <button
-                                                type="button"
-                                                onclick={() =>
-                                                    toggleSuggested(child)}
-                                                disabled={roomActionPending ===
-                                                    child.roomId}
-                                                class="px-2.5 py-1 rounded text-xs font-semibold {child.suggested
-                                                    ? 'text-zam-textMuted hover:text-zam-textPrimary'
-                                                    : 'text-zam-accent hover:underline'} transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                                title={child.suggested
-                                                    ? t(
-                                                          "roomSettings.removeSuggestedHint",
-                                                      )
-                                                    : t(
-                                                          "roomSettings.markAsSuggested",
-                                                      )}
-                                                >{child.suggested
-                                                    ? t(
-                                                          "roomSettings.unsuggest",
-                                                      )
-                                                    : t(
-                                                          "roomSettings.suggest",
-                                                      )}</button
-                                            >
-                                        {/if}
-                                        {#if canEditState}
-                                            <input
-                                                bind:value={
-                                                    orderEdits[child.roomId]
-                                                }
-                                                placeholder={t(
-                                                    "roomSettings.order",
-                                                )}
-                                                class="w-24 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted text-xs rounded px-2 py-1 outline-none border border-transparent focus:border-zam-accent/50 font-mono"
-                                            />
-                                            <button
-                                                onclick={() => saveOrder(child)}
-                                                disabled={roomActionPending ===
-                                                    child.roomId ||
-                                                    (orderEdits[child.roomId] ??
-                                                        "") === child.order}
-                                                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                                >{roomActionPending ===
-                                                child.roomId
-                                                    ? "…"
-                                                    : t(
-                                                          "roomSettings.set",
-                                                      )}</button
-                                            >
-                                            <button
-                                                onclick={() =>
-                                                    doRemoveChild(child)}
-                                                disabled={roomActionPending ===
-                                                    child.roomId}
-                                                class="p-1 rounded text-zam-textMuted hover:text-zam-danger hover:bg-zam-messageHover transition-colors disabled:opacity-50"
-                                                title={t(
-                                                    "roomSettings.removeFromSpace",
-                                                )}
-                                            >
-                                                <svg
-                                                    class="w-4 h-4"
-                                                    fill="currentColor"
-                                                    viewBox="0 0 24 24"
-                                                    ><path
-                                                        d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
-                                                    /></svg
-                                                >
-                                            </button>
-                                        {/if}
-                                    </div>
-                                {/each}
-                                {#if spaceChildren.length === 0}<p
-                                        class="text-sm text-zam-textMuted text-center py-4"
-                                    >
-                                        {t("roomSettings.noChildRooms")}
-                                    </p>{/if}
-                            </div>
-                        </div>
-
-                        <!-- ── Emotes ──────────────────────────────────────────── -->
-                    {:else if activeTab === "emotes"}
-                        <ImagePackEditor
-                            {room}
-                            canEdit={canEditEmojis}
-                            {onUpdate}
+            <div class="flex flex-row flex-1 min-h-0">
+                <nav
+                    class="flex flex-col flex-shrink-0 w-[196px] gap-0.5 border-e border-zam-divider px-2 py-3 min-h-0 overflow-y-auto overscroll-contain"
+                >
+                    {#each tabs as tab (tab.id)}
+                        <SidebarRow
+                            bind:element={sidebarEls[tab.id]}
+                            label={tab.label}
+                            icon={roomSettingsIcon(tab.id)}
+                            selected={activeTab === tab.id}
+                            onclick={() => openTab(tab.id)}
                         />
-                        <section class="mt-8 space-y-3">
-                            <h2
-                                class="text-lg font-semibold text-zam-textPrimary"
-                            >
-                                {t("soundboard.title")}
-                            </h2>
-                            <SoundPackEditor {room} />
-                        </section>
-
-                        <!-- ── Mention groups ──────────────────────────────────── -->
-                    {:else if activeTab === "mentionGroups"}
-                        <MentionGroupsSettings roomId={room.roomId} {isSpace} />
-                    {/if}
+                    {/each}
+                </nav>
+                <div class="flex-1 overflow-y-auto p-6 min-w-0">
+                    {@render tabContent()}
                 </div>
             </div>
         {/if}

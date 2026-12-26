@@ -1,4 +1,6 @@
 <script lang="ts">
+    import Select from "$lib/components/ui/Select.svelte";
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import { t } from "$lib/i18n";
     import { onDestroy, untrack } from "svelte";
     import { Pencil, TriangleAlert, X } from "lucide-svelte";
@@ -423,14 +425,15 @@
             >
             <div class="flex items-center gap-2">
                 <input
+                    enterkeyhint="done"
                     type="text"
                     bind:value={saveNameInput}
                     placeholder={t("themeColorEditor.presetName")}
-                    class="flex-1 px-2.5 py-1.5 rounded bg-zam-backgroundTertiary text-sm text-zam-textPrimary border border-zam-divider focus:border-zam-accent outline-none"
+                    class="field flex-1 min-w-0"
                 />
                 <button
                     type="button"
-                    class="px-3 py-1.5 rounded bg-zam-accent text-sm text-white hover:bg-zam-accent/90 disabled:opacity-50 transition-colors"
+                    class="button button-primary"
                     disabled={saveNameInput.trim() === ""}
                     onclick={handleSave}
                 >
@@ -444,18 +447,19 @@
             <span class="text-xs text-zam-textMuted mb-1 block"
                 >{t("themeColorEditor.import")}</span
             >
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 <input
+                    enterkeyhint="done"
                     type="text"
                     bind:value={importText}
                     placeholder={t("themeColorEditor.pasteThemeCode")}
-                    class="flex-1 px-2.5 py-1.5 rounded bg-zam-backgroundTertiary text-sm text-zam-textPrimary border {importError
-                        ? 'border-zam-danger'
-                        : 'border-zam-divider focus:border-zam-accent'} outline-none"
+                    class="field flex-1 min-w-0 {importError
+                        ? '!border-zam-danger'
+                        : ''}"
                 />
                 <button
                     type="button"
-                    class="px-3 py-1.5 rounded bg-zam-accent text-sm text-white hover:bg-zam-accent/90 disabled:opacity-50 transition-colors"
+                    class="button button-primary"
                     disabled={importText.trim() === ""}
                     onclick={handleImport}
                 >
@@ -463,7 +467,7 @@
                 </button>
                 <button
                     type="button"
-                    class="px-3 py-1.5 rounded bg-zam-backgroundSecondary text-sm text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                    class="button button-secondary"
                     onclick={handleCopy}
                     title={t("themeColorEditor.copyCurrentPresetToClipboard")}
                 >
@@ -522,9 +526,10 @@
                 >
                     {#if isRenaming}
                         <input
+                            enterkeyhint="done"
                             type="text"
                             bind:value={renameValue}
-                            class="flex-1 px-2 py-1 rounded bg-zam-backgroundTertiary text-sm text-zam-textPrimary border border-zam-accent outline-none"
+                            class="field flex-1 min-w-0"
                             onblur={commitRename}
                             onkeydown={(e) => {
                                 if (e.key === "Enter") {
@@ -557,7 +562,7 @@
                         >
                         {#if isBuiltin}
                             <span
-                                class="px-2 py-0.5 rounded bg-zam-backgroundTertiary text-xs text-zam-textMuted"
+                                class="px-2 py-0.5 rounded bg-zam-raised text-xs text-zam-textMuted"
                                 >{t("common.default")}</span
                             >
                         {:else if deletePending === name}
@@ -633,15 +638,13 @@
     {/if}
 
     {#if activeIsBuiltin}
-        <div
-            class="mb-4 p-3 rounded bg-zam-backgroundTertiary border border-zam-divider"
-        >
+        <div class="mb-4 p-3 rounded bg-zam-raised border border-zam-divider">
             <p class="text-sm text-zam-textPrimary mb-2">
                 {t("themeColorEditor.builtInPresetsAreReadOnly")}
             </p>
             <button
                 type="button"
-                class="px-3 py-1.5 rounded bg-zam-accent text-sm text-white hover:bg-zam-accent/90 transition-colors"
+                class="button button-primary"
                 onclick={handleDuplicate}
             >
                 {t("themeColorEditor.duplicateToCustomize")}
@@ -662,14 +665,9 @@
             >
                 {t("themeColorEditor.backgrounds")}
             </p>
-            <div class="flex flex-col gap-2">
-                {#each THEME_TOKENS.filter( (t) => ["background", "backgroundSecondary", "backgroundTertiary", "backgroundHover", "backgroundSelected"].includes(t.key) ) as token}
-                    <div
-                        class="flex items-center gap-2 py-2 border-b border-zam-divider"
-                    >
-                        <span class="flex-1 text-sm text-zam-textPrimary"
-                            >{token.label}</span
-                        >
+            <div>
+                {#each THEME_TOKENS.filter( (t) => ["background", "backgroundSecondary", "backgroundTertiary", "backgroundHover", "backgroundSelected", "backgroundRaised", "backgroundRaisedInSheet"].includes(t.key) ) as token}
+                    <SettingRow title={token.label}>
                         <input
                             type="color"
                             value={effective[token.key]}
@@ -692,7 +690,7 @@
                         >
                             <X size={14} />
                         </button>
-                    </div>
+                    </SettingRow>
                 {/each}
             </div>
         </div>
@@ -704,14 +702,9 @@
             >
                 {t("themeColorEditor.text")}
             </p>
-            <div class="flex flex-col gap-2">
+            <div>
                 {#each THEME_TOKENS.filter( (t) => ["textPrimary", "textSecondary", "textMuted"].includes(t.key) ) as token}
-                    <div
-                        class="flex items-center gap-2 py-2 border-b border-zam-divider"
-                    >
-                        <span class="flex-1 text-sm text-zam-textPrimary"
-                            >{token.label}</span
-                        >
+                    <SettingRow title={token.label}>
                         <input
                             type="color"
                             value={effective[token.key]}
@@ -734,7 +727,7 @@
                         >
                             <X size={14} />
                         </button>
-                    </div>
+                    </SettingRow>
                 {/each}
             </div>
         </div>
@@ -746,14 +739,9 @@
             >
                 {t("themeColorEditor.accentsSemantics")}
             </p>
-            <div class="flex flex-col gap-2">
-                {#each THEME_TOKENS.filter( (t) => ["accent", "link", "danger", "positive", "warning"].includes(t.key) ) as token}
-                    <div
-                        class="flex items-center gap-2 py-2 border-b border-zam-divider"
-                    >
-                        <span class="flex-1 text-sm text-zam-textPrimary"
-                            >{token.label}</span
-                        >
+            <div>
+                {#each THEME_TOKENS.filter( (t) => ["accent", "link", "danger", "positive", "warning", "buttonSecondary", "switchOff"].includes(t.key) ) as token}
+                    <SettingRow title={token.label}>
                         <input
                             type="color"
                             value={effective[token.key]}
@@ -776,7 +764,7 @@
                         >
                             <X size={14} />
                         </button>
-                    </div>
+                    </SettingRow>
                 {/each}
             </div>
         </div>
@@ -788,14 +776,9 @@
             >
                 {t("themeColorEditor.presence")}
             </p>
-            <div class="flex flex-col gap-2">
+            <div>
                 {#each THEME_TOKENS.filter( (t) => ["online", "idle", "dnd", "offline"].includes(t.key) ) as token}
-                    <div
-                        class="flex items-center gap-2 py-2 border-b border-zam-divider"
-                    >
-                        <span class="flex-1 text-sm text-zam-textPrimary"
-                            >{token.label}</span
-                        >
+                    <SettingRow title={token.label}>
                         <input
                             type="color"
                             value={effective[token.key]}
@@ -818,7 +801,7 @@
                         >
                             <X size={14} />
                         </button>
-                    </div>
+                    </SettingRow>
                 {/each}
             </div>
         </div>
@@ -830,14 +813,9 @@
             >
                 {t("themeColorEditor.details")}
             </p>
-            <div class="flex flex-col gap-2">
+            <div>
                 {#each THEME_TOKENS.filter( (t) => ["divider", "mention", "spoilerBackground", "ownBubbleBackground"].includes(t.key) ) as token}
-                    <div
-                        class="flex items-center gap-2 py-2 border-b border-zam-divider"
-                    >
-                        <span class="flex-1 text-sm text-zam-textPrimary"
-                            >{token.label}</span
-                        >
+                    <SettingRow title={token.label}>
                         <input
                             type="color"
                             value={effective[token.key]}
@@ -860,7 +838,7 @@
                         >
                             <X size={14} />
                         </button>
-                    </div>
+                    </SettingRow>
                 {/each}
             </div>
         </div>
@@ -884,7 +862,7 @@
         <div class="flex flex-wrap items-center gap-2">
             <button
                 type="button"
-                class="px-3 py-1.5 rounded bg-zam-backgroundSecondary text-sm text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50 transition-colors"
+                class="button button-secondary"
                 onclick={() => themeFontInput?.click()}
                 disabled={activeIsBuiltin || themeFontBusy}
             >
@@ -893,7 +871,7 @@
             {#if stagedFont}
                 <button
                     type="button"
-                    class="px-3 py-1.5 rounded bg-zam-accent text-sm text-white hover:bg-zam-accent/90 disabled:opacity-50 transition-colors"
+                    class="button button-primary"
                     onclick={handleSaveThemeFont}
                     disabled={activeIsBuiltin || themeFontBusy}
                 >
@@ -949,7 +927,7 @@
                 {t("themeColorEditor.themeCss")}
             </p>
             <textarea
-                class="mt-2 w-full min-h-40 rounded border border-zam-divider bg-zam-backgroundTertiary p-2 font-mono text-xs text-zam-textPrimary focus:outline-none focus:ring-2 focus:ring-zam-accent"
+                class="field mt-2 w-full min-h-40 font-mono h-auto py-2"
                 spellcheck="false"
                 autocapitalize="off"
                 autocomplete="off"
@@ -1069,9 +1047,10 @@
         >
             {t("themeColorEditor.font")}
         </label>
-        <select
+        <Select
+            label={t("themeColorEditor.font")}
+            class="w-full"
             id="msg-font-select"
-            class="input-dark rounded px-2 py-1 w-full"
             value={settingsState.messageFont}
             onchange={(e) =>
                 setMessageFont(e.currentTarget.value as MessageFontKey)}
@@ -1086,7 +1065,7 @@
                     })}</option
                 >
             {/if}
-        </select>
+        </Select>
         <input
             bind:this={fontFileInput}
             type="file"
@@ -1097,7 +1076,7 @@
         <div class="mt-2 flex flex-wrap items-center gap-2">
             <button
                 type="button"
-                class="px-3 py-1.5 rounded bg-zam-backgroundSecondary text-sm text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50 transition-colors"
+                class="button button-secondary"
                 onclick={() => fontFileInput?.click()}
                 disabled={fontUploadBusy}
             >

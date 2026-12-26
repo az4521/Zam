@@ -1,8 +1,11 @@
 <script lang="ts">
+    import { watchKeyboardInset } from "$lib/actions/aboveKeyboard";
+    import Portal from "$lib/components/ui/Portal.svelte";
+    import BottomSheet from "$lib/components/ui/BottomSheet.svelte";
     import { guardInertImages } from "$lib/stores/mediaAuth.svelte";
     import { t } from "$lib/i18n";
     import { keybindsState, pickerForKey } from "$lib/stores/keybinds.svelte";
-    import { onMount, tick, untrack } from "svelte";
+    import { onMount, tick, untrack, type Snippet } from "svelte";
     import type { MatrixEvent, Room } from "matrix-js-sdk";
     import {
         getRooms,
@@ -144,6 +147,7 @@
     const loadStickerPicker = lazyOnce(
         () => import("$lib/components/ui/StickerPicker.svelte"),
     );
+    import PickerPanel from "$lib/components/messages/PickerPanel.svelte";
     import PickerDock, {
         markPickerSwitch,
     } from "$lib/components/messages/PickerDock.svelte";
@@ -1178,6 +1182,16 @@
             interfaceState.composerPicker === "gif" &&
             interfaceState.composerPickerOwner === effComposerKey,
     );
+    // The tab of the touch panel, which holds all three.
+    const panelTab = $derived(
+        showEmojiPicker
+            ? "emoji"
+            : showStickerPicker
+              ? "sticker"
+              : showGifPicker
+                ? "gif"
+                : null,
+    );
     const showTimestampPicker = $derived(
         composerPickerOpen &&
             interfaceState.composerPicker === "timestamp" &&
@@ -1226,6 +1240,12 @@
                   !isSending &&
                   !disabled,
     );
+    // 44px touch areas on phones; the box keeps its height.
+    const composerButton = $derived(
+        interfaceState.isMobile
+            ? "w-11 h-11 grid place-items-center rounded"
+            : "p-1.5 rounded",
+    );
     let textareaFocusedBeforePicker = false;
 
     // Track keyboard height on mobile so pickers stay above it
@@ -1235,21 +1255,7 @@
             keyboardOffset = 0;
             return;
         }
-        const vv = window.visualViewport;
-        if (!vv) return;
-        const update = () => {
-            keyboardOffset = Math.max(
-                0,
-                window.innerHeight - vv.height - vv.offsetTop,
-            );
-        };
-        vv.addEventListener("resize", update);
-        vv.addEventListener("scroll", update);
-        update();
-        return () => {
-            vv.removeEventListener("resize", update);
-            vv.removeEventListener("scroll", update);
-        };
+        return watchKeyboardInset((inset) => (keyboardOffset = inset));
     });
 
     function anyPickerOpen() {
@@ -3234,6 +3240,55 @@
     }
 </script>
 
+<!-- A desktop picker above its button; a click outside closes it. -->
+{#snippet pickerPopover(content: Snippet)}
+    <!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
+    <div
+        class="fixed inset-0 z-40"
+        onclick={closeModal}
+        onkeydown={closeModal}
+    ></div>
+    <div class="absolute bottom-full end-0 mb-2 z-50">
+        {@render content()}
+    </div>
+{/snippet}
+
+{#snippet actionsMenu(layout: "menu" | "sheet")}
+    <ComposerActionsMenu
+        {layout}
+        {roomId}
+        onClose={closeModal}
+        onUpload={() => fileInputEl?.click()}
+        onPickPhotos={mobileMediaPicker
+            ? () => photoInputEl?.click()
+            : undefined}
+        onTakePhoto={mobileMediaPicker && cameraSupported
+            ? () => cameraInputEl?.click()
+            : undefined}
+        onSendDirectly={isThread ? undefined : () => directFileInputEl?.click()}
+        onCreatePoll={roomId ? () => openCreatePollDialog(roomId) : undefined}
+        onSendSound={soundPackCount > 0 ? () => openPicker("sound") : undefined}
+        onRecordVoice={voiceSupported && !isThread
+            ? () => {
+                  closeModal();
+                  voiceRecorderOpen = true;
+              }
+            : undefined}
+        onShareLocation={roomId
+            ? () => openShareLocationDialog(roomId)
+            : undefined}
+        onCreateThread={roomId && onThreadCreated && !isThread
+            ? () => (createThreadArmed = true)
+            : undefined}
+        onInviteToGame={roomId ? () => openGameInviteDialog(roomId) : undefined}
+        onInsertTimestamp={openTimestampPicker}
+        onScheduleMessage={scheduleAvailable ? openSchedulePicker : undefined}
+        onAddWidget={canAddWidget
+            ? () => openAddWidgetDialog(roomId)
+            : undefined}
+    />
+{/snippet}
+
 <div
     data-zam-region={isThread ? undefined : "composer"}
     class="px-4 pt-2 pb-[calc(1rem_+_env(safe-area-inset-bottom,0px))] md:pb-[calc(0.5rem_+_env(safe-area-inset-bottom,0px))] flex-shrink-0 relative"
@@ -3723,7 +3778,9 @@
             </div>
         {/if}
         <div
-            class="input-box relative flex items-end gap-2 bg-zam-backgroundSecondary rounded-lg px-2.5 py-2.5 border border-transparent transition-colors"
+            class="input-box relative flex items-end bg-zam-backgroundSecondary rounded-lg border border-transparent transition-colors {interfaceState.isMobile
+                ? 'p-1'
+                : 'gap-2 p-2.5'}"
             class:rounded-ss-none={!!replyToEvent ||
                 !!activeEdit ||
                 scheduleAt !== null}
@@ -3746,13 +3803,19 @@
                         }
                     }}
                     disabled={disabled || !!activeEdit}
-                    class="relative p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    class="relative {composerButton} text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     class:z-50={showActionsMenu}
                     title={t("common.add")}
                 >
                     <Plus size={20} />
                 </button>
-                {#if showActionsMenu}
+                {#if showActionsMenu && interfaceState.isMobile}
+                    <Portal>
+                        <BottomSheet onClose={closeModal}>
+                            {@render actionsMenu("sheet")}
+                        </BottomSheet>
+                    </Portal>
+                {:else if showActionsMenu}
                     <!-- svelte-ignore a11y_no_static_element_interactions -->
                     <!-- svelte-ignore a11y_click_events_have_key_events -->
                     <div class="fixed inset-0 z-40" onclick={closeModal}></div>
@@ -3761,99 +3824,11 @@
                             class="fixed start-2 z-50"
                             style="bottom: {keyboardOffset + 8}px;"
                         >
-                            <ComposerActionsMenu
-                                {roomId}
-                                onClose={closeModal}
-                                onUpload={() => fileInputEl?.click()}
-                                onPickPhotos={mobileMediaPicker
-                                    ? () => photoInputEl?.click()
-                                    : undefined}
-                                onTakePhoto={mobileMediaPicker &&
-                                cameraSupported
-                                    ? () => cameraInputEl?.click()
-                                    : undefined}
-                                onSendDirectly={isThread
-                                    ? undefined
-                                    : () => directFileInputEl?.click()}
-                                onCreatePoll={roomId
-                                    ? () => openCreatePollDialog(roomId)
-                                    : undefined}
-                                onSendSound={soundPackCount > 0
-                                    ? () => openPicker("sound")
-                                    : undefined}
-                                onRecordVoice={voiceSupported && !isThread
-                                    ? () => {
-                                          closeModal();
-                                          voiceRecorderOpen = true;
-                                      }
-                                    : undefined}
-                                onShareLocation={roomId
-                                    ? () => openShareLocationDialog(roomId)
-                                    : undefined}
-                                onCreateThread={roomId &&
-                                onThreadCreated &&
-                                !isThread
-                                    ? () => (createThreadArmed = true)
-                                    : undefined}
-                                onInviteToGame={roomId
-                                    ? () => openGameInviteDialog(roomId)
-                                    : undefined}
-                                onInsertTimestamp={openTimestampPicker}
-                                onScheduleMessage={scheduleAvailable
-                                    ? openSchedulePicker
-                                    : undefined}
-                                onAddWidget={canAddWidget
-                                    ? () => openAddWidgetDialog(roomId)
-                                    : undefined}
-                            />
+                            {@render actionsMenu("menu")}
                         </div>
                     {:else}
                         <div class="absolute bottom-full start-0 mb-2 z-50">
-                            <ComposerActionsMenu
-                                {roomId}
-                                onClose={closeModal}
-                                onUpload={() => fileInputEl?.click()}
-                                onPickPhotos={mobileMediaPicker
-                                    ? () => photoInputEl?.click()
-                                    : undefined}
-                                onTakePhoto={mobileMediaPicker &&
-                                cameraSupported
-                                    ? () => cameraInputEl?.click()
-                                    : undefined}
-                                onSendDirectly={isThread
-                                    ? undefined
-                                    : () => directFileInputEl?.click()}
-                                onCreatePoll={roomId
-                                    ? () => openCreatePollDialog(roomId)
-                                    : undefined}
-                                onSendSound={soundPackCount > 0
-                                    ? () => openPicker("sound")
-                                    : undefined}
-                                onRecordVoice={voiceSupported && !isThread
-                                    ? () => {
-                                          closeModal();
-                                          voiceRecorderOpen = true;
-                                      }
-                                    : undefined}
-                                onShareLocation={roomId
-                                    ? () => openShareLocationDialog(roomId)
-                                    : undefined}
-                                onCreateThread={roomId &&
-                                onThreadCreated &&
-                                !isThread
-                                    ? () => (createThreadArmed = true)
-                                    : undefined}
-                                onInviteToGame={roomId
-                                    ? () => openGameInviteDialog(roomId)
-                                    : undefined}
-                                onInsertTimestamp={openTimestampPicker}
-                                onScheduleMessage={scheduleAvailable
-                                    ? openSchedulePicker
-                                    : undefined}
-                                onAddWidget={canAddWidget
-                                    ? () => openAddWidgetDialog(roomId)
-                                    : undefined}
-                            />
+                            {@render actionsMenu("menu")}
                         </div>
                     {/if}
                 {/if}
@@ -3981,166 +3956,100 @@
                     ? {}
                     : { autocorrect: "off" }}
                 tabindex={disabled ? -1 : 0}
-                class="composer-editor flex-1 min-w-0 self-center bg-transparent text-zam-textPrimary outline-none focus-visible:outline-none composer-text leading-relaxed py-[3px] !min-h-[32px] max-h-48 overflow-y-auto disabled:cursor-not-allowed"
+                class="composer-editor flex-1 min-w-0 self-center bg-transparent text-zam-textPrimary outline-none focus-visible:outline-none composer-text leading-relaxed {interfaceState.isMobile
+                    ? 'py-[9px] !min-h-[44px]'
+                    : 'py-[3px] !min-h-[32px]'} max-h-48 overflow-y-auto disabled:cursor-not-allowed"
             ></div>
 
-            <!-- GIF picker button -->
-            <!-- `hidden` goes on the WRAPPER too: hiding only the button leaves
-                 an empty flex item behind, and the row's gap-2 then reserves 8px
-                 of dead space on touchscreens. Gated on the picker being CLOSED
-                 because the GIF picker is also reachable on touch via another
-                 picker's tab strip (onSwitchToGif), and display:none on the
-                 wrapper would hide that picker's subtree with it. The button
-                 keeps its own `hidden` so it never becomes visible on touch. -->
-            <div
-                class="flex-shrink-0 {interfaceState.isTouchscreen &&
-                !showGifPicker
-                    ? 'hidden'
-                    : ''}"
-            >
-                <button
-                    onclick={() => openPicker("gif")}
-                    disabled={disabled || !!activeEdit}
-                    class="{interfaceState.isTouchscreen
-                        ? 'hidden'
-                        : ''} p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                    title={t("messageInput.favouriteGifs")}
-                >
-                    <ImagePlay size={20} />
-                </button>
-                {#if showGifPicker}
-                    {#if interfaceState.isTouchscreen}
-                        <PickerDock onClose={closeModal} {keyboardOffset}>
+            {#if !interfaceState.isTouchscreen}
+                <!-- GIF picker button -->
+                <div class="flex-shrink-0">
+                    <button
+                        onclick={() => openPicker("gif")}
+                        disabled={disabled || !!activeEdit}
+                        class="{composerButton} text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        title={t("messageInput.favouriteGifs")}
+                    >
+                        <ImagePlay size={20} />
+                    </button>
+                    {#if showGifPicker}
+                        {#snippet gifPicker()}
                             {#await loadGifPicker() then { default: GifPicker }}
                                 <GifPicker
                                     onSelect={insertGif}
                                     onSelectFile={(f) => addFiles([f])}
                                     onClose={() => closePicker("gif", true)}
-                                    onSwitchToEmoji={() => openPicker("emoji")}
-                                    onSwitchToSticker={() =>
-                                        openPicker("sticker")}
                                 />
                             {/await}
-                        </PickerDock>
-                    {:else}
-                        <!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
-                        <div
-                            class="fixed inset-0 z-40"
-                            onclick={closeModal}
-                            onkeydown={closeModal}
-                        ></div>
-                        <div class="absolute bottom-full end-0 mb-2 z-50">
-                            {#await loadGifPicker() then { default: GifPicker }}
-                                <GifPicker
-                                    onSelect={insertGif}
-                                    onSelectFile={(f) => addFiles([f])}
-                                    onClose={() => closePicker("gif", true)}
-                                    onSwitchToEmoji={() => openPicker("emoji")}
-                                    onSwitchToSticker={() =>
-                                        openPicker("sticker")}
-                                />
-                            {/await}
-                        </div>
+                        {/snippet}
+                        {@render pickerPopover(gifPicker)}
                     {/if}
-                {/if}
-            </div>
+                </div>
 
-            <!-- Sticker button -->
-            <!-- Wrapper `hidden` on touch mirrors the button's own `hidden` so no dead flex gap remains. -->
-            <div
-                class="flex-shrink-0 {interfaceState.isTouchscreen &&
-                !showStickerPicker
-                    ? 'hidden'
-                    : ''}"
-            >
-                <button
-                    onclick={() => openPicker("sticker")}
-                    class="{interfaceState.isTouchscreen
-                        ? 'hidden'
-                        : ''} p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                    title={t("common.stickers")}
-                    disabled={disabled || !!activeEdit}
-                >
-                    <Sticker size={20} />
-                </button>
-                {#if showStickerPicker}
-                    {#if interfaceState.isTouchscreen}
-                        <PickerDock onClose={closeModal} {keyboardOffset}>
+                <!-- Sticker button -->
+                <div class="flex-shrink-0">
+                    <button
+                        onclick={() => openPicker("sticker")}
+                        class="{composerButton} text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        title={t("common.stickers")}
+                        disabled={disabled || !!activeEdit}
+                    >
+                        <Sticker size={20} />
+                    </button>
+                    {#if showStickerPicker}
+                        {#snippet stickerPicker()}
                             {#await loadStickerPicker() then { default: StickerPicker }}
                                 <StickerPicker
                                     {roomId}
                                     onSelect={sendStickerMessage}
                                     onClose={() => closePicker("sticker", true)}
-                                    onSwitchToEmoji={() => openPicker("emoji")}
-                                    onSwitchToGif={() => openPicker("gif")}
                                 />
                             {/await}
-                        </PickerDock>
-                    {:else}
-                        <!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
-                        <div
-                            class="fixed inset-0 z-40"
-                            onclick={closeModal}
-                            onkeydown={closeModal}
-                        ></div>
-                        <div class="absolute bottom-full end-0 mb-2 z-50">
-                            {#await loadStickerPicker() then { default: StickerPicker }}
-                                <StickerPicker
-                                    {roomId}
-                                    onSelect={sendStickerMessage}
-                                    onClose={() => closePicker("sticker", true)}
-                                    onSwitchToEmoji={() => openPicker("emoji")}
-                                    onSwitchToGif={() => openPicker("gif")}
-                                />
-                            {/await}
-                        </div>
+                        {/snippet}
+                        {@render pickerPopover(stickerPicker)}
                     {/if}
-                {/if}
-            </div>
+                </div>
+            {/if}
 
-            <!-- Emoji button -->
+            <!-- Emoji button. On touch it opens the panel that also holds the
+                 stickers and GIFs. -->
             <div class="flex-shrink-0">
                 <button
                     onclick={() => openPicker("emoji")}
-                    class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    class="{composerButton} text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     title={t("common.emoji")}
                     {disabled}
                 >
                     <Smile size={20} />
                 </button>
-                {#if showEmojiPicker}
-                    {#if interfaceState.isTouchscreen}
+                {#if interfaceState.isTouchscreen}
+                    {#if panelTab}
                         <PickerDock onClose={closeModal} {keyboardOffset}>
-                            <EmojiPicker
-                                {room}
-                                keepOpenEnabled
-                                onSelect={insertEmoji}
-                                onSelectCustom={insertCustomEmoji}
-                                onClose={() => closePicker("emoji", true)}
-                                onSwitchToSticker={() => openPicker("sticker")}
-                                onSwitchToGif={() => openPicker("gif")}
+                            <PickerPanel
+                                tab={panelTab}
+                                onTab={openPicker}
+                                room={room ?? null}
+                                onEmoji={insertEmoji}
+                                onCustomEmoji={insertCustomEmoji}
+                                onSticker={sendStickerMessage}
+                                onGif={insertGif}
+                                onGifFile={(f) => addFiles([f])}
+                                onClose={() =>
+                                    closePicker(panelTab ?? "emoji", true)}
                             />
                         </PickerDock>
-                    {:else}
-                        <!-- Backdrop to close picker on outside click -->
-                        <!-- svelte-ignore a11y_no_static_element_interactions -->
-                        <!-- svelte-ignore a11y_click_events_have_key_events -->
-                        <div
-                            class="fixed inset-0 z-40"
-                            onclick={closeModal}
-                        ></div>
-                        <div class="absolute bottom-full end-0 mb-2 z-50">
-                            <EmojiPicker
-                                {room}
-                                keepOpenEnabled
-                                onSelect={insertEmoji}
-                                onSelectCustom={insertCustomEmoji}
-                                onClose={() => closePicker("emoji", true)}
-                                onSwitchToSticker={() => openPicker("sticker")}
-                                onSwitchToGif={() => openPicker("gif")}
-                            />
-                        </div>
                     {/if}
+                {:else if showEmojiPicker}
+                    {#snippet emojiPicker()}
+                        <EmojiPicker
+                            {room}
+                            keepOpenEnabled
+                            onSelect={insertEmoji}
+                            onSelectCustom={insertCustomEmoji}
+                            onClose={() => closePicker("emoji", true)}
+                        />
+                    {/snippet}
+                    {@render pickerPopover(emojiPicker)}
                 {/if}
             </div>
 
@@ -4166,7 +4075,7 @@
                             }
                         }}
                         disabled={disabled || !!activeEdit}
-                        class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        class="{composerButton} text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                         title={btn.label}
                         aria-label={btn.label}
                     >
@@ -4193,7 +4102,7 @@
                     : (!text.trim() && fileQueue.length === 0) ||
                       isSending ||
                       disabled}
-                class="flex-shrink-0 p-1.5 rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed {canSend
+                class="flex-shrink-0 {composerButton} transition-colors disabled:opacity-40 disabled:cursor-not-allowed {canSend
                     ? 'text-zam-accent hover:text-zam-accentHover hover:bg-zam-messageHover'
                     : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
                 title={scheduleAt !== null

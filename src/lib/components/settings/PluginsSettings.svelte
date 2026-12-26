@@ -1,4 +1,6 @@
 <script lang="ts">
+    import Select from "$lib/components/ui/Select.svelte";
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import { t } from "$lib/i18n";
     import { onMount } from "svelte";
     import {
@@ -657,7 +659,7 @@
                 type="button"
                 onclick={doPush}
                 disabled={syncBusy}
-                class="flex-1 px-3 py-2 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                class="button button-primary flex-1"
             >
                 {t("pluginsSettings.pushToAccount")}
             </button>
@@ -665,7 +667,7 @@
                 type="button"
                 onclick={doPullPreview}
                 disabled={syncBusy}
-                class="flex-1 px-3 py-2 rounded text-sm font-semibold bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary transition-colors disabled:opacity-50"
+                class="button button-secondary flex-1"
             >
                 {t("pluginsSettings.pullFromAccount")}
             </button>
@@ -691,9 +693,7 @@
             </div>
         {/if}
         {#if pullSummary}
-            <div
-                class="p-3 rounded bg-zam-backgroundTertiary space-y-2 text-sm"
-            >
+            <div class="p-3 rounded bg-zam-raised space-y-2 text-sm">
                 <p class="font-semibold text-zam-textPrimary">
                     {t("pluginsSettings.thisPullWill")}
                 </p>
@@ -769,7 +769,7 @@
                         type="button"
                         onclick={doApplyPull}
                         disabled={syncBusy}
-                        class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                        class="button button-primary"
                     >
                         {t("pluginsSettings.apply")}
                     </button>
@@ -780,7 +780,7 @@
                             pullPayload = null;
                             failedPullPayload = null;
                         }}
-                        class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary transition-colors"
+                        class="button button-secondary"
                     >
                         {t("common.cancel")}
                     </button>
@@ -807,7 +807,7 @@
                         {@const hasSettings =
                             (installedPlugins[p.id]?.manifest.settings
                                 ?.length ?? 0) > 0}
-                        <div class="p-3 rounded bg-zam-backgroundTertiary">
+                        <div class="p-3 rounded bg-zam-raised">
                             <div class="flex items-start gap-3">
                                 <div class="flex-1 min-w-0">
                                     <p
@@ -966,14 +966,17 @@
                                             {t(
                                                 "pluginsSettings.autoUpdateThisPlugin",
                                             )}
-                                            <select
+                                            <Select
+                                                label={t(
+                                                    "pluginsSettings.autoUpdateThisPlugin",
+                                                )}
+                                                class="max-w-full"
                                                 value={overrideValue(p.id)}
                                                 onchange={(e) =>
                                                     setOverride(
                                                         p.id,
                                                         e.currentTarget.value,
                                                     )}
-                                                class="text-xs rounded bg-zam-backgroundSecondary text-zam-textMuted border border-zam-divider px-1 py-0.5"
                                             >
                                                 <option value="default"
                                                     >{t(
@@ -999,7 +1002,7 @@
                                                         "pluginsSettings.autoOff",
                                                     )}</option
                                                 >
-                                            </select>
+                                            </Select>
                                         </label>
                                     {/if}
                                     <div
@@ -1041,7 +1044,7 @@
                                                     "pluginsSettings.confirmRemove",
                                                     { name: p.name },
                                                 )}
-                                                class="px-2 py-1 rounded text-xs text-white bg-zam-danger hover:bg-zam-dangerHover transition-colors"
+                                                class="button button-small button-danger"
                                             >
                                                 {t("common.remove")}
                                             </button>
@@ -1099,7 +1102,7 @@
                 </div>
             {/if}
             <div
-                class="flex items-center gap-1 mb-4 p-1 rounded bg-zam-backgroundTertiary"
+                class="flex items-center gap-1 mb-4 p-1 rounded bg-zam-raised"
                 role="tablist"
             >
                 {#each BROWSE_TABS as tab (tab)}
@@ -1178,18 +1181,18 @@
                                             <div
                                                 class="flex items-center gap-2"
                                             >
-                                                <select
+                                                <Select
+                                                    label={t(
+                                                        "pluginsSettings.addWidgetToRoom",
+                                                        { name: widget.name },
+                                                    )}
+                                                    class="flex-1 min-w-0"
                                                     value={widgetTarget[key] ??
                                                         ""}
                                                     onchange={(e) =>
                                                         (widgetTarget[key] =
                                                             e.currentTarget.value)}
-                                                    aria-label={t(
-                                                        "pluginsSettings.addWidgetToRoom",
-                                                        { name: widget.name },
-                                                    )}
                                                     disabled={!targetRooms.length}
-                                                    class="flex-1 min-w-0 text-xs rounded bg-zam-backgroundTertiary text-zam-textPrimary border border-zam-divider px-1 py-1"
                                                 >
                                                     <option value=""
                                                         >{t(
@@ -1202,7 +1205,7 @@
                                                             >{room.name}</option
                                                         >
                                                     {/each}
-                                                </select>
+                                                </Select>
                                                 <button
                                                     type="button"
                                                     onclick={() =>
@@ -1214,7 +1217,7 @@
                                                     disabled={!widgetTarget[
                                                         key
                                                     ] || widgetBusy[key]}
-                                                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                                                    class="button button-small button-primary"
                                                     >{t(
                                                         "pluginsSettings.addToRoom",
                                                     )}</button
@@ -1295,14 +1298,14 @@
                                                         disabled={themeBusy[
                                                             key
                                                         ]}
-                                                        class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                                                        class="button button-small button-primary"
                                                         >{t(
                                                             "pluginsSettings.install",
                                                         )}</button
                                                     >
                                                 {:else}
                                                     <span
-                                                        class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundTertiary text-zam-textMuted"
+                                                        class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-raised text-zam-textMuted"
                                                         >{t(
                                                             "pluginsSettings.installed",
                                                         )}</span
@@ -1314,7 +1317,7 @@
                                                                 setActivePreset(
                                                                     installedName,
                                                                 )}
-                                                            class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary transition-colors"
+                                                            class="button button-small button-secondary"
                                                             >{t(
                                                                 "themeRepo.apply",
                                                             )}</button
@@ -1340,7 +1343,7 @@
                                                                         theme.version,
                                                                 },
                                                             )}
-                                                            class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                                                            class="button button-small button-primary"
                                                             >{t(
                                                                 "pluginsSettings.update",
                                                             )}</button
@@ -1383,7 +1386,7 @@
                                         </div>
                                         {#if alreadyInstalled}
                                             <span
-                                                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundTertiary text-zam-textMuted"
+                                                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-raised text-zam-textMuted"
                                                 >{t(
                                                     "pluginsSettings.installed",
                                                 )}</span
@@ -1394,7 +1397,7 @@
                                                 disabled={installBusy !== null}
                                                 onclick={() =>
                                                     install(repo.ref, entry)}
-                                                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                                                class="button button-small button-primary"
                                                 >{t(
                                                     "pluginsSettings.install",
                                                 )}</button
@@ -1416,7 +1419,7 @@
             >
                 {t("pluginsSettings.localFolder")}
             </p>
-            <div class="p-3 rounded bg-zam-backgroundTertiary space-y-3">
+            <div class="p-3 rounded bg-zam-raised space-y-3">
                 <p class="text-xs text-zam-textPrimary font-medium">
                     {t("pluginsSettings.loadFromFolder")}
                 </p>
@@ -1435,7 +1438,7 @@
                     type="button"
                     onclick={() => chooseFolder()}
                     disabled={localBusy !== null}
-                    class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                    class="button button-primary"
                     >{t("pluginsSettings.chooseFolder")}</button
                 >
                 {#if localError}
@@ -1456,7 +1459,7 @@
             <div class="space-y-2 mb-4">
                 {#each repoList as repo (repo.ref)}
                     <div
-                        class="flex items-center gap-3 p-2 rounded bg-zam-backgroundTertiary"
+                        class="flex items-center gap-3 p-2 rounded bg-zam-raised"
                     >
                         <div class="flex-1 min-w-0">
                             <p class="text-sm text-zam-textPrimary truncate">
@@ -1482,7 +1485,7 @@
                 {/each}
             </div>
 
-            <div class="p-3 rounded bg-zam-backgroundTertiary space-y-3">
+            <div class="p-3 rounded bg-zam-raised space-y-3">
                 <p class="text-xs text-zam-textPrimary font-medium">
                     {t("pluginsSettings.addARepo")}
                 </p>
@@ -1491,10 +1494,11 @@
                 </p>
                 <div class="flex gap-2">
                     <input
+                        enterkeyhint="done"
                         type="text"
                         bind:value={repoInput}
                         placeholder={t("pluginsSettings.ownerRepoOrGithubUrl")}
-                        class="flex-1 px-2.5 py-1.5 rounded bg-zam-backgroundSecondary text-sm text-zam-textPrimary border border-zam-divider focus:border-zam-accent outline-none"
+                        class="field bg-zam-backgroundSecondary flex-1"
                         onkeydown={(e) => {
                             if (e.key === "Enter") submitAddRepo();
                         }}
@@ -1502,7 +1506,7 @@
                     <button
                         type="button"
                         onclick={submitAddRepo}
-                        class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors"
+                        class="button button-primary"
                         >{t("pluginsSettings.addRepo")}</button
                     >
                 </div>
@@ -1523,7 +1527,7 @@
                 <button
                     type="button"
                     onclick={openSync}
-                    class="w-full flex items-center justify-center gap-2 px-4 py-2 rounded bg-zam-backgroundTertiary text-sm font-semibold text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                    class="button button-secondary w-full"
                 >
                     <RefreshCw size={16} />
                     {t("pluginsSettings.syncPlugins")}
@@ -1532,31 +1536,24 @@
                 <button
                     type="button"
                     onclick={disableAll}
-                    class="w-full flex items-center justify-center gap-2 px-4 py-2 rounded bg-zam-backgroundTertiary text-sm font-semibold text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                    class="button button-secondary w-full"
                 >
                     <Power size={16} />
                     {t("pluginsSettings.disableAllPlugins")}
                 </button>
 
-                <div
-                    class="flex items-center gap-3 py-2 border-t border-zam-divider pt-3"
+                <SettingRow
+                    title={t("pluginsSettings.autoUpdatePlugins")}
+                    hint={t(
+                        "pluginsSettings.automaticallyPullNewerVersionsOfRepo",
+                    )}
                 >
-                    <div class="flex-1 min-w-0">
-                        <p class="text-sm text-zam-textPrimary">
-                            {t("pluginsSettings.autoUpdatePlugins")}
-                        </p>
-                        <p class="text-xs text-zam-textMuted">
-                            {t(
-                                "pluginsSettings.automaticallyPullNewerVersionsOfRepo",
-                            )}
-                        </p>
-                    </div>
                     <ToggleSwitch
                         checked={pluginPrefs.autoUpdate}
                         onChange={(next) => toggleAutoUpdate(next)}
                         label={t("pluginsSettings.autoUpdatePlugins")}
                     />
-                </div>
+                </SettingRow>
             </div>
         </section>
     </div>

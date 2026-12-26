@@ -312,7 +312,7 @@
             type="button"
             onclick={() => fileInput?.click()}
             disabled={disabled || uploading}
-            class="shrink-0 px-3 py-2 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-sm font-semibold text-zam-textPrimary disabled:opacity-50"
+            class="button button-secondary shrink-0"
         >
             {chooseLabel}
         </button>
@@ -375,7 +375,7 @@
                     type="button"
                     onclick={normalizeVolume}
                     disabled={disabled || uploading || !loudness}
-                    class="ms-auto px-2 py-1 rounded text-xs text-zam-textPrimary bg-zam-backgroundSecondary hover:bg-zam-messageHover disabled:opacity-50"
+                    class="button button-small button-secondary ms-auto"
                 >
                     {t("packUpload.normalize")}
                 </button>
@@ -405,10 +405,11 @@
             {nameLabel}
         </span>
         <input
+            enterkeyhint="done"
             bind:value={name}
             disabled={disabled || uploading}
             placeholder={namePlaceholder}
-            class="min-w-0 bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50 disabled:opacity-50"
+            class="field min-w-0"
         />
     </label>
 
@@ -421,7 +422,7 @@
             type="button"
             onclick={add}
             disabled={!canAdd}
-            class="px-3 py-1.5 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-sm font-semibold disabled:opacity-50"
+            class="button button-primary"
         >
             {uploading ? t("common.uploading") : t("common.add")}
         </button>

@@ -39,7 +39,6 @@ export type ModalId =
     | "space-add-menu"
     | "account-switcher"
     | "color-picker"
-    | "create-room"
     | "add-room"
     | "invite"
     | "room-directory"
@@ -178,6 +177,9 @@ export const interfaceState = $state({
      *  Popped by Escape / mobile back BEFORE the modal itself closes. Holds
      *  the "go back one level" handler, or null when no sub-page is open. */
     subPageClose: null as null | (() => void),
+    /** Closes a short-lived sheet or confirmation on top of everything else (a
+     *  choice list, "Delete pack?"). Popped before the sub-page and the modal. */
+    sheetClose: null as null | (() => void),
     /** Closes the open thread panel (set by MessageArea while a thread is
      *  open). Dismissed by mobile back after the slots above. */
     threadClose: null as null | (() => void),
@@ -310,6 +312,7 @@ export function openModal(id: ModalId, close: () => void): SlotToken {
     interfaceState.modal = null;
     interfaceState.modalClose = null;
     interfaceState.subPageClose = null;
+    interfaceState.sheetClose = null;
     interfaceState.lightboxOpen = false;
     prev?.();
 
@@ -330,6 +333,7 @@ export function closeModal(): void {
     // dismissTopmost (backdrop click, onClose, a supersede) would otherwise
     // strand a stale handler that swallows one later Escape.
     interfaceState.subPageClose = null;
+    interfaceState.sheetClose = null;
     const close = interfaceState.modalClose;
     modalToken = 0;
     interfaceState.modal = null;
@@ -381,6 +385,29 @@ export function clearSubPageIfOwner(close: () => void): void {
     if (interfaceState.subPageClose === close) {
         interfaceState.subPageClose = null;
     }
+}
+
+/** Claim the topmost layer for a sheet, closing the one that held it. */
+export function openSheet(close: () => void): void {
+    const prev = interfaceState.sheetClose;
+    if (prev === close) return;
+    interfaceState.sheetClose = null;
+    prev?.();
+    interfaceState.sheetClose = close;
+}
+
+/** Close the topmost sheet. Returns false when there was none. */
+export function closeSheet(): boolean {
+    const close = interfaceState.sheetClose;
+    if (!close) return false;
+    interfaceState.sheetClose = null;
+    close();
+    return true;
+}
+
+/** Release the sheet layer without running its handler (unmount). */
+export function clearSheetIfOwner(close: () => void): void {
+    if (interfaceState.sheetClose === close) interfaceState.sheetClose = null;
 }
 
 /** Register the open thread panel's close handler (MessageArea). */
@@ -484,4 +511,26 @@ export function openAppSettingsTab(tab: SettingsTab): void {
     openModal("app-settings", () => {
         interfaceState.settingsInitialTab = null;
     });
+}
+
+/** Keeps `isMobile` and `isTouchscreen` in step with the device. Returns a stop
+ *  function. */
+export function trackViewport(): () => void {
+    const narrow = window.matchMedia("(max-width: 767px)");
+    const coarsePointer = window.matchMedia("(pointer: coarse)");
+    const noHover = window.matchMedia("(hover: none)");
+
+    const update = () => {
+        interfaceState.isMobile = narrow.matches;
+        interfaceState.isTouchscreen = noHover.matches || coarsePointer.matches;
+        if (!narrow.matches) interfaceState.leftOpen = false;
+    };
+    update();
+
+    const queries = [narrow, coarsePointer, noHover];
+    for (const query of queries) query.addEventListener("change", update);
+    return () => {
+        for (const query of queries)
+            query.removeEventListener("change", update);
+    };
 }

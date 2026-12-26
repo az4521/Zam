@@ -70,6 +70,8 @@ export const en = {
     "fileShare.cannotPlay": "Couldn't play this file, so it wasn't shared.",
     "common.joining": "Joining…",
     "common.join": "Join",
+    "common.back": "Back",
+    "common.deleteNamed": 'Delete "{name}"?',
     "common.closeDialog": "Close dialog",
     "common.settings": "Settings",
     "common.searchResults": "Search results",
@@ -120,7 +122,7 @@ export const en = {
     "aboutSettings.automaticUpdates": "Automatic updates",
     "aboutSettings.updateOnMetered": "Update on metered networks",
     "aboutSettings.updateOnMeteredHint":
-        "Also download updates automatically on mobile data and other metered connections. When off, you get a Download button instead.",
+        "Automatic downloads on mobile data too",
     "aboutSettings.version": "Version",
     "aboutSettings.currentVersionV": "Current version v{APP_VERSION}",
     "aboutSettings.checkForUpdates": "Check for updates",
@@ -130,8 +132,7 @@ export const en = {
     "aboutSettings.reloadToUpdate": "Reload to update",
     "aboutSettings.youReOnTheLatestVersion": "You’re on the latest version.",
     "aboutSettings.installApp": "Install app",
-    "aboutSettings.installAppDesc":
-        "Add Zam to your home screen or dock for a full-screen app experience.",
+    "aboutSettings.installAppDesc": "Add Zam to your home screen or dock",
     "aboutSettings.installIosHint": "Tap Share, then Add to Home Screen.",
     "aboutSettings.install": "Install",
     "aboutSettings.credits": "Credits",
@@ -143,7 +144,7 @@ export const en = {
     "aboutSettings.troubleshooting": "Troubleshooting",
     "aboutSettings.clearCacheAndResync": "Clear cache and resync",
     "aboutSettings.reDownloadsYourRoomsFromThe":
-        "Re-downloads your rooms from the server. Fixes rooms that are missing or stuck. You stay signed in.",
+        "Fixes missing or stuck rooms. You stay signed in.",
     "aboutSettings.resyncing": "Resyncing…",
     "aboutSettings.clearCache": "Clear cache",
     "aboutSettings.updateCheckFailed": "Update check failed",
@@ -234,35 +235,31 @@ export const en = {
     // src/lib/components/settings/AppearanceSettings.svelte
     "appearanceSettings.rightAlignMyMessagesBubbleLayout":
         "Right-align my messages",
-    "appearanceSettings.displayYourOwnMessagesOnThe":
-        "Display your own messages on the right",
     "appearanceSettings.bubbleAllMessages": "Bubbles for all messages",
     "appearanceSettings.bubbleAllMessagesDesc":
-        "Show everyone's messages in bubbles, not just your own",
+        "Everyone's messages, not just your own",
     "appearanceSettings.highlightMentions": "Highlight mentions",
     "appearanceSettings.highlightMentionsDesc":
-        "Show a yellow highlight on messages that mention you, reply to you or match your highlight rules. Turn off to hide the highlight completely.",
+        "Mentions, replies and highlight rules in yellow",
     "appearanceSettings.showNameColours": "Show name colours",
     "appearanceSettings.drawPeopleSNamesInThe":
-        "Draw people's names in the colour they picked in their profile. Turn off to use the normal text colour for everyone.",
+        "Names in the colour people picked",
     "appearanceSettings.hideMutedUnread": "Hide unread dots for muted rooms",
     "appearanceSettings.hideMutedUnreadDesc":
-        "Muted rooms don't show as unread in the room list, on Home or on their space. Mentions and rooms you mark as unread still show.",
+        "Mentions and rooms you mark unread still show",
     "appearanceSettings.splitHomeDms": "Separate Direct Messages from Home",
-    "appearanceSettings.splitHomeDmsDesc":
-        "Show direct messages under their own button in the space bar, and only rooms under Home.",
-    "appearanceSettings.spaceClickOverview":
-        "Show space overview instead of opening a room",
+    "appearanceSettings.splitHomeDmsDesc": "Their own button in the space bar",
+    "appearanceSettings.spaceClickOverview": "Show space overview",
     "appearanceSettings.spaceClickOverviewDesc":
-        "Clicking a space, Home or Direct messages in the space bar shows its overview without opening a room. Keyboard switching is unchanged.",
+        "Instead of opening the last room",
     "appearanceSettings.keepRoomListOpen": "Keep room list open",
     "appearanceSettings.roomListStyle": "Room list style",
     "appearanceSettings.roomListStyleHint":
-        "Channels lists rooms in their space's order. Classic puts everything in one list by latest activity, with pictures and the newest message, and DMs mixed in on Home.",
+        "Channels in space order, or one list by latest activity",
     "appearanceSettings.roomListChannels": "Channels",
     "appearanceSettings.roomListClassic": "Classic",
     "appearanceSettings.donTAutoCloseTheRoom":
-        "Don't auto-close the room list when switching between spaces or Home. Opening a room or DM always closes it.",
+        "When switching spaces. Opening a room closes it.",
     "appearanceSettings.timestamps": "Timestamps",
     "appearanceSettings.timeFormat": "Time format",
     "appearanceSettings.dateFormat": "Date format",
@@ -275,24 +272,22 @@ export const en = {
         "Invalid format - use lowercase date-fns tokens like yyyy-MM-dd.",
     "appearanceSettings.alwaysShowAbsoluteDates": "Always show absolute dates",
     "appearanceSettings.replaceTodayAndYesterdayWithThe":
-        'Replace "Today" and "Yesterday" with the full date everywhere.',
+        'Instead of "Today" and "Yesterday"',
     "appearanceSettings.reduceMotion": "Reduce motion",
     "appearanceSettings.minimizeAnimationsAndTransitionsYourDevice":
-        'Minimize animations and transitions. Your device\'s system "reduce motion" setting is always respected as well.',
+        "Your device's own setting always applies too",
     "appearanceSettings.custom": "Custom",
     "appearanceSettings.12Hour": "12-hour",
     "appearanceSettings.24Hour": "24-hour",
     "appearanceSettings.language": "Language",
     "appearanceSettings.layout": "Layout",
     "appearanceSettings.displayLanguage": "Display language",
-    "appearanceSettings.displayLanguageHint":
-        "The language Zam's menus and buttons are shown in. Changing it reloads the app.",
+    "appearanceSettings.displayLanguageHint": "Changing it reloads the app.",
 
     // src/routes/app/+page.svelte
     "appPage.redirecting": "Redirecting…",
 
     // src/lib/components/layout/AppSettings.svelte
-    "appSettings.backToSettings": "Back to settings",
     "appSettings.closeSettings": "Close settings",
     "appSettings.searchSettings": "Search settings…",
     "appSettings.searchSettings2": "Search settings",
@@ -432,15 +427,15 @@ export const en = {
 
     // src/lib/components/messages/CreatePollDialog.svelte
     "createPollDialog.createPoll": "Create poll",
+    "createPollDialog.create": "Create",
+    "createPollDialog.hideResultsUntilClosed":
+        "Hide results until the poll is closed",
     "createPollDialog.question": "Question",
     "createPollDialog.askSomething": "Ask something…",
     "createPollDialog.options": "Options",
     "createPollDialog.option": "Option {value}",
     "createPollDialog.removeOption": "Remove option",
     "createPollDialog.addOption": "+ Add option",
-    "createPollDialog.results": "Results",
-    "createPollDialog.showAsPeopleVote": "Show as people vote",
-    "createPollDialog.hideUntilClosed": "Hide until closed",
     "createPollDialog.allowSelectingMultipleOptions":
         "Allow selecting multiple options",
     "createPollDialog.creating": "Creating…",
@@ -457,6 +452,8 @@ export const en = {
     "cryptoUnavailableBanner.freeUpSpaceFirst": "Free up space first",
     "cryptoUnavailableBanner.syncPaused":
         "Encryption couldn't start, so this session has stopped syncing to keep the encryption keys others send you. Reload to try again.",
+    "cryptoUnavailableBanner.syncPaused.app":
+        "Encryption couldn't start, so this session has stopped syncing to keep the encryption keys others send you. Restart Zam to try again.",
     "cryptoUnavailableBanner.dismissEncryptionWarning":
         "Dismiss encryption warning",
 
@@ -481,8 +478,11 @@ export const en = {
     "soundboard.notFound": "That sound is no longer in the pack.",
     "soundboard.noSounds": "No sounds in this pack",
     "soundboard.deletePack": "Delete pack",
-    "soundboard.confirmDeletePack":
-        'Delete the pack "{name}" and all its sounds?',
+    "soundboard.deletePackDetail":
+        "This deletes the pack and all of its sounds.",
+    "soundboard.normalizeTitle": 'Normalize "{name}"?',
+    "soundboard.normalizeDetail":
+        "Every sound 1 dB or more off the target loudness is re-encoded, which may slightly lower its quality.",
     "soundboard.inheritedFrom": "From {sourceName}",
     "soundboard.addToMine": "Add to mine",
     "soundboard.useEverywhere": "Use in every call",
@@ -524,8 +524,6 @@ export const en = {
     "packUpload.clipping":
         "At this volume the sound will clip. Lower it to avoid distortion.",
     "soundboard.normalize": "Normalize volume",
-    "soundboard.confirmNormalize":
-        'Normalize the volume of "{name}"? Every sound 1 dB or more off the target loudness is re-encoded, which may slightly lower its quality.',
     "soundboard.normalizeProgress": "Normalizing {done} of {total}",
     "soundboard.normalizeStop": "Stop",
     "soundboard.normalizeDone":
@@ -594,14 +592,14 @@ export const en = {
     "gpuDebug.title": "GPU",
     "gpuDebug.hardwareAcceleration": "Hardware acceleration",
     "gpuDebug.hardwareAccelerationHint":
-        "Turn this off if videos show up black or the window draws wrongly. Applies after a restart.",
+        "Turn off if videos are black. Needs a restart.",
     "gpuDebug.gameAuto": "Pause the GPU while a game runs",
     "gpuDebug.gameAutoHint":
         "If the GPU keeps crashing while a game is running (the game holds its memory), Zam restarts without hardware acceleration and restarts again with it once the game closes. Needs game detection in Settings > General. Waits for the end of a call.",
     "gpuDebug.gameAutoActive": "Running without the GPU until the game closes.",
     "gpuDebug.nvidiaVideo": "NVIDIA video decoding",
     "gpuDebug.nvidiaVideoHint":
-        "Decodes video on NVIDIA GPUs through Chromium's Vulkan renderer. Automatic turns it on when an NVIDIA GPU drives your screens. On Wayland, Vulkan is not used and Automatic leaves it off; choosing Vulkan there tries hardware decoding through OpenGL instead (experimental).",
+        "Automatic uses Vulkan, except on Wayland, where it is off",
     "gpuDebug.nvidiaVideoActive": "In use now.",
     "gpuDebug.nvidiaVideoInactive": "Not in use now.",
     "gpuDebug.nvidiaVideoFailed":
@@ -617,7 +615,7 @@ export const en = {
     "gpuDebug.decodeUnsupported": "Not supported",
     "gpuDebug.videoEncode": "Hardware video encoding",
     "gpuDebug.videoEncodeHint":
-        "Encodes your camera and screen share on the GPU for the codecs your driver supports. Turn this off if others see a black, frozen or corrupted stream from you. Applies after a restart.",
+        "Turn off if others see a broken picture. Needs a restart.",
     "gpuDebug.videoEncodeCrashed":
         "Turned off automatically because the graphics driver crashed while encoding. Comes back on after a driver update, or turn it on again to retry.",
     "gpuDebug.videoEncoding": "Video encoding",
@@ -628,12 +626,12 @@ export const en = {
         "Breaks down the memory Zam's processes use, including video memory in the GPU process, by what holds it. Measure with the screen showing the problem, then copy the report into a bug report.",
     "gpuDebug.repaint": "Repaint",
     "gpuDebug.repaintHint":
-        "Restarts the GPU process so the window is drawn again from scratch. Use it if parts of the window show as black or white boxes or in the wrong place, which can happen after running out of video memory. Calls keep going. Also in the tray menu.",
+        "Redraws the window if parts look wrong. Calls keep going.",
     "gpuDebug.memoryMeasure": "Measure",
     "gpuDebug.memoryMeasuring": "Measuring…",
     "gpuDebug.memoryRecord": "Record memory over time",
     "gpuDebug.memoryRecordHint":
-        "Takes the memory report on an interval and keeps going with Settings closed, so you can use Zam normally and come back. Shows the first, lowest, highest and latest size of each, and saves every sample as a CSV for graphing.",
+        "Keeps sampling with Settings closed. Saves a CSV.",
     "gpuDebug.memoryRecordInterval": "Interval",
     "gpuDebug.memoryRecordEvery": "Every {seconds} s",
     "gpuDebug.memoryRecordStart": "Record",
@@ -647,12 +645,12 @@ export const en = {
     "gpuDebug.encodeTestResult": "{chunks} chunks, {ms} ms per frame",
     "gpuDebug.skiaGraphite": "Skia Graphite renderer (experimental)",
     "gpuDebug.skiaGraphiteHint":
-        "Draws the interface with Chromium's newer Graphite renderer instead of Ganesh. Turn this on to test rendering, or off if the window flickers or draws wrongly. Needs hardware acceleration. Applies after a restart.",
+        "Turn off if the window flickers. Needs a restart.",
     "gpuDebug.skiaGraphiteFailed":
         "Turned off automatically because it failed to start or crashed the GPU process. Turn it on again to retry.",
     "gpuDebug.nvidiaEncode": "NVIDIA video encoding (experimental)",
     "gpuDebug.nvidiaEncodeHint":
-        "Encodes H.264 calls and screen shares with NVENC, through Zam's own VA-API driver. Video decoding stays as set above. Applies after a restart.",
+        "H.264 calls and screen shares with NVENC. Needs a restart.",
     "gpuDebug.featureStatus": "Feature status",
     "gpuDebug.details": "Details",
     "settingsNav.keybinds": "Keybinds",
@@ -674,7 +672,7 @@ export const en = {
     "keybinds.pushToMuteHint": "Your mic is muted while this is held.",
     "keybinds.globalVoice": "Work when Zam isn't focused",
     "keybinds.globalVoiceHint":
-        "Push to talk, push to mute, toggle mute, toggle deafen and toggle streamer mode also work while you're in another app. Zam only listens for the keys bound to them, and doesn't stop other apps getting them.",
+        "Voice and streamer mode keys work in other apps too",
     "keybinds.globalWayland":
         "Not available here: this Wayland desktop doesn't offer global shortcuts to apps (the GlobalShortcuts portal), so voice shortcuts only work while Zam is focused.",
     "keybinds.globalPermission":
@@ -683,7 +681,7 @@ export const en = {
     "keybinds.globalError":
         "Zam couldn't start listening for keys in other apps ({error}). Voice shortcuts work while Zam is focused.",
     "keybinds.globalPortalHint":
-        "Push to talk, push to mute, toggle mute, toggle deafen and toggle streamer mode also work while you're in another app. On Wayland your desktop runs these shortcuts for Zam: it may ask you to confirm them or pick other keys, and other apps stop getting those keys.",
+        "Works in other apps. Your desktop may ask you to confirm the keys.",
     "keybinds.globalPortalAssigned": "Keys your desktop assigned:",
     "keybinds.globalPortalMouse":
         "Mouse buttons can't be desktop shortcuts: pick a key for them in your desktop's settings.",
@@ -762,20 +760,20 @@ export const en = {
     "debugSettings.showAllEvents": "Show all events",
     "debugSettings.orderHints": "Message order hints",
     "debugSettings.orderHintsHint":
-        "Zam adds a hint to your messages saying what was at the bottom of your chat log, and puts other Zam users' messages below the one they name. Off, messages show in the server's order, as in Element.",
+        "Sort by what each sender saw last, not server order",
     "debugSettings.disableGallerySend": "Don't send galleries",
     "debugSettings.disableGallerySendHint":
-        "Attachments picked together normally go as one gallery message with one caption (MSC4274, sent as dm.filament.gallery). On, each goes as its own message instead. Galleries from others are still shown.",
+        "Send each file as its own message, not as one gallery (MSC4274)",
     "debugSettings.preUploadAttachments": "Upload attachments before sending",
     "debugSettings.preUploadAttachmentsHint":
-        "Starts uploading files as soon as they are added, so sending is faster. Files you remove before sending still count toward your server's upload limit. Turn off to save data.",
+        "Faster sending. Removed files still use your upload quota.",
     "debugSettings.matrixUriRoomLinks": "Room links as matrix: URIs",
     "debugSettings.matrixUriRoomLinksHint":
-        "Rooms picked with # are sent as matrix: links instead of matrix.to links. Some other clients can't open matrix: links.",
+        "Instead of matrix.to. Some clients can't open them.",
     "debugSettings.nativeMessageMenuOnDesktop":
         "Native message menu on desktop",
     "debugSettings.nativeMessageMenuOnDesktopHint":
-        "Right-clicking a message opens the system menu instead of Zam's. Without this, right-click again while Zam's menu is open for the system menu.",
+        "Right-click opens the system menu instead of Zam's",
     "debugSettings.imageMaxMegabytes": "Max image size (MB)",
     "debugSettings.imageMaxMegabytesHint":
         "Larger images show a download card instead of loading. 0 = no limit.",
@@ -786,7 +784,7 @@ export const en = {
         "Your homeserver doesn't support sticky events.",
     "debugSettings.stickyCallMembership": "Sticky call membership",
     "debugSettings.stickyCallMembershipHint":
-        "Join calls with a sticky m.rtc.member event (MSC4354) instead of an m.call.member state event. Clients that only read state events, including Zam before 1.51, won't see you in the call. Applies from your next call.",
+        "MSC4354. Clients that only read room state won't see you.",
     "debugSettings.indexSync": "Message index sync",
     "debugSettings.indexSyncHint":
         "Search-index entries are traded with your other verified sessions. Both sessions need to be running this version. Sessions: eligible / verified / all. Chunks: sent / received.",
@@ -845,20 +843,20 @@ export const en = {
         "Display every Matrix timeline event in the chat log.",
     "debugSettings.ignoreCodecSupport": "Ignore reported codec support",
     "debugSettings.ignoreCodecSupportHint":
-        "Send the picked codec even if others say they can't decode it, and accept every codec this device lists (including ones blocked as broken). For testing, e.g. HEVC on Linux.",
+        "Send the picked codec even if others can't play it",
     "debugSettings.h264ProfileFix": "GPU H.264 profile fix",
     "debugSettings.h264ProfileFixHint":
-        "Calls use the GPU H.264 encoder even when the server answers with Constrained Baseline, which Chromium encodes in software. Turn off to see the encoder a call gets without it. On Windows desktop the Chromium flag changes after a restart.",
+        "Keep GPU H.264 when the server asks for Constrained Baseline",
     "debugSettings.voiceProcessing": "Voice processing",
     "debugSettings.pauseGate": "Pause gate",
     "debugSettings.pauseGateHint":
-        "Takes an extra 20 dB off pauses after noise removal. Off by default; may clip quiet word starts.",
+        "20 dB quieter pauses. May clip soft word starts.",
     "debugSettings.noiseAttenuationLimit": "Noise removal limit: {value} dB",
     "debugSettings.noiseAttenuationLimitHint":
-        "The most the noise filter (DeepFilterNet3 or DPDFNet) may take off any part of the signal (default {value}). 100 is unlimited.",
+        "For DeepFilterNet3 and DPDFNet. 100 is unlimited (default {value}).",
     "debugSettings.soundboardInterval": "Soundboard interval: {value} ms",
     "debugSettings.soundboardIntervalHint":
-        "Shortest gap between one person's soundboard sounds. Others' sounds that come faster are ignored (default 250).",
+        "Faster sounds from one person are ignored (default 250)",
     "debugSettings.syncStatus": "Sync Status",
     "debugSettings.clientLogs": "Client logs",
     "debugSettings.clientLogsHint":
@@ -869,7 +867,7 @@ export const en = {
     "debugSettings.clientLogsSaveFailed": "Couldn't save the logs",
     "debugSettings.webViewDebugging": "WebView debugging",
     "debugSettings.webViewDebuggingHint":
-        "Lets a computer connected over USB inspect the app at chrome://inspect. Stays on across restarts until you turn it off.",
+        "Inspect over USB at chrome://inspect. Stays on after restarts.",
     "debugSettings.syncLog": "Sync log",
     "debugSettings.syncLogEmpty":
         "Nothing logged yet. Restarts, failed requests and timeline resets show up here.",
@@ -883,7 +881,7 @@ export const en = {
     "debugSettings.copyTiming": "Copy timing",
     "debugSettings.useSlidingSync": "Use sliding sync",
     "debugSettings.experimentalLoadsRoomsInAGrowing":
-        "Experimental. Loads rooms in a growing window. Reloads the app to apply.",
+        "Experimental. Changing it reloads the app.",
     "debugSettings.pushStatus": "Push Status",
     "debugSettings.lastError": "Last error: {lastError}",
     "debugSettings.runDiagnostics": "Run diagnostics",
@@ -933,7 +931,7 @@ export const en = {
     "debugSettings.no": "No",
     "debugSettings.hideUpdatePrompts": "Hide update prompts",
     "debugSettings.hideUpdatePromptsHint":
-        "Stops the update banner and toast. Updates are still checked for, and still install on their own when automatic updates are on.",
+        "No banner or toast. Automatic updates still install.",
     "debugSettings.gatewayUrl": "Gateway URL",
     "debugSettings.appId2": "App ID",
     "debugSettings.notificationPermission": "Notification permission",
@@ -989,6 +987,7 @@ export const en = {
 
     // src/lib/components/messages/ForwardMessageDialog.svelte
     "forwardMessageDialog.forwardMessage": "Forward message",
+    "forwardMessageDialog.directMessage": "Direct message",
     "forwardMessageDialog.searchRooms": "Search rooms",
     "forwardMessageDialog.noJoinedRoomsFound": "No joined rooms found",
     "forwardMessageDialog.forwarding": "Forwarding…",
@@ -1033,7 +1032,7 @@ export const en = {
     "proxySettings.applyFailed": "Couldn't apply: {error}",
     "generalSettings.minimiseToTrayOnClose": "Minimise to tray on close",
     "generalSettings.keepZamRunningInTheSystem":
-        "Keep Zam running in the system tray when you close the window instead of quitting. Use the tray icon to reopen or quit.",
+        "Keep Zam in the system tray instead of quitting",
     "generalSettings.runAtStartup": "Run at startup",
     "generalSettings.startZamWhenYouLogIn":
         "Start Zam when you log in to your computer.",
@@ -1048,13 +1047,12 @@ export const en = {
     "richPresence.heading": "Rich presence",
     "richPresence.share": "Share what you're doing",
     "richPresence.shareHint":
-        "Let apps on this computer show on your profile what you're playing or listening to. Every app is allowed by default; switch off the ones you don't want below.",
+        "From apps on this computer. Switch them off one by one below.",
     "richPresence.arrpc": "Apps that use Discord Rich Presence",
-    "richPresence.arrpcHint":
-        "Also accept apps that report to Discord. If Discord is running, apps usually report to it first, so this works best with Discord closed.",
+    "richPresence.arrpcHint": "Works best with Discord closed",
     "richPresence.scan": "Detect games",
     "richPresence.scanHint":
-        "Look for running games on this computer, so ones that report nothing show up too. This reads the list of running programs every few seconds.",
+        "Checks the list of running programs every few seconds",
     "richPresence.scanNeedsPermission":
         "The Flatpak sandbox cannot see other programs. To let Zam look for games, run this command, then restart Zam:",
     "richPresence.scanGrantCommand":
@@ -1062,7 +1060,7 @@ export const en = {
     "richPresence.scanFailed": "Couldn't look for games: {error}",
     "richPresence.media": "Report media playback",
     "richPresence.mediaHint":
-        "Show the song or video that a media player on this computer is playing, from the system's now-playing info. Each player is allowed by default once this is on; switch off the ones you don't want below.",
+        "Songs and videos. Switch players off one by one below.",
     "richPresence.mediaFailed": "Couldn't read media playback: {error}",
     "richPresence.socket": "Also listening on {path}.",
     "richPresence.arrpcNeedsShare": "Turn on sharing first.",
@@ -1072,8 +1070,7 @@ export const en = {
     "richPresence.hostNeedsPermission":
         "The Flatpak sandbox cannot control other programs. To let Zam do this, run this command, then restart Zam:",
     "richPresence.fake": "Pretend Discord is running",
-    "richPresence.fakeHint":
-        "Some apps refuse to send Rich Presence unless a process named Discord is running. This starts an idle one, only while Discord itself isn't running.",
+    "richPresence.fakeHint": "Some apps only share while Discord seems to run",
     "richPresence.fakeFailed": "Couldn't start it: {error}",
     "richPresence.discordFirst":
         "Discord started before Zam, so apps report to Discord and Zam doesn't see them.",
@@ -1084,7 +1081,7 @@ export const en = {
     "richPresence.restartDiscordFailed": "Couldn't restart Discord: {error}",
     "richPresence.autoRestart": "Restart Discord automatically",
     "richPresence.autoRestartHint":
-        "When Zam starts and Discord is already running ahead of it, close and reopen Discord so apps report to Zam. This ends any call or stream you're in. Happens once each time Zam starts.",
+        "Once per Zam start. Ends any Discord call or stream.",
     "richPresence.publishFailed": "Couldn't update your profile.",
     "richPresence.gameList": "Game list: {count} games, updated {when}",
     "richPresence.gameListDownloading":
@@ -1116,8 +1113,7 @@ export const en = {
     "richPresence.viaWidget": "Matrix widget",
     "richPresence.widgetsTitle": "Matrix widgets",
     "richPresence.widgetsToggle": "Share the widget you have open",
-    "richPresence.widgetsHint":
-        "Shows the name of an open room widget, such as a game or whiteboard. The room is never shared.",
+    "richPresence.widgetsHint": "Shows the widget's name, never the room",
     "richPresence.widget.details": "Using a widget",
     "richPresence.blocked": "Blocked",
     "richPresence.allowed": "Allowed",
@@ -1155,7 +1151,7 @@ export const en = {
     "settingsSearch.encryptFavouriteGifs": "Encrypt favourite GIFs",
     "privateData.toggleLabel": "Encrypt favourite GIFs",
     "privateData.toggleHelp":
-        "Hides your favourite GIFs from the homeserver. Other devices need your recovery key or a verified session to read them, and older Zam versions won't see them.",
+        "Other devices need your recovery key to read them",
     "privateData.offWarning":
         "Turning this off makes your favourite GIFs readable by the homeserver again.",
     "privateData.turnOff": "Turn off encryption",
@@ -1209,8 +1205,8 @@ export const en = {
     "imagePackEditor.alreadyInYourPack": "Already in your pack.",
     "imagePackEditor.editDetails": "Edit details",
     "imagePackEditor.deletePack": "Delete pack",
-    "imagePackEditor.confirmDeletePack":
-        'Delete the pack "{name}" and all of its images?',
+    "imagePackEditor.deletePackDetail":
+        "This deletes the pack and all of its images.",
     "imagePackEditor.useInAllRooms": "Use in all my rooms",
     "imagePackEditor.useInAllRoomsHint":
         "Its emoji and stickers show up everywhere you chat.",
@@ -1242,6 +1238,7 @@ export const en = {
     "inboxPanel.roomInvitesWillAppearHere": "Room invites will appear here.",
     "inboxPanel.pendingInvites": "Pending invites: {length}",
     "inboxPanel.invitedBy": "Invited by {sender}",
+    "inboxPanel.invitedYou": "{sender} invited you",
     "inboxPanel.ignore": "Ignore",
     "inboxPanel.accept": "Accept",
     "inboxPanel.pendingJoinRequests": "Pending join requests: {length}",
@@ -1306,7 +1303,7 @@ export const en = {
     "lightbox.actualSize": "Actual size",
     "messagesMediaSettings.fitImagesToScreen": "Fit images to the screen",
     "messagesMediaSettings.fitImagesToScreenDescription":
-        "In the image viewer, enlarge images smaller than the screen to fill it. The viewer's fit button switches this for the image you're looking at.",
+        "Enlarge small images in the image viewer",
 
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "YouTube video",
@@ -1374,6 +1371,7 @@ export const en = {
     "loginView.homeserver": "Homeserver",
     "loginView.username": "Username",
     "loginView.password": "Password",
+    "loginView.showPassword": "Show password",
     "loginView.registrationToken": "Registration Token",
     "loginView.ifRequired": "(if required)",
     "loginView.leaveBlankIfNotRequired": "Leave blank if not required",
@@ -1421,8 +1419,7 @@ export const en = {
     "loginView.oauthRegistrationNetworkError":
         "Zam could not reach the server to register for sign-in. Check your connection and try again.",
     "loginView.checkingServer": "Checking server…",
-    "loginView.homeserverHint":
-        "The server your account is on: the part after the colon in @you:server.",
+    "loginView.homeserverHint": "The part after the colon in @you:server.",
     "loginView.homeserverHintRegister":
         "Your account lives on this server. Not sure? matrix.org is free and open to everyone.",
     "loginView.oauthLoginExplainer":
@@ -1621,7 +1618,7 @@ export const en = {
     "membershipLine.reason": "Reason: {reason}",
     "messagesMediaSettings.pingOnReply": "Ping on reply",
     "messagesMediaSettings.pingOnReplyDescription":
-        "New replies ping the author of the message you reply to, like an @mention. You can still turn it off per reply from the reply bar.",
+        "Replies ping the author. You can change it per reply.",
     "messageInput.pingOn": "@ ON",
     "messageInput.pingOff": "@ OFF",
     "messageInput.pingOnTitle": "Ping the author",
@@ -1650,7 +1647,7 @@ export const en = {
         "Select a room to start chatting",
     "messageInput.replyInThread": "Reply in thread...",
     "messageInput.replyTo": "Reply to {replyTargetName}...",
-    "messageInput.message": "Message #{roomName}",
+    "messageInput.message": "Message {roomName}",
     "messageInput.isNotAValidUser": '"{token}" is not a valid user',
     "messageInput.noRoomSelected": "No room selected",
     "messageInput.isNotInThisRoom": "{userId} is not in this room",
@@ -1833,63 +1830,63 @@ export const en = {
     "messagesMediaSettings.messages": "Messages",
     "messagesMediaSettings.showMatrixIds": "Show Matrix IDs",
     "messagesMediaSettings.showFullMatrixIdsLikeUser":
-        "Show full Matrix ids like @user:server instead of display names throughout the app.",
+        "@user:server instead of display names",
     "messagesMediaSettings.readReceiptAvatars": "Read receipt avatars",
     "messagesMediaSettings.showWhoHasReadEachMessage":
-        "Show who has read each message as small avatars underneath it. This only changes what you see on this device - to stop others seeing how far you've read, use Private read receipts in Privacy & Safety.",
+        "Who has read each message. Others still see yours.",
     "messagesMediaSettings.holdToOpenMessageMenu": "Hold to open message menu",
     "messagesMediaSettings.onTouchDevicesOpenAMessage":
-        "On touch devices, open a message's actions by holding it instead of tapping. When off, a tap opens the menu.",
+        "On touchscreens. When off, a tap opens the menu.",
     "messagesMediaSettings.checkSpelling": "Check spelling",
     "messagesMediaSettings.underlineMisspelledWordsAnd":
-        "Underline misspelled words and offer corrections while you type. Turn off to stop spellcheck and keyboard autocorrect in the message editors on this device.",
+        "Also controls keyboard autocorrect on this device",
     "messagesMediaSettings.linkPreviews": "Link previews",
     "messagesMediaSettings.whenOffNoLinkPreviewIs":
-        "When off, no link preview is loaded and your homeserver never fetches the linked page on your behalf. Control where preview media loads from in Privacy & Safety.",
+        "When off, your homeserver never fetches linked pages",
     "messagesMediaSettings.sendLinkPreviews":
         "Attach link previews to messages I send",
     "messagesMediaSettings.sendLinkPreviewsDescription":
-        "Builds a preview of each link and sends it with the message, so other clients can show it without fetching the page. On desktop and Android the page is fetched from this device, so the linked site sees your IP address; on the web your homeserver fetches it.",
+        "In the desktop and Android apps, linked sites see your IP",
     "messagesMediaSettings.autoplayGifVideos": "Autoplay GIF videos",
     "messagesMediaSettings.autoplayGifVideosDescription":
-        "Videos sent as GIFs start playing on their own. When off, click one to play it.",
+        "When off, tap one to play it",
     "messagesMediaSettings.pauseVideosOffScreen": "Pause videos off-screen",
     "messagesMediaSettings.pauseAPlayingVideoWhenIt":
-        "Pause a playing video when it scrolls out of view to save battery. You restart it yourself when you scroll back.",
+        "Saves battery. You restart it yourself.",
     "messagesMediaSettings.sendVideosThatStreamFaster":
         "Send videos that stream faster",
     "messagesMediaSettings.rearrangeMp4VideosYouSend":
-        "Rearrange MP4 videos you send so they can start playing while they download. Nothing is re-encoded and the picture is unchanged. Turn this off to send files exactly as they are.",
+        "MP4 videos can play while they download. Same quality.",
     "messagesMediaSettings.sendPhotosThatAppearSooner":
         "Send photos that appear sooner",
     "messagesMediaSettings.rewriteJpegPhotosYouSend":
-        "Rewrite JPEG photos you send so people see the whole picture straight away and it sharpens as it downloads. Nothing is re-encoded and the picture is unchanged. Turn this off to send files exactly as they are.",
+        "JPEG photos sharpen as they load. Same quality.",
     "messagesMediaSettings.removeLocationAndMetadata":
         "Remove location and other metadata from uploads",
     "messagesMediaSettings.stripMetadataDescription":
-        "Strip EXIF, GPS location, camera details and other hidden metadata from photos and videos you send. The picture is unchanged, and the rotation is kept so photos still show upright.",
+        "GPS location, camera details and other hidden data",
     "messagesMediaSettings.stripMetadataWarning":
         "Warning: with this off, files you send can leak your personal information, including the location where they were taken.",
     "messagesMediaSettings.hideRecentEmoji": "Hide recently used emoji section",
     "messagesMediaSettings.hideRecentEmojiDescription":
-        "Don't show the emoji you used last at the top of the emoji picker.",
+        "At the top of the emoji picker",
     "messagesMediaSettings.recentEmojiCount": "Recently used emoji shown",
     "messagesMediaSettings.recentEmojiCountDescription":
-        "How many of the emoji you used last appear at the top of the emoji picker.",
+        "At the top of the emoji picker",
     "messagesMediaSettings.quickReactions": "Quick reactions",
     "messagesMediaSettings.quickReactionsDescription":
-        "Your most recently used emoji as one-click reactions in the message hover bar (desktop). The right-click menu also offers them.",
+        "Recent emoji as one-click reactions in message menus",
     "messagesMediaSettings.quickReactionsOff": "Off",
     "messagesMediaSettings.randomizeFileNames": "Randomize file names",
     "messagesMediaSettings.randomizeFileNamesDescription":
-        "Upload files under a random name made of letters and numbers instead of their real name. The file extension is kept, including ones like .tar.gz.",
+        "Random letters and numbers. Keeps the extension.",
     "messagesMediaSettings.sendGifsAsGifv": "Send GIFs as GIF videos",
     "messagesMediaSettings.sendGifsAsGifvDescription":
-        "Animated GIFs are converted to a looping, silent WebM video before sending. Much smaller, and keeps transparency. Other apps may show it as a normal video.",
+        "Much smaller. Some apps show a normal video.",
     "messagesMediaSettings.discordImportTitle":
         "Import favourites from Discord",
     "messagesMediaSettings.discordImportDescription":
-        "Copies the GIFs favourited in the Discord desktop app on this computer. GIFs uploaded to Discord are copied only when a refresh service is set below.",
+        "From the Discord app. Uploaded GIFs need a refresh service.",
     "messagesMediaSettings.discordImportButton": "Import",
     "messagesMediaSettings.discordImportBusy": "Checking links...",
     "messagesMediaSettings.discordImportChecking":
@@ -1974,7 +1971,7 @@ export const en = {
     "notificationSettings.pushService": "Push Service",
     "notificationSettings.pushServiceLabel": "Delivered through",
     "notificationSettings.pushServiceDescription":
-        "How notifications reach this device while the app is closed. UnifiedPush works without Google services, through a distributor app such as ntfy.",
+        "Used while the app is closed. UnifiedPush works without Google.",
     "notificationSettings.pushServiceAutomatic": "Automatic",
     "notificationSettings.pushServiceFcm": "Google (Firebase)",
     "notificationSettings.pushServiceFcmUnavailable":
@@ -1997,15 +1994,15 @@ export const en = {
     "notificationSettings.desktopAlerts": "Desktop alerts",
     "notificationSettings.popUpAndTaskbarFlash": "Pop-up and taskbar flash",
     "notificationSettings.whichNotificationsShowASystemPop":
-        "Which notifications show a system pop-up and flash the taskbar icon while the window is in the background.",
+        "While Zam is in the background",
     "notificationSettings.popUps": "Pop-ups",
     "notificationSettings.popUpNotifications": "Pop-up notifications",
     "notificationSettings.whichNotificationsShowASystemPopUp":
-        "Which notifications show a system pop-up while the app is in the background.",
+        "While Zam is in the background",
     "notificationSettings.multipleDevices": "Multiple Devices",
     "notificationSettings.quietOnMyOtherDevices": "Quiet on my other devices",
     "notificationSettings.whileYouReActivelyUsingOne":
-        "While you're actively using one device, the others skip the notification sound and pop-up until that device has been idle this long. Applies to every device on your account; notifications still appear in your inbox and unread counts are unchanged.",
+        "Until the device you use has been idle this long",
     "notificationSettings.custom": "Custom…",
     "notificationSettings.customQuietDurationInMinutes":
         "Custom quiet duration, in minutes",
@@ -2054,15 +2051,14 @@ export const en = {
     "notificationSettings.accountNotificationsOff":
         "Notifications are turned off for this account",
     "notificationSettings.accountNotificationsOffDetail":
-        "Every notification for this account is switched off on the server, probably from another app, so nothing notifies on any device whatever the settings below say.",
+        "Off on the server, so no device notifies",
     "notificationSettings.accountNotifications":
         "Notifications for this account",
-    "notificationSettings.accountNotificationsDetail":
-        "Turns notifications on or off for this account on all your devices.",
+    "notificationSettings.accountNotificationsDetail": "On all your devices",
     "notificationSettings.thisDeviceNotifications":
         "Notifications on this device",
     "notificationSettings.thisDeviceNotificationsDetail":
-        "Turns off pop-ups, sounds and push on this device only. Your other devices keep notifying.",
+        "Pop-ups, sounds and push. Other devices keep notifying.",
     "notificationSettings.couldNotUpdateNotifications":
         "Couldn't update notification settings",
     "notificationSettings.turnOn": "Turn on",
@@ -2102,7 +2098,7 @@ export const en = {
     "notificationSettings.iosPushSendUnencryptedLabel":
         "Send unencrypted message details through push relay",
     "notificationSettings.iosPushSendUnencryptedDescription":
-        "Include sender names, room names, and unencrypted message text in Bark/ntfy banners instead of generic alerts.",
+        "Names and unencrypted text go through the gateway",
     "notificationSettings.iosPushSendUnencryptedWarning":
         'Privacy warning: Turning this on sends sender names, room names, and message text from unencrypted rooms through the Sygnal push gateway, Bark/ntfy, and Apple APNs. Encrypted rooms still only expose sender and room metadata and display "Encrypted message". Leave this off to keep pushes event-ID only.',
     "notificationSettings.iosPushPwaDescription":
@@ -2140,8 +2136,9 @@ export const en = {
         "Could not refresh server notifications. Tap to retry.",
     "notificationsPanel.noNotifications": "No notifications.",
     "notificationsPanel.jumpToMessage": "Jump to message:",
-    "notificationsPanel.in": "in #{roomName}",
     "notificationsPanel.message": "(message)",
+    "notificationsPanel.invitedYouTo": "Invited you to {roomName}",
+    "notificationsPanel.unread": "Unread",
 
     // src/lib/components/messages/OutboxStrip.svelte
     "outboxStrip.queued": "Queued",
@@ -2286,15 +2283,12 @@ export const en = {
 
     // src/lib/components/messages/PollBody.svelte
     "pollBody.finalResults": "Final results",
-    "pollBody.livePoll": "Live poll",
     "pollBody.resultsAreRevealedWhenThePoll":
         "Results are revealed when the poll ends",
     "pollBody.chooseUpTo": "· choose up to {maxSelections}",
     "pollBody.selected": "selected",
     "pollBody.submitting": "Submitting…",
     "pollBody.submitVote": "Submit vote",
-    "pollBody.votesAreHidden": "Votes are hidden",
-    "pollBody.savingVote": "· saving vote…",
     "pollBody.closeThisPoll": "Close this poll?",
     "pollBody.closing": "Closing…",
     "pollBody.closePoll": "Close poll",
@@ -2326,32 +2320,32 @@ export const en = {
     "privacySafetySettings.indexEncryptedRooms":
         "Index encrypted rooms on this device",
     "privacySafetySettings.indexEncryptedRoomsHint":
-        "Keeps a compressed copy of your encrypted rooms' messages on this device so search and the media list work in them. History is fetched slowly in the background. Turning this off deletes the copy.",
+        "Makes them searchable. Turning it off deletes the copy.",
     "privacySafetySettings.pauseIndexOnMetered":
         "Pause background indexing on metered connections",
     "privacySafetySettings.pauseIndexOnMeteredHint":
-        "Waits for Wi-Fi before fetching history and syncing the index with your other devices when you're on mobile data or Data Saver. Turn off to keep going on any connection.",
+        "Waits for Wi-Fi on mobile data or Data Saver",
     "privacySafetySettings.backgroundHistoryPrefetch":
         "Download room history in the background",
     "privacySafetySettings.backgroundHistoryPrefetchHint":
-        "Prefetches older encrypted messages while the app is closed so search finishes sooner (on Android, only while charging). Turn off to only index while the app is open.",
+        "Search finishes sooner. On Android, only while charging.",
     "privacySafetySettings.letOthersInARoomSee":
-        "Let other people in a room see when you are typing. Turn off to type without anyone being told.",
+        "Others in the room see when you type",
     "privacySafetySettings.hideYourReadReceiptsFromOther":
-        "Hide your read receipts from other users. Your unread counts still work; others just can't see how far you've read.",
+        "Others can't see how far you've read. Rooms can override it.",
     "privacySafetySettings.streamerMode": "Streamer mode",
     "privacySafetySettings.streamerModeHint":
-        "Blurs your account ID, email addresses and recovery key, other people's profile pictures, DM names and member list names, and hides message text in notifications, so nothing private shows up on a stream. Applies to this device only.",
+        "Blurs names, pictures and account details on this device",
     "privacySafetySettings.hideFromCapture": "Hide Zam from screen capture",
     "privacySafetySettings.hideFromCaptureHint":
-        "Screenshots, screen recordings and screen shares show whatever is behind Zam's windows instead of Zam, while you still see it normally. This also stops you capturing Zam yourself. On macOS, some newer capture apps can still see it. Applies to this device only.",
+        "From screenshots and shares, yours too. Not from every macOS app.",
     "privacySafetySettings.hideMessageTextInNotifications":
         "Hide message text in notifications",
     "privacySafetySettings.notificationsOnThisDeviceSayWho":
-        "Notifications on this device say who messaged you, but not what they said. The sender and room names are still shown. Applies to this device only.",
+        "Shows only the sender and room, on this device",
     "privacySafetySettings.gifPickerMedia": "GIF picker media",
     "privacySafetySettings.gifPickerMediaHint":
-        'Favourite GIFs from Tenor, GIPHY and KLIPY links. "Direct" loads them straight from those sites, so they keep working when your homeserver\'s media is slow or down, and those sites learn your IP address when you open the picker. "Homeserver" only loads the copy saved when you starred them. KLIPY search results always come from KLIPY.',
+        '"Direct" loads from the GIF sites, which see your IP',
     "privacySafetySettings.gifPickerDirect": "Direct",
     "privacySafetySettings.gifPickerDirectTitle":
         "Load favourite GIFs straight from Tenor, GIPHY and KLIPY",
@@ -2360,7 +2354,7 @@ export const en = {
         "Only load the copy saved with each favourite",
     "privacySafetySettings.linkPreviewMedia": "Link preview media",
     "privacySafetySettings.previewImagesAndVideosUsuallyCome":
-        'Images and videos on ordinary link previews come through your homeserver. "All" also loads YouTube players, X/Twitter cards, and Tenor, GIPHY and KLIPY GIFs straight from those sites, so they learn your IP address and when you read the message. "Homeserver only" holds those back; "Off" also holds back what your server serves. Either way, each affected preview keeps a button to load its media. The link-preview on/off switch lives in Messages & Media.',
+        '"All" also loads from other sites, which see your IP',
     "privacySafetySettings.blockedUsers": "Blocked users",
     "privacySafetySettings.hiddenStickerSenders": "Hidden sticker senders",
     "privacySafetySettings.all": "All",
@@ -2381,7 +2375,7 @@ export const en = {
     "profileFieldsEditor.changeBanner": "Change banner",
     "profileFieldsEditor.showWhenIAmInA": "Show when I am in a call",
     "profileFieldsEditor.addsInACallToYour":
-        'Adds "In a call" to your profile while you are connected to a voice call, and removes it when you leave.',
+        'Adds "In a call" to your profile during calls',
     "profileFieldsEditor.pronouns": "Pronouns",
     "profileFieldsEditor.pronounsPlaceholder": "he/him, she/her, they/them",
     "profileFieldsEditor.separateWithCommasMostPreferredFirst":
@@ -2558,6 +2552,8 @@ export const en = {
     "roomDirectory.searchRooms": "Search rooms…",
     "roomDirectory.serverOptional": "Server (optional)",
     "roomDirectory.search": "Search",
+    "roomDirectory.changeServer": "Change server",
+    "roomDirectory.joined": "Joined",
     "roomDirectory.noRoomsFound": "No rooms found.",
     "roomDirectory.space": "Space",
     "roomDirectory.open": "Open",
@@ -2598,6 +2594,8 @@ export const en = {
     "roomList.dmSortOnline": "Online first",
     "roomList.dmSortName": "Name (A–Z)",
     "roomList.sortRoomsBy": "Sort rooms by",
+    "roomList.sortRooms": "Sort rooms",
+    "roomList.sortDms": "Sort direct messages",
     "roomList.roomSortManual": "Default order",
     "roomList.roomSortRecent": "Latest message",
     "roomList.roomSortUnread": "Unread first",
@@ -2678,7 +2676,6 @@ export const en = {
 
     // src/lib/components/layout/RoomSettings.svelte
     "roomSettings.closeSettings": "Close settings",
-    "roomSettings.backToSettings": "Back to settings",
     "roomSettings.settings": "{name} - Settings",
     "roomSettings.roomAvatar": "Room Avatar",
     "roomSettings.roomName": "Room Name",
@@ -2715,6 +2712,10 @@ export const en = {
     "roomSettings.main": "Main",
     "roomSettings.remove": "Remove {alias}",
     "roomSettings.mainAddress": "Main address",
+    "roomSettings.joinPublic": "Public",
+    "roomSettings.joinInvite": "Invite only",
+    "roomSettings.joinKnock": "Ask to join",
+    "roomSettings.joinSpace": "Space members",
     "roomSettings.noMainAddress": "No main address",
     "roomSettings.set": "Set",
     "roomSettings.myRoom": "my-room",
@@ -2807,6 +2808,8 @@ export const en = {
         "Any state event type without its own level above.",
     "roomSettings.perm.inherited": "default",
     "roomSettings.perm.mixed": "mixed",
+    "roomSettings.perm.mixedValue": "Mixed",
+    "roomSettings.perm.customLevel": "Custom level",
     "roomSettings.perm.mixedHint":
         "These event types have different levels. Changing this sets them all.",
     "roomSettings.perm.useDefault": "Use default",
@@ -2971,7 +2974,7 @@ export const en = {
     "screenShareQualityChips.mbps": "{n} Mbps",
     "screenShareQualityChips.nativeCapture": "Windows capture helper",
     "screenShareQualityChips.nativeCaptureHint":
-        "Captures and encodes the share outside the browser, so a busy game doesn't stutter it. Applies to the next share.",
+        "Captures and encodes the share in a separate process, so a busy game doesn't stutter it. Applies to the next share.",
     "screenShareQualityChips.obsCapture": "OBS game capture",
     "screenShareQualityChips.obsCaptureBusy":
         "Downloading OBS game capture files...",
@@ -3144,7 +3147,7 @@ export const en = {
         "End-to-end encryption could not start on this session. Encrypted rooms will show placeholders.",
     "sessionSettings.encryptNewDirectMessages": "Encrypt new direct messages",
     "sessionSettings.newDmsYouStartAreEncrypted":
-        "New DMs you start are encrypted by default. Existing DMs are left unchanged. Turn this off if you message people whose clients don't support encryption.",
+        "Turn off if the other person's app can't decrypt",
     "identityChange.own":
         "Your cross-signing keys changed. Verify this session again, or reset and re-sign your devices, before trusting encrypted messages.",
     "identityChange.other":
@@ -3155,11 +3158,11 @@ export const en = {
     "sessionSettings.excludeInsecureDevices":
         "Exclude non-cross-signed devices",
     "sessionSettings.excludeInsecureDevicesHelp":
-        "Only share message keys with, and only show messages from, devices their owner has cross-signed (MSC4153). Messages from devices that are not cross-signed will show as unable to decrypt.",
+        "You can't read messages from them, or they yours",
     "sessionSettings.onlySendToVerifiedDevices":
         "Only send to verified devices",
     "sessionSettings.refuseToEncryptMessagesForSessions":
-        "Refuse to encrypt messages for sessions you haven't verified. They will not receive your messages at all - including your own unverified sessions. Off by default.",
+        "Unverified devices, yours too, won't get your messages",
     "sessionSettings.devicesCurrentlySignedInToThis":
         "Devices currently signed in to this account.",
     "sessionSettings.refreshing": "Refreshing…",
@@ -3234,14 +3237,6 @@ export const en = {
     "spaceSidebar.addASpace": "Add a space",
     "spaceSidebar.exploreRooms": "Explore rooms",
     "spaceSidebar.folderColor": "Folder Color",
-    "spaceSidebar.createRoomInSpace": "Create room in space",
-    "spaceSidebar.roomName": "Room name",
-    "spaceSidebar.myRoom": "my-room",
-    "spaceSidebar.optional": "(optional)",
-    "spaceSidebar.whatSThisRoomAbout": "What's this room about?",
-    "spaceSidebar.opensStraightIntoACallMessages":
-        "Opens straight into a call. Messages still work.",
-    "spaceSidebar.create": "Create",
     "spaceSidebar.addExistingRoomToSpace": "Add existing room to space",
     "spaceSidebar.noRoomsAvailableToAdd": "No rooms available to add.",
     "spaceSidebar.spaceSettings": "Space Settings",
@@ -3257,7 +3252,6 @@ export const en = {
     "spaceSidebar.leaveSpace": "Leave Space",
     "spaceSidebar.setColor": "Set Color",
     "spaceSidebar.dissolveFolder": "Dissolve Folder",
-    "spaceSidebar.somethingWentWrong": "Something went wrong",
     "spaceSidebar.folder": "Folder",
     "pinnedRooms.pinToSidebar": "Pin to sidebar",
     "pinnedRooms.unpinFromSidebar": "Unpin from sidebar",
@@ -3373,6 +3367,8 @@ export const en = {
         "This font could not be loaded on this device: {reason}",
     "themeColorEditor.fontLoadTimedOut":
         "The browser never finished loading this font. Lockdown Mode on iPhone and iPad blocks custom fonts.",
+    "themeColorEditor.fontLoadTimedOut.app":
+        "This font never finished loading. Lockdown Mode on iPhone and iPad blocks custom fonts.",
     "themeColorEditor.fontNotAFont": "That file is not a usable font.",
     "themeColorEditor.fontUnsupportedType":
         "Choose a .woff2, .woff, .ttf or .otf font.",
@@ -3619,70 +3615,67 @@ export const en = {
     "voiceAudioSettings.noiseSuppression": "Noise suppression",
     "voiceAudioSettings.nsFastEnhancer": "FastEnhancer",
     "voiceAudioSettings.nsFastEnhancerHint":
-        "Runs on your device and ships with the app, so there is nothing to download. Small and steady: it keeps your voice at an even level. The default.",
+        "The default. Keeps your voice at an even level.",
     "voiceAudioSettings.nsFastEnhancerUnsupported":
-        "This browser can't run FastEnhancer, so RNNoise is used instead.",
+        "FastEnhancer can't run here. RNNoise is used.",
     "voiceAudioSettings.nsFastEnhancerTiny": "FastEnhancer Tiny",
     "voiceAudioSettings.nsFastEnhancerTinyHint":
-        "A smaller FastEnhancer that uses about a third of the CPU. Cleans up a little less; still steadier than RNNoise.",
+        "A third of the CPU, cleans up a little less",
     "voiceAudioSettings.noiseSuppressionGpu": "GPU acceleration",
     "voiceAudioSettings.noiseSuppressionGpuHint":
-        "Runs noise suppression on your graphics card to free up CPU. Adds about 11 ms of delay. Switches back to the CPU if your GPU can't keep up.",
+        "Frees up the CPU, adds about 11 ms of delay",
     "voiceAudioSettings.nsRnnoise": "RNNoise",
-    "voiceAudioSettings.nsRnnoiseHint":
-        "Runs on your device and ships with the app, so there is nothing to download. Small and steady: it keeps your voice at an even level.",
+    "voiceAudioSettings.nsRnnoiseHint": "Small and steady, runs on your device",
     "voiceAudioSettings.nsRnnoiseUnsupported":
-        "This browser can't run RNNoise, so your browser's own noise suppression is used instead.",
+        "RNNoise can't run here. Basic suppression is used.",
     "voiceAudioSettings.nsDeepFilter": "DeepFilterNet3",
-    "voiceAudioSettings.nsPluginHint":
-        "Noise removal from a plugin, running on your device. FastEnhancer is used instead wherever it can't run.",
+    "voiceAudioSettings.nsPluginHint": "From a plugin, runs on your device",
     "voiceAudioSettings.nsPluginUnavailable":
-        "The plugin for this noise filter isn't enabled, so FastEnhancer is used instead.",
+        "The plugin is off. FastEnhancer is used.",
     "voiceAudioSettings.nsPluginCantRun":
-        "This noise filter can't run on this device, so FastEnhancer is used instead.",
+        "Can't run on this device. FastEnhancer is used.",
     "voiceAudioSettings.nsPluginUnsupported":
-        "This browser can't run noise filter plugins, so your browser's own noise suppression is used instead.",
+        "Plugins can't run here. Basic suppression is used.",
     "voiceAudioSettings.nsPluginMissing": "Plugin filter (not enabled)",
     "voiceAudioSettings.nsBrowser": "Browser",
+    "voiceAudioSettings.nsBrowser.app": "Built-in",
     "voiceAudioSettings.nsOff": "Off",
     "voiceAudioSettings.nsDeepFilterHint":
-        "AI noise removal that runs on your device. Downloads about 11 MB the first time you use it.",
+        "AI on your device. Downloads 11 MB the first time.",
     "voiceAudioSettings.nsDeepFilterUnsupported":
-        "This browser can't run DeepFilterNet3, so your browser's own noise suppression is used instead.",
-    "voiceAudioSettings.nsBrowserHint":
-        "Your browser's built-in noise suppression. It only removes steady background hum.",
+        "DeepFilterNet3 can't run here. Basic suppression is used.",
+    "voiceAudioSettings.nsBrowserHint": "Only removes steady background hum",
     "voiceAudioSettings.nsOffHint":
         "Your microphone is sent without noise removal.",
     "voiceAudioSettings.echoCancellation": "Echo cancellation",
     "voiceAudioSettings.autoGainControl": "Auto gain control",
     "voiceAudioSettings.agcNormalize": "Normalize",
     "voiceAudioSettings.agcNormalizeHint":
-        "The same volume evening-out incoming voices get, applied to your microphone after noise removal. Doesn't touch your system microphone volume.",
+        "Evens out your volume after noise removal",
     "voiceAudioSettings.agcZam": "AGC2",
     "voiceAudioSettings.agcBrowser": "Browser",
+    "voiceAudioSettings.agcBrowser.app": "Built-in",
     "voiceAudioSettings.agcOff": "Off",
-    "voiceAudioSettings.agcZamHint":
-        "WebRTC's AGC2, run after noise removal. Evens out your voice without touching your system microphone volume.",
+    "voiceAudioSettings.agcZamHint": "WebRTC's AGC2, after noise removal",
     "voiceAudioSettings.agcBrowserHint":
-        "Your browser's built-in AGC. It may change your system microphone volume.",
-    "voiceAudioSettings.agcOffHint":
-        "Your microphone is sent at the level your system gives it.",
+        "May change your system microphone volume",
+    "voiceAudioSettings.agcOffHint": "Sent at the level your system gives it",
     "voiceAudioSettings.normalizeVoices": "Even out voice volumes",
     "voiceAudioSettings.normalizeVoicesHint":
-        "Automatically turns quiet people up and loud people down, so you don't have to set everyone's volume by hand.",
+        "Turns quiet people up and loud people down",
     "voiceAudioSettings.normalizeSoundboard": "Even out soundboard volumes",
     "voiceAudioSettings.normalizeSoundboardHint":
-        "Plays soundboard sounds in calls at a similar loudness, so a quiet clip is audible and a loud one doesn't blast.",
+        "Plays all sounds at a similar loudness",
     "voiceAudioSettings.shareVocalCut": "Keep voices clear over shared audio",
     "voiceAudioSettings.shareVocalCutHint":
-        "Turns down the speech frequencies of screen share sound and soundboard sounds, like music in a shop, so people talking are easier to hear.",
+        "Lowers speech frequencies in shared and soundboard audio",
     "voiceAudioSettings.shareVocalCutOnlyTalking":
         "Only while someone is talking",
     "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
         "Share sound plays in full when nobody is speaking.",
     "voiceAudioSettings.pushToTalk": "Push to talk",
     "voiceAudioSettings.pushToTalkHint":
-        "In calls your mic only sends while the push to talk key is held.",
+        "Your mic only sends while you hold the key",
     "voiceAudioSettings.pushToTalkNoKey":
         "Push to talk needs a key before it can work.",
     "voiceAudioSettings.pushToTalkSetKey": "Set a push to talk key",
@@ -3690,20 +3683,20 @@ export const en = {
     "voiceAudioSettings.cameraDisabled": "Disabled",
     "voiceAudioSettings.mirrorMyCamera": "Mirror my camera",
     "voiceAudioSettings.flipYourOwnPreviewOthersAlways":
-        "Flip your own preview. Others always see you un-mirrored.",
+        "Only your own preview. Others see you normally.",
     "voiceAudioSettings.cannotWatch": "Video I can't watch",
     "voiceAudioSettings.cannotWatchHint":
         "Pick the codecs that show nothing (or a black picture) on this device. Others in the call then send you H.264 instead. Zam also fills this in when a stream arrives and never decodes.",
     "voiceAudioSettings.videoCodec": "Video codec",
     "voiceAudioSettings.videoCodecHint":
-        "What your camera and screen share are sent as. Automatic picks the best codec your GPU encodes that everyone in the call can play. Anyone who can't play it gets an H.264 copy, and you can switch it from the call too. Applies the next time you turn them on.",
+        "Automatic picks the best one everyone can play",
     "voiceAudioSettings.videoCodecAuto": "Automatic",
     "voiceAudioSettings.adaptiveStream": "Adaptive video quality",
     "voiceAudioSettings.adaptiveStreamHint":
-        "Receive each video at the size it's shown, and pause video that isn't on screen or while Zam is minimised. Saves bandwidth and decoding. Applies the next time you join a call.",
+        "Saves data. Applies from your next call.",
     "voiceAudioSettings.shareSmoothing": "Smooth incoming screen shares",
     "voiceAudioSettings.shareSmoothingHint":
-        "Holds a shared screen back a little so a jittery connection doesn't show as stutter or rubber-banding. Costs the same amount of delay.",
+        "Less stutter, but delays the picture by this much",
     "voiceAudioSettings.shareSmoothingOff": "Off",
     "voiceAudioSettings.stopPreview": "Stop preview",
     "voiceAudioSettings.preview": "Preview",
@@ -3711,7 +3704,7 @@ export const en = {
     "voiceAudioSettings.playCallSounds": "Play call sounds",
     "voiceAudioSettings.customJoinSounds": "Play others' join sounds",
     "voiceAudioSettings.customJoinSoundsHint":
-        "When someone joins, play the sound they picked instead of the default one.",
+        "The sound each person picked when they join",
     "voiceAudioSettings.yourJoinSound": "Your join sound",
     "voiceAudioSettings.yourJoinSoundHint":
         "What others hear when you join a call.",
@@ -3721,7 +3714,7 @@ export const en = {
     "voiceAudioSettings.ringing": "Ringing",
     "voiceAudioSettings.ringForIncomingDmCalls": "Ring for incoming DM calls",
     "voiceAudioSettings.directMessagesRingRoomsNeverDo":
-        "Direct messages ring. Rooms never do - you join those from the room itself.",
+        "Calls in rooms never ring",
     "voiceAudioSettings.ringtoneVolume": "Ringtone volume",
     "voiceAudioSettings.ringtone": "Ringtone",
     "voiceAudioSettings.ringtoneDefault": "Default",
@@ -3730,12 +3723,16 @@ export const en = {
         "Plugin ringtone (plugin not loaded)",
     "voiceAudioSettings.fullScreenCalls": "Show calls on the lock screen",
     "voiceAudioSettings.fullScreenCallsHint":
-        "Lets an incoming DM call wake the screen and ring full screen, like a phone call. Android asks for this separately.",
+        "Wakes the screen. Android asks for this separately.",
     "voiceAudioSettings.fullScreenCallsAllow": "Allow",
     "voiceAudioSettings.microphoneUnavailableCheckBrowserPermissions":
         "Microphone unavailable - check browser permissions",
+    "voiceAudioSettings.microphoneUnavailableCheckBrowserPermissions.app":
+        "Zam can't use the microphone.",
     "voiceAudioSettings.cameraUnavailableCheckBrowserPermissions":
         "Camera unavailable - check browser permissions",
+    "voiceAudioSettings.cameraUnavailableCheckBrowserPermissions.app":
+        "Zam can't use the camera.",
 
     // src/lib/components/layout/VoiceCallPanel.svelte
     "voiceCallPanel.enableAudio": "Enable audio",
@@ -3922,12 +3919,18 @@ export const en = {
     "composerActionsMenu.camera": "Camera",
     "composerActionsMenu.photosAndVideos": "Photos & videos",
     "composerActionsMenu.files": "Files",
-    "composerActionsMenu.sendFileDirectly": "Send a file directly",
+    "composerActionsMenu.sendFileDirectly": "Send file directly",
     "composerActionsMenu.createPoll": "Create poll",
     "composerActionsMenu.recordVoiceMessage": "Record voice message",
     "composerActionsMenu.shareLocation": "Share location",
     "composerActionsMenu.createThread": "Create thread",
     "composerActionsMenu.insertTimestamp": "Insert timestamp",
+    "composerActionsMenu.voiceMessage": "Voice message",
+    "composerActionsMenu.poll": "Poll",
+    "composerActionsMenu.location": "Location",
+    "composerActionsMenu.thread": "Thread",
+    "composerActionsMenu.timestamp": "Timestamp",
+    "composerActionsMenu.widget": "Widget",
     "timestampPicker.title": "Insert a timestamp",
     "timestampPicker.dateAndTime": "Date and time",
     "timestampPicker.format": "Format",
@@ -4077,6 +4080,8 @@ export const en = {
         "Couldn't switch to that {what} - pick another device",
     "client.encryptedCallsUnsupported":
         "This call is end-to-end encrypted, and this browser can't encrypt call media. Try a recent Chrome, Firefox or Safari, or the desktop app.",
+    "client.encryptedCallsUnsupported.app":
+        "This call is end-to-end encrypted, and Zam can't encrypt call media on this device. Update Zam and your system, or join from another device.",
     "client.codecCouldNotBeDecoded":
         "This device can't decode {codec} video. Asking for H.264 instead.",
     "client.couldNotSwitchVideoCodec": "Couldn't switch the video codec",
@@ -4111,8 +4116,12 @@ export const en = {
         "Your next message here will use a new room key, shared with every session in the room again.",
     "crypto.encryptionKeysUnchecked":
         "Couldn't check this session's encryption keys with the server. Check your connection and reload.",
+    "crypto.encryptionKeysUnchecked.app":
+        "Couldn't check this session's encryption keys with the server. Check your connection and restart Zam.",
     "crypto.encryptionDataLost":
         "This session's encryption data was lost (cleared browser data or a reinstall), so it was signed out to keep others from encrypting to keys it no longer has. Sign in again.",
+    "crypto.encryptionDataLost.app":
+        "This session's encryption data was lost (cleared app data or a reinstall), so it was signed out to keep others from encrypting to keys it no longer has. Sign in again.",
     "crypto.restoredFromVault":
         "Your encryption data was lost from storage and has been restored from this device's backup.",
     "crypto.accountApprovalCancelled":
@@ -4329,6 +4338,8 @@ export const en = {
     // src/lib/stores/voiceCall.svelte.ts
     "voiceCall.couldnTLoadTheCallComponent":
         "Couldn't load the call component. Check your connection, then reload the page to try again.",
+    "voiceCall.couldnTLoadTheCallComponent.app":
+        "Couldn't load the call component. Check your connection, then restart Zam to try again.",
     "voiceCall.rejoin": "Rejoin",
     "voiceCall.rejoinVoicePrompt":
         "You were in a voice call in {room}. Rejoin?",
@@ -4487,6 +4498,8 @@ export const en = {
     "geoErrors.couldnTGetYourLocation": "Couldn't get your location.",
     "geoErrors.locationIsnTAvailableInThis":
         "Location isn't available in this browser.",
+    "geoErrors.locationIsnTAvailableInThis.app":
+        "Location isn't available on this device.",
 
     // src/lib/utils/joinRules.ts
     "joinRules.onlyAvailableForRoomsInsideA":
@@ -4648,8 +4661,6 @@ export const en = {
     "roomSettings.readReceiptsHide": "Hide my read receipts",
     "roomSettings.readReceiptsHideDesc":
         "Your unread state still syncs, but others can't see what you've read.",
-    "privacySafetySettings.receiptsOverrideHint":
-        "Rooms and spaces can override this in their Notifications settings.",
     "messageActionsMenu.copyText": "Copy message text",
     "messageActionsMenu.textCopied": "Message text copied",
     "messageActionsMenu.couldnTCopyText": "Couldn't copy the message text",
@@ -4681,6 +4692,9 @@ export const en = {
     // src/lib/utils/micErrorMessage.ts
     "micErrorMessage.microphoneAccessIsBlockedAllowIt":
         "Microphone access is blocked - allow it in your browser or system settings to talk",
+    "micErrorMessage.microphoneAccessIsBlockedAllowIt.app":
+        "Zam can't use the microphone.",
+    "micErrorMessage.allowInSettings": "Allow it in settings",
     "micErrorMessage.noMicrophoneFoundConnectOneOr":
         "No microphone found - connect one or pick another input device to talk",
     "micErrorMessage.couldNotOpenYourMicrophoneAnother":
@@ -4708,6 +4722,8 @@ export const en = {
         "Notifications are blocked, so incoming calls won't alert you when this window is hidden. Unblock notifications in your system settings.",
     "notifyPermission.thisBrowserCanTShowCall":
         "This browser can't show call alerts when the window is hidden.",
+    "notifyPermission.thisBrowserCanTShowCall.app":
+        "This device can't show call alerts when Zam is hidden.",
 
     // src/lib/utils/pollContent.ts
     "pollContent.addAQuestion": "Add a question.",
@@ -4847,6 +4863,8 @@ export const en = {
         "Couldn't read this account's encryption status. Nothing here is reliable until it loads - don't set up or reset recovery yet.",
     "securityStatusView.encryptionIsnTReadyOnThis":
         "Encryption isn't ready on this session yet. Reload if this persists.",
+    "securityStatusView.encryptionIsnTReadyOnThis.app":
+        "Encryption isn't ready on this session yet. Restart Zam if this persists.",
 
     // src/lib/utils/serverAcl.ts
     "serverAcl.allowListIsEmptyWhichDenies":
@@ -5027,6 +5045,10 @@ export const en = {
     "themePalette.tertiaryBackground": "Tertiary background",
     "themePalette.hoverBackground": "Hover background",
     "themePalette.selectedBackground": "Selected background",
+    "themePalette.raisedBackground": "Raised background",
+    "themePalette.raisedBackgroundInSheet": "Raised background in sheets",
+    "themePalette.secondaryButton": "Secondary button",
+    "themePalette.switchOff": "Switch when off",
     "themePalette.primaryText": "Primary text",
     "themePalette.secondaryText": "Secondary text",
     "themePalette.mutedText": "Muted text",
@@ -5132,6 +5154,7 @@ export const en = {
     "verificationStatus.thisSessionIsVerifiedAndEncryption":
         "This session is verified and encryption is fully set up.",
     "verificationStatus.notSetUp": "Not set up",
+    "verificationStatus.recoveryNotSetUp": "Recovery not set up",
     "verificationStatus.setUpEncryptionToSecureYour":
         "Set up encryption to secure your messages across devices.",
     "verificationStatus.setUp": "Set up",
@@ -5152,8 +5175,12 @@ export const en = {
         "Failed to reconnect. Please log in again.",
     "rootPage.storageWipedSessionRecovered":
         "Your browser reset Zam's storage, probably because the disk was full. Your sign-in was recovered, but some settings may be back to their defaults.",
+    "rootPage.storageWipedSessionRecovered.app":
+        "Zam's storage was reset, probably because the disk was full. Your sign-in was recovered, but some settings may be back to their defaults.",
     "rootPage.sessionOpenInAnotherTab":
         "This session is open in another tab. This tab will continue once that one closes.",
+    "rootPage.sessionOpenInAnotherTab.app":
+        "This session is open in another Zam window. This one will continue once that one closes.",
     "rootPage.signedInButSyncingCouldNot":
         "Signed in, but syncing could not start. Please try again.",
     "rootPage.yourSessionHasExpiredPleaseSign":
@@ -5385,7 +5412,7 @@ export const en = {
     "voiceAudioSettings.meshRelayOnly":
         "Require a relay server for peer-to-peer calls",
     "voiceAudioSettings.meshRelayOnlyHint":
-        "Peer-to-peer calls and file transfers go through your homeserver's relay (TURN) server when it has one, so nobody sees your IP address. Without one, or when the relay can't reach someone, they connect directly, which shows it. With this on, they never connect directly: without a working relay they don't connect at all.",
+        "Hides your IP from others. Without a relay, calls won't connect.",
     "voiceCall.meshPeerUnreachable":
         "Someone in this call can only be reached directly, but a relay server is required and your homeserver has no relay (TURN) server, so you won't hear them.",
     "meshConsent.usePublicStun": "Use a public STUN server.",
@@ -5393,7 +5420,7 @@ export const en = {
         "Your homeserver has no server that helps connections through home routers, so most direct connections fail without one. Cloudflare's STUN server would learn your IP address, but nothing about the call.",
     "voiceAudioSettings.meshPublicStun": "Use a public STUN server",
     "voiceAudioSettings.meshPublicStunHint":
-        "Only when your homeserver offers no relay or STUN server: peer-to-peer calls ask Cloudflare's STUN server for your public address, which most home routers need. It sees your IP address, never the call.",
+        "Cloudflare sees your IP, never the call. Only if your server has none.",
     "settingsSearch.meshPublicStun": "Use a public STUN server",
     "voiceCall.meshFailed":
         "Couldn't connect directly to {name}. Their network may block it, or their homeserver offers no way through home routers.",
@@ -5496,10 +5523,9 @@ export const en = {
 
     // invite blocking
     "inviteBlocking.blockAllInvites": "Block all invites",
-    "inviteBlocking.blockAllInvitesHintServer":
-        "Your homeserver enforces this: invites from anyone are rejected.",
+    "inviteBlocking.blockAllInvitesHintServer": "Your homeserver rejects them",
     "inviteBlocking.blockAllInvitesHintClient":
-        "Your homeserver doesn't enforce this, so this app hides pending invites and skips their notifications. The invites still reach the server.",
+        "This app hides them. They still reach your server.",
     "inviteBlocking.hiddenNote": "Invites are blocked. {count} hidden.",
     "inviteBlocking.showingAnyway": "Invites are blocked. Showing them anyway.",
     "inviteBlocking.showAnyway": "Show anyway",
@@ -5592,6 +5618,8 @@ export const en = {
     "widgets.origin.from": "This widget loads from:",
     "widgets.origin.warning":
         "Loading it connects your browser directly to {host}. That site can see your IP address and browser, can show anything, and Zam does not check it.",
+    "widgets.origin.warning.app":
+        "Loading it connects your device directly to {host}. That site can see your IP address and device type, can show anything, and Zam does not check it.",
     "widgets.origin.sendsUserId":
         "This address also includes your Matrix ID, which is sent to {host}.",
     "widgets.origin.load": "Load widget",

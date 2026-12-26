@@ -88,12 +88,13 @@
                     >{t("renameThreadDialog.threadName")}</span
                 >
                 <input
+                    enterkeyhint="done"
                     bind:this={inputEl}
                     bind:value
                     type="text"
                     maxlength={MAX_THREAD_NAME_LENGTH}
                     autocomplete="off"
-                    class="rounded bg-zam-backgroundTertiary px-3 py-2 text-sm text-zam-textPrimary outline-none focus:ring-2 focus:ring-zam-accent"
+                    class="field"
                 />
             </label>
             <p class="text-xs text-zam-textMuted">
@@ -126,7 +127,7 @@
                 <button
                     type="submit"
                     disabled={!cleaned || saving}
-                    class="rounded bg-zam-accent px-4 py-2 text-sm font-medium text-white hover:bg-zam-accentHover disabled:opacity-50"
+                    class="button button-primary"
                 >
                     {saving ? t("common.saving") : t("common.save")}
                 </button>

@@ -174,7 +174,7 @@
                 type="button"
                 aria-pressed={filter === f}
                 onclick={() => (filter = f)}
-                class="px-3 py-1 rounded-full text-xs border border-zam-border transition-colors"
+                class="px-3 py-1 rounded-full text-xs border border-zam-divider transition-colors"
                 class:bg-zam-messageHover={filter === f}
                 class:text-zam-textPrimary={filter === f}
                 class:text-zam-textMuted={filter !== f}
@@ -193,13 +193,12 @@
             <button
                 type="button"
                 onclick={reset}
-                class="px-3 py-1 rounded text-sm bg-zam-messageHover text-zam-textPrimary"
-                >{t("auditLog.retry")}</button
+                class="button button-secondary">{t("auditLog.retry")}</button
             >
         </div>
     {:else}
         {#if visible.length > 0}
-            <ul class="divide-y divide-zam-border">
+            <ul class="divide-y divide-zam-divider">
                 {#each visible as e (`${e.id}|${e.key}|${e.targetId ?? ""}`)}
                     <li class="flex items-start gap-3 py-3">
                         <Avatar
@@ -241,7 +240,7 @@
                 type="button"
                 onclick={loadMore}
                 disabled={loadingMore}
-                class="px-3 py-1.5 rounded text-sm bg-zam-messageHover text-zam-textPrimary disabled:opacity-60"
+                class="button button-secondary"
                 >{loadingMore
                     ? t("auditLog.loadingMore")
                     : t("auditLog.loadMore")}</button

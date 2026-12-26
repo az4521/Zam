@@ -73,7 +73,9 @@
 <!-- Escape and the mobile back button are handled centrally by AppShell's
      dismissTopmost(): this view occupies the shared modal slot (see
      $lib/stores/liveMap.svelte). Do not add a local keydown handler. -->
-<div class="fixed inset-0 z-[70] flex flex-col bg-zam-background">
+<div
+    class="fixed inset-0 z-[70] flex flex-col pt-safe pb-safe bg-zam-background"
+>
     <!-- Header -->
     <div
         class="h-12 px-2 flex items-center gap-2 border-b border-zam-divider flex-shrink-0"

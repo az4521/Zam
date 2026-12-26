@@ -47,6 +47,7 @@
     import { galleryItems, isGalleryMsgtype } from "$lib/utils/gallery";
     import LoadingRim from "$lib/components/ui/LoadingRim.svelte";
     import { rimFraction } from "$lib/utils/mediaRim";
+    import { touchReveal } from "$lib/actions/touchReveal";
     import { authedVideoSrc } from "$lib/actions/authedVideoSrc";
     import { rememberVolume } from "$lib/actions/rememberVolume";
     import {
@@ -3622,7 +3623,9 @@
         ></div>{/if}
     {#if interfaceState.isTouchscreen}
         <div
-            class="fixed start-0 end-0 z-50"
+            class="fixed start-0 end-0 z-50 rounded-t-xl bg-zam-backgroundSecondary {keyboardOffset
+                ? ''
+                : 'pb-safe'}"
             style="bottom: {keyboardOffset}px;"
         >
             <EmojiPicker
@@ -3658,12 +3661,15 @@
     bind:this={rootEl}
     class="group {interfaceState.isTouchscreen
         ? 'select-none [-webkit-touch-callout:none]'
-        : 'hover:bg-zam-messageHover'} relative px-4 py-0.5 rounded transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zam-accent {selectionOn
+        : 'hover:bg-zam-messageHover'} relative px-4 py-0.5 {mentionHighlight ||
+    isBeingEdited
+        ? ''
+        : 'rounded'} transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zam-accent {selectionOn
         ? '!ps-12 cursor-pointer'
         : ''} {selected ? 'bg-zam-accent/10' : ''} {mentionHighlight
-        ? 'bg-zam-warning/10 border-s-2 border-zam-warning'
+        ? 'bg-zam-warning/10 shadow-[inset_3px_0_0_var(--zam-warning)] mirror:shadow-[inset_-3px_0_0_var(--zam-warning)]'
         : isBeingEdited
-          ? 'bg-zam-accent/10 border-s-2 border-zam-accent'
+          ? 'bg-zam-accent/10 shadow-[inset_3px_0_0_var(--zam-accent)] mirror:shadow-[inset_-3px_0_0_var(--zam-accent)]'
           : ''} {isStickerDropTarget
         ? 'ring-1 ring-inset ring-zam-accent/70 bg-zam-accent/5'
         : ''}"
@@ -4468,6 +4474,7 @@
                                     {:else if thumb && !mediaImgRetry.failed}
                                         <div
                                             class="relative inline-block group/img mt-1"
+                                            use:touchReveal
                                         >
                                             <a
                                                 href={full}
@@ -4530,7 +4537,7 @@
                                                 {@render favouriteStar(
                                                     mediaIsFavourited,
                                                     toggleMediaFavourite,
-                                                    "top-1.5 end-1.5 opacity-0 group-hover/img:opacity-100",
+                                                    "top-1.5 end-1.5 opacity-0 group-hover/img:opacity-100 group-data-[touched]/img:opacity-100",
                                                 )}
                                             {/if}
                                         </div>
@@ -4660,7 +4667,7 @@
                                     {@render favouriteStar(
                                         mediaIsFavourited,
                                         toggleMediaFavourite,
-                                        "top-1.5 end-1.5 opacity-0 group-hover/vid:opacity-100 focus-visible:opacity-100",
+                                        "top-1.5 end-1.5 opacity-0 group-hover/vid:opacity-100 group-data-[touched]/vid:opacity-100 focus-visible:opacity-100",
                                     )}
                                 {/snippet}
                             </MessageVideo>
@@ -5001,30 +5008,44 @@
                  own header renders the root without a handler. -->
             {#if isThreadRoot && onOpenThread}
                 <button
-                    onclick={() => onOpenThread?.(eventId)}
-                    class="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 rounded text-xs text-zam-textMuted bg-zam-backgroundSecondary border border-zam-divider hover:text-zam-textPrimary hover:border-zam-accent/50 transition-colors"
+                    onclick={(e) => {
+                        // a tap on the row itself would select the message
+                        e.stopPropagation();
+                        onOpenThread?.(eventId);
+                    }}
+                    class="flex w-fit max-w-full items-center gap-1.5 h-[26px] mt-0.5 ps-[5px] pe-2 rounded text-xs text-zam-textMuted bg-zam-raisedInSheet border border-zam-divider hover:border-zam-accent/50 transition-colors"
                     title={t("messageItem.openThread")}
                 >
-                    <svg
-                        class="w-3 h-3 flex-shrink-0"
-                        fill="currentColor"
-                        viewBox="0 0 24 24"
-                    >
-                        <path
-                            d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"
-                        />
-                    </svg>
+                    <span class="flex flex-shrink-0">
+                        {#each threadSummary.repliers as userId, i (userId)}
+                            <span
+                                class="flex rounded-full {i > 0
+                                    ? '-ms-[5px] ring-[1.5px] ring-zam-backgroundSecondary'
+                                    : ''}"
+                            >
+                                <Avatar
+                                    src={getMemberAvatar(room, userId)}
+                                    name={getMemberName(room, userId)}
+                                    id={userId}
+                                    size={16}
+                                />
+                            </span>
+                        {/each}
+                    </span>
                     {#if threadName}
                         <span
                             class="font-semibold text-zam-textPrimary truncate max-w-48"
                             >{threadName}</span
                         >
-                        <span>&middot;</span>
                     {/if}
-                    {t("common.replyCount", { count: threadSummary.count })}
+                    <span class="flex-shrink-0 font-semibold text-zam-accent"
+                        >{t("common.replyCount", {
+                            count: threadSummary.count,
+                        })}</span
+                    >
                     {#if threadSummary.latestTs > 0}
-                        <span class="text-zam-textMuted"
-                            >&middot; {timeOnly(threadSummary.latestTs)}</span
+                        <span class="flex-shrink-0"
+                            >{timeOnly(threadSummary.latestTs)}</span
                         >
                     {/if}
                 </button>

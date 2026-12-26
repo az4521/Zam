@@ -8,7 +8,7 @@
 
 {#each pluginRegistry.overlays as entry (entry.entryId)}
     <div
-        class="fixed inset-0 z-[60]"
+        class="fixed inset-0 z-[60] pt-safe pb-safe"
         class:pointer-events-none={!entry.value.interactive}
         data-zam-plugin={entry.pluginId}
         data-zam-overlay

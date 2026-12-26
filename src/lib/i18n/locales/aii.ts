@@ -164,8 +164,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/settings/AppearanceSettings.svelte
     "appearanceSettings.rightAlignMyMessagesBubbleLayout":
         "ܣܕܪ ܐܓܪ̈ܬܝ ܠܓܢܒܐ ܐܚܪܢܐ (ܛܘܦܣܐ ܕܒܥܒܘ̈ܥܐ)",
-    "appearanceSettings.displayYourOwnMessagesOnThe":
-        "ܚܘܝ ܐܓܪ̈ܬܐ ܕܝܘܟ ܒܓܢܒܐ ܐܚܪܢܐ ܓܘ ܒܥܒܘܥܐ ܓܘܢܝܐ",
     "appearanceSettings.showNameColours": "ܚܘܝ ܓܘܢ̈ܐ ܕܫܡ̈ܗܐ",
     "appearanceSettings.drawPeopleSNamesInThe":
         "ܚܘܝ ܫܡ̈ܗܐ ܕܢܫ̈ܐ ܒܓܘܢܐ ܕܓܒܝܠܗܘܢ ܓܘ ܦܪܨܘܦܐ ܕܝܗܘܢ. ܛܦܝ ܩܐ ܦܠܚܬܐ ܕܓܘܢܐ ܥܕܝܠܐ ܕܟܬܒܐ ܩܐ ܟܠ ܢܫܐ.",
@@ -200,7 +198,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appPage.redirecting": "ܒܡܫܢܝܐ…",
 
     // src/lib/components/layout/AppSettings.svelte
-    "appSettings.backToSettings": "ܠܒܣܬܪܐ ܠܛܘܝܒ̈ܐ",
     "appSettings.closeSettings": "ܣܟܘܪ ܛܘܝܒ̈ܐ",
     "appSettings.searchSettings": "ܒܨܝ ܛܘܝܒ̈ܐ…",
     "appSettings.searchSettings2": "ܒܨܝ ܛܘܝܒ̈ܐ",
@@ -295,9 +292,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "createPollDialog.option": "ܓܒܝܬܐ {value}",
     "createPollDialog.removeOption": "ܫܩܘܠ ܓܒܝܬܐ",
     "createPollDialog.addOption": "+ ܐܘܣܦ ܓܒܝܬܐ",
-    "createPollDialog.results": "ܦܠܛ̈ܐ",
-    "createPollDialog.showAsPeopleVote": "ܚܘܝ ܐܝܟ ܕܢܫ̈ܐ ܝܗܒܝ ܩܠ̈ܐ",
-    "createPollDialog.hideUntilClosed": "ܛܫܝ ܗܕܝܡܐ ܕܣܟܪܐ",
     "createPollDialog.allowSelectingMultipleOptions":
         "ܗܒ ܦܣܐ ܠܓܒܝܬܐ ܕܓܒܝ̈ܬܐ ܣܓܝ̈ܐܐ",
     "createPollDialog.creating": "ܒܒܪܝܐ…",
@@ -336,8 +330,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.remove": "Remove sound",
     "soundboard.noSounds": "No sounds in this pack",
     "soundboard.deletePack": "Delete pack",
-    "soundboard.confirmDeletePack":
-        'Delete the pack "{name}" and all its sounds?',
     "soundboard.inheritedFrom": "From {sourceName}",
     "soundboard.addToMine": "Add to mine",
     "soundboard.useEverywhere": "Use in every call",
@@ -1105,7 +1097,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.selectARoomToStartChatting": "ܓܒܝ ܓܘܡܐ ܩܐ ܫܘܪܝܐ ܕܡܡܠܠܐ",
     "messageInput.replyInThread": "ܦܢܝ ܓܘ ܚܘܛܐ...",
     "messageInput.replyTo": "ܦܢܝ ܠ {replyTargetName}...",
-    "messageInput.message": "ܐܓܪܬܐ ܠ #{roomName}",
+    "messageInput.message": "ܐܓܪܬܐ ܠ {roomName}",
     "messageInput.isNotAValidUser": '"{token}" ܠܐ ܝܠܗ ܡܦܠܚܢܐ ܬܪܝܨܐ',
     "messageInput.noRoomSelected": "ܠܝܬ ܓܘܡܐ ܓܒܝܐ",
     "messageInput.isNotInThisRoom": "{userId} ܠܐ ܝܠܗ ܓܘ ܗܢܐ ܓܘܡܐ",
@@ -1382,7 +1374,6 @@ const messages: Partial<Record<MessageKey, string>> = {
         "ܚܘܕܬܐ ܕܡܘܕܥܢܘ̈ܬܐ ܕܣܝܪܒܪ ܠܐ ܦܠܚܠܗ̇. ܕܥܘܨ ܩܐ ܢܣܝܢܐ ܡܢ ܕܪܝܫ.",
     "notificationsPanel.noNotifications": "ܠܝܬ ܡܘܕܥܢܘ̈ܬܐ.",
     "notificationsPanel.jumpToMessage": "ܫܘܪ ܠܐܓܪܬܐ:",
-    "notificationsPanel.in": "ܓܘ #{roomName}",
     "notificationsPanel.message": "(ܐܓܪܬܐ)",
 
     // src/lib/components/messages/OutboxStrip.svelte
@@ -1491,15 +1482,12 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/PollBody.svelte
     "pollBody.finalResults": "ܦܠܛ̈ܐ ܐܚܪܝ̈ܐ",
-    "pollBody.livePoll": "ܫܘܐܠܬܐ ܚܝܬܐ",
     "pollBody.resultsAreRevealedWhenThePoll":
         "ܦܠܛ̈ܐ ܒܕ ܓܠܝܐ ܗܘܝ ܐܡܬܝ ܕܫܘܐܠܬܐ ܡܛܝܐ ܠܫܘܠܡܐ",
     "pollBody.chooseUpTo": "· ܓܒܝ ܗܕܝܡܐ {maxSelections}",
     "pollBody.selected": "ܓܒܝܐ",
     "pollBody.submitting": "ܒܫܕܪܐ…",
     "pollBody.submitVote": "ܫܕܪ ܩܠܐ",
-    "pollBody.votesAreHidden": "ܩܠ̈ܐ ܛܫܝ̈ܐ ܝܢ",
-    "pollBody.savingVote": "· ܒܢܛܪܐ ܩܠܐ…",
     "pollBody.closeThisPoll": "ܣܟܘܪ ܗܕܐ ܫܘܐܠܬܐ؟",
     "pollBody.closing": "ܒܣܟܪܐ…",
     "pollBody.closePoll": "ܣܟܘܪ ܫܘܐܠܬܐ",
@@ -1756,7 +1744,6 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/layout/RoomSettings.svelte
     "roomSettings.closeSettings": "ܣܟܘܪ ܛܘܝܒ̈ܐ",
-    "roomSettings.backToSettings": "ܠܒܣܬܪܐ ܠܛܘܝܒ̈ܐ",
     "roomSettings.settings": "{name} - ܛܘܝܒ̈ܐ",
     "roomSettings.roomAvatar": "ܨܘܪܬܐ ܕܓܘܡܐ",
     "roomSettings.roomName": "ܫܡܐ ܕܓܘܡܐ",
@@ -2231,14 +2218,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceSidebar.addASpace": "ܐܘܣܦ ܚܘܕܪܐ",
     "spaceSidebar.exploreRooms": "ܒܨܝ ܓܘܡ̈ܐ",
     "spaceSidebar.folderColor": "ܓܘܢܐ ܕܟܝܣܬܐ",
-    "spaceSidebar.createRoomInSpace": "ܒܪܝ ܓܘܡܐ ܓܘ ܚܘܕܪܐ",
-    "spaceSidebar.roomName": "ܫܡܐ ܕܓܘܡܐ",
-    "spaceSidebar.myRoom": "my-room",
-    "spaceSidebar.optional": "(ܠܐ ܡܚܝܒܐ)",
-    "spaceSidebar.whatSThisRoomAbout": "ܥܠ ܡܘܕܝ ܝܠܗ ܗܢܐ ܓܘܡܐ؟",
-    "spaceSidebar.opensStraightIntoACallMessages":
-        "ܦܬܚ ܫܪܝܪܐܝܬ ܓܘ ܩܪܝܬܐ. ܐܓܪ̈ܬܐ ܗܠ ܗܫܐ ܦܠܚܝ.",
-    "spaceSidebar.create": "ܒܪܝ",
     "spaceSidebar.addExistingRoomToSpace": "ܐܘܣܦ ܓܘܡܐ ܕܐܝܬ ܠܚܘܕܪܐ",
     "spaceSidebar.noRoomsAvailableToAdd": "ܠܝܬ ܓܘܡ̈ܐ ܩܐ ܐܘܣܦܬܐ.",
     "spaceSidebar.spaceSettings": "ܛܘܝܒ̈ܐ ܕܚܘܕܪܐ",
@@ -2252,7 +2231,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceSidebar.leaveSpace": "ܫܒܘܩ ܚܘܕܪܐ",
     "spaceSidebar.setColor": "ܛܝܒ ܓܘܢܐ",
     "spaceSidebar.dissolveFolder": "ܦܪܘܩ ܟܝܣܬܐ",
-    "spaceSidebar.somethingWentWrong": "ܡܕܡ ܠܐ ܦܠܚܠܗ",
 
     // src/lib/components/layout/Splash.svelte
     "splash.restoringSession": "ܒܕܥܪܐ ܓܠܣܐ…",
@@ -3779,8 +3757,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.alreadyInYourPack": "Already in your pack.",
     "imagePackEditor.editDetails": "Edit details",
     "imagePackEditor.deletePack": "Delete pack",
-    "imagePackEditor.confirmDeletePack":
-        'Delete the pack "{name}" and all of its images?',
     "imagePackEditor.useInAllRooms": "Use in all my rooms",
     "imagePackEditor.useInAllRoomsHint":
         "Its emoji and stickers show up everywhere you chat.",

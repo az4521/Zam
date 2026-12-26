@@ -64,6 +64,8 @@
         getMentionBadgeCounts,
     } from "$lib/matrix/client";
     import SkeletonRows from "$lib/components/ui/SkeletonRows.svelte";
+    import MenuRow from "$lib/components/ui/MenuRow.svelte";
+    import QuickActionRows from "$lib/components/layout/QuickActionRows.svelte";
     import { joinCall, voiceCallState } from "$lib/stores/voiceCall.svelte";
     import {
         callDeviceLabelsFor,
@@ -79,11 +81,15 @@
         MicOff,
         HeadphoneOff,
         GripVertical,
+        ArrowUpDown,
         Circle,
         Check,
+        EllipsisVertical,
+        ListRestart,
         MonitorSmartphone,
         BellOff,
         Funnel,
+        Settings,
         X,
     } from "lucide-svelte";
     import { matchScore } from "$lib/keybinds/quickSwitcherMatch";
@@ -161,6 +167,8 @@
         openModal,
         closeModal,
         clearModalIfOwner,
+        clearSheetIfOwner,
+        openSheet,
         showCallView,
     } from "$lib/stores/interface.svelte";
     import { openInviteDialog } from "$lib/stores/inviteDialog.svelte";
@@ -1614,15 +1622,44 @@
     const headerMenuOpen = $derived(
         interfaceState.modal === "room-header-menu",
     );
+
+    const headerButtonSize = $derived(
+        interfaceState.isMobile ? "w-10 h-11" : "p-1",
+    );
+
+    // The channel layout's DM list sorts by its own menu.
+    const canSortRooms = $derived(!(dmHomeView && !classicList));
+    const canSortDms = $derived(
+        !roomsState.activeSpaceId && !classicList && (!splitHome || dmHomeView),
+    );
+
+    // The phone sheet lists the sort orders in a second step.
+    let sortStep = $state<"rooms" | "dms" | null>(null);
+
+    function closeSortStep() {
+        sortStep = null;
+    }
+
+    $effect(() => {
+        if (!headerMenuOpen) closeSortStep();
+    });
+
+    $effect(() => {
+        if (!sortStep) return;
+        untrack(() => openSheet(closeSortStep));
+        return () => clearSheetIfOwner(closeSortStep);
+    });
 </script>
 
 <div
     data-zam-region="room-list"
-    class="flex-1 min-w-0 bg-zam-backgroundSecondary flex flex-col"
+    class="flex-1 min-w-0 pt-safe bg-zam-backgroundSecondary flex flex-col"
 >
     <!-- Header -->
     <div
-        class="h-12 px-4 flex items-center border-b border-zam-divider shadow-sm flex-shrink-0 gap-2"
+        class="h-12 flex items-center border-b border-zam-divider shadow-sm flex-shrink-0 {interfaceState.isMobile
+            ? 'ps-4 pe-1'
+            : 'px-4 gap-2'}"
     >
         <h2 class="font-semibold text-zam-textPrimary truncate flex-1">
             {title}
@@ -1635,20 +1672,21 @@
         <!-- Filter this view's rooms by name. -->
         <button
             onclick={() => (filterOpen ? closeFilter() : (filterOpen = true))}
-            class="p-1 rounded flex items-center justify-center transition-colors flex-shrink-0 hover:bg-zam-messageHover {filterOpen
+            class="{headerButtonSize} rounded flex items-center justify-center transition-colors flex-shrink-0 hover:bg-zam-messageHover {filterOpen
                 ? 'text-zam-accent'
                 : 'text-zam-textMuted hover:text-zam-textPrimary'}"
             title={t("roomList.search")}
             aria-label={t("roomList.search")}
             aria-pressed={filterOpen}
         >
-            <Funnel size={16} />
+            <Funnel size={interfaceState.isMobile ? 18 : 16} />
         </button>
-        <!-- Reorder-mode toggle -->
-        {#if canReorderAnything}
+        <!-- Reorder-mode toggle. Phones start it from the menu, and only show
+             the button that ends it. -->
+        {#if canReorderAnything && (reorderMode || !interfaceState.isMobile)}
             <button
                 onclick={toggleReorderMode}
-                class="p-1 rounded flex items-center justify-center transition-colors flex-shrink-0 hover:bg-zam-messageHover {reorderMode
+                class="{headerButtonSize} rounded flex items-center justify-center transition-colors flex-shrink-0 hover:bg-zam-messageHover {reorderMode
                     ? 'text-zam-accent'
                     : 'text-zam-textMuted hover:text-zam-textPrimary'}"
                 title={reorderMode
@@ -1688,21 +1726,31 @@
                     headerMenuOpen
                         ? closeModal()
                         : openModal("room-header-menu", () => {})}
-                class="p-1 rounded flex items-center justify-center text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                class="{headerButtonSize} rounded flex items-center justify-center text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
                 title={t("common.actions")}
                 aria-expanded={headerMenuOpen}
             >
-                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                    <path
-                        d="M3 15h18v-2H3v2zm0 4h18v-2H3v2zm0-8h18V9H3v2zm0-6v2h18V5H3z"
-                    />
-                </svg>
+                {#if interfaceState.isMobile}
+                    <EllipsisVertical size={18} />
+                {:else}
+                    <svg
+                        class="w-4 h-4"
+                        fill="currentColor"
+                        viewBox="0 0 24 24"
+                    >
+                        <path
+                            d="M3 15h18v-2H3v2zm0 4h18v-2H3v2zm0-8h18V9H3v2zm0-6v2h18V5H3z"
+                        />
+                    </svg>
+                {/if}
             </button>
             <!-- Portaled and `fixed`: the sidebar clips its overflow, and the menu
                  can be wider than the room list. Stays mounted (class-toggled)
                  so QuickActions' form modal survives the menu closing. -->
             <Portal>
-                {#if headerMenuOpen}
+                {#if headerMenuOpen && interfaceState.isMobile}
+                    {@render headerSheet()}
+                {:else if headerMenuOpen}
                     <button
                         type="button"
                         aria-label={t("common.closeMenu")}
@@ -1713,10 +1761,11 @@
                 <div
                     use:placeBelow={headerMenuButton}
                     use:activeFocusTrap={{
-                        active: headerMenuOpen,
+                        active: headerMenuOpen && !interfaceState.isMobile,
                         onEscape: closeModal,
                     }}
-                    class="fixed z-50 bg-zam-backgroundTertiary border border-zam-divider rounded-lg shadow-xl py-1 min-w-44 max-w-[calc(100vw-8px)] overflow-y-auto {headerMenuOpen
+                    class="fixed z-50 bg-zam-backgroundTertiary border border-zam-divider rounded-lg shadow-xl py-1 min-w-44 max-w-[calc(100vw-8px)] overflow-y-auto {headerMenuOpen &&
+                    !interfaceState.isMobile
                         ? ''
                         : 'hidden'}"
                 >
@@ -1726,7 +1775,7 @@
                         />
                     {/if}
                     <!-- The channel layout's DM list sorts by its own menu. -->
-                    {#if !(dmHomeView && !classicList)}
+                    {#if canSortRooms}
                         {#if quickActionsVisible}
                             <div class="w-full h-px bg-zam-divider my-1"></div>
                         {/if}
@@ -1768,7 +1817,7 @@
                             {/each}
                         </div>
                     {/if}
-                    {#if !roomsState.activeSpaceId && !classicList && (!splitHome || dmHomeView)}
+                    {#if canSortDms}
                         <div class="w-full h-px bg-zam-divider my-1"></div>
                         <p
                             class="px-2 pt-1 pb-0.5 text-xs font-semibold uppercase tracking-wide text-zam-textMuted"
@@ -1838,6 +1887,7 @@
             >
                 <Funnel size={14} class="flex-shrink-0 text-zam-textMuted" />
                 <input
+                    enterkeyhint="go"
                     bind:value={filterText}
                     use:focusOnOpen
                     style="outline: none"
@@ -1892,8 +1942,9 @@
                 class:text-zam-textSecondary={!roomsState.showInbox}
                 class:hover:bg-zam-messageHover={!roomsState.showInbox}
                 class:hover:text-zam-textPrimary={!roomsState.showInbox}
+                class:selected-room={roomsState.showInbox}
                 style={roomsState.showInbox
-                    ? "border-inline-start: 3px solid var(--zam-accent); background: linear-gradient(to var(--end-side), var(--zam-bg-selected) 85%, var(--zam-bg-secondary)); padding-inline-start: calc(0.5rem - 3px);"
+                    ? "padding-inline-start: calc(0.5rem - 3px);"
                     : "padding-inline-start: 0.5rem;"}
             >
                 <svg
@@ -2094,9 +2145,7 @@
                 class:touch-none={draggable}
                 class:cursor-grab={draggable}
                 class:select-none={isVideo}
-                style={isActive
-                    ? "border-inline-start: 3px solid var(--zam-accent); background: linear-gradient(to var(--end-side), var(--zam-bg-selected) 85%, var(--zam-bg-secondary));"
-                    : ""}
+                class:selected-room={isActive}
                 data-room-id={room.roomId}
                 data-section={draggable ? section : undefined}
                 data-list={draggable ? "main" : undefined}
@@ -2249,6 +2298,7 @@
                     {@const rawOrder =
                         (void roomsState.roomsTick, rawOrderOf(room, section!))}
                     <input
+                        enterkeyhint="done"
                         value={rawOrder}
                         title={t("roomList.orderValue")}
                         class="w-16 me-1 flex-shrink-0 rounded bg-zam-backgroundTertiary px-1 text-xs text-zam-textSecondary"
@@ -2271,7 +2321,7 @@
                         e.stopPropagation();
                         onOpenRoomSettings?.(room);
                     }}
-                    class="flex-shrink-0 p-1 me-1 rounded text-zam-textMuted hover:text-zam-textPrimary transition-colors opacity-0 group-hover/room:opacity-100"
+                    class="flex-shrink-0 p-1 me-1 rounded text-zam-textMuted hover:text-zam-textPrimary transition-colors opacity-0 group-hover/room:opacity-100 touch:hidden"
                     title={t("roomList.roomSettings")}
                 >
                     <svg
@@ -2376,8 +2426,9 @@
                         class:font-semibold={unread}
                         class:hover:bg-zam-messageHover={!isActive}
                         class:hover:text-zam-textPrimary={!isActive}
+                        class:selected-room={isActive}
                         style={isActive
-                            ? "border-inline-start: 3px solid var(--zam-accent); background: linear-gradient(to var(--end-side), var(--zam-bg-selected) 85%, var(--zam-bg-secondary)); padding-inline-start: calc(0.5rem - 3px);"
+                            ? "padding-inline-start: calc(0.5rem - 3px);"
                             : "padding-inline-start: 0.5rem;"}
                     >
                         <div class="relative flex-shrink-0">
@@ -2459,6 +2510,7 @@
                             (void roomsState.roomsTick,
                             rawOrderOf(room, dmSection!))}
                         <input
+                            enterkeyhint="done"
                             value={dmRawOrder}
                             title={t("roomList.orderValue")}
                             class="w-16 me-1 flex-shrink-0 rounded bg-zam-backgroundTertiary px-1 text-xs text-zam-textSecondary"
@@ -2681,13 +2733,13 @@
                     {#if room.isKnocked}
                         <!-- Pending knock: state chip + cancel on hover -->
                         <span
-                            class="flex-shrink-0 me-2 text-xs font-semibold text-zam-textMuted group-hover:hidden"
+                            class="flex-shrink-0 me-2 text-xs font-semibold text-zam-textMuted group-hover:hidden touch:hidden"
                             >{t("roomList.requested")}</span
                         >
                         <button
                             onclick={() => handleCancelKnock(room.roomId)}
                             disabled={isJoining}
-                            class="flex-shrink-0 me-1 px-2 py-0.5 text-xs font-semibold rounded border border-zam-divider text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-60 disabled:cursor-not-allowed hidden group-hover:block"
+                            class="flex-shrink-0 me-1 px-2 py-0.5 text-xs font-semibold rounded border border-zam-divider text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-60 disabled:cursor-not-allowed hidden group-hover:block touch:block"
                         >
                             {t("roomList.cancelRequest")}
                         </button>
@@ -2696,7 +2748,7 @@
                         <button
                             onclick={() => handleJoin(room)}
                             disabled={isJoining}
-                            class="flex-shrink-0 me-1 px-2 py-0.5 text-xs font-semibold rounded bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed opacity-0 group-hover:opacity-100"
+                            class="flex-shrink-0 me-1 px-2 py-0.5 text-xs font-semibold rounded bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed opacity-0 group-hover:opacity-100 touch:opacity-100"
                         >
                             {#if isJoining}
                                 <span class="flex items-center gap-1">
@@ -2718,6 +2770,7 @@
                             {t("roomList.youCanTJoinThisRoom")}
                         </p>
                         <input
+                            enterkeyhint="send"
                             bind:value={knockReason}
                             placeholder={t("common.reasonOptional")}
                             class="w-full px-2 py-1 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-xs"
@@ -2844,7 +2897,7 @@
                                     )}
                                 title={t("roomList.createRoomInSubspace")}
                                 aria-label={t("roomList.createRoomInSubspace")}
-                                class="p-1 me-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover opacity-0 group-hover/cat:opacity-100 focus-visible:opacity-100 transition-opacity flex-shrink-0"
+                                class="p-1 me-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover opacity-0 group-hover/cat:opacity-100 touch:opacity-100 focus-visible:opacity-100 transition-opacity flex-shrink-0"
                             >
                                 <svg
                                     class="w-3.5 h-3.5"
@@ -2986,36 +3039,36 @@
         {#snippet menuItems()}
             <button
                 onclick={() => handleOpenSettings(cm.roomId)}
-                class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                class="w-full text-start menu-row text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
                 >{t("common.settings")}</button
             >
             {#if (void roomsState.roomsTick, canInviteToRoom(cm.roomId))}
                 <button
                     onclick={() => handleInvite(cm.roomId)}
-                    class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                    class="w-full text-start menu-row text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
                     >{t("common.invitePeople")}</button
                 >
             {/if}
             <button
                 onclick={() => handleCopyLink(cm.roomId)}
-                class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                class="w-full text-start menu-row text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
                 >{t("roomList.copyRoomLink")}</button
             >
             {#if !isSpaceMenu}
                 <button
                     onclick={() => handleMarkRead(cm.roomId)}
-                    class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                    class="w-full text-start menu-row text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
                     >{t("roomList.markAsRead")}</button
                 >
                 <button
                     onclick={() => handleMarkUnread(cm.roomId)}
-                    class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                    class="w-full text-start menu-row text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
                     >{t("roomList.markAsUnread")}</button
                 >
                 <div class="w-full h-px bg-zam-divider my-1"></div>
                 <!-- px-3 matches this menu's buttons, not the sidebar's list headings. -->
                 <p
-                    class="px-3 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+                    class="menu-heading text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
                 >
                     {t("common.notifications")}
                 </p>
@@ -3023,7 +3076,7 @@
                     <button
                         onclick={() => handleSetNotification(cm.roomId, val)}
                         aria-pressed={currentSetting === val}
-                        class="w-full text-start px-3 py-1.5 text-sm transition-colors flex items-center gap-2"
+                        class="w-full text-start menu-row transition-colors flex items-center gap-2"
                         class:text-zam-textPrimary={currentSetting === val}
                         class:text-zam-textSecondary={currentSetting !== val}
                         class:hover:bg-zam-messageHover={true}
@@ -3045,7 +3098,7 @@
                     <button
                         onclick={() => handleToggleTag(cm.roomId, kind)}
                         aria-pressed={activeTagKind === kind}
-                        class="w-full text-start px-3 py-1.5 text-sm transition-colors flex items-center gap-2"
+                        class="w-full text-start menu-row transition-colors flex items-center gap-2"
                         class:text-zam-textPrimary={activeTagKind === kind}
                         class:text-zam-textSecondary={activeTagKind !== kind}
                         class:hover:bg-zam-messageHover={true}
@@ -3067,14 +3120,13 @@
                 <button
                     onclick={() => handleTogglePin(cm.roomId)}
                     aria-pressed={pinned}
-                    class="w-full text-start px-3 py-1.5 text-sm transition-colors flex items-center gap-2 hover:bg-zam-messageHover hover:text-zam-textPrimary {pinned
+                    class="w-full text-start menu-row transition-colors flex items-center gap-2 hover:bg-zam-messageHover hover:text-zam-textPrimary {pinned
                         ? 'text-zam-textPrimary'
                         : 'text-zam-textSecondary'}"
                     >{pinned
                         ? t("pinnedRooms.unpinFromSidebar")
                         : t("pinnedRooms.pinToSidebar")}</button
                 >
-                <div class="w-full h-px bg-zam-divider my-1"></div>
             {/if}
             {#if isSpaceMenu && (void roomsState.roomsTick, canAddRoomToSpace(cm.roomId))}
                 <div class="w-full h-px bg-zam-divider my-1"></div>
@@ -3084,7 +3136,7 @@
                             "create-room",
                             cm.roomId,
                         )}
-                    class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                    class="w-full text-start menu-row text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
                     >{t("spaceSidebar.createRoom")}</button
                 >
                 <button
@@ -3093,14 +3145,14 @@
                             "create-space",
                             cm.roomId,
                         )}
-                    class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                    class="w-full text-start menu-row text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
                     >{t("spaceSidebar.createSubspace")}</button
                 >
             {/if}
             {#if eligibleSpaceIds.length > 0}
                 <div class="w-full h-px bg-zam-divider my-1"></div>
                 <p
-                    class="px-3 py-1 text-xs text-zam-textMuted uppercase font-semibold tracking-wide"
+                    class="menu-heading text-xs text-zam-textMuted uppercase font-semibold tracking-wide"
                 >
                     {t("roomList.addToSpace")}
                 </p>
@@ -3113,7 +3165,7 @@
                         .join(" › ")}
                     <button
                         onclick={() => handleAddToSpace(cm.roomId, sid)}
-                        class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors truncate"
+                        class="w-full text-start menu-row text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors truncate"
                         >{@html renderPlainTextWithTwemoji(spaceLabel)}</button
                     >
                 {/each}
@@ -3122,7 +3174,7 @@
             {#if leaveConfirmId === cm.roomId}
                 <button
                     onclick={() => handleLeave(cm.roomId)}
-                    class="w-full text-start px-3 py-1.5 text-sm bg-zam-danger text-white font-medium transition-colors"
+                    class="w-full text-start menu-row bg-zam-danger text-white font-medium transition-colors"
                     >{isSpaceMenu
                         ? isLastJoinedMember(cm.roomId)
                             ? t("spaceSidebar.clickAgainToLeaveLastMember")
@@ -3134,7 +3186,7 @@
             {:else}
                 <button
                     onclick={() => (leaveConfirmId = cm.roomId)}
-                    class="w-full text-start px-3 py-1.5 text-sm text-zam-danger hover:bg-zam-danger hover:text-white transition-colors"
+                    class="w-full text-start menu-row text-zam-danger hover:bg-zam-danger hover:text-white transition-colors"
                     >{isSpaceMenu
                         ? t("spaceSidebar.leaveSpace")
                         : t("roomList.leaveRoom")}</button
@@ -3146,7 +3198,7 @@
                     <button
                         onclick={() => runPluginRoomAction(entry.run)}
                         data-zam-plugin={entry.pluginId}
-                        class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+                        class="w-full text-start menu-row text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
                         >{entry.label}</button
                     >
                 {/each}
@@ -3184,6 +3236,104 @@
         }}
     />
 {/if}
+
+{#snippet sortSheetRow(label: string, selected: boolean, choose: () => void)}
+    <button
+        type="button"
+        role="radio"
+        aria-checked={selected}
+        onclick={() => {
+            choose();
+            closeModal();
+        }}
+        class="menu-row w-full min-h-11 flex items-center gap-3 text-start text-zam-textPrimary active:bg-zam-messageHover"
+    >
+        <span class="flex-1 min-w-0">{label}</span>
+        {#if selected}
+            <Check size={20} class="flex-shrink-0 text-zam-accent" />
+        {/if}
+    </button>
+{/snippet}
+
+<!-- The header menu on phones. The headless QuickActions at the end of this file
+     owns the dialogs, because this sheet is gone once a dialog replaces it. -->
+{#snippet headerSheet()}
+    <BottomSheet
+        title={sortStep === "rooms"
+            ? t("roomList.sortRoomsBy")
+            : sortStep === "dms"
+              ? t("roomList.sortDmsBy")
+              : title}
+        onBack={sortStep ? closeSortStep : undefined}
+        onClose={closeModal}
+    >
+        {#if sortStep === "rooms"}
+            <div role="radiogroup" aria-label={t("roomList.sortRoomsBy")}>
+                {#each roomSortChoices as order (order)}
+                    {@render sortSheetRow(
+                        ROOM_SORT_LABELS[order](),
+                        storedRoomSortOrder === order,
+                        () => setRoomSortOrder(listView, sortScope, order),
+                    )}
+                {/each}
+            </div>
+        {:else if sortStep === "dms"}
+            <div role="radiogroup" aria-label={t("roomList.sortDmsBy")}>
+                {#each DM_SORT_ORDERS as order (order)}
+                    {@render sortSheetRow(
+                        DM_SORT_LABELS[order](),
+                        settingsState.dmSortOrder === order,
+                        () => setDmSortOrder(order),
+                    )}
+                {/each}
+            </div>
+        {:else}
+            <QuickActionRows
+                spaceId={roomsState.activeSpaceId ?? undefined}
+                onpick={(mode) =>
+                    subspaceQuickActions?.openMode(
+                        mode,
+                        roomsState.activeSpaceId ?? undefined,
+                    )}
+            />
+            {#if canSortRooms}
+                <MenuRow
+                    icon={ArrowUpDown}
+                    label={t("roomList.sortRooms")}
+                    value={ROOM_SORT_LABELS[storedRoomSortOrder]()}
+                    onclick={() => (sortStep = "rooms")}
+                />
+            {/if}
+            {#if canSortDms}
+                <MenuRow
+                    icon={ArrowUpDown}
+                    label={t("roomList.sortDms")}
+                    value={DM_SORT_LABELS[settingsState.dmSortOrder]()}
+                    onclick={() => (sortStep = "dms")}
+                />
+            {/if}
+            {#if canReorderAnything}
+                <MenuRow
+                    icon={ListRestart}
+                    label={t("roomList.reorderRooms")}
+                    onclick={() => {
+                        closeModal();
+                        toggleReorderMode();
+                    }}
+                />
+            {/if}
+            {#if canAccessSpaceSettings}
+                <MenuRow
+                    icon={Settings}
+                    label={t("roomList.spaceSettings")}
+                    onclick={() =>
+                        activeSpaceRoom &&
+                        onOpenSpaceSettings?.(activeSpaceRoom)}
+                />
+            {/if}
+        {/if}
+    </BottomSheet>
+{/snippet}
 
 <QuickActions
     headless

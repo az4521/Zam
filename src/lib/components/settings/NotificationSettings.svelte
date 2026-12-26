@@ -1,4 +1,6 @@
 <script lang="ts">
+    import Select from "$lib/components/ui/Select.svelte";
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import { t } from "$lib/i18n";
     import OptionSelector from "$lib/components/ui/OptionSelector.svelte";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
@@ -526,9 +528,6 @@
         await publishGrace(parsed.ms);
     }
 
-    const selectClass =
-        "flex-shrink-0 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50";
-
     const ruleLevels = $derived.by(() => {
         void defaultRulesTick;
         return Object.fromEntries(
@@ -666,47 +665,31 @@
 
 <div class="space-y-6">
     <section data-setting-anchor="notif-account-off">
-        <div
-            class="flex items-center gap-3 py-2 border-b border-zam-divider {accountNotificationsOff
-                ? 'rounded-md p-3 bg-zam-warning/20'
-                : ''}"
+        <SettingRow
+            title={t("notificationSettings.accountNotifications")}
+            hint={accountNotificationsOff
+                ? t("notificationSettings.accountNotificationsOffDetail")
+                : t("notificationSettings.accountNotificationsDetail")}
         >
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("notificationSettings.accountNotifications")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {accountNotificationsOff
-                        ? t(
-                              "notificationSettings.accountNotificationsOffDetail",
-                          )
-                        : t("notificationSettings.accountNotificationsDetail")}
-                </p>
-            </div>
             <ToggleSwitch
                 checked={!accountNotificationsOff}
                 onChange={setAccountNotifications}
                 label={t("notificationSettings.accountNotifications")}
             />
-        </div>
+        </SettingRow>
     </section>
 
     <section data-setting-anchor="notif-device-enabled">
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("notificationSettings.thisDeviceNotifications")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("notificationSettings.thisDeviceNotificationsDetail")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("notificationSettings.thisDeviceNotifications")}
+            hint={t("notificationSettings.thisDeviceNotificationsDetail")}
+        >
             <ToggleSwitch
                 checked={settingsState.deviceNotifications}
                 onChange={setDeviceNotificationsEnabled}
                 label={t("notificationSettings.thisDeviceNotifications")}
             />
-        </div>
+        </SettingRow>
     </section>
 
     <h3
@@ -722,13 +705,8 @@
             >
                 {t("notificationSettings.systemPermission")}
             </p>
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
-            >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("notificationSettings.pushNotifications")}
-                    </p>
+            <SettingRow title={t("notificationSettings.pushNotifications")}>
+                {#snippet details()}
                     <p class="text-xs text-zam-textMuted">
                         {#if permission === "denied"}
                             {t(
@@ -744,13 +722,13 @@
                             )}
                         {/if}
                     </p>
-                </div>
+                {/snippet}
                 <button
                     onclick={requestPermission}
                     disabled={permissionLoading ||
                         permission === "denied" ||
                         permission === "unsupported"}
-                    class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-zam-accent flex items-center gap-2 flex-shrink-0"
+                    class="button button-primary flex-shrink-0"
                 >
                     {permissionLoading
                         ? t("notificationSettings.requesting")
@@ -760,7 +738,7 @@
                             ? t("notificationSettings.unavailable")
                             : t("notificationSettings.enable")}
                 </button>
-            </div>
+            </SettingRow>
         </section>
     {/if}
 
@@ -771,23 +749,16 @@
             >
                 {t("notificationSettings.pushService")}
             </p>
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            <SettingRow
+                title={t("notificationSettings.pushServiceLabel")}
+                hint={t("notificationSettings.pushServiceDescription")}
+                stacked
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("notificationSettings.pushServiceLabel")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("notificationSettings.pushServiceDescription")}
-                    </p>
-                </div>
-                <select
-                    class={selectClass}
+                <Select
+                    label={t("notificationSettings.pushService")}
                     value={pushSelectValue}
                     disabled={pushSwitching}
                     onchange={(e) => pickPushService(e.currentTarget.value)}
-                    aria-label={t("notificationSettings.pushService")}
                 >
                     <option value="auto"
                         >{t(
@@ -808,8 +779,8 @@
                             })}</option
                         >
                     {/each}
-                </select>
-            </div>
+                </Select>
+            </SettingRow>
             <p class="text-xs text-zam-textMuted mt-2" aria-live="polite">
                 {#if activeProvider === "unifiedpush"}
                     {t("notificationSettings.pushServiceActiveUnifiedPush", {
@@ -836,20 +807,15 @@
             >
                 {t("notificationSettings.iosPushTitle")}
             </p>
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            <SettingRow
+                title={t("notificationSettings.iosPushModeLabel")}
+                stacked
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("notificationSettings.iosPushModeLabel")}
-                    </p>
-                </div>
-                <select
-                    class={selectClass}
+                <Select
+                    label={t("notificationSettings.iosPushModeLabel")}
                     value={iosMode}
                     disabled={iosPushSaving}
                     onchange={(e) => selectIosMode(e.currentTarget.value)}
-                    aria-label={t("notificationSettings.iosPushModeLabel")}
                 >
                     <option value="off"
                         >{t("notificationSettings.iosPushModeOff")}</option
@@ -863,17 +829,18 @@
                     <option value="pwa"
                         >{t("notificationSettings.iosPushModePwa")}</option
                     >
-                </select>
-            </div>
+                </Select>
+            </SettingRow>
 
             {#if iosMode === "bark"}
-                <div class="py-3 border-b border-zam-divider space-y-2">
+                <div class="setting-row block space-y-2">
                     <p class="text-sm text-zam-textPrimary">
                         {t("notificationSettings.iosPushBarkUrlLabel")}
                     </p>
                     <input
+                        enterkeyhint="done"
                         type="url"
-                        class="w-full px-3 py-2 rounded bg-zam-inputBg text-zam-textPrimary border border-zam-border text-sm"
+                        class="field w-full"
                         placeholder="https://api.day.app/your-key"
                         bind:value={iosBarkUrl}
                     />
@@ -890,7 +857,7 @@
                     <button
                         onclick={saveIosRelay}
                         disabled={iosPushSaving}
-                        class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                        class="button button-primary"
                     >
                         {iosPushSaving
                             ? t("notificationSettings.iosPushSaving")
@@ -898,13 +865,14 @@
                     </button>
                 </div>
             {:else if iosMode === "ntfy"}
-                <div class="py-3 border-b border-zam-divider space-y-2">
+                <div class="setting-row block space-y-2">
                     <p class="text-sm text-zam-textPrimary">
                         {t("notificationSettings.iosPushNtfyUrlLabel")}
                     </p>
                     <input
+                        enterkeyhint="next"
                         type="url"
-                        class="w-full px-3 py-2 rounded bg-zam-inputBg text-zam-textPrimary border border-zam-border text-sm"
+                        class="field w-full"
                         placeholder="https://ntfy.sh/your-topic"
                         bind:value={iosNtfyUrl}
                     />
@@ -922,15 +890,16 @@
                         {t("notificationSettings.iosPushNtfyTokenLabel")}
                     </p>
                     <input
+                        enterkeyhint="done"
                         type="password"
-                        class="w-full px-3 py-2 rounded bg-zam-inputBg text-zam-textPrimary border border-zam-border text-sm"
+                        class="field w-full"
                         placeholder="tk_..."
                         bind:value={iosNtfyToken}
                     />
                     <button
                         onclick={saveIosRelay}
                         disabled={iosPushSaving}
-                        class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                        class="button button-primary"
                     >
                         {iosPushSaving
                             ? t("notificationSettings.iosPushSaving")
@@ -938,12 +907,12 @@
                     </button>
                 </div>
             {:else if iosMode === "pwa"}
-                <div class="py-3 border-b border-zam-divider space-y-2">
+                <div class="setting-row block space-y-2">
                     <p class="text-xs text-zam-textMuted">
                         {t("notificationSettings.iosPushPwaDescription")}
                     </p>
                     <div
-                        class="p-2 rounded bg-zam-inputBg border border-zam-border font-mono text-xs text-zam-textPrimary break-all"
+                        class="p-2 rounded bg-zam-raised border border-zam-divider font-mono text-xs text-zam-textPrimary break-all"
                     >
                         {pwaSetupUrl}
                     </div>
@@ -951,7 +920,7 @@
                         <button
                             onclick={() =>
                                 window.open(pwaSetupUrl, "_blank", "noopener")}
-                            class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors"
+                            class="button button-primary"
                         >
                             {t("notificationSettings.iosPushPwaOpenSafari")}
                         </button>
@@ -1013,7 +982,7 @@
                                 <button
                                     onclick={verifyIosPwaDevice}
                                     disabled={iosPwaVerifying}
-                                    class="ml-2 px-2.5 py-1 rounded text-xs font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                                    class="button button-small button-primary ml-2"
                                 >
                                     {t(
                                         "notificationSettings.iosPushPwaVerifyButton",
@@ -1026,20 +995,15 @@
             {/if}
 
             {#if iosMode === "bark" || iosMode === "ntfy"}
-                <div class="py-3 border-b border-zam-divider space-y-3">
-                    <div class="flex items-center gap-3">
-                        <div class="flex-1 min-w-0">
-                            <p class="text-sm text-zam-textPrimary">
-                                {t(
-                                    "notificationSettings.iosPushSendUnencryptedLabel",
-                                )}
-                            </p>
-                            <p class="text-xs text-zam-textMuted">
-                                {t(
-                                    "notificationSettings.iosPushSendUnencryptedDescription",
-                                )}
-                            </p>
-                        </div>
+                <div class="setting-row block space-y-3">
+                    <SettingRow
+                        title={t(
+                            "notificationSettings.iosPushSendUnencryptedLabel",
+                        )}
+                        hint={t(
+                            "notificationSettings.iosPushSendUnencryptedDescription",
+                        )}
+                    >
                         <ToggleSwitch
                             checked={iosSendUnencrypted}
                             onChange={toggleIosSendUnencrypted}
@@ -1047,7 +1011,7 @@
                                 "notificationSettings.iosPushSendUnencryptedLabel",
                             )}
                         />
-                    </div>
+                    </SettingRow>
                     <div
                         class="rounded-md p-3 bg-zam-warning/20 border border-zam-warning/40 text-xs text-zam-textPrimary"
                     >
@@ -1084,21 +1048,16 @@
         >
             {t("notificationSettings.sound")}
         </p>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("notificationSettings.notificationSound")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("notificationSettings.playASoundForLoudNotifications")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("notificationSettings.notificationSound")}
+            hint={t("notificationSettings.playASoundForLoudNotifications")}
+        >
             <ToggleSwitch
                 checked={soundEnabled}
                 onChange={setSoundEnabled}
                 label={t("notificationSettings.notificationSound")}
             />
-        </div>
+        </SettingRow>
     </section>
 
     {#if !nativeApp}
@@ -1110,25 +1069,17 @@
                     ? t("notificationSettings.desktopAlerts")
                     : t("notificationSettings.popUps")}
             </p>
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            <SettingRow
+                title={taskbarFlash
+                    ? t("notificationSettings.popUpAndTaskbarFlash")
+                    : t("notificationSettings.popUpNotifications")}
+                hint={taskbarFlash
+                    ? t("notificationSettings.whichNotificationsShowASystemPop")
+                    : t(
+                          "notificationSettings.whichNotificationsShowASystemPopUp",
+                      )}
+                stacked
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {taskbarFlash
-                            ? t("notificationSettings.popUpAndTaskbarFlash")
-                            : t("notificationSettings.popUpNotifications")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {taskbarFlash
-                            ? t(
-                                  "notificationSettings.whichNotificationsShowASystemPop",
-                              )
-                            : t(
-                                  "notificationSettings.whichNotificationsShowASystemPopUp",
-                              )}
-                    </p>
-                </div>
                 <OptionSelector
                     value={settingsState.desktopAlertMode}
                     options={alertModeOptions}
@@ -1137,7 +1088,7 @@
                         ? t("notificationSettings.desktopAlerts")
                         : t("notificationSettings.popUps")}
                 />
-            </div>
+            </SettingRow>
         </section>
     {/if}
 
@@ -1147,22 +1098,17 @@
         >
             {t("notificationSettings.multipleDevices")}
         </p>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("notificationSettings.quietOnMyOtherDevices")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("notificationSettings.whileYouReActivelyUsingOne")}
-                </p>
-            </div>
-            <select
-                class={selectClass}
+        <SettingRow
+            title={t("notificationSettings.quietOnMyOtherDevices")}
+            hint={t("notificationSettings.whileYouReActivelyUsingOne")}
+            stacked
+        >
+            <Select
+                label={t("notificationSettings.quietOnMyOtherDevices")}
                 value={graceIsCustom
                     ? CUSTOM_OPTION
                     : String(settingsState.activeSessionGraceMs)}
                 onchange={(e) => onGraceSelect(e.currentTarget.value)}
-                aria-label={t("notificationSettings.quietOnMyOtherDevices")}
             >
                 {#each GRACE_OPTIONS as opt (opt.value)}
                     <option value={String(opt.value)}>{opt.label}</option>
@@ -1170,17 +1116,18 @@
                 <option value={CUSTOM_OPTION}
                     >{t("notificationSettings.custom")}</option
                 >
-            </select>
-        </div>
+            </Select>
+        </SettingRow>
         {#if graceIsCustom}
             <div class="flex items-center justify-end gap-2 mt-2">
                 <input
+                    enterkeyhint="done"
                     type="number"
                     min="1"
                     max={MAX_CUSTOM_GRACE_MINUTES}
                     step="1"
                     inputmode="decimal"
-                    class="w-24 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+                    class="field w-24"
                     value={customMinutes}
                     oninput={(e) => (customMinutes = e.currentTarget.value)}
                     onkeydown={(e) => {
@@ -1202,7 +1149,7 @@
                 <button
                     onclick={saveCustomGrace}
                     disabled={graceSavePending}
-                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary transition-colors disabled:opacity-50 flex-shrink-0"
+                    class="button button-small button-secondary flex-shrink-0"
                     >{graceSavePending
                         ? t("common.saving")
                         : t("common.save")}</button
@@ -1232,7 +1179,7 @@
                     aria-label={t(
                         "notificationSettings.retrySavingTheOtherDeviceQuiet",
                     )}
-                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary transition-colors disabled:opacity-50 flex-shrink-0"
+                    class="button button-small button-secondary flex-shrink-0"
                     >{graceSavePending
                         ? t("notificationSettings.retrying")
                         : t("common.retry")}</button
@@ -1258,17 +1205,7 @@
         </p>
         <div class="space-y-1">
             {#each DEFAULT_PUSH_RULES as rule}
-                <div
-                    class="flex items-center gap-3 py-2 border-b border-zam-divider"
-                >
-                    <div class="flex-1 min-w-0">
-                        <p class="text-sm text-zam-textPrimary">
-                            {rule.label}
-                        </p>
-                        <p class="text-xs text-zam-textMuted">
-                            {rule.description}
-                        </p>
-                    </div>
+                <SettingRow title={rule.label} hint={rule.description} stacked>
                     <OptionSelector
                         value={ruleLevels[rule.ruleId]}
                         options={[
@@ -1279,7 +1216,7 @@
                         onChange={(level) => setRuleLevel(rule, level)}
                         ariaLabel={rule.label}
                     />
-                </div>
+                </SettingRow>
             {/each}
         </div>
     </section>
@@ -1305,17 +1242,17 @@
             }}
         >
             <input
+                enterkeyhint="done"
                 bind:value={newKeyword}
                 type="text"
                 placeholder={t("notificationSettings.addAKeyword")}
                 aria-label={t("notificationSettings.newKeyword")}
-                class="flex-1 min-w-0 px-3 py-1.5 rounded text-sm bg-zam-backgroundTertiary text-zam-textPrimary placeholder:text-zam-textMuted focus:outline-none focus:ring-1 focus:ring-zam-accent"
+                class="field flex-1 min-w-0"
             />
             <button
                 type="submit"
                 disabled={addPending}
-                class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
-                >{t("common.add")}</button
+                class="button button-primary">{t("common.add")}</button
             >
         </form>
         {#if keywordError}
@@ -1328,9 +1265,7 @@
         {:else}
             <div class="space-y-1">
                 {#each keywordRules as rule (rule.ruleId)}
-                    <div
-                        class="flex items-center gap-3 py-2 border-b border-zam-divider"
-                    >
+                    <div class="setting-row">
                         <span
                             class="flex-1 min-w-0 text-sm text-zam-textPrimary font-mono truncate"
                             >{rule.pattern}</span
@@ -1353,7 +1288,7 @@
                         <button
                             onclick={() => removeKeyword(rule.ruleId)}
                             disabled={rowPending === rule.ruleId}
-                            class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary transition-colors disabled:opacity-50"
+                            class="button button-small button-secondary"
                             >{t("common.delete")}</button
                         >
                     </div>

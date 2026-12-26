@@ -217,10 +217,7 @@
                 >
                     {t("widgets.capabilities.deny")}
                 </button>
-                <button
-                    type="submit"
-                    class="rounded bg-zam-accent px-4 py-2 text-sm font-medium text-white hover:bg-zam-accentHover"
-                >
+                <button type="submit" class="button button-primary">
                     {approveLabel}
                 </button>
             </div>

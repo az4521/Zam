@@ -144,7 +144,7 @@
                         "messageReportAction.whyAreYouReportingThisMessage",
                     )}
                     disabled={status === "sending"}
-                    class="w-full resize-none rounded bg-zam-backgroundSecondary border border-zam-divider p-2 text-sm text-zam-textPrimary placeholder:text-zam-textMuted focus:outline-none focus:border-zam-accent"
+                    class="field w-full resize-none h-auto py-2"
                 ></textarea>
                 <label
                     class="flex items-center gap-2 mt-2 text-xs text-zam-textMuted select-none cursor-pointer"

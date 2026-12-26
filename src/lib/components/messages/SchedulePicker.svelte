@@ -64,7 +64,7 @@
                 type="datetime-local"
                 min={minValue}
                 bind:value
-                class="bg-zam-background border border-zam-divider rounded px-2 py-1 text-sm text-zam-textPrimary"
+                class="field"
             />
         </label>
         <button

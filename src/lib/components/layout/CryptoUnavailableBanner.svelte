@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { tForPlatform } from "$lib/i18n/appText";
     import { t } from "$lib/i18n";
     // Banner shown when rust-crypto failed to initialise this session
     // (audit SEC-M6): encryption is off on this device, encrypted rooms show
@@ -54,7 +55,7 @@
             <span class="text-zam-textPrimary">{message}</span>
             {#if sessionHealthState.syncHeldForCrypto}
                 <span class="text-zam-textPrimary">
-                    {t("cryptoUnavailableBanner.syncPaused")}
+                    {tForPlatform("cryptoUnavailableBanner.syncPaused")}
                 </span>
             {/if}
             {#if sessionHealthState.cryptoFailureKind === "other" && sessionHealthState.cryptoFailureDetail}
@@ -69,7 +70,7 @@
             title={waitingForSpace
                 ? t("cryptoUnavailableBanner.freeUpSpaceFirst")
                 : undefined}
-            class="flex-shrink-0 rounded bg-zam-accent px-3 py-1 text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            class="button button-primary flex-shrink-0"
         >
             {t("cryptoUnavailableBanner.tryAgain")}
         </button>

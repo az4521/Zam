@@ -1,3 +1,4 @@
+import { tForPlatform } from "$lib/i18n/appText";
 import { t } from "$lib/i18n";
 import { clearPrivateAccountDataLocal } from "$lib/utils/privateAccountDataStorage";
 import { clearThemeCacheLocal } from "$lib/utils/themeStorage";
@@ -2271,7 +2272,7 @@ export async function startSync(
             deferredKeysVerdicts.delete(client);
             void keysVerdict.then((verdict) => {
                 if (verdict !== "replaced" || !ownedClient(owner)) return;
-                showErrorToast(t("crypto.encryptionDataLost"));
+                showErrorToast(tForPlatform("crypto.encryptionDataLost"));
                 onSessionExpired?.();
             });
         }
@@ -4398,6 +4399,10 @@ export function getThreadMessages(
     return [...threadEvents, ...pending];
 }
 
+function sendersOf(events: readonly MatrixEvent[]): string[] {
+    return events.map((e) => e.getSender()).filter((id) => id !== undefined);
+}
+
 export function getThreadSummary(
     room: Room,
     rootEventId: string,
@@ -4414,13 +4419,20 @@ export function getThreadSummary(
             length: messages.length,
             latestEventId: latest?.getId() ?? null,
             latestTs: latest?.getTs() ?? 0,
+            senders: sendersOf(messages),
         });
     }
     const latest = thread.replyToEvent ?? null;
+    // The SDK holds only part of a long thread, but always its latest reply.
+    const replies = thread.events.filter(
+        (e) => e.getId() !== rootEventId && !e.isRedacted(),
+    );
+    if (latest && !replies.includes(latest)) replies.push(latest);
     return summarizeThread({
         length: thread.length,
         latestEventId: latest?.getId() ?? null,
         latestTs: latest?.getTs() ?? 0,
+        senders: sendersOf(replies),
     });
 }
 

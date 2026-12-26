@@ -44,6 +44,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Diese Datei konnte nicht abgespielt werden und wurde daher nicht geteilt.",
     "common.joining": "Beitreten…",
     "common.join": "Beitreten",
+    "common.back": "Zurück",
+    "common.deleteNamed": "„{name}“ löschen?",
     "common.closeDialog": "Dialog schließen",
     "common.settings": "Einstellungen",
     "common.searchResults": "Suchergebnisse",
@@ -96,7 +98,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "aboutSettings.automaticUpdates": "Automatische Updates",
     "aboutSettings.updateOnMetered": "Updates bei getakteten Verbindungen",
     "aboutSettings.updateOnMeteredHint":
-        "Lädt Updates auch über mobile Daten und andere getaktete Verbindungen automatisch herunter. Wenn deaktiviert, erscheint stattdessen eine Schaltfläche zum Herunterladen.",
+        "Automatische Downloads auch über mobile Daten",
     "aboutSettings.version": "Version",
     "aboutSettings.currentVersionV": "Aktuelle Version v{APP_VERSION}",
     "aboutSettings.checkForUpdates": "Nach Updates suchen",
@@ -114,14 +116,14 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Instrumente, die dem MT-32 fehlen: {microgm} von {microgmAuthor} (WTFPL) und {generalUser} von {generalUserAuthor}.",
     "aboutSettings.installApp": "App installieren",
     "aboutSettings.installAppDesc":
-        "Füge Zam zu deinem Startbildschirm oder Dock hinzu, um Zam wie eine Vollbild-App zu nutzen.",
+        "Zam zum Startbildschirm oder Dock hinzufügen",
     "aboutSettings.installIosHint":
         "Tippe auf Teilen und dann auf „Zum Home-Bildschirm“.",
     "aboutSettings.install": "Installieren",
     "aboutSettings.troubleshooting": "Fehlerbehebung",
     "aboutSettings.clearCacheAndResync": "Cache leeren und neu synchronisieren",
     "aboutSettings.reDownloadsYourRoomsFromThe":
-        "Lädt deine Räume erneut vom Server. Behebt fehlende oder hängende Räume. Du bleibst angemeldet.",
+        "Behebt fehlende oder hängende Räume. Du bleibst angemeldet.",
     "aboutSettings.resyncing": "Wird neu synchronisiert…",
     "aboutSettings.clearCache": "Cache leeren",
     "aboutSettings.updateCheckFailed": "Updateprüfung fehlgeschlagen",
@@ -221,36 +223,33 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/settings/AppearanceSettings.svelte
     "appearanceSettings.rightAlignMyMessagesBubbleLayout":
         "Meine Nachrichten rechtsbündig (Blasen-Layout)",
-    "appearanceSettings.displayYourOwnMessagesOnThe":
-        "Eigene Nachrichten rechts in einer farbigen Blase anzeigen",
     "appearanceSettings.bubbleAllMessages": "Blasen für alle Nachrichten",
     "appearanceSettings.bubbleAllMessagesDesc":
-        "Nachrichten aller in Blasen anzeigen, nicht nur deine eigenen",
+        "Nachrichten von allen, nicht nur deine",
     "appearanceSettings.highlightMentions": "Erwähnungen hervorheben",
     "appearanceSettings.highlightMentionsDesc":
-        "Nachrichten, die dich erwähnen, dir antworten oder deinen Hervorhebungsregeln entsprechen, gelb hervorheben. Ausschalten, um die Hervorhebung vollständig auszublenden.",
+        "Erwähnungen, Antworten und Hervorhebungsregeln in Gelb",
     "appearanceSettings.showNameColours": "Namensfarben anzeigen",
     "appearanceSettings.drawPeopleSNamesInThe":
-        "Namen in der Farbe anzeigen, die im jeweiligen Profil gewählt wurde. Ausschalten, um für alle die normale Textfarbe zu verwenden.",
-    "appearanceSettings.spaceClickOverview":
-        "Space-Übersicht statt Raum öffnen",
+        "Namen in der selbst gewählten Farbe",
+    "appearanceSettings.spaceClickOverview": "Space-Übersicht anzeigen",
     "appearanceSettings.spaceClickOverviewDesc":
-        "Ein Klick auf einen Space, Start oder Direktnachrichten in der Space-Leiste zeigt deren Übersicht, ohne einen Raum zu öffnen. Die Tastaturnavigation bleibt unverändert.",
+        "Statt den letzten Raum zu öffnen",
     "appearanceSettings.hideMutedUnread":
         "Ungelesen-Punkte bei stummgeschalteten Räumen ausblenden",
     "appearanceSettings.hideMutedUnreadDesc":
-        "Stummgeschaltete Räume werden in der Raumliste, bei Start und bei ihrem Space nicht als ungelesen angezeigt. Erwähnungen und Räume, die du als ungelesen markierst, werden weiterhin angezeigt.",
+        "Erwähnungen und als ungelesen markierte Räume bleiben sichtbar",
     "appearanceSettings.splitHomeDms": "Direktnachrichten von Start trennen",
     "appearanceSettings.splitHomeDmsDesc":
-        "Direktnachrichten erscheinen unter einer eigenen Schaltfläche in der Serverleiste, unter Start nur Räume.",
+        "Eigene Schaltfläche in der Space-Leiste",
     "appearanceSettings.keepRoomListOpen": "Raumliste geöffnet lassen",
     "appearanceSettings.roomListStyle": "Stil der Raumliste",
     "appearanceSettings.roomListStyleHint":
-        "Kanäle zeigt Räume in der Reihenfolge ihres Space. Klassisch zeigt alles in einer Liste nach letzter Aktivität, mit Bildern und der neuesten Nachricht, und auf Start auch die Direktnachrichten.",
+        "Kanäle in Space-Reihenfolge oder eine Liste nach Aktivität",
     "appearanceSettings.roomListChannels": "Kanäle",
     "appearanceSettings.roomListClassic": "Klassisch",
     "appearanceSettings.donTAutoCloseTheRoom":
-        "Raumliste beim Wechsel zwischen Spaces oder zur Startseite nicht automatisch schließen. Das Öffnen eines Raums oder einer Direktnachricht schließt sie immer.",
+        "Beim Wechsel von Spaces. Öffnen eines Raums schließt sie.",
     "appearanceSettings.timestamps": "Zeitstempel",
     "appearanceSettings.timeFormat": "Zeitformat",
     "appearanceSettings.dateFormat": "Datumsformat",
@@ -264,23 +263,21 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.alwaysShowAbsoluteDates":
         "Immer vollständige Daten anzeigen",
     "appearanceSettings.replaceTodayAndYesterdayWithThe":
-        "„Heute“ und „Gestern“ überall durch das vollständige Datum ersetzen.",
+        "Statt „Heute“ und „Gestern“",
     "appearanceSettings.reduceMotion": "Bewegung reduzieren",
     "appearanceSettings.minimizeAnimationsAndTransitionsYourDevice":
-        "Animationen und Übergänge minimieren. Die Systemeinstellung „Bewegung reduzieren“ deines Geräts wird immer berücksichtigt.",
+        "Die Einstellung deines Geräts gilt immer zusätzlich",
     "appearanceSettings.custom": "Benutzerdefiniert",
     "appearanceSettings.12Hour": "12 Stunden",
     "appearanceSettings.24Hour": "24 Stunden",
     "appearanceSettings.language": "Sprache",
     "appearanceSettings.displayLanguage": "Anzeigesprache",
-    "appearanceSettings.displayLanguageHint":
-        "Die Sprache der Menüs und Schaltflächen von Zam. Eine Änderung lädt die App neu.",
+    "appearanceSettings.displayLanguageHint": "Eine Änderung lädt die App neu.",
 
     // src/routes/app/+page.svelte
     "appPage.redirecting": "Weiterleitung…",
 
     // src/lib/components/layout/AppSettings.svelte
-    "appSettings.backToSettings": "Zurück zu den Einstellungen",
     "appSettings.closeSettings": "Einstellungen schließen",
     "appSettings.searchSettings": "Einstellungen durchsuchen…",
     "appSettings.searchSettings2": "Einstellungen durchsuchen",
@@ -419,15 +416,15 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/CreatePollDialog.svelte
     "createPollDialog.createPoll": "Umfrage erstellen",
+    "createPollDialog.create": "Erstellen",
+    "createPollDialog.hideResultsUntilClosed":
+        "Ergebnisse bis zum Ende verbergen",
     "createPollDialog.question": "Frage",
     "createPollDialog.askSomething": "Stell eine Frage…",
     "createPollDialog.options": "Optionen",
     "createPollDialog.option": "Option {value}",
     "createPollDialog.removeOption": "Option entfernen",
     "createPollDialog.addOption": "+ Option hinzufügen",
-    "createPollDialog.results": "Ergebnisse",
-    "createPollDialog.showAsPeopleVote": "Während der Abstimmung anzeigen",
-    "createPollDialog.hideUntilClosed": "Bis zum Ende verbergen",
     "createPollDialog.allowSelectingMultipleOptions":
         "Mehrfachauswahl erlauben",
     "createPollDialog.creating": "Wird erstellt…",
@@ -445,6 +442,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "cryptoUnavailableBanner.freeUpSpaceFirst": "Gib zuerst Speicherplatz frei",
     "cryptoUnavailableBanner.syncPaused":
         "Die Verschlüsselung konnte nicht starten, daher synchronisiert diese Sitzung nicht mehr, damit die Schlüssel, die andere dir senden, erhalten bleiben. Neu laden, um es erneut zu versuchen.",
+    "cryptoUnavailableBanner.syncPaused.app":
+        "Die Verschlüsselung konnte nicht starten, daher synchronisiert diese Sitzung nicht mehr, damit die Schlüssel, die andere dir senden, erhalten bleiben. Starte Zam neu, um es erneut zu versuchen.",
     "cryptoUnavailableBanner.dismissEncryptionWarning":
         "Verschlüsselungswarnung schließen",
 
@@ -470,8 +469,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.notFound": "Dieser Sound ist nicht mehr im Pack.",
     "soundboard.noSounds": "Keine Sounds in diesem Paket",
     "soundboard.deletePack": "Paket löschen",
-    "soundboard.confirmDeletePack":
-        "Das Paket „{name}“ und alle seine Sounds löschen?",
+    "soundboard.deletePackDetail":
+        "Das Paket und alle seine Sounds werden gelöscht.",
+    "soundboard.normalizeTitle": "„{name}“ normalisieren?",
+    "soundboard.normalizeDetail":
+        "Jeder Sound, der mindestens 1 dB von der Ziellautheit abweicht, wird neu kodiert. Das kann die Qualität leicht verringern.",
     "soundboard.inheritedFrom": "Aus {sourceName}",
     "soundboard.addToMine": "Zu meinen hinzufügen",
     "soundboard.useEverywhere": "In jedem Anruf verwenden",
@@ -516,8 +518,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "packUpload.clipping":
         "Bei dieser Lautstärke wird der Ton übersteuert. Senke sie, um Verzerrungen zu vermeiden.",
     "soundboard.normalize": "Lautstärke angleichen",
-    "soundboard.confirmNormalize":
-        "Die Lautstärke von „{name}“ angleichen? Jeder Sound, der 1 dB oder mehr vom Zielpegel abweicht, wird neu kodiert, was die Qualität leicht verringern kann.",
     "soundboard.normalizeProgress": "{done} von {total} angeglichen",
     "soundboard.normalizeStop": "Stoppen",
     "soundboard.normalizeDone":
@@ -589,7 +589,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.title": "GPU",
     "gpuDebug.hardwareAcceleration": "Hardwarebeschleunigung",
     "gpuDebug.hardwareAccelerationHint":
-        "Deaktiviere das, wenn Videos schwarz bleiben oder das Fenster falsch gezeichnet wird. Wirkt nach einem Neustart.",
+        "Bei schwarzen Videos ausschalten. Neustart nötig.",
     "gpuDebug.gameAuto": "GPU pausieren, solange ein Spiel läuft",
     "gpuDebug.gameAutoHint":
         "Stürzt die GPU ab, während ein Spiel läuft (das Spiel belegt ihren Speicher), startet Zam ohne Hardwarebeschleunigung neu und nach dem Ende des Spiels wieder mit. Benötigt die Spielerkennung unter Einstellungen > Allgemein. Wartet das Ende eines Anrufs ab.",
@@ -602,7 +602,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.decodeUnsupported": "Nicht unterstützt",
     "gpuDebug.videoEncode": "Hardware-Videokodierung",
     "gpuDebug.videoEncodeHint":
-        "Kodiert Kamera und Bildschirmfreigabe auf der GPU für die Codecs, die dein Treiber unterstützt. Schalte dies aus, wenn andere von dir ein schwarzes, eingefrorenes oder fehlerhaftes Bild sehen. Gilt nach einem Neustart.",
+        "Ausschalten, wenn andere ein fehlerhaftes Bild sehen. Neustart nötig.",
     "gpuDebug.videoEncodeCrashed":
         "Automatisch ausgeschaltet, weil der Grafiktreiber beim Kodieren abgestürzt ist. Nach einem Treiberupdate wieder an, oder schalte es ein, um es erneut zu versuchen.",
     "gpuDebug.videoEncoding": "Videokodierung",
@@ -615,17 +615,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.encodeTestResult": "{chunks} Chunks, {ms} ms pro Bild",
     "gpuDebug.skiaGraphite": "Skia-Graphite-Renderer (experimentell)",
     "gpuDebug.skiaGraphiteHint":
-        "Zeichnet die Oberfläche mit Chromiums neuerem Graphite-Renderer statt Ganesh. Zum Testen des Renderings aktivieren oder deaktivieren, wenn das Fenster flackert oder falsch gezeichnet wird. Erfordert Hardwarebeschleunigung. Wird nach einem Neustart wirksam.",
+        "Bei flackerndem Fenster ausschalten. Neustart nötig.",
     "gpuDebug.skiaGraphiteFailed":
         "Automatisch deaktiviert, weil der Start fehlschlug oder der GPU-Prozess abstürzte. Zum erneuten Versuch wieder aktivieren.",
     "gpuDebug.nvidiaEncode": "NVIDIA-Videokodierung (experimentell)",
     "gpuDebug.nvidiaEncodeHint":
-        "Kodiert H.264-Anrufe und Bildschirmfreigaben mit NVENC über Zams eigenen VA-API-Treiber. Die Videodekodierung bleibt wie oben eingestellt. Gilt nach einem Neustart.",
+        "H.264-Anrufe und Bildschirmfreigaben mit NVENC. Neustart nötig.",
     "gpuDebug.featureStatus": "Funktionsstatus",
     "gpuDebug.details": "Details",
     "gpuDebug.nvidiaVideo": "NVIDIA-Videodekodierung",
     "gpuDebug.nvidiaVideoHint":
-        "Dekodiert Videos auf NVIDIA-GPUs über den Vulkan-Renderer von Chromium. Automatisch schaltet es ein, wenn eine NVIDIA-GPU deine Bildschirme ansteuert.",
+        "Automatisch nutzt Vulkan, außer unter Wayland (dort aus)",
     "gpuDebug.nvidiaVideoActive": "Gerade aktiv.",
     "gpuDebug.nvidiaVideoInactive": "Gerade nicht aktiv.",
     "gpuDebug.nvidiaVideoFailed":
@@ -656,7 +656,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.globalVoice":
         "Auch funktionieren, wenn Zam nicht im Vordergrund ist",
     "keybinds.globalVoiceHint":
-        "Push-to-Talk, Push-to-Mute, Stummschalten, Taubschalten und das Umschalten des Streamer-Modus funktionieren auch, während du in einer anderen App bist. Zam achtet nur auf die Tasten, die dafür belegt sind, und nimmt sie anderen Apps nicht weg.",
+        "Tasten für Sprache und Streamer-Modus gehen auch in anderen Apps",
     "keybinds.globalWayland":
         "Hier nicht verfügbar: Dieser Wayland-Desktop bietet Apps keine globalen Tastenkürzel an (das GlobalShortcuts-Portal), daher funktionieren Sprach-Tastenkürzel nur, solange Zam im Vordergrund ist.",
     "keybinds.globalPermission":
@@ -665,7 +665,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.globalError":
         "Zam konnte nicht auf Tasten in anderen Apps achten ({error}). Sprach-Tastenkürzel funktionieren, solange Zam im Vordergrund ist.",
     "keybinds.globalPortalHint":
-        "Push-to-Talk, Push-to-Mute, Stummschalten, Taubschalten und das Umschalten des Streamer-Modus funktionieren auch, während du in einer anderen App bist. Unter Wayland übernimmt dein Desktop diese Tastenkürzel für Zam: Er fragt eventuell nach einer Bestätigung oder wählt andere Tasten, und andere Apps bekommen diese Tasten nicht mehr.",
+        "Funktioniert in anderen Apps. Dein Desktop fragt eventuell nach.",
     "keybinds.globalPortalAssigned": "Von deinem Desktop zugewiesene Tasten:",
     "keybinds.globalPortalMouse":
         "Maustasten können keine Desktop-Tastenkürzel sein: Wähle dafür in den Einstellungen deines Desktops eine Taste.",
@@ -745,20 +745,20 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.showAllEvents": "Alle Ereignisse anzeigen",
     "debugSettings.orderHints": "Hinweise zur Nachrichtenreihenfolge",
     "debugSettings.orderHintsHint":
-        "Zam fügt deinen Nachrichten einen Hinweis hinzu, was am Ende deines Chatverlaufs stand, und setzt Nachrichten anderer Zam-Nutzer unter die Nachricht, die sie nennen. Wenn aus, werden Nachrichten in der Reihenfolge des Servers angezeigt, wie in Element.",
+        "Nach dem zuletzt Gesehenen sortieren statt nach Serverreihenfolge",
     "debugSettings.disableGallerySend": "Keine Galerien senden",
     "debugSettings.disableGallerySendHint":
-        "Zusammen ausgewählte Anhänge gehen normalerweise als eine Galerie-Nachricht mit einer Bildunterschrift raus (MSC4274, gesendet als dm.filament.gallery). Ist das an, geht jeder als eigene Nachricht. Galerien von anderen werden weiter angezeigt.",
+        "Jede Datei einzeln senden, nicht als Galerie (MSC4274)",
     "debugSettings.preUploadAttachments": "Anhänge vor dem Senden hochladen",
     "debugSettings.preUploadAttachmentsHint":
-        "Startet das Hochladen von Dateien, sobald sie hinzugefügt werden, damit das Senden schneller geht. Dateien, die du vor dem Senden entfernst, zählen trotzdem zum Upload-Limit deines Servers. Zum Datensparen ausschalten.",
+        "Schnelleres Senden. Entfernte Dateien zählen zum Upload-Limit.",
     "debugSettings.matrixUriRoomLinks": "Raumlinks als matrix:-URIs",
     "debugSettings.matrixUriRoomLinksHint":
-        "Mit # gewählte Räume werden als matrix:-Links statt als matrix.to-Links gesendet. Manche anderen Clients können matrix:-Links nicht öffnen.",
+        "Statt matrix.to. Manche Clients können sie nicht öffnen.",
     "debugSettings.nativeMessageMenuOnDesktop":
         "Systemmenü für Nachrichten auf dem Desktop",
     "debugSettings.nativeMessageMenuOnDesktopHint":
-        "Ein Rechtsklick auf eine Nachricht öffnet das Systemmenü statt Zams Menü. Ohne diese Option zeigt ein weiterer Rechtsklick bei geöffnetem Zam-Menü das Systemmenü.",
+        "Rechtsklick öffnet das Systemmenü statt dem von Zam",
     "debugSettings.imageMaxMegabytes": "Maximale Bildgröße (MB)",
     "debugSettings.imageMaxMegabytesHint":
         "Größere Bilder werden nicht geladen, sondern als Download-Karte angezeigt. 0 = keine Grenze.",
@@ -769,7 +769,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Dein Homeserver unterstützt keine Sticky-Events.",
     "debugSettings.stickyCallMembership": "Sticky-Anrufmitgliedschaft",
     "debugSettings.stickyCallMembershipHint":
-        "Anrufen mit einem Sticky-Event m.rtc.member (MSC4354) statt eines m.call.member-Statusevents beitreten. Clients, die nur Statusevents lesen, darunter Zam vor 1.51, sehen dich nicht im Anruf. Gilt ab deinem nächsten Anruf.",
+        "MSC4354. Clients, die nur Raumstatus lesen, sehen dich nicht.",
     "debugSettings.indexSync": "Nachrichtenindex-Sync",
     "debugSettings.indexSyncHint":
         "Suchindex-Einträge werden mit deinen anderen verifizierten Sitzungen ausgetauscht. Beide Sitzungen müssen diese Version nutzen. Sitzungen: berechtigt / verifiziert / alle. Chunks: gesendet / empfangen.",
@@ -832,21 +832,21 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.ignoreCodecSupport":
         "Gemeldete Codec-Unterstützung ignorieren",
     "debugSettings.ignoreCodecSupportHint":
-        "Sendet den gewählten Codec, auch wenn andere angeben, ihn nicht decodieren zu können, und akzeptiert jeden Codec, den dieses Gerät auflistet (auch solche, die als defekt gesperrt sind). Zum Testen, z. B. HEVC unter Linux.",
+        "Gewählten Codec senden, auch wenn andere ihn nicht abspielen können",
     "debugSettings.h264ProfileFix": "GPU-H.264-Profilkorrektur",
     "debugSettings.h264ProfileFixHint":
-        "Anrufe verwenden den GPU-H.264-Encoder, auch wenn der Server mit Constrained Baseline antwortet, das Chromium in Software kodiert. Schalte es aus, um zu sehen, welchen Encoder ein Anruf ohne die Korrektur bekommt. Auf dem Windows-Desktop ändert sich das Chromium-Flag nach einem Neustart.",
+        "GPU-H.264 behalten, wenn der Server Constrained Baseline verlangt",
     "debugSettings.voiceProcessing": "Sprachverarbeitung",
     "debugSettings.pauseGate": "Pausen-Gate",
     "debugSettings.pauseGateHint":
-        "Senkt Pausen nach der Rauschunterdrückung um weitere 20 dB ab. Standardmäßig aus; kann leise Wortanfänge abschneiden.",
+        "Pausen 20 dB leiser. Kann leise Wortanfänge abschneiden.",
     "debugSettings.noiseAttenuationLimit":
         "Grenze der Rauschunterdrückung: {value} dB",
     "debugSettings.noiseAttenuationLimitHint":
-        "Wie viel der Rauschfilter (DeepFilterNet3 oder DPDFNet) höchstens von einem Teil des Signals abziehen darf (Standard {value}). 100 bedeutet unbegrenzt.",
+        "Für DeepFilterNet3 und DPDFNet. 100 ist unbegrenzt (Standard {value}).",
     "debugSettings.soundboardInterval": "Soundboard-Abstand: {value} ms",
     "debugSettings.soundboardIntervalHint":
-        "Kürzester Abstand zwischen Soundboard-Sounds einer Person. Schnellere Sounds werden ignoriert (Standard 250).",
+        "Schnellere Sounds einer Person werden ignoriert (Standard 250)",
     "debugSettings.syncStatus": "Sync-Status",
     "debugSettings.clientLogs": "Client-Protokolle",
     "debugSettings.clientLogsHint":
@@ -859,7 +859,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Protokolle konnten nicht gespeichert werden",
     "debugSettings.webViewDebugging": "WebView-Debugging",
     "debugSettings.webViewDebuggingHint":
-        "Erlaubt einem per USB verbundenen Computer, die App unter chrome://inspect zu untersuchen. Bleibt auch nach Neustarts an, bis du es ausschaltest.",
+        "Über USB mit chrome://inspect untersuchen. Bleibt nach Neustarts an.",
     "debugSettings.syncLog": "Sync-Protokoll",
     "debugSettings.syncLogEmpty":
         "Noch nichts protokolliert. Neustarts, fehlgeschlagene Anfragen und Zeitleisten-Resets erscheinen hier.",
@@ -873,7 +873,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.copyTiming": "Zeiten kopieren",
     "debugSettings.useSlidingSync": "Sliding Sync verwenden",
     "debugSettings.experimentalLoadsRoomsInAGrowing":
-        "Experimentell. Lädt Räume in einem wachsenden Fenster. Zum Anwenden wird die App neu geladen.",
+        "Experimentell. Eine Änderung lädt die App neu.",
     "debugSettings.pushStatus": "Push-Status",
     "debugSettings.lastError": "Letzter Fehler: {lastError}",
     "debugSettings.runDiagnostics": "Diagnose starten",
@@ -923,7 +923,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.no": "Nein",
     "debugSettings.hideUpdatePrompts": "Update-Hinweise ausblenden",
     "debugSettings.hideUpdatePromptsHint":
-        "Blendet das Update-Banner und den Hinweis aus. Updates werden weiterhin gesucht und bei aktivierten automatischen Updates selbstständig installiert.",
+        "Kein Banner oder Hinweis. Automatische Updates laufen weiter.",
     "debugSettings.gatewayUrl": "Gateway-URL",
     "debugSettings.appId2": "App-ID",
     "debugSettings.notificationPermission": "Benachrichtigungsberechtigung",
@@ -979,6 +979,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/ForwardMessageDialog.svelte
     "forwardMessageDialog.forwardMessage": "Nachricht weiterleiten",
+    "forwardMessageDialog.directMessage": "Direktnachricht",
     "forwardMessageDialog.searchRooms": "Räume suchen",
     "forwardMessageDialog.noJoinedRoomsFound":
         "Keine beigetretenen Räume gefunden",
@@ -1026,7 +1027,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "generalSettings.minimiseToTrayOnClose":
         "Beim Schließen in den Infobereich minimieren",
     "generalSettings.keepZamRunningInTheSystem":
-        "Zam beim Schließen des Fensters im Infobereich weiterlaufen lassen, statt es zu beenden. Über das Symbol im Infobereich lässt es sich wieder öffnen oder beenden.",
+        "Zam im Infobereich behalten statt zu beenden",
     "generalSettings.runAtStartup": "Beim Systemstart ausführen",
     "generalSettings.startZamWhenYouLogIn":
         "Zam starten, wenn du dich an deinem Computer anmeldest.",
@@ -1057,7 +1058,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.encryptFavouriteGifs": "Favoriten-GIFs verschlüsseln",
     "privateData.toggleLabel": "Favoriten-GIFs verschlüsseln",
     "privateData.toggleHelp":
-        "Verbirgt deine Favoriten-GIFs vor dem Heimserver. Andere Geräte brauchen deinen Wiederherstellungsschlüssel oder eine verifizierte Sitzung, um sie zu lesen, und ältere Zam-Versionen sehen sie nicht.",
+        "Andere Geräte brauchen deinen Wiederherstellungsschlüssel",
     "privateData.offWarning":
         "Wenn du das ausschaltest, sind deine Favoriten-GIFs für den Heimserver wieder lesbar.",
     "privateData.turnOff": "Verschlüsselung ausschalten",
@@ -1111,6 +1112,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "inboxPanel.roomInvitesWillAppearHere": "Raumeinladungen erscheinen hier.",
     "inboxPanel.pendingInvites": "Ausstehende Einladungen: {length}",
     "inboxPanel.invitedBy": "Eingeladen von {sender}",
+    "inboxPanel.invitedYou": "{sender} hat dich eingeladen",
     "inboxPanel.ignore": "Ignorieren",
     "inboxPanel.accept": "Annehmen",
     "inboxPanel.pendingJoinRequests": "Ausstehende Beitrittsanfragen: {length}",
@@ -1182,7 +1184,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.fitImagesToScreen":
         "Bilder an den Bildschirm anpassen",
     "messagesMediaSettings.fitImagesToScreenDescription":
-        "Im Bildbetrachter werden Bilder, die kleiner als der Bildschirm sind, vergrößert, bis sie ihn ausfüllen. Mit der Anpassen-Schaltfläche im Betrachter lässt sich das für das gerade angezeigte Bild umschalten.",
+        "Kleine Bilder in der Bildansicht vergrößern",
 
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "YouTube-Video",
@@ -1253,6 +1255,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "loginView.homeserver": "Heimserver",
     "loginView.username": "Benutzername",
     "loginView.password": "Passwort",
+    "loginView.showPassword": "Passwort anzeigen",
     "loginView.registrationToken": "Registrierungstoken",
     "loginView.ifRequired": "(falls erforderlich)",
     "loginView.leaveBlankIfNotRequired":
@@ -1302,8 +1305,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "loginView.oauthRegistrationNetworkError":
         "Zam konnte den Server für die Anmeldung nicht erreichen. Prüfe deine Verbindung und versuche es erneut.",
     "loginView.checkingServer": "Server wird geprüft…",
-    "loginView.homeserverHint":
-        "Der Server, auf dem dein Konto liegt: der Teil nach dem Doppelpunkt in @du:server.",
+    "loginView.homeserverHint": "Der Teil nach dem Doppelpunkt in @du:server.",
     "loginView.homeserverHintRegister":
         "Dein Konto liegt auf diesem Server. Unsicher? matrix.org ist kostenlos und für alle offen.",
     "loginView.oauthLoginExplainer":
@@ -1509,7 +1511,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "membershipLine.reason": "Grund: {reason}",
     "messagesMediaSettings.pingOnReply": "Beim Antworten benachrichtigen",
     "messagesMediaSettings.pingOnReplyDescription":
-        "Neue Antworten benachrichtigen den Autor der Nachricht, auf die du antwortest, wie eine @-Erwähnung. In der Antwortleiste lässt sich das pro Antwort ausschalten.",
+        "Antworten pingen den Autor an. Pro Antwort änderbar.",
     "messageInput.pingOn": "@ AN",
     "messageInput.pingOff": "@ AUS",
     "messageInput.pingOnTitle": "Autor benachrichtigen",
@@ -1540,7 +1542,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Wähle einen Raum, um zu chatten",
     "messageInput.replyInThread": "Im Thread antworten...",
     "messageInput.replyTo": "{replyTargetName} antworten...",
-    "messageInput.message": "Nachricht an #{roomName}",
+    "messageInput.message": "Nachricht an {roomName}",
     "messageInput.isNotAValidUser": "„{token}“ ist kein gültiger Benutzer",
     "messageInput.noRoomSelected": "Kein Raum ausgewählt",
     "messageInput.isNotInThisRoom": "{userId} ist nicht in diesem Raum",
@@ -1731,68 +1733,68 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.messages": "Nachrichten",
     "messagesMediaSettings.showMatrixIds": "Matrix-IDs anzeigen",
     "messagesMediaSettings.showFullMatrixIdsLikeUser":
-        "In der gesamten App vollständige Matrix-IDs wie @user:server statt Anzeigenamen anzeigen.",
+        "@user:server statt Anzeigenamen",
     "messagesMediaSettings.readReceiptAvatars": "Avatare für Lesebestätigungen",
     "messagesMediaSettings.showWhoHasReadEachMessage":
-        "Unter jeder Nachricht als kleine Avatare anzeigen, wer sie gelesen hat. Dies ändert nur, was du auf diesem Gerät siehst - damit andere nicht sehen, wie weit du gelesen hast, verwende private Lesebestätigungen unter Privatsphäre und Sicherheit.",
+        "Wer eine Nachricht gelesen hat. Andere sehen deine weiterhin.",
     "messagesMediaSettings.holdToOpenMessageMenu":
         "Gedrückt halten für Nachrichtenmenü",
     "messagesMediaSettings.onTouchDevicesOpenAMessage":
-        "Auf Touch-Geräten die Aktionen einer Nachricht durch Gedrückthalten statt Antippen öffnen. Wenn aus, öffnet ein Tippen das Menü.",
+        "Auf Touchscreens. Wenn aus, öffnet Tippen das Menü.",
     "messagesMediaSettings.checkSpelling": "Rechtschreibung prüfen",
     "messagesMediaSettings.underlineMisspelledWordsAnd":
-        "Markiere falsch geschriebene Wörter und schlage Korrekturen während des Tippens vor. Wenn aus, werden Rechtschreibprüfung und Tastatur-Autokorrektur in den Nachrichteneditoren auf diesem Gerät deaktiviert.",
+        "Steuert auf diesem Gerät auch die Autokorrektur",
     "messagesMediaSettings.linkPreviews": "Linkvorschauen",
     "messagesMediaSettings.whenOffNoLinkPreviewIs":
-        "Wenn aus, wird keine Linkvorschau geladen und dein Heimserver ruft die verlinkte Seite nie für dich ab. Woher Vorschaumedien geladen werden, legst du unter Privatsphäre und Sicherheit fest.",
+        "Wenn aus, ruft dein Homeserver nie verlinkte Seiten ab",
     "messagesMediaSettings.sendLinkPreviews":
         "Link-Vorschauen an gesendete Nachrichten anhängen",
     "messagesMediaSettings.sendLinkPreviewsDescription":
-        "Erstellt für jeden Link eine Vorschau und sendet sie mit der Nachricht, damit andere Clients sie anzeigen können, ohne die Seite abzurufen. Auf Desktop und Android wird die Seite von diesem Gerät abgerufen, daher sieht die verlinkte Website deine IP-Adresse; im Web ruft dein Heimserver sie ab.",
+        "In den Desktop- und Android-Apps sehen Websites deine IP",
     "messagesMediaSettings.autoplayGifVideos":
         "GIF-Videos automatisch abspielen",
     "messagesMediaSettings.autoplayGifVideosDescription":
-        "Als GIF gesendete Videos starten von selbst. Wenn deaktiviert, auf ein Video klicken, um es abzuspielen.",
+        "Wenn aus, zum Abspielen antippen",
     "messagesMediaSettings.pauseVideosOffScreen":
         "Videos außerhalb des Bildschirms pausieren",
     "messagesMediaSettings.pauseAPlayingVideoWhenIt":
-        "Ein laufendes Video pausieren, wenn es aus dem Bild scrollt, um Akku zu sparen. Beim Zurückscrollen startest du es selbst neu.",
+        "Spart Akku. Du startest es selbst wieder.",
     "messagesMediaSettings.sendVideosThatStreamFaster":
         "Videos senden, die schneller starten",
     "messagesMediaSettings.rearrangeMp4VideosYouSend":
-        "Ordnet MP4-Videos, die du sendest, so um, dass sie schon während des Downloads starten können. Es wird nichts neu kodiert und das Bild bleibt unverändert. Deaktiviere das, um Dateien unverändert zu senden.",
+        "MP4-Videos spielen schon beim Laden. Gleiche Qualität.",
     "messagesMediaSettings.sendPhotosThatAppearSooner":
         "Fotos senden, die schneller erscheinen",
     "messagesMediaSettings.rewriteJpegPhotosYouSend":
-        "Schreibt JPEG-Fotos, die du sendest, so um, dass Empfänger sofort das ganze Bild sehen und es beim Herunterladen schärfer wird. Es wird nichts neu kodiert und das Bild bleibt unverändert. Deaktiviere das, um Dateien unverändert zu senden.",
+        "JPEG-Fotos werden beim Laden schärfer. Gleiche Qualität.",
     "messagesMediaSettings.removeLocationAndMetadata":
         "Standort und andere Metadaten aus Uploads entfernen",
     "messagesMediaSettings.stripMetadataDescription":
-        "Entfernt EXIF, GPS-Standort, Kameradetails und andere versteckte Metadaten aus Fotos und Videos, die du sendest. Das Bild bleibt unverändert, die Drehung bleibt erhalten, damit Fotos weiterhin aufrecht angezeigt werden.",
+        "GPS-Standort, Kameradaten und andere versteckte Daten",
     "messagesMediaSettings.stripMetadataWarning":
         "Warnung: Wenn dies deaktiviert ist, können gesendete Dateien persönliche Informationen preisgeben, einschließlich des Aufnahmeorts.",
     "messagesMediaSettings.hideRecentEmoji":
         "Zuletzt verwendete Emoji ausblenden",
     "messagesMediaSettings.hideRecentEmojiDescription":
-        "Die zuletzt verwendeten Emoji nicht ganz oben im Emoji-Auswahlfenster anzeigen.",
+        "Oben in der Emoji-Auswahl",
     "messagesMediaSettings.recentEmojiCount":
         "Angezeigte zuletzt verwendete Emoji",
     "messagesMediaSettings.recentEmojiCountDescription":
-        "Wie viele der zuletzt verwendeten Emoji oben im Emoji-Auswahlfenster erscheinen.",
+        "Oben in der Emoji-Auswahl",
     "messagesMediaSettings.quickReactions": "Schnellreaktionen",
     "messagesMediaSettings.quickReactionsDescription":
-        "Deine zuletzt verwendeten Emoji als Reaktionen mit einem Klick in der Aktionsleiste über Nachrichten (Desktop). Auch das Rechtsklickmenü bietet sie an.",
+        "Letzte Emojis als Schnellreaktionen in Nachrichtenmenüs",
     "messagesMediaSettings.quickReactionsOff": "Aus",
     "messagesMediaSettings.randomizeFileNames": "Zufällige Dateinamen",
     "messagesMediaSettings.randomizeFileNamesDescription":
-        "Lädt Dateien unter einem zufälligen Namen aus Buchstaben und Ziffern statt ihres echten Namens hoch. Die Dateiendung bleibt erhalten, auch Endungen wie .tar.gz.",
+        "Zufällige Buchstaben und Zahlen. Die Endung bleibt.",
     "messagesMediaSettings.sendGifsAsGifv": "GIFs als GIF-Videos senden",
     "messagesMediaSettings.sendGifsAsGifvDescription":
-        "Animierte GIFs werden vor dem Senden in ein sich wiederholendes, stummes WebM-Video umgewandelt. Deutlich kleiner, und die Transparenz bleibt erhalten. Andere Apps zeigen es womöglich als normales Video an.",
+        "Viel kleiner. Manche Apps zeigen ein normales Video.",
     "messagesMediaSettings.discordImportTitle":
         "Favoriten aus Discord importieren",
     "messagesMediaSettings.discordImportDescription":
-        "Kopiert die GIFs, die in der Discord-Desktop-App auf diesem Computer als Favoriten markiert sind. In Discord hochgeladene GIFs werden nur kopiert, wenn unten ein Aktualisierungsdienst eingerichtet ist.",
+        "Aus der Discord-App. Hochgeladene GIFs brauchen einen Refresh-Dienst.",
     "messagesMediaSettings.discordImportButton": "Importieren",
     "messagesMediaSettings.discordImportBusy": "Links werden geprüft...",
     "messagesMediaSettings.discordImportChecking":
@@ -1878,7 +1880,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.pushService": "Push-Dienst",
     "notificationSettings.pushServiceLabel": "Zugestellt über",
     "notificationSettings.pushServiceDescription":
-        "Wie Benachrichtigungen dieses Gerät erreichen, während die App geschlossen ist. UnifiedPush funktioniert ohne Google-Dienste, über eine Verteiler-App wie ntfy.",
+        "Wenn die App geschlossen ist. UnifiedPush geht ohne Google.",
     "notificationSettings.pushServiceAutomatic": "Automatisch",
     "notificationSettings.pushServiceFcm": "Google (Firebase)",
     "notificationSettings.pushServiceFcmUnavailable":
@@ -1902,16 +1904,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.popUpAndTaskbarFlash":
         "Pop-up und Blinken der Taskleiste",
     "notificationSettings.whichNotificationsShowASystemPop":
-        "Welche Benachrichtigungen ein System-Pop-up anzeigen und das Taskleistensymbol blinken lassen, während das Fenster im Hintergrund ist.",
+        "Während Zam im Hintergrund ist",
     "notificationSettings.popUps": "Pop-ups",
     "notificationSettings.popUpNotifications": "Pop-up-Benachrichtigungen",
     "notificationSettings.whichNotificationsShowASystemPopUp":
-        "Welche Benachrichtigungen ein System-Pop-up anzeigen, während die App im Hintergrund ist.",
+        "Während Zam im Hintergrund ist",
     "notificationSettings.multipleDevices": "Mehrere Geräte",
     "notificationSettings.quietOnMyOtherDevices":
         "Auf meinen anderen Geräten leise",
     "notificationSettings.whileYouReActivelyUsingOne":
-        "Während du ein Gerät aktiv nutzt, verzichten die anderen auf Benachrichtigungston und Pop-up, bis dieses Gerät so lange inaktiv war. Gilt für alle Geräte deines Kontos; Benachrichtigungen erscheinen weiterhin im Posteingang und die Ungelesen-Zähler bleiben gleich.",
+        "Bis das genutzte Gerät so lange inaktiv war",
     "notificationSettings.custom": "Benutzerdefiniert…",
     "notificationSettings.customQuietDurationInMinutes":
         "Eigene Ruhedauer in Minuten",
@@ -1963,15 +1965,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.accountNotificationsOff":
         "Benachrichtigungen sind für dieses Konto ausgeschaltet",
     "notificationSettings.accountNotificationsOffDetail":
-        "Alle Benachrichtigungen für dieses Konto sind auf dem Server ausgeschaltet, vermutlich über eine andere App. Unabhängig von den Einstellungen unten benachrichtigt kein Gerät.",
+        "Auf dem Server aus, daher meldet sich kein Gerät",
     "notificationSettings.accountNotifications":
         "Benachrichtigungen für dieses Konto",
-    "notificationSettings.accountNotificationsDetail":
-        "Schaltet Benachrichtigungen für dieses Konto auf allen deinen Geräten ein oder aus.",
+    "notificationSettings.accountNotificationsDetail": "Auf all deinen Geräten",
     "notificationSettings.thisDeviceNotifications":
         "Benachrichtigungen auf diesem Gerät",
     "notificationSettings.thisDeviceNotificationsDetail":
-        "Schaltet Pop-ups, Töne und Push nur auf diesem Gerät aus. Deine anderen Geräte benachrichtigen weiter.",
+        "Pop-ups, Töne und Push. Andere Geräte melden sich weiter.",
     "notificationSettings.couldNotUpdateNotifications":
         "Benachrichtigungseinstellungen konnten nicht aktualisiert werden",
     "notificationSettings.turnOn": "Einschalten",
@@ -2011,7 +2012,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.iosPushSendUnencryptedLabel":
         "Unverschlüsselte Nachrichtendetails über Push-Relay senden",
     "notificationSettings.iosPushSendUnencryptedDescription":
-        "Namen von Absendern, Räumen und unverschlüsselter Nachrichtentext in Bark- oder ntfy-Bannern anstelle von allgemeinen Hinweisen anzeigen.",
+        "Namen und unverschlüsselter Text laufen über das Gateway",
     "notificationSettings.iosPushSendUnencryptedWarning":
         "Datenschutzwarnung: Wenn du dies aktivierst, werden Absendernamen, Raumamen und Nachrichtentexte aus unverschlüsselten Räumen über das Sygnal-Push-Gateway, Bark, ntfy und Apple APNs gesendet. Verschlüsselte Räume geben weiterhin nur Absender- und Raummetadaten preis und zeigen „Verschlüsselte Nachricht“ an. Lass dies deaktiviert, um Pushes auf Event-IDs zu beschränken.",
     "notificationSettings.iosPushPwaDescription":
@@ -2034,8 +2035,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Serverbenachrichtigungen konnten nicht aktualisiert werden. Tippe, um es erneut zu versuchen.",
     "notificationsPanel.noNotifications": "Keine Benachrichtigungen.",
     "notificationsPanel.jumpToMessage": "Zur Nachricht springen:",
-    "notificationsPanel.in": "in #{roomName}",
     "notificationsPanel.message": "(Nachricht)",
+    "notificationsPanel.invitedYouTo": "Hat dich zu {roomName} eingeladen",
+    "notificationsPanel.unread": "Ungelesen",
 
     // src/lib/components/messages/OutboxStrip.svelte
     "outboxStrip.queued": "In Warteschlange",
@@ -2152,15 +2154,12 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/messages/PollBody.svelte
     "pollBody.finalResults": "Endergebnis",
-    "pollBody.livePoll": "Laufende Umfrage",
     "pollBody.resultsAreRevealedWhenThePoll":
         "Die Ergebnisse werden am Ende der Umfrage angezeigt",
     "pollBody.chooseUpTo": "· bis zu {maxSelections} auswählen",
     "pollBody.selected": "ausgewählt",
     "pollBody.submitting": "Wird gesendet…",
     "pollBody.submitVote": "Abstimmen",
-    "pollBody.votesAreHidden": "Stimmen sind verborgen",
-    "pollBody.savingVote": "· Stimme wird gespeichert…",
     "pollBody.closeThisPoll": "Diese Umfrage beenden?",
     "pollBody.closing": "Wird beendet…",
     "pollBody.closePoll": "Umfrage beenden",
@@ -2176,21 +2175,21 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.privacy": "Privatsphäre",
     "privacySafetySettings.privateReadReceipts": "Private Lesebestätigungen",
     "privacySafetySettings.hideYourReadReceiptsFromOther":
-        "Deine Lesebestätigungen vor anderen Benutzern verbergen. Deine Ungelesen-Zähler funktionieren weiterhin; andere sehen nur nicht, wie weit du gelesen hast.",
+        "Andere sehen nicht, wie weit du gelesen hast. Pro Raum änderbar.",
     "privacySafetySettings.streamerMode": "Streamer-Modus",
     "privacySafetySettings.streamerModeHint":
-        "Verwischt deine Konto-ID, E-Mail-Adressen und den Wiederherstellungsschlüssel, Profilbilder anderer Personen, DM-Namen und Namen in der Mitgliederliste und blendet Nachrichtentext in Benachrichtigungen aus, damit nichts Privates im Stream erscheint. Gilt nur für dieses Gerät.",
+        "Verwischt Namen, Bilder und Kontodaten auf diesem Gerät",
     "privacySafetySettings.hideFromCapture":
         "Zam bei Bildschirmaufnahmen ausblenden",
     "privacySafetySettings.hideFromCaptureHint":
-        "Screenshots, Bildschirmaufnahmen und Bildschirmübertragungen zeigen statt Zam das, was hinter den Zam-Fenstern liegt, während du Zam weiterhin normal siehst. Du kannst Zam dann auch selbst nicht aufnehmen. Unter macOS können einige neuere Aufnahme-Apps es trotzdem sehen. Gilt nur für dieses Gerät.",
+        "Vor Screenshots und Freigaben, auch deinen. Nicht vor allen macOS-Apps.",
     "privacySafetySettings.hideMessageTextInNotifications":
         "Nachrichtentext in Benachrichtigungen ausblenden",
     "privacySafetySettings.notificationsOnThisDeviceSayWho":
-        "Benachrichtigungen auf diesem Gerät zeigen, wer dir geschrieben hat, aber nicht was. Absender- und Raumnamen werden weiterhin angezeigt. Gilt nur für dieses Gerät.",
+        "Zeigt nur Absender und Raum, auf diesem Gerät",
     "privacySafetySettings.gifPickerMedia": "Medien in der GIF-Auswahl",
     "privacySafetySettings.gifPickerMediaHint":
-        'Favorisierte GIFs aus Tenor-, GIPHY- und KLIPY-Links. "Direkt" lädt sie direkt von diesen Seiten, sodass sie auch funktionieren, wenn die Medien deines Heimservers langsam oder ausgefallen sind; diese Seiten erfahren dann deine IP-Adresse, wenn du die Auswahl öffnest. "Heimserver" lädt nur die Kopie, die beim Favorisieren gespeichert wurde. KLIPY-Suchergebnisse kommen immer von KLIPY.',
+        "„Direkt“ lädt von den GIF-Seiten, die deine IP sehen",
     "privacySafetySettings.gifPickerDirect": "Direkt",
     "privacySafetySettings.gifPickerDirectTitle":
         "Favorisierte GIFs direkt von Tenor, GIPHY und KLIPY laden",
@@ -2199,7 +2198,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Nur die mit jedem Favoriten gespeicherte Kopie laden",
     "privacySafetySettings.linkPreviewMedia": "Medien in Linkvorschauen",
     "privacySafetySettings.previewImagesAndVideosUsuallyCome":
-        "Bilder und Videos in normalen Linkvorschauen kommen über deinen Heimserver. „Alle“ lädt zusätzlich YouTube-Player, X/Twitter-Karten und GIFs von Tenor, GIPHY und KLIPY direkt von diesen Seiten, die dadurch deine IP-Adresse und den Zeitpunkt des Lesens erfahren. „Nur Heimserver“ hält diese zurück; „Aus“ hält auch zurück, was dein Server bereitstellt. In jedem Fall behält jede betroffene Vorschau eine Schaltfläche zum Laden ihrer Medien. Der Schalter für Linkvorschauen befindet sich unter Nachrichten und Medien.",
+        "„Alle“ lädt auch von anderen Seiten, die deine IP sehen",
     "privacySafetySettings.blockedUsers": "Blockierte Benutzer",
     "privacySafetySettings.hiddenStickerSenders":
         "Ausgeblendete Sticker-Absender",
@@ -2222,7 +2221,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "profileFieldsEditor.showWhenIAmInA":
         "Anzeigen, wenn ich in einem Anruf bin",
     "profileFieldsEditor.addsInACallToYour":
-        "Fügt „Im Anruf“ zu deinem Profil hinzu, solange du mit einem Sprachanruf verbunden bist, und entfernt es, wenn du ihn verlässt.",
+        "Zeigt „In einem Anruf“ während Anrufen im Profil",
     "profileFieldsEditor.pronouns": "Pronomen",
     "profileFieldsEditor.pronounsPlaceholder": "er/ihm, sie/ihr, they/them",
     "profileFieldsEditor.separateWithCommasMostPreferredFirst":
@@ -2403,6 +2402,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomDirectory.searchRooms": "Räume suchen…",
     "roomDirectory.serverOptional": "Server (optional)",
     "roomDirectory.search": "Suchen",
+    "roomDirectory.changeServer": "Server ändern",
+    "roomDirectory.joined": "Beigetreten",
     "roomDirectory.noRoomsFound": "Keine Räume gefunden.",
     "roomDirectory.space": "Space",
     "roomDirectory.open": "Öffnen",
@@ -2427,7 +2428,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/layout/RoomList.svelte
     "roomList.doneReordering": "Sortieren beenden",
-    "roomList.reorderRooms": "Räume sortieren",
+    "roomList.reorderRooms": "Räume anordnen",
     "roomList.spaceSettings": "Space-Einstellungen",
     "roomList.sortDmsBy": "DMs sortieren nach",
     "roomList.dmSortRecent": "Neueste Nachricht",
@@ -2435,6 +2436,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.dmSortOnline": "Online zuerst",
     "roomList.dmSortName": "Name (A–Z)",
     "roomList.sortRoomsBy": "Räume sortieren nach",
+    "roomList.sortRooms": "Räume sortieren",
+    "roomList.sortDms": "Direktnachrichten sortieren",
     "roomList.roomSortManual": "Standardreihenfolge",
     "roomList.roomSortRecent": "Letzte Nachricht",
     "roomList.roomSortUnread": "Ungelesene zuerst",
@@ -2517,7 +2520,6 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/layout/RoomSettings.svelte
     "roomSettings.closeSettings": "Einstellungen schließen",
-    "roomSettings.backToSettings": "Zurück zu den Einstellungen",
     "roomSettings.settings": "{name} - Einstellungen",
     "roomSettings.roomAvatar": "Raumavatar",
     "roomSettings.roomName": "Raumname",
@@ -2554,6 +2556,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettings.main": "Haupt",
     "roomSettings.remove": "{alias} entfernen",
     "roomSettings.mainAddress": "Hauptadresse",
+    "roomSettings.joinPublic": "Öffentlich",
+    "roomSettings.joinInvite": "Nur mit Einladung",
+    "roomSettings.joinKnock": "Beitritt anfragen",
+    "roomSettings.joinSpace": "Space-Mitglieder",
     "roomSettings.noMainAddress": "Keine Hauptadresse",
     "roomSettings.set": "Festlegen",
     "roomSettings.myRoom": "mein-raum",
@@ -2649,6 +2655,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Jeder Zustandsereignistyp ohne eigene Stufe oben.",
     "roomSettings.perm.inherited": "Standard",
     "roomSettings.perm.mixed": "gemischt",
+    "roomSettings.perm.mixedValue": "Gemischt",
+    "roomSettings.perm.customLevel": "Eigene Stufe",
     "roomSettings.perm.mixedHint":
         "Diese Ereignistypen haben unterschiedliche Stufen. Eine Änderung hier setzt sie alle.",
     "roomSettings.perm.useDefault": "Standard verwenden",
@@ -2813,7 +2821,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "screenShareQualityChips.mbps": "{n} Mbit/s",
     "screenShareQualityChips.nativeCapture": "Windows-Aufnahmehilfe",
     "screenShareQualityChips.nativeCaptureHint":
-        "Erfasst und kodiert die Freigabe außerhalb des Browsers, damit ein stark belastetes Spiel sie nicht ruckeln lässt. Gilt für die nächste Freigabe.",
+        "Nimmt die Übertragung in einem eigenen Prozess auf und kodiert sie, damit ein forderndes Spiel sie nicht ruckeln lässt. Gilt ab der nächsten Übertragung.",
     "screenShareQualityChips.obsCapture": "OBS-Spielaufnahme",
     "screenShareQualityChips.obsCaptureBusy":
         "OBS-Spielaufnahmedateien werden heruntergeladen...",
@@ -3003,7 +3011,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "sessionSettings.encryptNewDirectMessages":
         "Neue Direktnachrichten verschlüsseln",
     "sessionSettings.newDmsYouStartAreEncrypted":
-        "Neue Direktnachrichten, die du beginnst, sind standardmäßig verschlüsselt. Bestehende bleiben unverändert. Schalte das aus, wenn du Personen schreibst, deren Clients keine Verschlüsselung unterstützen.",
+        "Ausschalten, wenn die App der anderen Person nicht entschlüsseln kann",
     "identityChange.own":
         "Deine Cross-Signing-Schlüssel haben sich geändert. Verifiziere diese Sitzung erneut oder setze zurück und signiere deine Geräte neu, bevor du verschlüsselten Nachrichten vertraust.",
     "identityChange.other":
@@ -3014,11 +3022,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "sessionSettings.excludeInsecureDevices":
         "Nicht cross-signierte Geräte ausschließen",
     "sessionSettings.excludeInsecureDevicesHelp":
-        "Teilt Nachrichtenschlüssel nur mit Geräten, die ihr Besitzer cross-signiert hat, und zeigt nur Nachrichten von diesen an (MSC4153). Nachrichten von nicht cross-signierten Geräten werden als nicht entschlüsselbar angezeigt.",
+        "Du kannst ihre Nachrichten nicht lesen und sie deine nicht",
     "sessionSettings.onlySendToVerifiedDevices":
         "Nur an verifizierte Geräte senden",
     "sessionSettings.refuseToEncryptMessagesForSessions":
-        "Nachrichten nicht für Sitzungen verschlüsseln, die du nicht verifiziert hast. Sie erhalten deine Nachrichten dann gar nicht - auch deine eigenen unverifizierten Sitzungen nicht. Standardmäßig aus.",
+        "Nicht verifizierte Geräte, auch deine, erhalten nichts",
     "sessionSettings.devicesCurrentlySignedInToThis":
         "Geräte, die derzeit bei diesem Konto angemeldet sind.",
     "sessionSettings.refreshing": "Wird aktualisiert…",
@@ -3212,14 +3220,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceSidebar.addASpace": "Space hinzufügen",
     "spaceSidebar.exploreRooms": "Räume entdecken",
     "spaceSidebar.folderColor": "Ordnerfarbe",
-    "spaceSidebar.createRoomInSpace": "Raum im Space erstellen",
-    "spaceSidebar.roomName": "Raumname",
-    "spaceSidebar.myRoom": "mein-raum",
-    "spaceSidebar.optional": "(optional)",
-    "spaceSidebar.whatSThisRoomAbout": "Worum geht es in diesem Raum?",
-    "spaceSidebar.opensStraightIntoACallMessages":
-        "Öffnet direkt einen Anruf. Nachrichten funktionieren weiterhin.",
-    "spaceSidebar.create": "Erstellen",
     "spaceSidebar.addExistingRoomToSpace":
         "Bestehenden Raum zum Space hinzufügen",
     "spaceSidebar.noRoomsAvailableToAdd":
@@ -3235,7 +3235,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceSidebar.leaveSpace": "Space verlassen",
     "spaceSidebar.setColor": "Farbe festlegen",
     "spaceSidebar.dissolveFolder": "Ordner auflösen",
-    "spaceSidebar.somethingWentWrong": "Etwas ist schiefgelaufen",
     "spaceSidebar.folder": "Ordner",
     "pinnedRooms.pinToSidebar": "An Seitenleiste anheften",
     "pinnedRooms.unpinFromSidebar": "Von der Seitenleiste lösen",
@@ -3356,6 +3355,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Diese Schriftart konnte auf diesem Gerät nicht geladen werden: {reason}",
     "themeColorEditor.fontLoadTimedOut":
         "Der Browser hat das Laden dieser Schriftart nie abgeschlossen. Der Lockdown-Modus auf iPhone und iPad blockiert eigene Schriftarten.",
+    "themeColorEditor.fontLoadTimedOut.app":
+        "Diese Schriftart wurde nie fertig geladen. Der Blockierungsmodus auf iPhone und iPad blockiert eigene Schriftarten.",
     "themeColorEditor.fontNotAFont":
         "Diese Datei ist keine verwendbare Schriftart.",
     "themeColorEditor.fontUnsupportedType":
@@ -3615,71 +3616,71 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.noiseSuppression": "Rauschunterdrückung",
     "voiceAudioSettings.nsFastEnhancer": "FastEnhancer",
     "voiceAudioSettings.nsFastEnhancerHint":
-        "Läuft auf deinem Gerät und ist in der App enthalten, es gibt also nichts herunterzuladen. Klein und stabil: Es hält deine Stimme auf gleichmäßiger Lautstärke. Die Standardeinstellung.",
+        "Der Standard. Hält deine Stimme gleichmäßig laut.",
     "voiceAudioSettings.nsFastEnhancerUnsupported":
-        "Dieser Browser kann FastEnhancer nicht ausführen, daher wird stattdessen RNNoise verwendet.",
+        "FastEnhancer läuft hier nicht. RNNoise wird genutzt.",
     "voiceAudioSettings.nsFastEnhancerTiny": "FastEnhancer Tiny",
     "voiceAudioSettings.nsFastEnhancerTinyHint":
-        "Ein kleinerer FastEnhancer, der etwa ein Drittel der CPU braucht. Filtert etwas weniger, bleibt aber gleichmäßiger als RNNoise.",
+        "Ein Drittel der CPU-Last, filtert etwas weniger",
     "voiceAudioSettings.noiseSuppressionGpu": "GPU-Beschleunigung",
     "voiceAudioSettings.noiseSuppressionGpuHint":
-        "Führt die Rauschunterdrückung auf deiner Grafikkarte aus und entlastet so die CPU. Fügt etwa 11 ms Verzögerung hinzu. Wechselt zurück zur CPU, wenn deine GPU nicht mithält.",
+        "Entlastet die CPU, etwa 11 ms mehr Verzögerung",
     "voiceAudioSettings.nsRnnoise": "RNNoise",
     "voiceAudioSettings.nsRnnoiseHint":
-        "Läuft auf deinem Gerät und ist in der App enthalten, es gibt also nichts herunterzuladen. Klein und stabil: Es hält deine Stimme auf gleichmäßiger Lautstärke. Die Standardeinstellung.",
+        "Klein und stabil, läuft auf deinem Gerät",
     "voiceAudioSettings.nsRnnoiseUnsupported":
-        "Dieser Browser kann RNNoise nicht ausführen, daher wird stattdessen die Rauschunterdrückung deines Browsers verwendet.",
+        "RNNoise läuft hier nicht. Einfache Unterdrückung aktiv.",
     "voiceAudioSettings.nsDeepFilter": "DeepFilterNet3",
     "voiceAudioSettings.nsPluginHint":
-        "Rauschunterdrückung aus einem Plugin, direkt auf deinem Gerät. Wo sie nicht läuft, wird FastEnhancer verwendet.",
+        "Von einem Plugin, läuft auf deinem Gerät",
     "voiceAudioSettings.nsPluginUnavailable":
-        "Das Plugin für diesen Filter ist nicht aktiviert, daher wird FastEnhancer verwendet.",
+        "Das Plugin ist aus. FastEnhancer wird genutzt.",
     "voiceAudioSettings.nsPluginCantRun":
-        "Dieser Filter läuft auf diesem Gerät nicht, daher wird FastEnhancer verwendet.",
+        "Läuft auf diesem Gerät nicht. FastEnhancer wird genutzt.",
     "voiceAudioSettings.nsPluginUnsupported":
-        "Dieser Browser kann keine Rauschfilter aus Plugins ausführen, daher wird die Rauschunterdrückung des Browsers verwendet.",
+        "Plugins laufen hier nicht. Einfache Unterdrückung aktiv.",
     "voiceAudioSettings.nsPluginMissing": "Plugin-Filter (nicht aktiviert)",
     "voiceAudioSettings.nsBrowser": "Browser",
+    "voiceAudioSettings.nsBrowser.app": "Integriert",
     "voiceAudioSettings.nsOff": "Aus",
     "voiceAudioSettings.nsDeepFilterHint":
-        "KI-Rauschunterdrückung direkt auf deinem Gerät. Lädt beim ersten Mal etwa 11 MB herunter.",
+        "KI auf deinem Gerät. Lädt beim ersten Mal 11 MB.",
     "voiceAudioSettings.nsDeepFilterUnsupported":
-        "Dieser Browser kann DeepFilterNet3 nicht ausführen, daher wird die Rauschunterdrückung des Browsers verwendet.",
-    "voiceAudioSettings.nsBrowserHint":
-        "Die eingebaute Rauschunterdrückung deines Browsers. Sie entfernt nur gleichmäßiges Hintergrundrauschen.",
+        "DeepFilterNet3 läuft hier nicht. Einfache Unterdrückung aktiv.",
+    "voiceAudioSettings.nsBrowserHint": "Entfernt nur gleichmäßiges Brummen",
     "voiceAudioSettings.nsOffHint":
         "Dein Mikrofon wird ohne Rauschunterdrückung gesendet.",
     "voiceAudioSettings.echoCancellation": "Echounterdrückung",
     "voiceAudioSettings.autoGainControl": "Automatische Pegelanpassung",
     "voiceAudioSettings.agcNormalize": "Normalisieren",
     "voiceAudioSettings.agcNormalizeHint":
-        "Dieselbe Lautstärkeangleichung wie bei eingehenden Stimmen, angewendet auf dein Mikrofon nach der Rauschunterdrückung. Verändert die Mikrofonlautstärke deines Systems nicht.",
+        "Gleicht deine Lautstärke nach der Rauschfilterung aus",
     "voiceAudioSettings.agcZam": "AGC2",
     "voiceAudioSettings.agcBrowser": "Browser",
+    "voiceAudioSettings.agcBrowser.app": "Integriert",
     "voiceAudioSettings.agcOff": "Aus",
     "voiceAudioSettings.agcZamHint":
-        "WebRTCs AGC2, nach der Rauschunterdrückung. Gleicht deine Stimme an, ohne die Mikrofonlautstärke deines Systems zu verändern.",
+        "AGC2 von WebRTC, nach der Rauschfilterung",
     "voiceAudioSettings.agcBrowserHint":
-        "Die eingebaute Pegelanpassung deines Browsers. Sie kann die Mikrofonlautstärke deines Systems verändern.",
-    "voiceAudioSettings.agcOffHint":
-        "Dein Mikrofon wird mit dem Pegel gesendet, den dein System liefert.",
+        "Kann die Mikrofonlautstärke des Systems ändern",
+    "voiceAudioSettings.agcOffHint": "Gesendet mit dem Pegel deines Systems",
     "voiceAudioSettings.normalizeVoices": "Stimmlautstärke angleichen",
     "voiceAudioSettings.normalizeVoicesHint":
-        "Macht leise Personen automatisch lauter und laute leiser, damit du nicht die Lautstärke jeder Person einzeln einstellen musst.",
+        "Leise Personen lauter, laute leiser",
     "voiceAudioSettings.normalizeSoundboard":
         "Soundboard-Lautstärke angleichen",
     "voiceAudioSettings.normalizeSoundboardHint":
-        "Spielt Soundboard-Sounds in Anrufen ähnlich laut ab, damit leise Clips hörbar sind und laute nicht dröhnen.",
+        "Spielt alle Sounds ähnlich laut ab",
     "voiceAudioSettings.shareVocalCut":
         "Stimmen über geteiltem Ton verständlich halten",
     "voiceAudioSettings.shareVocalCutHint":
-        "Senkt die Sprachfrequenzen des Bildschirmfreigabe-Tons und der Soundboard-Sounds ab, wie Musik im Laden, damit Sprechende besser zu verstehen sind.",
+        "Senkt Sprachfrequenzen in geteiltem Ton und Soundboard",
     "voiceAudioSettings.shareVocalCutOnlyTalking": "Nur während jemand spricht",
     "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
         "Spricht niemand, ist der Freigabe-Ton unverändert.",
     "voiceAudioSettings.pushToTalk": "Push-to-Talk",
     "voiceAudioSettings.pushToTalkHint":
-        "In Anrufen sendet dein Mikrofon nur, solange die Push-to-Talk-Taste gedrückt ist.",
+        "Dein Mikrofon sendet nur, solange du die Taste hältst",
     "voiceAudioSettings.pushToTalkNoKey":
         "Push-to-Talk braucht eine Taste, damit es funktioniert.",
     "voiceAudioSettings.pushToTalkSetKey": "Push-to-Talk-Taste festlegen",
@@ -3687,18 +3688,18 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.cameraDisabled": "Deaktiviert",
     "voiceAudioSettings.mirrorMyCamera": "Meine Kamera spiegeln",
     "voiceAudioSettings.flipYourOwnPreviewOthersAlways":
-        "Spiegelt deine eigene Vorschau. Andere sehen dich immer ungespiegelt.",
+        "Nur deine Vorschau. Andere sehen dich normal.",
     "voiceAudioSettings.videoCodecAuto": "Automatisch",
     "voiceAudioSettings.videoCodec": "Videocodec",
     "voiceAudioSettings.videoCodecHint":
-        "Das Format, in dem Kamera und Bildschirmfreigabe gesendet werden. Wer es im Anruf nicht abspielen kann, bekommt eine H.264-Kopie; im Anruf lässt es sich auch umstellen. Gilt beim nächsten Einschalten.",
+        "Automatisch wählt den besten, den alle abspielen können",
     "voiceAudioSettings.adaptiveStream": "Adaptive Videoqualität",
     "voiceAudioSettings.adaptiveStreamHint":
-        "Empfängt jedes Video in der Größe, in der es angezeigt wird, und pausiert Videos, die nicht auf dem Bildschirm sind oder während Zam minimiert ist. Spart Bandbreite und Decodierung. Gilt ab dem nächsten Beitritt zu einem Anruf.",
+        "Spart Daten. Gilt ab dem nächsten Anruf.",
     "voiceAudioSettings.shareSmoothing":
         "Eingehende Bildschirmfreigaben glätten",
     "voiceAudioSettings.shareSmoothingHint":
-        "Hält eine Bildschirmfreigabe etwas zurück, damit eine schwankende Verbindung nicht als Ruckeln oder Gummiband-Effekt sichtbar wird. Kostet entsprechend Verzögerung.",
+        "Weniger Ruckeln, aber das Bild kommt so viel später",
     "voiceAudioSettings.shareSmoothingOff": "Aus",
     "voiceAudioSettings.stopPreview": "Vorschau beenden",
     "voiceAudioSettings.preview": "Vorschau",
@@ -3706,7 +3707,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.playCallSounds": "Anruftöne abspielen",
     "voiceAudioSettings.customJoinSounds": "Beitrittssounds anderer abspielen",
     "voiceAudioSettings.customJoinSoundsHint":
-        "Wenn jemand beitritt, den von dieser Person gewählten Sound statt des Standardsounds abspielen.",
+        "Der Sound, den jede Person beim Beitritt gewählt hat",
     "voiceAudioSettings.yourJoinSound": "Dein Beitrittssound",
     "voiceAudioSettings.yourJoinSoundHint":
         "Was andere hören, wenn du einem Anruf beitrittst.",
@@ -3717,7 +3718,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.ringForIncomingDmCalls":
         "Bei eingehenden Anrufen in Direktnachrichten klingeln",
     "voiceAudioSettings.directMessagesRingRoomsNeverDo":
-        "Direktnachrichten klingeln. Räume nie - denen trittst du im Raum selbst bei.",
+        "Anrufe in Räumen klingeln nie",
     "voiceAudioSettings.ringtoneVolume": "Klingeltonlautstärke",
     "voiceAudioSettings.ringtone": "Klingelton",
     "voiceAudioSettings.ringtoneDefault": "Standard",
@@ -3727,12 +3728,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.fullScreenCalls":
         "Anrufe auf dem Sperrbildschirm anzeigen",
     "voiceAudioSettings.fullScreenCallsHint":
-        "Lässt einen eingehenden DM-Anruf den Bildschirm wecken und im Vollbild klingeln, wie ein Telefonanruf. Android fragt dafür separat.",
+        "Weckt den Bildschirm. Android fragt separat danach.",
     "voiceAudioSettings.fullScreenCallsAllow": "Erlauben",
     "voiceAudioSettings.microphoneUnavailableCheckBrowserPermissions":
         "Mikrofon nicht verfügbar - prüfe die Browserberechtigungen",
+    "voiceAudioSettings.microphoneUnavailableCheckBrowserPermissions.app":
+        "Zam kann das Mikrofon nicht verwenden.",
     "voiceAudioSettings.cameraUnavailableCheckBrowserPermissions":
         "Kamera nicht verfügbar - prüfe die Browserberechtigungen",
+    "voiceAudioSettings.cameraUnavailableCheckBrowserPermissions.app":
+        "Zam kann die Kamera nicht verwenden.",
 
     // src/lib/components/layout/VoiceCallPanel.svelte
     "voiceCallPanel.enableAudio": "Audio aktivieren",
@@ -3974,6 +3979,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "composerActionsMenu.shareLocation": "Standort teilen",
     "composerActionsMenu.createThread": "Thread erstellen",
     "composerActionsMenu.insertTimestamp": "Zeitstempel einfügen",
+    "composerActionsMenu.voiceMessage": "Sprachnachricht",
+    "composerActionsMenu.poll": "Umfrage",
+    "composerActionsMenu.location": "Standort",
+    "composerActionsMenu.thread": "Thread",
+    "composerActionsMenu.timestamp": "Zeitstempel",
+    "composerActionsMenu.widget": "Widget",
     "timestampPicker.title": "Zeitstempel einfügen",
     "timestampPicker.dateAndTime": "Datum und Uhrzeit",
     "timestampPicker.format": "Format",
@@ -4132,6 +4143,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "{what}-Wechsel fehlgeschlagen - wähle ein anderes Gerät",
     "client.encryptedCallsUnsupported":
         "Dieser Anruf ist Ende-zu-Ende-verschlüsselt, und dieser Browser kann Anrufmedien nicht verschlüsseln. Versuche ein aktuelles Chrome, Firefox oder Safari oder die Desktop-App.",
+    "client.encryptedCallsUnsupported.app":
+        "Dieser Anruf ist Ende-zu-Ende-verschlüsselt, und Zam kann Anrufmedien auf diesem Gerät nicht verschlüsseln. Aktualisiere Zam und dein System oder nimm mit einem anderen Gerät teil.",
     "client.couldNotSwitchVideoCodec":
         "Der Videocodec konnte nicht gewechselt werden",
     "client.androidShareNeedsWebView":
@@ -4170,8 +4183,12 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Deine nächste Nachricht hier nutzt einen neuen Raumschlüssel, der wieder an alle Sitzungen im Raum geht.",
     "crypto.encryptionKeysUnchecked":
         "Die Verschlüsselungsschlüssel dieser Sitzung konnten nicht mit dem Server abgeglichen werden. Prüfe deine Verbindung und lade neu.",
+    "crypto.encryptionKeysUnchecked.app":
+        "Die Verschlüsselungsschlüssel dieser Sitzung konnten nicht mit dem Server abgeglichen werden. Prüfe deine Verbindung und starte Zam neu.",
     "crypto.encryptionDataLost":
         "Die Verschlüsselungsdaten dieser Sitzung sind verloren (Browserdaten gelöscht oder neu installiert), daher wurde sie abgemeldet, damit niemand mehr an Schlüssel verschlüsselt, die sie nicht mehr hat. Bitte melde dich erneut an.",
+    "crypto.encryptionDataLost.app":
+        "Die Verschlüsselungsdaten dieser Sitzung sind verloren (App-Daten gelöscht oder neu installiert), daher wurde sie abgemeldet, damit niemand mehr an Schlüssel verschlüsselt, die sie nicht mehr hat. Bitte melde dich erneut an.",
     "crypto.restoredFromVault":
         "Die Verschlüsselungsdaten wurden aus dem Speicher verloren und aus der Gerätesicherung dieses Geräts wiederhergestellt.",
     "crypto.accountApprovalCancelled":
@@ -4399,6 +4416,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/stores/voiceCall.svelte.ts
     "voiceCall.couldnTLoadTheCallComponent":
         "Die Anrufkomponente konnte nicht geladen werden. Prüfe deine Verbindung und lade die Seite dann neu.",
+    "voiceCall.couldnTLoadTheCallComponent.app":
+        "Die Anrufkomponente konnte nicht geladen werden. Prüfe deine Verbindung und starte Zam neu, um es erneut zu versuchen.",
     "voiceCall.rejoin": "Wieder beitreten",
     "voiceCall.rejoinVoicePrompt":
         "Du warst in einem Sprachanruf in {room}. Wieder beitreten?",
@@ -4569,6 +4588,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Dein Standort konnte nicht ermittelt werden.",
     "geoErrors.locationIsnTAvailableInThis":
         "Der Standort ist in diesem Browser nicht verfügbar.",
+    "geoErrors.locationIsnTAvailableInThis.app":
+        "Der Standort ist auf diesem Gerät nicht verfügbar.",
 
     // src/lib/utils/joinRules.ts
     "joinRules.onlyAvailableForRoomsInsideA":
@@ -4720,6 +4741,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/utils/micErrorMessage.ts
     "micErrorMessage.microphoneAccessIsBlockedAllowIt":
         "Der Mikrofonzugriff ist blockiert - erlaube ihn im Browser oder in den Systemeinstellungen, um zu sprechen",
+    "micErrorMessage.microphoneAccessIsBlockedAllowIt.app":
+        "Zam kann das Mikrofon nicht verwenden.",
+    "micErrorMessage.allowInSettings": "In den Einstellungen erlauben",
     "micErrorMessage.noMicrophoneFoundConnectOneOr":
         "Kein Mikrofon gefunden - schließe eines an oder wähle ein anderes Eingabegerät, um zu sprechen",
     "micErrorMessage.couldNotOpenYourMicrophoneAnother":
@@ -4747,6 +4771,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Benachrichtigungen sind blockiert, daher wirst du bei eingehenden Anrufen nicht benachrichtigt, wenn dieses Fenster verborgen ist. Hebe die Blockierung in deinen Systemeinstellungen auf.",
     "notifyPermission.thisBrowserCanTShowCall":
         "Dieser Browser kann keine Anrufhinweise anzeigen, während das Fenster verborgen ist.",
+    "notifyPermission.thisBrowserCanTShowCall.app":
+        "Dieses Gerät kann keine Anrufhinweise zeigen, wenn Zam ausgeblendet ist.",
 
     // src/lib/utils/pollContent.ts
     "pollContent.addAQuestion": "Füge eine Frage hinzu.",
@@ -4923,6 +4949,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Der Verschlüsselungsstatus dieses Kontos konnte nicht gelesen werden. Nichts hier ist verlässlich, bis er geladen ist - richte die Wiederherstellung noch nicht ein und setze sie nicht zurück.",
     "securityStatusView.encryptionIsnTReadyOnThis":
         "Die Verschlüsselung ist in dieser Sitzung noch nicht bereit. Lade neu, falls das anhält.",
+    "securityStatusView.encryptionIsnTReadyOnThis.app":
+        "Die Verschlüsselung ist in dieser Sitzung noch nicht bereit. Starte Zam neu, falls das so bleibt.",
 
     // src/lib/utils/serverAcl.ts
     "serverAcl.allowListIsEmptyWhichDenies":
@@ -5112,6 +5140,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themePalette.tertiaryBackground": "Tertiärer Hintergrund",
     "themePalette.hoverBackground": "Hover-Hintergrund",
     "themePalette.selectedBackground": "Auswahl-Hintergrund",
+    "themePalette.raisedBackground": "Erhöhter Hintergrund",
+    "themePalette.raisedBackgroundInSheet":
+        "Erhöhter Hintergrund in Bottom-Sheets",
+    "themePalette.secondaryButton": "Sekundäre Schaltfläche",
+    "themePalette.switchOff": "Ausgeschalteter Schalter",
     "themePalette.primaryText": "Primärer Text",
     "themePalette.secondaryText": "Sekundärer Text",
     "themePalette.mutedText": "Gedämpfter Text",
@@ -5222,6 +5255,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "verificationStatus.thisSessionIsVerifiedAndEncryption":
         "Diese Sitzung ist verifiziert und die Verschlüsselung ist vollständig eingerichtet.",
     "verificationStatus.notSetUp": "Nicht eingerichtet",
+    "verificationStatus.recoveryNotSetUp": "Wiederherstellung fehlt",
     "verificationStatus.setUpEncryptionToSecureYour":
         "Richte die Verschlüsselung ein, um deine Nachrichten auf allen Geräten zu schützen.",
     "verificationStatus.setUp": "Einrichten",
@@ -5240,8 +5274,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/routes/+page.svelte
     "rootPage.storageWipedSessionRecovered":
         "Dein Browser hat den Speicher von Zam zurückgesetzt, vermutlich weil der Datenträger voll war. Deine Anmeldung wurde wiederhergestellt, aber einige Einstellungen sind eventuell wieder auf den Standardwerten.",
+    "rootPage.storageWipedSessionRecovered.app":
+        "Der Speicher von Zam wurde zurückgesetzt, wahrscheinlich weil der Datenträger voll war. Deine Anmeldung wurde wiederhergestellt, aber einige Einstellungen stehen eventuell wieder auf Standard.",
     "rootPage.sessionOpenInAnotherTab":
         "Diese Sitzung ist in einem anderen Tab geöffnet. Dieser Tab macht weiter, sobald der andere geschlossen wird.",
+    "rootPage.sessionOpenInAnotherTab.app":
+        "Diese Sitzung ist in einem anderen Zam-Fenster geöffnet. Dieses hier macht weiter, sobald das andere geschlossen wird.",
     "rootPage.failedToReconnectPleaseLogIn":
         "Erneute Verbindung fehlgeschlagen. Bitte melde dich erneut an.",
     "rootPage.signedInButSyncingCouldNot":
@@ -5275,13 +5313,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.indexEncryptedRooms":
         "Verschlüsselte Räume auf diesem Gerät indexieren",
     "privacySafetySettings.indexEncryptedRoomsHint":
-        "Speichert eine komprimierte Kopie der Nachrichten deiner verschlüsselten Räume auf diesem Gerät, damit Suche und Medienliste dort funktionieren. Der Verlauf wird langsam im Hintergrund geladen. Beim Deaktivieren wird die Kopie gelöscht.",
+        "Macht sie durchsuchbar. Ausschalten löscht die Kopie.",
     "privacySafetySettings.pauseIndexOnMetered":
         "Hintergrund-Indizierung bei getakteten Verbindungen pausieren",
     "privacySafetySettings.pauseIndexOnMeteredHint":
-        "Wartet auf WLAN, bevor Verlauf geladen und der Index mit deinen anderen Geräten abgeglichen wird, wenn du mobile Daten oder den Datensparmodus nutzt. Deaktivieren, um bei jeder Verbindung weiterzumachen.",
+        "Wartet bei mobilen Daten oder Datensparmodus auf WLAN",
     "privacySafetySettings.letOthersInARoomSee":
-        "Andere Personen in einem Raum sehen, wenn du gerade schreibst. Deaktivieren, um zu schreiben, ohne dass es jemand erfährt.",
+        "Andere im Raum sehen, wenn du tippst",
     "imagePackEditor.failedToUpdatePack":
         "Paket konnte nicht aktualisiert werden",
     "imagePackEditor.addToMine": "Zu meinen hinzufügen",
@@ -5294,8 +5332,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.alreadyInYourPack": "Bereits in deinem Paket.",
     "imagePackEditor.editDetails": "Details bearbeiten",
     "imagePackEditor.deletePack": "Paket löschen",
-    "imagePackEditor.confirmDeletePack":
-        "Das Paket „{name}“ und alle seine Bilder löschen?",
+    "imagePackEditor.deletePackDetail":
+        "Das Paket und alle seine Bilder werden gelöscht.",
     "imagePackEditor.useInAllRooms": "In allen meinen Räumen verwenden",
     "imagePackEditor.useInAllRoomsHint":
         "Die Emojis und Sticker erscheinen überall, wo du chattest.",
@@ -5360,17 +5398,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "richPresence.viaWidget": "Matrix-Widget",
     "richPresence.widgetsTitle": "Matrix-Widgets",
     "richPresence.widgetsToggle": "Das geöffnete Widget teilen",
-    "richPresence.widgetsHint":
-        "Zeigt den Namen eines geöffneten Raum-Widgets, etwa eines Spiels oder Whiteboards. Der Raum wird nie geteilt.",
+    "richPresence.widgetsHint": "Zeigt den Namen des Widgets, nie den Raum",
     "richPresence.widget.details": "Verwendet ein Widget",
     "richPresence.media": "Medienwiedergabe melden",
     "richPresence.mediaHint":
-        "Zeigt den Titel oder das Video, das ein Medienplayer auf diesem Computer abspielt, aus den Wiedergabeinformationen des Systems. Jeder Player ist standardmäßig erlaubt, sobald dies eingeschaltet ist; unten kannst du die nicht gewünschten ausschalten.",
+        "Musik und Videos. Player unten einzeln abschaltbar.",
     "richPresence.mediaFailed":
         "Medienwiedergabe konnte nicht gelesen werden: {error}",
     "richPresence.fake": "Discord als laufend vortäuschen",
     "richPresence.fakeHint":
-        "Manche Apps senden Rich Presence nur, wenn ein Prozess namens Discord läuft. Dies startet einen untätigen Prozess, aber nur solange Discord selbst nicht läuft.",
+        "Manche Apps teilen nur, wenn Discord zu laufen scheint",
     "richPresence.fakeFailed": "Konnte nicht gestartet werden: {error}",
     "richPresence.discordFirst":
         "Discord wurde vor Zam gestartet, daher melden Apps an Discord und Zam sieht sie nicht.",
@@ -5382,18 +5419,18 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Discord konnte nicht neu gestartet werden: {error}",
     "richPresence.autoRestart": "Discord automatisch neu starten",
     "richPresence.autoRestartHint":
-        "Wenn Zam startet und Discord schon vorher läuft, wird Discord geschlossen und neu geöffnet, damit Apps an Zam melden. Dabei endet ein laufender Anruf oder Stream. Passiert einmal bei jedem Start von Zam.",
+        "Einmal pro Zam-Start. Beendet Discord-Anrufe und Streams.",
     "gpuDebug.memoryReport": "Speicherbericht",
     "gpuDebug.memoryReportHint":
         "Schlüsselt den Speicher auf, den die Prozesse von Zam belegen, einschließlich des Videospeichers im GPU-Prozess, und zeigt, was ihn hält. Miss, während der Bildschirm das Problem zeigt, und kopiere den Bericht dann in einen Fehlerbericht.",
     "gpuDebug.repaint": "Neu zeichnen",
     "gpuDebug.repaintHint":
-        "Startet den GPU-Prozess neu, sodass das Fenster komplett neu gezeichnet wird. Verwende das, wenn Teile des Fensters als schwarze oder weiße Kästen oder an der falschen Stelle erscheinen, was passieren kann, wenn der Videospeicher ausgeht. Anrufe laufen weiter. Auch im Tray-Menü.",
+        "Zeichnet das Fenster neu, wenn etwas falsch aussieht. Anrufe laufen weiter.",
     "gpuDebug.memoryMeasure": "Messen",
     "gpuDebug.memoryMeasuring": "Wird gemessen…",
     "gpuDebug.memoryRecord": "Speicher über die Zeit aufzeichnen",
     "gpuDebug.memoryRecordHint":
-        "Erstellt den Speicherbericht in einem festen Intervall und läuft auch bei geschlossenen Einstellungen weiter, sodass du Zam normal nutzen und später zurückkommen kannst. Zeigt die erste, niedrigste, höchste und letzte Größe jedes Eintrags und speichert jede Messung als CSV für Diagramme.",
+        "Läuft auch bei geschlossenen Einstellungen. Speichert eine CSV.",
     "gpuDebug.memoryRecordInterval": "Intervall",
     "gpuDebug.memoryRecordEvery": "Alle {seconds} s",
     "gpuDebug.memoryRecordStart": "Aufzeichnen",
@@ -5403,13 +5440,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "richPresence.heading": "Rich Presence",
     "richPresence.share": "Teilen, was du gerade tust",
     "richPresence.shareHint":
-        "Erlaube Apps auf diesem Computer, auf deinem Profil anzuzeigen, was du spielst oder hörst. Jede App ist standardmäßig erlaubt; schalte unten die aus, die du nicht möchtest.",
+        "Von Apps auf diesem Computer. Unten einzeln abschaltbar.",
     "richPresence.arrpc": "Apps, die Discord Rich Presence verwenden",
     "richPresence.arrpcHint":
-        "Auch Apps annehmen, die an Discord melden. Wenn Discord läuft, melden Apps meist zuerst dorthin, daher funktioniert das am besten bei geschlossenem Discord.",
+        "Funktioniert am besten, wenn Discord geschlossen ist",
     "richPresence.scan": "Spiele erkennen",
-    "richPresence.scanHint":
-        "Sucht nach laufenden Spielen auf diesem Computer, damit auch solche erscheinen, die nichts melden. Dafür wird alle paar Sekunden die Liste der laufenden Programme gelesen.",
+    "richPresence.scanHint": "Prüft alle paar Sekunden die laufenden Programme",
     "richPresence.scanNeedsPermission":
         "Die Flatpak-Sandbox kann andere Programme nicht sehen. Damit Zam nach Spielen suchen kann, führe diesen Befehl aus und starte Zam danach neu:",
     "richPresence.scanGrantCommand":
@@ -5500,8 +5536,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettings.readReceiptsHide": "Meine Lesebestätigungen verbergen",
     "roomSettings.readReceiptsHideDesc":
         "Dein Ungelesen-Status wird weiterhin synchronisiert, aber andere können nicht sehen, was du gelesen hast.",
-    "privacySafetySettings.receiptsOverrideHint":
-        "Räume und Spaces können dies in ihren Benachrichtigungseinstellungen überschreiben.",
     "richPresence.steam": "Steam Rich Presence",
     "richPresence.steamHint":
         "Zeige das Steam-Spiel, das du spielst, zusammen mit seinem Rich-Presence-Status, etwa Karte oder Modus. Dafür wird Steams lokaler Debugging-Port aktiviert, der nur auf diesem Computer lauscht. Steam muss einmal neu gestartet werden, damit es wirksam wird.",
@@ -5569,7 +5603,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.meshRelayOnly":
         "Relay-Server für Peer-to-Peer-Anrufe verlangen",
     "voiceAudioSettings.meshRelayOnlyHint":
-        "Peer-to-Peer-Anrufe und Dateiübertragungen laufen über den Relay-Server (TURN) deines Homeservers, wenn er einen hat, sodass niemand deine IP-Adresse sieht. Ohne ihn, oder wenn das Relay jemanden nicht erreicht, verbinden sie sich direkt, wodurch sie sichtbar wird. Mit dieser Option verbinden sie sich nie direkt: Ohne funktionierendes Relay kommt gar keine Verbindung zustande.",
+        "Verbirgt deine IP vor anderen. Ohne Relay keine Verbindung.",
     "voiceCall.meshPeerUnreachable":
         "Jemand in diesem Anruf ist nur direkt erreichbar, aber ein Relay-Server wird verlangt und dein Homeserver hat keinen (TURN). Du wirst diese Person daher nicht hören.",
     "meshConsent.usePublicStun": "Einen öffentlichen STUN-Server verwenden.",
@@ -5578,7 +5612,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.meshPublicStun":
         "Einen öffentlichen STUN-Server verwenden",
     "voiceAudioSettings.meshPublicStunHint":
-        "Nur wenn dein Homeserver keinen Relay- oder STUN-Server anbietet: Peer-to-Peer-Anrufe fragen den STUN-Server von Cloudflare nach deiner öffentlichen Adresse, die die meisten Heimrouter benötigen. Er sieht deine IP-Adresse, nie den Anruf.",
+        "Cloudflare sieht deine IP, nie den Anruf. Nur ohne eigenen Server.",
     "settingsSearch.meshPublicStun": "Einen öffentlichen STUN-Server verwenden",
     "voiceCall.meshFailed":
         "Direkte Verbindung zu {name} nicht möglich. Das Netzwerk der Gegenseite blockiert sie möglicherweise, oder der Homeserver der Gegenseite bietet keinen Weg durch Heimrouter.",
@@ -5688,10 +5722,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "auditLog.settings.spaceParentRemoved":
         "{actor} hat diesen Space aus {target} entfernt",
     "inviteBlocking.blockAllInvites": "Alle Einladungen blockieren",
-    "inviteBlocking.blockAllInvitesHintServer":
-        "Dein Heimserver erzwingt dies: Einladungen von allen werden abgelehnt.",
+    "inviteBlocking.blockAllInvitesHintServer": "Dein Homeserver lehnt sie ab",
     "inviteBlocking.blockAllInvitesHintClient":
-        "Dein Heimserver erzwingt dies nicht, daher blendet diese App ausstehende Einladungen aus und unterdrückt ihre Benachrichtigungen. Die Einladungen erreichen weiterhin den Server.",
+        "Diese App blendet sie aus. Den Server erreichen sie trotzdem.",
     "inviteBlocking.hiddenNote":
         "Einladungen sind blockiert. {count} ausgeblendet.",
     "inviteBlocking.showingAnyway":
@@ -5791,6 +5824,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.origin.from": "Dieses Widget wird geladen von:",
     "widgets.origin.warning":
         "Beim Laden verbindet sich dein Browser direkt mit {host}. Diese Seite kann deine IP-Adresse und deinen Browser sehen, kann beliebige Inhalte zeigen, und Zam prüft sie nicht.",
+    "widgets.origin.warning.app":
+        "Beim Laden verbindet sich dein Gerät direkt mit {host}. Diese Seite kann deine IP-Adresse und deinen Gerätetyp sehen, kann beliebige Inhalte zeigen, und Zam prüft sie nicht.",
     "widgets.origin.sendsUserId":
         "Diese Adresse enthält außerdem deine Matrix-ID, die an {host} gesendet wird.",
     "widgets.origin.load": "Widget laden",
@@ -6014,7 +6049,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.backgroundHistoryPrefetch":
         "Raumverlauf im Hintergrund herunterladen",
     "privacySafetySettings.backgroundHistoryPrefetchHint":
-        "Lädt ältere verschlüsselte Nachrichten vorab, während die App geschlossen ist, damit die Suche schneller fertig wird (unter Android nur beim Laden). Ausschalten, um nur bei geöffneter App zu indizieren.",
+        "Die Suche ist schneller fertig. Unter Android nur beim Laden.",
     "messageSearchPanel.searchingOtherDevice":
         "Durchsuche ein anderes Gerät...",
     "messageSearchPanel.searchedOtherDevice": "Auf einem anderen Gerät gesucht",

@@ -10,6 +10,7 @@
         rejectInvite,
         cancelKnock,
         getInviteSender,
+        getMemberName,
         getBlockedInviteCount,
     } from "$lib/matrix/client";
     import { roomsState, setActiveRoom } from "$lib/stores/rooms.svelte";
@@ -75,6 +76,12 @@
             busyIds = new Set([...busyIds].filter((id) => id !== roomId));
         }
     }
+
+    const declineClass = $derived(
+        isMobile
+            ? "button button-secondary h-8"
+            : "h-8 px-3 rounded text-sm font-semibold text-zam-textMuted hover:text-white hover:bg-zam-danger border border-zam-divider hover:border-zam-danger transition-colors disabled:opacity-50 flex items-center gap-1.5",
+    );
 </script>
 
 <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -161,14 +168,16 @@
                     {@const sender = getInviteSender(room)}
                     {@const topic = getRoomTopic(room)}
                     <div
-                        class="flex items-center gap-4 p-4 rounded-lg bg-zam-backgroundSecondary border border-zam-divider"
+                        class="flex rounded-lg bg-zam-backgroundSecondary border border-zam-divider {isMobile
+                            ? 'flex-wrap gap-2.5 p-3 items-center'
+                            : 'items-center gap-4 p-4'}"
                     >
                         <Avatar
                             src={shouldShowInviteAvatars()
                                 ? getRoomAvatar(room)
                                 : null}
                             name={getRoomDisplayName(room)}
-                            size={48}
+                            size={isMobile ? 40 : 48}
                         />
                         <div class="flex-1 min-w-0">
                             <p
@@ -178,30 +187,51 @@
                                     getRoomDisplayName(room),
                                 )}
                             </p>
-                            {#if sender}
-                                <p class="text-xs text-zam-textMuted">
-                                    {t("inboxPanel.invitedBy", { sender })}
+                            {#if isMobile}
+                                <p class="text-xs text-zam-textMuted truncate">
+                                    {[
+                                        sender &&
+                                            t("inboxPanel.invitedYou", {
+                                                sender: getMemberName(
+                                                    room,
+                                                    sender,
+                                                ),
+                                            }),
+                                        topic,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(" · ")}
                                 </p>
-                            {/if}
-                            {#if topic}
-                                <p
-                                    class="text-sm text-zam-textMuted mt-0.5 line-clamp-2"
-                                >
-                                    {topic}
-                                </p>
+                            {:else}
+                                {#if sender}
+                                    <p class="text-xs text-zam-textMuted">
+                                        {t("inboxPanel.invitedBy", { sender })}
+                                    </p>
+                                {/if}
+                                {#if topic}
+                                    <p
+                                        class="text-sm text-zam-textMuted mt-0.5 line-clamp-2"
+                                    >
+                                        {topic}
+                                    </p>
+                                {/if}
                             {/if}
                         </div>
-                        <div class="flex gap-2 flex-shrink-0">
+                        <div
+                            class="flex gap-2 {isMobile
+                                ? 'w-full [&>button]:flex-1'
+                                : 'flex-shrink-0'}"
+                        >
                             <button
                                 onclick={() => reject(room.roomId)}
                                 disabled={busy}
-                                class="px-3 py-1.5 rounded text-sm font-semibold text-zam-textMuted hover:text-white hover:bg-zam-danger border border-zam-divider hover:border-zam-danger transition-colors disabled:opacity-50"
+                                class={declineClass}
                                 >{t("inboxPanel.ignore")}</button
                             >
                             <button
                                 onclick={() => accept(room.roomId)}
                                 disabled={busy}
-                                class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50 flex items-center gap-1.5"
+                                class="button button-primary h-8"
                             >
                                 {#if busy}
                                     <div
@@ -227,12 +257,14 @@
                     {#each roomsState.knockedRooms as room (room.roomId)}
                         {@const busy = busyIds.has(room.roomId)}
                         <div
-                            class="flex items-center gap-4 p-4 rounded-lg bg-zam-backgroundSecondary border border-zam-divider"
+                            class="flex rounded-lg bg-zam-backgroundSecondary border border-zam-divider {isMobile
+                                ? 'flex-wrap gap-2.5 p-3 items-center'
+                                : 'items-center gap-4 p-4'}"
                         >
                             <Avatar
                                 src={getRoomAvatar(room)}
                                 name={getRoomDisplayName(room)}
-                                size={48}
+                                size={isMobile ? 40 : 48}
                             />
                             <div class="flex-1 min-w-0">
                                 <p
@@ -246,11 +278,15 @@
                                     {t("inboxPanel.youAskedToJoinWaitingFor")}
                                 </p>
                             </div>
-                            <div class="flex gap-2 flex-shrink-0">
+                            <div
+                                class="flex gap-2 {isMobile
+                                    ? 'w-full [&>button]:flex-1'
+                                    : 'flex-shrink-0'}"
+                            >
                                 <button
                                     onclick={() => cancelRequest(room.roomId)}
                                     disabled={busy}
-                                    class="px-3 py-1.5 rounded text-sm font-semibold text-zam-textMuted hover:text-white hover:bg-zam-danger border border-zam-divider hover:border-zam-danger transition-colors disabled:opacity-50 flex items-center gap-1.5"
+                                    class={declineClass}
                                 >
                                     {#if busy}
                                         <div
