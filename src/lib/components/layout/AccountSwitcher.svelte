@@ -30,10 +30,9 @@
         getOwnAvatarUrl,
         getOwnDisplayName,
         mxcToHttp,
+        deleteStoredAccountData,
         signOutStoredAccount,
     } from "$lib/matrix/client";
-    import { deleteCryptoStore } from "$lib/matrix/crypto";
-    import { deleteEventIndex } from "$lib/matrix/eventIndex";
     import {
         changeOwnPresence,
         changeDoNotDisturb,
@@ -213,11 +212,9 @@
         // revoked at their provider). Local removal happens regardless:
         // the account leaves this device either way.
         await signOutStoredAccount(account);
-        // Wipe this account's rust-crypto store on its way off the device — it
-        // has no live client, so we delete the IndexedDB directly (keyed to
-        // this account, so it can't touch the active session's keys).
-        await deleteCryptoStore(account.userId, account.deviceId);
-        await deleteEventIndex(account.userId, account.deviceId);
+        // It has no live client, so its databases are deleted directly. They
+        // are named after this account, so the active session's stay as is.
+        await deleteStoredAccountData(account.userId, account.deviceId);
         removeAccountById(userId);
     }
 

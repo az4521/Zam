@@ -1226,8 +1226,10 @@ self.addEventListener("message", (event) => {
 						records && typeof records === "object" ? records : null,
 					),
 				);
-				// An account signed out here takes its picker thumbnails along.
+				// An account signed out here takes its picker thumbnails and its
+				// read receipt settings, which name its rooms, along.
 				await prunePickerThumbCaches();
+				await pruneReceiptPrivacy();
 			} else if (event.data?.type === "GET_MEDIA_AUTH_STATUS") {
 				// The page asks whether it can leave media auth to us. Answer
 				// after the stored token has been read, never with a guess.
@@ -1733,6 +1735,23 @@ async function prunePickerThumbCaches() {
 		}
 	} catch {
 		/* best effort */
+	}
+}
+
+// Forget the read receipt settings of every account not signed in here. The
+// page sends an account's own again on every start.
+async function pruneReceiptPrivacy() {
+	await authReady.catch(() => {});
+	const signedIn = (uid) => uid === userId || !!accountSessions[uid];
+	for (const [key, map] of [
+		["receiptPrivacyByUser", receiptPrivacyByUser],
+		["receiptRoomPrivacyByUser", receiptRoomPrivacyByUser],
+	]) {
+		const gone = Object.keys(map).filter((uid) => !signedIn(uid));
+		if (gone.length === 0) continue;
+		for (const uid of gone) delete map[uid];
+		const copy = { ...map };
+		await queueWrite(() => dbSet(key, copy)).catch(() => {});
 	}
 }
 

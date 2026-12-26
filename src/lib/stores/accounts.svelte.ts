@@ -17,10 +17,11 @@ import {
 } from "$lib/utils/accounts";
 
 import { syncNativeAccounts } from "$lib/nativeSession";
-import { clearPrivateAccountDataLocal } from "$lib/utils/privateAccountDataStorage";
+import { clearAccountStorage } from "$lib/utils/accountStorage";
+import { clearTinyAvatars } from "$lib/utils/avatarTiny";
+import { takeQuickReplyStashes } from "$lib/utils/notifReplyStash";
 import { clearThemeCacheLocal } from "$lib/utils/themeStorage";
 import { clearInvitePreviews } from "$lib/utils/invitePreview";
-import { clearPageSnapshots } from "$lib/utils/pageSnapshot";
 import { syncServiceWorkerAccounts } from "$lib/swAccounts";
 import { isValidPushTag, newPushTag } from "$lib/utils/pushTag";
 import {
@@ -194,12 +195,17 @@ export function updateTokens(
     persist();
 }
 
-/** Remove an account; when it was active, the successor becomes active. */
-export function removeAccountById(userId: string): void {
+/**
+ * Remove an account; when it was active, the successor becomes active.
+ * `expired`: the server ended the session, the user did not sign out.
+ */
+export function removeAccountById(userId: string, expired = false): void {
     accountsState.registry = removeAccount(accountsState.registry, userId);
-    clearPrivateAccountDataLocal(userId);
+    clearAccountStorage(userId, { expired });
+    clearTinyAvatars();
+    // Reading an account's unsent notification replies also deletes them.
+    if (!expired) void takeQuickReplyStashes(userId);
     clearThemeCacheLocal(userId);
-    clearPageSnapshots(userId);
     void clearInvitePreviews(userId);
     persist();
 }

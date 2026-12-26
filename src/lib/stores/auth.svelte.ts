@@ -97,7 +97,7 @@ export function clearSession(): void {
  */
 export function expireActiveSession(): void {
     const active: StoredAccount | null = getActiveAccount();
-    if (active) removeAccountById(active.userId);
+    if (active) removeAccountById(active.userId, true);
     clearActiveAccount();
     resetAuthState();
 }
