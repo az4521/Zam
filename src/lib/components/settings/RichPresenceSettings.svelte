@@ -1,5 +1,6 @@
 <script lang="ts">
     import SettingRow from "$lib/components/settings/SettingRow.svelte";
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
@@ -730,11 +731,11 @@
                                 {t("common.cancel")}
                             </button>
                         </div>
-                        {#if shownPrograms.length === 0}
+                        {#if shownPrograms.length === 0 && loadingPrograms}
+                            <LoadingMessage size="xs" />
+                        {:else if shownPrograms.length === 0}
                             <p class="text-xs text-zam-textMuted">
-                                {loadingPrograms
-                                    ? t("common.loading")
-                                    : t("richPresence.noPrograms")}
+                                {t("richPresence.noPrograms")}
                             </p>
                         {:else}
                             <ul class="max-h-56 overflow-y-auto">

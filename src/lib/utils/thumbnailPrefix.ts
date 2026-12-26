@@ -80,6 +80,23 @@ export function prefixThumbnailBytes(
 }
 
 /**
+ * The leading scans of a JPEG upload to send as its thumbnail (see
+ * prefixThumbnailBytes), and the length the thumbnail shares with the file; or
+ * null when no prefix qualifies.
+ */
+export async function prefixThumbnail(
+    upload: Blob,
+): Promise<{ length: number; bytes: Uint8Array<ArrayBuffer> } | null> {
+    const bytes = new Uint8Array(await upload.arrayBuffer());
+    const found = chooseThumbnailPrefix(bytes, "image/jpeg");
+    if (!found) return null;
+    return {
+        length: found.length,
+        bytes: prefixThumbnailBytes(bytes.subarray(0, found.length)),
+    };
+}
+
+/**
  * Splits a downloaded prefix thumbnail into the whole thumbnail (with its EOI,
  * for decoding) and the shared prefix (the file's first `length` bytes, for the
  * resume). Null unless the bytes are exactly `length + 2` long and end in EOI.

@@ -22,7 +22,7 @@
         Video,
     } from "lucide-svelte";
     import GalleryGrid from "$lib/components/messages/GalleryGrid.svelte";
-    import type { GalleryItem } from "$lib/nativeGallery";
+    import type { GalleryItem, GalleryPickState } from "$lib/nativeGallery";
     import type { IconComponent } from "$lib/utils/settingsIcons";
 
     interface Props {
@@ -48,8 +48,11 @@
         /** Set only when the user may manage the room's widgets. */
         onAddWidget?: () => void;
         /** For the photo grid of the sheet. */
-        isGalleryItemPicked?: (uri: string) => boolean;
-        onToggleGalleryItem?: (item: GalleryItem) => Promise<void>;
+        galleryPickState?: (uri: string) => GalleryPickState | undefined;
+        onToggleGalleryItem?: (
+            item: GalleryItem,
+            thumbnailUrl?: string,
+        ) => void;
     }
     let {
         layout = "menu",
@@ -69,7 +72,7 @@
         onInsertTimestamp,
         onScheduleMessage,
         onAddWidget,
-        isGalleryItemPicked,
+        galleryPickState,
         onToggleGalleryItem,
     }: Props = $props();
 
@@ -251,6 +254,9 @@
     );
 
     let sheetTab = $state<"photos" | "more">("photos");
+    const showsPhotos = $derived(
+        sheetTab === "photos" && !!onToggleGalleryItem && !!galleryPickState,
+    );
 
     interface BarButton {
         label: string;
@@ -302,41 +308,49 @@
 </script>
 
 {#if layout === "sheet"}
-    <div class="relative h-[58vh]">
-        {#if sheetTab === "photos" && onToggleGalleryItem && isGalleryItemPicked}
-            <GalleryGrid
-                isPicked={isGalleryItemPicked}
-                onToggle={onToggleGalleryItem}
-            />
-        {:else}
-            <div
-                class="h-full overflow-y-auto overscroll-contain scrollbar-hide px-3 pb-20"
-            >
-                <div role="menu" class="row-group">
-                    {#each moreItems as item ("entryId" in item ? item.entryId : item.key)}
-                        {@const Icon = SHEET_ICONS[keyOf(item)]}
-                        <button
-                            role="menuitem"
-                            onclick={() => choose(item.run)}
-                            class="min-h-12 flex items-center gap-3 px-3.5 text-start text-[15px] text-zam-textPrimary hover:bg-hover"
-                        >
-                            {#if Icon}
-                                <Icon
-                                    size={20}
-                                    class="flex-shrink-0 text-zam-textMuted"
-                                />
-                            {:else}
-                                <svg
-                                    class="w-5 h-5 text-zam-textMuted flex-shrink-0"
-                                    fill="currentColor"
-                                    viewBox="0 0 24 24"
-                                    ><path d={item.icon} /></svg
-                                >
-                            {/if}
-                            <span class="min-w-0 truncate">{item.label}</span>
-                        </button>
-                    {/each}
-                </div>
+    <!-- The list of actions sets the height, also while the photos cover it: all
+         of its rows fit, and switching the page does not resize the sheet. Only
+         on a screen too short for the list does it scroll. The 2rem are the
+         sheet's grab handle and border. -->
+    <div
+        class="relative flex flex-col min-h-[58vh] max-h-[calc(85vh_-_2rem_-_env(safe-area-inset-bottom,0px))]"
+    >
+        <div
+            class="flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-hide px-3 pb-20 {showsPhotos
+                ? 'invisible'
+                : ''}"
+        >
+            <div role="menu" class="row-group">
+                {#each moreItems as item ("entryId" in item ? item.entryId : item.key)}
+                    {@const Icon = SHEET_ICONS[keyOf(item)]}
+                    <button
+                        role="menuitem"
+                        onclick={() => choose(item.run)}
+                        class="min-h-11 flex items-center gap-3 px-3.5 text-start text-[15px] text-zam-textPrimary hover:bg-hover"
+                    >
+                        {#if Icon}
+                            <Icon
+                                size={20}
+                                class="flex-shrink-0 text-zam-textMuted"
+                            />
+                        {:else}
+                            <svg
+                                class="w-5 h-5 text-zam-textMuted flex-shrink-0"
+                                fill="currentColor"
+                                viewBox="0 0 24 24"><path d={item.icon} /></svg
+                            >
+                        {/if}
+                        <span class="min-w-0 truncate">{item.label}</span>
+                    </button>
+                {/each}
+            </div>
+        </div>
+        {#if showsPhotos && onToggleGalleryItem && galleryPickState}
+            <div class="absolute inset-0">
+                <GalleryGrid
+                    pickState={galleryPickState}
+                    onToggle={onToggleGalleryItem}
+                />
             </div>
         {/if}
         <div

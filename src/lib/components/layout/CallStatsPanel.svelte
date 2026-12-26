@@ -1,4 +1,5 @@
 <script lang="ts">
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import { onMount } from "svelte";
     import { X } from "lucide-svelte";
@@ -859,7 +860,7 @@
                 {/if}
             </div>
             {#if connections === null}
-                <p class="text-zam-textMuted">{t("callStats.loading")}</p>
+                <LoadingMessage message={t("callStats.loading")} />
             {:else if connections.length === 0}
                 <p class="text-zam-textMuted">{t("callStats.notInCall")}</p>
             {:else}

@@ -125,7 +125,7 @@ describe("searchSettings", () => {
             (e) => e.label === "Check spelling",
         );
         expect(entry?.tab).toBe("messages-media");
-        expect(entry?.anchor).toBe("cust-messages");
+        expect(entry?.anchor).toBe("cust-writing");
     });
 
     it("keeps 'Minimise to tray on close' in the General tab", () => {

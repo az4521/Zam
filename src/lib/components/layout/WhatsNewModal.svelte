@@ -1,4 +1,5 @@
 <script lang="ts">
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import { X } from "lucide-svelte";
     import { onMount } from "svelte";
@@ -88,7 +89,7 @@
     </header>
     <div class="overflow-y-auto px-4 py-3 flex-1 min-h-0">
         {#if loading}
-            <p class="text-sm text-zam-textMuted">{t("common.loading")}</p>
+            <LoadingMessage />
         {:else if failed}
             <p class="text-sm text-zam-textMuted">
                 {t("whatsNewModal.releaseNotesUnavailable")}

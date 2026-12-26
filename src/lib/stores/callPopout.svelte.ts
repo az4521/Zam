@@ -9,7 +9,8 @@ import { adoptAppStyles } from "$lib/stores/callPip.svelte";
 // The whole call view (tiles and controls) in its own window. The call keeps
 // running in the main client: the pop-out mounts the same Svelte components
 // into the other window's document, so it is the same JS realm and mirrors
-// and drives the one call. Closes with the call. See ARCHITECTURE.md.
+// and drives the one call. Closes with the call. See
+// docs/architecture/calls.md.
 
 /** window.open name of the call pop-out; electron/main.cjs lets this one popup through. */
 const CALL_POPOUT_FRAME = "zam-call-popout";

@@ -577,16 +577,6 @@
             />
         </SettingRow>
         <SettingRow
-            title={t("messagesMediaSettings.pingOnReply")}
-            hint={t("messagesMediaSettings.pingOnReplyDescription")}
-        >
-            <ToggleSwitch
-                checked={settingsState.replyPingDefault}
-                onChange={setReplyPingDefault}
-                label={t("messagesMediaSettings.pingOnReply")}
-            />
-        </SettingRow>
-        <SettingRow
             title={t("messagesMediaSettings.holdToOpenMessageMenu")}
             hint={t("messagesMediaSettings.onTouchDevicesOpenAMessage")}
         >
@@ -594,6 +584,22 @@
                 checked={settingsState.holdToOpenMessageMenu}
                 onChange={setHoldToOpenMessageMenu}
                 label={t("messagesMediaSettings.holdToOpenMessageMenu")}
+            />
+        </SettingRow>
+    </section>
+
+    <section data-setting-anchor="cust-writing">
+        <p class="section-heading mb-3">
+            {t("messagesMediaSettings.writing")}
+        </p>
+        <SettingRow
+            title={t("messagesMediaSettings.pingOnReply")}
+            hint={t("messagesMediaSettings.pingOnReplyDescription")}
+        >
+            <ToggleSwitch
+                checked={settingsState.replyPingDefault}
+                onChange={setReplyPingDefault}
+                label={t("messagesMediaSettings.pingOnReply")}
             />
         </SettingRow>
         <SettingRow
@@ -606,132 +612,31 @@
                 label={t("messagesMediaSettings.checkSpelling")}
             />
         </SettingRow>
+    </section>
+
+    <section data-setting-anchor="cust-emoji">
+        <p class="section-heading mb-3">
+            {t("messagesMediaSettings.emojiReactions")}
+        </p>
         <SettingRow
-            title={t("messagesMediaSettings.linkPreviews")}
-            hint={t("messagesMediaSettings.whenOffNoLinkPreviewIs")}
+            title={t("messagesMediaSettings.quickReactions")}
+            hint={t("messagesMediaSettings.quickReactionsDescription")}
         >
-            <ToggleSwitch
-                checked={settingsState.linkPreviewsEnabled}
-                onChange={setLinkPreviewsEnabled}
-                label={t("messagesMediaSettings.linkPreviews")}
-            />
-        </SettingRow>
-        <SettingRow
-            title={t("messagesMediaSettings.sendLinkPreviews")}
-            hint={t("messagesMediaSettings.sendLinkPreviewsDescription")}
-        >
-            <ToggleSwitch
-                checked={settingsState.sendLinkPreviews}
-                onChange={setSendLinkPreviews}
-                label={t("messagesMediaSettings.sendLinkPreviews")}
-            />
-        </SettingRow>
-        <SettingRow
-            title={t("messagesMediaSettings.pauseVideosOffScreen")}
-            hint={t("messagesMediaSettings.pauseAPlayingVideoWhenIt")}
-        >
-            <ToggleSwitch
-                checked={settingsState.pauseVideoOnScrollOff}
-                onChange={setPauseVideoOnScrollOff}
-                label={t("messagesMediaSettings.pauseVideosOffScreen")}
-            />
-        </SettingRow>
-        <SettingRow
-            title={t("messagesMediaSettings.autoplayGifVideos")}
-            hint={t("messagesMediaSettings.autoplayGifVideosDescription")}
-        >
-            <ToggleSwitch
-                checked={settingsState.autoplayGifVideos}
-                onChange={setAutoplayGifVideos}
-                label={t("messagesMediaSettings.autoplayGifVideos")}
-            />
-        </SettingRow>
-        <SettingRow
-            title={t("messagesMediaSettings.mediaPreviews")}
-            hint={t("messagesMediaSettings.mediaPreviewsDescription")}
-        >
-            <OptionSelector
-                collapse
-                value={globalMediaPreviews()}
-                options={mediaPreviewOptions}
-                onChange={onMediaPreviewChange}
-                ariaLabel={t("messagesMediaSettings.mediaPreviews")}
-            />
-        </SettingRow>
-        <SettingRow
-            title={t("messagesMediaSettings.inviteAvatars")}
-            hint={t("messagesMediaSettings.inviteAvatarsDescription")}
-        >
-            <ToggleSwitch
-                checked={inviteAvatarsOn}
-                onChange={onInviteAvatarsChange}
-                label={t("messagesMediaSettings.inviteAvatars")}
-            />
-        </SettingRow>
-        <SettingRow
-            title={t("messagesMediaSettings.fitImagesToScreen")}
-            hint={t("messagesMediaSettings.fitImagesToScreenDescription")}
-        >
-            <ToggleSwitch
-                checked={settingsState.lightboxFitToScreen}
-                onChange={setLightboxFitToScreen}
-                label={t("messagesMediaSettings.fitImagesToScreen")}
-            />
-        </SettingRow>
-        <SettingRow
-            title={t("messagesMediaSettings.sendVideosThatStreamFaster")}
-            hint={t("messagesMediaSettings.rearrangeMp4VideosYouSend")}
-        >
-            <ToggleSwitch
-                checked={settingsState.faststartVideos}
-                onChange={setFaststartVideos}
-                label={t("messagesMediaSettings.sendVideosThatStreamFaster")}
-            />
-        </SettingRow>
-        <SettingRow
-            title={t("messagesMediaSettings.sendPhotosThatAppearSooner")}
-            hint={t("messagesMediaSettings.rewriteJpegPhotosYouSend")}
-        >
-            <ToggleSwitch
-                checked={settingsState.progressiveJpegs}
-                onChange={setProgressiveJpegs}
-                label={t("messagesMediaSettings.sendPhotosThatAppearSooner")}
-            />
-        </SettingRow>
-        <SettingRow
-            title={t("messagesMediaSettings.removeLocationAndMetadata")}
-            hint={t("messagesMediaSettings.stripMetadataDescription")}
-        >
-            {#snippet details()}
-                <p class="mt-1 text-xs font-semibold text-zam-danger">
-                    {t("messagesMediaSettings.stripMetadataWarning")}
-                </p>
-            {/snippet}
-            <ToggleSwitch
-                checked={settingsState.stripMetadata}
-                onChange={setStripMetadata}
-                label={t("messagesMediaSettings.removeLocationAndMetadata")}
-            />
-        </SettingRow>
-        <SettingRow
-            title={t("messagesMediaSettings.randomizeFileNames")}
-            hint={t("messagesMediaSettings.randomizeFileNamesDescription")}
-        >
-            <ToggleSwitch
-                checked={settingsState.randomizeFileNames}
-                onChange={setRandomizeFileNames}
-                label={t("messagesMediaSettings.randomizeFileNames")}
-            />
-        </SettingRow>
-        <SettingRow
-            title={t("messagesMediaSettings.sendGifsAsGifv")}
-            hint={t("messagesMediaSettings.sendGifsAsGifvDescription")}
-        >
-            <ToggleSwitch
-                checked={settingsState.gifsAsGifv}
-                onChange={setGifsAsGifv}
-                label={t("messagesMediaSettings.sendGifsAsGifv")}
-            />
+            <Select
+                label={t("messagesMediaSettings.quickReactions")}
+                variant="row"
+                value={settingsState.quickReactionCount}
+                onchange={(e) =>
+                    setQuickReactionCount(Number(e.currentTarget.value))}
+            >
+                {#each QUICK_REACTION_COUNT_OPTIONS as n (n)}
+                    <option value={n}
+                        >{n === 0
+                            ? t("messagesMediaSettings.quickReactionsOff")
+                            : n}</option
+                    >
+                {/each}
+            </Select>
         </SettingRow>
         <SettingRow
             title={t("messagesMediaSettings.hideRecentEmoji")}
@@ -761,25 +666,150 @@
                 </Select>
             </SettingRow>
         {/if}
+    </section>
+
+    <section data-setting-anchor="cust-previews">
+        <p class="section-heading mb-3">
+            {t("messagesMediaSettings.previews")}
+        </p>
         <SettingRow
-            title={t("messagesMediaSettings.quickReactions")}
-            hint={t("messagesMediaSettings.quickReactionsDescription")}
+            title={t("messagesMediaSettings.linkPreviews")}
+            hint={t("messagesMediaSettings.whenOffNoLinkPreviewIs")}
         >
-            <Select
-                label={t("messagesMediaSettings.quickReactions")}
-                variant="row"
-                value={settingsState.quickReactionCount}
-                onchange={(e) =>
-                    setQuickReactionCount(Number(e.currentTarget.value))}
-            >
-                {#each QUICK_REACTION_COUNT_OPTIONS as n (n)}
-                    <option value={n}
-                        >{n === 0
-                            ? t("messagesMediaSettings.quickReactionsOff")
-                            : n}</option
-                    >
-                {/each}
-            </Select>
+            <ToggleSwitch
+                checked={settingsState.linkPreviewsEnabled}
+                onChange={setLinkPreviewsEnabled}
+                label={t("messagesMediaSettings.linkPreviews")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.sendLinkPreviews")}
+            hint={t("messagesMediaSettings.sendLinkPreviewsDescription")}
+        >
+            <ToggleSwitch
+                checked={settingsState.sendLinkPreviews}
+                onChange={setSendLinkPreviews}
+                label={t("messagesMediaSettings.sendLinkPreviews")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.mediaPreviews")}
+            hint={t("messagesMediaSettings.mediaPreviewsDescription")}
+        >
+            <OptionSelector
+                collapse
+                value={globalMediaPreviews()}
+                options={mediaPreviewOptions}
+                onChange={onMediaPreviewChange}
+                ariaLabel={t("messagesMediaSettings.mediaPreviews")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.inviteAvatars")}
+            hint={t("messagesMediaSettings.inviteAvatarsDescription")}
+        >
+            <ToggleSwitch
+                checked={inviteAvatarsOn}
+                onChange={onInviteAvatarsChange}
+                label={t("messagesMediaSettings.inviteAvatars")}
+            />
+        </SettingRow>
+    </section>
+
+    <section data-setting-anchor="cust-viewing">
+        <p class="section-heading mb-3">
+            {t("messagesMediaSettings.viewingMedia")}
+        </p>
+        <SettingRow
+            title={t("messagesMediaSettings.autoplayGifVideos")}
+            hint={t("messagesMediaSettings.autoplayGifVideosDescription")}
+        >
+            <ToggleSwitch
+                checked={settingsState.autoplayGifVideos}
+                onChange={setAutoplayGifVideos}
+                label={t("messagesMediaSettings.autoplayGifVideos")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.pauseVideosOffScreen")}
+            hint={t("messagesMediaSettings.pauseAPlayingVideoWhenIt")}
+        >
+            <ToggleSwitch
+                checked={settingsState.pauseVideoOnScrollOff}
+                onChange={setPauseVideoOnScrollOff}
+                label={t("messagesMediaSettings.pauseVideosOffScreen")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.fitImagesToScreen")}
+            hint={t("messagesMediaSettings.fitImagesToScreenDescription")}
+        >
+            <ToggleSwitch
+                checked={settingsState.lightboxFitToScreen}
+                onChange={setLightboxFitToScreen}
+                label={t("messagesMediaSettings.fitImagesToScreen")}
+            />
+        </SettingRow>
+    </section>
+
+    <section data-setting-anchor="cust-sending">
+        <p class="section-heading mb-3">
+            {t("messagesMediaSettings.sendingMedia")}
+        </p>
+        <SettingRow
+            title={t("messagesMediaSettings.sendVideosThatStreamFaster")}
+            hint={t("messagesMediaSettings.rearrangeMp4VideosYouSend")}
+        >
+            <ToggleSwitch
+                checked={settingsState.faststartVideos}
+                onChange={setFaststartVideos}
+                label={t("messagesMediaSettings.sendVideosThatStreamFaster")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.sendPhotosThatAppearSooner")}
+            hint={t("messagesMediaSettings.rewriteJpegPhotosYouSend")}
+        >
+            <ToggleSwitch
+                checked={settingsState.progressiveJpegs}
+                onChange={setProgressiveJpegs}
+                label={t("messagesMediaSettings.sendPhotosThatAppearSooner")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.sendGifsAsGifv")}
+            hint={t("messagesMediaSettings.sendGifsAsGifvDescription")}
+        >
+            <ToggleSwitch
+                checked={settingsState.gifsAsGifv}
+                onChange={setGifsAsGifv}
+                label={t("messagesMediaSettings.sendGifsAsGifv")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.removeLocationAndMetadata")}
+            hint={t("messagesMediaSettings.stripMetadataDescription")}
+        >
+            {#snippet details()}
+                <p class="mt-1 text-xs font-semibold text-zam-danger">
+                    {t("messagesMediaSettings.stripMetadataWarning")}
+                </p>
+            {/snippet}
+            <ToggleSwitch
+                checked={settingsState.stripMetadata}
+                onChange={setStripMetadata}
+                label={t("messagesMediaSettings.removeLocationAndMetadata")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.randomizeFileNames")}
+            hint={t("messagesMediaSettings.randomizeFileNamesDescription")}
+        >
+            <ToggleSwitch
+                checked={settingsState.randomizeFileNames}
+                onChange={setRandomizeFileNames}
+                label={t("messagesMediaSettings.randomizeFileNames")}
+            />
         </SettingRow>
     </section>
 

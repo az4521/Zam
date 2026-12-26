@@ -4,6 +4,7 @@
     // needs: create recovery on a new account, or confirm this session on an
     // existing one (another device, or the recovery key). Security settings
     // keeps the full toolbox; this is the short path for everyone else.
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import KeyRestoreProgress from "$lib/components/settings/KeyRestoreProgress.svelte";
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
@@ -651,16 +652,7 @@
                 )}
             {/if}
         {:else if plan.kind === "checking" || cryptoStarting}
-            <p
-                class="text-sm text-zam-textMuted flex items-center gap-2"
-                role="status"
-            >
-                <span
-                    aria-hidden="true"
-                    class="w-4 h-4 border-2 border-zam-accent border-t-transparent rounded-full animate-spin"
-                ></span>
-                {t("encryptionSetup.checking")}
-            </p>
+            <LoadingMessage message={t("encryptionSetup.checking")} />
         {:else if plan.kind === "unavailable" || plan.kind === "error"}
             <p class="text-sm text-zam-textSecondary">
                 {plan.kind === "unavailable"

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onMount } from "svelte";
     import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import Select from "$lib/components/ui/Select.svelte";
     import { t } from "$lib/i18n";
@@ -19,6 +20,10 @@
         settingsState,
     } from "$lib/stores/settings.svelte";
     import { setCachedProfile } from "$lib/stores/profileFields.svelte";
+    import {
+        readPageSnapshot,
+        writePageSnapshot,
+    } from "$lib/utils/pageSnapshot";
     import {
         DEFAULT_COLOUR_ON_DARK,
         DEFAULT_COLOUR_ON_LIGHT,
@@ -73,7 +78,16 @@
 
     // `extProfile` is the last server copy; the draft values are what the
     // inputs edit. Each field is dirty when its draft differs from the copy.
-    let extProfile = $state<ExtendedProfile | null>(null);
+    // Until the server answers, that copy is the one from last time, or an empty
+    // form on the first visit; null (no form at all) when there is no support.
+    const lastProfile = readPageSnapshot<{ profile: ExtendedProfile | null }>(
+        "profile",
+        auth.userId,
+    );
+    let extProfile = $state<ExtendedProfile | null>(
+        lastProfile ? lastProfile.profile : {},
+    );
+    let loading = $state(true);
     let pronounsText = $state("");
     let statusText = $state("");
     let statusEmoji = $state("");
@@ -316,7 +330,7 @@
                     () => {},
                 );
             }
-            extProfile = await fetchOwnExtendedProfile();
+            showLoadedProfile(await fetchOwnExtendedProfile());
             if (auth.userId) setCachedProfile(auth.userId, extProfile);
             resetDrafts();
             saved = true;
@@ -330,16 +344,27 @@
         }
     }
 
-    $effect(() => {
-        fetchOwnExtendedProfile()
-            .then((profile) => {
-                extProfile = profile;
-                resetDrafts();
-            })
-            .catch(() => {
-                extProfile = null;
-            });
-    });
+    function showLoadedProfile(profile: ExtendedProfile | null) {
+        extProfile = profile;
+        writePageSnapshot("profile", auth.userId, { profile });
+    }
+
+    async function load() {
+        try {
+            const profile = await fetchOwnExtendedProfile();
+            // someone who already started typing keeps their text
+            const edited = dirty;
+            showLoadedProfile(profile);
+            if (!edited) resetDrafts();
+        } catch {
+            if (!lastProfile) extProfile = null;
+        } finally {
+            loading = false;
+        }
+    }
+
+    resetDrafts();
+    onMount(() => void load());
 
     const inputClass =
         "w-full bg-zam-raised text-zam-textPrimary text-sm rounded px-3 py-2 outline-none";
@@ -348,7 +373,7 @@
 </script>
 
 {#if extProfile}
-    <section class="space-y-4">
+    <section class="space-y-4" inert={loading && !lastProfile}>
         <p class="section-heading">
             {t("profileFieldsEditor.moreAboutYou")}
         </p>
@@ -688,7 +713,11 @@
         <div class="flex items-center gap-3">
             <button
                 onclick={save}
-                disabled={busy || !dirty || !!problem || bannerUploading}
+                disabled={loading ||
+                    busy ||
+                    !dirty ||
+                    !!problem ||
+                    bannerUploading}
                 class="button button-primary"
                 >{busy ? t("common.saving") : t("common.save")}</button
             >

@@ -1,5 +1,11 @@
 <script lang="ts">
+    import { onMount } from "svelte";
     import SettingRow from "$lib/components/settings/SettingRow.svelte";
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
+    import {
+        readPageSnapshot,
+        writePageSnapshot,
+    } from "$lib/utils/pageSnapshot";
     import { t } from "$lib/i18n";
     import OptionSelector from "$lib/components/ui/OptionSelector.svelte";
     import ProfileFieldsEditor from "$lib/components/settings/ProfileFieldsEditor.svelte";
@@ -57,6 +63,21 @@
     }
     let { onLogout }: Props = $props();
 
+    // What the server said last time about this account. It decides which
+    // sections there are, so the page starts from it.
+    interface AccountSnapshot {
+        capabilities: Capabilities;
+        accountUrl: string | null;
+        deactivateUrl: string | null;
+        canLinkDevice: boolean;
+        canShowQr: boolean;
+        threePidCount: number;
+    }
+    const lastAnswers = readPageSnapshot<AccountSnapshot>(
+        "account",
+        auth.userId,
+    );
+
     let displayName = $state(getOwnDisplayName() ?? "");
     let avatarMxc = $state<string | null>(getOwnAvatarMxc());
     let avatarUploading = $state(false);
@@ -65,12 +86,16 @@
     let profileSaved = $state(false);
     let avatarInput: HTMLInputElement | undefined = $state();
     let presenceError = $state("");
-    let capabilities = $state<Capabilities | null>(null);
+    let capabilities = $state<Capabilities | null>(
+        lastAnswers?.capabilities ?? null,
+    );
     // Native OAuth sessions: the provider, not the homeserver, owns the
     // password, sessions and deactivation, so those link to its account page.
     const oauthSession = isOAuthSession();
-    let accountUrl = $state<string | null>(null);
-    let deactivateUrl = $state<string | null>(null);
+    let accountUrl = $state<string | null>(lastAnswers?.accountUrl ?? null);
+    let deactivateUrl = $state<string | null>(
+        lastAnswers?.deactivateUrl ?? null,
+    );
     let threePids = $state<ThreePid[]>([]);
     let securityLoaded = $state(false);
 
@@ -78,34 +103,39 @@
     let newPassword = $state("");
     let confirmPassword = $state("");
     let logoutOthers = $state(true);
+    // Closed at first: password managers offer to fill a password field as soon
+    // as it is on the page, and on Android that covers part of it.
+    let passwordOpen = $state(false);
     let passwordBusy = $state(false);
     let passwordError = $state("");
     let passwordChanged = $state(false);
 
     // Sign in a new device by scanning its QR code. Needs a native OAuth
     // session whose provider grants by device code.
-    let canLinkDevice = $state(false);
+    let canLinkDevice = $state(lastAnswers?.canLinkDevice ?? false);
     let linkMode = $state<"scan" | "code" | "show" | null>(null);
     // Showing a code for the new device to scan needs the full QR protocol
     // (OAuth), or the token fallback that any signed-in session can offer.
-    let canShowQr = $state(false);
+    let canShowQr = $state(lastAnswers?.canShowQr ?? false);
     async function loadQrCapabilities(): Promise<void> {
         const client = getClient();
+        let linkDevice = false;
+        let showQr = false;
         if (oauthSession && client) {
             try {
-                canLinkDevice = isQrLoginAvailable(
-                    await client.getAuthMetadata(),
-                );
-                if (canLinkDevice)
-                    canShowQr = await serverAdvertisesQrLogin(client.baseUrl);
+                linkDevice = isQrLoginAvailable(await client.getAuthMetadata());
+                if (linkDevice)
+                    showQr = await serverAdvertisesQrLogin(client.baseUrl);
             } catch {
                 // No provider metadata: fall through to the token fallback.
             }
         }
-        if (!canShowQr)
-            canShowQr = await serverSupportsLoginToken().catch(() => false);
+        if (!showQr)
+            showQr = await serverSupportsLoginToken().catch(() => false);
+
+        canLinkDevice = linkDevice;
+        canShowQr = showQr;
     }
-    void loadQrCapabilities();
 
     // Signing out the only session loses this device's encryption keys; ask
     // first. A failed device lookup falls through to a plain logout.
@@ -176,11 +206,7 @@
             deactivatePassword.length > 0,
     );
 
-    async function load() {
-        void getAccountManagementUrl().then((u) => (accountUrl = u));
-        void getAccountManagementUrl("org.matrix.account_deactivate").then(
-            (u) => (deactivateUrl = u),
-        );
+    async function loadProfile() {
         try {
             const profile = await fetchOwnProfile();
             displayName = profile.displayName ?? "";
@@ -188,6 +214,16 @@
         } catch {
             // The local SDK profile remains usable while offline.
         }
+    }
+
+    async function loadAccountUrls() {
+        [accountUrl, deactivateUrl] = await Promise.all([
+            getAccountManagementUrl(),
+            getAccountManagementUrl("org.matrix.account_deactivate"),
+        ]);
+    }
+
+    async function loadSecurity() {
         try {
             capabilities = (await getServerCapabilities()) as Capabilities;
             threePids = await getOwnThreePids().catch(() => []);
@@ -197,6 +233,27 @@
         } finally {
             securityLoaded = true;
         }
+    }
+
+    async function load() {
+        const userId = auth.userId;
+        await Promise.all([
+            loadProfile(),
+            loadAccountUrls(),
+            loadSecurity(),
+            loadQrCapabilities(),
+        ]);
+
+        // an empty answer means the request failed
+        if (!capabilities || Object.keys(capabilities).length === 0) return;
+        writePageSnapshot<AccountSnapshot>("account", userId, {
+            capabilities,
+            accountUrl,
+            deactivateUrl,
+            canLinkDevice,
+            canShowQr,
+            threePidCount: threePids.length,
+        });
     }
 
     function flashSaved() {
@@ -288,9 +345,7 @@
                 newPassword,
                 logoutOthers,
             );
-            currentPassword = "";
-            newPassword = "";
-            confirmPassword = "";
+            closePasswordForm();
             passwordChanged = true;
         } catch (error) {
             passwordError =
@@ -299,6 +354,19 @@
         } finally {
             passwordBusy = false;
         }
+    }
+
+    function openPasswordForm() {
+        passwordOpen = true;
+        passwordChanged = false;
+    }
+
+    function closePasswordForm() {
+        passwordOpen = false;
+        currentPassword = "";
+        newPassword = "";
+        confirmPassword = "";
+        passwordError = "";
     }
 
     function cancelDeactivation() {
@@ -324,13 +392,11 @@
         }
     }
 
-    $effect(() => {
-        load();
-    });
+    onMount(() => void load());
 </script>
 
 <div class="space-y-6">
-    <section>
+    <section data-setting-anchor="account-profile">
         <p class="section-heading mb-3">
             {t("accountSettings.profile")}
         </p>
@@ -409,8 +475,8 @@
         avatarSrc={avatarUrl ?? null}
     />
 
-    <section class="space-y-2 text-sm">
-        <p class="section-heading">
+    <section>
+        <p class="section-heading mb-3">
             {t("accountSettings.account")}
         </p>
         <div class="setting-row justify-between text-sm">
@@ -446,7 +512,9 @@
             {t("accountSettings.presence")}
         </p>
         {#if presenceControlsShown(settingsState.presenceUnsupported, settingsState.shareProfilePresence)}
-            <div class="flex items-center gap-3">
+            <div
+                class="flex flex-col gap-2 md:flex-row md:items-center md:gap-3"
+            >
                 <OptionSelector
                     value={settingsState.ownPresence}
                     options={OWN_PRESENCE_OPTIONS}
@@ -509,6 +577,15 @@
                     >{t("accountSettings.manageAccount")}</a
                 >
             {/if}
+        {:else if canChangePassword && !passwordOpen}
+            <button onclick={openPasswordForm} class="button button-secondary"
+                >{t("accountSettings.changePassword")}</button
+            >
+            {#if passwordChanged}
+                <p class="mt-2 text-xs text-zam-textPositive" role="status">
+                    {t("accountSettings.passwordChanged")}
+                </p>
+            {/if}
         {:else if canChangePassword}
             <div class="space-y-3 max-w-sm">
                 <input
@@ -544,20 +621,24 @@
                         label={t("accountSettings.signOutAllOtherSessions")}
                     />
                 </SettingRow>
-                <button
-                    onclick={changePassword}
-                    disabled={passwordBusy || passwordProblem !== null}
-                    class="button button-primary"
-                    >{passwordBusy
-                        ? t("accountSettings.changing")
-                        : t("accountSettings.changePassword")}</button
-                >
+                <div class="flex gap-2">
+                    <button
+                        onclick={changePassword}
+                        disabled={passwordBusy || passwordProblem !== null}
+                        class="button button-primary"
+                        >{passwordBusy
+                            ? t("accountSettings.changing")
+                            : t("accountSettings.changePassword")}</button
+                    >
+                    <button
+                        onclick={closePasswordForm}
+                        disabled={passwordBusy}
+                        class="button button-secondary"
+                        >{t("common.cancel")}</button
+                    >
+                </div>
                 {#if passwordError}<p class="text-xs text-zam-danger">
                         {passwordError}
-                    </p>{:else if passwordChanged}<p
-                        class="text-xs text-zam-textPositive"
-                    >
-                        {t("accountSettings.passwordChanged")}
                     </p>{:else if passwordProblem && (currentPassword || newPassword || confirmPassword)}<p
                         class="text-xs text-zam-textMuted"
                     >
@@ -575,8 +656,13 @@
         <p class="section-heading mb-3">
             {t("accountSettings.emailPhoneNumbers")}
         </p>
-        {#if !securityLoaded}
-            <p class="text-sm text-zam-textMuted">{t("common.loading")}</p>
+        {#if !securityLoaded && lastAnswers?.threePidCount !== 0}
+            <!-- One row for each address there was last time. -->
+            {#each { length: lastAnswers?.threePidCount ?? 1 }, index (index)}
+                <div class="setting-row">
+                    {#if index === 0}<LoadingMessage />{/if}
+                </div>
+            {/each}
         {:else if threePids.length === 0}
             <!-- The provider keeps its own list, so an empty one here says
                  nothing: only the line below is shown. -->
@@ -599,7 +685,7 @@
                 </div>
             {/each}
         {/if}
-        {#if securityLoaded && !canManageThreePids}
+        {#if !canManageThreePids}
             <p class="mt-2 text-xs text-zam-textMuted">
                 {providerManaged
                     ? t("accountSettings.threePidsManagedByProvider")

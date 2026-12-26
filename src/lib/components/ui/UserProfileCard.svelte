@@ -6,6 +6,7 @@
     import { roomLabel } from "$lib/utils/roomLabel";
     import { bannerThumbSize } from "$lib/utils/bannerThumb";
     import { untrack } from "svelte";
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
     import Avatar from "$lib/components/ui/Avatar.svelte";
@@ -983,9 +984,7 @@
                 </div>
                 {#if sessionsOpen}
                     {#if devices === null && devicesLoading}
-                        <p class="mt-1 text-xs text-zam-textMuted">
-                            {t("common.loading")}
-                        </p>
+                        <LoadingMessage size="xs" class="mt-1" />
                     {:else if devicesError && devices === null}
                         <p class="mt-1 text-xs text-zam-danger">
                             {t("userProfileCard.couldNotLoadSessions")}

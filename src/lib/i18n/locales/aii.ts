@@ -1442,7 +1442,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pluginsSettings.removePlugin": "ܫܩܘܠ ܬܘܣܦܬܐ",
     "pluginsSettings.remove": "ܫܩܘܠ {name}",
     "pluginsSettings.browse": "ܒܨܝ",
-    "pluginsSettings.loading": "ܒܛܥܢܐ...",
     "pluginsSettings.noPluginsInThisRepoYet": "ܠܝܬ ܬܘܣܦ̈ܬܐ ܓܘ ܗܢܐ ܓܙܐ ܗܠ ܗܫܐ.",
     "pluginsSettings.install": "ܢܨܘܒ",
     "pluginsSettings.repos": "ܓܙ̈ܐ",
@@ -1933,7 +1932,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "securitySettings.setUpRecoverySoYourCross":
         "ܛܝܒ ܦܘܪܩܢܐ ܩܐ ܕܗܝܝܘܬܐ ܕܚܬܡܐ ܕܝܘܟ ܘܬܫܥܝܬܐ ܕܐܓܪ̈ܬܐ ܡܛܫܝ̈ܬܐ ܦܝܫܝ ܐܦܢ ܐܢ ܦܩܠܘܟ ܡܢ ܟܠ ܡܐܢ̈ܐ.",
     "securitySettings.verification": "ܫܘܪܪܐ",
-    "securitySettings.loadingEncryptionStatus": "ܒܛܥܢܐ ܐܝܟܢܝܘܬܐ ܕܛܘܫܝܐ…",
     "securitySettings.encryptionStatusUnknownOnThisSession":
         "ܐܝܟܢܝܘܬܐ ܕܛܘܫܝܐ ܠܐ ܝܕܝܥܬܐ ܝܠܗ̇ ܒܗܢܐ ܓܠܣܐ.",
     "securitySettings.recoveryKeyId": "ܗܝܝܘܬܐ ܕܩܠܝܕܐ ܕܦܘܪܩܢܐ:",
@@ -2258,8 +2256,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.confirmDelete": "ܫܪܪ ܫܝܦܬܐ ܕ{name}",
     "themeColorEditor.rename": "ܫܚܠܦ ܫܡܐ",
     "themeColorEditor.delete2": "ܫܘܦ {name}",
-    "themeColorEditor.builtInPresetsAreReadOnly":
-        "ܬܚܙܝ̈ܬܐ ܕܓܘ ܬܘܟܢܝܬܐ ܒܣ ܩܐ ܩܪܝܬܐ ܝܢ. ܥܒܘܕ ܢܘܣܚܐ ܩܐ ܫܘܚܠܦܐ:",
     "themeColorEditor.duplicateToCustomize": "ܥܒܘܕ ܢܘܣܚܐ ܩܐ ܫܘܚܠܦܐ",
     "themeColorEditor.colors": "ܓܘܢ̈ܐ",
     "themeColorEditor.backgrounds": "ܒܣܬܪ̈ܐ",

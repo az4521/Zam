@@ -58,7 +58,7 @@
                     : 'px-2.5 py-1 text-xs'}"
                 class:bg-zam-accent={value === option.value}
                 class:text-white={value === option.value}
-                class:bg-zam-backgroundSecondary={value !== option.value}
+                class:bg-[var(--zam-hover)]={value !== option.value}
                 class:text-zam-textMuted={value !== option.value}
                 class:hover:bg-hover={value !== option.value &&
                     !option.disabled}

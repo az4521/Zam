@@ -1,4 +1,5 @@
 <script lang="ts">
+    import PingBadge from "$lib/components/ui/PingBadge.svelte";
     import { pageSlide } from "$lib/utils/pageTransition";
     import { roomLabel } from "$lib/utils/roomLabel";
     import { localeInfo, t } from "$lib/i18n";
@@ -3971,13 +3972,12 @@
                     >
                         <MessageSquareText size={20} />
                         {#if threadRollup.mentions > 0}
-                            <span
-                                class="absolute -top-1 -end-1 flex-shrink-0 bg-zam-danger text-white text-[10px] leading-none font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center ring-2 ring-zam-backgroundSecondary"
+                            <PingBadge
+                                count={threadRollup.mentions}
+                                size="small"
+                                class="absolute -top-1 -end-1 ring-2 ring-zam-backgroundSecondary"
                                 title={t("messageArea.unreadThreadMentions")}
-                                >{threadRollup.mentions > 99
-                                    ? "99+"
-                                    : threadRollup.mentions}</span
-                            >
+                            />
                         {:else if threadRollup.anyUnread}
                             <span
                                 class="absolute top-0.5 end-0.5 w-2 h-2 rounded-full bg-zam-accent ring-2 ring-zam-backgroundSecondary"
@@ -4105,15 +4105,14 @@
                     <!-- Only while the threads button is folded away; otherwise
                          it badges itself. -->
                     {#if headerHiddenKeys.has("threads") && threadRollup.mentions > 0}
-                        <span
+                        <PingBadge
+                            count={threadRollup.mentions}
+                            size="small"
                             class="absolute {isMobile
                                 ? 'top-1 end-1'
-                                : '-top-1 -end-1'} flex-shrink-0 bg-zam-danger text-white text-[10px] leading-none font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center ring-2 ring-zam-backgroundSecondary"
+                                : '-top-1 -end-1'} ring-2 ring-zam-backgroundSecondary"
                             title={t("messageArea.unreadThreadMentions")}
-                            >{threadRollup.mentions > 99
-                                ? "99+"
-                                : threadRollup.mentions}</span
-                        >
+                        />
                     {:else if headerHiddenKeys.has("threads") && threadRollup.anyUnread}
                         <span
                             class="absolute {isMobile

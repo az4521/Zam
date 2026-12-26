@@ -71,6 +71,18 @@ html,
     animation: message-highlight-fade 2s ease-out forwards;
 }
 
+/* Fades back to the element's own background, which a setting row has. */
+@keyframes setting-highlight-fade {
+    0%,
+    70% {
+        background-color: rgb(var(--zam-mention-highlight-rgb) / 0.35);
+    }
+}
+
+.setting-highlight {
+    animation: setting-highlight-fade 2s ease-out;
+}
+
 :root {
     color-scheme: dark;
     /* Outer corners of grouped rows and tiles (.row-group, .setting-row). */
@@ -883,6 +895,54 @@ details[open] > summary > .disclosure-arrow {
         border-end-end-radius: var(--group-radius);
     }
 
+    /* The same in two columns: a name, and a value that ends the row. The values
+       are all as wide as the widest one. */
+    .value-group {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px;
+    }
+
+    .value-group > * {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 6px 12px;
+        border-radius: 4px;
+        background-color: var(--zam-bg-raised);
+    }
+
+    .value-group > :first-child {
+        border-start-start-radius: var(--group-radius);
+    }
+
+    .value-group > :nth-child(2) {
+        border-start-end-radius: var(--group-radius);
+    }
+
+    .value-group > :nth-last-child(2) {
+        border-end-start-radius: var(--group-radius);
+    }
+
+    .value-group > :last-child {
+        border-end-end-radius: var(--group-radius);
+    }
+
+    .value-group > :nth-child(even) {
+        min-width: 128px;
+        justify-content: center;
+    }
+
+    @supports (color: color-mix(in srgb, red, blue)) {
+        .value-group > :nth-child(even) {
+            background-color: color-mix(
+                in srgb,
+                currentColor 15%,
+                var(--zam-bg-raised)
+            );
+        }
+    }
+
     [data-bottom-sheet] .row-group > * {
         background-color: var(--zam-bg-raised-in-sheet);
     }
@@ -1325,7 +1385,13 @@ details[open] > summary > .disclosure-arrow {
 }
 
 /* AMOLED: every surface is #000, so the server rail needs a hairline to
-   separate it from the channel list beside it. */
+   separate it from the channel list beside it. The rail also lies behind the
+   phone's status bar, where the line would show, so it starts below that. */
 :root[data-theme="amoled"] .space-rail {
-    border-inline-end: 1px solid rgba(255, 255, 255, 0.15);
+    border-inline-end: 1px solid;
+    border-image: linear-gradient(
+            transparent env(safe-area-inset-top, 0px),
+            rgba(255, 255, 255, 0.15) 0
+        )
+        0 1;
 }

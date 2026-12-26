@@ -13,6 +13,8 @@
         onClose: () => void;
         /** Go back from the page on top to the first one. */
         onBack: () => void;
+        /** Covers the title of the first page while the user searches. */
+        search?: Snippet;
         /** Buttons at the end of the first page's header. */
         actions?: Snippet;
         children: Snippet;
@@ -26,6 +28,7 @@
         detailContext,
         onClose,
         onBack,
+        search,
         actions,
         children,
         detail,
@@ -67,6 +70,7 @@
         {title}
         titleId={detailOpen ? undefined : titleId}
         onBack={onClose}
+        {search}
         {actions}
     />
     {@render children()}

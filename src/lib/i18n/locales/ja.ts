@@ -277,6 +277,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appPage.redirecting": "リダイレクト中…",
     "appSettings.closeSettings": "設定を閉じる",
     "appSettings.searchSettings": "設定を検索…",
+    "appSettings.clearSearch": "検索をクリア",
     "appSettings.searchSettings2": "設定を検索",
     "appSettings.noSettingsMatch": "一致する設定がありません",
     "appSettings.noSettingsMatch2":
@@ -1646,6 +1647,11 @@ const messages: Partial<Record<MessageKey, string>> = {
         "サーバーでそのメッセージを見つけられませんでした。",
     "messageSearchPanel.resultCount": "{count, plural, other {#件の結果}}",
     "messagesMediaSettings.messages": "メッセージ",
+    "messagesMediaSettings.writing": "入力",
+    "messagesMediaSettings.previews": "プレビュー",
+    "messagesMediaSettings.viewingMedia": "メディアの表示",
+    "messagesMediaSettings.sendingMedia": "メディアの送信",
+    "messagesMediaSettings.emojiReactions": "絵文字とリアクション",
     "messagesMediaSettings.showMatrixIds": "Matrix IDを表示",
     "messagesMediaSettings.showFullMatrixIdsLikeUser":
         "表示名の代わりに @user:server",
@@ -1999,7 +2005,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pluginsSettings.removePlugin": "プラグインを削除",
     "pluginsSettings.remove": "{name}を削除",
     "pluginsSettings.browse": "参照",
-    "pluginsSettings.loading": "読み込んでいます...",
     "pluginsSettings.noPluginsInThisRepoYet":
         "このリポジトリにはまだプラグインがありません。",
     "pluginsSettings.install": "インストール",
@@ -2611,6 +2616,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettings.noChildRooms": "子ルームはありません",
     "roomSettings.useYourGlobalNotificationSettings":
         "グローバルの通知設定を使用します。",
+    "notificationLevel.all": "すべて",
+    "notificationLevel.mentions": "メンション",
+    "notificationLevel.mute": "ミュート",
     "roomSettings.allMessages": "すべてのメッセージ",
     "roomSettings.notifyForEveryMessage": "すべてのメッセージで通知します。",
     "roomSettings.mentionsOnly": "メンションのみ",
@@ -2729,7 +2737,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "securitySettings.setUpRecoverySoYourCross":
         "リカバリーを設定すると、クロス署名のIDと暗号化されたメッセージ履歴が、すべてのデバイスでサインアウトしても保持されます。",
     "securitySettings.verification": "検証",
-    "securitySettings.loadingEncryptionStatus": "暗号化の状態を読み込み中…",
     "securitySettings.encryptionStatusUnknownOnThisSession":
         "このセッションの暗号化状態は不明です。",
     "securitySettings.endToEndEncryption": "エンドツーエンド暗号化",
@@ -3028,8 +3035,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.confirmDelete": "{name} の削除を確認",
     "themeColorEditor.rename": "名前を変更",
     "themeColorEditor.delete2": "{name} を削除",
-    "themeColorEditor.builtInPresetsAreReadOnly":
-        "組み込みプリセットは読み取り専用です。カスタマイズするには複製してください:",
+    "themeColorEditor.readOnlyPreset": "読み取り専用プリセット",
     "themeColorEditor.duplicateToCustomize": "複製してカスタマイズ",
     "themeColorEditor.colors": "色",
     "themeColorEditor.backgrounds": "背景",

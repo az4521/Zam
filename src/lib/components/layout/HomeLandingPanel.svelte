@@ -1,5 +1,6 @@
 <script lang="ts">
     import { untrack } from "svelte";
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import {
         Check,
@@ -271,9 +272,9 @@
                     {t("homeLanding.homeserver.heading")}
                 </h2>
                 {#if summary === null}
-                    <p class="text-sm text-zam-textMuted">
-                        {t("serverSettings.scanningServer")}
-                    </p>
+                    <LoadingMessage
+                        message={t("serverSettings.scanningServer")}
+                    />
                 {:else}
                     <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
                         {#each summary as row (row.key)}

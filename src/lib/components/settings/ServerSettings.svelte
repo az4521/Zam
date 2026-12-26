@@ -1,5 +1,6 @@
 <script lang="ts">
     import SettingRow from "$lib/components/settings/SettingRow.svelte";
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import {
         getServerCapabilities,
@@ -28,7 +29,7 @@
     let unstableLabels = $state<string[]>([]);
     let callingFeatures = $state<FeatureRow[]>([]);
 
-    function badge(support: Support): { text: string; cls: string } {
+    function supportLabel(support: Support): { text: string; cls: string } {
         if (support === "yes") {
             return {
                 text: t("serverSettings.supported"),
@@ -123,18 +124,19 @@
     });
 </script>
 
-{#snippet featureRow(feature: FeatureRow)}
-    {@const status = badge(feature.support)}
-    <SettingRow title={feature.label}>
-        <span class="chip chip-column {status.cls}">{status.text}</span>
-    </SettingRow>
+{#snippet featureRows(rows: FeatureRow[])}
+    <dl class="value-group">
+        {#each rows as feature (feature.label)}
+            {@const support = supportLabel(feature.support)}
+            <dt class="text-sm text-zam-textPrimary">{feature.label}</dt>
+            <dd class="text-xs font-semibold {support.cls}">{support.text}</dd>
+        {/each}
+    </dl>
 {/snippet}
 
 <div class="space-y-6">
     {#if loading}
-        <p class="text-sm text-zam-textMuted">
-            {t("serverSettings.scanningServer")}
-        </p>
+        <LoadingMessage message={t("serverSettings.scanningServer")} />
     {:else if error}
         <div class="space-y-2">
             <p class="text-sm text-zam-danger">{error}</p>
@@ -153,18 +155,14 @@
             <p class="section-heading mb-3">
                 {t("serverSettings.accountMessaging")}
             </p>
-            {#each features as feature}
-                {@render featureRow(feature)}
-            {/each}
+            {@render featureRows(features)}
         </section>
 
         <section>
             <p class="section-heading mb-3">
                 {t("serverSettings.voiceVideoCallingMatrixrtc")}
             </p>
-            {#each callingFeatures as feature}
-                {@render featureRow(feature)}
-            {/each}
+            {@render featureRows(callingFeatures)}
         </section>
 
         <section>

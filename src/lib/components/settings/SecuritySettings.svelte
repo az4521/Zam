@@ -24,7 +24,11 @@
         type AccountApprovalPrompt,
     } from "$lib/matrix/crypto";
     import { securityState } from "$lib/stores/security.svelte";
-    import { isOAuthSession } from "$lib/stores/auth.svelte";
+    import { auth, isOAuthSession } from "$lib/stores/auth.svelte";
+    import {
+        readPageSnapshot,
+        writePageSnapshot,
+    } from "$lib/utils/pageSnapshot";
     import {
         verificationStatusState,
         refreshVerificationStatus,
@@ -61,10 +65,22 @@
     //        → done.
     type Step = "idle" | "password" | "working" | "show" | "done";
 
+    // The last good reading on this device. It is on screen until the first read
+    // lands, so the page keeps its layout; its buttons stay disabled meanwhile.
+    interface SecuritySnapshot {
+        status: SecurityStatus;
+        backup: BackupStatus;
+        offline: DehydrationStatus | null;
+    }
+    const lastReading = readPageSnapshot<SecuritySnapshot>(
+        "security",
+        auth.userId,
+    );
+
     // Read outcomes are tracked separately from the payload so a transient
     // failure can't masquerade as "nothing is set up": on a failed read we keep
     // the last good payload on screen and mark it stale (audit CRYPTO-02).
-    let status = $state<SecurityStatus | null>(null);
+    let status = $state<SecurityStatus | null>(lastReading?.status ?? null);
     let statusRead = $state<SecurityRead | null>(null);
     let backupRead = $state<SecurityRead | null>(null);
     let step = $state<Step>("idle");
@@ -143,7 +159,7 @@
     //   idle → entry (paste key) → working (restoring, with progress) → done.
     type UnlockStep = "idle" | "entry" | "working" | "done";
 
-    let backup = $state<BackupStatus | null>(null);
+    let backup = $state<BackupStatus | null>(lastReading?.backup ?? null);
     let unlockStep = $state<UnlockStep>("idle");
     let unlockKey = $state("");
     let unlockError = $state("");
@@ -221,7 +237,12 @@
     // stale. They are NOT rendered from a failed read's all-false placeholder:
     // "Not set up" over working keys is the bug (audit CRYPTO-02).
     const showRows = $derived(panel.authoritative || panel.stale);
-    const canSetUp = $derived(panel.allowDestructive && !recoveryDone);
+    // The sections below the rows: from a fresh reading, or from the last one
+    // while the first read is on its way.
+    const showSections = $derived(
+        panel.authoritative || (panel.state === "loading" && status !== null),
+    );
+    const canSetUp = $derived(showSections && !recoveryDone);
 
     // Recovery is set up on the account (a 4S default key exists), so this
     // session can be unlocked with the recovery key.
@@ -233,7 +254,7 @@
     // exists but this session isn't trusted yet, or a backup exists that this
     // session isn't connected to. Not shown on the session that just set up.
     const needsUnlock = $derived(
-        panel.authoritative &&
+        showSections &&
             recoverySetUp &&
             (!(status?.thisDeviceVerified ?? false) ||
                 ((backup?.exists ?? false) && !(backup?.active ?? false))),
@@ -268,11 +289,13 @@
 
     // MSC3814 dehydrated device on the server ("offline messages"). Null until
     // read, and kept on a failed read rather than flipping the row.
-    let offline = $state<DehydrationStatus | null>(null);
+    let offline = $state<DehydrationStatus | null>(
+        lastReading?.offline ?? null,
+    );
     type UnlockPurpose = "verify" | "offline";
     let unlockPurpose = $state<UnlockPurpose>("verify");
     const showOffline = $derived(
-        panel.authoritative &&
+        showSections &&
             recoverySetUp &&
             (offline === "on" || offline === "off"),
     );
@@ -300,6 +323,14 @@
         // rendered over working keys, with Reset recovery offered underneath.
         if (nextStatus.read === "ok") status = nextStatus;
         if (nextBackup.read === "ok") backup = nextBackup;
+
+        if (nextStatus.read === "ok" && nextBackup.read === "ok") {
+            writePageSnapshot<SecuritySnapshot>("security", auth.userId, {
+                status: nextStatus,
+                backup: nextBackup,
+                offline,
+            });
+        }
     }
 
     // Initial load + refresh whenever crypto state changes (securityTick bumps
@@ -726,13 +757,22 @@
     </div>
 {/snippet}
 
+<!-- `ok` is undefined until there is a reading. -->
 {#snippet statusRow(
     label: string,
-    ok: boolean,
+    ok: boolean | undefined,
     okText: string,
     offText: string,
 )}
-    {@render statusLine(label, ok ? "active" : "off", ok ? okText : offText)}
+    {#if ok === undefined}
+        {@render statusLine(label, "off", t("common.checking"))}
+    {:else}
+        {@render statusLine(
+            label,
+            ok ? "active" : "off",
+            ok ? okText : offText,
+        )}
+    {/if}
 {/snippet}
 
 <div class="space-y-6">
@@ -745,11 +785,13 @@
         </p>
     </div>
 
-    <!-- Status rows. Rendered only from a reading that actually landed: a
-         failed read shows the notice below instead, because the all-false
-         placeholder underneath it is indistinguishable from a fresh account. -->
-    <section>
-        {#if status && showRows}
+    <!-- Status rows. Their values come only from a reading that actually landed:
+         a failed read shows the notice below instead, because the all-false
+         placeholder underneath it is indistinguishable from a fresh account.
+         While the first read is on its way the rows are already there, so that
+         nothing below them moves. -->
+    <section data-setting-anchor="security-status">
+        {#if panel.state === "loading" || (status && showRows)}
             {#if panel.stale}
                 {@render staleMarker()}
             {/if}
@@ -761,58 +803,54 @@
                 )}
                 {@render statusRow(
                     t("securitySettings.endToEndEncryption"),
-                    statusRead === "ok",
+                    statusRead === null ? undefined : statusRead === "ok",
                     t("sessionSettings.active"),
                     t("securitySettings.statusUnknown"),
                 )}
                 {@render statusRow(
                     t("securitySettings.crossSigning"),
-                    status.crossSigningReady,
+                    status?.crossSigningReady,
                     t("securitySettings.statusReady"),
                     t("verificationStatus.notSetUp"),
                 )}
                 {@render statusRow(
                     t("securitySettings.recoverySecureBackup"),
-                    status.secretStorageReady,
+                    status?.secretStorageReady,
                     t("securitySettings.statusSetUp"),
                     t("verificationStatus.notSetUp"),
                 )}
                 {@render statusRow(
                     t("securitySettings.keysInSecretStorage"),
-                    status.privateKeysInSecretStorage,
+                    status?.privateKeysInSecretStorage,
                     t("securitySettings.statusStored"),
                     t("securitySettings.statusNotStored"),
                 )}
                 {@render statusRow(
                     t("securitySettings.passphraseUnlock"),
-                    status.passphraseRecovery,
+                    status?.passphraseRecovery,
                     t("securitySettings.statusAvailable"),
                     t("securitySettings.statusKeyOnly"),
                 )}
                 {@render statusRow(
                     t("securitySettings.thisSession"),
-                    status.thisDeviceVerified,
+                    status?.thisDeviceVerified,
                     t("verificationStatus.verified"),
                     t("verificationStatus.unverified"),
                 )}
             </div>
-        {:else if panel.state === "loading"}
-            <p class="text-xs text-zam-textMuted py-1.5">
-                {t("securitySettings.loadingEncryptionStatus")}
+            <p class="mt-2 text-xs text-zam-textMuted">
+                {t("securitySettings.recoveryKeyId")}
+                <span class="font-mono"
+                    >{status
+                        ? secretStorageKeyLabel(status.defaultKeyId)
+                        : t("common.checking")}</span
+                >
             </p>
         {:else}
             <!-- Deliberately NOT the rows above: we don't know this account's
                  posture, and "Not set up" would claim we do. -->
             <p class="text-xs text-zam-textMuted py-1.5">
                 {t("securitySettings.encryptionStatusUnknownOnThisSession")}
-            </p>
-        {/if}
-        {#if status && showRows}
-            <p class="mt-2 text-xs text-zam-textMuted">
-                {t("securitySettings.recoveryKeyId")}
-                <span class="font-mono"
-                    >{secretStorageKeyLabel(status.defaultKeyId)}</span
-                >
             </p>
         {/if}
     </section>
@@ -858,6 +896,7 @@
             {:else if canTurnOnOffline && unlockStep === "idle"}
                 <button
                     onclick={() => beginUnlock("offline")}
+                    disabled={!panel.authoritative}
                     class="button button-primary"
                     >{t("securitySettings.turnOnOfflineMessages")}</button
                 >
@@ -892,7 +931,10 @@
             {/if}
 
             {#if step === "idle"}
-                <button onclick={beginSetup} class="button button-primary"
+                <button
+                    onclick={beginSetup}
+                    disabled={!panel.allowDestructive}
+                    class="button button-primary"
                     >{t("securitySettings.setUpRecovery")}</button
                 >
             {:else if step === "password" || step === "working"}
@@ -1293,12 +1335,12 @@
     {/if}
 
     <!-- Message-history backup + restore-on-this-session (Layer 3).
-         Gated on an authoritative read: `backupBadge`/`backupSummaryLabel` would
+         Hidden after a failed read: `backupBadge`/`backupSummaryLabel` would
          otherwise say "No backup" from a failed read's `exists: false`, which
          means "we don't know" — and that line is what talks users into resetting
          recovery they still have (audit CRYPTO-02). The notice above covers it. -->
-    {#if panel.authoritative && backup}
-        <section class="space-y-3">
+    {#if showSections && backup}
+        <section class="space-y-3" data-setting-anchor="security-backup">
             {#if badge}
                 {@render statusLine(
                     t("securitySettings.messageHistoryBackup"),
@@ -1343,6 +1385,7 @@
                     <div class="flex flex-wrap gap-2">
                         <button
                             onclick={() => beginUnlock()}
+                            disabled={!panel.authoritative}
                             class="button button-primary"
                             >{t(
                                 "securitySettings.verifyThisSessionRestoreHistory",

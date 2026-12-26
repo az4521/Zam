@@ -19,6 +19,9 @@ export interface GalleryItem {
     durationMs?: number;
 }
 
+/** `reading`: picked, but its file is still being read. */
+export type GalleryPickState = "reading" | "picked";
+
 /** `limited`: the user shares only some photos (iOS, and Android 14 on). */
 export type GalleryAccess = "granted" | "limited" | "denied";
 

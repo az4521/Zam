@@ -1,5 +1,23 @@
+<script lang="ts" module>
+    import type { DeviceInfo } from "$lib/utils/deviceSessions";
+
+    type DeviceTrust = Record<
+        string,
+        { isVerified: boolean; signedByOwner?: boolean } | null
+    >;
+
+    // The sessions as last loaded, shown while the page loads them again.
+    let lastLoaded: {
+        userId: string | null;
+        devices: DeviceInfo[];
+        trust: DeviceTrust;
+        fetchedAt: number;
+    } | null = null;
+</script>
+
 <script lang="ts">
     import SettingRow from "$lib/components/settings/SettingRow.svelte";
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import {
         deleteOwnDevice,
@@ -14,7 +32,6 @@
         describeUserAgent,
         formatLastSeen,
         sortDevices,
-        type DeviceInfo,
     } from "$lib/utils/deviceSessions";
     import {
         isCryptoAvailable,
@@ -43,13 +60,16 @@
         setExcludeInsecureDevices,
     } from "$lib/stores/settings.svelte";
 
-    let devices = $state<DeviceInfo[]>([]);
-    let loaded = $state(false);
+    const remembered =
+        lastLoaded?.userId === getOwnUserId() ? lastLoaded : null;
+
+    let devices = $state<DeviceInfo[]>(remembered?.devices ?? []);
+    let loaded = $state(remembered !== null);
     let attemptedInitialLoad = false;
     let loading = $state(false);
     let error = $state("");
-    let fetchedAt = $state(0);
-    let currentId = $state<string | null>(null);
+    let fetchedAt = $state(remembered?.fetchedAt ?? 0);
+    let currentId = $state<string | null>(getOwnDeviceId());
     let renamingId = $state<string | null>(null);
     let renameValue = $state("");
     let renameSaving = $state(false);
@@ -68,14 +88,12 @@
 
     // Read-only E2EE status for this device (Layer 0). Useful for live
     // cross-client verification; carries no actions yet.
-    let cryptoActive = $state(false);
+    let cryptoActive = $state(isCryptoAvailable());
     let deviceEd25519 = $state<string | null>(null);
 
     // Per-device trust (Layer 1): deviceId → reduced verification status, for
     // the badge + Verify button. Reloaded when a verification completes.
-    let trust = $state<
-        Record<string, { isVerified: boolean; signedByOwner?: boolean } | null>
-    >({});
+    let trust = $state<DeviceTrust>(remembered?.trust ?? {});
     let verifyError = $state("");
 
     const current = $derived(
@@ -194,6 +212,14 @@
             ),
         );
         trust = Object.fromEntries(entries);
+        if (loaded) {
+            lastLoaded = {
+                userId,
+                devices: $state.snapshot(devices),
+                trust: $state.snapshot(trust),
+                fetchedAt,
+            };
+        }
     }
 
     async function startVerify(deviceId: string) {
@@ -436,8 +462,15 @@
                 >
             </p>
         {:else if cryptoActive}
+            <!-- An Ed25519 key is always this long, so the text takes the same
+                 number of lines once the key is there. -->
             <p class="text-xs text-zam-textMuted">
-                {t("sessionSettings.loadingDeviceKey")}
+                {t("sessionSettings.thisDeviceSKey")}
+                <span
+                    class="font-mono break-all opacity-20"
+                    aria-label={t("sessionSettings.loadingDeviceKey")}
+                    >{"0".repeat(43)}</span
+                >
             </p>
         {:else}
             <p class="text-xs text-zam-textMuted">
@@ -479,7 +512,10 @@
             </SettingRow>
         {/if}
     </div>
-    <div class="flex items-center justify-between gap-3">
+    <div
+        class="flex items-center justify-between gap-3"
+        data-setting-anchor="security-sessions"
+    >
         <p class="text-xs text-zam-textMuted">
             {t("sessionSettings.devicesCurrentlySignedInToThis")}
         </p>
@@ -499,9 +535,10 @@
     {#if current}
         {@render deviceRow(current, true)}
     {:else if loading}
-        <p class="text-sm text-zam-textMuted">
-            {t("sessionSettings.loadingSessions")}
-        </p>
+        <!-- As tall as the row of a session that replaces it. -->
+        <div class="setting-row min-h-[84px]">
+            <LoadingMessage message={t("sessionSettings.loadingSessions")} />
+        </div>
     {/if}
     <section>
         <p class="section-heading mb-3">

@@ -10,6 +10,7 @@
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import Select from "$lib/components/ui/Select.svelte";
     import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import { isInviteBlockedError } from "$lib/utils/inviteBlocking";
     import type { Room, RoomMember } from "matrix-js-sdk";
@@ -1796,9 +1797,7 @@
             >{t("common.retry")}</button
         >
     {:else}
-        <p class="text-sm text-zam-textMuted">
-            {t("common.loading")}
-        </p>
+        <LoadingMessage />
     {/if}
 {/snippet}
 
@@ -2189,9 +2188,10 @@
                               )}
                     </p>
                     {#if !aliasesLoaded}
-                        <p class="text-xs text-zam-textMuted">
-                            {t("roomSettings.loadingAddresses")}
-                        </p>
+                        <LoadingMessage
+                            size="xs"
+                            message={t("roomSettings.loadingAddresses")}
+                        />
                     {:else}
                         {#if sortedAliases.length === 0}
                             {#if !aliasError}

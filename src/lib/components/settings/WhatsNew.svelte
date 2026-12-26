@@ -1,4 +1,5 @@
 <script lang="ts">
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import { intlLocale, t } from "$lib/i18n";
     import { onMount } from "svelte";
@@ -48,9 +49,7 @@
     </p>
 
     {#if loading}
-        <p class="text-sm text-zam-textMuted">
-            {t("whatsNew.loadingReleaseNotes")}
-        </p>
+        <LoadingMessage message={t("whatsNew.loadingReleaseNotes")} />
     {:else if failed || releases.length === 0}
         <p class="text-sm text-zam-textMuted">
             {t("whatsNew.releaseNotesUnavailable")}

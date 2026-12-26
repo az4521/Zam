@@ -3,6 +3,7 @@
     import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import { onMount } from "svelte";
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import {
@@ -796,9 +797,7 @@
     {#if error}
         <p class="mt-2 text-xs text-zam-danger break-all">{error}</p>
     {:else if desktop ? !report : loading && !decode.length}
-        <p class="mt-2 text-xs text-zam-textMuted">
-            {t("common.loading")}
-        </p>
+        <LoadingMessage size="xs" class="mt-2" />
     {:else}
         <p class="section-heading mt-3 mb-1">
             {t("gpuDebug.videoDecoding")}

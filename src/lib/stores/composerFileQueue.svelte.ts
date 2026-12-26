@@ -22,6 +22,9 @@ export type QueuedFile = {
     name: string;
     /** Object URL for image and video previews, null otherwise. */
     previewUrl: string | null;
+    /** A small picture of the file (a data: URL) for the attachment strip, when
+     *  there already is one. Decoding a whole photo for it stalls phones. */
+    thumbnailUrl?: string;
     /** Sent as a direct file offer (matrix/fileTransfer) instead of uploaded. */
     direct: boolean;
     /** Media already on the server (a starred GIF): sent by reference, not
@@ -65,12 +68,14 @@ export function addQueuedFile(
     direct = false,
     reuse?: ReusableMedia,
     gif?: boolean,
+    thumbnailUrl?: string,
 ): QueuedFile {
     const item: QueuedFile = {
         id: `q${++nextId}`,
         file,
         name,
         previewUrl,
+        thumbnailUrl,
         direct,
         reuse,
         gif,

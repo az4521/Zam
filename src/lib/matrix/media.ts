@@ -25,6 +25,7 @@ import { withRandomFileName } from "$lib/utils/randomFileName";
 import { gifToGifv } from "$lib/utils/gifToGifv";
 import { isMidiAttachment, midiSendMimetype } from "$lib/utils/midi";
 import { createImageThumbnail } from "$lib/utils/imageThumbnail";
+import { runOffThread } from "$lib/utils/uploadPrep";
 import { buildGalleryContent, toGalleryItem } from "$lib/utils/gallery";
 import { isRoomEncrypted, isRoomEncryptedForSend } from "$lib/matrix/crypto";
 import { withMessageRelation } from "$lib/utils/threadContent";
@@ -74,8 +75,7 @@ import { runMediaRequest, runStandInRequest } from "./mediaLane";
 import type { PriorityRequestInit } from "$lib/utils/requestLanes";
 import {
     JPEG_EOI,
-    chooseThumbnailPrefix,
-    prefixThumbnailBytes,
+    prefixThumbnail,
     splitThumbnailPrefix,
     thumbnailPrefixFields,
 } from "$lib/utils/thumbnailPrefix";
@@ -308,23 +308,6 @@ function isJpegUpload(upload: File, original: File): boolean {
 }
 
 /**
- * The leading scans of a JPEG upload to send as its thumbnail, with the EOI
- * marker appended (see prefixThumbnailBytes), and the shared prefix length; or
- * null when no prefix qualifies.
- */
-async function prefixThumbnailFor(
-    upload: File,
-): Promise<{ length: number; bytes: Uint8Array<ArrayBuffer> } | null> {
-    const bytes = new Uint8Array(await upload.arrayBuffer());
-    const found = chooseThumbnailPrefix(bytes, "image/jpeg");
-    if (!found) return null;
-    return {
-        length: found.length,
-        bytes: prefixThumbnailBytes(bytes.subarray(0, found.length)),
-    };
-}
-
-/**
  * Upload one file (and its thumbnail) and build its media event content,
  * without sending anything. The content is what sendFile posts; sendGallery
  * takes it apart into gallery items. `caption` is applied as sendFile applies
@@ -480,7 +463,11 @@ export async function prepareMediaUpload(
     // file type (utils/stripMetadata); the steps below then work on the clean
     // copy.
     const source = settingsState.stripMetadata
-        ? await stripLocationMetadata(file)
+        ? await runOffThread(
+              "stripLocationMetadata",
+              file,
+              stripLocationMetadata,
+          )
         : file;
     const processed =
         isVideo && (settingsState.faststartVideos || forceFaststart)
@@ -528,7 +515,11 @@ export async function prepareMediaUpload(
         // (utils/thumbnailPrefix).
         const prefix =
             thumb && isJpegUpload(toUpload, file)
-                ? await prefixThumbnailFor(toUpload)
+                ? await runOffThread(
+                      "prefixThumbnail",
+                      toUpload,
+                      prefixThumbnail,
+                  )
                 : null;
         if (thumb && prefix) {
             ownedClientOrThrow(owner);
@@ -1616,7 +1607,11 @@ export async function uploadContent(file: File): Promise<string> {
     if (!matrixClient) throw new Error(t("media.notLoggedIn"));
     // Avatars, banners and emote images are photos too.
     const upload = settingsState.stripMetadata
-        ? await stripLocationMetadata(file)
+        ? await runOffThread(
+              "stripLocationMetadata",
+              file,
+              stripLocationMetadata,
+          )
         : file;
     const { content_uri } = await watchedUpload(matrixClient, upload, {
         name: upload.name,

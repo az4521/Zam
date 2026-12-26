@@ -3,6 +3,8 @@
 // in "Messages" points at `cust-messages`), so flashing the anchor lit up the
 // whole section instead of the setting the user picked.
 
+import { scrollBehavior } from "$lib/utils/motionPreference";
+
 const CONTROL_SELECTOR =
     'input, select, textarea, button, [role="switch"], [role="radio"], [role="slider"], [role="combobox"]';
 
@@ -52,4 +54,51 @@ export function findSettingRow(
         row = parent;
     }
     return row;
+}
+
+/** How long the page around a found row may still load. */
+const SETTLE_MS = 2500;
+
+let stopFollowing = () => {};
+
+/**
+ * Scroll to a row found in `panel` and flash it. Parts of a page that load late
+ * would push the row away again, so it is followed until the page has settled
+ * or the user scrolls.
+ */
+export function revealSettingRow(row: HTMLElement, panel: HTMLElement): void {
+    stopFollowing();
+
+    row.classList.add("scroll-mt-4");
+    const scroll = () =>
+        row.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+    scroll();
+    followWhileLoading(panel, scroll);
+
+    // Start the flash again if it ran before: remove, force a reflow, re-add.
+    row.classList.remove("setting-highlight");
+    void row.offsetWidth;
+    row.classList.add("setting-highlight");
+}
+
+function followWhileLoading(panel: HTMLElement, scroll: () => void): void {
+    let height = panel.offsetHeight;
+    const observer = new ResizeObserver(() => {
+        if (panel.offsetHeight === height) return;
+        height = panel.offsetHeight;
+        scroll();
+    });
+    const userInput = ["wheel", "touchstart", "pointerdown", "keydown"];
+
+    const stop = () => {
+        observer.disconnect();
+        clearTimeout(timer);
+        for (const type of userInput)
+            window.removeEventListener(type, stop, true);
+    };
+    const timer = setTimeout(stop, SETTLE_MS);
+    for (const type of userInput)
+        window.addEventListener(type, stop, { capture: true, passive: true });
+    observer.observe(panel);
+    stopFollowing = stop;
 }

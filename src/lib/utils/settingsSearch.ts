@@ -2,10 +2,9 @@
 // no SDK imports — so it is unit-testable and the later settings overhaul can
 // extend the index without touching the search algorithm.
 //
-// `anchor` is an OPTIONAL scroll target: the id in a panel's
-// `data-setting-anchor="<id>"` attribute. When present AND rendered, AppSettings
-// scrolls to it and flashes it after navigating; when absent (or the control is
-// conditionally hidden) selecting the result simply lands on the tab.
+// Choosing a result opens its page and scrolls to the row that shows the same
+// label. `anchor` narrows where to look, or names the target when no row has that
+// label: it is the id in a panel's `data-setting-anchor="<id>"` attribute.
 import { t } from "$lib/i18n";
 
 import type { SettingsPlatform, SettingsTab } from "$lib/utils/settingsNav";
@@ -27,10 +26,8 @@ export interface SettingsSearchEntry {
 /**
  * The searchable settings. Order is display + tie-break order (stable). Add
  * entries here as new settings ship — this is the single extension point.
- * `anchor` is wired only for the crowded, parked-branch-free panels
- * (customization, notifications) + the inline theme toggle; other tabs just
- * navigate. Anchor ids MUST match the `data-setting-anchor` attributes in the
- * corresponding components.
+ * Anchor ids MUST match the `data-setting-anchor` attributes in the corresponding
+ * components.
  */
 export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     // account
@@ -38,11 +35,13 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         tab: "account",
         label: t("settingsSearch.displayName"),
         keywords: ["name", "nickname", "username"],
+        anchor: "account-profile",
     },
     {
         tab: "account",
         label: t("settingsSearch.avatar"),
         keywords: ["photo", "picture", "profile pic", "image"],
+        anchor: "account-profile",
     },
     {
         tab: "account",
@@ -69,6 +68,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         tab: "security",
         label: t("settingsSearch.sessions"),
         keywords: ["devices", "logins", "sign out other"],
+        anchor: "security-sessions",
     },
     {
         tab: "security",
@@ -90,11 +90,13 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         tab: "security",
         label: t("settingsSearch.restoreMessageHistory"),
         keywords: ["key backup", "unlock", "passphrase", "recovery"],
+        anchor: "security-backup",
     },
     {
         tab: "security",
         label: t("settingsSearch.verifyThisSession"),
         keywords: ["verification", "verify device"],
+        anchor: "security-status",
     },
     // appearance
     {
@@ -124,6 +126,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         tab: "appearance",
         label: t("settingsSearch.textSize"),
         keywords: ["font size", "zoom", "bigger text", "message size"],
+        anchor: "appearance-text",
     },
     {
         tab: "appearance",
@@ -134,11 +137,13 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         tab: "appearance",
         label: t("settingsSearch.themePresets"),
         keywords: ["dark mode", "light mode", "amoled", "colors", "preset"],
+        anchor: "theme-presets",
     },
     {
         tab: "appearance",
         label: t("settingsSearch.importExportTheme"),
         keywords: ["theme code", "share theme", "copy theme", "paste"],
+        anchor: "theme-import",
     },
     // appearance (timestamps)
     {
@@ -188,7 +193,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         tab: "messages-media",
         label: t("settingsSearch.linkPreviews"),
         keywords: ["preview", "embed", "unfurl", "url"],
-        anchor: "cust-messages",
+        anchor: "cust-previews",
     },
     {
         tab: "privacy",
@@ -206,13 +211,13 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         tab: "messages-media",
         label: t("settingsSearch.pauseVideosOffScreen"),
         keywords: ["autoplay", "battery", "video"],
-        anchor: "cust-messages",
+        anchor: "cust-viewing",
     },
     {
         tab: "messages-media",
         label: t("settingsSearch.autoplayGifVideos"),
         keywords: ["autoplay", "gif", "video", "loop", "animation"],
-        anchor: "cust-messages",
+        anchor: "cust-viewing",
     },
     {
         tab: "messages-media",
@@ -226,31 +231,31 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
             "private",
             "hide",
         ],
-        anchor: "cust-messages",
+        anchor: "cust-previews",
     },
     {
         tab: "messages-media",
         label: t("settingsSearch.inviteAvatars"),
         keywords: ["invite", "avatar", "room", "preview"],
-        anchor: "cust-messages",
+        anchor: "cust-previews",
     },
     {
         tab: "messages-media",
         label: t("settingsSearch.sendVideosThatStreamFaster"),
         keywords: ["faststart", "moov", "mp4", "upload", "optimize", "video"],
-        anchor: "cust-messages",
+        anchor: "cust-sending",
     },
     {
         tab: "messages-media",
         label: t("settingsSearch.sendPhotosThatAppearSooner"),
         keywords: ["jpeg", "jpg", "progressive", "photo", "upload", "optimize"],
-        anchor: "cust-messages",
+        anchor: "cust-sending",
     },
     {
         tab: "messages-media",
         label: t("settingsSearch.removeLocationAndMetadata"),
         keywords: ["exif", "gps", "location", "privacy", "strip", "upload"],
-        anchor: "cust-messages",
+        anchor: "cust-sending",
     },
     {
         tab: "messages-media",
@@ -265,13 +270,13 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
             "upload",
             "optimize",
         ],
-        anchor: "cust-messages",
+        anchor: "cust-sending",
     },
     {
         tab: "messages-media",
         label: t("settingsSearch.hideRecentEmoji"),
         keywords: ["emoji", "picker", "recent", "recently", "used", "hide"],
-        anchor: "cust-messages",
+        anchor: "cust-emoji",
     },
     {
         tab: "messages-media",
@@ -286,7 +291,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
             "count",
             "more",
         ],
-        anchor: "cust-messages",
+        anchor: "cust-emoji",
     },
     {
         tab: "messages-media",
@@ -301,19 +306,19 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
             "right-click",
             "context menu",
         ],
-        anchor: "cust-messages",
+        anchor: "cust-emoji",
     },
     {
         tab: "messages-media",
         label: t("messagesMediaSettings.pingOnReply"),
         keywords: ["reply", "mention", "ping", "notify", "@"],
-        anchor: "cust-messages",
+        anchor: "cust-writing",
     },
     {
         tab: "messages-media",
         label: t("messagesMediaSettings.fitImagesToScreen"),
         keywords: ["lightbox", "viewer", "zoom", "fit", "image", "enlarge"],
-        anchor: "cust-messages",
+        anchor: "cust-viewing",
     },
     {
         tab: "messages-media",
@@ -337,7 +342,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
             "suggestions",
             "keyboard",
         ],
-        anchor: "cust-messages",
+        anchor: "cust-writing",
     },
     // messages-media (gifs)
     {
@@ -827,6 +832,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         tab: "plugins",
         label: t("settingsSearch.pluginRepositories"),
         keywords: ["repo", "third-party", "add repo"],
+        anchor: "plugins-repos",
     },
     {
         tab: "plugins",

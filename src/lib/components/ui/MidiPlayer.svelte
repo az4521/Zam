@@ -1,4 +1,5 @@
 <script lang="ts">
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import { interfaceState } from "$lib/stores/interface.svelte";
     import {
@@ -210,5 +211,5 @@
     <audio controls autoplay use:rememberVolume src={wavUrl} class="w-full h-8"
     ></audio>
 {:else}
-    <p class="text-xs text-zam-textMuted">{t("common.loading")}</p>
+    <LoadingMessage size="xs" />
 {/if}

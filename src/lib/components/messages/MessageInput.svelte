@@ -4,6 +4,7 @@
         galleryAvailable,
         readGalleryFile,
         type GalleryItem,
+        type GalleryPickState,
     } from "$lib/nativeGallery";
     import { isIos, isMobileNative } from "$lib/utils/mobileNative";
     import { watchKeyboardInset } from "$lib/actions/aboveKeyboard";
@@ -3026,28 +3027,47 @@
         }
     }
 
-    // Queue ids of the photos picked in the attachment sheet, by address.
-    let galleryPicks = $state<Record<string, string>>({});
+    // The photos picked in the attachment sheet, by address: their queue id, or
+    // null while the file is still being read.
+    let galleryPicks = $state<Record<string, string | null>>({});
 
-    function isGalleryItemPicked(uri: string): boolean {
+    function galleryPickState(uri: string): GalleryPickState | undefined {
         const id = galleryPicks[uri];
-        return !!id && getFileQueue(effComposerKey).some((q) => q.id === id);
+        if (id === undefined) return undefined;
+        if (id === null) return "reading";
+        const queued = getFileQueue(effComposerKey).some((q) => q.id === id);
+        return queued ? "picked" : undefined;
     }
 
-    async function toggleGalleryItem(item: GalleryItem) {
-        if (isGalleryItemPicked(item.uri)) {
-            removeFromQueue(galleryPicks[item.uri]);
-            delete galleryPicks[item.uri];
+    async function toggleGalleryItem(item: GalleryItem, thumbnailUrl?: string) {
+        const { uri } = item;
+        if (galleryPickState(uri)) {
+            const id = galleryPicks[uri];
+            delete galleryPicks[uri];
+            if (id) removeFromQueue(id);
             return;
         }
+
         const key = effComposerKey;
+        galleryPicks[uri] = null;
         try {
             const file = await readGalleryFile(item);
+            // taken off again (or already added by another tap) meanwhile
+            if (galleryPicks[uri] !== null) return;
+            delete galleryPicks[uri];
             if (key !== effComposerKey) return;
             // The sheet stays open for more, so the keyboard must not come up.
-            const queued = enqueueFile(file, undefined, false, false);
-            if (queued) galleryPicks[item.uri] = queued.id;
+            const queued = enqueueFile(
+                file,
+                undefined,
+                false,
+                false,
+                thumbnailUrl,
+            );
+            if (queued) galleryPicks[uri] = queued.id;
         } catch (err) {
+            if (galleryPicks[uri] !== null) return;
+            delete galleryPicks[uri];
             console.error("[zam] could not read a photo", err);
             showErrorToast(t("gallery.readFailed", { name: item.name ?? "" }));
         }
@@ -3058,6 +3078,7 @@
         defaultName?: string,
         direct = false,
         focus = true,
+        thumbnailUrl?: string,
     ): QueuedFile | undefined {
         // Attachments are not offered while editing a message.
         if (activeEdit) return;
@@ -3072,6 +3093,7 @@
             direct,
             reuse,
             gif,
+            thumbnailUrl,
         );
         // Upload now, so Send only posts the event (see startPreUpload). A direct
         // offer and reused media never upload, so they start nothing.
@@ -3357,7 +3379,7 @@
         onAddWidget={canAddWidget
             ? () => openAddWidgetDialog(roomId)
             : undefined}
-        {isGalleryItemPicked}
+        {galleryPickState}
         onToggleGalleryItem={toggleGalleryItem}
     />
 {/snippet}
@@ -3545,7 +3567,13 @@
                         })}
                         class="relative w-20 h-20 rounded-lg bg-zam-backgroundTertiary flex items-center justify-center overflow-hidden border border-zam-divider hover:border-zam-accent transition-colors"
                     >
-                        {#if item.previewUrl && item.file.type.startsWith("video/")}
+                        {#if item.thumbnailUrl}
+                            <img
+                                src={item.thumbnailUrl}
+                                alt={item.name}
+                                class="w-full h-full object-cover"
+                            />
+                        {:else if item.previewUrl && item.file.type.startsWith("video/")}
                             <!-- A file with no decodable picture (unsupported
                                  codec, audio-only webm) falls back to the icon.
                                  The #t makes iOS Safari paint the first frame.

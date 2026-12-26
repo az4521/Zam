@@ -485,7 +485,7 @@
         </div>
 
         <!-- Import + Copy section -->
-        <div>
+        <div data-setting-anchor="theme-import">
             <span class="text-xs text-zam-textMuted mb-1 block"
                 >{t("themeColorEditor.import")}</span
             >
@@ -524,7 +524,7 @@
     {/if}
 
     <!-- Presets list -->
-    <div class="mb-4">
+    <div class="mb-4" data-setting-anchor="theme-presets">
         <p class="text-sm text-zam-textPrimary mb-2">
             {t("themeColorEditor.presets")}
         </p>
@@ -684,17 +684,16 @@
     {/if}
 
     {#if activeIsBuiltin}
-        <div class="mb-4 p-3 rounded bg-zam-raised border border-zam-divider">
-            <p class="text-sm text-zam-textPrimary mb-2">
-                {t("themeColorEditor.builtInPresetsAreReadOnly")}
-            </p>
-            <button
-                type="button"
-                class="button button-primary"
-                onclick={handleDuplicate}
-            >
-                {t("themeColorEditor.duplicateToCustomize")}
-            </button>
+        <div class="mb-4">
+            <SettingRow title={t("themeColorEditor.readOnlyPreset")}>
+                <button
+                    type="button"
+                    class="button button-primary"
+                    onclick={handleDuplicate}
+                >
+                    {t("themeColorEditor.duplicateToCustomize")}
+                </button>
+            </SettingRow>
         </div>
     {/if}
 
@@ -869,7 +868,10 @@
     {/if}
 
     <!-- Message display -->
-    <div class="mt-6 pt-4 border-t border-zam-divider">
+    <div
+        class="mt-6 pt-4 border-t border-zam-divider"
+        data-setting-anchor="appearance-text"
+    >
         <p class="text-sm font-semibold text-zam-textPrimary">
             {t("themeColorEditor.messageDisplay")}
         </p>

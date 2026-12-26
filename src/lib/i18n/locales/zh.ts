@@ -258,6 +258,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/layout/AppSettings.svelte
     "appSettings.closeSettings": "关闭设置",
     "appSettings.searchSettings": "搜索设置…",
+    "appSettings.clearSearch": "清除搜索",
     "appSettings.searchSettings2": "搜索设置",
     "appSettings.noSettingsMatch": "没有匹配的设置",
     "appSettings.noSettingsMatch2": "没有与“{searchQuery}”匹配的设置。",
@@ -1735,6 +1736,11 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/settings/MessagesMediaSettings.svelte
     "messagesMediaSettings.messages": "消息",
+    "messagesMediaSettings.writing": "输入",
+    "messagesMediaSettings.previews": "预览",
+    "messagesMediaSettings.viewingMedia": "查看媒体",
+    "messagesMediaSettings.sendingMedia": "发送媒体",
+    "messagesMediaSettings.emojiReactions": "表情与回应",
     "messagesMediaSettings.showMatrixIds": "显示 Matrix ID",
     "messagesMediaSettings.showFullMatrixIdsLikeUser":
         "用 @user:server 代替显示名称",
@@ -2070,7 +2076,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pluginsSettings.removePlugin": "移除插件",
     "pluginsSettings.remove": "移除 {name}",
     "pluginsSettings.browse": "浏览",
-    "pluginsSettings.loading": "正在加载...",
     "pluginsSettings.noPluginsInThisRepoYet": "此仓库中还没有插件。",
     "pluginsSettings.install": "安装",
     "pluginsSettings.repos": "仓库",
@@ -2682,6 +2687,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettings.removeFromSpace": "从空间中移除",
     "roomSettings.noChildRooms": "没有子房间",
     "roomSettings.useYourGlobalNotificationSettings": "使用你的全局通知设置。",
+    "notificationLevel.all": "全部",
+    "notificationLevel.mentions": "提及",
+    "notificationLevel.mute": "静音",
     "roomSettings.allMessages": "所有消息",
     "roomSettings.notifyForEveryMessage": "每条消息都通知。",
     "roomSettings.mentionsOnly": "仅提及",
@@ -2799,7 +2807,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "securitySettings.setUpRecoverySoYourCross":
         "设置恢复功能，这样你的交叉签名身份和加密消息历史在每台设备上登出后都不会丢失。",
     "securitySettings.verification": "验证",
-    "securitySettings.loadingEncryptionStatus": "正在加载加密状态…",
     "securitySettings.encryptionStatusUnknownOnThisSession":
         "此会话的加密状态未知。",
     "securitySettings.endToEndEncryption": "端到端加密",
@@ -3085,8 +3092,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.confirmDelete": "确认删除 {name}",
     "themeColorEditor.rename": "重命名",
     "themeColorEditor.delete2": "删除 {name}",
-    "themeColorEditor.builtInPresetsAreReadOnly":
-        "内置预设是只读的。请复制后再自定义：",
+    "themeColorEditor.readOnlyPreset": "只读预设",
     "themeColorEditor.duplicateToCustomize": "复制以自定义",
     "themeColorEditor.colors": "颜色",
     "themeColorEditor.backgrounds": "背景",

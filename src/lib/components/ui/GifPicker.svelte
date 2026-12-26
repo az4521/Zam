@@ -15,6 +15,7 @@
 </script>
 
 <script lang="ts">
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import FavouriteFileImg from "$lib/components/ui/FavouriteFileImg.svelte";
     import {
@@ -1158,9 +1159,7 @@
                     {/each}
                 </div>
                 {#if gifSearchState.loading}
-                    <p class="text-center text-zam-textMuted text-xs py-3">
-                        {t("common.loading")}
-                    </p>
+                    <LoadingMessage size="xs" class="justify-center py-3" />
                 {/if}
                 {#if gifSearchState.error}
                     <button

@@ -296,6 +296,7 @@ export const en = {
     // src/lib/components/layout/AppSettings.svelte
     "appSettings.closeSettings": "Close settings",
     "appSettings.searchSettings": "Search settings…",
+    "appSettings.clearSearch": "Clear search",
     "appSettings.searchSettings2": "Search settings",
     "appSettings.noSettingsMatch": "No settings match",
     "appSettings.noSettingsMatch2": 'No settings match "{searchQuery}".',
@@ -1851,6 +1852,11 @@ export const en = {
 
     // src/lib/components/settings/MessagesMediaSettings.svelte
     "messagesMediaSettings.messages": "Messages",
+    "messagesMediaSettings.writing": "Writing",
+    "messagesMediaSettings.previews": "Previews",
+    "messagesMediaSettings.viewingMedia": "Viewing media",
+    "messagesMediaSettings.sendingMedia": "Sending media",
+    "messagesMediaSettings.emojiReactions": "Emoji & reactions",
     "messagesMediaSettings.showMatrixIds": "Show Matrix IDs",
     "messagesMediaSettings.showFullMatrixIdsLikeUser":
         "@user:server instead of display names",
@@ -2269,7 +2275,6 @@ export const en = {
     "pluginsSettings.removePlugin": "Remove plugin",
     "pluginsSettings.remove": "Remove {name}",
     "pluginsSettings.browse": "Browse",
-    "pluginsSettings.loading": "Loading...",
     "pluginsSettings.noPluginsInThisRepoYet": "No plugins in this repo yet.",
     "pluginsSettings.install": "Install",
     "pluginsSettings.repos": "Repos",
@@ -2914,6 +2919,9 @@ export const en = {
     "roomSettings.noChildRooms": "No child rooms",
     "roomSettings.useYourGlobalNotificationSettings":
         "Use your global notification settings.",
+    "notificationLevel.all": "All",
+    "notificationLevel.mentions": "Mentions",
+    "notificationLevel.mute": "Mute",
     "roomSettings.allMessages": "All Messages",
     "roomSettings.notifyForEveryMessage": "Notify for every message.",
     "roomSettings.mentionsOnly": "Mentions Only",
@@ -3040,7 +3048,6 @@ export const en = {
     "securitySettings.setUpRecoverySoYourCross":
         "Set up recovery so your cross-signing identity and encrypted message history survive signing out on every device.",
     "securitySettings.verification": "Verification",
-    "securitySettings.loadingEncryptionStatus": "Loading encryption status…",
     "securitySettings.encryptionStatusUnknownOnThisSession":
         "Encryption status unknown on this session.",
     "securitySettings.endToEndEncryption": "End-to-end encryption",
@@ -3364,8 +3371,7 @@ export const en = {
     "themeColorEditor.confirmDelete": "Confirm delete {name}",
     "themeColorEditor.rename": "Rename",
     "themeColorEditor.delete2": "Delete {name}",
-    "themeColorEditor.builtInPresetsAreReadOnly":
-        "Built-in presets are read-only. Duplicate to customize:",
+    "themeColorEditor.readOnlyPreset": "Read-only preset",
     "themeColorEditor.duplicateToCustomize": "Duplicate to customize",
     "themeColorEditor.colors": "Colors",
     "themeColorEditor.backgrounds": "Backgrounds",

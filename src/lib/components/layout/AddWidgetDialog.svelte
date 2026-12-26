@@ -1,4 +1,5 @@
 <script lang="ts">
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import { onDestroy, onMount } from "svelte";
     import {
@@ -236,9 +237,10 @@
                     {t("widgets.repos.title")}
                 </h3>
                 {#if repoLoading}
-                    <p class="text-xs text-zam-textMuted">
-                        {t("widgets.repos.loading")}
-                    </p>
+                    <LoadingMessage
+                        size="xs"
+                        message={t("widgets.repos.loading")}
+                    />
                 {:else}
                     {#each repoGroups as group (group.ref)}
                         {#if group.error}

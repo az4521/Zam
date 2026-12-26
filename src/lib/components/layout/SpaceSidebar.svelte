@@ -1,4 +1,5 @@
 <script lang="ts">
+    import PingBadge from "$lib/components/ui/PingBadge.svelte";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
     import Avatar from "$lib/components/ui/Avatar.svelte";
@@ -56,10 +57,8 @@
         hasLoudInRoom,
     } from "$lib/stores/notifications.svelte";
     import { mentionCount, sumMentionCounts } from "$lib/utils/mentionCounts";
-    import { formatMentionBadge } from "$lib/utils/mentionCounts";
     import {
         badgePredicate,
-        mentionBadgeClass,
         shownBadges,
         splitMentionCounts,
         sumBadgeCounts,
@@ -80,6 +79,8 @@
     import { devicesByUser } from "$lib/utils/callTileStatus";
     import { focusTrap, activeFocusTrap } from "$lib/actions/focusTrap";
     import { dismissOnOutsidePointer } from "$lib/actions/dismissOnOutsidePointer";
+    import NotificationLevelTiles from "$lib/components/ui/NotificationLevelTiles.svelte";
+    import { NOTIFICATION_LEVELS } from "$lib/utils/notificationLevels";
     import { mapWithConcurrency } from "$lib/utils/async";
     import { collectSpaceAndDescendantRoomIds } from "$lib/utils/spaceNotifications";
     import { dedupeParticipants } from "$lib/utils/voiceCall";
@@ -1401,21 +1402,23 @@
             {/each}
             {#each [getNotifs()] as hn}
                 {#if hn.mentions > 0}
-                    <span
-                        class="absolute -end-1 -top-1 min-w-[18px] h-[18px] px-1 text-[10px] leading-[18px] rounded-full bg-zam-danger text-white font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                    <PingBadge
+                        count={hn.mentions}
+                        size="rail"
+                        class="absolute -end-1 -top-1 ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
                         aria-hidden="true"
-                        >{formatMentionBadge(hn.mentions)}</span
-                    >
+                    />
                 {/if}
                 {#each badgesOf(hn.pings) as p (p.index)}
-                    <span
-                        class="absolute -start-1 -top-1 min-w-[18px] h-[18px] px-1 text-[10px] leading-[18px] rounded-full {mentionBadgeClass(
-                            p.color,
-                        )} font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                    <PingBadge
+                        count={p.count}
+                        size="rail"
+                        color={p.color}
+                        class="absolute -start-1 -top-1 ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
                         style={badgeOffset(p.index)}
                         title={p.label}
-                        aria-hidden="true">{formatMentionBadge(p.count)}</span
-                    >
+                        aria-hidden="true"
+                    />
                 {/each}
             {/each}
             {#each [getVoice()] as hv}
@@ -1492,21 +1495,23 @@
                 ></div>
             {/if}
             {#if notifs.highlight > 0}
-                <span
-                    class="absolute -end-1 -top-1 min-w-[18px] h-[18px] px-1 rounded-full bg-zam-danger text-white text-[10px] font-bold leading-[18px] text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                <PingBadge
+                    count={notifs.highlight}
+                    size="rail"
+                    class="absolute -end-1 -top-1 ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
                     aria-hidden="true"
-                    >{notifs.highlight > 99 ? "99+" : notifs.highlight}</span
-                >
+                />
             {/if}
             {#each badgesOf(notifs.pings) as p (p.index)}
-                <span
-                    class="absolute -start-1 -top-1 min-w-[18px] h-[18px] px-1 rounded-full {mentionBadgeClass(
-                        p.color,
-                    )} text-[10px] font-bold leading-[18px] text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                <PingBadge
+                    count={p.count}
+                    size="rail"
+                    color={p.color}
+                    class="absolute -start-1 -top-1 ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
                     style={badgeOffset(p.index)}
                     title={p.label}
-                    aria-hidden="true">{formatMentionBadge(p.count)}</span
-                >
+                    aria-hidden="true"
+                />
             {/each}
         </button>
     {/each}
@@ -1585,21 +1590,23 @@
                 />
                 {@render voiceBadge(spaceVoice, false)}
                 {#if spaceNotifs.mentions > 0}
-                    <span
-                        class="absolute -end-1 -top-1 min-w-[18px] h-[18px] px-1 text-[10px] leading-[18px] rounded-full bg-zam-danger text-white font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                    <PingBadge
+                        count={spaceNotifs.mentions}
+                        size="rail"
+                        class="absolute -end-1 -top-1 ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
                         aria-hidden="true"
-                        >{formatMentionBadge(spaceNotifs.mentions)}</span
-                    >
+                    />
                 {/if}
                 {#each badgesOf(spaceNotifs.pings) as p (p.index)}
-                    <span
-                        class="absolute -start-1 -top-1 min-w-[18px] h-[18px] px-1 text-[10px] leading-[18px] rounded-full {mentionBadgeClass(
-                            p.color,
-                        )} font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                    <PingBadge
+                        count={p.count}
+                        size="rail"
+                        color={p.color}
+                        class="absolute -start-1 -top-1 ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
                         style={badgeOffset(p.index)}
                         title={p.label}
-                        aria-hidden="true">{formatMentionBadge(p.count)}</span
-                    >
+                        aria-hidden="true"
+                    />
                 {/each}
                 {#if isActive}
                     <div
@@ -1847,24 +1854,23 @@
                                 />
                                 {@render voiceBadge(childVoice, true)}
                                 {#if isn.mentions > 0}
-                                    <span
-                                        class="absolute -end-1 -top-1 min-w-[16px] h-[16px] px-0.5 text-[9px] leading-[16px] rounded-full bg-zam-danger text-white font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                                    <PingBadge
+                                        count={isn.mentions}
+                                        size="small"
+                                        class="absolute -end-1 -top-1 ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
                                         aria-hidden="true"
-                                        >{formatMentionBadge(
-                                            isn.mentions,
-                                        )}</span
-                                    >
+                                    />
                                 {/if}
                                 {#each badgesOf(isn.pings) as p (p.index)}
-                                    <span
-                                        class="absolute -start-1 -top-1 min-w-[16px] h-[16px] px-0.5 text-[9px] leading-[16px] rounded-full {mentionBadgeClass(
-                                            p.color,
-                                        )} font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                                    <PingBadge
+                                        count={p.count}
+                                        size="small"
+                                        color={p.color}
+                                        class="absolute -start-1 -top-1 ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
                                         style={badgeOffset(p.index)}
                                         title={p.label}
                                         aria-hidden="true"
-                                        >{formatMentionBadge(p.count)}</span
-                                    >
+                                    />
                                 {/each}
                                 {#if isActive}
                                     <div
@@ -2185,6 +2191,14 @@
         {@const cm = contextMenu}
         {#snippet menuContent()}
             {#if cm.kind === "space"}
+                {@const currentNotif = getRoomNotificationSetting(cm.spaceId)}
+                {#if cm.touch}
+                    <NotificationLevelTiles
+                        value={currentNotif}
+                        onChange={(level) =>
+                            handleSetSpaceNotification(cm.spaceId, level)}
+                    />
+                {/if}
                 <button
                     onclick={() => handleOpenSpaceSettings(cm.spaceId)}
                     class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-hover text-start"
@@ -2207,33 +2221,34 @@
                     class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-hover text-start"
                     >{t("spaceSidebar.markAsRead")}</button
                 >
-                <div class="w-full h-px bg-zam-divider my-1"></div>
-                {@const currentNotif = getRoomNotificationSetting(cm.spaceId)}
-                <!-- px-3 matches this menu's buttons; twin of RoomList's context menu. -->
-                <p
-                    class="menu-heading text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                >
-                    {t("common.notifications")}
-                </p>
-                {#each [["default", "Default"], ["all", "All Messages"], ["mentions", "Mentions Only"], ["mute", "Mute"]] as const as [val, label]}
-                    <button
-                        onclick={() =>
-                            handleSetSpaceNotification(
-                                cm.spaceId,
-                                val as RoomNotificationSetting,
-                            )}
-                        aria-pressed={currentNotif === val}
-                        class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-hover text-start"
+                {#if !cm.touch}
+                    <div class="w-full h-px bg-zam-divider my-1"></div>
+                    <!-- px-3 matches this menu's buttons; twin of RoomList's context menu. -->
+                    <p
+                        class="menu-heading text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
                     >
-                        <span class="w-3 flex items-center justify-center">
-                            {#if currentNotif === val}<Circle
-                                    size={8}
-                                    fill="currentColor"
-                                />{/if}
-                        </span>
-                        {label}
-                    </button>
-                {/each}
+                        {t("common.notifications")}
+                    </p>
+                    {#each NOTIFICATION_LEVELS as level (level.value)}
+                        <button
+                            onclick={() =>
+                                handleSetSpaceNotification(
+                                    cm.spaceId,
+                                    level.value,
+                                )}
+                            aria-pressed={currentNotif === level.value}
+                            class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-hover text-start"
+                        >
+                            <span class="w-3 flex items-center justify-center">
+                                {#if currentNotif === level.value}<Circle
+                                        size={8}
+                                        fill="currentColor"
+                                    />{/if}
+                            </span>
+                            {level.label}
+                        </button>
+                    {/each}
+                {/if}
                 {#if canAddRoomToSpace(cm.spaceId)}
                     <div class="w-full h-px bg-zam-divider my-1"></div>
                     <button

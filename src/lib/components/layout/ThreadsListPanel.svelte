@@ -1,5 +1,6 @@
 <script lang="ts">
     import { hiddenSenderText } from "$lib/stores/softIgnore.svelte";
+    import PingBadge from "$lib/components/ui/PingBadge.svelte";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
     import {
@@ -185,13 +186,10 @@
                             </p>
                         </div>
                         {#if thread.counts.highlight > 0}
-                            <span
-                                class="flex-shrink-0 bg-zam-danger text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
+                            <PingBadge
+                                count={thread.counts.highlight}
                                 title={t("threadsListPanel.unreadMentions")}
-                                >{thread.counts.highlight > 99
-                                    ? "99+"
-                                    : thread.counts.highlight}</span
-                            >
+                            />
                         {:else if thread.counts.unread}
                             <span
                                 class="flex-shrink-0 w-2 h-2 rounded-full bg-zam-accent"
@@ -264,13 +262,11 @@
                                 </span>
                             {/if}
                             {#if badge === "mention"}
-                                <span
-                                    class="ms-auto flex-shrink-0 bg-zam-danger text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
+                                <PingBadge
+                                    count={item.unreadHighlight}
+                                    class="ms-auto"
                                     title={t("threadsListPanel.unreadMentions")}
-                                    >{item.unreadHighlight > 99
-                                        ? "99+"
-                                        : item.unreadHighlight}</span
-                                >
+                                />
                             {:else if badge === "unread"}
                                 <span
                                     class="ms-auto flex-shrink-0 w-2 h-2 rounded-full bg-zam-accent"

@@ -12,6 +12,8 @@
         onBack: () => void;
         /** `close` for a form that is dropped, `back` for a page. */
         backIcon?: "back" | "close";
+        /** A search field that covers the title while the user searches. */
+        search?: Snippet;
         /** Buttons at the end of the header. */
         actions?: Snippet;
     }
@@ -22,6 +24,7 @@
         context,
         onBack,
         backIcon = "back",
+        search,
         actions,
     }: Props = $props();
 </script>
@@ -44,9 +47,12 @@
     </button>
     <h2
         id={titleId}
-        class="flex-1 min-w-0 truncate text-base leading-5 font-semibold text-zam-textPrimary"
+        class={search
+            ? "sr-only"
+            : "flex-1 min-w-0 truncate text-base leading-5 font-semibold text-zam-textPrimary"}
     >
         {#if context}<span class="sr-only">{context} - </span>{/if}{title}
     </h2>
+    {@render search?.()}
     {@render actions?.()}
 </div>

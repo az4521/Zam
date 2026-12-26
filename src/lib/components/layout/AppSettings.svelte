@@ -20,7 +20,7 @@
     import KeybindSettings from "$lib/components/settings/KeybindSettings.svelte";
     import PluginsSettings from "$lib/components/settings/PluginsSettings.svelte";
     import { focusTrap } from "$lib/actions/focusTrap";
-    import { tick, untrack } from "svelte";
+    import { flushSync, tick, untrack } from "svelte";
     import { pluginRegistry } from "$lib/stores/plugins.svelte";
     import { pluginMount } from "$lib/plugins/pluginMount";
     import {
@@ -41,11 +41,10 @@
         SETTINGS_SEARCH_INDEX,
         type SettingsSearchEntry,
     } from "$lib/utils/settingsSearch";
-    import { findSettingRow } from "$lib/utils/settingRow";
+    import { findSettingRow, revealSettingRow } from "$lib/utils/settingRow";
     import { isDesktopTray } from "$lib/desktopTray";
     import RichPresenceSettings from "$lib/components/settings/RichPresenceSettings.svelte";
     import { Capacitor } from "@capacitor/core";
-    import { scrollBehavior } from "$lib/utils/motionPreference";
     import { Search, X } from "lucide-svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import GroupRow from "$lib/components/ui/GroupRow.svelte";
@@ -155,30 +154,27 @@
         selectedTab = null;
     }
 
-    // A search result was chosen: navigate to the owning tab via the existing
-    // selectedTab mechanism (drills in on mobile, selects the sidebar tab on
-    // desktop) and clear the query so the normal panel shows. Scroll/highlight of
-    // the target section is added in a later step; kept OUT of an $effect (it must
-    // not retrigger) — this runs once, in the click handler.
+    // The panel of the selected category, inside whatever scrolls it.
+    let panelEl = $state<HTMLElement>();
+
+    // A search result was chosen: open its category, then scroll to the setting
+    // and flash it. Not an $effect, because it must run once per choice.
     async function selectResult(entry: SettingsSearchEntry) {
         searchQuery = "";
+        searchOpen = false;
         selectedTab = entry.tab;
         // Let the panel for the new tab render before we look for the anchor.
         await tick();
-        if (!entry.anchor) return;
-        const anchorEl = dialogEl?.querySelector<HTMLElement>(
-            `[data-setting-anchor="${entry.anchor}"]`,
-        );
-        if (!anchorEl) return; // control not rendered (conditional / different layout) — landing on the tab is enough
+        if (!panelEl) return;
+        const anchorEl =
+            entry.anchor &&
+            panelEl.querySelector<HTMLElement>(
+                `[data-setting-anchor="${entry.anchor}"]`,
+            );
         // Anchors mark sections shared by many settings; flash only the row.
-        const el = findSettingRow(anchorEl, entry.label);
-        el.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
-        // Re-trigger the one-shot highlight even if it ran before: remove, force a
-        // reflow, re-add. `.message-highlight` is animation-fill-mode:forwards and
-        // fades to transparent, so a lingering class is harmless.
-        el.classList.remove("message-highlight");
-        void el.offsetWidth;
-        el.classList.add("message-highlight");
+        const el = findSettingRow(anchorEl || panelEl, entry.label);
+        // The whole page, or a setting that is not shown right now, needs no scroll.
+        if (el !== panelEl) revealSettingRow(el, panelEl);
     }
 
     // Escape clears a typed query before it closes the dialog; Enter opens the
@@ -197,20 +193,28 @@
         else void selectResult(searchResults[0]);
     }
 
-    // Register the mobile sub-page with the central dismiss stack so Escape and
-    // the hardware back button pop it before closing the whole dialog.
+    // What Escape and the hardware back button close on phones before they close
+    // the whole dialog: the open category, or the search.
+    const dismissLayer = $derived.by(() => {
+        if (view.mode === "detail") return goBackToList;
+        if (view.mode === "list" && searchOpen) return closeSearch;
+        return null;
+    });
+
+    // Register that layer with the central dismiss stack.
     //
     // `openSubPage` READS `interfaceState.subPageClose` (to supersede a previous
     // owner) as well as writing it. Untracked, that read becomes a dependency of
     // this effect while the write invalidates it → the teardown clears the slot,
     // the body re-claims it, forever: `effect_update_depth_exceeded` (verified,
     // not theoretical). `untrack` keeps the slot out of the dependency set, so
-    // the tracked dependencies are exactly what `view` reads — `isMobile` and
-    // `selectedTab` — neither of which `openSubPage` writes, so there is no loop.
+    // the only tracked dependency is `dismissLayer`, which `openSubPage` does not
+    // write, so there is no loop.
     $effect(() => {
-        if (view.mode !== "detail") return;
-        untrack(() => openSubPage(goBackToList));
-        return () => clearSubPageIfOwner(goBackToList);
+        const close = dismissLayer;
+        if (!close) return;
+        untrack(() => openSubPage(close));
+        return () => clearSubPageIfOwner(close);
     });
 
     let sidebarEls: Record<string, HTMLButtonElement | null> = $state({});
@@ -234,12 +238,26 @@
         });
     });
 
-    // Phones: the search field hides behind the icon in the header.
+    // Phones: the icon in the header puts the search field over the title.
     let searchOpen = $state(false);
+    let searchInput = $state<HTMLInputElement>();
+    let searchButton = $state<HTMLButtonElement>();
+
+    // Focused within the tap itself: iOS opens the keyboard only then.
+    function openSearch() {
+        flushSync(() => (searchOpen = true));
+        searchInput?.focus();
+    }
+
+    function clearSearch() {
+        searchQuery = "";
+        searchInput?.focus();
+    }
 
     function closeSearch() {
         searchQuery = "";
         searchOpen = false;
+        void tick().then(() => searchButton?.focus());
     }
 
     // The account row at the top stands for the Account page.
@@ -261,15 +279,16 @@
     }
 </script>
 
-{#snippet searchField()}
+{#snippet searchField(className: string)}
     <input
+        bind:this={searchInput}
         type="search"
         enterkeyhint="search"
         bind:value={searchQuery}
         onkeydown={onSearchKeydown}
         placeholder={t("appSettings.searchSettings")}
         aria-label={t("appSettings.searchSettings2")}
-        class="field w-full"
+        class={className}
     />
 {/snippet}
 
@@ -355,7 +374,7 @@
             </div>
 
             <div class="px-6 py-3 border-b border-zam-divider flex-shrink-0">
-                {@render searchField()}
+                {@render searchField("field w-full")}
             </div>
             {#if searchActive}
                 {@render searchHits()}
@@ -388,7 +407,7 @@
                         class="flex-1 overflow-y-auto p-6 min-w-0"
                     >
                         {#key view.tab}
-                            <div class="min-w-0">
+                            <div bind:this={panelEl} class="min-w-0">
                                 {@render panel(view.tab)}
                             </div>
                         {/key}
@@ -399,6 +418,12 @@
     </div>
 </div>
 
+{#snippet headerSearch()}
+    {@render searchField(
+        "flex-1 min-w-0 h-11 bg-transparent text-base text-zam-textPrimary placeholder:text-zam-textMuted outline-none focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden",
+    )}
+{/snippet}
+
 {#snippet phonePages()}
     <PhonePages
         titleId="app-settings-title"
@@ -406,25 +431,30 @@
         detailTitle={view.mode === "detail" ? tabLabel(view.tab) : null}
         onClose={searchOpen ? closeSearch : onClose}
         onBack={goBackToList}
+        search={searchOpen ? headerSearch : undefined}
     >
         {#snippet actions()}
-            <button
-                type="button"
-                onclick={() =>
-                    searchOpen ? closeSearch() : (searchOpen = true)}
-                aria-label={t("appSettings.searchSettings2")}
-                aria-expanded={searchOpen}
-                class="icon-button w-11 h-11 flex-shrink-0 grid place-items-center"
-            >
-                <Search size={20} />
-            </button>
+            {#if !searchOpen}
+                <button
+                    bind:this={searchButton}
+                    type="button"
+                    onclick={openSearch}
+                    aria-label={t("appSettings.searchSettings2")}
+                    class="icon-button w-11 h-11 flex-shrink-0 grid place-items-center"
+                >
+                    <Search size={20} />
+                </button>
+            {:else if searchQuery}
+                <button
+                    type="button"
+                    onclick={clearSearch}
+                    aria-label={t("appSettings.clearSearch")}
+                    class="icon-button w-11 h-11 flex-shrink-0 grid place-items-center"
+                >
+                    <X size={20} />
+                </button>
+            {/if}
         {/snippet}
-
-        {#if searchOpen}
-            <div class="px-3 pt-3 flex-shrink-0">
-                {@render searchField()}
-            </div>
-        {/if}
         {#if searchActive}
             {@render searchHits()}
         {:else}
@@ -483,7 +513,9 @@
 
         {#snippet detail()}
             {#if view.mode === "detail"}
-                {@render panel(view.tab)}
+                <div bind:this={panelEl}>
+                    {@render panel(view.tab)}
+                </div>
             {/if}
         {/snippet}
     </PhonePages>

@@ -12,14 +12,15 @@
         requestGalleryAccess,
         type GalleryAccess,
         type GalleryItem,
+        type GalleryPickState,
     } from "$lib/nativeGallery";
 
     interface Props {
-        isPicked: (uri: string) => boolean;
+        pickState: (uri: string) => GalleryPickState | undefined;
         /** Attach the item, or take it off again. */
-        onToggle: (item: GalleryItem) => Promise<void>;
+        onToggle: (item: GalleryItem, thumbnailUrl?: string) => void;
     }
-    let { isPicked, onToggle }: Props = $props();
+    let { pickState, onToggle }: Props = $props();
 
     const PAGE = 90;
 
@@ -36,7 +37,6 @@
     let generation = 0;
 
     let thumbnails = $state<Record<string, string>>({});
-    let busy = $state<Record<string, boolean>>({});
 
     async function loadMore() {
         if (loading || atEnd) return;
@@ -127,16 +127,6 @@
         observer.observe(node);
         return { destroy: () => observer.disconnect() };
     }
-
-    async function toggle(item: GalleryItem) {
-        if (busy[item.uri]) return;
-        busy[item.uri] = true;
-        try {
-            await onToggle(item);
-        } finally {
-            delete busy[item.uri];
-        }
-    }
 </script>
 
 {#if access === "denied"}
@@ -180,12 +170,12 @@
         {/if}
         <div class="grid grid-cols-3 gap-1.5">
             {#each items as item (item.uri)}
-                {@const picked = isPicked(item.uri)}
+                {@const pick = pickState(item.uri)}
                 <button
                     type="button"
                     use:lazyThumbnail={item.uri}
-                    onclick={() => toggle(item)}
-                    aria-pressed={picked}
+                    onclick={() => onToggle(item, thumbnails[item.uri])}
+                    aria-pressed={!!pick}
                     aria-label={item.name ??
                         t(item.video ? "roomMedia.video" : "roomMedia.image")}
                     class="relative aspect-square overflow-hidden rounded-lg bg-zam-raisedInSheet"
@@ -195,7 +185,7 @@
                             src={thumbnails[item.uri]}
                             alt=""
                             draggable="false"
-                            class="w-full h-full object-cover {picked
+                            class="w-full h-full object-cover {pick
                                 ? 'scale-90 rounded-lg'
                                 : ''}"
                         />
@@ -208,17 +198,15 @@
                             {formatMediaDuration(item.durationMs)}
                         </span>
                     {/if}
-                    {#if busy[item.uri]}
-                        <span
-                            class="absolute inset-0 grid place-items-center bg-black/40 text-white"
-                        >
-                            <Loader2 size={24} class="animate-spin" />
-                        </span>
-                    {:else if picked}
+                    {#if pick}
                         <span
                             class="absolute top-1 end-1 w-6 h-6 grid place-items-center rounded-full bg-zam-accent text-white"
                         >
-                            <Check size={16} strokeWidth={3} />
+                            {#if pick === "reading"}
+                                <Loader2 size={16} class="animate-spin" />
+                            {:else}
+                                <Check size={16} strokeWidth={3} />
+                            {/if}
                         </span>
                     {/if}
                 </button>

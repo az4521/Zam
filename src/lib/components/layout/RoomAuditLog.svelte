@@ -1,4 +1,5 @@
 <script lang="ts">
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t, getLocale, type MessageKey } from "$lib/i18n";
     import { untrack } from "svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
@@ -184,7 +185,7 @@
     </div>
 
     {#if status === "loading"}
-        <p class="text-sm text-zam-textMuted">{t("auditLog.loading")}</p>
+        <LoadingMessage message={t("auditLog.loading")} />
     {:else if status === "error"}
         <div class="space-y-2">
             <p class="text-sm text-zam-textPrimary" role="alert">

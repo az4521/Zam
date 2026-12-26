@@ -43,7 +43,11 @@
         type ThemeIndexEntry,
         type WidgetIndexEntry,
     } from "$lib/plugins/repo";
-    import { fetchRepoIndex } from "$lib/plugins/repoIndex";
+    import {
+        fetchRepoIndex,
+        forgetStoredRepoIndex,
+        readStoredRepoIndex,
+    } from "$lib/plugins/repoIndex";
     import { installRepoWidget } from "$lib/plugins/widgetRepo";
     import {
         findRepoThemePreset,
@@ -74,6 +78,7 @@
         canPickAndroidFolder,
         pickAndroidFolder,
     } from "$lib/plugins/androidFolder";
+    import SkeletonRows from "$lib/components/ui/SkeletonRows.svelte";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import {
         Settings,
@@ -421,6 +426,7 @@
 
     // Browse state per repo
     type BrowseState = {
+        /** Nothing to show yet, not even the list from last time. */
         loading: boolean;
         entries: PluginIndexEntry[];
         widgets: WidgetIndexEntry[];
@@ -542,11 +548,12 @@
     }
 
     async function loadRepo(ref: string) {
+        const stored = readStoredRepoIndex(ref);
         browse[ref] = {
-            loading: true,
-            entries: [],
-            widgets: [],
-            themes: [],
+            loading: stored === null,
+            entries: stored?.plugins ?? [],
+            widgets: stored?.widgets ?? [],
+            themes: stored?.themes ?? [],
             error: null,
         };
         try {
@@ -559,14 +566,15 @@
                 error: null,
             };
         } catch (e) {
-            browse[ref] = {
-                loading: false,
-                entries: [],
-                widgets: [],
-                themes: [],
-                error: (e as Error).message,
-            };
+            // a list from last time stays, with the error below it
+            browse[ref].loading = false;
+            browse[ref].error = (e as Error).message;
         }
+    }
+
+    function forgetRepo(ref: string) {
+        removeRepo(ref);
+        forgetStoredRepoIndex(ref);
     }
 
     // Initial Browse fetch on mount
@@ -1109,7 +1117,7 @@
                         onclick={() => (browseTab = tab)}
                         class="flex-1 py-1 text-xs rounded transition-colors {browseTab ===
                         tab
-                            ? 'bg-zam-messageHover text-zam-textPrimary'
+                            ? 'bg-zam-accent text-white font-medium'
                             : 'text-zam-textMuted hover:text-zam-textPrimary'}"
                     >
                         {tab === "plugins"
@@ -1122,6 +1130,12 @@
             </div>
             <div class="space-y-4">
                 {#each repoList as repo (repo.ref)}
+                    {@const listed = {
+                        plugins: browse[repo.ref]?.entries,
+                        themes: browse[repo.ref]?.themes,
+                        widgets: browse[repo.ref]?.widgets,
+                    }[browseTab]}
+                    {@const error = browse[repo.ref]?.error}
                     <div>
                         <p
                             class="text-sm font-semibold text-zam-textPrimary mb-2"
@@ -1129,13 +1143,12 @@
                             {repo.ref}
                         </p>
                         {#if browse[repo.ref]?.loading}
-                            <p class="text-xs text-zam-textMuted">
-                                {t("pluginsSettings.loading")}
+                            <p class="sr-only" role="status">
+                                {t("common.loading")}
                             </p>
-                        {:else if browse[repo.ref]?.error}
-                            <p class="text-xs text-zam-textMuted">
-                                {browse[repo.ref].error}
-                            </p>
+                            <SkeletonRows count={8} variant="plugin" />
+                        {:else if error && !listed?.length}
+                            <p class="text-xs text-zam-textMuted">{error}</p>
                         {:else if browseTab === "widgets"}
                             {#if !browse[repo.ref]?.widgets.length}
                                 <p class="text-xs text-zam-textMuted">
@@ -1401,6 +1414,11 @@
                                 {/each}
                             </div>
                         {/if}
+                        {#if error && listed?.length}
+                            <p class="mt-2 text-xs text-zam-textMuted">
+                                {error}
+                            </p>
+                        {/if}
                     </div>
                 {/each}
             </div>
@@ -1442,37 +1460,34 @@
         </section>
 
         <!-- Repos -->
-        <section>
+        <section data-setting-anchor="plugins-repos">
             <p class="section-heading mb-3">
                 {t("pluginsSettings.repos")}
             </p>
-            <div>
-                {#each repoList as repo (repo.ref)}
-                    <div class="setting-row">
-                        <div class="flex-1 min-w-0">
-                            <p class="text-sm text-zam-textPrimary truncate">
-                                {repo.ref}
+            {#each repoList as repo (repo.ref)}
+                <div class="setting-row">
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm text-zam-textPrimary truncate">
+                            {repo.ref}
+                        </p>
+                        {#if repo.official}
+                            <p class="text-xs text-zam-textMuted">
+                                {t("pluginsSettings.official")}
                             </p>
-                            {#if repo.official}
-                                <p class="text-xs text-zam-textMuted">
-                                    {t("pluginsSettings.official")}
-                                </p>
-                            {/if}
-                        </div>
-                        {#if !repo.official}
-                            <button
-                                type="button"
-                                onclick={() => removeRepo(repo.ref)}
-                                title={t("pluginsSettings.removeRepo")}
-                                class="icon-button p-1.5"
-                            >
-                                <Trash2 size={16} />
-                            </button>
                         {/if}
                     </div>
-                {/each}
-            </div>
-
+                    {#if !repo.official}
+                        <button
+                            type="button"
+                            onclick={() => forgetRepo(repo.ref)}
+                            title={t("pluginsSettings.removeRepo")}
+                            class="icon-button p-1.5"
+                        >
+                            <Trash2 size={16} />
+                        </button>
+                    {/if}
+                </div>
+            {/each}
             <div class="setting-row setting-row-tall space-y-3">
                 <p class="text-xs text-zam-textPrimary font-medium">
                     {t("pluginsSettings.addARepo")}

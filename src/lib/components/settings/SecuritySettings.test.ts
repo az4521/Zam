@@ -177,6 +177,8 @@ beforeEach(() => {
         deviceTrust: null,
         setupState: "unavailable",
     });
+    // The page remembers its last reading there.
+    localStorage.clear();
     target = document.createElement("div");
     document.body.appendChild(target);
 });
@@ -193,13 +195,12 @@ describe("SecuritySettings read honesty", () => {
         h.getBackupStatus.mockResolvedValue(okBackup);
         render();
 
-        // "Recovery key ID:" is rendered by the status rows alone, and they only
-        // render from a reading that landed. Asserting on "Set up" would be
-        // vacuous — the page's static header copy says "Set up recovery so your
-        // cross-signing identity…" whatever the read did.
-        await until(() => expect(text()).toContain("Recovery key ID:"));
+        // Asserting on "Set up" would be vacuous — the page's static header copy
+        // says "Set up recovery so your cross-signing identity…" whatever the
+        // read did.
+        await until(() => expect(text()).toContain("Recovery is set up"));
 
-        expect(text()).toContain("Recovery is set up");
+        expect(text()).toContain("Recovery key ID:");
         expect(text()).not.toContain(READ_FAILED);
         expect(text()).not.toContain(STALE_MARKER);
     });
@@ -269,9 +270,7 @@ describe("SecuritySettings read honesty", () => {
         );
         h.getBackupStatus.mockResolvedValue(okBackup);
         render();
-        await until(() =>
-            expect(text()).toContain("Loading encryption status"),
-        );
+        await until(() => expect(text()).toContain("Checking…"));
 
         // A newer read starts and fails while the first is still outstanding.
         h.getSecurityStatus.mockResolvedValue(erroredStatus);
@@ -286,6 +285,40 @@ describe("SecuritySettings read honesty", () => {
         expect(text()).toContain(READ_FAILED);
         expect(text()).not.toContain("Recovery key ID:");
         expect(buttonByText("Reset recovery")).toBeUndefined();
+    });
+
+    // The page opens with the reading of the last visit. The account may have
+    // changed since, so nothing may be set up or reset on the strength of it.
+    it("offers no action on a remembered reading until a new one lands", async () => {
+        const freshStatus = {
+            ...okStatus,
+            crossSigningReady: false,
+            secretStorageReady: false,
+            defaultKeyId: null,
+            thisDeviceVerified: false,
+        };
+        h.getSecurityStatus.mockResolvedValue(freshStatus);
+        h.getBackupStatus.mockResolvedValue({ ...okBackup, exists: false });
+        render();
+        await until(() =>
+            expect(buttonByText("Set up recovery")?.disabled).toBe(false),
+        );
+        unmount(app!);
+
+        // Second visit: another device has set up recovery in the meantime.
+        let releaseRead: (status: unknown) => void = () => {};
+        h.getSecurityStatus.mockReturnValue(
+            new Promise((resolve) => {
+                releaseRead = resolve;
+            }),
+        );
+        render();
+        flushSync();
+        expect(buttonByText("Set up recovery")?.disabled).toBe(true);
+
+        releaseRead(okStatus);
+        await until(() => expect(text()).toContain("Recovery is set up"));
+        expect(buttonByText("Set up recovery")).toBeUndefined();
     });
 
     it("explains an unavailable session rather than blaming the account", async () => {
@@ -307,7 +340,7 @@ describe("SecuritySettings read honesty", () => {
         h.getSecurityStatus.mockResolvedValue(okStatus);
         h.getBackupStatus.mockResolvedValue(okBackup);
         render();
-        await until(() => expect(text()).toContain("Recovery key ID:"));
+        await until(() => expect(text()).toContain("Recovery is set up"));
 
         h.getSecurityStatus.mockResolvedValue(unavailableStatus);
         h.getBackupStatus.mockResolvedValue(unavailableBackup);

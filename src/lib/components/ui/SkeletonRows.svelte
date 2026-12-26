@@ -5,7 +5,10 @@
     let {
         count = 6,
         variant = "room",
-    }: { count?: number; variant?: "room" | "member" | "message" } = $props();
+    }: {
+        count?: number;
+        variant?: "room" | "member" | "message" | "plugin";
+    } = $props();
 
     // Name widths vary a little so the block reads as text, not a grid.
     const WIDTHS = ["w-2/3", "w-1/2", "w-3/4", "w-3/5", "w-2/5", "w-4/5"];
@@ -63,6 +66,20 @@
                             class="mt-1 h-40 w-40 rounded zam-sk zam-sk-faint"
                         ></div>
                     {/if}
+                </div>
+            </div>
+        {/each}
+    {:else if variant === "plugin"}
+        {#each Array.from({ length: count }, (_, i) => i) as i (i)}
+            <div class="setting-row py-2.5">
+                <div class="flex-1 min-w-0">
+                    <div class="h-3 my-1 w-28 rounded zam-sk"></div>
+                    <div class="h-2.5 my-[3px] w-20 rounded zam-sk"></div>
+                    <div
+                        class="h-2.5 my-[5px] rounded zam-sk {WIDTHS[
+                            i % WIDTHS.length
+                        ]}"
+                    ></div>
                 </div>
             </div>
         {/each}

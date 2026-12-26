@@ -4,6 +4,7 @@
     import SoundConfetti from "./SoundConfetti.svelte";
     import { roomPrefetchRow } from "$lib/actions/roomPrefetchRow";
     import { HIERARCHY_TTL_MS } from "$lib/utils/hierarchyRefresh";
+    import PingBadge from "$lib/components/ui/PingBadge.svelte";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
     import Avatar from "$lib/components/ui/Avatar.svelte";
@@ -156,10 +157,9 @@
         getLoudCount,
         hasLoudInRoom,
     } from "$lib/stores/notifications.svelte";
-    import { formatMentionBadge, mentionCount } from "$lib/utils/mentionCounts";
+    import { mentionCount } from "$lib/utils/mentionCounts";
     import {
         badgePredicate,
-        mentionBadgeClass,
         shownBadges,
         splitMentionCounts,
     } from "$lib/utils/mentionBadges";
@@ -180,6 +180,8 @@
     import DmInviteList from "$lib/components/layout/DmInviteList.svelte";
     import VoiceCallPanel from "$lib/components/layout/VoiceCallPanel.svelte";
     import CallParticipantMenu from "$lib/components/layout/CallParticipantMenu.svelte";
+    import NotificationLevelTiles from "$lib/components/ui/NotificationLevelTiles.svelte";
+    import { NOTIFICATION_LEVELS } from "$lib/utils/notificationLevels";
     import { longPress } from "$lib/actions/longPress";
     import { focusTrap } from "$lib/actions/focusTrap";
     import { dismissOnOutsidePointer } from "$lib/actions/dismissOnOutsidePointer";
@@ -1973,12 +1975,10 @@
                     >{t("roomList.pendingInvites")}</span
                 >
                 {#if roomsState.invitedRooms.length + roomsState.knockedRooms.length > 0}
-                    <span
-                        class="flex-shrink-0 bg-zam-danger text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
-                    >
-                        {roomsState.invitedRooms.length +
+                    <PingBadge
+                        count={roomsState.invitedRooms.length +
                             roomsState.knockedRooms.length}
-                    </span>
+                    />
                 {/if}
             </button>
         {/if}
@@ -2284,21 +2284,14 @@
                     {/if}
                     {#if pinged && !isActive}
                         {#if mentions > 0}
-                            <span
-                                class="flex-shrink-0 bg-zam-danger text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
-                            >
-                                {formatMentionBadge(mentions)}
-                            </span>
+                            <PingBadge count={mentions} />
                         {/if}
                         {#each pings as p (p.index)}
-                            <span
-                                class="flex-shrink-0 {mentionBadgeClass(
-                                    p.color,
-                                )} text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
+                            <PingBadge
+                                count={p.count}
+                                color={p.color}
                                 title={p.label}
-                            >
-                                {formatMentionBadge(p.count)}
-                            </span>
+                            />
                         {/each}
                     {:else if classicRow && unread && !isActive}
                         <span
@@ -2495,21 +2488,14 @@
                         {/if}
                         {#if pinged && !isActive}
                             {#if mentions > 0}
-                                <span
-                                    class="flex-shrink-0 bg-zam-danger text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
-                                >
-                                    {formatMentionBadge(mentions)}
-                                </span>
+                                <PingBadge count={mentions} />
                             {/if}
                             {#each pings as p (p.index)}
-                                <span
-                                    class="flex-shrink-0 {mentionBadgeClass(
-                                        p.color,
-                                    )} text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
+                                <PingBadge
+                                    count={p.count}
+                                    color={p.color}
                                     title={p.label}
-                                >
-                                    {formatMentionBadge(p.count)}
-                                </span>
+                                />
                             {/each}
                         {:else if unread && !isActive}
                             <span
@@ -3054,6 +3040,13 @@
         )}
 
         {#snippet menuItems()}
+            {#if cm.touch && !isSpaceMenu}
+                <NotificationLevelTiles
+                    value={currentSetting}
+                    onChange={(level) =>
+                        handleSetNotification(cm.roomId, level)}
+                />
+            {/if}
             <button
                 onclick={() => handleOpenSettings(cm.roomId)}
                 class="w-full text-start menu-row text-zam-textSecondary hover:bg-hover hover:text-zam-textPrimary transition-colors"
@@ -3082,31 +3075,34 @@
                     class="w-full text-start menu-row text-zam-textSecondary hover:bg-hover hover:text-zam-textPrimary transition-colors"
                     >{t("roomList.markAsUnread")}</button
                 >
-                <div class="w-full h-px bg-zam-divider my-1"></div>
-                <!-- px-3 matches this menu's buttons, not the sidebar's list headings. -->
-                <p
-                    class="menu-heading text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                >
-                    {t("common.notifications")}
-                </p>
-                {#each [["default", "Default"], ["all", "All Messages"], ["mentions", "Mentions Only"], ["mute", "Mute"]] as const as [val, label]}
-                    <button
-                        onclick={() => handleSetNotification(cm.roomId, val)}
-                        aria-pressed={currentSetting === val}
-                        class="w-full text-start menu-row transition-colors flex items-center gap-2"
-                        class:text-zam-textPrimary={currentSetting === val}
-                        class:text-zam-textSecondary={currentSetting !== val}
-                        class:hover:bg-hover={true}
+                {#if !cm.touch}
+                    <div class="w-full h-px bg-zam-divider my-1"></div>
+                    <!-- px-3 matches this menu's buttons, not the sidebar's list headings. -->
+                    <p
+                        class="menu-heading text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
                     >
-                        <span class="w-3 flex items-center justify-center">
-                            {#if currentSetting === val}<Circle
-                                    size={8}
-                                    fill="currentColor"
-                                />{/if}
-                        </span>
-                        {label}
-                    </button>
-                {/each}
+                        {t("common.notifications")}
+                    </p>
+                    {#each NOTIFICATION_LEVELS as level (level.value)}
+                        {@const active = currentSetting === level.value}
+                        <button
+                            onclick={() =>
+                                handleSetNotification(cm.roomId, level.value)}
+                            aria-pressed={active}
+                            class="w-full text-start menu-row transition-colors flex items-center gap-2 hover:bg-hover {active
+                                ? 'text-zam-textPrimary'
+                                : 'text-zam-textSecondary'}"
+                        >
+                            <span class="w-3 flex items-center justify-center">
+                                {#if active}<Circle
+                                        size={8}
+                                        fill="currentColor"
+                                    />{/if}
+                            </span>
+                            {level.label}
+                        </button>
+                    {/each}
+                {/if}
                 <div class="w-full h-px bg-zam-divider my-1"></div>
                 {@const activeTagKind =
                     (void roomsState.roomsTick,

@@ -36,6 +36,7 @@
 </script>
 
 <script lang="ts">
+    import PingBadge from "$lib/components/ui/PingBadge.svelte";
     import { t, getLocale } from "$lib/i18n";
     import type { MatrixEvent, Room } from "matrix-js-sdk";
     import Avatar from "$lib/components/ui/Avatar.svelte";
@@ -5101,12 +5102,7 @@
                             >{t("bridgedThreads.joinThread")}</span
                         >
                     {:else if chip.highlight > 0}
-                        <span
-                            class="flex-shrink-0 bg-zam-danger text-white font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
-                            >{chip.highlight > 99
-                                ? "99+"
-                                : chip.highlight}</span
-                        >
+                        <PingBadge count={chip.highlight} />
                     {:else if chip.unread}
                         <span
                             class="flex-shrink-0 w-2 h-2 rounded-full bg-zam-textPrimary"

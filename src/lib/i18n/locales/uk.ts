@@ -281,6 +281,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/layout/AppSettings.svelte
     "appSettings.closeSettings": "Закрити налаштування",
     "appSettings.searchSettings": "Пошук налаштувань…",
+    "appSettings.clearSearch": "Очистити пошук",
     "appSettings.searchSettings2": "Пошук налаштувань",
     "appSettings.noSettingsMatch": "Немає відповідних налаштувань",
     "appSettings.noSettingsMatch2":
@@ -1907,6 +1908,11 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/settings/MessagesMediaSettings.svelte
     "messagesMediaSettings.messages": "Повідомлення",
+    "messagesMediaSettings.writing": "Написання",
+    "messagesMediaSettings.previews": "Попередній перегляд",
+    "messagesMediaSettings.viewingMedia": "Перегляд медіа",
+    "messagesMediaSettings.sendingMedia": "Надсилання медіа",
+    "messagesMediaSettings.emojiReactions": "Емодзі та реакції",
     "messagesMediaSettings.showMatrixIds": "Показувати ID Matrix",
     "messagesMediaSettings.showFullMatrixIdsLikeUser":
         "@user:server замість показуваних імен",
@@ -2285,7 +2291,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pluginsSettings.removePlugin": "Вилучити плагін",
     "pluginsSettings.remove": "Вилучити {name}",
     "pluginsSettings.browse": "Огляд",
-    "pluginsSettings.loading": "Завантаження...",
     "pluginsSettings.noPluginsInThisRepoYet":
         "У цьому репозиторії ще немає плагінів.",
     "pluginsSettings.install": "Встановити",
@@ -2946,6 +2951,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettings.noChildRooms": "Немає дочірніх кімнат",
     "roomSettings.useYourGlobalNotificationSettings":
         "Використовувати ваші загальні налаштування сповіщень.",
+    "notificationLevel.all": "Усі",
+    "notificationLevel.mentions": "Згадки",
+    "notificationLevel.mute": "Заглушити",
     "roomSettings.allMessages": "Усі повідомлення",
     "roomSettings.notifyForEveryMessage": "Сповіщати про кожне повідомлення.",
     "roomSettings.mentionsOnly": "Лише згадки",
@@ -3073,8 +3081,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "securitySettings.setUpRecoverySoYourCross":
         "Налаштуйте відновлення, щоб ваша ідентичність перехресного підписування й історія зашифрованих повідомлень зберігалися після виходу на кожному пристрої.",
     "securitySettings.verification": "Верифікація",
-    "securitySettings.loadingEncryptionStatus":
-        "Завантаження стану шифрування…",
     "securitySettings.encryptionStatusUnknownOnThisSession":
         "Стан шифрування в цьому сеансі невідомий.",
     "securitySettings.endToEndEncryption": "Наскрізне шифрування",
@@ -3391,8 +3397,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.confirmDelete": "Підтвердити видалення {name}",
     "themeColorEditor.rename": "Перейменувати",
     "themeColorEditor.delete2": "Видалити {name}",
-    "themeColorEditor.builtInPresetsAreReadOnly":
-        "Вбудовані шаблони лише для читання. Дублюйте, щоб налаштувати:",
+    "themeColorEditor.readOnlyPreset": "Шаблон лише для читання",
     "themeColorEditor.duplicateToCustomize": "Дублювати для налаштування",
     "themeColorEditor.colors": "Кольори",
     "themeColorEditor.backgrounds": "Фони",

@@ -278,6 +278,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/layout/AppSettings.svelte
     "appSettings.closeSettings": "Fechar configurações",
     "appSettings.searchSettings": "Pesquisar configurações…",
+    "appSettings.clearSearch": "Limpar pesquisa",
     "appSettings.searchSettings2": "Pesquisar configurações",
     "appSettings.noSettingsMatch": "Nenhuma configuração encontrada",
     "appSettings.noSettingsMatch2":
@@ -1875,6 +1876,11 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/settings/MessagesMediaSettings.svelte
     "messagesMediaSettings.messages": "Mensagens",
+    "messagesMediaSettings.writing": "Escrita",
+    "messagesMediaSettings.previews": "Prévias",
+    "messagesMediaSettings.viewingMedia": "Ver mídias",
+    "messagesMediaSettings.sendingMedia": "Enviar mídias",
+    "messagesMediaSettings.emojiReactions": "Emojis e reações",
     "messagesMediaSettings.showMatrixIds": "Mostrar IDs Matrix",
     "messagesMediaSettings.showFullMatrixIdsLikeUser":
         "@user:server em vez de nomes de exibição",
@@ -2254,7 +2260,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pluginsSettings.removePlugin": "Remover plugin",
     "pluginsSettings.remove": "Remover {name}",
     "pluginsSettings.browse": "Explorar",
-    "pluginsSettings.loading": "Carregando...",
     "pluginsSettings.noPluginsInThisRepoYet":
         "Nenhum plugin neste repositório ainda.",
     "pluginsSettings.install": "Instalar",
@@ -2920,6 +2925,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettings.noChildRooms": "Nenhuma sala filha",
     "roomSettings.useYourGlobalNotificationSettings":
         "Usar suas configurações globais de notificação.",
+    "notificationLevel.all": "Todas",
+    "notificationLevel.mentions": "Menções",
+    "notificationLevel.mute": "Silenciar",
     "roomSettings.allMessages": "Todas as mensagens",
     "roomSettings.notifyForEveryMessage": "Notificar a cada mensagem.",
     "roomSettings.mentionsOnly": "Somente menções",
@@ -3053,8 +3061,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "securitySettings.setUpRecoverySoYourCross":
         "Configure a recuperação para que sua identidade de assinatura cruzada e seu histórico de mensagens criptografadas sobrevivam a sair da conta em todos os dispositivos.",
     "securitySettings.verification": "Verificação",
-    "securitySettings.loadingEncryptionStatus":
-        "Carregando status da criptografia…",
     "securitySettings.encryptionStatusUnknownOnThisSession":
         "Status da criptografia desconhecido nesta sessão.",
     "securitySettings.endToEndEncryption": "Criptografia de ponta a ponta",
@@ -3399,8 +3405,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.confirmDelete": "Confirmar exclusão de {name}",
     "themeColorEditor.rename": "Renomear",
     "themeColorEditor.delete2": "Excluir {name}",
-    "themeColorEditor.builtInPresetsAreReadOnly":
-        "As predefinições integradas são somente leitura. Duplique para personalizar:",
+    "themeColorEditor.readOnlyPreset": "Predefinição somente leitura",
     "themeColorEditor.duplicateToCustomize": "Duplicar para personalizar",
     "themeColorEditor.colors": "Cores",
     "themeColorEditor.backgrounds": "Fundos",

@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-    fitThumbnail,
-    isAnimatedAttachment,
-    isAnimatedImageInfo,
-    THUMBNAIL_TARGET_BYTES,
-} from "./imageThumbnail";
+import { isAnimatedAttachment, isAnimatedImageInfo } from "./imageThumbnail";
+import { fitThumbnail, THUMBNAIL_TARGET_BYTES } from "./stillThumbnail";
 
 // Fake encoder: bytes scale with pixel count and quality.
 const encoderFor = (bytesPerPixelAtFull: number) =>
