@@ -141,7 +141,7 @@ async function saveImage(srcUrl: string): Promise<void> {
 // Canvas size browsers reliably allow; a bigger original is scaled down.
 const MAX_CANVAS_PIXELS = 16384 * 16384;
 
-/** Re-encode an image as PNG, the format the OS clipboard takes for any
+/** Re-encode an image as PNG, the clipboard format every app takes, for any
  *  source type (an animated image gives its first frame, as Chromium's own
  *  copy does). */
 async function toPng(objectUrl: string): Promise<ArrayBuffer> {
@@ -167,23 +167,41 @@ async function toPng(objectUrl: string): Promise<ArrayBuffer> {
     return blob.arrayBuffer();
 }
 
-/** The original's PNG bytes for "Copy image", or null when the image shown
- *  already is the original (main has copied it as shown). */
-async function originalPng(srcUrl: string): Promise<ArrayBuffer | null> {
+interface CopiedImage {
+    png: ArrayBuffer;
+    /** The original's own bytes when it is a JPEG. */
+    jpeg?: ArrayBuffer;
+    /** What to call the JPEG when it is pasted as a file. */
+    name: string;
+}
+
+/** A JPEG's bytes, by content rather than type; undefined for anything else. */
+async function jpegBytes(objectUrl: string): Promise<ArrayBuffer | undefined> {
+    const blob = await (await fetch(objectUrl)).blob();
+    const h = new Uint8Array(await blob.slice(0, 3).arrayBuffer());
+    if (h[0] !== 0xff || h[1] !== 0xd8 || h[2] !== 0xff) return undefined;
+    return blob.arrayBuffer();
+}
+
+/** The original of the image shown at `srcUrl`, for "Copy image".
+ *  `shownIsOriginal`: the image shown is not a smaller copy. */
+async function originalForCopy(
+    srcUrl: string,
+): Promise<CopiedImage & { shownIsOriginal: boolean }> {
     let src = markedOriginal(srcUrl);
     if (!src) {
         // Unmarked: only a homeserver thumbnail has a bigger original to get.
-        const full = fullSizeUrl(srcUrl);
         const base = getHomeserverBaseUrl();
-        if (full === srcUrl || !base || !isSameOrigin(srcUrl, base))
-            return null;
-        src = { kind: "url", url: full };
+        const url =
+            base && isSameOrigin(srcUrl, base) ? fullSizeUrl(srcUrl) : srcUrl;
+        src = { kind: "url", url };
     }
-    // The tile may be the original already (a small image, a GIF).
-    if (src.kind === "url" && src.url === srcUrl) return null;
+    const shownIsOriginal = src.kind === "url" && src.url === srcUrl;
+    const name = src.name || filenameFor(srcUrl);
     const { url, owned } = await fetchOriginal(src);
     try {
-        return await toPng(url);
+        const png = await toPng(url);
+        return { png, jpeg: await jpegBytes(url), name, shownIsOriginal };
     } finally {
         if (owned) URL.revokeObjectURL(url);
     }
@@ -199,20 +217,19 @@ export function saveContextImage(img: HTMLImageElement): void {
     });
 }
 
-/** Zam's message menu "Copy image": the original (or the image as shown
- *  when that is the original) as PNG on the clipboard. */
+/** Zam's message menu "Copy image": the original as PNG on the clipboard,
+ *  and on desktop a JPEG's own bytes next to it. */
 export async function copyContextImage(img: HTMLImageElement): Promise<void> {
     lastContextImg = new WeakRef(img);
-    const shown = img.currentSrc || img.src;
-    let png = await originalPng(shown);
-    if (!png) {
-        const { url, owned } = await fetchOriginal({ kind: "url", url: shown });
-        try {
-            png = await toPng(url);
-        } finally {
-            if (owned) URL.revokeObjectURL(url);
-        }
+    const { png, jpeg, name } = await originalForCopy(
+        img.currentSrc || img.src,
+    );
+    const writeImage = window.desktop?.contextMenu?.writeImage;
+    if (writeImage) {
+        await writeImage(png, jpeg, name);
+        return;
     }
+    // Browsers refuse image/jpeg here (ClipboardItem.supports is false).
     await navigator.clipboard.write([
         new ClipboardItem({
             "image/png": new Blob([png], { type: "image/png" }),
@@ -245,9 +262,10 @@ export function installDesktopSaveImage(): () => void {
         bridge.onCopyImage?.((id, url) => {
             // Main has already copied the image as shown; this swaps in the
             // original once it is here. On failure the shown one stays.
-            originalPng(url)
-                .then((png) => {
-                    if (png) bridge.copyImageData?.(id, png);
+            originalForCopy(url)
+                .then(({ png, jpeg, name, shownIsOriginal }) => {
+                    if (jpeg || !shownIsOriginal)
+                        bridge.copyImageData?.(id, png, jpeg, name);
                 })
                 .catch((err) =>
                     console.error("Failed to copy full-size image", err),

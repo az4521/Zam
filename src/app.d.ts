@@ -605,7 +605,19 @@ declare global {
                 onCopyImage?: (
                     cb: (id: number, url: string) => void,
                 ) => () => void;
-                copyImageData?: (id: number, png: ArrayBuffer) => void;
+                copyImageData?: (
+                    id: number,
+                    png: ArrayBuffer,
+                    jpeg?: ArrayBuffer,
+                    name?: string,
+                ) => void;
+                /** Put an image on the clipboard as PNG, plus the original's
+                 *  bytes (and a file called `name`) when it is a JPEG. Missing on older builds. */
+                writeImage?: (
+                    png: ArrayBuffer,
+                    jpeg?: ArrayBuffer,
+                    name?: string,
+                ) => Promise<void>;
                 /** Actions for the message under the next right-click; null clears. */
                 setMessageActions: (
                     items:

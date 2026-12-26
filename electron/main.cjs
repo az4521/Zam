@@ -19,6 +19,7 @@ const {
     session,
     desktopCapturer,
     clipboard,
+    ClipboardItem,
     Notification,
     screen,
     powerMonitor,
@@ -46,6 +47,11 @@ const {
     installPermissionHandlers,
     displayRequesterOrigin,
 } = require("./permissions.cjs");
+const { writeClipboardImage } = require("./clipboardImage.cjs");
+const {
+    clipboardFilesSupported,
+    createClipboardFiles,
+} = require("./clipboardFile.cjs");
 const { parseWindowState, fitToDisplays } = require("./windowState.cjs");
 const { registerPluginNative } = require("./pluginNative.cjs");
 const { registerPluginFrames } = require("./pluginFrames.cjs");
@@ -1687,28 +1693,39 @@ ipcMain.on("call:set-active", (e, active, opts) => {
 app.on("will-quit", () => callPriority.restore());
 
 // Right-click "Copy image": main copies the image as shown at once, then the
-// page sends the original's PNG (a tile shows a smaller copy), which replaces
-// it. Only the latest copy's answer counts, and only for a short while, so a
-// slow download can't overwrite something copied since.
+// page sends the original (a tile shows a smaller copy) as PNG, plus its own
+// bytes when it is a JPEG, which replaces it. Only the latest copy's answer
+// counts, and only for a short while, so a slow download can't overwrite
+// something copied since.
+const clipboardFiles = clipboardFilesSupported()
+    ? createClipboardFiles(path.join(app.getPath("userData"), "copied-images"))
+    : null;
+const imageClipboard = { clipboard, ClipboardItem, files: clipboardFiles };
+app.on("will-quit", () => clipboardFiles?.close());
 let copyImageSeq = 0;
 let copyImagePending = null; // { id, at }
 const COPY_IMAGE_WINDOW_MS = 30_000;
-ipcMain.on("context-menu:copy-image-data", (e, id, png) => {
+ipcMain.on("context-menu:copy-image-data", async (e, id, png, jpeg, name) => {
     if (!mainWindow || e.sender !== mainWindow.webContents) return;
     const pending = copyImagePending;
     if (!pending || pending.id !== id) return;
     copyImagePending = null;
     if (Date.now() - pending.at > COPY_IMAGE_WINDOW_MS) return;
-    // Something else copied since (text, another image): leave it.
-    if (clipboard.readImage().isEmpty()) return;
-    let buf;
-    if (png instanceof ArrayBuffer) buf = Buffer.from(png);
-    else if (ArrayBuffer.isView(png))
-        buf = Buffer.from(png.buffer, png.byteOffset, png.byteLength);
-    else return;
-    const img = nativeImage.createFromBuffer(buf);
-    if (img.isEmpty()) return;
-    clipboard.writeImage(img);
+    try {
+        // Something else copied since (text, files): leave it.
+        if (!(await clipboard.has("image/png"))) return;
+        await writeClipboardImage(imageClipboard, { png, jpeg, name });
+    } catch (err) {
+        console.error("Failed to copy full-size image", err);
+    }
+});
+
+// "Copy image" in Zam's own menu, which has the original's bytes at hand.
+ipcMain.handle("context-menu:write-image", async (e, png, jpeg, name) => {
+    if (!mainWindow || e.sender !== mainWindow.webContents)
+        throw new Error("not the main window");
+    if (!(await writeClipboardImage(imageClipboard, { png, jpeg, name })))
+        throw new Error("not a PNG");
 });
 
 // Message actions the renderer offers for the next right-click (see the
@@ -3973,6 +3990,8 @@ function startApp() {
         // Required on Windows for native (Web Notification API) notifications
         // to display and be attributed to the app.
         app.setAppUserModelId(APP_USER_MODEL_ID);
+        // A picture copied just before a crash.
+        clipboardFiles?.wipe();
         // Before any window loads: widgets and embeds are third-party frames
         // and must not inherit Electron's grant-everything default.
         installPermissionHandlers(session.defaultSession, {
