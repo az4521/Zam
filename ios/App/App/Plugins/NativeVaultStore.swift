@@ -309,6 +309,12 @@ final class NativeVaultStore {
                 try stepDone(db, delDb)
             }
         }
+        // SQLite can leave deleted rows readable in the file until something
+        // reuses their pages. A signed-out account's keys must be gone, so the
+        // file is rewritten without them and the write-ahead log emptied.
+        // Best-effort: the rows themselves are deleted either way.
+        try? exec(db, "VACUUM;")
+        try? exec(db, "PRAGMA wal_checkpoint(TRUNCATE);")
         return [:]
     }
 
