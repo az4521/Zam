@@ -30,6 +30,7 @@ import { iosNotificationHookCall } from "$lib/utils/iosNotificationAction";
 import { t } from "$lib/i18n";
 import {
     getIosSideloadPushConfig,
+    refreshPwaPushTags,
     setIosSideloadPushConfig,
 } from "$lib/iosSideloadPush";
 import {
@@ -235,6 +236,8 @@ async function initIosSideloadPush(
     matrixClient: import("matrix-js-sdk").MatrixClient,
 ): Promise<void> {
     const config = getIosSideloadPushConfig();
+    // Lets a call tapped in the push PWA join (resolveZamDeepLink).
+    void refreshPwaPushTags(matrixClient);
     // Bark, ntfy and the push PWA post through their own apps, so this
     // permission does not gate delivery. It covers what Zam shows itself: the
     // icon badge (appBadge.ts) and its own notifications. Asked once a push

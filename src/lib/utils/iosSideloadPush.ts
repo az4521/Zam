@@ -43,6 +43,24 @@ export function findZamPushPwaDevice(
     return null;
 }
 
+/**
+ * The push tags of the account's push PWAs. The PWA is a device of its own with
+ * its own tag, which it registers in its pusher (buildWebPushPusherBody in
+ * apns-pwa/src/helpers.ts). Only the account can read its pushers.
+ */
+export function zamPushPwaTags(pushers: unknown[]): string[] {
+    const tags = new Set<string>();
+    for (const entry of pushers) {
+        if (!findZamPushPwaDevice([entry])) continue;
+        const { data } = entry as {
+            data?: { default_payload?: { zam_tag?: unknown } | null } | null;
+        };
+        const tag = data?.default_payload?.zam_tag;
+        if (isValidPushTag(tag)) tags.add(tag);
+    }
+    return [...tags];
+}
+
 export type IosPushMode = "off" | "bark" | "ntfy" | "pwa";
 
 export interface IosSideloadPushConfig {
@@ -289,4 +307,31 @@ export function buildPushPwaSetupUrl(
     }
     const queryStr = params.toString();
     return queryStr ? `${IOS_PUSH_PWA_URL}#${queryStr}` : IOS_PUSH_PWA_URL;
+}
+
+/**
+ * The account a link is for, and whether it may join the call. Only a link
+ * with the account's push tag, or that of its push PWA, joins: those are random
+ * and known to the push services, while anyone can write a link with a user id.
+ * Without one the room opens, where the call can be answered.
+ */
+export function resolveZamDeepLink(
+    link: { userId?: string; pushTag?: string; joinCall: boolean },
+    accounts: readonly {
+        userId: string;
+        pushTag?: string;
+        pwaPushTags?: readonly string[];
+    }[],
+): { userId: string | undefined; joinCall: boolean } {
+    const tag = link.pushTag;
+    const tagged = tag
+        ? accounts.find(
+              (a) => a.pushTag === tag || a.pwaPushTags?.includes(tag),
+          )?.userId
+        : undefined;
+    const userId = link.userId ?? tagged;
+    return {
+        userId,
+        joinCall: link.joinCall && !!tagged && tagged === userId,
+    };
 }

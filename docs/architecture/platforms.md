@@ -52,6 +52,12 @@ the app's plugins, the iOS counterpart of `MainActivity.java`. Layout, build and
       its own Matrix device with a Web Push pusher (`moe.crafty.matrix.webpush`). Its service worker
       decrypts with the key backup and shows real previews; a tap hands off to the app with
       `moe.crafty.matrix://open?...&account=`.
+    - **Call links.** `call=1` joins the call only when `tag` is the account's push tag
+      or that of its push PWA (`resolveZamDeepLink`), since any app or page can open a link.
+      Otherwise the room opens. The PWA makes a tag of its own and registers it in its pusher; the app
+      reads it from the account's pushers at startup and in the notification settings
+      (`refreshPwaPushTags`). It can't come with the setup link: iOS keeps Safari's storage apart from the
+      Home Screen app's.
       The notification permission (asked once a mode is picked) only covers what Zam shows itself: the
       icon badge (`AppBadgePlugin.swift`, since WKWebView has no Badging API).
 - **Notification actions.** `NotificationActions.swift` registers message, invite and call

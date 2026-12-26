@@ -475,7 +475,11 @@
     import type { NativeNotificationTap } from "$lib/utils/nativeNotificationTap";
     import { Capacitor } from "@capacitor/core";
     import { App } from "@capacitor/app";
-    import { parseZamDeepLinkUrl } from "$lib/utils/iosSideloadPush";
+    import {
+        parseZamDeepLinkUrl,
+        resolveZamDeepLink,
+    } from "$lib/utils/iosSideloadPush";
+    import { getPwaPushTags, refreshPwaPushTags } from "$lib/iosSideloadPush";
     import { isSlidingSyncEnabled } from "$lib/matrix/slidingSyncPref";
 
     // Room shown in the RoomSettings modal (covers both room and space settings).
@@ -3241,13 +3245,18 @@
                 // (idle after 3 min without input) marks the room read and the
                 // relay then clears the provider's notification.
                 noteUserInput();
-                const resolvedUserId =
-                    parsed.userId ??
-                    (parsed.pushTag
-                        ? accountsState.registry.accounts.find(
-                              (a) => a.pushTag === parsed.pushTag,
-                          )?.userId
-                        : undefined);
+                const { userId: resolvedUserId, joinCall } = resolveZamDeepLink(
+                    parsed,
+                    accountsState.registry.accounts.map((a) => ({
+                        userId: a.userId,
+                        pushTag: a.pushTag,
+                        pwaPushTags: getPwaPushTags(a.userId),
+                    })),
+                );
+                // Perhaps a push PWA set up since the last check: this tap only
+                // opens the room, the next one can join.
+                if (parsed.joinCall && !joinCall && parsed.pushTag)
+                    void refreshPwaPushTags(getClient());
                 if (!resolvedUserId && parsed.pushTag) {
                     console.warn(
                         "[push] deep link pushTag not found in account registry:",
@@ -3257,7 +3266,7 @@
                 openRoomFromNotification(
                     parsed.roomId,
                     resolvedUserId,
-                    parsed.joinCall,
+                    joinCall,
                     parsed.eventId,
                 );
             };

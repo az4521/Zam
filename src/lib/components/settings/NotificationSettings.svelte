@@ -60,6 +60,7 @@
     import { isIos } from "$lib/utils/mobileNative";
     import {
         getIosSideloadPushConfig,
+        savePwaPushTags,
         setIosSideloadPushConfig,
     } from "$lib/iosSideloadPush";
     import {
@@ -126,6 +127,8 @@
         try {
             const res = await (client as any).getPushers();
             const pushers = Array.isArray(res?.pushers) ? res.pushers : [];
+            const ownUserId = client.getUserId();
+            if (ownUserId) savePwaPushTags(ownUserId, pushers);
             const found = findZamPushPwaDevice(pushers);
             if (!found) {
                 iosPwaDeviceId = null;

@@ -114,7 +114,8 @@ unencrypted through the gateway" toggle drops that, and the relay then shows sen
 
 Taps open `moe.crafty.matrix://open?room=&event=&tag=[&call=1][&account=]`. `parseZamDeepLinkUrl`
 reads it and `handleZamDeepLink` (`AppShell.svelte`) maps `tag` (or `account`) to the signed-in
-account, switching to it first if another one is active.
+account, switching to it first if another one is active. `call=1` joins the call only when `tag` is that
+account's push tag or its push PWA's (read from the account's pushers); otherwise the room opens.
 
 The notification permission is asked once a push mode is picked. It covers what Zam shows itself:
 the icon badge (`AppBadgePlugin.swift`; WKWebView has no Badging API).

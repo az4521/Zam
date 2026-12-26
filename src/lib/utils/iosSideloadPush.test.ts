@@ -3,7 +3,9 @@
  * Strictly no em dashes.
  */
 
-import { describe, it, expect } from "vitest";
+import { beforeEach, describe, it, expect } from "vitest";
+import { buildWebPushPusherBody } from "../../../apns-pwa/src/helpers";
+import { getPwaPushTags, refreshPwaPushTags } from "$lib/iosSideloadPush";
 import {
     validateBarkUrl,
     validateNtfyUrl,
@@ -12,9 +14,11 @@ import {
     iosSideloadAppId,
     buildIosSideloadPusherData,
     parseZamDeepLinkUrl,
+    resolveZamDeepLink,
     buildPushPwaSetupUrl,
     isDefaultRelayAllowedHost,
     findZamPushPwaDevice,
+    zamPushPwaTags,
     DEFAULT_RELAY_ALLOWED_HOSTS,
     IOS_BARK_APP_ID,
     IOS_NTFY_APP_ID,
@@ -231,5 +235,91 @@ describe("iosSideloadPush validation and parsing", () => {
             deviceId: "PWA123",
             displayName: "Zam Push (PWA123)",
         });
+    });
+});
+
+describe("zamPushPwaTags", () => {
+    // What the PWA registers is what must be read back.
+    const pwaPusher = (pushTag: string) =>
+        buildWebPushPusherBody({
+            p256dh: "key",
+            appId: "moe.crafty.matrix.webpush",
+            deviceId: "PWA123",
+            pushGatewayUrl: "https://push.example.com/_matrix/push/v1/notify",
+            endpoint: "https://web.push.example.com/x",
+            authKey: "auth",
+            pushTag,
+        });
+    const tag = "abcdefghijklmnopqrstuv";
+
+    it("reads the tags of push PWAs only", () => {
+        expect(
+            zamPushPwaTags([
+                null,
+                pwaPusher(tag),
+                pwaPusher(tag),
+                pwaPusher("short"),
+                { ...pwaPusher("z".repeat(22)), device_display_name: "Phone" },
+                { device_display_name: "Zam Push (OLD)", data: null },
+            ]),
+        ).toEqual([tag]);
+    });
+});
+
+describe("saved push PWA tags", () => {
+    const tag = "abcdefghijklmnopqrstuv";
+    const pushers = [
+        {
+            device_display_name: "Zam Push (PWA123)",
+            data: { default_payload: { zam_tag: tag } },
+        },
+    ];
+    const client = (getPushers: () => Promise<unknown>) =>
+        ({ getUserId: () => "@a:x", getPushers }) as never;
+
+    beforeEach(() => localStorage.clear());
+
+    it("keeps them per account until the PWA is gone", async () => {
+        await refreshPwaPushTags(client(() => Promise.resolve({ pushers })));
+        expect(getPwaPushTags("@a:x")).toEqual([tag]);
+        expect(getPwaPushTags("@b:x")).toEqual([]);
+        await refreshPwaPushTags(client(() => Promise.reject(new Error("x"))));
+        expect(getPwaPushTags("@a:x")).toEqual([tag]);
+        await refreshPwaPushTags(
+            client(() => Promise.resolve({ pushers: [] })),
+        );
+        expect(getPwaPushTags("@a:x")).toEqual([]);
+    });
+});
+
+describe("resolveZamDeepLink", () => {
+    const accounts = [{ userId: "@a:x", pushTag: "tag-a" }, { userId: "@b:x" }];
+
+    it("joins a call with the tag of the account's push PWA", () => {
+        const withPwa = [
+            { userId: "@a:x", pushTag: "tag-a", pwaPushTags: ["pwa-a"] },
+            { userId: "@b:x", pushTag: "tag-b", pwaPushTags: [] },
+        ];
+        const link = { pushTag: "pwa-a", joinCall: true };
+        expect(
+            resolveZamDeepLink({ ...link, userId: "@a:x" }, withPwa),
+        ).toEqual({ userId: "@a:x", joinCall: true });
+        expect(
+            resolveZamDeepLink({ ...link, userId: "@b:x" }, withPwa),
+        ).toEqual({ userId: "@b:x", joinCall: false });
+    });
+
+    it("joins a call only with the account's push tag", () => {
+        expect(
+            resolveZamDeepLink({ pushTag: "tag-a", joinCall: true }, accounts),
+        ).toEqual({ userId: "@a:x", joinCall: true });
+        for (const link of [
+            { userId: "@a:x" },
+            { userId: "@a:x", pushTag: "other" },
+            { userId: "@b:x", pushTag: "tag-a" },
+        ])
+            expect(
+                resolveZamDeepLink({ ...link, joinCall: true }, accounts),
+            ).toEqual({ userId: link.userId, joinCall: false });
     });
 });
