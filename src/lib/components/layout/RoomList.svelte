@@ -20,7 +20,7 @@
         leaveRoom,
         acceptInvite,
         rejectInvite,
-        getInviteSender,
+        isDirectInvite,
         canOpenSpaceSettings,
         getRoom,
         isJoinedNow,
@@ -176,6 +176,7 @@
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import QuickActions from "$lib/components/layout/QuickActions.svelte";
     import PendingJoins from "$lib/components/layout/PendingJoins.svelte";
+    import DmInviteList from "$lib/components/layout/DmInviteList.svelte";
     import VoiceCallPanel from "$lib/components/layout/VoiceCallPanel.svelte";
     import CallParticipantMenu from "$lib/components/layout/CallParticipantMenu.svelte";
     import { longPress } from "$lib/actions/longPress";
@@ -1250,6 +1251,14 @@
         (void roomsState.roomsTick, isRoomListLoading()),
     );
 
+    // DM invites sit at the top of Home, or of its DMs section when split.
+    const dmInvites = $derived(
+        roomsState.activeSpaceId === null && (!splitHome || dmHomeView)
+            ? (void roomsState.roomsTick,
+              roomsState.invitedRooms.filter(isDirectInvite))
+            : [],
+    );
+
     // The DM section of the channel layout (classic lists DMs in its own list).
     // With Home split it shows only in Home's DMs section.
     const showDMs = $derived(
@@ -1968,6 +1977,8 @@
                 {/if}
             </button>
         {/if}
+
+        <DmInviteList rooms={dmInvites} />
 
         <!-- Who's in this room's call — rendered under the room's own row.
              Replaces the old participant-count badge. -->

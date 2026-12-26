@@ -2596,6 +2596,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Data de criação (mais recentes primeiro)",
     "roomList.searchMessages": "Pesquisar mensagens",
     "roomList.pendingInvites": "Convites pendentes",
+    "roomList.wantsToMessageYou": "Quer falar com você",
+    "roomList.showAllInvites": "Ver todos os {count} convites",
     "roomList.inVoice": "{name} - em voz",
     "roomList.orderValue": "Valor de ordem",
     "roomList.roomSettings": "Configurações da sala",

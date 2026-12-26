@@ -68,6 +68,7 @@ import { VerificationPhaseValue } from "$lib/utils/verification";
 import { getClient } from "$lib/matrix/runtime";
 import { attachKeyBackfill } from "$lib/matrix/keyBackfill";
 import { attachFileTransfer } from "$lib/matrix/fileTransfer";
+import { attachInvitePreviews } from "$lib/matrix/invitePreview";
 import { installRekeyRepair } from "$lib/matrix/rekeyRepair";
 import {
     ROOM_ENCRYPTION_EVENT_TYPE,
@@ -194,6 +195,7 @@ export async function waitForCryptoEngineIdle(
 // Teardown for the key backfill attached to the running engine's client.
 let detachKeyBackfill: (() => void) | null = null;
 let detachFileTransfer: (() => void) | null = null;
+let detachInvitePreviews: (() => void) | null = null;
 
 // How many times initCrypto tries to start the engine, and the pause before
 // each retry. Most failures are passing (the WASM download, an IndexedDB
@@ -457,6 +459,8 @@ export async function initCrypto(
     detachKeyBackfill = null;
     detachFileTransfer?.();
     detachFileTransfer = null;
+    detachInvitePreviews?.();
+    detachInvitePreviews = null;
     // Session expiry drops back to the login view in place (no reload), so a
     // re-login re-enters here in the same JS context — against a fresh crypto
     // store that knows nothing about sender devices. Verdicts memoised for the
@@ -552,6 +556,7 @@ export async function initCrypto(
         attachSecurityListeners(client);
         detachKeyBackfill = attachKeyBackfill(client);
         detachFileTransfer = attachFileTransfer(client);
+        detachInvitePreviews = attachInvitePreviews(client);
         // Every send goes through the backend's encryptEvent, which throws when
         // the room has no in-memory encryptor. Configure the room first.
         installEncryptGuard(cryptoApi as CryptoSyncHooks | null);

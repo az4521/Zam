@@ -326,6 +326,12 @@ so (`isRoomEncryptedForSend`, `crypto.ts`), so an attachment is encrypted exactl
 Incoming and own encrypted media decrypt through `fetchDecryptedAttachmentBlob` (`media.ts`), which
 checks the ciphertext hash before anything is shown; encrypted videos play from an object URL.
 
+**DM invite previews** (`matrix/invitePreview.ts`, `utils/invitePreview.ts`). An invitee can't read the
+room until they join, so the first message of a draft DM is also sent to their sessions as an
+Olm-encrypted `moe.crafty.zam.invite_preview` to-device message. The receiving Zam shows it on the invite
+only when its sender is the inviter, and drops it once the invite is answered. Previews live in IndexedDB
+because the push decryptor can be the one to receive them.
+
 ### Native vault (`nativeVault.ts`, `idbMirror.ts`)
 
 A small copy of what must survive Chromium storage loss, kept outside Chromium. It holds the

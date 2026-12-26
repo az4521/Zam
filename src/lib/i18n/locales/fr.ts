@@ -2430,6 +2430,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.roomSortCreatedNewest": "Date de création (plus récents d'abord)",
     "roomList.searchMessages": "Rechercher des messages",
     "roomList.pendingInvites": "Invitations en attente",
+    "roomList.wantsToMessageYou": "Souhaite vous écrire",
+    "roomList.showAllInvites": "Afficher les {count} invitations",
     "roomList.inVoice": "{name} - en vocal",
     "roomList.orderValue": "Valeur d'ordre",
     "roomList.roomSettings": "Paramètres du salon",

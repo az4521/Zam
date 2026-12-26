@@ -2388,6 +2388,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.roomSortCreatedNewest": "创建时间（最新优先）",
     "roomList.searchMessages": "搜索消息",
     "roomList.pendingInvites": "待处理的邀请",
+    "roomList.wantsToMessageYou": "想给你发消息",
+    "roomList.showAllInvites": "显示全部 {count} 个邀请",
     "roomList.inVoice": "{name} - 语音中",
     "roomList.orderValue": "排序值",
     "roomList.roomSettings": "房间设置",

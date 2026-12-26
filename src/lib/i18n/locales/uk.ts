@@ -2622,6 +2622,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.roomSortCreatedNewest": "За датою створення (спочатку нові)",
     "roomList.searchMessages": "Пошук повідомлень",
     "roomList.pendingInvites": "Запрошення в очікуванні",
+    "roomList.wantsToMessageYou": "Хоче вам написати",
+    "roomList.showAllInvites": "Показати всі запрошення ({count})",
     "roomList.inVoice": "{name} - у голосовому",
     "roomList.orderValue": "Значення порядку",
     "roomList.roomSettings": "Налаштування кімнати",

@@ -31,6 +31,7 @@
         addRoomToSpace,
         canAddRoomToSpace,
         canInviteToRoom,
+        isDirectInvite,
         getRoomShareLink,
         markSpaceAsRead,
         getRoomNotificationSetting,
@@ -193,12 +194,13 @@
     };
 
     /** Unread and mention state across some of Home's rooms. */
-    function homeNotifsOf(lists: Room[][]): HomeNotifs {
+    /** Unanswered invites count too: they are easy to miss from a space. */
+    function homeNotifsOf(lists: Room[][], invites: number): HomeNotifs {
         void roomsState.unreadTick;
-        let unread = false;
-        let highlight = false;
+        let unread = invites > 0;
+        let highlight = invites > 0;
         let loud = false;
-        const redCounts: number[] = [];
+        const redCounts: number[] = [invites];
         const pingCounts: number[][] = [];
         for (const list of lists) {
             for (const r of list) {
@@ -225,18 +227,25 @@
         };
     }
 
+    const dmInviteCount = $derived(
+        (void roomsState.roomsTick,
+        roomsState.invitedRooms.filter(isDirectInvite).length),
+    );
+
     // With Home split, its badge counts the rooms only; the DM button counts
-    // the DMs.
+    // the DMs. Invites are split the same way.
     function getHomeNotifs(): HomeNotifs {
-        return homeNotifsOf(
-            settingsState.splitHomeDms
-                ? [roomsState.orphanRooms]
-                : [roomsState.orphanRooms, roomsState.directRooms],
-        );
+        const invites = roomsState.invitedRooms.length;
+        return settingsState.splitHomeDms
+            ? homeNotifsOf([roomsState.orphanRooms], invites - dmInviteCount)
+            : homeNotifsOf(
+                  [roomsState.orphanRooms, roomsState.directRooms],
+                  invites,
+              );
     }
 
     function getDmNotifs(): HomeNotifs {
-        return homeNotifsOf([roomsState.directRooms]);
+        return homeNotifsOf([roomsState.directRooms], dmInviteCount);
     }
 
     // ── Voice presence: who is in a call, and who we know is screen sharing ──

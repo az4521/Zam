@@ -311,7 +311,7 @@
         /** Lazily create/resolve the room on first send when `roomId` is empty. */
         ensureRoom?: () => Promise<string | null>;
         /** Fired once a message in a lazily-created room has been sent. */
-        onRoomSent?: (roomId: string) => void;
+        onRoomSent?: (roomId: string, text?: string) => void;
     }
 
     let {
@@ -1865,7 +1865,7 @@
             // The reply was used (or, for /me, dropped) — clear it so the
             // banner doesn't leak onto the user's next message.
             if (replyTarget) onCancelReply?.();
-            if (!roomId) onRoomSent?.(targetRoomId);
+            if (!roomId) onRoomSent?.(targetRoomId, plainBody);
             await tick();
             snapTimelineToBottom();
         } catch (err) {
@@ -2450,7 +2450,7 @@
             queueMessage(targetRoomId, content);
             if (replyToEvent) onCancelReply?.();
             createThreadArmed = false;
-            if (!roomId) onRoomSent?.(targetRoomId);
+            if (!roomId) onRoomSent?.(targetRoomId, trimmed);
             isSending = false;
             textareaEl?.focus();
             return;
@@ -2517,7 +2517,7 @@
                 );
             });
             if (filesToSend.length === 0) {
-                if (!roomId) onRoomSent?.(targetRoomId);
+                if (!roomId) onRoomSent?.(targetRoomId, trimmed);
                 isSending = false;
                 await tick();
                 snapTimelineToBottom();
@@ -2678,7 +2678,7 @@
             }
             const failure = galleryFailure ?? restFailure;
             if (failure) throw failure.error;
-            if (!roomId) onRoomSent?.(targetRoomId);
+            if (!roomId) onRoomSent?.(targetRoomId, trimmed);
             // Snap scroll to bottom after input shrinks — prevents content from drifting up
             await tick();
             snapTimelineToBottom();

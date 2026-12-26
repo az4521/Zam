@@ -1,6 +1,7 @@
 import { tForPlatform } from "$lib/i18n/appText";
 import { t } from "$lib/i18n";
 import { clearPrivateAccountDataLocal } from "$lib/utils/privateAccountDataStorage";
+import { clearInvitePreviews } from "$lib/utils/invitePreview";
 import { clearThemeCacheLocal } from "$lib/utils/themeStorage";
 import {
     groupReactionDetails,
@@ -2879,6 +2880,7 @@ export async function logout(): Promise<void> {
         if (userId) {
             clearPrivateAccountDataLocal(userId);
             clearThemeCacheLocal(userId);
+            void clearInvitePreviews(userId);
         }
         // Remember the wipe BEFORE attempting it. `clearStores()` hangs forever
         // when another tab holds the crypto IndexedDB open (its `onblocked`
@@ -11680,8 +11682,7 @@ export async function acceptInvite(roomId: string): Promise<void> {
     // Read whether this invite is a direct (1:1) chat and who sent it BEFORE
     // joining — once we join, the invite membership we inspect is superseded.
     const inviteRoom = matrixClient.getRoom(roomId);
-    const me = inviteRoom?.getMember(matrixClient.getUserId()!);
-    const isDirect = me?.events.member?.getContent().is_direct === true;
+    const isDirect = !!inviteRoom && isDirectInvite(inviteRoom);
     const inviter = inviteRoom ? getInviteSender(inviteRoom) : null;
     // Membership keeps reading "invite" until the join comes back over /sync;
     // claim the room as landable meanwhile so no refresh moves the user off it.
@@ -11867,6 +11868,13 @@ export function getKnockedRooms(): Room[] {
 export async function cancelKnock(roomId: string): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
     await matrixClient.leave(roomId);
+}
+
+/** Whether our pending invite to `room` is for a direct chat. */
+export function isDirectInvite(room: Room): boolean {
+    const me = matrixClient?.getUserId();
+    const event = me ? room.getMember(me)?.events.member : undefined;
+    return event?.getContent().is_direct === true;
 }
 
 export function getInviteSender(room: Room): string | null {

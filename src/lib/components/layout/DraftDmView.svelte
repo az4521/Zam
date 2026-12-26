@@ -10,6 +10,7 @@
         retryRoomFollowUp,
     } from "$lib/matrix/client";
     import { isRoomEncrypted } from "$lib/matrix/crypto";
+    import { sendInvitePreview } from "$lib/matrix/invitePreview";
     import {
         roomsState,
         setActiveRoom,
@@ -151,8 +152,11 @@
         return entry.promise;
     }
 
-    function handleRoomSent(roomId: string) {
+    function handleRoomSent(roomId: string, text?: string) {
         sending = false;
+        // They can't read the room until they accept the invite, so their Zam
+        // gets the text to show on it.
+        if (text) void sendInvitePreview(roomId, userId, text);
         if (roomsState.draftDm?.userId === userId) setActiveRoom(roomId);
     }
 

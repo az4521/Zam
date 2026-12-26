@@ -2605,6 +2605,8 @@ export const en = {
     "roomList.roomSortCreatedNewest": "Date created (newest first)",
     "roomList.searchMessages": "Search Messages",
     "roomList.pendingInvites": "Pending Invites",
+    "roomList.wantsToMessageYou": "Wants to message you",
+    "roomList.showAllInvites": "Show all {count} invites",
     "roomList.inVoice": "{name} - in voice",
     "roomList.orderValue": "Order value",
     "roomList.roomSettings": "Room settings",

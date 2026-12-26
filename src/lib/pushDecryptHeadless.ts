@@ -17,6 +17,7 @@
 
 import {
     DecryptionSettings,
+    DecryptedToDeviceEvent,
     DeviceLists,
     OlmMachine,
     RoomId,
@@ -32,6 +33,11 @@ import {
     refreshStoredAccount,
 } from "./utils/headlessTokenRefresh";
 import { parseRegistry } from "./utils/accounts";
+import {
+    INVITE_PREVIEW_TYPE,
+    parseInvitePreview,
+    storeInvitePreview,
+} from "./utils/invitePreview";
 import {
     mergeNewerTokens,
     pickRecoveredRegistry,
@@ -273,13 +279,47 @@ async function receivePendingToDevice(
     }
 
     if (!events.length) return false;
-    await machine.receiveSyncChangesMsc4186(
+    const processed: unknown[] = await machine.receiveSyncChangesMsc4186(
         JSON.stringify(events),
         new DeviceLists(),
         new Map(),
         undefined,
     );
+    await keepInvitePreviews(processed, params.userId);
     return true;
+}
+
+/**
+ * The app still gets these messages from its own sync, but an Olm message
+ * decrypts only once and that was just now. Room keys are in the store; an
+ * invite preview would be lost, so keep it where the app looks for it.
+ */
+async function keepInvitePreviews(
+    processed: unknown[],
+    ownUserId: string,
+): Promise<void> {
+    for (const item of processed) {
+        if (!(item instanceof DecryptedToDeviceEvent)) continue;
+        try {
+            const event = JSON.parse(item.rawEvent) as {
+                type?: unknown;
+                sender?: unknown;
+                content?: unknown;
+            };
+            if (event.type !== INVITE_PREVIEW_TYPE) continue;
+            const parsed = parseInvitePreview(event.content);
+            const sender = event.sender;
+            if (!parsed || typeof sender !== "string" || sender === ownUserId)
+                continue;
+            await storeInvitePreview(ownUserId, parsed.roomId, {
+                sender,
+                body: parsed.body,
+                at: Date.now(),
+            });
+        } catch (e) {
+            trace("invite preview", e);
+        }
+    }
 }
 
 /**

@@ -20,6 +20,7 @@
         setShowAnyway,
     } from "$lib/stores/inviteBlocking.svelte";
     import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
+    import { getInvitePreview } from "$lib/stores/invitePreviews.svelte";
     import { shouldShowInviteAvatars } from "$lib/stores/mediaPreview.svelte";
 
     interface Props {
@@ -167,6 +168,7 @@
                     {@const busy = busyIds.has(room.roomId)}
                     {@const sender = getInviteSender(room)}
                     {@const topic = getRoomTopic(room)}
+                    {@const preview = getInvitePreview(room.roomId, sender)}
                     <div
                         class="flex rounded-lg bg-zam-backgroundSecondary border border-zam-divider {isMobile
                             ? 'flex-wrap gap-2.5 p-3 items-center'
@@ -215,6 +217,13 @@
                                         {topic}
                                     </p>
                                 {/if}
+                            {/if}
+                            {#if preview}
+                                <p
+                                    class="text-sm text-zam-textSecondary mt-0.5 break-words line-clamp-3"
+                                >
+                                    {@html renderPlainTextWithTwemoji(preview)}
+                                </p>
                             {/if}
                         </div>
                         <div
