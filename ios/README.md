@@ -5,7 +5,7 @@ Android targets. Native code is limited to what the web layer cannot do itself: 
 CallKit, the icon badge, and the iOS ports of the Capacitor plugins under `App/App/Plugins/`. The
 app is sideloaded (AltStore / SideStore), so it gets no APNs pushes: notifications come from Bark,
 ntfy or the Zam push PWA (see "Push" below and [SIDELOAD_PUSH.md](SIDELOAD_PUSH.md)). The APNs
-notification service extension is kept in the project for a store build but stripped from the IPA. Design context is in `ARCHITECTURE.md` ("iOS native").
+notification service extension is kept in the project for a store build but stripped from the IPA. Design context is in [docs/architecture/platforms.md](../docs/architecture/platforms.md).
 
 ## Layout
 

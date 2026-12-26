@@ -1,0 +1,65 @@
+# Notifications and push
+
+## Notifications
+
+A message whose push actions carry the `sound` tweak is "loud".
+
+1. The timeline subscriber in `AppShell` plays the ping and records every notifying event.
+2. The room — and every space/folder containing it — shows a red unread indicator.
+3. If the actions **also** carry the `highlight` tweak, the message renders highlighted in the
+   timeline. That is a distinct predicate on purpose — the default DM rule sets `sound` with no
+   `highlight`, so treating them as one painted every message in a DM as a mention.
+4. The inbox panel lists them, server-backed via `/notifications` once a probe succeeds; an
+   unknown, unsupported or errored probe all render the local store.
+5. Receipt events clear entries the user has now read.
+
+Page notifications, service-worker notifications and native notifications (Android, iOS) are **three separate
+domains**. Anything that clears or routes a notification has to address all three, and a routing
+decision must check which account the notification belongs to.
+
+## Push
+
+Three paths — foreground (in-app Notification API), background web/PWA (VAPID web push →
+`static/sw.js`), and background native: Android (FCM → `MatrixMessagingService.java`) or iOS
+(sideloaded, so no APNs of its own: Bark, ntfy or the push PWA, see [iOS](platforms.md#ios-ios)). The web and
+Android paths need a Sygnal gateway, and **both have live fallbacks compiled in**; the iOS Bark and
+ntfy pushes go through Sygnal's relay pushkin (`sygnal/zam_relay_pushkin.py`). See
+[ANDROID_PUSH_SETUP.md](../../ANDROID_PUSH_SETUP.md), which carries the wire shapes and the effective defaults.
+
+Decrypting an Android push: the running page is asked first (`PushDecryptPlugin` →
+`pushDecrypt.ts`), else a hidden WebView opens the crypto store itself
+(`HeadlessDecryptor.java` → `pushDecryptHeadless.ts`), but only while no page holds the store's
+Web Lock. **The page's JavaScript does not run while the app is in the background**: the WebView
+holds a push's request until the activity resumes, even when Android thaws the renderer for the
+push. So `backgroundRelease.ts` has the page let go after 10s hidden (unless a call, upload, outbox
+send, live location share or voice recording is running): it stops the client and, once every
+call already running inside the crypto engine has finished (`waitForCryptoEngineIdle`, which counts
+them by wrapping `OlmMachine`'s methods), releases the lock, and the hidden decryptor handles every
+push. Coming back restarts crypto in place
+(`restartCrypto` clears the SDK's stopped engine and the client handlers bound to it, then
+`initCrypto` again, waiting for the lock) and sync through the root page's `restartSync`. If that
+fails the app reloads, with drafts carried across in sessionStorage. Logcat tag `PushDecrypt`
+shows each push's path and the page's stage timings.
+
+## Service worker (`static/sw.js`)
+
+`initServiceWorker()` lives in `client.ts` but is called from the route on login/restore. The
+worker has four jobs:
+
+1. **Auth store** — holds the access token in an IndexedDB `matrix-sw/auth` store, fed by
+   `postMessage` (`SET_AUTH` / `CLEAR_AUTH` / `SET_NOTIF_PRIVACY`). Writes are serialized through a
+   promise chain so concurrent handlers can't persist out of order.
+2. **Media auth** — Matrix media needs an `Authorization: Bearer` header that `<img src>` can't
+   send, so the worker injects it. Deliberately narrow: only pathnames under
+   `/_matrix/client/v1/media/`, only element-initiated requests, and only when no `Authorization`
+   header is already present, so the token can't leak onto other homeserver APIs.
+3. **A no-referrer proxy** for `video.twimg.com`.
+4. **Web push** — receives Sygnal's `event_id_only` payloads, re-fetches the event to build a real
+   notification, honours the mirrored "hide message text" privacy flag, and clears a room's
+   notification when the unread count reaches zero.
+
+It also mirrors, **by hand**, `src/lib/utils/activeSession.ts` (the account-data heartbeat that
+suppresses notifications on idle devices). `MAX_FUTURE_SKEW_MS` and `MAX_GRACE_MS` are copied into
+`static/sw.js`, `MatrixMessagingService.java` and the iOS notification service extension. The copies
+must move together: `scripts/check-active-session-sync.mjs` runs in `npm run build` and fails the build
+when any of them drifts. `activeSession.test.ts` pins the TypeScript constants.

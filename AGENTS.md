@@ -8,9 +8,27 @@ ships to the web/PWA, Electron (`electron/`), and Android and iOS via Capacitor 
 
 ownership: instrumental
 
-**Read [ARCHITECTURE.md](ARCHITECTURE.md) before non-trivial work.** It is the authoritative
-design document (data flow, SDK boundary, stores, UI slot system, subsystems such as E2EE, calls,
-push, service worker, plugins, updates). This file only summarises what you need most often.
+This file summarises what you need most often. The design of each area is described in its own
+document in `docs/architecture/`. **Before non-trivial work in an area, read its document**, and
+leave the others unread:
+
+- `sdk-boundary.md`: which modules may use matrix-js-sdk, checking the client after an await
+- `stores.md`: the rune stores and what is saved on the device
+- `ui.md`: modals, sheets and sidebars, phone and desktop variants, shortcuts, back button, settings
+- `accounts.md`: sign-in (OAuth, SSO, password), refresh tokens, several accounts
+- `encryption.md`: E2EE, encrypted attachments, invite previews, the native vault
+- `messages.md`: threads, live location, polls, blocked and ignored people
+- `search.md`: the local message index for encrypted rooms
+- `notifications.md`: pings, push on each platform, the service worker
+- `calls.md`: MatrixRTC, LiveKit, the mesh, the call window
+- `widgets.md`: room widgets, their permissions and windows
+- `plugins.md`: the `zam` host API, loading, sync, call transports, sockets
+- `updates.md`: web, desktop and Android updates, signed bundles
+- `platforms.md`: the Electron, Android and iOS code around the web app
+- `development.md`: security rules, testing, building, all conventions
+
+[ARCHITECTURE.md](ARCHITECTURE.md) is the overview: source tree, routing and data flow. When a change
+makes a document wrong, update it in the same change.
 
 ## Commands
 

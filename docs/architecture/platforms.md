@@ -1,0 +1,80 @@
+# Desktop, Android and iOS apps
+
+## Electron (`electron/main.cjs`)
+
+Serves the static `build/` over a small local HTTP server with SPA fallback, on a **persisted
+port** — localStorage is origin-keyed and the session lives there, so a changing port would log the
+user out. Single window plus tray with close-to-tray, a single-instance lock, `electron-updater`
+with `autoDownload` off behind `updates:*` IPC, and screen-share via `setDisplayMediaRequestHandler`
+round-tripped to an in-app picker. `preload.cjs` exposes exactly `window.desktop = { showWindow,
+updates, screenShare }`. Plugins' raw sockets run in main through `pluginSockets.cjs` (see [Plugin system](plugins.md)).
+
+## Android
+
+`MatrixMessagingService.java` is a `FirebaseMessagingService` that enriches data-only Sygnal pushes
+by calling the homeserver with the credentials `src/lib/nativeSession.ts` mirrors into
+SharedPreferences. `ApkUpdaterPlugin.java` is a custom Capacitor plugin that downloads an APK and
+hands it to the system installer. `WindowColorPlugin.java` colours the window behind the system bars,
+which shows on WebViews before 140: Capacitor keeps the page clear of the bars there.
+`MainActivity.java` registers the plugin and routes notification
+taps into the web layer.
+
+## iOS (`ios/`)
+
+A Capacitor 8 project built with Swift Package Manager (no CocoaPods). It has three targets: `App`,
+`NotificationService` (a `UNNotificationServiceExtension`) and `ShareExtension`. The IPA is
+**sideloaded** (AltStore / SideStore, free Apple ID), so it has no `aps-environment` entitlement and
+`ios.yml` strips `NotificationService.appex` from it; the extension only matters for a future store
+build. `ios/App/Shared/`
+(`AppGroup.swift`, `MatrixSession.swift`) compiles into all three. `ZamViewController.swift` registers
+the app's plugins, the iOS counterpart of `MainActivity.java`. Layout, build and signing are in
+[ios/README.md](../../ios/README.md).
+
+- **Storage.** The web layer writes the session, account and notification settings through
+  `@capacitor/preferences` (`UserDefaults.standard`, `CapacitorStorage.` prefix).
+  `AppDelegate.mirrorSharedPreferences` copies `AppGroup.mirroredKeys` into the App Group defaults,
+  which the extensions read. The App Group id is read from `ALTAppGroups` in Info.plist, so a
+  re-signed AltStore or SideStore build works.
+- **Push.** A sideloaded app gets no APNs pushes, so `initPush` takes `initIosSideloadPush`
+  (`push.ts`) and the user picks a provider in Settings -> Notifications
+  (`src/lib/utils/iosSideloadPush.ts`, stored under `zam_ios_sideload_push`):
+    - **Bark** / **ntfy**: an HTTP pusher (app id `moe.crafty.matrix.ios.bark` / `.ios.ntfy`, pushkey =
+      the user's Bark or ntfy URL, `format: event_id_only` unless the user turns on "send unencrypted
+      through the gateway"). Sygnal's `zam_relay_pushkin.py` turns the Matrix push into a Bark or ntfy
+      request. With `event_id_only` the banner is generic ("New message" / "Incoming call"); with
+      content it shows sender, room and text (encrypted rooms still "Encrypted message", and
+      `zam_hide_body` drops the text). Bark gets `call=1` + `level=timeSensitive` for calls (a 30 s
+      ringtone) and `id` / `delete` per room; ntfy gets `Priority: urgent` for calls and one
+      `X-Sequence-ID` per room and account, cleared with `PUT /<topic>/<seq>/clear` when the room is
+      read. The tap opens `moe.crafty.matrix://open?room&event&tag[&call=1]`; `tag` names the
+      account (the registry's push tag), and `handleZamDeepLink` in `AppShell.svelte` switches to it.
+    - **Push PWA** (`apns-pwa/`, `https://zam.crafty.moe/apns_pwa/`): a Home Screen web app that is
+      its own Matrix device with a Web Push pusher (`moe.crafty.matrix.webpush`). Its service worker
+      decrypts with the key backup and shows real previews; a tap hands off to the app with
+      `moe.crafty.matrix://open?...&account=`.
+      The notification permission (asked once a mode is picked) only covers what Zam shows itself: the
+      icon badge (`AppBadgePlugin.swift`, since WKWebView has no Badging API).
+- **Notification actions.** `NotificationActions.swift` registers message, invite and call
+  categories. They apply to notifications Zam posts itself (the stripped extension's); Bark, ntfy and
+  PWA notifications belong to those apps and carry no Zam actions.
+- **Share.** `ShareExtension` stages shared text, URLs and files in the App Group `ShareInbox`.
+  `ShareInbox.swift` moves the files into `tmp/SharedIncoming` and calls `window.__matrixShare` when the
+  app becomes active.
+- **Calls.** CallKit runs in `CallServicePlugin.swift`. There is no PushKit VoIP ringing: incoming
+  calls arrive as time-sensitive notifications, and CallKit rings only while the app is in the
+  background.
+- **Proxy.** `ProxyPlugin` needs iOS 17 (`WKWebsiteDataStore.proxyConfigurations`). Below 17 the
+  settings are stored and the proxy reports "Proxy needs iOS 17 or later".
+- **Not on iOS.** Screen share, UnifiedPush, APK and web-bundle updates, the Android-only plugins, and
+  native code inside Zam plugins (`PluginNative`).
+- **Build and CI.** `npx cap sync ios`, then open `ios/App/App.xcodeproj`. New Swift files must be added
+  to their target in Xcode. `.github/workflows/ios.yml` builds an unsigned IPA on macOS, ad-hoc signs
+  each target with its entitlements and packages `Zam-<version>.ipa`. `release.yml` calls it only for a
+  release whose native iOS code changed since the last release with an IPA
+  (`scripts/reusable-ios-release.mjs`). Otherwise `ios-repack` puts the new web build and version into
+  that IPA on Linux (`scripts/repack-ios-ipa.py`). Neither is a release gate. The macOS DMG is also
+  built on Linux (`scripts/build-mac-on-linux.mjs`). The `altstore` job writes
+  `altstore/source.json` and the `pages` job publishes it at `<pages>/altstore/source.json`.
+- **APNs needs a store build.** Sideloaded builds are re-signed under the installer's team, so APNs
+  pushes sent by the project's Sygnal cannot reach them, hence Bark / ntfy / the push PWA. The APNs
+  code (`apnsPayload`, the extension) stays for a store or TestFlight build.

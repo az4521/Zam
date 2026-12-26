@@ -1,0 +1,103 @@
+# User interface
+
+## The UI slot system
+
+`interfaceState` coordinates **four dismissal slots**, plus `callViewRoomId` (which flips a room
+between its timeline and the call UI):
+
+- **`sheet`** — a short-lived sheet or question on top of anything else, such as the options of a
+  setting on phones (`LayerSheet`) or "Delete this pack?" (`ConfirmDialog`).
+- **`subPage`** — a page layered _inside_ an open modal (the mobile settings drill-down).
+- **`modal`** — one `ModalId` at a time (app settings, room settings, quick actions, the various
+  context menus, pickers, lightbox, live map, …).
+- **`sidebar`** — one `SidebarId` at a time: `members`, `pinned`, `notifications`, `search`,
+  `threads`, `media`, and `plugin` (a plugin room-panel; see
+  [Plugin system](plugins.md)).
+
+Each slot holds at most one owner, but **the slots are not exclusive of one another** — a sub-page
+exists precisely while its modal is also open. `dismissTopmost()` (and therefore Escape, and the
+mobile back button) walks them in order: sheet → sub-page → modal → sidebar.
+
+**Ownership tokens.** `openModal(id, close)` / `openSidebar(id, close)` return an opaque
+`SlotToken`. Two properties make this safe:
+
+1. The slot is released **before** the outgoing owner's `close()` runs, so a close handler executes
+   against an empty slot and cannot clobber the incoming owner. Re-entrant closes are no-ops.
+2. Holders release with `clearModalIfOwner(token)`, which does nothing if a newer owner has taken
+   the slot. A late unmount can therefore never null a slot someone else now owns.
+
+The tokens are module-scope `let`s rather than `$state` fields **on purpose** — teardown paths read
+them, and a `$state` read from a tracked scope would register a reactive dependency.
+
+Components **render from the slot** (`{#if interfaceState.modal === "space-menu"}`) and keep only
+their associated data (coordinates, target room) local, set just before calling the helper. The
+`close` function you pass is what resets that local data, so dismissal works no matter who
+triggered it.
+
+## Phone and desktop layout
+
+`interfaceState.isMobile` (narrow screen) decides the layout and `isTouchscreen` decides the input.
+Both come from `trackViewport()`. The shared parts in `components/ui/` hold the two variants, so
+features rarely branch on them:
+
+| Part                          | Phone                                         | Desktop             |
+| ----------------------------- | --------------------------------------------- | ------------------- |
+| `FormDialog`, `ConfirmDialog` | bottom sheet                                  | `ModalDialog`       |
+| `Select`                      | a value that opens a sheet                    | native `<select>`   |
+| `SettingRow`, `GroupRow`      | grouped rows; wide controls go below the text | grouped rows        |
+| `ChoiceList`                  | pick one: rows with a check mark              | the same            |
+| `FullPage`, `PhonePages`      | full page                                     | the caller's dialog |
+
+- **Attachments.** In the Android and iOS apps the composer's "+" opens a sheet with the phone's
+  photos (`GalleryGrid`, `nativeGallery.ts`, `GalleryPlugin` on both platforms). Browsers cannot
+  list photos, so they get the desktop options menu, as does an older app without the plugin.
+- **Colours.** Rows, fields and cards use `zam-raised` on a page and `zam-raisedInSheet` in a sheet.
+  In the AMOLED theme the other surfaces are all `#000000`, so a part without these is invisible.
+- **Hover.** Controls use `hover:bg-hover`, a translucent layer over the element's own background.
+  A button that is only an icon uses `.icon-button`. Controls keep the arrow cursor; only links in
+  text get the hand. On touchscreens `hover:` styles apply while the finger is down, and
+  `group-hover:` never applies. A control that only shows on hover also needs `touch:` or
+  `touchReveal`.
+- **Tap targets.** Something in a message that reacts to a tap and is not a button or link needs
+  `data-tap-target`, so that double tap and long press leave it alone.
+- **Screen edges.** The page lies under the status bar, navigation bar and notch
+  (`viewport-fit=cover`). Every full-height surface keeps its content clear with `pt-safe` and
+  `pb-safe`. `applyPreset` colours the bars.
+- **Keyboard.** Every text field sets `enterkeyhint`, and `followEnterKeyHint` makes Enter do that.
+  `aboveKeyboard` keeps sheets above the on-screen keyboard.
+
+## Keyboard and back-button handling
+
+Centralised in **`AppShell.svelte`**: `onWindowKeydown` behind the app's primary
+`<svelte:window onkeydown>`. Components do not register global key handlers; only element-scoped,
+focus-dependent editor bindings stay local (composer Enter-to-send and autocomplete arrows, modal
+Enter-to-submit, picker selection). Two components take a global listener of their own — `CallView`
+(its own `<svelte:window onkeydown>`) and `Lightbox` (a `window.addEventListener`, deliberately
+arranged not to swallow the back-button `popstate`).
+
+- **Escape** → `dismissTopmost()` (sheet → sub-page → modal → sidebar).
+- **Ctrl+Shift+D** → toggle the debug panel.
+- **Ctrl+E / Ctrl+S / Ctrl+G** → open the emoji/sticker/gif composer picker, when a room with a
+  composer is visible.
+- **Type-to-focus** — a plain alphanumeric key focuses the composer. Skipped when a modal is open,
+  when a sidebar or drawer is open on mobile, or when focus is already in an editable element. It
+  does **not** `preventDefault`, so the triggering character lands in the now-focused composer.
+
+Mobile **back button** (`popstate` plus a pushed history "guard" entry, or Capacitor's
+`App.backButton` on Android): dismiss the topmost slot → open the left drawer → real back
+navigation. A reactive `$effect` keeps the guard entry present whenever there is something to
+intercept. The iOS Home Screen app (not Safari tabs) gets no guard entry: its only "back" is the system edge swipe, which a history entry
+arms and which collides with the drawer swipes. For the same reason full reloads (account switch,
+logout, add account) use `location.replace` / `goto(..., { replaceState: true })` so they never
+stack history.
+
+## Settings
+
+`AppSettings.svelte` is a thin router over the panels in `components/settings/`. The pure
+`settingsNavView()` decides between three shapes — desktop (sidebar + panel), mobile list, and
+mobile detail (which owns the `subPage` slot). `utils/roomSettingsNav.ts` is the same pattern with a
+permission-dependent tab list.
+
+A panel that waits for the server starts from what it showed last time (`utils/pageSnapshot.ts`, per
+account in localStorage), so its sections do not move while it loads. A snapshot may be out of date:
+buttons that act on it stay disabled until the fresh answer arrives.

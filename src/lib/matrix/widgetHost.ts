@@ -1,6 +1,6 @@
 /**
  * Matrix widget host: the sanctioned SDK boundary for room widgets (see
- * ARCHITECTURE.md "Widgets"). It is the only place that runs a
+ * docs/architecture/widgets.md). It is the only place that runs a
  * matrix-widget-api `ClientWidgetApi`, feeds it room events, and reads or
  * writes the `im.vector.modular.widgets` / `m.widget` room state. Everything
  * the widget may do is gated by the capabilities the user approved. The

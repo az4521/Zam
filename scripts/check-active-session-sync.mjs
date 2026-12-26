@@ -58,7 +58,7 @@ if (!result.ok) {
         "\nThese constants must be identical across all of these files.",
     );
     console.error(
-        'See ARCHITECTURE.md, section "Service worker (`static/sw.js`)", for context.',
+        'See docs/architecture/notifications.md, section "Service worker", for context.',
     );
     process.exit(1);
 }

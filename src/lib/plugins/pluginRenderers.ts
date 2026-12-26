@@ -1,6 +1,6 @@
 /**
  * Rules for `zam.messages.registerRenderer`. A plugin may only render what
- * Zam has no view of its own for (ARCHITECTURE: nothing that displays a
+ * Zam has no view of its own for (docs/architecture/plugins.md: nothing that displays a
  * standard event may sit behind a plugin), so `m.`-namespaced types and
  * msgtypes, and the unstable types Zam renders (polls, file offers, calls),
  * are refused. Pure — no SDK or DOM imports.
