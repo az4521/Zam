@@ -16,6 +16,8 @@ export interface JpegScan {
 }
 
 export interface ProgressiveLayout {
+    width: number;
+    height: number;
     componentIds: number[];
     scans: JpegScan[];
 }
@@ -25,6 +27,8 @@ export function progressiveLayout(bytes: Uint8Array): ProgressiveLayout | null {
     const len = bytes.length;
     if (len < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
     let frameIds: number[] | null = null;
+    let width = 0;
+    let height = 0;
     const scans: JpegScan[] = [];
     let p = 2;
     while (p < len) {
@@ -45,6 +49,8 @@ export function progressiveLayout(bytes: Uint8Array): ProgressiveLayout | null {
             if (m !== 0xc2 || frameIds) return null;
             frameIds = parseFrameIds(bytes, body, segEnd);
             if (!frameIds) return null;
+            height = (bytes[body + 1] << 8) | bytes[body + 2];
+            width = (bytes[body + 3] << 8) | bytes[body + 4];
         } else if (m === 0xda) {
             if (!frameIds) return null;
             const scan = parseScanHeader(bytes, body, segEnd, frameIds);
@@ -59,7 +65,7 @@ export function progressiveLayout(bytes: Uint8Array): ProgressiveLayout | null {
         p = segEnd;
     }
     if (!frameIds || scans.length === 0) return null;
-    return { componentIds: frameIds, scans };
+    return { width, height, componentIds: frameIds, scans };
 }
 
 /** Byte offsets just past each scan's entropy-coded data in a progressive JPEG, or null. */
@@ -68,39 +74,37 @@ export function progressiveScanEnds(bytes: Uint8Array): number[] | null {
     return layout ? layout.scans.map((s) => s.end) : null;
 }
 
+/** Longest edge, in pixels, from which the DC scan alone (one pixel per 8x8
+ *  block) is a good enough preview: it then has 480 or more to show. */
+export const DC_ONLY_MIN_EDGE = 480 * 8;
+
 /**
- * Largest scan end <= maxBytes that covers the DC scan of every component and
- * at least one AC scan of the luma (first) component. Null otherwise.
+ * Where to cut a progressive JPEG for a preview: the largest usable scan end
+ * <= maxBytes, else the smallest usable one <= limitBytes, else null. Usable
+ * means the DC scan of every component and, unless the image is big enough
+ * for DC alone (DC_ONLY_MIN_EDGE), an AC scan of the luma (first) component.
  */
 export function choosePrefix(
     bytes: Uint8Array,
     maxBytes: number,
+    limitBytes = maxBytes,
 ): { length: number; scanIndex: number } | null {
     const layout = progressiveLayout(bytes);
     if (!layout) return null;
-    const { scans, componentIds } = layout;
-    let i = -1;
-    for (let j = 0; j < scans.length; j++) {
-        if (scans[j].end <= maxBytes) i = j;
-        else break;
-    }
-    if (i < 0) return null;
+    const { scans, componentIds, width, height } = layout;
     const luma = componentIds[0];
-    for (const id of componentIds) {
-        if (
-            !scans.some(
-                (s, j) => j <= i && s.ss === 0 && s.componentIds.includes(id),
-            )
-        )
-            return null;
+    const missingDc = new Set(componentIds);
+    let detail = Math.max(width, height) >= DC_ONLY_MIN_EDGE;
+    let best: { length: number; scanIndex: number } | null = null;
+    for (let i = 0; i < scans.length; i++) {
+        const { end, ss, componentIds: ids } = scans[i];
+        if (end > maxBytes && (best || end > limitBytes)) break;
+        if (ss === 0) for (const id of ids) missingDc.delete(id);
+        else if (ids.includes(luma)) detail = true;
+        if (missingDc.size === 0 && detail)
+            best = { length: end, scanIndex: i };
     }
-    if (
-        !scans.some(
-            (s, j) => j <= i && s.ss > 0 && s.componentIds.includes(luma),
-        )
-    )
-        return null;
-    return { length: scans[i].end, scanIndex: i };
+    return best;
 }
 
 function isSofMarker(m: number): boolean {

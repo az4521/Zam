@@ -13,8 +13,14 @@ import { choosePrefix } from "./jpegScans";
 /** The `content.info` key Zam sets on an event whose thumbnail is a prefix. */
 export const THUMBNAIL_PREFIX_KEY = "moe.crafty.zam.thumbnail_prefix";
 
-/** A prefix is never bigger than this, whatever the file size. */
-export const PREFIX_MAX_BYTES = 256 * 1024;
+/** The size a prefix aims for: as many scans as fit in this. */
+export const PREFIX_TARGET_BYTES = 256 * 1024;
+/**
+ * A prefix is never bigger than this, whatever the file size. Above the target
+ * only the smallest usable cut is taken: the first scan of a 24 to 50 MP phone
+ * photo alone is 400 to 850 KB.
+ */
+export const PREFIX_MAX_BYTES = 1024 * 1024;
 /** Nor bigger than this share of the file, so the thumbnail stays small. */
 export const PREFIX_MAX_FRACTION = 0.3;
 
@@ -28,8 +34,8 @@ export function prefixBudget(fileSize: number): number {
 
 /**
  * The prefix to send as this file's thumbnail, or null when none qualifies: not
- * a JPEG, not progressive, or no scan set (DC of every component plus one luma
- * AC scan) fits the budget. `bytes` is the final upload, already progressive
+ * a JPEG, not progressive, or no usable scan set (see choosePrefix) fits the
+ * budget. `bytes` is the final upload, already progressive
  * when the sender's settings allow it. Pure: no decoding.
  */
 export function chooseThumbnailPrefix(
@@ -44,7 +50,11 @@ export function chooseThumbnailPrefix(
         return null;
     }
     if (budget <= 0) return null;
-    const found = choosePrefix(bytes, budget);
+    const found = choosePrefix(
+        bytes,
+        Math.min(budget, PREFIX_TARGET_BYTES),
+        budget,
+    );
     return found ? { length: found.length } : null;
 }
 

@@ -21,7 +21,7 @@ function progressive(name: string): Uint8Array {
 }
 
 describe("prefixBudget", () => {
-    it("is 30% of the file, capped at 256 KB", () => {
+    it("is 30% of the file, capped at 1 MB", () => {
         expect(prefixBudget(100_000)).toBe(30_000);
         expect(prefixBudget(10_000_000)).toBe(PREFIX_MAX_BYTES);
         expect(prefixBudget(0)).toBe(0);
