@@ -1,11 +1,14 @@
 import { describe, it, expect } from "vitest";
 import {
+    isBlankPicture,
+    mayStoreBlank,
     FAVOURITE_STILL_MAX_BYTES,
     FAVOURITE_STILL_MAX_COUNT,
     isStillMime,
     stillDimensions,
     stillEvictions,
     staleStillUrls,
+    stillCaptureAllowed,
 } from "./favouriteStillRules";
 
 describe("stillDimensions", () => {
@@ -83,8 +86,6 @@ describe("staleStillUrls", () => {
     });
 });
 
-import { stillCaptureAllowed } from "./favouriteStillRules";
-
 describe("stillCaptureAllowed", () => {
     it("captures freely below the cap", () => {
         expect(stillCaptureAllowed(199, 200, 500)).toBe(true);
@@ -98,5 +99,29 @@ describe("stillCaptureAllowed", () => {
 
     it("never captures a GIF that is not a favourite", () => {
         expect(stillCaptureAllowed(0, 200, -1)).toBe(false);
+    });
+});
+
+describe("isBlankPicture", () => {
+    const px = (...p: number[][]) => p.flatMap(([r, g, b]) => [r, g, b, 255]);
+    it("is blank when every pixel is nearly the same colour", () => {
+        expect(isBlankPicture(px([0, 0, 0], [6, 4, 9], [0, 2, 0]))).toBe(true);
+        expect(isBlankPicture(px([255, 255, 255], [250, 252, 255]))).toBe(true);
+    });
+    it("is not blank once any part differs", () => {
+        expect(isBlankPicture(px([0, 0, 0], [0, 0, 0], [80, 0, 0]))).toBe(
+            false,
+        );
+    });
+});
+
+describe("mayStoreBlank", () => {
+    it("waits two seconds, or half of a shorter clip", () => {
+        expect(mayStoreBlank(0, 10)).toBe(false);
+        expect(mayStoreBlank(2, 10)).toBe(true);
+        expect(mayStoreBlank(0.4, 1)).toBe(false);
+        expect(mayStoreBlank(0.5, 1)).toBe(true);
+        expect(mayStoreBlank(1, NaN)).toBe(false);
+        expect(mayStoreBlank(2, Infinity)).toBe(true);
     });
 });

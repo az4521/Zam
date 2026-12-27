@@ -25,6 +25,10 @@ vi.mock("$lib/matrix/media", () => ({
 
 import { fetchSingleEvent } from "$lib/matrix/client";
 import { fetchDecryptedAttachmentBlob } from "$lib/matrix/media";
+import {
+    resolveEventFavouritePoster,
+    resolveMediaPoster,
+} from "./favouriteFile";
 import { runSessionTeardown } from "$lib/utils/sessionCleanup";
 import {
     eventFavouriteFile,
@@ -778,5 +782,44 @@ describe("resolveEventFavouriteUrl cache bounds", () => {
 
         runSessionTeardown();
         expect(URL.revokeObjectURL).toHaveBeenCalledWith(b);
+    });
+});
+
+describe("posters of favourite videos", () => {
+    const src = { roomId: "!room:hs.example", eventId: "$poster" };
+    const thumb = {
+        url: "mxc://hs.example/thumb",
+        key: { k: "k", kty: "oct", alg: "A256CTR", ext: true, key_ops: [] },
+        iv: "iv",
+        hashes: { sha256: "h" },
+        v: "v2",
+    };
+    it("decrypts the thumbnail, never the video itself", async () => {
+        vi.mocked(fetchSingleEvent).mockResolvedValueOnce({
+            getContent: () => ({
+                file: { ...thumb, url: "mxc://hs.example/video" },
+                info: {
+                    thumbnail_file: thumb,
+                    thumbnail_info: { mimetype: "image/webp" },
+                },
+            }),
+        } as never);
+        vi.mocked(fetchDecryptedAttachmentBlob).mockResolvedValueOnce(
+            "blob:poster",
+        );
+        expect(await resolveEventFavouritePoster(src)).toBe("blob:poster");
+        const [file, mime] = vi
+            .mocked(fetchDecryptedAttachmentBlob)
+            .mock.calls.at(-1)!;
+        expect(file.url).toBe("mxc://hs.example/thumb");
+        expect(mime).toBe("image/webp");
+    });
+    it("gives null for a video without one, and for a poster that is not Matrix media", async () => {
+        vi.mocked(fetchSingleEvent).mockResolvedValueOnce({
+            getContent: () => ({ file: thumb, info: {} }),
+        } as never);
+        expect(await resolveEventFavouritePoster(src)).toBeNull();
+        expect(await resolveMediaPoster("")).toBeNull();
+        expect(await resolveMediaPoster("https://x.example/a.jpg")).toBeNull();
     });
 });

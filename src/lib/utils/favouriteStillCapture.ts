@@ -7,6 +7,8 @@ import { isCorsGifHost } from "$lib/utils/gifCorsHosts";
 import {
     FAVOURITE_STILL_MAX_EDGE,
     FAVOURITE_STILL_QUALITY,
+    isBlankPicture,
+    mayStoreBlank,
     stillDimensions,
 } from "$lib/utils/favouriteStillRules";
 
@@ -35,6 +37,15 @@ export interface CapturedStill {
     height: number;
 }
 
+export interface CaptureOptions {
+    /** Further sources worth trying: homeserver media, which the service
+     *  worker answers with a CORS response. One that taints is not stored. */
+    readable?: (src: string) => boolean;
+    /** Pass over a blank picture (a fade-in) while the video may still show
+     *  something better. */
+    skipBlank?: boolean;
+}
+
 /**
  * Draw the first candidate that has pixels (a video's decoded frame, else its
  * still) to a small canvas and encode it. Null when none can be read or no
@@ -42,9 +53,10 @@ export interface CapturedStill {
  */
 export async function captureStill(
     candidates: readonly (HTMLImageElement | HTMLVideoElement)[],
+    opts: CaptureOptions = {},
 ): Promise<CapturedStill | null> {
     for (const el of candidates) {
-        const still = await captureOne(el);
+        const still = await captureOne(el, opts);
         if (still) return still;
     }
     return null;
@@ -52,9 +64,10 @@ export async function captureStill(
 
 async function captureOne(
     el: HTMLImageElement | HTMLVideoElement,
+    opts: CaptureOptions,
 ): Promise<CapturedStill | null> {
     const src = el.currentSrc || el.src;
-    if (!src || !canCaptureSource(src)) return null;
+    if (!src || !(canCaptureSource(src) || opts.readable?.(src))) return null;
     const isVideo = el instanceof HTMLVideoElement;
     if (isVideo && el.readyState < 2) return null; // no frame decoded yet
     const dims = stillDimensions(
@@ -70,6 +83,12 @@ async function captureOne(
     if (!ctx) return null;
     try {
         ctx.drawImage(el, 0, 0, dims.width, dims.height);
+        if (
+            opts.skipBlank &&
+            !(isVideo && mayStoreBlank(el.currentTime, el.duration)) &&
+            isBlankPicture(ctx.getImageData(0, 0, dims.width, dims.height).data)
+        )
+            return null;
     } catch {
         return null;
     }

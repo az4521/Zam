@@ -16,7 +16,7 @@ const plain = (n: number, fill = 7) => new Uint8Array(n).fill(fill);
 
 function rawDb(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
-        const req = indexedDB.open("zam-favourite-stills", 1);
+        const req = indexedDB.open("zam-favourite-stills", 2);
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
     });

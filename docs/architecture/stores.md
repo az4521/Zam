@@ -44,8 +44,12 @@ non-extractable key kept in the same database, one key per account, and its acco
 additional data, so a record cannot be moved. Stills are captured only from media the page already decoded
 and that a canvas can read: blob, data, same-origin, and the GIF hosts in `utils/gifCorsHosts.ts` (KLIPY,
 Tenor, GIPHY), whose tiles load them with `crossorigin` so the capture reuses the tile's request. Other
-cross-origin media stays with the browser's HTTP cache. Nothing is fetched to fill the cache, including with
-the homeserver media setting: only media the page already shows is read. A still comes from a video's decoded
+cross-origin media stays with the browser's HTTP cache. Homeserver media is tried as well, since the
+service worker answers it with a CORS response. A video's blank frames (a fade-in) are passed over until it
+has played two seconds or half its length. Nothing is fetched only to fill the cache. A favourite
+starred from a chat video has no still until it was first shown, so its tile near view
+(`FavouriteChatMedia.svelte`) loads the thumbnail the message was sent with, whole, and shows and stores
+that. A still comes from a video's decoded
 frame when there is one, else from its still image. Captures run when idle and are stored only if the same
 account is still signed in when the encode finishes, the favourite is still starred, and it is within the
 cap. A favourite's rank is its place in the newest-first list; at the cap only the 200 most recent favourites

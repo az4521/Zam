@@ -41,6 +41,32 @@ export function stillDimensions(
     };
 }
 
+/**
+ * Whether RGBA pixels are all but one flat colour, as the first frame of a
+ * video that fades in is.
+ */
+export function isBlankPicture(rgba: ArrayLike<number>): boolean {
+    const FLAT = 16;
+    const min = [255, 255, 255];
+    const max = [0, 0, 0];
+    for (let i = 0; i + 3 < rgba.length; i += 4) {
+        for (let c = 0; c < 3; c++) {
+            const v = rgba[i + c];
+            if (v < min[c]) min[c] = v;
+            if (v > max[c]) max[c] = v;
+            if (max[c] - min[c] > FLAT) return false;
+        }
+    }
+    return true;
+}
+
+/** Whether a video has played far enough that a blank frame is its picture:
+ *  two seconds, or half of a shorter clip. */
+export function mayStoreBlank(currentTime: number, duration: number): boolean {
+    const half = Number.isFinite(duration) && duration > 0 ? duration / 2 : 2;
+    return currentTime >= Math.min(2, half);
+}
+
 export interface StillEntry {
     key: string;
     /** When the still was last written or read (drives eviction: least recently used). */

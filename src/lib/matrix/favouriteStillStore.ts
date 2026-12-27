@@ -48,10 +48,10 @@ export interface StoredStill {
 }
 
 function openDb(): Promise<IDBDatabase> {
-    return openSharedDb(DB_NAME, 1, (db) => {
-        if (!db.objectStoreNames.contains(STILLS)) {
-            db.createObjectStore(STILLS, { keyPath: "key" });
-        }
+    return openSharedDb(DB_NAME, 2, (db) => {
+        // Version 1 could keep a video's blank first frame: start those again.
+        if (db.objectStoreNames.contains(STILLS)) db.deleteObjectStore(STILLS);
+        db.createObjectStore(STILLS, { keyPath: "key" });
         if (!db.objectStoreNames.contains(KEYS)) {
             db.createObjectStore(KEYS, { keyPath: "account" });
         }

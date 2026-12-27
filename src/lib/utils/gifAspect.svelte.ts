@@ -65,6 +65,18 @@ export function learnedGifAspect(previewUrl: string): string | undefined {
     return learned[previewUrl];
 }
 
+/** A favourite's aspect-ratio style from its stored or learned size, or ""
+ *  when neither is known. */
+export function knownAspectStyle(gif: {
+    previewUrl: string;
+    width?: unknown;
+    height?: unknown;
+}): string {
+    const ratio =
+        safeAspectRatio(gif.width, gif.height, "") || learned[gif.previewUrl];
+    return ratio ? `aspect-ratio: ${ratio}` : "";
+}
+
 /**
  * `aspect-ratio` style for a favourite's tile: its stored dimensions, else
  * what an earlier load taught us, else a square so the tile still holds space

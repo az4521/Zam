@@ -21,10 +21,10 @@
 <script lang="ts">
     import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
-    import FavouriteFileImg from "$lib/components/ui/FavouriteFileImg.svelte";
+    import FavouriteChatMedia from "$lib/components/ui/FavouriteChatMedia.svelte";
     import {
         eventFavouriteFile,
-        favouriteMediaHttpUrl,
+        isHomeserverPictureUrl,
         favouriteTileUrl,
         isMatrixMediaUrl,
         mediaUrlFavouriteFile,
@@ -64,7 +64,6 @@
     } from "$lib/utils/linkPreviewFavourite";
     import { tick, untrack } from "svelte";
     import { Film, Star } from "lucide-svelte";
-    import { authedVideoSrc } from "$lib/actions/authedVideoSrc";
     import { resizeHandle } from "$lib/actions/resizeHandle";
     import { gifTileSlot, gifTileVideo } from "$lib/actions/gifTileVideo";
     import PickerPlaceholder from "$lib/components/ui/PickerPlaceholder.svelte";
@@ -72,6 +71,7 @@
     import { COMPOSER_PICKER_SIZE } from "$lib/utils/pickerSize";
     import {
         favouriteAspectStyle,
+        knownAspectStyle,
         learnedGifAspect,
         learnGifAspect,
     } from "$lib/utils/gifAspect.svelte";
@@ -254,20 +254,28 @@
     // A favourite's stored still is its tile's still until its own media is
     // there. A still is captured from a tile that has already painted, once.
     const stillsPending = new Set<string>();
+    // A video is tried again on later frames while its picture is blank. The
+    // count is bounded, so one that can never be read stops costing anything.
+    const MAX_STILL_TRIES = 16;
+    const stillTries = new Map<string, number>();
 
     function storedStillOf(url: string): string | undefined {
         return favouriteStillViews.get(url)?.src;
     }
 
     /** The box of a favourite tile before its image: its own size, else the
-     *  size its stored still was captured at, else nothing. */
-    function favouriteBox(gif: FavouriteGif): string {
-        const own = favouriteAspectStyle(gif);
+     *  size its stored still was captured at, else "" (not known yet). */
+    function knownBox(gif: FavouriteGif): string {
+        const own = knownAspectStyle(gif);
         if (own) return own;
         const view = favouriteStillViews.get(gif.url);
         return view && view.width > 0 && view.height > 0
             ? `aspect-ratio: ${view.width} / ${view.height}`
             : "";
+    }
+    /** The same, square until the size is known. */
+    function favouriteBox(gif: FavouriteGif): string {
+        return knownBox(gif) || favouriteAspectStyle(gif);
     }
 
     function accountId(): string | null {
@@ -282,14 +290,21 @@
     function rememberStill(
         url: string,
         els: (HTMLImageElement | HTMLVideoElement)[],
+        isVideo = false,
     ) {
         const account = accountId();
         if (!account || favouriteStillViews.has(url) || stillsPending.has(url))
             return;
+        const tries = stillTries.get(url) ?? 0;
+        if (tries >= MAX_STILL_TRIES) return;
+        stillTries.set(url, tries + 1);
         stillsPending.add(url);
         runWhenIdle(async () => {
             try {
-                const still = await captureStill(els);
+                const still = await captureStill(els, {
+                    readable: isHomeserverPictureUrl,
+                    skipBlank: isVideo,
+                });
                 if (!still || accountId() !== account) return;
                 const rank = favouritesState.gifs.findIndex(
                     (g) => g.url === url,
@@ -1023,62 +1038,25 @@
                                             idx}
                                         class="relative block w-full rounded overflow-hidden hover:opacity-80 transition-opacity"
                                     >
-                                        {#if parseEventFavouriteSource(gif.source)}
-                                            {#if gif.video && !playing.has(gif.url)}
-                                                <!-- Held back until the tile is in
-                                                 or near view, or hovered: same
-                                                 box, so nothing shifts. -->
-                                                <div
-                                                    class="w-full block rounded bg-zam-backgroundTertiary"
-                                                    style={favouriteBox(gif) ||
-                                                        "aspect-ratio: 1"}
-                                                ></div>
-                                            {:else}
-                                                <FavouriteFileImg
-                                                    source={parseEventFavouriteSource(
-                                                        gif.source,
-                                                    )!}
-                                                    video={!!gif.video}
-                                                    still={storedStillOf(
-                                                        gif.url,
-                                                    )}
-                                                    onready={(el) =>
-                                                        rememberStill(gif.url, [
-                                                            el,
-                                                        ])}
-                                                    class="w-full h-auto block rounded bg-zam-backgroundTertiary pointer-events-none"
-                                                    style={favouriteAspectStyle(
-                                                        gif,
-                                                    )}
-                                                />
-                                            {/if}
-                                        {:else if gif.video}
-                                            <!-- A starred plaintext video: streamed
-                                             with the session's token, its poster
-                                             shown until the first frame, and
-                                             streamed only while granted playback. -->
-                                            <video
-                                                use:authedVideoSrc={{
-                                                    url: playing.has(gif.url)
-                                                        ? favouriteMediaHttpUrl(
-                                                              gif.url,
-                                                          )
-                                                        : null,
-                                                }}
-                                                poster={favouriteTileUrl(
-                                                    gif.previewUrl,
-                                                ) || undefined}
-                                                class="w-full h-auto block rounded bg-zam-backgroundTertiary pointer-events-none"
-                                                style={favouriteAspectStyle(
-                                                    gif,
+                                        {#if gif.video || parseEventFavouriteSource(gif.source)}
+                                            <FavouriteChatMedia
+                                                source={parseEventFavouriteSource(
+                                                    gif.source,
                                                 )}
-                                                autoplay
-                                                muted
-                                                loop
-                                                playsinline
-                                                disablepictureinpicture
-                                                aria-hidden="true"
-                                            ></video>
+                                                url={gif.url}
+                                                posterUrl={gif.previewUrl}
+                                                video={!!gif.video}
+                                                active={!gif.video ||
+                                                    playing.has(gif.url)}
+                                                still={storedStillOf(gif.url)}
+                                                box={knownBox(gif)}
+                                                onready={(el) =>
+                                                    rememberStill(
+                                                        gif.url,
+                                                        [el],
+                                                        !!gif.video,
+                                                    )}
+                                            />
                                         {:else if tile.previewVideoUrl}
                                             <!-- A still under the video, which
                                              shows once it has a frame: the box
@@ -1140,6 +1118,15 @@
                                                             stillSources(
                                                                 e.currentTarget,
                                                             ),
+                                                            true,
+                                                        )}
+                                                    ontimeupdate={(e) =>
+                                                        rememberStill(
+                                                            gif.url,
+                                                            stillSources(
+                                                                e.currentTarget,
+                                                            ),
+                                                            true,
                                                         )}
                                                     class="gif-tile-video absolute inset-0 w-full h-full block"
                                                     autoplay
