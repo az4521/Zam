@@ -78,12 +78,15 @@
     import { dedupeParticipants } from "$lib/utils/voiceCall";
     import {
         rosterCallStatus,
+        rosterVideoStatus,
         devicesByUser,
         type DeviceMembership,
     } from "$lib/utils/callTileStatus";
     import {
         MicOff,
         HeadphoneOff,
+        ScreenShare,
+        Video,
         GripVertical,
         ArrowUpDown,
         Circle,
@@ -1984,6 +1987,12 @@
                             selfMicMuted: voiceCallState.micMuted,
                             selfDeafened: voiceCallState.deafened,
                         })}
+                        {@const video = inThisCall
+                            ? rosterVideoStatus(
+                                  voiceCallState.videoTiles,
+                                  p.userId,
+                              )
+                            : { sharing: false, camera: false }}
                         {@const devices = devicesOf.get(p.userId) ?? []}
                         {@const deviceNames = rosterDeviceLabels(
                             p.userId,
@@ -2072,6 +2081,28 @@
                                     </div>
                                 {/if}
                             </div>
+                            {#if video.sharing}
+                                <span
+                                    role="img"
+                                    class="flex-shrink-0 flex text-zam-textMuted"
+                                    aria-label={t(
+                                        "callStats.sourceScreenShare",
+                                    )}
+                                    title={t("callStats.sourceScreenShare")}
+                                >
+                                    <ScreenShare size={14} aria-hidden="true" />
+                                </span>
+                            {/if}
+                            {#if video.camera}
+                                <span
+                                    role="img"
+                                    class="flex-shrink-0 flex text-zam-textMuted"
+                                    aria-label={t("callStats.sourceCamera")}
+                                    title={t("callStats.sourceCamera")}
+                                >
+                                    <Video size={14} aria-hidden="true" />
+                                </span>
+                            {/if}
                             {#if status.micOff}
                                 <MicOff
                                     size={14}
