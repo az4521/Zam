@@ -5,6 +5,11 @@ import {
 } from "./inactiveAccountNotifier";
 import type { StoredAccount } from "$lib/utils/accounts";
 
+const refreshMock = vi.hoisted(() => vi.fn());
+vi.mock("$lib/inactiveAccountTokens", () => ({
+    refreshInactiveAccount: refreshMock,
+}));
+
 const alice: StoredAccount = {
     userId: "@alice:hs",
     accessToken: "tokA",
@@ -181,5 +186,40 @@ describe("inactive account notifier", () => {
         const after = requests.length;
         await vi.advanceTimersByTimeAsync(120_000);
         expect(requests.length).toBe(after);
+    });
+
+    it("refreshes an expired OAuth token and misses nothing", async () => {
+        const posted: AccountNotice[] = [];
+        let oauthBob: StoredAccount = {
+            ...bob,
+            refreshToken: "r1",
+            oauth: { clientId: "c", issuer: "https://auth.example" },
+        };
+        refreshMock.mockImplementation(async () => {
+            status = 200;
+            oauthBob = { ...oauthBob, accessToken: "tokB2" };
+            return { accessToken: "tokB2" };
+        });
+        serverNotifications = [note("$old", 100)];
+        const stop = startInactiveAccountNotifier({
+            accounts: () => [alice, oauthBob],
+            activeUserId: () => alice.userId,
+            post: (n) => posted.push(n),
+            intervalMs: 30_000,
+        });
+        await vi.advanceTimersByTimeAsync(1);
+        // The token expires, and a message arrives before the next poll.
+        status = 401;
+        serverNotifications = [note("$new", 200), note("$old", 100)];
+        await vi.advanceTimersByTimeAsync(35_000);
+        expect(refreshMock).toHaveBeenCalledWith("@bob:hs", "tokB");
+        expect(posted.map((n) => n.eventId)).toEqual(["$new"]);
+
+        // A refresh elsewhere between two polls keeps the cursor as well.
+        oauthBob = { ...oauthBob, accessToken: "tokB3" };
+        serverNotifications = [note("$newer", 300), ...serverNotifications];
+        await vi.advanceTimersByTimeAsync(35_000);
+        expect(posted.map((n) => n.eventId)).toEqual(["$new", "$newer"]);
+        stop();
     });
 });

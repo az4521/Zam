@@ -54,8 +54,47 @@ function loadRegistry(): AccountRegistry {
 
 export const accountsState = $state({ registry: loadRegistry() });
 
+/**
+ * Copy in token pairs from `raw` that are newer than this page's. An account
+ * whose expiry is unknown here keeps its tokens: there is nothing to compare.
+ */
+function mergeTokensFrom(raw: string | null): void {
+    const current = accountsState.registry;
+    const merged = mergeNewerTokens(current, raw);
+    if (!merged) return;
+    accountsState.registry = {
+        ...merged,
+        accounts: merged.accounts.map((a, i) =>
+            typeof current.accounts[i].accessTokenExpiresAt === "number"
+                ? a
+                : current.accounts[i],
+        ),
+    };
+}
+
+function readStoredRegistry(): string | null {
+    try {
+        return localStorage.getItem(REGISTRY_KEY);
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Take tokens another tab refreshed and stored. The IndexedDB copy is read
+ * too: another tab's localStorage write can take a moment to show up here.
+ */
+export async function takeNewerStoredTokens(): Promise<void> {
+    const backup = await readRegistryBackup();
+    mergeTokensFrom(readStoredRegistry());
+    mergeTokensFrom(backup);
+}
+
 /** Save the registry everywhere. Resolves once every copy is written. */
 async function persist(): Promise<void> {
+    // Another tab may have refreshed one of the other accounts: writing this
+    // page's older pair over it would leave a used-up refresh token stored.
+    mergeTokensFrom(readStoredRegistry());
     const raw = JSON.stringify(accountsState.registry);
     try {
         localStorage.setItem(REGISTRY_KEY, raw);
@@ -206,17 +245,20 @@ export function switchActive(userId: string): void {
     void persist();
 }
 
-/** Write a refreshed OAuth token pair onto an account (no-op if it is gone). */
+/**
+ * Write a refreshed OAuth token pair onto an account (no-op if it is gone).
+ * Resolves once every copy is written.
+ */
 export function updateTokens(
     userId: string,
     tokens: { accessToken: string; refreshToken?: string; expiresAt?: number },
-): void {
+): Promise<void> {
     accountsState.registry = updateAccountTokens(
         accountsState.registry,
         userId,
         tokens,
     );
-    void persist();
+    return persist();
 }
 
 /**

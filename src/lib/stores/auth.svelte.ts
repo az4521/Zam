@@ -66,7 +66,7 @@ export function applyRefreshedTokens(
     userId: string,
     tokens: { accessToken: string; refreshToken?: string; expiresAt?: number },
 ): void {
-    updateTokens(userId, tokens);
+    void updateTokens(userId, tokens);
     if (auth.userId === userId) auth.accessToken = tokens.accessToken;
 }
 

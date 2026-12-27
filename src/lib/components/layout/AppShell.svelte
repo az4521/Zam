@@ -204,6 +204,10 @@
     import { switchToAccount } from "$lib/stores/accountSwitch";
     import { syncServiceWorkerAccounts } from "$lib/swAccounts";
     import {
+        settleTokenRefreshes,
+        startInactiveAccountRefresher,
+    } from "$lib/inactiveAccountTokens";
+    import {
         startInactiveAccountNotifier,
         type AccountNotice,
     } from "$lib/inactiveAccountNotifier";
@@ -1175,6 +1179,9 @@
     // (native push covers every account) and not in a browser with web push
     // (the service worker does, and both would double up).
     let stopAccountPoller: (() => void) | null = null;
+    // Their OAuth tokens expire within minutes; every platform's pushes and
+    // the poller need them alive while this page is open.
+    let stopAccountRefresher: (() => void) | null = null;
     async function startAccountPollerIfNeeded() {
         if (stopAccountPoller || Capacitor.isNativePlatform()) return;
         if (!window.desktop?.notify) {
@@ -2064,6 +2071,7 @@
         // still be read; kept current by the registry from here on.
         syncNativeAccounts(accountsState.registry.accounts).catch(() => {});
         syncServiceWorkerAccounts(accountsState.registry.accounts);
+        stopAccountRefresher ??= startInactiveAccountRefresher();
         void startAccountPollerIfNeeded();
         if (auth.homeserverUrl && auth.accessToken && auth.userId) {
             syncNativeSession({
@@ -3388,6 +3396,8 @@
                 onVisibleSettleDeclines,
             );
             delete (window as any).__matrixKeyboardContent;
+            stopAccountRefresher?.();
+            stopAccountRefresher = null;
             stopAccountPoller?.();
             stopAccountPoller = null;
             unsubNativeAnswer();
@@ -3461,6 +3471,8 @@
             clearSession(),
             new Promise((resolve) => setTimeout(resolve, 2000)),
         ]);
+        // Another account's token refresh must not be cut off by the reload.
+        await settleTokenRefreshes({ maxMs: 5000, leave: true });
         window.location.replace("/");
     }
 

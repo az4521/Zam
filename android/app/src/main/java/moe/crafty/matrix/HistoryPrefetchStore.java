@@ -62,6 +62,8 @@ final class HistoryPrefetchStore {
     /** A plan for one account. The access token lives only in app-private storage. */
     static final class Plan {
         String accountKey;
+        /** Null or empty in plans saved before it existed. */
+        String userId;
         String baseUrl;
         String accessToken;
         String filter;
@@ -77,6 +79,7 @@ final class HistoryPrefetchStore {
         JSONObject toJson() throws JSONException {
             JSONObject o = new JSONObject();
             o.put("accountKey", accountKey);
+            o.put("userId", userId);
             o.put("baseUrl", baseUrl);
             o.put("accessToken", accessToken);
             o.put("filter", filter);
@@ -94,6 +97,7 @@ final class HistoryPrefetchStore {
             Plan p = new Plan();
             p.dir = dir;
             p.accountKey = str(o, "accountKey");
+            p.userId = str(o, "userId");
             p.baseUrl = str(o, "baseUrl");
             p.accessToken = str(o, "accessToken");
             p.filter = str(o, "filter");
@@ -361,6 +365,20 @@ final class HistoryPrefetchStore {
     static void clearAll(File rootDir) {
         synchronized (LOCK) {
             deleteRecursively(rootDir);
+        }
+    }
+
+    /**
+     * Store a refreshed access token on the plan. False when the plan is gone,
+     * or no longer holds the refused token (setPlan replaced it meanwhile).
+     */
+    static boolean replaceToken(Plan p, String refused, String fresh) throws IOException {
+        synchronized (LOCK) {
+            Plan cur = loadPlan(p.dir);
+            if (cur == null || !refused.equals(cur.accessToken)) return false;
+            cur.accessToken = fresh;
+            savePlan(cur);
+            return true;
         }
     }
 

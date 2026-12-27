@@ -31,6 +31,19 @@ carries `oauth: { clientId, issuer }`, `refreshToken` and `accessTokenExpiresAt`
 record (`nativeSessionRecord.ts`) mirrors the client id, issuer and expiry but deliberately **not**
 the refresh token, since only the web layer refreshes.
 
+**Accounts that are not active** have no SDK client to refresh them, and their access tokens
+expire within minutes. While a page is open it refreshes them itself
+(`inactiveAccountTokens.ts`, started by `AppShell`): shortly before expiry, and on demand for the
+notification poller and the switcher's pictures. The registry's mirroring then hands the new token
+to the service worker and the native push service. With no page open (or one released in the
+background) the hidden push page does it (`refreshHeadless`). A refresh token works once, so exactly
+one party may refresh an account at a time: the app-page lock keeps the hidden page and open pages
+apart, a per-account lock keeps tabs apart, and an account some tab runs is left to that tab's SDK.
+A page claims a session first and then waits for that lock before it reads its tokens. `persist()`
+merges newer stored tokens in, so a tab never writes an old pair over another tab's. Any new code
+that uses another account's token must get it through `withUsableToken` or
+`refreshInactiveAccount`, and anything that leaves the page should call `settleTokenRefreshes`.
+
 Under OAuth the homeserver no longer owns passwords, devices or deactivation:
 `isOAuthSession()` swaps those Settings forms for links to the provider's account management URL
 (`getAccountManagementUrl`, https only).

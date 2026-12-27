@@ -9,6 +9,7 @@ import {
 } from "vitest";
 
 vi.mock("$lib/stores/accounts.svelte", () => ({
+    accountsState: { registry: { accounts: [], activeUserId: null } },
     getActiveAccount: () => ({
         accessToken: "tok",
         homeserverUrl: "https://hs.example",

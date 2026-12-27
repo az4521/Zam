@@ -17,6 +17,8 @@ export interface PrefetchRoomStart {
 /** What setPlan sends to native. */
 export interface PrefetchPlanInput {
     accountKey: string;
+    /** Whose session it is, so Android can refresh an expired token. */
+    userId: string;
     baseUrl: string;
     accessToken: string;
     /** The /messages filter, already JSON-encoded. */

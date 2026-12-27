@@ -1141,6 +1141,22 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         return fresh != null ? fresh : session;
     }
 
+    /**
+     * A working access token for an account whose `refused` one the server no
+     * longer accepts, or null when there is none (not an OAuth session, signed
+     * out, or the refresh failed). Blocking: off the main thread only.
+     */
+    static String tokenAfterRefusal(Context ctx, String userId, String refused) {
+        if (userId == null || userId.isEmpty()) return null;
+        SessionRecord session = reloadSession(ctx, userId);
+        if (session == null || !session.oauth) return null;
+        if (!session.accessToken.equals(refused)
+                && !PushTokens.needsRefresh(true, session.accessTokenExpiresAt,
+                    System.currentTimeMillis())) return session.accessToken;
+        SessionRecord fresh = refreshSession(ctx, "prefetch: ", session);
+        return fresh != null ? fresh.accessToken : null;
+    }
+
     /** The stored session for this user, read afresh. Null when gone. */
     private static SessionRecord reloadSession(Context ctx, String userId) {
         try {

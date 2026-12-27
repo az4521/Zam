@@ -1,5 +1,6 @@
 import { untrack } from "svelte";
 import { getActiveAccount } from "$lib/stores/accounts.svelte";
+import { withUsableToken } from "$lib/inactiveAccountTokens";
 import { jxlFallbackUrl, maybeDecodeJxl } from "$lib/utils/jxl";
 import { heifFallbackUrl, maybeDecodeHeif } from "$lib/utils/heif";
 import { logSync } from "$lib/matrix/syncLog";
@@ -708,7 +709,10 @@ export function cachedAccountMediaBlobUrl(
         return Promise.resolve(null);
     return accountAvatarBlobsCache
         .get(accountAvatarKey(src, account.userId), async () => {
-            const got = await accountMediaBlobResult(src, account);
+            const got = await accountMediaBlobResult(
+                src,
+                await withUsableToken(account),
+            );
             if (got.url !== null) return got.url;
             throw got;
         })
@@ -763,7 +767,10 @@ export function createAccountMediaRetry(
         waiting = null;
         accountAvatarBlobsCache
             .get(key, async () => {
-                const got = await accountMediaBlobResult(s, account);
+                const got = await accountMediaBlobResult(
+                    s,
+                    await withUsableToken(account),
+                );
                 if (got.url !== null) return got.url;
                 throw got;
             })

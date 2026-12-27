@@ -61,6 +61,7 @@ public class HistoryPrefetchPlugin extends Plugin {
 
         HistoryPrefetchStore.Plan plan = new HistoryPrefetchStore.Plan();
         plan.accountKey = accountKey;
+        plan.userId = call.getString("userId", "");
         plan.baseUrl = stripTrailingSlash(baseUrl);
         plan.accessToken = accessToken;
         plan.filter = call.getString("filter", "");

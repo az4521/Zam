@@ -485,11 +485,17 @@ import { ownMemberSuggestsProfileChange } from "$lib/utils/ownProfileSync";
 import { createBoundedIdMap } from "$lib/utils/notifyDecrypted";
 import { isCustomNotifyType } from "$lib/utils/customEventNotify";
 import {
+    accountsState,
     getActiveAccount,
     syncRefreshedTokensFromStorage,
+    takeNewerStoredTokens,
     updateAccountProfile,
 } from "$lib/stores/accounts.svelte";
 import { holdAppPageLock, releaseAppPageLock } from "$lib/appPageLock";
+import {
+    settleTokenRefreshes,
+    waitForTokenRefresh,
+} from "$lib/inactiveAccountTokens";
 import {
     shouldPrimePaginationToken,
     shouldRecheckHistoryStart,
@@ -940,6 +946,27 @@ async function createAuthenticatedClient(opts: {
     if (!(await claimSessionOwnership(opts.userId, opts.deviceId)))
         throw new SessionInUseError();
     bootMark("session-owned");
+    if (opts.oauth) {
+        // Another tab may be refreshing this account while it runs nowhere
+        // (inactiveAccountTokens.ts). It is ours from here on: wait for that
+        // refresh and start with its result, not the used-up token.
+        await waitForTokenRefresh(opts.userId);
+        await takeNewerStoredTokens();
+        const stored = accountsState.registry.accounts.find(
+            (a) => a.userId === opts.userId && a.deviceId === opts.deviceId,
+        );
+        if (
+            stored?.refreshToken &&
+            (stored.accessTokenExpiresAt ?? 0) >
+                (opts.accessTokenExpiresAt ?? 0)
+        )
+            opts = {
+                ...opts,
+                accessToken: stored.accessToken,
+                refreshToken: stored.refreshToken,
+                accessTokenExpiresAt: stored.accessTokenExpiresAt,
+            };
+    }
     matrixClient?.stopClient();
     // The slot below only changes several awaits later, and stopClient() does
     // NOT abort the predecessor's in-flight requests — so retire its ownership
@@ -1446,6 +1473,15 @@ export async function signOutStoredAccount(
 ): Promise<void> {
     try {
         if (account.oauth) {
+            // A refresh under way would replace the tokens revoked here.
+            await waitForTokenRefresh(account.userId);
+            account =
+                accountsState.registry.accounts.find(
+                    (a) =>
+                        a.userId === account.userId &&
+                        a.deviceId === account.deviceId,
+                ) ?? account;
+            if (!account.oauth) return;
             const metadata = await discoverOAuthMetadata(account.homeserverUrl);
             if (!metadata) return;
             const oauth2 = new OAuth2(metadata, {
@@ -1902,6 +1938,8 @@ export async function releaseClientForBackground(): Promise<boolean> {
         }
     }
     releaseCryptoStoreLocks();
+    // Once the lock is gone the hidden push page may refresh the same token.
+    await settleTokenRefreshes();
     releaseAppPageLock();
     logSync("released in the background");
     return true;

@@ -205,6 +205,7 @@ public class HistoryPrefetchWorker extends Worker {
         String result = "done";
         String error = null;
         Set<String> invalid = new HashSet<>();
+        Set<String> refreshed = new HashSet<>();
 
         while (!queue.isEmpty()) {
             if (isStopped()) {
@@ -291,6 +292,17 @@ public class HistoryPrefetchWorker extends Worker {
                 }
                 queue.addFirst(job);
             } else if (f.code == 401 || (f.code == 403 && "M_UNKNOWN_TOKEN".equals(errcode(f.body)))) {
+                // An OAuth token lives minutes and this runs hours later:
+                // refresh it once per run before giving the plan up.
+                if (refreshed.add(acctName)) {
+                    String fresh = MatrixMessagingService.tokenAfterRefusal(
+                        ctx, plan.userId, plan.accessToken);
+                    if (fresh != null) {
+                        HistoryPrefetchStore.replaceToken(plan, plan.accessToken, fresh);
+                        queue.addFirst(job);
+                        continue;
+                    }
+                }
                 invalid.add(acctName);
                 HistoryPrefetchStore.markTokenInvalid(job.plan, "token-invalid");
             } else if (f.code == 403 || f.code == 404) {

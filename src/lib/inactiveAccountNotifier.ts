@@ -9,6 +9,7 @@
 // /notifications touches nothing; the decryptor below fetches pending room
 // keys without acknowledging them, as the push decryptors do.
 
+import { refreshInactiveAccount } from "$lib/inactiveAccountTokens";
 import { decryptHeadless } from "$lib/pushDecryptHeadless";
 import {
     isLoudNotification,
@@ -52,13 +53,15 @@ const REQUEST_TIMEOUT_MS = 15_000;
 const ROOM_NAME_TTL_MS = 10 * 60_000;
 
 interface AccountState {
-    /** The token this state belongs to: a new one starts over. */
+    /** The sign-in this state belongs to: a new one starts over. */
+    deviceId: string;
+    /** The token of the last poll; it changes with every OAuth refresh. */
     token: string;
     cursor: number | null;
     shown: BoundedIdSet;
     nextAt: number;
     failures: number;
-    /** The server refused the token; wait for a new one. */
+    /** The server refused the token for good; wait for a new one. */
     rejected: boolean;
     busy: boolean;
 }
@@ -95,8 +98,9 @@ export function startInactiveAccountNotifier(
             present.add(account.userId);
             if (account.userId === active) continue;
             let state = states.get(account.userId);
-            if (!state || state.token !== account.accessToken) {
+            if (!state || state.deviceId !== account.deviceId) {
                 state = {
+                    deviceId: account.deviceId,
                     token: account.accessToken,
                     cursor: null,
                     shown: createBoundedIdSet(),
@@ -106,6 +110,15 @@ export function startInactiveAccountNotifier(
                     busy: false,
                 };
                 states.set(account.userId, state);
+            } else if (state.token !== account.accessToken) {
+                // Refreshed: same session, so the cursor stays. Starting over
+                // would skip whatever arrived since the last poll.
+                state.token = account.accessToken;
+                if (state.rejected) {
+                    state.rejected = false;
+                    state.failures = 0;
+                    state.nextAt = now;
+                }
             }
             if (state.rejected || state.busy || state.nextAt > now) continue;
             state.busy = true;
@@ -122,10 +135,21 @@ export function startInactiveAccountNotifier(
 
     async function poll(account: StoredAccount, state: AccountState) {
         try {
-            const res = await get(
-                account,
-                "/_matrix/client/v3/notifications?limit=20",
-            );
+            const path = "/_matrix/client/v3/notifications?limit=20";
+            let res = await get(account, path);
+            if (res.status === 401 && account.oauth) {
+                const fresh = await refreshInactiveAccount(
+                    account.userId,
+                    account.accessToken,
+                );
+                if (fresh.accessToken !== null) {
+                    account = { ...account, accessToken: fresh.accessToken };
+                    state.token = fresh.accessToken;
+                    res = await get(account, path);
+                } else if (!fresh.refused) {
+                    throw new Error("token refresh failed");
+                }
+            }
             if (res.status === 401) {
                 state.rejected = true;
                 return;
