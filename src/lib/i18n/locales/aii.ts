@@ -1061,7 +1061,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageArea.room": ".",
     "messageArea.newMessages": "ܐܓܪ̈ܬܐ ܚܕ̈ܬܐ",
     "messageArea.messageFromABlockedUser": "ܐܓܪܬܐ ܡܢ ܡܦܠܚܢܐ ܟܠܝܐ",
-    "messageArea.showBlockedMessage": "ܚܘܝ ܐܓܪܬܐ ܟܠܝܬܐ",
     "messageArea.thisRoomHasBeenUpgraded": "ܗܢܐ ܓܘܡܐ ܝܠܗ ܡܥܠܝܐ",
     "messageArea.goToNewRoom": "ܙܠ ܠܓܘܡܐ ܚܕܬܐ",
     "messageArea.joinNewRoom": "ܥܘܠ ܠܓܘܡܐ ܚܕܬܐ",

@@ -335,7 +335,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "ignoredUsers.failed":
         "Не удалось изменить список игнорируемых. Попробуйте ещё раз.",
     "ignoredUsers.messageFrom": "Сообщение игнорируемого пользователя",
-    "ignoredUsers.showMessage": "Показать сообщение",
+    "ignoredUsers.ignoredCount":
+        "{count, plural, one {# игнорируемое сообщение} few {# игнорируемых сообщения} many {# игнорируемых сообщений} other {# игнорируемого сообщения}}",
+    "ignoredUsers.blockedCount":
+        "{count, plural, one {# заблокированное сообщение} few {# заблокированных сообщения} many {# заблокированных сообщений} other {# заблокированного сообщения}}",
+    "ignoredUsers.show": "Показать",
+    "ignoredUsers.hide": "Скрыть",
     "ignoredUsers.invitesHidden":
         "Приглашения от игнорируемых пользователей. Скрыто: {count}.",
     "ignoredUsers.invitesShown":
@@ -1646,7 +1651,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageArea.unreadMany": "{count}+ новых сообщений",
     "messageArea.messageFromABlockedUser":
         "Сообщение заблокированного пользователя",
-    "messageArea.showBlockedMessage": "Показать заблокированное сообщение",
     "messageArea.thisRoomHasBeenUpgraded": "Эта комната была обновлена",
     "messageArea.goToNewRoom": "Перейти в новую комнату",
     "messageArea.joinNewRoom": "Присоединиться к новой комнате",

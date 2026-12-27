@@ -30,6 +30,41 @@ export function shouldShowHeader(
     return curr.getTs() - prev.getTs() > GROUP_WINDOW_MS;
 }
 
+/** Messages in a row from blocked or ignored people, shown as one block. */
+export interface HiddenRun<R> {
+    /** Index of the first message, which carries the block's header. */
+    start: number;
+    ids: string[];
+    reason: R;
+    /** The user chose to show the block. */
+    open: boolean;
+}
+
+/**
+ * The hidden block each row belongs to, or null, by index. A block ends where
+ * the reason changes and where something is drawn between two rows (`breakAt`).
+ * One shown message opens its whole block, so a message that joins the block
+ * later is shown too.
+ */
+export function hiddenRuns<E extends TimelineDisplayEvent, R>(
+    events: E[],
+    reasonOf: (event: E) => R | null,
+    isShown: (eventId: string) => boolean,
+    breakAt: (index: number) => boolean = () => false,
+): (HiddenRun<R> | null)[] {
+    let run: HiddenRun<R> | null = null;
+    return events.map((event, i) => {
+        const reason = reasonOf(event);
+        if (reason === null) return (run = null);
+        if (!run || run.reason !== reason || breakAt(i))
+            run = { start: i, ids: [], reason, open: false };
+        const id = event.getId() ?? "";
+        run.ids.push(id);
+        if (isShown(id)) run.open = true;
+        return run;
+    });
+}
+
 /**
  * The timestamp a date separator should be rendered for ABOVE the message at
  * `index`, or null when the message continues the previous message's day. The

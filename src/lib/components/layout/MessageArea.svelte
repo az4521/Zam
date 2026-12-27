@@ -130,7 +130,7 @@
     } from "$lib/stores/interface.svelte";
     import { getLoudNotificationCount } from "$lib/stores/notifications.svelte";
     import { hiddenSender } from "$lib/stores/softIgnore.svelte";
-    import HiddenMessageRow from "$lib/components/messages/HiddenMessageRow.svelte";
+    import HiddenMessagesHeader from "$lib/components/messages/HiddenMessagesHeader.svelte";
     import {
         isEditableContent,
         lastEditableOwnMessage,
@@ -165,6 +165,7 @@
     } from "$lib/utils/mentionGroups";
     import {
         shouldShowHeader,
+        hiddenRuns,
         countMessageRows,
         dateSeparatorLabel,
         unreadDividerIndex,
@@ -925,9 +926,7 @@
                 isAtBottom = false;
                 setRowWindow(windowAround(i, messages.length));
                 await tick();
-                const again = scrollEl?.querySelector<HTMLElement>(
-                    `[data-event-id="${CSS.escape(eventId)}"]`,
-                );
+                const again = rowElement(eventId);
                 if (again) target = again;
                 // Another jump can have started its own loop during the tick.
                 // Overwriting intervalId would orphan that loop, and nothing
@@ -1463,7 +1462,11 @@
     // list never holds; "" keeps the types honest.
     const rowKey = (event: MatrixEvent) => timelineKey(event) ?? "";
 
-    function rowHeight(event: MatrixEvent): number {
+    function rowHeight(event: MatrixEvent, i: number): number {
+        // Only the first row of a collapsed block shows anything. The observer
+        // skips heights of 0, so the last recorded height is out of date.
+        const run = hiddenBlocks[i];
+        if (run && !run.open && run.start !== i) return 0;
         return rowHeights.get(rowKey(event)) ?? estimatedRowHeight();
     }
 
@@ -1528,9 +1531,9 @@
         let estTop = 0;
         let bottom = 0;
         for (let i = 0; i < rowWindow.start; i++)
-            estTop += rowHeight(messages[i]);
+            estTop += rowHeight(messages[i], i);
         for (let i = rowWindow.end; i < messages.length; i++)
-            bottom += rowHeight(messages[i]);
+            bottom += rowHeight(messages[i], i);
         // With the oldest loaded row mounted nothing is above it: any slack
         // would show as a gap under the room's welcome header.
         const slack =
@@ -1732,13 +1735,20 @@
         });
     }
 
+    /** The mounted element for `eventId`, or its place in a collapsed block. */
+    function rowElement(eventId: string): HTMLElement | null {
+        const id = CSS.escape(eventId);
+        return (
+            scrollEl?.querySelector<HTMLElement>(
+                `[data-event-id="${id}"], [data-collapsed-event-id="${id}"]`,
+            ) ?? null
+        );
+    }
+
     /** The row element for `eventId`, mounting it first if it is loaded but
      *  outside the window. Null when the list doesn't hold it. */
     async function revealRow(eventId: string): Promise<HTMLElement | null> {
-        const query = () =>
-            scrollEl?.querySelector<HTMLElement>(
-                `[data-event-id="${CSS.escape(eventId)}"]`,
-            ) ?? null;
+        const query = () => rowElement(eventId);
         const found = query();
         if (found || !canWindow) return found;
         const i = messages.findIndex((e) => e.getId() === eventId);
@@ -1915,6 +1925,19 @@
         }
         return unreadDividerIndex(messages, unreadDividerEventId, unreadReadTs);
     });
+    // Blocks of messages from blocked and ignored people, by row.
+    const hiddenBlocks = $derived(
+        hiddenRuns(
+            messages,
+            (e) => (isRawDebugEvent(e) ? null : hiddenSender(e.getSender())),
+            (id) => !!revealedHiddenIds[id],
+            (i) =>
+                i === dividerIndex || dateSeparatorLabel(messages, i) !== null,
+        ),
+    );
+    function setHiddenShown(ids: string[], shown: boolean) {
+        for (const id of ids) revealedHiddenIds[id] = shown;
+    }
     // The unread bar's "N new messages since <time>". When the read position
     // is further back than the loaded history, the count is a lower bound and
     // "since" is when the user last read the room.
@@ -4231,6 +4254,7 @@
                 {@const sepTs = dateSeparatorLabel(messages, i)}
                 {@const receipts =
                     receiptsByEvent?.get(event.getId() ?? "") ?? NO_RECEIPTS}
+                {@const hidden = hiddenBlocks[i]}
                 {@const unreadHere = i === dividerIndex}
                 {@const anchorHere = unreadHere && unreadMarkerEventId !== null}
                 <!-- One box per row, measured for the spacers. It carries the
@@ -4268,15 +4292,20 @@
                             <div class="flex-1 h-px bg-zam-danger/60"></div>
                         </div>
                     {/if}
+                    {#if hidden?.start === i}
+                        <HiddenMessagesHeader
+                            reason={hidden.reason}
+                            count={hidden.ids.length}
+                            open={hidden.open}
+                            onToggle={() =>
+                                setHiddenShown(hidden.ids, !hidden.open)}
+                        />
+                    {/if}
                     {#if isRawDebugEvent(event)}
                         <DebugEventItem {event} />
-                    {:else if hiddenSender(event.getSender()) && !revealedHiddenIds[event.getId() ?? ""]}
-                        <HiddenMessageRow
-                            reason={hiddenSender(event.getSender()) ??
-                                "blocked"}
-                            onShow={() =>
-                                (revealedHiddenIds[event.getId() ?? ""] = true)}
-                        />
+                    {:else if hidden && !hidden.open}
+                        <!-- Lets a jump find a collapsed message. -->
+                        <div data-collapsed-event-id={event.getId()}></div>
                     {:else if event.getType() === "m.room.member"}
                         <MembershipLine {event} {room} />
                     {:else}
@@ -4284,7 +4313,7 @@
                             {event}
                             {room}
                             showHeader={shouldShowHeader(messages, i) ||
-                                !!revealedHiddenIds[event.getId() ?? ""]}
+                                hidden?.start === i}
                             timelineEvents={messages}
                             timelineIndex={i}
                             onReply={(e) => {

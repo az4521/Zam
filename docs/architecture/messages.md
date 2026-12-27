@@ -36,8 +36,11 @@ Two separate things:
   sending that person's messages and invites, so only messages loaded before the block can still be shown.
 - **Ignore** (`stores/softIgnore.svelte.ts`, `utils/softIgnore.ts`) is MSC4584's soft ignore, kept in
   `net.f0rest.msc4584.soft_ignore_config`. The messages still arrive, and the client collapses them
-  (`HiddenMessageRow`), hides DMs and invites with that person, and keeps one override push rule per
+  (`HiddenMessagesHeader`), hides DMs and invites with that person, and keeps one override push rule per
   ignored user (`im.zam.soft_ignore.*`, no actions, matched on `sender`) so the homeserver neither pushes
   nor counts them.
+
+In the timeline and in threads, neighbouring hidden messages form one block (`hiddenRuns`) that is
+shown and hidden as a whole. A date line or the unread divider starts a new block.
 
 Anything that shows another person's text asks `hiddenSender` / `hiddenSenderText`, which cover both.

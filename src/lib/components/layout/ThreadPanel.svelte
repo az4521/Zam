@@ -1,5 +1,5 @@
 <script lang="ts">
-    import HiddenMessageRow from "$lib/components/messages/HiddenMessageRow.svelte";
+    import HiddenMessagesHeader from "$lib/components/messages/HiddenMessagesHeader.svelte";
     import { hiddenSender } from "$lib/stores/softIgnore.svelte";
     import { roomLabel } from "$lib/utils/roomLabel";
     import { t } from "$lib/i18n";
@@ -34,7 +34,7 @@
     import { composerThreadKey } from "$lib/utils/threadContent";
     import { canSendReceipt } from "$lib/utils/receiptGate";
     import { getLastInputTs, onReturnFromIdle } from "$lib/utils/userActivity";
-    import { timelineKey } from "$lib/utils/timelineDisplay";
+    import { hiddenRuns, timelineKey } from "$lib/utils/timelineDisplay";
 
     interface Props {
         room: Room;
@@ -130,6 +130,22 @@
         threadTick;
         return findEventById(room, rootEventId);
     });
+
+    // Blocks of messages from blocked and ignored people, by row.
+    const hiddenBlocks = $derived(
+        hiddenRuns(
+            messages,
+            (e) => hiddenSender(e.getSender()),
+            (id) => !!revealedHiddenIds[id],
+        ),
+    );
+    const rootHidden = $derived(
+        rootEvent ? hiddenSender(rootEvent.getSender()) : null,
+    );
+    const rootShown = $derived(!rootHidden || !!revealedHiddenIds[rootEventId]);
+    function setHiddenShown(ids: string[], shown: boolean) {
+        for (const id of ids) revealedHiddenIds[id] = shown;
+    }
     // Thread name (AppShell bumps roomsTick when one changes).
     const threadName = $derived.by(() => {
         void roomsState.roomsTick;
@@ -239,7 +255,7 @@
 
     function jumpToReply(eventId: string) {
         const el = scrollEl?.querySelector<HTMLElement>(
-            `[data-event-id="${CSS.escape(eventId)}"]`,
+            `[data-event-id="${CSS.escape(eventId)}"], [data-collapsed-event-id="${CSS.escape(eventId)}"]`,
         );
         if (!el) return;
         el.scrollIntoView({ block: "center" });
@@ -265,7 +281,7 @@
                 await tick();
                 if (jumpToEventId !== target) return;
                 const found = scrollEl?.querySelector(
-                    `[data-event-id="${CSS.escape(target)}"]`,
+                    `[data-event-id="${CSS.escape(target)}"], [data-collapsed-event-id="${CSS.escape(target)}"]`,
                 );
                 if (found) {
                     // After the bottom scroll queued by the effect above.
@@ -411,13 +427,15 @@
         <div
             class="py-1 border-b border-zam-divider flex-shrink-0 bg-zam-backgroundSecondary max-h-60 overflow-y-auto"
         >
-            {#if hiddenSender(rootEvent.getSender()) && !revealedHiddenIds[rootEvent.getId() ?? ""]}
-                <HiddenMessageRow
-                    reason={hiddenSender(rootEvent.getSender()) ?? "blocked"}
-                    onShow={() =>
-                        (revealedHiddenIds[rootEvent.getId() ?? ""] = true)}
+            {#if rootHidden}
+                <HiddenMessagesHeader
+                    reason={rootHidden}
+                    count={1}
+                    open={rootShown}
+                    onToggle={() => setHiddenShown([rootEventId], !rootShown)}
                 />
-            {:else}
+            {/if}
+            {#if rootShown}
                 <MessageItem
                     event={rootEvent}
                     {room}
@@ -461,18 +479,24 @@
             </div>
         {/if}
         {#each messages as event, i (timelineKey(event))}
-            {#if hiddenSender(event.getSender()) && !revealedHiddenIds[event.getId() ?? ""]}
-                <HiddenMessageRow
-                    reason={hiddenSender(event.getSender()) ?? "blocked"}
-                    onShow={() =>
-                        (revealedHiddenIds[event.getId() ?? ""] = true)}
+            {@const hidden = hiddenBlocks[i]}
+            {#if hidden?.start === i}
+                <HiddenMessagesHeader
+                    reason={hidden.reason}
+                    count={hidden.ids.length}
+                    open={hidden.open}
+                    onToggle={() => setHiddenShown(hidden.ids, !hidden.open)}
                 />
+            {/if}
+            {#if hidden && !hidden.open}
+                <!-- Lets a jump find a collapsed message. -->
+                <div data-collapsed-event-id={event.getId()}></div>
             {:else}
                 <MessageItem
                     {event}
                     {room}
                     showHeader={shouldShowHeader(messages, i) ||
-                        !!revealedHiddenIds[event.getId() ?? ""]}
+                        hidden?.start === i}
                     timelineEvents={messages}
                     timelineIndex={i}
                     onStartEdit={(ev) => (editEvent = ev)}

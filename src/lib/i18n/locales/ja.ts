@@ -324,7 +324,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "ignoredUsers.failed":
         "無視リストを変更できませんでした。もう一度お試しください。",
     "ignoredUsers.messageFrom": "無視したユーザーからのメッセージ",
-    "ignoredUsers.showMessage": "メッセージを表示",
+    "ignoredUsers.ignoredCount":
+        "{count, plural, other {無視したメッセージ #件}}",
+    "ignoredUsers.blockedCount":
+        "{count, plural, other {ブロックしたメッセージ #件}}",
+    "ignoredUsers.show": "表示",
+    "ignoredUsers.hide": "非表示",
     "ignoredUsers.invitesHidden":
         "無視したユーザーからの招待: {count} 件を非表示にしました。",
     "ignoredUsers.invitesShown": "無視したユーザーからの招待を表示しています。",
@@ -1428,7 +1433,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageArea.unreadMany": "新着メッセージ{count}件以上",
     "messageArea.messageFromABlockedUser":
         "ブロックしたユーザーからのメッセージ",
-    "messageArea.showBlockedMessage": "ブロックしたメッセージを表示",
     "messageArea.thisRoomHasBeenUpgraded":
         "このルームはアップグレードされました",
     "messageArea.goToNewRoom": "新しいルームへ移動",

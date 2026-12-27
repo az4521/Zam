@@ -335,7 +335,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "ignoredUsers.failed":
         "No se pudo cambiar tu lista de ignorados. Inténtalo de nuevo.",
     "ignoredUsers.messageFrom": "Mensaje de un usuario ignorado",
-    "ignoredUsers.showMessage": "Mostrar mensaje",
+    "ignoredUsers.ignoredCount":
+        "{count, plural, one {# mensaje ignorado} other {# mensajes ignorados}}",
+    "ignoredUsers.blockedCount":
+        "{count, plural, one {# mensaje bloqueado} other {# mensajes bloqueados}}",
+    "ignoredUsers.show": "Mostrar",
+    "ignoredUsers.hide": "Ocultar",
     "ignoredUsers.invitesHidden":
         "Invitaciones de usuarios ignorados: {count} ocultas.",
     "ignoredUsers.invitesShown":
@@ -1540,7 +1545,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageArea.unreadSinceMany": "{count}+ mensajes nuevos desde {since}",
     "messageArea.unreadMany": "{count}+ mensajes nuevos",
     "messageArea.messageFromABlockedUser": "Mensaje de un usuario bloqueado",
-    "messageArea.showBlockedMessage": "Mostrar el mensaje bloqueado",
     "messageArea.thisRoomHasBeenUpgraded": "Esta sala se ha actualizado",
     "messageArea.goToNewRoom": "Ir a la nueva sala",
     "messageArea.joinNewRoom": "Unirse a la nueva sala",

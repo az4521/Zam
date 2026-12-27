@@ -346,7 +346,12 @@ export const en = {
     "ignoredUsers.none": "You aren't ignoring anyone.",
     "ignoredUsers.failed": "Couldn't change your ignore list. Try again.",
     "ignoredUsers.messageFrom": "Message from an ignored user",
-    "ignoredUsers.showMessage": "Show message",
+    "ignoredUsers.ignoredCount":
+        "{count, plural, one {# ignored message} other {# ignored messages}}",
+    "ignoredUsers.blockedCount":
+        "{count, plural, one {# blocked message} other {# blocked messages}}",
+    "ignoredUsers.show": "Show",
+    "ignoredUsers.hide": "Hide",
     "ignoredUsers.invitesHidden": "Invites from ignored users: {count} hidden.",
     "ignoredUsers.invitesShown": "Showing invites from ignored users.",
     "ignoredUsers.ignoreHint":
@@ -1616,7 +1621,6 @@ export const en = {
     "messageArea.unreadSinceMany": "{count}+ new messages since {since}",
     "messageArea.unreadMany": "{count}+ new messages",
     "messageArea.messageFromABlockedUser": "Message from a blocked user",
-    "messageArea.showBlockedMessage": "Show blocked message",
     "messageArea.thisRoomHasBeenUpgraded": "This room has been upgraded",
     "messageArea.goToNewRoom": "Go to new room",
     "messageArea.joinNewRoom": "Join new room",
