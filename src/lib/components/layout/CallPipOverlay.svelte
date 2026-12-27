@@ -243,7 +243,7 @@
     <div
         class="fixed z-40 aspect-video max-w-[calc(100vw-2rem)] rounded-lg overflow-hidden bg-black shadow-2xl border border-zam-divider touch-none select-none {dragPos
             ? 'cursor-grabbing'
-            : ''} {!dragPos && motionOK()
+            : 'cursor-pointer'} {!dragPos && motionOK()
             ? 'transition-[left,top] duration-150 ease-out'
             : ''}"
         style="width:{widthRem}rem;{dragPos

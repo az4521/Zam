@@ -536,7 +536,7 @@
                 <div
                     class="setting-row gap-2 {isRenaming
                         ? ''
-                        : ' hover:bg-hover'}"
+                        : 'cursor-pointer hover:bg-hover'}"
                     aria-pressed={isActive}
                     onclick={(e) => {
                         if (isRenaming) return;

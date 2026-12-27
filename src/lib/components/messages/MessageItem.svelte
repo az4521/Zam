@@ -5817,6 +5817,7 @@
         color: transparent;
         border-radius: 3px;
         padding: 0 3px;
+        cursor: pointer;
         user-select: none;
         transition:
             color 0.15s,

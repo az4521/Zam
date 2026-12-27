@@ -783,14 +783,32 @@ details[open] > summary > .disclosure-arrow {
     }
 }
 
-/* Controls keep the arrow cursor, as in a desktop app. Only links in text get
-   the hand. */
+/* Everything that reacts to a click gets the hand cursor. */
 @layer base {
     button,
     [role="button"],
+    [role="option"],
+    [role="slider"],
+    [data-tap-target],
     select,
     summary,
-    label {
+    input:is(
+        [type="checkbox"],
+        [type="radio"],
+        [type="range"],
+        [type="color"],
+        [type="file"]
+    ) {
+        cursor: pointer;
+    }
+
+    /* A label that only names a field is text. */
+    label:has(input, button) {
+        cursor: pointer;
+    }
+
+    :is(button, input, select):disabled,
+    [role][aria-disabled="true"] {
         cursor: default;
     }
 }
@@ -1142,7 +1160,6 @@ details[open] > summary > .disclosure-arrow {
         padding: 0 14px;
         font-weight: 500;
         white-space: nowrap;
-        cursor: default;
         transition: background-color 0.15s;
     }
 
