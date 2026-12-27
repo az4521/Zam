@@ -1166,7 +1166,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.deletePackDetail": "将删除此表情包及其所有图片。",
     "imagePackEditor.useInAllRooms": "在我所有的房间中使用",
     "imagePackEditor.useInAllRoomsHint":
-        "其中的表情和贴纸会在每个房间的选择器中排在最前。未在此选择的图片包排在最后。",
+        "其中的表情和贴纸会在你聊天的所有地方显示。",
     "imagePackEditor.attribution": "署名：{value}",
     "imagePackEditor.attributionPlaceholder": "署名 / 出处（可选）",
     "imagePackEditor.uploadPackAvatar": "上传图片包图标",
@@ -1175,7 +1175,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "sharedPackSettings.yourPackDetails": "你的图片包详情",
     "sharedPackSettings.enabledEverywhere": "在所有房间启用的图片包",
     "sharedPackSettings.enabledEverywhereHint":
-        "这些图片包会在每个房间的选择器中排在最前。你所在房间的其他图片包也可以在任何地方使用，排在最后。",
+        "你所在房间中的图片包可以在每个房间使用，而不仅限于拥有它们的房间。输入表情的 :名称: 并发送，就会启用它所在的图片包。",
+    "sharedPackSettings.autoEnabled": "已在你的所有房间启用图片包：{name}",
+    "sharedPackSettings.undo": "撤销",
     "sharedPackSettings.availableInYourRooms": "你房间中的图片包",
     "sharedPackSettings.searchPacks": "搜索图片包",
     "sharedPackSettings.noPacksFound": "未找到图片包",

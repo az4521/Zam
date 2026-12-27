@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { otherRoomPacks } from "./otherPacks";
+import { otherRoomPacks, packsUsed } from "./otherPacks";
 
 const pack = (id: string, ...codes: string[]) => ({
     id,
@@ -31,5 +31,24 @@ describe("otherRoomPacks", () => {
         expect(
             otherRoomPacks([], [pack("b", "smile")], (c) => c === "smile"),
         ).toEqual([]);
+    });
+});
+
+describe("packsUsed", () => {
+    const e = (shortcode: string, mxcUrl: string) => ({ shortcode, mxcUrl });
+    const packs = [
+        { id: "a", emojis: [e("cat", "mxc://x/1")] },
+        { id: "b", emojis: [e("dog", "mxc://x/2"), e("owl", "mxc://x/3")] },
+    ];
+    it("finds each pack once", () => {
+        const got = packsUsed(packs, [
+            e("dog", "mxc://x/2"),
+            e("owl", "mxc://x/3"),
+        ]);
+        expect(got.map((p) => p.id)).toEqual(["b"]);
+    });
+    it("ignores another image with the same name", () => {
+        expect(packsUsed(packs, [e("cat", "mxc://x/9")])).toEqual([]);
+        expect(packsUsed(packs, [])).toEqual([]);
     });
 });

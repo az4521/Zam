@@ -5414,7 +5414,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Das Paket und alle seine Bilder werden gelöscht.",
     "imagePackEditor.useInAllRooms": "In allen meinen Räumen verwenden",
     "imagePackEditor.useInAllRoomsHint":
-        "Die Emojis und Sticker stehen in jedem Raum oben in der Auswahl. Nicht ausgewählte Pakete stehen am Ende.",
+        "Die Emojis und Sticker erscheinen überall, wo du chattest.",
     "imagePackEditor.attribution": "Quelle: {value}",
     "imagePackEditor.attributionPlaceholder": "Quelle / Urheber (optional)",
     "imagePackEditor.uploadPackAvatar": "Paketsymbol hochladen",
@@ -5424,7 +5424,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "sharedPackSettings.yourPackDetails": "Details deines Pakets",
     "sharedPackSettings.enabledEverywhere": "In allen Räumen aktivierte Pakete",
     "sharedPackSettings.enabledEverywhereHint":
-        "Diese Pakete stehen in jedem Raum oben in der Auswahl. Die anderen Pakete deiner Räume funktionieren auch überall und stehen am Ende.",
+        "Pakete aus Räumen, in denen du bist, können in jedem Raum verwendet werden, nicht nur im Raum, dem sie gehören. Wenn du den :Namen: eines Emojis eingibst und sendest, wird sein Paket aktiviert.",
+    "sharedPackSettings.autoEnabled":
+        "Paket in allen deinen Räumen aktiviert: {name}",
+    "sharedPackSettings.undo": "Rückgängig",
     "sharedPackSettings.availableInYourRooms": "Pakete in deinen Räumen",
     "sharedPackSettings.searchPacks": "Pakete suchen",
     "sharedPackSettings.noPacksFound": "Keine Pakete gefunden",

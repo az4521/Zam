@@ -159,8 +159,8 @@ DM or an invite (`stores/attention.svelte.ts`). The app icon badge counts mentio
 
 ## Custom emoji and sticker packs
 
-The pickers list the user's own pack, the room's and its spaces' packs, and the packs enabled for all rooms
-first, then the standard emoji, then the packs of every other joined room (`getOtherEmojiPacks`,
-`getOtherStickerPacks`). Typed `:shortcodes:` find those too. As a shortcode is resolved by name, they never take
-one that an earlier pack or a standard emoji has (`utils/otherPacks.ts`). They get no sprite sheets: their
-images load as they scroll in.
+The pickers list the user's own pack, the room's and its spaces' packs, and the packs enabled for all rooms.
+Emoji of every other joined room's packs are not listed there, but the composer's `:name` suggestions and a typed
+`:shortcode:` find them (`getCustomEmojis`). As a shortcode is resolved by name, they never take one that a
+listed pack or a standard emoji has (`utils/otherPacks.ts`). Sending one, or adding it in an edit, enables its
+pack for all rooms, with a toast that can undo it (`stores/packAutoEnable.ts`).

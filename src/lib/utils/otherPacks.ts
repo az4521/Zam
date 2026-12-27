@@ -35,3 +35,20 @@ export function otherRoomPacks<
     }
     return out;
 }
+
+/** Which of `packs` the emoji `used` in a message come from. */
+export function packsUsed<
+    E extends { shortcode: string; mxcUrl: string },
+    P extends PackLike<E>,
+>(
+    packs: readonly P[],
+    used: readonly { shortcode: string; mxcUrl: string }[],
+): P[] {
+    return packs.filter((p) =>
+        p.emojis.some((e) =>
+            used.some(
+                (u) => u.shortcode === e.shortcode && u.mxcUrl === e.mxcUrl,
+            ),
+        ),
+    );
+}

@@ -264,7 +264,7 @@ import {
 } from "./roomListCache";
 import { BootUnread, type UnreadVerdict } from "$lib/utils/bootUnread";
 import { dmAttentionCount } from "$lib/utils/dmAttention";
-import { otherRoomPacks } from "$lib/utils/otherPacks";
+import { otherRoomPacks, packsUsed } from "$lib/utils/otherPacks";
 import { emojiForShortcode } from "$lib/data/emojiShortcodes";
 import { ReceiptsLoaded } from "$lib/utils/receiptsLoaded";
 import {
@@ -13788,65 +13788,59 @@ export function getCustomEmojiPacks(
     return uniquePacks(packs);
 }
 
-/** One room's packs of a kind, rebuilt only when its pack events change: the
- *  lists below cover every joined room and are read as the user types. */
+/** One room's emoji packs, rebuilt only when its pack events change: the list
+ *  below covers every joined room and is read as the user types. */
 const roomPackCache = new WeakMap<
     Room,
-    Map<ImageUsage, { seen: unknown[]; packs: CustomEmojiPack[] }>
+    { seen: unknown[]; packs: CustomEmojiPack[] }
 >();
-function cachedRoomImagePacks(room: Room, kind: ImageUsage): CustomEmojiPack[] {
+function cachedRoomEmojiPacks(room: Room): CustomEmojiPack[] {
     const states = roomPackStates(room);
     if (states.length === 0) return [];
     const seen: unknown[] = [room.name, room.getMxcAvatarUrl()];
     for (const s of states) seen.push(s.stateKey, s.stable, s.legacy);
-    let byKind = roomPackCache.get(room);
-    if (!byKind) roomPackCache.set(room, (byKind = new Map()));
-    const hit = byKind.get(kind);
+    const hit = roomPackCache.get(room);
     if (
         hit &&
         hit.seen.length === seen.length &&
         hit.seen.every((v, i) => v === seen[i])
     )
         return hit.packs;
-    const packs = getRoomImagePacks(room, kind);
-    byKind.set(kind, { seen, packs });
+    const packs = getRoomImagePacks(room, "emoticon");
+    roomPackCache.set(room, { seen, packs });
     return packs;
 }
 
-function joinedRoomImagePacks(kind: ImageUsage): CustomEmojiPack[] {
+/** Packs of the user's other rooms and spaces: not enabled, so not in the
+ *  pickers, but a typed `:shortcode:` finds them (utils/otherPacks.ts).
+ *  `offered` is what the user already has here. */
+function getOtherEmojiPacks(offered: CustomEmoji[]): CustomEmojiPack[] {
     if (!matrixClient) return [];
     try {
-        return matrixClient
-            .getRooms()
-            .filter((r) => r.getMyMembership() === "join")
-            .flatMap((r) => cachedRoomImagePacks(r, kind));
+        return otherRoomPacks(
+            [{ id: "", name: "", emojis: offered }],
+            matrixClient
+                .getRooms()
+                .filter((r) => r.getMyMembership() === "join")
+                .flatMap(cachedRoomEmojiPacks),
+            (code) => !!emojiForShortcode(code),
+        );
     } catch {
         return [];
     }
 }
 
-const isStandardShortcode = (code: string) => !!emojiForShortcode(code);
-
-/** Emoji packs of the user's other rooms and spaces, usable here as well.
- *  Pickers list them last (utils/otherPacks.ts). */
-export function getOtherEmojiPacks(
-    offered: readonly CustomEmojiPack[],
+/** The not-enabled packs that `used` emoji of a message come from. */
+export function getUnenabledPacksUsed(
+    used: readonly { shortcode: string; mxcUrl: string }[],
+    room?: Room,
+    activeSpaceId?: string | null,
 ): CustomEmojiPack[] {
-    return otherRoomPacks(
-        offered,
-        joinedRoomImagePacks("emoticon"),
-        isStandardShortcode,
+    if (used.length === 0) return [];
+    return packsUsed(
+        getOtherEmojiPacks(getOfferedEmojis(room, activeSpaceId)),
+        used,
     );
-}
-
-/** The same for stickers, which are sent as they are: names never clash. */
-export function getOtherStickerPacks(
-    offered: readonly CustomStickerPack[],
-): CustomStickerPack[] {
-    const ids = new Set(offered.map((p) => p.id));
-    return joinedRoomImagePacks("sticker")
-        .filter((p) => !ids.has(p.id))
-        .map(({ emojis, ...rest }) => ({ ...rest, stickers: emojis }));
 }
 
 // Warm this room's custom emoji images in the background on room open. Custom
@@ -13906,7 +13900,9 @@ export function getCustomStickerPacks(
 /** CustomEmoji.source for the account's own emotes (im.ponies.user_emotes). */
 export const USER_EMOJI_SOURCE = "user";
 
-export function getCustomEmojis(
+/** The emoji of the packs the pickers show here: the user's own, this room's
+ *  and its spaces', and the enabled ones. */
+function getOfferedEmojis(
     room?: Room,
     activeSpaceId?: string | null,
 ): CustomEmoji[] {
@@ -13936,10 +13932,23 @@ export function getCustomEmojis(
             imagePackToEmojiPack(pack, "emoticon"),
         ),
     );
-    // Every other joined room's packs, last and never over a taken name.
-    addPacks(getOtherEmojiPacks([{ id: "", name: "", emojis: result }]));
 
     return result;
+}
+
+/** Every custom emoji a typed `:shortcode:` can mean: the offered ones, then
+ *  those of every other joined room, never over a taken name. */
+export function getCustomEmojis(
+    room?: Room,
+    activeSpaceId?: string | null,
+): CustomEmoji[] {
+    const offered = getOfferedEmojis(room, activeSpaceId);
+    return [
+        ...offered,
+        ...getOtherEmojiPacks(offered).flatMap((pack) =>
+            pack.emojis.map((e) => ({ ...e, source: pack.sourceName })),
+        ),
+    ];
 }
 
 // ── Admin / moderation helpers ────────────────────────────────────────────────

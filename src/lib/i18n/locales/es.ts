@@ -1149,7 +1149,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Se eliminarán el paquete y todas sus imágenes.",
     "imagePackEditor.useInAllRooms": "Usar en todas mis salas",
     "imagePackEditor.useInAllRoomsHint":
-        "Sus emojis y stickers aparecen primero en el selector de todas las salas. Los paquetes que no elijas aquí aparecen al final.",
+        "Sus emojis y stickers aparecerán en todos los sitios donde chatees.",
     "imagePackEditor.attribution": "Créditos: {value}",
     "imagePackEditor.attributionPlaceholder":
         "Créditos / atribución (opcional)",
@@ -1160,7 +1160,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "sharedPackSettings.enabledEverywhere":
         "Paquetes activados en todas las salas",
     "sharedPackSettings.enabledEverywhereHint":
-        "Estos paquetes aparecen primero en el selector de todas las salas. Los demás paquetes de tus salas también funcionan en todas partes y aparecen al final.",
+        "Los paquetes de las salas en las que estás se pueden usar en todas las salas, no solo en la sala a la que pertenecen. Al enviar un emoji escribiendo su :nombre:, se activa su paquete.",
+    "sharedPackSettings.autoEnabled":
+        "Paquete activado en todas tus salas: {name}",
+    "sharedPackSettings.undo": "Deshacer",
     "sharedPackSettings.availableInYourRooms": "Paquetes en tus salas",
     "sharedPackSettings.searchPacks": "Buscar paquetes",
     "sharedPackSettings.noPacksFound": "No se encontraron paquetes",

@@ -1253,7 +1253,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Набор и все его изображения будут удалены.",
     "imagePackEditor.useInAllRooms": "Использовать во всех моих комнатах",
     "imagePackEditor.useInAllRoomsHint":
-        "Его эмодзи и стикеры будут первыми в списке выбора в каждой комнате. Наборы, не выбранные здесь, находятся в конце.",
+        "Его эмодзи и стикеры будут доступны везде, где вы общаетесь.",
     "imagePackEditor.attribution": "Автор: {value}",
     "imagePackEditor.attributionPlaceholder":
         "Автор / указание авторства (необязательно)",
@@ -1265,7 +1265,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "sharedPackSettings.enabledEverywhere":
         "Наборы, включённые во всех комнатах",
     "sharedPackSettings.enabledEverywhereHint":
-        "Эти наборы идут первыми в списке выбора в каждой комнате. Остальные наборы ваших комнат тоже работают везде и находятся в конце.",
+        "Наборы из комнат, в которых вы состоите, можно использовать в любой комнате, а не только в той, которой они принадлежат. Если отправить эмодзи, введя его :имя:, его набор включится.",
+    "sharedPackSettings.autoEnabled":
+        "Набор включён во всех ваших комнатах: {name}",
+    "sharedPackSettings.undo": "Отменить",
     "sharedPackSettings.availableInYourRooms": "Наборы в ваших комнатах",
     "sharedPackSettings.searchPacks": "Поиск наборов",
     "sharedPackSettings.noPacksFound": "Наборы не найдены",

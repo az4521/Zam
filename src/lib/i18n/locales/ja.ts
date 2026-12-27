@@ -1079,7 +1079,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "パックとその画像がすべて削除されます。",
     "imagePackEditor.useInAllRooms": "すべてのルームで使用",
     "imagePackEditor.useInAllRoomsHint":
-        "絵文字とステッカーが、すべてのルームの選択画面で最初に表示されます。ここで選ばないパックは最後に表示されます。",
+        "絵文字とステッカーが、チャットするすべての場所に表示されます。",
     "imagePackEditor.attribution": "クレジット: {value}",
     "imagePackEditor.attributionPlaceholder": "クレジット / 出典（任意）",
     "imagePackEditor.uploadPackAvatar": "パックのアイコンをアップロード",
@@ -1089,7 +1089,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "sharedPackSettings.yourPackDetails": "パックの詳細",
     "sharedPackSettings.enabledEverywhere": "すべてのルームで有効なパック",
     "sharedPackSettings.enabledEverywhereHint":
-        "これらのパックは、すべてのルームの選択画面で最初に表示されます。参加中のルームのほかのパックもどこでも使え、最後に表示されます。",
+        "参加中のルームのパックを、そのパックを所有するルームだけでなく、すべてのルームで使用できます。絵文字の :名前: を入力して送信すると、そのパックが有効になります。",
+    "sharedPackSettings.autoEnabled":
+        "すべてのルームで有効にしたパック: {name}",
+    "sharedPackSettings.undo": "元に戻す",
     "sharedPackSettings.availableInYourRooms": "ルーム内のパック",
     "sharedPackSettings.searchPacks": "パックを検索",
     "sharedPackSettings.noPacksFound": "パックが見つかりません",

@@ -28,6 +28,7 @@ import {
 import { applySedCommand, type SedCommand } from "$lib/utils/sedEdit";
 import { expandGroupMentions } from "$lib/utils/mentionGroups";
 import { roomsState } from "$lib/stores/rooms.svelte";
+import { enablePacksUsed } from "$lib/stores/packAutoEnable";
 import { bumpReactionTick } from "$lib/stores/messages.svelte";
 
 /**
@@ -102,6 +103,11 @@ export async function sendMessageEdit(
           })
         : null;
     const formattedBody = built?.html ?? null;
+    enablePacksUsed(
+        formattedBody,
+        room,
+        event.getContent().formatted_body as string | undefined,
+    );
     // Members of any "@handle" group in the new text (role pings), so the
     // edit notifies them as a fresh send would.
     const groupIds = trimmed

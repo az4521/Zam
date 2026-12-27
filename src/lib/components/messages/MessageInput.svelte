@@ -258,6 +258,7 @@
         type SlashCommand,
     } from "$lib/utils/slashCommands";
     import { parseSedCommand, type SedCommand } from "$lib/utils/sedEdit";
+    import { enablePacksUsed } from "$lib/stores/packAutoEnable";
     import type { SedEditResult } from "$lib/matrix/editMessage";
     import { pluginComposerButtons } from "$lib/utils/pluginComposer";
     import { resolveUserArg } from "$lib/utils/userSearch";
@@ -1375,6 +1376,7 @@
                   ? new Set([draftPeerUserId])
                   : undefined,
         });
+        enablePacksUsed(built.html, room);
         const groupIds = roomId
             ? expandGroupMentions(plain, mentionGroupsFor(roomId))
             : [];
