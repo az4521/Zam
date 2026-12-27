@@ -53,11 +53,14 @@ features rarely branch on them:
   photo is attached at once; the Done button only closes the sheet. Browsers cannot
   list photos, so they get the desktop options menu, as does an older app without the plugin.
 - **Colours.** Use only the colours in the theme editor (`THEME_TOKENS`), so that shared themes cover
-  everything. A settings page is `zam-backgroundSecondary` on phones and desktop alike; its rows are
-  `zam-background`, and fields, secondary buttons and switches that are off are
-  `zam-backgroundTertiary`. A bottom sheet is `zam-backgroundTertiary`, and its rows, fields and
-  secondary buttons are `zam-backgroundSecondary`. In the AMOLED theme these are all `#000000`, so
-  rows take `--zam-bg-selected` there, and fields and buttons have a divider border.
+  everything. A settings page is `zam-backgroundSecondary` on phones and desktop alike. Its rows
+  (`.row-group`, `.value-group`, `.setting-row`) are flat: no fill, no box, and a 1px
+  `zam-divider` line between neighbours, so the section heading does the grouping. Only clickable
+  rows get `hover:bg-hover`. Fields, secondary buttons and switches that are off are
+  `zam-backgroundTertiary`, with a divider border. A bottom sheet is `zam-backgroundTertiary`, and
+  its flat rows, and its fields and secondary buttons (`zam-backgroundSecondary`), sit on that. In the
+  AMOLED theme the page and the sheet are both `#000000`, so the divider borders carry the fields,
+  buttons and switches there. A panel, preview, code block or warning inside a page keeps its own fill.
 - **Corners.** Rows, buttons, fields and badges use 4px (`rounded`), floating panels 8px
   (`rounded-lg`). `rounded-full` is for avatars, dots, switches, round icon buttons and the floating
   Done button in the photo sheet.

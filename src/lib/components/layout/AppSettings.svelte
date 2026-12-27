@@ -20,7 +20,7 @@
     import KeybindSettings from "$lib/components/settings/KeybindSettings.svelte";
     import PluginsSettings from "$lib/components/settings/PluginsSettings.svelte";
     import { focusTrap } from "$lib/actions/focusTrap";
-    import { flushSync, tick, untrack } from "svelte";
+    import { flushSync, onMount, tick, untrack } from "svelte";
     import { pluginRegistry } from "$lib/stores/plugins.svelte";
     import { pluginMount } from "$lib/plugins/pluginMount";
     import {
@@ -58,7 +58,7 @@
     } from "$lib/stores/ownProfile.svelte";
     import { verificationStatusState } from "$lib/stores/verificationStatus.svelte";
     import { preloadNotificationSettings } from "$lib/push";
-    import { pageSlide } from "$lib/utils/pageTransition";
+    import { onSlideSettled, pageSlide } from "$lib/utils/pageTransition";
     import { settingsIcon } from "$lib/utils/settingsIcons";
 
     interface Props {
@@ -67,8 +67,6 @@
     }
 
     let { onClose, onLogout }: Props = $props();
-
-    preloadNotificationSettings();
 
     // null = "nothing drilled into yet": the mobile category list, or the
     // desktop default panel. Kept across a viewport change in both directions
@@ -224,6 +222,19 @@
     let dialogEl: HTMLDivElement | null = null;
     let lastMode: string | null = null;
 
+
+    // The native permission and push checks feed the Notifications page only.
+    // They start once the phone dialog has slid in, so their replies do not
+    // arrive while it is moving.
+    onMount(() => {
+        if (dialogEl)
+            onSlideSettled(
+                dialogEl,
+                interfaceState.isMobile,
+                preloadNotificationSettings,
+            );
+        else preloadNotificationSettings();
+    });
     // Crossing the 768px breakpoint destroys the element that had focus and drops
     // focus to <body>, outside the focus trap. Moves between the two phone pages
     // are PhonePages' job.

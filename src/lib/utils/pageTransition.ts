@@ -67,3 +67,19 @@ export function pageSlide(
             `transform: translateX(${pageOffset(hidden, rtl)}%);`,
     };
 }
+
+/** Runs `run` once a phone page has finished sliding in, or at once when it
+ *  does not slide (desktop, or reduced motion). For work that is not needed to
+ *  paint the first frames, such as native permission checks, whose replies
+ *  would otherwise land while the page is moving. */
+export function onSlideSettled(
+    node: Element,
+    slides: boolean,
+    run: () => void,
+): void {
+    if (!slides || !motionOK()) {
+        run();
+        return;
+    }
+    node.addEventListener("introend", run, { once: true });
+}

@@ -838,18 +838,27 @@ details[open] > summary > .disclosure-arrow {
         }
     }
 
-    /* Grouped rows, 2px apart. They take the main background, one step from the
-       page or sheet below, so that fields, buttons, switches and the hover
-       colour show on them. */
+    /* Grouped rows are flat. They sit on the background of the page or sheet
+       they are in, and a 1px divider separates neighbours. Section headings
+       do the grouping, so rows carry no fill and no box of their own. Only
+       clickable rows get the hover colour, from their markup. */
     .row-group {
         display: grid;
-        gap: 2px;
     }
 
-    .row-group > * {
+    .row-group > *,
+    .value-group > *,
+    .setting-row {
         min-width: 0;
-        border-radius: 4px;
-        background-color: var(--zam-bg);
+        /* Square, or the dividers would curve at their ends. */
+        border-radius: 0;
+        background-color: transparent;
+    }
+
+    .row-group > * + *,
+    .value-group > :nth-child(n + 3),
+    .setting-row + .setting-row {
+        border-top: 1px solid var(--zam-divider);
     }
 
     /* The same, side by side: buttons with an icon above a short label. */
@@ -863,7 +872,6 @@ details[open] > summary > .disclosure-arrow {
     .value-group {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
-        gap: 2px;
     }
 
     .value-group > * {
@@ -871,8 +879,6 @@ details[open] > summary > .disclosure-arrow {
         align-items: center;
         min-height: 44px;
         padding: 6px 12px;
-        border-radius: 4px;
-        background-color: var(--zam-bg);
     }
 
     .value-group > :nth-child(even) {
@@ -880,18 +886,12 @@ details[open] > summary > .disclosure-arrow {
         justify-content: center;
     }
 
+    /* A value cell is the one part of a row that is a box: a tint of its text
+       colour over whatever the row sits on. */
     @supports (color: color-mix(in srgb, red, blue)) {
         .value-group > :nth-child(even) {
-            background-color: color-mix(
-                in srgb,
-                currentColor 15%,
-                var(--zam-bg)
-            );
+            background-color: color-mix(in srgb, currentColor 15%, transparent);
         }
-    }
-
-    [data-bottom-sheet] .row-group > * {
-        background-color: var(--zam-bg-secondary);
     }
 
     /* One setting. Neighbouring rows look like a .row-group without a wrapper, so
@@ -903,12 +903,6 @@ details[open] > summary > .disclosure-arrow {
         gap: 12px;
         min-height: 44px;
         padding: 6px 12px;
-        border-radius: 4px;
-        background-color: var(--zam-bg);
-    }
-
-    .setting-row + .setting-row {
-        margin-top: 2px;
     }
 
     /* :where() keeps this weak enough for a margin utility to win. */
@@ -921,12 +915,6 @@ details[open] > summary > .disclosure-arrow {
         .setting-row {
             padding-inline: 14px;
         }
-    }
-
-    /* On true black the rows need another colour to show. */
-    :root[data-theme="amoled"]
-        :is(.row-group > *, .value-group > *, .setting-row) {
-        background-color: var(--zam-bg-selected);
     }
 
     /* A row with more than one line of content below each other. */
@@ -965,6 +953,7 @@ details[open] > summary > .disclosure-arrow {
     .row-control {
         height: 32px;
         padding-inline: 10px;
+        border: 1px solid var(--zam-divider);
         border-radius: 4px;
         background-color: var(--zam-bg-tertiary);
         color: var(--zam-text-primary);
