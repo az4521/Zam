@@ -13,13 +13,15 @@
 
     // The knob is placed with a logical inset (not translate-x) so it slides
     // toward the end edge in either direction without an RTL override.
+    // Every size is in rem: the interface scale changes the root font size, and
+    // a px knob would stay small inside a track that grows.
     const size = $derived(
         interfaceState.isMobile
             ? {
                   track: "w-11 h-6",
-                  knob: "top-[3px] w-[18px] h-[18px]",
-                  off: "start-[3px]",
-                  on: "start-[23px]",
+                  knob: "top-[0.1875rem] w-[1.125rem] h-[1.125rem]",
+                  off: "start-[0.1875rem]",
+                  on: "start-[1.4375rem]",
               }
             : {
                   track: "w-10 h-5",
