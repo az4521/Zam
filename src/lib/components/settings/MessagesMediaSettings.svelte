@@ -944,7 +944,7 @@
                     placeholder={builtInRefreshService ??
                         "https://refresh.example.com"}
                     aria-invalid={refreshServiceInvalid}
-                    class="mt-2 w-full px-2.5 py-1.5 rounded bg-zam-raised text-sm text-zam-textPrimary border {refreshServiceInvalid
+                    class="mt-2 w-full px-2.5 py-1.5 rounded bg-zam-backgroundTertiary text-sm text-zam-textPrimary border {refreshServiceInvalid
                         ? 'border-zam-danger'
                         : 'border-zam-divider focus:border-zam-accent'} outline-none disabled:opacity-50"
                 />

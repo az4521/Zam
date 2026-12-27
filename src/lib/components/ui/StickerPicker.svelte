@@ -368,7 +368,7 @@
                 aria-controls={hasOptions ? `${listId}-listbox` : undefined}
                 aria-autocomplete="list"
                 aria-activedescendant={grid.activeOptionId}
-                class="search-input w-full bg-zam-raised text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-1.5 outline-none border border-transparent"
+                class="search-input w-full bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-1.5 outline-none border border-transparent"
             />
             {#if canDragStickers && stickerPacks.length > 0}
                 <p class="mt-1 px-0.5 text-[11px] text-zam-textMuted truncate">

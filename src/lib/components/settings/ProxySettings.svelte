@@ -67,7 +67,7 @@
     }
 
     const inputClass =
-        "w-full px-3 py-2 rounded text-sm bg-zam-raised text-zam-textPrimary placeholder:text-zam-textMuted focus:outline-none focus:ring-1 focus:ring-zam-accent";
+        "w-full px-3 py-2 rounded text-sm bg-zam-backgroundTertiary text-zam-textPrimary placeholder:text-zam-textMuted focus:outline-none focus:ring-1 focus:ring-zam-accent";
     const labelClass = "block text-sm text-zam-textPrimary mb-1";
     const hintClass = "text-xs text-zam-textMuted mt-1";
 

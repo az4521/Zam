@@ -150,7 +150,7 @@
                     onclick={() => toggleAnswer(answer.id)}
                     disabled={view.ended || isVoting}
                     aria-pressed={isMine}
-                    class="relative min-h-8 flex items-center gap-2 px-2.5 py-1 rounded overflow-hidden bg-zam-raised enabled:hover:bg-hover text-start text-sm text-zam-textPrimary {isWinner
+                    class="relative min-h-8 flex items-center gap-2 px-2.5 py-1 rounded overflow-hidden bg-zam-backgroundTertiary enabled:hover:bg-hover text-start text-sm text-zam-textPrimary {isWinner
                         ? 'font-semibold'
                         : ''} {isMine && !view.showResults
                         ? 'ring-1 ring-inset ring-zam-accent'

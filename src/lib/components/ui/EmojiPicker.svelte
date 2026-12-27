@@ -522,7 +522,7 @@
                 aria-controls={hasOptions ? `${listId}-listbox` : undefined}
                 aria-autocomplete="list"
                 aria-activedescendant={grid.activeOptionId}
-                class="search-input w-full bg-zam-raised text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-1.5 outline-none border border-transparent"
+                class="search-input w-full bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-1.5 outline-none border border-transparent"
             />
         </div>
     {/if}

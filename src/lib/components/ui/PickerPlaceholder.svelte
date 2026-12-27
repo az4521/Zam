@@ -1,4 +1,6 @@
 <script lang="ts">
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
+
     export type PickerKind = "emoji" | "sticker" | "gif";
 
     interface Props {
@@ -12,30 +14,20 @@
     const EMOJI_COUNT = 63;
     const STICKER_COLUMNS = 4;
     const STICKER_ROWS = 4;
-    const GIF_COLUMN_HEIGHTS = [
-        [92, 130, 110],
-        [134, 88, 120],
-    ];
     const categoryCount = $derived(kind === "emoji" ? 9 : 4);
     const range = (length: number) => Array.from({ length }, (_, i) => i);
 </script>
 
 <!-- Grey shapes at the size and place of the picker content that is loading, so
-     nothing moves when it arrives. -->
-<div aria-hidden="true" class="flex-1 min-h-0 overflow-hidden">
-    {#if !gridOnly}
-        {#if kind === "gif"}
-            <div class="h-9 px-2 pb-1.5 flex gap-1">
-                <i class="shape flex-1 rounded"></i>
-                <i class="shape flex-1 rounded"></i>
-            </div>
-        {:else}
-            <div class="h-9 px-3.5 pt-1.5 flex gap-3.5">
-                {#each range(categoryCount) as i (i)}
-                    <i class="shape w-5 h-5 rounded-full"></i>
-                {/each}
-            </div>
-        {/if}
+     nothing moves when it arrives. GIFs only get a line of text: big grey blocks
+     look worse than an empty grid. -->
+<div aria-hidden={kind !== "gif"} class="flex-1 min-h-0 overflow-hidden">
+    {#if !gridOnly && kind !== "gif"}
+        <div class="h-9 px-3.5 pt-1.5 flex gap-3.5">
+            {#each range(categoryCount) as i (i)}
+                <i class="shape w-5 h-5 rounded-full"></i>
+            {/each}
+        </div>
     {/if}
 
     {#if kind === "emoji"}
@@ -58,15 +50,7 @@
             {/each}
         </div>
     {:else}
-        <div class="flex gap-1 px-2">
-            {#each GIF_COLUMN_HEIGHTS as heights, column (column)}
-                <div class="flex-1 flex flex-col gap-1">
-                    {#each heights as height, i (i)}
-                        <i class="shape rounded" style="height: {height}px"></i>
-                    {/each}
-                </div>
-            {/each}
-        </div>
+        <LoadingMessage size="xs" class="justify-center py-3" />
     {/if}
 </div>
 

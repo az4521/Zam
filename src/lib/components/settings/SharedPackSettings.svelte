@@ -162,7 +162,7 @@
                 />
             {/if}
             <label
-                class=" px-3 py-1.5 rounded bg-zam-raised hover:bg-hover text-xs text-zam-textPrimary {avatarUploading
+                class=" px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-hover text-xs text-zam-textPrimary {avatarUploading
                     ? 'opacity-50 pointer-events-none'
                     : ''}"
             >

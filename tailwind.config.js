@@ -22,10 +22,6 @@ const zamBrand = {
     backgroundDark: "var(--zam-bg-dark)",
     messageHover: "var(--zam-bg-hover)",
     selected: "var(--zam-bg-selected)",
-    raised: "var(--zam-bg-raised)",
-    raisedInSheet: "var(--zam-bg-raised-in-sheet)",
-    buttonSecondary: "var(--zam-button-secondary)",
-    switchOff: "var(--zam-switch-off)",
     // Text
     textPrimary: "var(--zam-text-primary)",
     textSecondary: "var(--zam-text-secondary)",
@@ -89,10 +85,11 @@ export default {
                     dangerHover: "var(--zam-danger-text)",
                 },
             },
-            // The one hover style: `hover:bg-hover` puts a translucent layer
-            // over the element's own background, so it shows on any surface.
+            // The one hover style: `hover:bg-hover` paints the theme's hover
+            // colour over the element's own background. It is opaque, so
+            // leave it off elements filled with an accent or danger colour.
             backgroundImage: {
-                hover: "linear-gradient(var(--zam-hover), var(--zam-hover))",
+                hover: "linear-gradient(var(--zam-bg-hover), var(--zam-bg-hover))",
             },
             fontFamily: {
                 sans: [

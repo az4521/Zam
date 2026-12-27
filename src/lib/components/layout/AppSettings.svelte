@@ -477,7 +477,7 @@
                             {#if ownPresence.shown}
                                 <span
                                     title={ownPresence.label}
-                                    class="absolute -bottom-0.5 -end-0.5 w-3 h-3 rounded-full border-2 border-zam-raised {ownPresence.dotClass}"
+                                    class="absolute -bottom-0.5 -end-0.5 w-3 h-3 rounded-full border-2 border-zam-background {ownPresence.dotClass}"
                                 ></span>
                             {/if}
                         </span>

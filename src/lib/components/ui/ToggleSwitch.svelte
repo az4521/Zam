@@ -39,12 +39,12 @@
     onclick={() => onChange(!checked)}
     class="relative flex-shrink-0 rounded-full transition-colors {size.track} {checked
         ? 'bg-zam-accent'
-        : 'bg-zam-switchOff'} disabled:opacity-50"
+        : 'bg-zam-backgroundTertiary ring-1 ring-inset ring-zam-divider'} disabled:opacity-50"
     {title}
 >
     <span
-        class="absolute rounded-full bg-white shadow transition-[inset-inline-start] {size.knob} {checked
-            ? size.on
-            : size.off}"
+        class="absolute rounded-full shadow transition-[inset-inline-start,background-color] {size.knob} {checked
+            ? `${size.on} bg-white`
+            : `${size.off} bg-zam-textPrimary`}"
     ></span>
 </button>

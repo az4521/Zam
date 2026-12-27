@@ -156,8 +156,6 @@
                 "backgroundTertiary",
                 "backgroundHover",
                 "backgroundSelected",
-                "backgroundRaised",
-                "backgroundRaisedInSheet",
             ],
         },
         {
@@ -166,15 +164,7 @@
         },
         {
             title: t("themeColorEditor.accentsSemantics"),
-            keys: [
-                "accent",
-                "link",
-                "danger",
-                "positive",
-                "warning",
-                "buttonSecondary",
-                "switchOff",
-            ],
+            keys: ["accent", "link", "danger", "positive", "warning"],
         },
         {
             title: t("themeColorEditor.presence"),

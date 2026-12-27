@@ -222,7 +222,7 @@
 
     {#if progress}
         <div
-            class="h-2 rounded bg-zam-raised overflow-hidden"
+            class="h-2 rounded bg-zam-backgroundTertiary overflow-hidden"
             role="progressbar"
             aria-valuemin="0"
             aria-valuemax={progress.total}

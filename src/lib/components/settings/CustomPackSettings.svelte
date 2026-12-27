@@ -233,7 +233,7 @@
             {#snippet extra()}
                 {#if kind === "emotes"}
                     <div
-                        class="flex items-center gap-3 px-3 py-2 rounded bg-zam-raised"
+                        class="flex items-center gap-3 px-3 py-2 rounded bg-zam-backgroundTertiary"
                     >
                         <label
                             class="flex items-center gap-1.5 text-xs text-zam-textPrimary"

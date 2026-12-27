@@ -241,7 +241,7 @@
                     autocomplete="off"
                     autocapitalize="off"
                     placeholder={t("appearanceSettings.yyyyMmDd")}
-                    class="mt-2 w-full px-2.5 py-1.5 rounded bg-zam-raised text-sm text-zam-textPrimary border {customPreview ===
+                    class="mt-2 w-full px-2.5 py-1.5 rounded bg-zam-backgroundTertiary text-sm text-zam-textPrimary border {customPreview ===
                     null
                         ? 'border-zam-danger'
                         : 'border-zam-divider focus:border-zam-accent'} outline-none"

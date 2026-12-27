@@ -672,7 +672,7 @@
      page is its own scroller: a short screen or a tall card scrolls instead of
      being cut off. -->
 <div
-    class="fixed inset-0 overflow-y-auto bg-zam-backgroundSecondary md:bg-zam-backgroundTertiary"
+    class="login-page fixed inset-0 overflow-y-auto bg-zam-background md:bg-zam-backgroundTertiary"
     style="overscroll-behavior: contain;"
 >
     <div

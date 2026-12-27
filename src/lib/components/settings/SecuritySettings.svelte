@@ -726,7 +726,9 @@
             <p class="text-sm text-zam-textPrimary">
                 {t("keyBackup.preparing")}
             </p>
-            <div class="h-1.5 w-full rounded bg-zam-raised overflow-hidden">
+            <div
+                class="h-1.5 w-full rounded bg-zam-backgroundTertiary overflow-hidden"
+            >
                 <div
                     class="h-full bg-zam-accent transition-all"
                     style="width: 15%"
@@ -1025,7 +1027,7 @@
                         )}
                     </p>
                     <div
-                        class="font-mono text-sm text-zam-textPrimary bg-zam-raised rounded px-3 py-2 break-all select-all streamer-hide"
+                        class="font-mono text-sm text-zam-textPrimary bg-zam-backgroundTertiary rounded px-3 py-2 break-all select-all streamer-hide"
                     >
                         {formatRecoveryKey(recoveryKey)}
                     </div>

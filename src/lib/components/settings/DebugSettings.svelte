@@ -852,7 +852,7 @@
             </p>
         {:else}
             <pre
-                class="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-zam-raised p-2 text-xs font-mono text-zam-textPrimary select-text">{syncLog.join(
+                class="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-zam-backgroundTertiary p-2 text-xs font-mono text-zam-textPrimary select-text">{syncLog.join(
                     "\n",
                 )}</pre>
         {/if}
@@ -892,7 +892,7 @@
         {/each}
         {#if indexSync.log.length > 0}
             <pre
-                class="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-zam-raised p-2 text-xs font-mono text-zam-textPrimary select-text">{indexSync.log.join(
+                class="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-zam-backgroundTertiary p-2 text-xs font-mono text-zam-textPrimary select-text">{indexSync.log.join(
                     "\n",
                 )}</pre>
         {/if}
@@ -926,7 +926,7 @@
                 aria-valuemin="0"
                 aria-valuemax="100"
                 aria-valuenow={buildPercent}
-                class="h-2 w-full overflow-hidden rounded bg-zam-raised"
+                class="h-2 w-full overflow-hidden rounded bg-zam-backgroundTertiary"
             >
                 <div
                     class="h-full bg-zam-accent transition-[width] duration-300"
@@ -1105,7 +1105,7 @@
                 </p>
                 {#each pushers ?? [] as pusher}
                     <div
-                        class="text-xs font-mono bg-zam-raised rounded p-2 break-all"
+                        class="text-xs font-mono bg-zam-backgroundTertiary rounded p-2 break-all"
                     >
                         <div>
                             {t("debugSettings.appId", {

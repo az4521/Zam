@@ -893,7 +893,7 @@
                     ><DisclosureArrow />{t("gpuDebug.details")}</summary
                 >
                 <pre
-                    class="mt-1 max-h-80 overflow-auto whitespace-pre-wrap break-all rounded bg-zam-raised p-2 text-xs font-mono text-zam-textPrimary select-text">{reportJson}</pre>
+                    class="mt-1 max-h-80 overflow-auto whitespace-pre-wrap break-all rounded bg-zam-backgroundTertiary p-2 text-xs font-mono text-zam-textPrimary select-text">{reportJson}</pre>
             </details>
         {/if}
     {/if}

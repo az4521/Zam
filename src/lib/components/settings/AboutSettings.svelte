@@ -378,7 +378,7 @@
         <p class="text-sm text-zam-textMuted">{v.label}</p>
         {#if v.percent !== null}
             <div
-                class="h-1.5 w-full overflow-hidden rounded-full bg-zam-raised"
+                class="h-1.5 w-full overflow-hidden rounded-full bg-zam-backgroundTertiary"
             >
                 <div
                     class="h-full rounded-full bg-zam-accent transition-all"

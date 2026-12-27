@@ -229,7 +229,7 @@
                 -->
                     <div class="px-3 pb-2" data-sheet-no-drag>
                         <div
-                            class="max-h-[22vh] overflow-y-auto overscroll-contain rounded-lg bg-zam-raisedInSheet px-3 py-2 flex gap-3 min-w-0"
+                            class="max-h-[22vh] overflow-y-auto overscroll-contain rounded-lg bg-zam-backgroundSecondary px-3 py-2 flex gap-3 min-w-0"
                         >
                             {#if sender}
                                 <div class="w-8 flex-shrink-0 mt-0.5">
@@ -285,7 +285,7 @@
                                     role="menuitem"
                                     onclick={() => pick(row)}
                                     aria-label={row.label}
-                                    class="flex-1 min-w-0 h-14 flex flex-col items-center justify-center gap-1 rounded bg-zam-raisedInSheet text-xs font-medium text-zam-textPrimary hover:bg-hover"
+                                    class="flex-1 min-w-0 h-14 flex flex-col items-center justify-center gap-1 rounded bg-zam-backgroundSecondary text-xs font-medium text-zam-textPrimary hover:bg-hover"
                                 >
                                     <Icon size={20} />
                                     <span class="max-w-full truncate px-1"

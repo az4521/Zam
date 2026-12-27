@@ -91,14 +91,22 @@ const PAIRS: {
     { fg: "--zam-danger-text", bg: "--zam-bg-tertiary" },
     { fg: "--zam-danger-text", bg: "--zam-bg-hover" },
     // Grouped rows, fields and cards, on a page and inside a bottom sheet.
-    ...["--zam-bg-raised", "--zam-bg-raised-in-sheet"].flatMap((bg) => [
+    ...["--zam-bg", "--zam-bg-secondary"].flatMap((bg) => [
         { fg: "--zam-text-primary", bg },
         { fg: "--zam-text-muted", bg },
         { fg: "--zam-accent-text", bg },
         { fg: "--zam-danger-text", bg },
     ]),
-    { fg: "#ffffff", bg: "--zam-button-secondary" },
+    { fg: "--zam-text-primary", bg: "--zam-bg-tertiary" },
 ];
+
+/** AMOLED draws the grouped rows in the selected colour. */
+const AMOLED_ROW_PAIRS = [
+    "--zam-text-primary",
+    "--zam-text-muted",
+    "--zam-accent-text",
+    "--zam-danger-text",
+].map((fg) => ({ fg, bg: "--zam-bg-selected" }));
 
 /** Tokens that exist twice: a hex form and an `R G B` form for Tailwind. */
 const RGB_TWINS: [string, string][] = [
@@ -215,7 +223,11 @@ describe("app.css palette", () => {
 
     for (const theme of THEMES) {
         describe(`${theme.name} theme`, () => {
-            for (const pair of PAIRS) {
+            const pairs =
+                theme.name === "amoled"
+                    ? [...PAIRS, ...AMOLED_ROW_PAIRS]
+                    : PAIRS;
+            for (const pair of pairs) {
                 const label = `${pair.fg} on ${pair.bg} clears ${AA_NORMAL}:1`;
                 it(label, () => {
                     const fg = colourOf(theme.vars, pair.fg);

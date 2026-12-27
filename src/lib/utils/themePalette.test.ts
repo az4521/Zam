@@ -137,10 +137,6 @@ describe("18-token expansion", () => {
         expect(keys).toContain("divider");
         expect(keys).toContain("spoilerBackground");
         expect(keys).toContain("ownBubbleBackground");
-        expect(keys).toContain("backgroundRaised");
-        expect(keys).toContain("backgroundRaisedInSheet");
-        expect(keys).toContain("buttonSecondary");
-        expect(keys).toContain("switchOff");
     });
 
     it("link token expands to both hex and rgb vars", () => {
@@ -298,18 +294,8 @@ describe("derivedSurfaceColors", () => {
                 backgroundSecondary: "#ffcc00",
                 backgroundHover: "#123456",
                 backgroundSelected: "#654321",
-                backgroundRaisedInSheet: "#abcdef",
             }),
         ).toEqual({});
-    });
-
-    it("gives raised rows the recoloured surface, lifted when it is near black", () => {
-        expect(derivedSurfaceColors({ backgroundTertiary: "#ffcc00" })).toEqual(
-            { backgroundRaised: "#ffcc00" },
-        );
-        expect(derivedSurfaceColors({ backgroundTertiary: "#000000" })).toEqual(
-            { backgroundRaised: "#171717" },
-        );
     });
 
     it("feeds the CSS vars and the editor's effective palette", () => {

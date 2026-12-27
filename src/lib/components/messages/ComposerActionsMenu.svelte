@@ -361,7 +361,7 @@
                 <button
                     type="button"
                     onclick={onClose}
-                    class="absolute bottom-[4.75rem] end-4 h-12 ps-4 pe-5 flex items-center gap-2 rounded-full bg-zam-accent text-white text-[15px] font-medium shadow-xl active:brightness-125"
+                    class="absolute bottom-[4.25rem] end-4 h-11 ps-4 pe-5 flex items-center gap-2 rounded-full bg-zam-accent text-white text-[15px] font-medium shadow-xl active:brightness-125"
                 >
                     <Check size={20} strokeWidth={3} />
                     <span
@@ -371,7 +371,7 @@
             {/if}
         {/if}
         <div
-            class="absolute bottom-2 inset-x-4 h-14 flex overflow-hidden rounded-xl bg-zam-backgroundSecondary border border-zam-divider shadow-xl"
+            class="absolute bottom-2 inset-x-4 h-12 flex overflow-hidden rounded bg-zam-background border border-zam-divider shadow-xl"
         >
             {#each barButtons as button (button.label)}
                 <button
@@ -381,13 +381,13 @@
                     aria-current={button.tab === sheetTab ? "true" : undefined}
                     class="relative flex-1 min-w-0 grid place-items-center focus-visible:-outline-offset-2 hover:bg-hover {button.tab ===
                     sheetTab
-                        ? 'text-zam-textPrimary'
+                        ? 'text-zam-accent'
                         : 'text-zam-textMuted'}"
                 >
-                    <button.icon size={24} />
+                    <button.icon size={20} />
                     {#if button.tab === sheetTab}
                         <span
-                            class="absolute bottom-0 inset-x-0 h-[3px] bg-zam-textPrimary"
+                            class="absolute bottom-0 inset-x-0 h-0.5 bg-zam-accent"
                         ></span>
                     {/if}
                 </button>

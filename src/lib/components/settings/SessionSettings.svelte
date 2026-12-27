@@ -301,7 +301,7 @@
                             placeholder={t("sessionSettings.sessionName")}
                             onkeydown={(event) =>
                                 event.key === "Enter" && saveRename()}
-                            class="field bg-zam-backgroundSecondary flex-1"
+                            class="field flex-1"
                         />
                         <button
                             onclick={saveRename}
@@ -416,7 +416,7 @@
                             event.key === "Enter" &&
                             password &&
                             performSignOut(device.deviceId, password)}
-                        class="field bg-zam-backgroundSecondary flex-1"
+                        class="field flex-1"
                     />
                     <button
                         onclick={() =>

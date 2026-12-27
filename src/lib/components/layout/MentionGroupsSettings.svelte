@@ -331,7 +331,7 @@
                         <div class="flex flex-wrap gap-2">
                             {#each draft.users as userId (userId)}
                                 <span
-                                    class="inline-flex items-center gap-1.5 bg-zam-raised text-zam-textPrimary text-xs rounded-full ps-1 pe-1 py-0.5"
+                                    class="inline-flex items-center gap-1.5 bg-zam-backgroundTertiary text-zam-textPrimary text-xs rounded-full ps-1 pe-1 py-0.5"
                                 >
                                     <Avatar
                                         src={avatarFor(userId)}

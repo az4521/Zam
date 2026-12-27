@@ -551,7 +551,7 @@
     );
     const quietAction = $derived(
         asSheet
-            ? "bg-zam-raisedInSheet text-zam-danger hover:bg-hover"
+            ? "bg-zam-backgroundSecondary text-zam-danger hover:bg-hover"
             : "bg-zam-backgroundTertiary",
     );
     const bannerPull = $derived(asSheet ? "-mt-5" : "");
@@ -1086,7 +1086,7 @@
                             onclick={startVerifyUser}
                             disabled={pending !== null}
                             class="{actionSize} rounded text-sm font-semibold transition-colors disabled:opacity-50 {asSheet
-                                ? 'bg-zam-buttonSecondary text-white'
+                                ? 'bg-zam-backgroundSecondary text-zam-textPrimary'
                                 : 'bg-zam-backgroundTertiary hover:bg-hover text-zam-textPrimary'}"
                         >
                             {pending === "verify"

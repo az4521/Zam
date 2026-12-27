@@ -23,10 +23,10 @@
             onclick={() => onChange(level.value)}
             aria-label={level.label}
             aria-pressed={value === level.value}
-            class="flex-1 min-w-0 h-14 flex flex-col items-center justify-center gap-1 rounded text-xs font-medium hover:bg-hover {value ===
+            class="flex-1 min-w-0 h-14 flex flex-col items-center justify-center gap-1 rounded text-xs font-medium {value ===
             level.value
                 ? 'bg-zam-accent text-white'
-                : 'bg-zam-raisedInSheet text-zam-textPrimary'}"
+                : 'bg-zam-backgroundSecondary text-zam-textPrimary hover:bg-hover'}"
         >
             <level.icon size={20} />
             <span class="max-w-full truncate px-1">{level.shortLabel}</span>

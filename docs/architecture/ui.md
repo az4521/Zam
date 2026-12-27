@@ -52,9 +52,17 @@ features rarely branch on them:
   photos (`GalleryGrid`, `nativeGallery.ts`, `GalleryPlugin` on both platforms). A tapped
   photo is attached at once; the Done button only closes the sheet. Browsers cannot
   list photos, so they get the desktop options menu, as does an older app without the plugin.
-- **Colours.** Rows, fields and cards use `zam-raised` on a page and `zam-raisedInSheet` in a sheet.
-  In the AMOLED theme the other surfaces are all `#000000`, so a part without these is invisible.
-- **Hover.** Controls use `hover:bg-hover`, a translucent layer over the element's own background.
+- **Colours.** Use only the colours in the theme editor (`THEME_TOKENS`), so that shared themes cover
+  everything. A settings page is `zam-backgroundSecondary` on phones and desktop alike; its rows are
+  `zam-background`, and fields, secondary buttons and switches that are off are
+  `zam-backgroundTertiary`. A bottom sheet is `zam-backgroundTertiary`, and its rows, fields and
+  secondary buttons are `zam-backgroundSecondary`. In the AMOLED theme these are all `#000000`, so
+  rows take `--zam-bg-selected` there, and fields and buttons have a divider border.
+- **Corners.** Rows, buttons, fields and badges use 4px (`rounded`), floating panels 8px
+  (`rounded-lg`). `rounded-full` is for avatars, dots, switches, round icon buttons and the floating
+  Done button in the photo sheet.
+- **Hover.** Controls use `hover:bg-hover`, which paints the theme's hover colour over the element's
+  own background. Leave it off elements filled with an accent or danger colour.
   A button that is only an icon uses `.icon-button`. `app.css` gives everything that reacts
   to a click the hand cursor. On touchscreens `hover:` styles apply while the finger is down, and
   `group-hover:` never applies. A control that only shows on hover also needs `touch:` or

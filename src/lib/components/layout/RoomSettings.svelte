@@ -1837,7 +1837,7 @@
                 </p>
                 <div class="flex items-center gap-4">
                     <div
-                        class="w-16 h-16 rounded-full bg-zam-raised overflow-hidden flex-shrink-0 flex items-center justify-center"
+                        class="w-16 h-16 rounded-full bg-zam-backgroundTertiary overflow-hidden flex-shrink-0 flex items-center justify-center"
                     >
                         {#if currentAvatarUrl}
                             <img
@@ -1853,7 +1853,7 @@
                     </div>
                     {#if canEditState}
                         <label
-                            class=" px-3 py-1.5 rounded bg-zam-raised hover:bg-hover text-zam-textPrimary text-sm font-medium transition-colors {avatarUploading
+                            class=" px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-hover text-zam-textPrimary text-sm font-medium transition-colors {avatarUploading
                                 ? 'opacity-50 pointer-events-none'
                                 : ''}"
                         >
@@ -1937,7 +1937,7 @@
                     </p>
                     <div class="flex items-center gap-2">
                         <code
-                            class="flex-1 min-w-0 select-all truncate bg-zam-raised text-zam-textPrimary text-xs font-mono rounded px-3 py-2 streamer-hide"
+                            class="flex-1 min-w-0 select-all truncate bg-zam-backgroundTertiary text-zam-textPrimary text-xs font-mono rounded px-3 py-2 streamer-hide"
                             title={room.roomId}>{room.roomId}</code
                         >
                         <button
@@ -3635,7 +3635,9 @@
         <div class="space-y-3">
             <p class="text-xs text-zam-textMuted">
                 {t("roomSettings.setThe")}
-                <code class="font-mono bg-zam-raised px-1 rounded">order</code>
+                <code class="font-mono bg-zam-backgroundTertiary px-1 rounded"
+                    >order</code
+                >
                 {t("roomSettings.fieldOnEachChildRoomTo")}
             </p>
             {#if roomsError}<p class="text-sm text-zam-danger">

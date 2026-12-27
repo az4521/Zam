@@ -199,7 +199,7 @@
             case "m.primary":
                 return "bg-zam-accent text-white hover:bg-zam-accentHover";
             case "m.warning":
-                return "bg-zam-warning text-black hover:bg-hover";
+                return "bg-zam-warning text-black hover:opacity-90";
             case "m.danger":
                 return "bg-zam-danger text-white hover:bg-zam-dangerHover";
             case "m.link":

@@ -140,7 +140,7 @@
         <button
             type="button"
             onclick={ask}
-            class="mt-2 h-11 px-5 rounded-lg bg-zam-accent text-white text-sm font-medium active:brightness-125"
+            class="mt-2 h-11 px-5 rounded bg-zam-accent text-white text-sm font-medium active:brightness-125"
         >
             {blocked ? t("gallery.openSettings") : t("gallery.allow")}
         </button>
@@ -179,7 +179,7 @@
                     aria-pressed={!!pick}
                     aria-label={item.name ??
                         t(item.video ? "roomMedia.video" : "roomMedia.image")}
-                    class="relative aspect-square overflow-hidden rounded-lg bg-zam-raisedInSheet"
+                    class="relative aspect-square overflow-hidden rounded bg-zam-backgroundSecondary"
                 >
                     {#if thumbnails[item.uri]}
                         <img
@@ -187,7 +187,7 @@
                             alt=""
                             draggable="false"
                             class="w-full h-full object-cover {pick
-                                ? 'scale-90 rounded-lg'
+                                ? 'scale-90 rounded'
                                 : ''}"
                         />
                     {/if}

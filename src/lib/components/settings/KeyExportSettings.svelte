@@ -204,7 +204,9 @@
             {importing ? progressView.label : t("keyExportSettings.importKeys")}
         </button>
         {#if importing && progressView.percent !== null}
-            <div class="h-1.5 w-full rounded bg-zam-raised overflow-hidden">
+            <div
+                class="h-1.5 w-full rounded bg-zam-backgroundTertiary overflow-hidden"
+            >
                 <div
                     class="h-full bg-zam-accent transition-[width]"
                     style="width: {progressView.percent}%"

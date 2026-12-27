@@ -25,7 +25,7 @@
     {onclick}
     aria-current={selected ? "page" : undefined}
     class="flex-shrink-0 w-full h-8 flex items-center gap-2 px-2 rounded text-sm font-medium text-start transition-colors {selected
-        ? 'bg-zam-selected text-zam-textPrimary'
+        ? 'bg-zam-messageHover text-zam-textPrimary'
         : 'text-zam-textMuted hover:text-zam-textPrimary'}"
 >
     <Icon size={18} class="flex-shrink-0" />

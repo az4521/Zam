@@ -345,7 +345,7 @@
                     enterkeyhint="search"
                     bind:value={serverInput}
                     placeholder={t("roomDirectory.serverOptional")}
-                    class="w-full h-9 px-2.5 mb-1 rounded bg-zam-raised border border-zam-divider focus:border-zam-accent text-base text-zam-textPrimary placeholder-zam-textMuted"
+                    class="w-full h-9 px-2.5 mb-1 rounded bg-zam-backgroundTertiary border border-zam-divider focus:border-zam-accent text-base text-zam-textPrimary placeholder-zam-textMuted"
                 />
             {/if}
         </form>

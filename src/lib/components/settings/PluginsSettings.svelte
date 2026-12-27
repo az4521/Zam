@@ -701,7 +701,9 @@
             </div>
         {/if}
         {#if pullSummary}
-            <div class="p-3 rounded bg-zam-raised space-y-2 text-sm">
+            <div
+                class="p-3 rounded bg-zam-backgroundTertiary space-y-2 text-sm"
+            >
                 <p class="font-semibold text-zam-textPrimary">
                     {t("pluginsSettings.thisPullWill")}
                 </p>
@@ -1106,7 +1108,7 @@
                 </div>
             {/if}
             <div
-                class="flex items-center gap-1 mb-4 p-1 rounded bg-zam-raised"
+                class="flex items-center gap-1 mb-4 p-1 rounded bg-zam-backgroundTertiary"
                 role="tablist"
             >
                 {#each BROWSE_TABS as tab (tab)}
@@ -1501,7 +1503,7 @@
                         type="text"
                         bind:value={repoInput}
                         placeholder={t("pluginsSettings.ownerRepoOrGithubUrl")}
-                        class="field bg-zam-backgroundSecondary flex-1"
+                        class="field flex-1"
                         onkeydown={(e) => {
                             if (e.key === "Enter") submitAddRepo();
                         }}
