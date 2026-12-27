@@ -406,13 +406,13 @@
                 data-autofocus
                 bind:value={searchInput}
                 placeholder={t("roomDirectory.searchRooms")}
-                class="flex-1 px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
+                class="flex-1 min-w-0 px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
             />
             <input
                 enterkeyhint="search"
                 bind:value={serverInput}
                 placeholder={t("roomDirectory.serverOptional")}
-                class="w-44 px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
+                class="w-44 min-w-0 px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
             />
             <button
                 onclick={search}

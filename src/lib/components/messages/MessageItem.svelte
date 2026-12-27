@@ -4060,7 +4060,7 @@
                         {#if isEdited}
                             <button
                                 type="button"
-                                class="ms-1 bg-transparent p-0 text-xs text-zam-textMuted hover:underline"
+                                class="edited-marker ms-1 bg-transparent p-0 text-xs text-zam-textMuted hover:underline"
                                 title={t("editHistory.open")}
                                 aria-label={t("editHistory.open")}
                                 onclick={onEditedLabelClick}
@@ -4877,7 +4877,7 @@
                                 {#if isEdited}
                                     <button
                                         type="button"
-                                        class="ms-1 bg-transparent p-0 text-xs text-zam-textMuted hover:underline"
+                                        class="edited-marker ms-1 bg-transparent p-0 text-xs text-zam-textMuted hover:underline"
                                         title={t("editHistory.open")}
                                         aria-label={t("editHistory.open")}
                                         onclick={onEditedLabelClick}
@@ -5724,7 +5724,7 @@
         {#if isEdited}
             <button
                 type="button"
-                class="ms-1 bg-transparent p-0 text-xs text-zam-textMuted hover:underline"
+                class="edited-marker ms-1 bg-transparent p-0 text-xs text-zam-textMuted hover:underline"
                 title={t("editHistory.open")}
                 aria-label={t("editHistory.open")}
                 onclick={onEditedLabelClick}>{t("messageItem.edited")}</button

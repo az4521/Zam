@@ -52,40 +52,56 @@
 </script>
 
 <div
-    class="mt-1 inline-flex items-center gap-2 rounded-lg border border-zam-backgroundTertiary bg-zam-backgroundSecondary px-3 py-2 text-sm"
-    class:text-zam-danger={summary.outcome === "missed"}
+    class="mt-1 inline-flex max-w-full items-start gap-2 rounded-lg border border-zam-backgroundTertiary bg-zam-backgroundSecondary px-3 py-2 text-sm {summary.outcome ===
+    'missed'
+        ? 'text-zam-danger'
+        : 'text-zam-textPrimary'}"
 >
     {#if summary.outcome === "missed"}
-        <PhoneMissed size={16} class="flex-shrink-0" />
+        <PhoneMissed size={16} class="mt-0.5 flex-shrink-0" />
     {:else if summary.outcome === "ongoing"}
-        <PhoneCall size={16} class="flex-shrink-0 text-zam-online" />
+        <PhoneCall size={16} class="mt-0.5 flex-shrink-0 text-zam-online" />
     {:else}
-        <Phone size={16} class="flex-shrink-0 text-zam-textMuted" />
+        <Phone size={16} class="mt-0.5 flex-shrink-0 text-zam-textMuted" />
     {/if}
-    <span class="font-medium whitespace-nowrap">{label}</span>
-    {#if present.length > 0}
-        <span class="flex flex-wrap items-center gap-1 min-w-0">
-            {#each slots.shown as p (p.id)}
-                <span class="flex-shrink-0" title={p.name}>
-                    <Avatar src={p.avatar} name={p.name} id={p.id} size={20} />
-                </span>
-            {/each}
-            {#if slots.extra > 0}
-                <span
-                    class="text-xs text-zam-textMuted"
-                    title={present
-                        .slice(slots.shown.length)
-                        .map((p) => p.name)
-                        .join(", ")}>+{slots.extra}</span
+    <!-- Wraps in a narrow bubble; the names give way before the label. -->
+    <span class="flex min-w-0 flex-wrap items-center gap-x-1.5">
+        <span class="font-medium">{label}</span>
+        {#if present.length > 0}
+            <span class="flex flex-wrap items-center gap-1 min-w-0">
+                {#each slots.shown as p (p.id)}
+                    <span class="flex-shrink-0" title={p.name}>
+                        <Avatar
+                            src={p.avatar}
+                            name={p.name}
+                            id={p.id}
+                            size={20}
+                        />
+                    </span>
+                {/each}
+                {#if slots.extra > 0}
+                    <span
+                        class="text-xs text-zam-textMuted"
+                        title={present
+                            .slice(slots.shown.length)
+                            .map((p) => p.name)
+                            .join(", ")}>+{slots.extra}</span
+                    >
+                {/if}
+                <span class="sr-only"
+                    >{present.map((p) => p.name).join(", ")}</span
                 >
-            {/if}
-            <span class="sr-only">{present.map((p) => p.name).join(", ")}</span>
-        </span>
-    {/if}
-    {#if names.length > 0}
-        <span class="text-zam-textMuted">· {names.join(", ")}</span>
-    {/if}
-    {#if duration}
-        <span class="text-zam-textMuted">· {duration}</span>
-    {/if}
+            </span>
+        {/if}
+        {#if names.length > 0}
+            <span class="min-w-0 break-words text-zam-textMuted"
+                >{"·\u00a0"}{names.join(", ")}</span
+            >
+        {/if}
+        {#if duration}
+            <span class="whitespace-nowrap text-zam-textMuted"
+                >· {duration}</span
+            >
+        {/if}
+    </span>
 </div>

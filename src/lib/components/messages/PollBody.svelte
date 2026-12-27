@@ -129,7 +129,7 @@
 {#if view}
     <div class="mt-1 max-w-md rounded-lg border border-zam-divider p-3">
         <p
-            class="flex items-start gap-1.5 text-sm font-semibold text-zam-textPrimary"
+            class="poll-question flex items-start gap-1.5 text-sm font-semibold text-zam-textPrimary"
         >
             <ChartColumn
                 size={16}

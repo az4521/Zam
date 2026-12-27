@@ -551,8 +551,28 @@ body {
 }
 /* The muted and accent colours disappear on the accent-coloured bubble. */
 .own-bubble .poll-footer,
-.own-bubble .poll-footer button {
+.own-bubble .poll-footer button,
+.own-bubble .poll-question svg {
     color: rgb(255 255 255 / 0.85);
+}
+/* Solid white: 85% white on the accent fill is under 4.5:1. */
+.own-bubble .edited-marker,
+.own-bubble .forward-source {
+    color: #fff;
+}
+.own-bubble .poll-question {
+    color: #fff;
+}
+/* A card inside the bubble paints the theme's own background, so its text must
+   not inherit the bubble's white. No specificity: any colour the card sets
+   itself wins. */
+:where(.own-bubble)
+    :where(
+        .bg-zam-background,
+        .bg-zam-backgroundSecondary,
+        .bg-zam-backgroundTertiary
+    ) {
+    color: var(--zam-text-primary);
 }
 /* Links in own bubbles: white + underline (computed link colour is ~1.8:1 on the bubble). */
 .own-bubble .message-body .room-mention,
@@ -942,6 +962,9 @@ details[open] > summary > .disclosure-arrow {
     }
 
     .field {
+        /* An input is about 20 characters wide by default and will not shrink
+           below that, which pushes the button beside it out of the row. */
+        min-width: 0;
         padding: 0 10px;
         border: 1px solid var(--zam-divider);
         background-color: var(--zam-bg-tertiary);
