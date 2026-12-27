@@ -4,6 +4,40 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.70.3
+
+✨ **New**
+
+- **Ignore someone for a set time.** Zam stops ignoring them when the time is up.
+- **Custom emoji from all your rooms.** Typed shortcodes now find the packs of every room you are in. Sending one enables its pack everywhere, and you can undo that.
+- **Unread DMs are hard to miss.** Every unread DM message counts in red, unread DMs show their avatar under Home, and the menu button on phones has a dot for mentions, unread DMs and invites.
+- **Neighbouring hidden messages collapse into one block.** Messages from ignored and blocked people can be shown and hidden again together.
+- **Camera and screen share icons in the voice channel list**, for the call you are in.
+- **Notifications while Zam is closed on Linux**, through a UnifiedPush distributor such as KUnifiedPush. This is new and has had little testing.
+- **Plugins can add sites for tweet cards**, such as embed mirrors and Nitter instances.
+
+🔄 **Changed**
+
+- **Squarer corners and the earlier theme colours.** Shared themes look the same on phones and desktop, and theme codes from the last versions still work.
+- **Smoother drawers on phones.** Swiping them does far less work, and you can grab one while it is still moving.
+- **A faster GIF picker.** Still pictures show at once, GIFs keep their place while more load, and a search keeps the old results until the new ones arrive.
+- **Profiles open at once**, from a copy on the device that is then refreshed.
+- **Tidier settings.** Rows are flat with dividers, dropdowns are visible in the AMOLED theme, and the Security & Sessions page lines up.
+- **Tweet cards leave out the mentions at the start of a reply.**
+
+🐛 **Fixed**
+
+- **Your other accounts keep notifying you** while Zam is open, and keep their pictures in the account switcher.
+- **Edits made before a message was loaded now show.**
+- **File transfers offer a direct link when the call server refuses.** Zam asks first, because a direct link shows each side the other's IP address.
+- **Favourite GIFs starred from the chat have thumbnails.**
+- **Menus stay inside the window.**
+- **Cards in your own message bubbles are readable**, and text fields no longer push the button beside them out.
+- **Emoji suggestions match the emoji in the chat** and no longer flicker while you type.
+- **Mentions are no longer spell checked**, and names that start with @ no longer get a second one.
+- **The hand cursor shows on everything clickable again.**
+- **No more light frame round images that are still loading.**
+
 ## v1.70.2
 
 🔄 **Changed**
