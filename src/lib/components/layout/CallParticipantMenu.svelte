@@ -64,6 +64,7 @@
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import { matrixErrorMessage } from "$lib/utils/knock";
     import { focusTrap } from "$lib/actions/focusTrap";
+    import { placeMenu } from "$lib/actions/placeMenu";
     import { dismissOnOutsidePointer } from "$lib/actions/dismissOnOutsidePointer";
     import { Circle, ChevronRight } from "lucide-svelte";
     import { listMediaDevices } from "$lib/audio/devices";
@@ -208,47 +209,6 @@
             );
             parent?.focus();
         }
-    }
-
-    // Same viewport-clamping action the room/space context menus use.
-    function positionMenu(node: HTMLElement, pos: { x: number; y: number }) {
-        let raf = 0;
-        // Re-run on `update` too: a context menu reopened on a NEW target while
-        // one is already open can reuse this same node (Svelte keeps the block),
-        // so mount-only positioning would strand the menu at the old target's
-        // coordinates. Reset maxHeight each time so a prior clamp doesn't leak.
-        function place(p: { x: number; y: number }) {
-            node.style.visibility = "hidden";
-            node.style.left = "0px";
-            node.style.top = "0px";
-            node.style.maxHeight = "";
-            cancelAnimationFrame(raf);
-            raf = requestAnimationFrame(() => {
-                const vw = window.innerWidth;
-                const vh = window.innerHeight;
-                const w = node.offsetWidth;
-                const h = node.offsetHeight;
-                let left = Math.min(p.x, vw - w - 4);
-                if (left < 4) left = 4;
-                let top = p.y;
-                if (top + h > vh - 4) top = p.y - h;
-                if (top < 4) top = 4;
-                const maxH = vh - top - 4;
-                if (h > maxH) node.style.maxHeight = maxH + "px";
-                node.style.left = left + "px";
-                node.style.top = top + "px";
-                node.style.visibility = "";
-            });
-        }
-        place(pos);
-        return {
-            update(next: { x: number; y: number }) {
-                place(next);
-            },
-            destroy() {
-                cancelAnimationFrame(raf);
-            },
-        };
     }
 
     // Which act() is in flight, so the menu can disable itself and say so —
@@ -761,7 +721,7 @@
         </BottomSheet>
     {:else}
         <div
-            use:positionMenu={{ x, y }}
+            use:placeMenu={{ x, y }}
             use:focusTrap={{ onEscape: onClose }}
             use:dismissOnOutsidePointer={{ onDismiss: onClose }}
             data-call-menu-root

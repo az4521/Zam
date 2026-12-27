@@ -115,6 +115,7 @@
         getHomeserverBaseUrl,
     } from "$lib/matrix/client";
     import { fullImage, type FullImageSource } from "$lib/actions/fullImage";
+    import { isRtl, placeMenu } from "$lib/actions/placeMenu";
     import { isSameOrigin } from "$lib/utils/mxcUri";
     import { authedVideoSrc } from "$lib/actions/authedVideoSrc";
     import { mediaVolume } from "$lib/actions/rememberVolume";
@@ -1390,43 +1391,6 @@
         closeContextMenu();
     }
 
-    function positionMenu(node: HTMLElement, pos: { x: number; y: number }) {
-        let raf = 0;
-        function place(p: { x: number; y: number }) {
-            node.style.visibility = "hidden";
-            node.style.left = "0px";
-            node.style.top = "0px";
-            node.style.maxHeight = "";
-            cancelAnimationFrame(raf);
-            raf = requestAnimationFrame(() => {
-                const vw = window.innerWidth;
-                const vh = window.innerHeight;
-                const w = node.offsetWidth;
-                const h = node.offsetHeight;
-                const rtl = getComputedStyle(node).direction === "rtl";
-                let left = Math.min(rtl ? p.x - w : p.x, vw - w - 4);
-                if (left < 4) left = 4;
-                let top = p.y;
-                if (top + h > vh - 4) top = p.y - h;
-                if (top < 4) top = 4;
-                const maxH = vh - top - 4;
-                if (h > maxH) node.style.maxHeight = maxH + "px";
-                node.style.left = left + "px";
-                node.style.top = top + "px";
-                node.style.visibility = "";
-            });
-        }
-        place(pos);
-        return {
-            update(next: { x: number; y: number }) {
-                place(next);
-            },
-            destroy() {
-                cancelAnimationFrame(raf);
-            },
-        };
-    }
-
     async function copyExternalLink() {
         if (!externalUrl) return;
         try {
@@ -2087,7 +2051,7 @@
             role="menu"
             tabindex="-1"
             aria-label={MediaNoun}
-            use:positionMenu={cm}
+            use:placeMenu={{ x: cm.x, y: cm.y, endAtX: isRtl() }}
             use:focusTrap={{ onEscape: closeContextMenu }}
             use:dismissOnOutsidePointer={{ onDismiss: onMenuOutsidePointer }}
             oncontextmenu={onMenuContextMenu}

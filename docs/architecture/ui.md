@@ -55,10 +55,12 @@ features rarely branch on them:
 - **Colours.** Rows, fields and cards use `zam-raised` on a page and `zam-raisedInSheet` in a sheet.
   In the AMOLED theme the other surfaces are all `#000000`, so a part without these is invisible.
 - **Hover.** Controls use `hover:bg-hover`, a translucent layer over the element's own background.
-  A button that is only an icon uses `.icon-button`. Controls keep the arrow cursor; only links in
-  text get the hand. On touchscreens `hover:` styles apply while the finger is down, and
+  A button that is only an icon uses `.icon-button`. `app.css` gives everything that reacts
+  to a click the hand cursor. On touchscreens `hover:` styles apply while the finger is down, and
   `group-hover:` never applies. A control that only shows on hover also needs `touch:` or
   `touchReveal`.
+- **Menus.** A menu opened at a point or from a button uses `placeMenu` (or `placeBelow` in a
+  header), which keeps it on screen, also when its content grows.
 - **Tap targets.** Something in a message that reacts to a tap and is not a button or link needs
   `data-tap-target`, so that double tap and long press leave it alone.
 - **Screen edges.** The page lies under the status bar, navigation bar and notch
