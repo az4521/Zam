@@ -85,6 +85,7 @@ import {
     refreshCallUi,
 } from "./pluginCall.svelte";
 import { midiAvailable, openSynth, playSong } from "./pluginMidiApi";
+import { normalizeTweetHost } from "../utils/tweetEmbed";
 import { registerPluginCallTransport } from "../matrix/call/pluginTransport";
 import { createPluginSockets, socketsAvailable } from "./pluginSockets";
 import {
@@ -313,6 +314,17 @@ export function buildHostApi(opts: BuildHostApiOptions): PluginHost {
                 ),
             transformPreviewUrl: (fn) =>
                 track(addEntry(registry, "previewUrlTransforms", pluginId, fn)),
+            addTweetHosts: (hosts) =>
+                track(
+                    addEntry(
+                        registry,
+                        "tweetHosts",
+                        pluginId,
+                        hosts
+                            .map(normalizeTweetHost)
+                            .filter((h): h is string => h !== null),
+                    ),
+                ),
             onDoubleTap: (h) =>
                 track(addEntry(registry, "doubleTapHandlers", pluginId, h)),
             onSwipe: (h, options) => {

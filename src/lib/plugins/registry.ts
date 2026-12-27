@@ -66,6 +66,8 @@ export interface PluginRegistryData {
     outgoingContentTransforms: RegistryEntry<OutgoingContentTransform>[];
     outgoingFileTransforms: RegistryEntry<OutgoingFileTransform>[];
     previewUrlTransforms: RegistryEntry<PreviewUrlTransform>[];
+    /** Normalized hosts whose status links get a tweet card. */
+    tweetHosts: RegistryEntry<string[]>[];
     doubleTapHandlers: RegistryEntry<DoubleTapHandler>[];
     swipeHandlers: RegistryEntry<SwipeHandler>[];
     /** Per-plugin edit-distance providers (percent of screen width) paired with
@@ -112,6 +114,7 @@ export const EXTENSION_KINDS: ExtensionKind[] = [
     "outgoingContentTransforms",
     "outgoingFileTransforms",
     "previewUrlTransforms",
+    "tweetHosts",
     "doubleTapHandlers",
     "swipeHandlers",
     "swipeEditDistances",
@@ -150,6 +153,7 @@ export function createRegistryData(): PluginRegistryData {
         outgoingContentTransforms: [],
         outgoingFileTransforms: [],
         previewUrlTransforms: [],
+        tweetHosts: [],
         doubleTapHandlers: [],
         swipeHandlers: [],
         swipeEditDistances: [],

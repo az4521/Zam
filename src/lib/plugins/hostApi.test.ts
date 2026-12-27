@@ -72,6 +72,23 @@ describe("buildHostApi — registration + cleanup", () => {
         expect(registry.commands.length).toBe(0);
     });
 
+    it("addTweetHosts keeps normalized hosts and drops the rest", () => {
+        const registry = createRegistryData();
+        const host = buildHostApi({
+            pluginId: "a",
+            manifest: manifest("a"),
+            registry,
+            appVersion: "1.2.3",
+        });
+        const d = host.zam.messages.addTweetHosts([
+            "www.Mirror.example",
+            "not a host",
+        ]);
+        expect(registry.tweetHosts[0].value).toEqual(["mirror.example"]);
+        d.dispose();
+        expect(registry.tweetHosts).toEqual([]);
+    });
+
     it("disposeAll removes ALL of a plugin's entries across kinds, leaves others", () => {
         const registry = createRegistryData();
         const a = buildHostApi({

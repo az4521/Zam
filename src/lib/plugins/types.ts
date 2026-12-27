@@ -969,6 +969,13 @@ export interface ZamPluginApi {
         /** Rewrite the URL a link preview is requested for, e.g. to route a
          *  site the homeserver cannot reach through a mirror. */
         transformPreviewUrl(fn: PreviewUrlTransform): Disposable;
+        /** Give status links (`/<user>/status/<id>`) on more hosts the tweet
+         *  card x.com links get, e.g. other embed mirrors or Nitter instances.
+         *  Takes hostnames ("mirror.example", "www." is ignored) or URLs;
+         *  entries that are neither are skipped. The tweet still comes from
+         *  FxTwitter; the added host is not contacted for the card. To
+         *  change the list, dispose and add again. */
+        addTweetHosts(hosts: string[]): Disposable;
         onDoubleTap(handler: DoubleTapHandler): Disposable;
         /** Fired when a message row is swiped left past a threshold (item 6).
          *  short = reply intent, far = edit intent (gated on canEdit: your own

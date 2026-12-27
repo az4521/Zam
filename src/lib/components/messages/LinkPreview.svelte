@@ -194,6 +194,17 @@
         return resolveEmbed(pluginRegistry.embeds, url);
     });
 
+    // The tweet API URL for a status link on X, a known mirror or a host a
+    // plugin added. Derived to a string so that unrelated registry changes
+    // don't reload the preview.
+    const tweetApiUrl = $derived.by(() => {
+        void pluginRegistry.tick;
+        return fxStatusApiUrl(
+            url,
+            pluginRegistry.tweetHosts.flatMap((e) => e.value),
+        );
+    });
+
     // A bundled encrypted image, decrypted into an object URL. It is loaded
     // under the same rule as its ciphertext on the homeserver.
     let bundledImage = $state<{ held: HeldBlob; source: string } | null>(null);
@@ -608,7 +619,7 @@
         // When FxTwitter fails or gives nothing usable, the homeserver's
         // preview is used instead. A failure is cached under the same key a
         // success is, so it is not asked for again on every mount.
-        const twitterApiUrl = allowEmbeds ? fxStatusApiUrl(currentUrl) : null;
+        const twitterApiUrl = allowEmbeds ? tweetApiUrl : null;
         if (twitterApiUrl) {
             const known = resolvedPreviews.get(twitterApiUrl);
             if (known?.tweet) {
@@ -912,7 +923,7 @@
     const blockedEmbed = $derived(
         !embedsAllowed &&
             (getYoutubeEmbedUrl(url) !== null ||
-                fxStatusApiUrl(url) !== null ||
+                tweetApiUrl !== null ||
                 isDirectPbsImageUrl(url)),
     );
     // Preview media the policy suppressed. `preview` is homeserver-sourced, so
