@@ -4,6 +4,24 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.70.4
+
+🔒 **Security and privacy**
+
+- **Replies from a notification could be sent without encryption.** If you replied while Zam was still starting, the reply could go out unencrypted in an encrypted room. Zam now waits until the room has loaded, and does not send if it cannot tell whether the room is encrypted. A reply that already went out this way stays readable on the server unless you delete it.
+
+✨ **New**
+
+- **Notifications while Zam is closed on Windows.** On by default in the installed version, and you can turn them off in the notification settings. The portable version does not have them. This is new and has had little testing.
+- **Reply from those notifications** without opening Zam, also later from the Action Center. A reply that could not be sent comes back as a notification, and clicking it puts your text back in the message box.
+- **Plugins for everyone on a self-hosted Zam.** Put plugin folders or zips into `plugins/` next to `index.html`, and the web app installs them for all users. Each user can still turn one off.
+
+🐛 **Fixed**
+
+- **Direct file transfers work with newer LiveKit and Synapse servers.**
+- **The switch knob keeps its place** when the interface scale is changed on phones.
+- **All loading placeholders have the same soft edges.**
+
 ## v1.70.3
 
 ✨ **New**
