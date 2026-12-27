@@ -84,8 +84,15 @@ up once an account with notifications on is there.
 - These notifications have a reply field (Electron has none on Linux). `pushWake.cjs` hands the reply to
   the worker (`DESKTOP_REPLY`), which sends it with `pushReplyHeadless.ts`, as Android does, so Zam does
   not open. One that did not go out comes back as "Reply not sent", and a click puts it in the composer.
-  Once the process has become the full app, the page sends replies instead (`desktop-push:reply`). After
-  the process has left (10 minutes), a reply typed in the Action Center reaches nobody.
+  Once the process has become the full app, the page sends replies instead (`desktop-push:reply`).
+- They keep working in the Action Center after the process has left. Windows then starts
+  `Zam.exe -Embedding` and hands over the toast's arguments and the typed text, so
+  `electron/wakeToast.cjs` writes the toast itself, with the room in those arguments. A click opens the
+  room; a reply is sent without a window. That process asks for the single instance lock only once it has
+  the reply, so when another Zam runs, the lock request passes the reply on to it.
+- Windows finds Zam through the Start menu shortcut and `HKCU\Software\Classes\CLSID`, both written by
+  Electron. To test this, start the test app from outside any packaged (MSIX) app: programs started inside
+  one get private copies of those, which Windows does not look at.
 - To test it against a local homeserver, put https in front: the worker ignores http homeservers.
 
 ## Service worker (`static/sw.js`)

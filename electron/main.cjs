@@ -65,7 +65,13 @@ const { createProxyManager } = require("./proxy.cjs");
 const { createAutostart } = require("./autostart.cjs");
 const { createDesktopPush, PUSH_WAKE_FLAG } = require("./desktopPush.cjs");
 const { createWindowsPush } = require("./windowsPush.cjs");
+const { randomUUID } = require("crypto");
 const { createPushWake } = require("./pushWake.cjs");
+const {
+    TOAST_START_FLAG,
+    wakeToastXml,
+    parseActivation,
+} = require("./wakeToast.cjs");
 const { createRichPresence } = require("./richPresence.cjs");
 const { createPresenceImages } = require("./presenceImages.cjs");
 const { linuxExeIconAsync, windowsSteamIcon } = require("./exeIcon.cjs");
@@ -1309,25 +1315,46 @@ function pushRoomHash({ roomId, eventId, userId }) {
 }
 
 // Kept from being collected, which would lose the click, once pushWake is gone.
-const wakeNotifications = new Set();
-function showWakeNotification({ title, body, silent, canReply }) {
+const wakeNotifications = new Map(); // id -> Notification
+function showWakeNotification({ title, body, silent, canReply, data }) {
     const icon = getNotificationIcon();
-    const n = new Notification({
+    const id = randomUUID();
+    const content = {
         title: clampText(title, 256),
         body: clampText(body, 1024),
         silent,
-        // Linux has no reply field.
-        ...(canReply && process.platform === "win32"
-            ? { hasReply: true, replyPlaceholder: "Reply…" }
-            : {}),
-        ...(icon.isEmpty() ? {} : { icon }),
+    };
+    const n = new Notification({
+        ...content,
+        // Linux has no reply field, and forgets a notification's click with
+        // the process.
+        ...(process.platform === "win32"
+            ? {
+                  id,
+                  toastXml: wakeToastXml({
+                      ...content,
+                      id,
+                      canReply,
+                      data,
+                      icon: path.join(ICONS_DIR, "icon.png"),
+                  }),
+              }
+            : icon.isEmpty()
+              ? {}
+              : { icon }),
     });
-    wakeNotifications.add(n);
-    n.on("close", () => wakeNotifications.delete(n));
+    wakeNotifications.set(id, n);
+    // A Windows toast that timed out has only moved into the Action Center,
+    // where it can still be clicked and replied to.
+    const onClose = (cb) =>
+        n.on("close", (details) => {
+            if (details?.reason !== "timedOut") cb();
+        });
+    onClose(() => wakeNotifications.delete(id));
     n.show();
     return {
         onClick: (cb) => n.on("click", cb),
-        onClose: (cb) => n.on("close", cb),
+        onClose,
         onReply: (cb) =>
             n.on("reply", (details, text) =>
                 cb(String(details?.reply ?? text ?? "")),
@@ -1352,6 +1379,73 @@ ipcMain.on("desktop-push:takes-replies", (_e, takes) => {
     wakeReplies = [];
     waiting.forEach(replyInPage);
 });
+
+/** A notification was clicked, here or after its process was gone. */
+function openFromNotification(data) {
+    const { roomId, eventId, userId, unsentReply } = data;
+    if (unsentReply)
+        replyInPage({
+            roomId,
+            eventId,
+            userId,
+            text: unsentReply,
+            unsent: true,
+        });
+    const hash = pushRoomHash(data);
+    if (pushWake) startFullApp(hash);
+    // Already the full app: the page takes the room from the address the way it
+    // does at a start.
+    else if (mainWindow && !mainWindow.isDestroyed()) {
+        showWindow();
+        if (hash && !unsentReply)
+            mainWindow.webContents.send("desktop-push:open", hash);
+    } else startHash = hash;
+}
+
+// Clicks and replies on Windows toasts whose process is gone. Kept until this
+// process is either the full app or here for a push, and then taken at once.
+let takesActivations = false;
+let activations = [];
+function activated(activation) {
+    if (!takesActivations) {
+        activations.push(activation);
+        return;
+    }
+    const { data, text } = activation;
+    if (text === null) openFromNotification(data);
+    else if (pushWake) pushWake.reply(data, text);
+    else if (text.trim())
+        replyInPage({
+            roomId: data.roomId,
+            eventId: data.eventId,
+            userId: data.userId,
+            text: text.trim(),
+            unsent: false,
+        });
+}
+function takeActivations() {
+    takesActivations = true;
+    listenForActivations();
+    const waiting = activations;
+    activations = [];
+    waiting.forEach(activated);
+}
+let listeningForActivations = false;
+function listenForActivations(onEach) {
+    if (process.platform !== "win32" || listeningForActivations) return;
+    listeningForActivations = true;
+    Notification.handleActivation((details) => {
+        const activation = parseActivation(details);
+        // Still ours: its own click or reply event follows.
+        if (wakeNotifications.has(activation.id)) return;
+        activated(activation);
+        onEach?.();
+    });
+    // Electron tells Windows to deliver them here only once it has set up its
+    // notifications, which this does. Without it, Windows would start a second
+    // Zam for each.
+    Notification.isSupported();
+}
 
 async function openPushPage() {
     const url = await appUrl();
@@ -1382,37 +1476,21 @@ async function startPushWake() {
         exit: () => app.quit(),
         onReply: ({ roomId, eventId, userId }, text) =>
             replyInPage({ roomId, eventId, userId, text, unsent: false }),
-        onOpen: (data) => {
-            const { roomId, eventId, userId, unsentReply } = data;
-            if (unsentReply)
-                replyInPage({
-                    roomId,
-                    eventId,
-                    userId,
-                    text: unsentReply,
-                    unsent: true,
-                });
-            const hash = pushRoomHash(data);
-            if (pushWake) startFullApp(hash);
-            // Already the full app: the page takes the room from the address
-            // the way it does at a start.
-            else if (mainWindow && !mainWindow.isDestroyed()) {
-                showWindow();
-                if (hash && !unsentReply)
-                    mainWindow.webContents.send("desktop-push:open", hash);
-            }
-        },
+        onOpen: openFromNotification,
     });
     pushWake = wake;
     // Also once this is the full app, for a reply still on its way.
     ipcMain.on("push-wake:worker", (_e, id, message) =>
         wake.fromWorker(id, message),
     );
+    // Started for a reply, it stays until that is out, pushes or not.
+    const forToast = activations.length > 0;
+    takeActivations();
     try {
-        if (!(await desktopPush.listen())) app.quit();
+        if (!(await desktopPush.listen()) && !forToast) app.quit();
     } catch (err) {
         console.error("[push] could not take delivery:", err);
-        app.quit();
+        if (!forToast) app.quit();
     }
 }
 
@@ -4111,6 +4189,7 @@ app.commandLine.appendSwitch(
 // profile, so wait for it instead of handing over and quitting.
 const AFTER_UPDATE_WAIT_MS = 30 * 1000;
 const AFTER_UPDATE_RETRY_MS = 250;
+const TOAST_START_WAIT_MS = 15 * 1000;
 
 //
 // Zam opened again while the silent Windows installer it handed over to is
@@ -4153,6 +4232,25 @@ if (QUIT_FOR_UPDATE) {
         };
         retry();
     });
+} else if (
+    process.platform === "win32" &&
+    process.argv.includes(TOAST_START_FLAG)
+) {
+    // Windows started this one for a click or reply on a notification, which it
+    // delivers in a moment. Only then ask for the lock: a Zam that already runs
+    // may not have been ready for it, and gets it passed on that way.
+    app.whenReady().then(() => {
+        app.setAppUserModelId(APP_USER_MODEL_ID);
+        let decided = false;
+        const decide = () => {
+            if (decided) return;
+            decided = true;
+            if (app.requestSingleInstanceLock({ activations })) startApp();
+            else app.quit();
+        };
+        listenForActivations(decide);
+        setTimeout(decide, TOAST_START_WAIT_MS);
+    });
 } else if (app.requestSingleInstanceLock()) startApp();
 else app.quit();
 
@@ -4164,6 +4262,7 @@ function startFullApp(hash = "") {
     pushWake?.stop();
     pushWake = null;
     startHash = hash;
+    takeActivations();
     void proxyReady.then(() => createWindow());
     createTray();
     setupAutoUpdater();
@@ -4175,7 +4274,12 @@ function startFullApp(hash = "") {
 }
 
 function startApp() {
-    app.on("second-instance", (_e, argv) => {
+    app.on("second-instance", (_e, argv, _cwd, extra) => {
+        if (argv.includes(TOAST_START_FLAG)) {
+            if (Array.isArray(extra?.activations))
+                extra.activations.forEach(activated);
+            return;
+        }
         if (argv.includes(QUIT_FOR_UPDATE_FLAG)) {
             isQuitting = true;
             appAudio.stop();
@@ -4213,7 +4317,9 @@ function startApp() {
         setupBundleUpdater();
         // The proxy first, so the page's first requests already use it.
         proxyReady = proxyManager.apply().catch(() => {});
-        if (PUSH_WAKE) void proxyReady.then(startPushWake);
+        // A reply needs no window.
+        const forReply = activations.some(({ text }) => text !== null);
+        if (PUSH_WAKE || forReply) void proxyReady.then(startPushWake);
         else startFullApp();
     });
 

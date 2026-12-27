@@ -164,6 +164,18 @@ test("opening Zam lets a reply finish; later ones go to the page", async () => {
     assert.deepEqual(r.delays(), []);
 });
 
+test("a reply to a notification of an earlier process goes out", async () => {
+    const r = rig();
+    r.wake.reply({ roomId: "!a", userId: "@me" }, " late ");
+    await tick();
+    assert.equal(r.sent[0][0], "push-wake:reply");
+    assert.equal(r.sent[0][2].text, "late");
+    assert.deepEqual(r.delays(), [60_000]);
+    r.wake.fromWorker(1, { type: "replied", ok: true });
+    r.fire();
+    assert.equal(r.exits, 1);
+});
+
 test("replacing a notification is not reported as a dismissal", async () => {
     const r = rig();
     await r.wake.push(message);

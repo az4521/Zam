@@ -11,7 +11,8 @@ const crypto = require("crypto");
 const FIRST_PUSH_MS = 15_000;
 const IDLE_EXIT_MS = 5_000;
 // A Linux notification can only be clicked while the process that showed it is
-// running, so stay for a while after the last one.
+// running, so stay for a while after the last one. On Windows only this process
+// can take one down once its message is read elsewhere.
 const SHOWN_EXIT_MS = 10 * 60_000;
 // The worker is there within moments or not at all (its first start failed,
 // or an older worker that does not know DESKTOP_PUSH).
@@ -48,7 +49,7 @@ function isBadgePush(body) {
  * @param {() => Promise<{ send: (channel: string, ...args: unknown[]) => void,
  *   close: () => void }>} deps.openPage the hidden page, ready to receive
  * @param {(n: { title: string, body: string, silent: boolean,
- *   canReply: boolean }) => {
+ *   canReply: boolean, data: object }) => {
  *   onClick: (cb: () => void) => void, onClose: (cb: () => void) => void,
  *   onReply: (cb: (text: string) => void) => void,
  *   close: () => void }} deps.showNotification
@@ -91,13 +92,15 @@ function createPushWake({
 
     function show({ tag, title, body, silent, data, canReply }) {
         close(tag);
+        const entry = { popup: null, data: data || {} };
         const popup = showNotification({
             title,
             body,
             silent: !!silent,
             canReply: !!canReply,
+            data: entry.data,
         });
-        const entry = { popup, data: data || {} };
+        entry.popup = popup;
         shown.set(tag, entry);
         popup.onClick(() => {
             if (shown.get(tag) !== entry) return;
@@ -107,8 +110,7 @@ function createPushWake({
         popup.onReply((text) => {
             if (shown.get(tag) !== entry || !text.trim()) return;
             shown.delete(tag);
-            if (stopped) onReply(entry.data, text.trim());
-            else void reply(entry.data, text.trim());
+            reply(entry.data, text);
         });
         popup.onClose(() => {
             // Replaced or taken down by us: already forgotten.
@@ -135,8 +137,16 @@ function createPushWake({
         if (stopped) closePage();
         else settle();
     }
+    /** Send a reply: from a notification above, or from one an earlier process
+     *  left in the Action Center. */
+    function reply(data, text) {
+        text = text.trim();
+        if (!text) return;
+        if (stopped) onReply(data, text);
+        else void sendReply(data, text);
+    }
     /** Have the worker send a reply, without opening Zam. */
-    async function reply(data, text) {
+    async function sendReply(data, text) {
         const id = nextId++;
         clearTimer(exitTimer);
         working.set(id, {
@@ -257,7 +267,7 @@ function createPushWake({
     }
 
     armExit(FIRST_PUSH_MS);
-    return { push, fromWorker, stop };
+    return { push, reply, fromWorker, stop };
 }
 
 module.exports = { createPushWake };
