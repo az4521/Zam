@@ -1,4 +1,11 @@
 import { fetchExtendedProfile } from "$lib/matrix/client";
+import {
+    deleteProfileRecord,
+    readProfileRecord,
+    touchProfileRecord,
+    writeProfileRecord,
+} from "$lib/matrix/profileCacheStore";
+import { captureClient, ownedClient } from "$lib/matrix/runtime";
 import { auth } from "$lib/stores/auth.svelte";
 import {
     activeBase,
@@ -12,6 +19,11 @@ import {
     type ExtendedProfile,
 } from "$lib/utils/extendedProfile";
 import { setBounded } from "$lib/utils/boundedCollections";
+import {
+    fitsCache,
+    needsTouch,
+    refreshedProfile,
+} from "$lib/utils/profileCache";
 import { pickNameColour } from "$lib/utils/nameColour";
 import { onSessionTeardown } from "$lib/utils/sessionCleanup";
 import { resolveEffectiveColors } from "$lib/utils/themePalette";
@@ -40,6 +52,8 @@ export const profileFieldsState = new ProfileFieldsState();
 const cache = new Map<string, Entry>();
 const queued: string[] = [];
 const inFlight = new Set<string>();
+/** Users whose disk copy is still being read before their refresh queues. */
+const loading = new Set<string>();
 
 /** Generous: a normal session never reaches it, so no profile is refetched. */
 const PROFILE_CACHE_MAX = 3000;
@@ -123,21 +137,79 @@ export function requestProfile(userId: string, maxAgeMs?: number): void {
         hit.expires > Date.now() &&
         (maxAgeMs === undefined || Date.now() - hit.fetched < maxAgeMs);
     if (fresh) return;
-    if (inFlight.has(key) || queued.includes(userId)) return;
+    if (inFlight.has(key) || queued.includes(userId) || loading.has(key))
+        return;
+    if (!hit) {
+        loadThenQueue(userId, key);
+        return;
+    }
     queued.push(userId);
     pump();
 }
 
-/** Store a profile we already know, e.g. right after saving our own. */
+/** The runtime owner now, or null when no client is signed in. */
+function currentOwner(): ReturnType<typeof captureClient> | null {
+    try {
+        return captureClient();
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * For a user with nothing in memory: put the disk copy in first, so it shows
+ * at once and is there if the refresh then fails, and only then queue the
+ * refresh. The copy is marked stale, so the refresh still runs. A copy read
+ * after the account changed is dropped.
+ */
+function loadThenQueue(userId: string, key: string): void {
+    const owner = currentOwner();
+    const account = auth.userId;
+    if (!owner || !account) return;
+    loading.add(key);
+    void readProfileRecord(account, userId)
+        .then((record) => {
+            if (!ownedClient(owner) || cacheKey(userId) !== key) return;
+            if (!record || cache.has(key)) return;
+            putCache(key, {
+                profile: record.profile,
+                expires: 0,
+                fetched: record.fetched,
+            });
+            profileFieldsState.tick++;
+            if (needsTouch(record.used, Date.now()))
+                void touchProfileRecord(account, userId, Date.now());
+        })
+        .finally(() => {
+            loading.delete(key);
+            if (!ownedClient(owner)) return;
+            queued.push(userId);
+            pump();
+        });
+}
+
+/** Write one profile to the disk cache, or drop its record when too large. */
+function persist(account: string, userId: string, profile: ExtendedProfile) {
+    if (fitsCache(profile))
+        void writeProfileRecord(account, userId, profile, Date.now());
+    else void deleteProfileRecord(account, userId);
+}
+
+/**
+ * Store a profile we already know, e.g. right after saving our own. Kept on
+ * disk too, so the next start shows the edit at once.
+ */
 export function setCachedProfile(
     userId: string,
     profile: ExtendedProfile | null,
 ): void {
+    const next = profile ?? {};
     putCache(cacheKey(userId), {
-        profile: profile ?? {},
+        profile: next,
         expires: Date.now() + TTL_MS,
         fetched: Date.now(),
     });
+    if (auth.userId) persist(auth.userId, userId, next);
     profileFieldsState.tick++;
 }
 
@@ -145,19 +217,34 @@ function pump(): void {
     while (inFlight.size < MAX_CONCURRENT && queued.length > 0) {
         const userId = queued.shift()!;
         const key = cacheKey(userId);
+        const owner = currentOwner();
+        // Signed out: nothing to fetch for.
+        if (!owner) continue;
+        const account = auth.userId ?? "";
         inFlight.add(key);
         fetchExtendedProfile(userId)
             .then((profile) => {
+                // The account may have changed while the request was in flight.
+                if (!ownedClient(owner)) return;
+                const fresh = profile ?? {};
+                const prev = cache.get(key)?.profile;
+                const refreshed = refreshedProfile(prev, fresh);
                 putCache(key, {
-                    profile: profile ?? {},
+                    profile: refreshed.profile,
                     expires: Date.now() + TTL_MS,
                     fetched: Date.now(),
                 });
+                // A deleted field is already gone (the answer is the whole
+                // profile). Only a change or a first sight is written to disk.
+                if (profile !== null && account && (refreshed.changed || !prev))
+                    persist(account, userId, refreshed.profile);
             })
             .catch(() => {
+                if (!ownedClient(owner)) return;
                 // Not found, forbidden or offline: preserve any previously
-                // loaded profile so transient errors do not wipe presence or
-                // fields to empty, and retry after FAILURE_TTL_MS.
+                // loaded profile (memory or disk) so transient errors do not
+                // wipe presence or fields to empty, and retry after
+                // FAILURE_TTL_MS.
                 const prev = cache.get(key);
                 putCache(key, {
                     profile: prev?.profile ?? {},

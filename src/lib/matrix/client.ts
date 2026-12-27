@@ -587,6 +587,7 @@ import {
     deleteDatabaseWithOutcome,
 } from "$lib/matrix/crypto";
 import { deletePackSheets } from "$lib/matrix/packSheets";
+import { deleteProfileCache } from "$lib/matrix/profileCacheStore";
 export { getCachedDeviceDisplayNames };
 import { mxcToHttp, resetMediaUploadSizeLimit, sendFile } from "./media";
 import { getCryptoDbName } from "$lib/utils/cryptoStore";
@@ -835,6 +836,7 @@ export async function deleteStoredAccountData(
         deleteHierarchies(key),
         deleteMediaSizes(key),
         deletePackSheets(userId),
+        deleteProfileCache(userId),
     ]);
 }
 
@@ -2094,9 +2096,9 @@ export async function startSync(
     );
     client.on(RoomStateEvent.Events, onMemberState);
     decryptStickerRelationsOnMap(client);
+    aggregateBundledEditsOnMap(client);
     // Sliding sync leaves timeline member changes out of room state; see
     // applyTimelineMemberEvent.
-    aggregateBundledEditsOnMap(client);
     const onTimelineMember = guardOwnership(
         owner,
         readOwner,
@@ -2992,6 +2994,8 @@ export async function logout(): Promise<void> {
             // Decrypted message text: must not outlive the session.
             void deleteEventIndex(userId, deviceId);
             void deletePackSheets(userId);
+            // Other people's profile fields are account-scoped too.
+            void deleteProfileCache(userId);
         }
         resetRoomListCache();
         resetHierarchyCache();
@@ -15470,10 +15474,6 @@ function decryptStickerRelationsOnMap(client: MatrixClient): void {
     };
 }
 
-const gappyStickerRooms = new Set<string>();
-const stickerHydrator = createStickerRelationHydrator();
-const MAX_HYDRATED_STICKER_EVENTS = 1000;
-const hydratedStickerEvents = new Map<string, MatrixEvent>();
 const bundledEditMapperPatched = new WeakSet<MatrixClient>();
 
 /**
@@ -15501,6 +15501,10 @@ function aggregateBundledEditsOnMap(client: MatrixClient): void {
     };
 }
 
+const gappyStickerRooms = new Set<string>();
+const stickerHydrator = createStickerRelationHydrator();
+const MAX_HYDRATED_STICKER_EVENTS = 1000;
+const hydratedStickerEvents = new Map<string, MatrixEvent>();
 const stickerHydrationListeners = new Set<
     (event: MatrixEvent, room: Room) => void
 >();

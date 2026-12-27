@@ -28,6 +28,15 @@ and its map, composer drafts, GIF search, blocked users (`ignoredUsers`), soft-i
 (`softIgnore`), presence, push-rule revisions, the update
 banner, the profile card, and the dialog-target stores (invite/location/poll).
 
+**Persisted per-account caches.** Other people's extended profiles (`profileFields.svelte.ts`) are
+kept in IndexedDB `zam-profile-cache` (`matrix/profileCacheStore.ts`), one record per account and
+user, at most 300 users per account (least recently opened evicted), each under 32K. Opening a card
+shows the disk copy at once (`expires: 0`, so it is still revalidated) and the refresh replaces the
+fields whole, so a deleted field disappears. A failed refresh keeps the cached value, and only a changed
+or first-seen profile is written. Own edits go through `setCachedProfile`. Sign-out and removing an
+account delete that account's records (`logout`, `deleteStoredAccountData`). Cached content is read
+through the same accessors as fresh content.
+
 **Never persist a session key by hand.** `matrix_session` (the pre-multi-account key) is read once
 at boot, migrated into the registry, and deleted. Per-account keys are namespaced `${base}:${userId}`
 by `src/lib/utils/scopedStorage.ts`, which also adopts and removes the pre-multi-account bare key on
