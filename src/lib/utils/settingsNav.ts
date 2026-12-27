@@ -120,6 +120,7 @@ export function settingsNavView(args: {
 export interface SettingsPlatform {
     /** Packaged Electron with the tray bridge (`isDesktopTray()`). */
     desktopTray: boolean;
+    desktopPush: boolean;
     /** The Capacitor Android app. */
     nativeApp: boolean;
     /** The desktop app's rich presence bridge exists (`richPresenceAvailable()`),

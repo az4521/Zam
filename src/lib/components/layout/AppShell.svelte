@@ -443,6 +443,7 @@
     import { consumeNativeDeclines } from "$lib/declinedInvites";
     import { decideNotificationRoute } from "$lib/utils/notificationRouting";
     import { parseDeepLinkHash } from "$lib/utils/deepLinkHash";
+    import { onDesktopPushOpen } from "$lib/desktopPush";
     import { shouldShowWhatsNew } from "$lib/utils/changelog";
     import {
         registerNotificationSurface,
@@ -2567,6 +2568,18 @@
             userId?: string,
         ) => quickMarkReadFromNotification(roomId, userId);
 
+        // Desktop: taps on notifications a push-started Zam showed before it
+        // became the full app.
+        const stopDesktopPushOpen = onDesktopPushOpen((hash) => {
+            const link = parseDeepLinkHash(hash);
+            if (link)
+                openRoomFromNotification(
+                    link.roomId,
+                    link.userId ?? "",
+                    false,
+                    link.eventId,
+                );
+        });
         // Web push notification taps (service worker) deep-link via postMessage.
         const onSwMessage = (e: MessageEvent) => {
             if (e.data?.type === "OPEN_ROOM" && e.data.roomId) {
@@ -3379,6 +3392,7 @@
             unsubMentionGroups();
             unsubThreadSummaries();
             unsubUpdateWatch();
+            stopDesktopPushOpen();
             stopRichPresence();
             stopWatchingKeyboard();
             stopTrackingViewport();

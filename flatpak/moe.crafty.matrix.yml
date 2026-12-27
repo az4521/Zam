@@ -56,6 +56,10 @@ finish-args:
     # it may talk to, so without this ListNames shows no media players
     # (electron/mediaSession.cjs).
     - --talk-name=org.mpris.MediaPlayer2.*
+    # Notifications while Zam is quit: the UnifiedPush distributor
+    # (electron/unifiedPush.cjs). It starts Zam through the D-Bus service file
+    # installed below.
+    - --talk-name=org.unifiedpush.Distributor.*
     # Tray icon (StatusNotifierItem).
     - --talk-name=org.kde.StatusNotifierWatcher
     - --env=ELECTRON_TRASH=gio
@@ -136,6 +140,8 @@ modules:
           - type: file
             path: moe.crafty.matrix.metainfo.xml
           - type: file
+            path: moe.crafty.matrix.UnifiedPush.service
+          - type: file
             path: ../electron/icons/icon.png
       build-commands:
           - cp -a zam /app/zam
@@ -145,4 +151,5 @@ modules:
           - install -Dm755 zam.sh /app/bin/zam
           - install -Dm644 moe.crafty.matrix.desktop /app/share/applications/moe.crafty.matrix.desktop
           - install -Dm644 moe.crafty.matrix.metainfo.xml /app/share/metainfo/moe.crafty.matrix.metainfo.xml
+          - install -Dm644 moe.crafty.matrix.UnifiedPush.service /app/share/dbus-1/services/moe.crafty.matrix.UnifiedPush.service
           - install -Dm644 icon.png /app/share/icons/hicolor/512x512/apps/moe.crafty.matrix.png

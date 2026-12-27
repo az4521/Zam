@@ -1801,6 +1801,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.unavailable": "利用不可",
     "notificationSettings.enable": "有効化",
     "notificationSettings.pushService": "プッシュサービス",
+    "notificationSettings.desktopPush": "Zam を閉じているときも通知する",
+    "notificationSettings.desktopPushHint":
+        "プッシュが届くと Zam がバックグラウンドで起動して通知を表示し、その後終了します。メッセージは UnifiedPush サービスを経由します。",
+    "notificationSettings.desktopPushNoDistributor":
+        "UnifiedPush サービスが見つかりません。KDE では KUnifiedPush をインストールし、システム設定でプッシュサーバーを選んでください。",
+    "notificationSettings.desktopPushActionRequired":
+        "UnifiedPush サービスにプッシュサーバーが設定されていません。KDE ではシステム設定で選んでから、もう一度オンにしてください。",
+    "notificationSettings.desktopPushFailed":
+        "UnifiedPush サービスに登録を拒否されました。オフにしてからオンにすると再試行します。",
+    "notificationSettings.desktopPushWaiting":
+        "UnifiedPush サービスを待っています…",
     "notificationSettings.pushServiceLabel": "配信経路",
     "notificationSettings.pushServiceDescription":
         "アプリを閉じているときに使用。UnifiedPush は Google 不要です。",
@@ -4535,6 +4546,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.preUploadAttachments": "送信前に添付ファイルをアップロード",
     "settingsSearch.stickyCallMembership": "スティッキー通話メンバーシップ",
     "settingsSearch.pushDiagnostics": "プッシュの診断",
+    "settingsSearch.desktopPush": "Zam を閉じているときの通知",
     "settingsSearch.pushService": "プッシュサービス(UnifiedPush / Firebase)",
     "settingsSearch.language": "言語",
     "slashCommands.createAPoll": "投票を作成",

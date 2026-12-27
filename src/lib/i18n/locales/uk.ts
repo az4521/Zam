@@ -2116,6 +2116,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Активно: керується супутнім push-застосунком.",
     "notificationSettings.iosPushActiveOff":
         "Push-сповіщення вимкнено на цьому пристрої iOS.",
+    "notificationSettings.desktopPush": "Сповіщати, коли Zam закрито",
+    "notificationSettings.desktopPushHint":
+        "Push-сповіщення запускає Zam у фоні, щоб показати його, після чого Zam закривається. Повідомлення йдуть через службу UnifiedPush.",
+    "notificationSettings.desktopPushNoDistributor":
+        "Службу UnifiedPush не знайдено. У KDE встановіть KUnifiedPush і виберіть push-сервер у Системних параметрах.",
+    "notificationSettings.desktopPushActionRequired":
+        "Служба UnifiedPush ще не має push-сервера. У KDE виберіть його в Системних параметрах і ввімкніть це знову.",
+    "notificationSettings.desktopPushFailed":
+        "Служба UnifiedPush відхилила реєстрацію. Вимкніть і ввімкніть це, щоб спробувати ще раз.",
+    "notificationSettings.desktopPushWaiting": "Очікування служби UnifiedPush…",
     "notificationSettings.pushServiceLabel": "Доставка через",
     "notificationSettings.pushServiceDescription":
         "Коли застосунок закрито. UnifiedPush працює без Google.",
@@ -5129,6 +5139,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Завантажувати вкладення до надсилання",
     "settingsSearch.stickyCallMembership": "Sticky-участь у дзвінках",
     "settingsSearch.pushDiagnostics": "Діагностика push",
+    "settingsSearch.desktopPush": "Сповіщення, коли Zam закрито",
     "settingsSearch.pushService": "Служба push (UnifiedPush / Firebase)",
     "settingsSearch.language": "Мова",
 

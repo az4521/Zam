@@ -1922,6 +1922,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.iosPushActivePwa":
         "活动：由 Companion 推送 PWA 管理。",
     "notificationSettings.iosPushActiveOff": "此 iOS 设备上的推送通知已关闭。",
+    "notificationSettings.desktopPush": "Zam 关闭时仍通知我",
+    "notificationSettings.desktopPushHint":
+        "收到推送时，Zam 会在后台启动以显示通知，然后再次关闭。消息通过 UnifiedPush 服务传递。",
+    "notificationSettings.desktopPushNoDistributor":
+        "未找到 UnifiedPush 服务。在 KDE 上，请安装 KUnifiedPush，然后在系统设置中选择推送服务器。",
+    "notificationSettings.desktopPushActionRequired":
+        "你的 UnifiedPush 服务尚未设置推送服务器。在 KDE 上，请在系统设置中选择一个，然后重新开启此项。",
+    "notificationSettings.desktopPushFailed":
+        "UnifiedPush 服务拒绝了注册。关闭再开启此项即可重试。",
+    "notificationSettings.desktopPushWaiting": "正在等待 UnifiedPush 服务…",
     "notificationSettings.pushServiceLabel": "送达方式",
     "notificationSettings.pushServiceDescription":
         "应用关闭时使用，UnifiedPush 无需 Google 服务",
@@ -4641,6 +4651,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.preUploadAttachments": "发送前上传附件",
     "settingsSearch.stickyCallMembership": "粘性通话成员身份",
     "settingsSearch.pushDiagnostics": "推送诊断",
+    "settingsSearch.desktopPush": "Zam 关闭时的通知",
     "settingsSearch.pushService": "推送服务（UnifiedPush / Firebase）",
     "settingsSearch.language": "语言",
 

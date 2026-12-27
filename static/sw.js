@@ -1130,6 +1130,16 @@ self.addEventListener("message", (event) => {
 		openFileStream(id, name, size, event.ports[0]);
 		return;
 	}
+	if (event.data?.type === "DESKTOP_PUSH" && event.ports[0]) {
+		event.waitUntil(
+			handleDesktopPush(event.data.data, event.data.shown, event.ports[0]),
+		);
+		return;
+	}
+	if (event.data?.type === "DESKTOP_PUSH_CLOSED") {
+		desktopShown.delete(event.data.tag);
+		return;
+	}
 	// Hold the event open for the whole async body: without waitUntil the
 	// worker is terminable as soon as the sync part returns, so a toggle
 	// followed by closing the tab could update memory but lose the
@@ -3319,7 +3329,11 @@ self.addEventListener("push", (event) => {
 	} catch {
 		data = {};
 	}
+	handlePush(data, (work) => event.waitUntil(work));
+});
 
+// Everything a push does, for web push above and for DESKTOP_PUSH below.
+function handlePush(data, waitUntil) {
 	// No room at all → a badge refresh, never a message. tuwunel sends one
 	// after every read receipt that moves, carrying only the account-wide
 	// unread count, which is rarely 0. It used to fall through to a generic
@@ -3328,7 +3342,7 @@ self.addEventListener("push", (event) => {
 	// The silent placeholder keeps iOS Safari from revoking the subscription
 	// over a push that showed nothing (it sends one per read).
 	if (isBadgePush(data)) {
-		event.waitUntil(
+		waitUntil(
 			(async () => {
 				await Promise.race([
 					authReady,
@@ -3371,7 +3385,7 @@ self.addEventListener("push", (event) => {
 			// synchronous throw (getNotifications absent), which would escape
 			// past the return and abort the whole push event.
 			try {
-				event.waitUntil(
+				waitUntil(
 					(async () => {
 						await Promise.race([
 							authReady,
@@ -3424,7 +3438,7 @@ self.addEventListener("push", (event) => {
 	// userVisibleOnly subscriptions REQUIRE a notification per push or the
 	// browser penalises/blocks the subscription — so always show something,
 	// even if enrichment fails.
-	event.waitUntil(
+	waitUntil(
 		(async () => {
 			if (duplicatePush) {
 				await showAndCloseSilently();
@@ -3548,7 +3562,59 @@ self.addEventListener("push", (event) => {
 			return;
 		})(),
 	);
-});
+}
+
+// ── Desktop pushes ──────────────────────────────────────────────────────────
+// The desktop app, started by a push while it was quit, has the worker build
+// the notification and shows it itself (electron/pushWake.cjs). In Electron a
+// worker's own notifications have no working getNotifications (the promise
+// never settles) and their clicks go nowhere, so the registration's two calls
+// are replaced with ones that talk to the app. Only the app sends these
+// messages, so nothing changes in a browser.
+let desktopPort = null;
+const desktopShown = new Map();
+
+function desktopNotification(tag, data) {
+	return {
+		tag,
+		data,
+		close() {
+			if (!desktopShown.delete(tag)) return;
+			if (!tag.startsWith("silent:")) desktopPort?.postMessage({ type: "close", tag });
+		},
+	};
+}
+
+function useDesktopNotifications(port, shown) {
+	desktopPort = port;
+	for (const n of Array.isArray(shown) ? shown : []) {
+		desktopShown.set(n.tag, desktopNotification(n.tag, n.data));
+	}
+	self.registration.showNotification = async (title, options = {}) => {
+		const tag = options.tag || `untagged:${Date.now()}`;
+		const data = options.data || {};
+		desktopShown.set(tag, desktopNotification(tag, data));
+		if (tag.startsWith("silent:")) return;
+		desktopPort?.postMessage({
+			type: "show",
+			notification: { tag, title, body: options.body || "", data },
+		});
+	};
+	self.registration.getNotifications = async (filter) =>
+		[...desktopShown.values()].filter((n) => !filter?.tag || n.tag === filter.tag);
+}
+
+async function handleDesktopPush(data, shown, port) {
+	port.postMessage({ type: "ack" });
+	useDesktopNotifications(port, shown);
+	const work = [];
+	try {
+		handlePush(unwrapPushPayload(data), (p) => work.push(p));
+		await Promise.allSettled(work);
+	} finally {
+		port.postMessage({ type: "done" });
+	}
+}
 
 // Quick-action handlers for notification actions (Reply / Mark as read).
 // Hand-mirrors the messageNotificationActions() contract from

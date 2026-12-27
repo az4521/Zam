@@ -263,6 +263,24 @@ contextBridge.exposeInMainWorld("desktop", {
             return () => ipcRenderer.removeListener("notify:event", h);
         },
     },
+    // Notifications while Zam is quit (desktopPush.cjs).
+    push: {
+        supported: process.platform === "linux",
+        info: () => ipcRenderer.invoke("desktop-push:info"),
+        setEnabled: (enabled, distributor) =>
+            ipcRenderer.invoke("desktop-push:set", !!enabled, distributor),
+        onStatus: (cb) => {
+            const h = (_e, status) => cb(status);
+            ipcRenderer.on("desktop-push:status", h);
+            return () => ipcRenderer.removeListener("desktop-push:status", h);
+        },
+        // A notification from before the window opened was clicked.
+        onOpen: (cb) => {
+            const h = (_e, hash) => cb(hash);
+            ipcRenderer.on("desktop-push:open", h);
+            return () => ipcRenderer.removeListener("desktop-push:open", h);
+        },
+    },
     // Hide every window from screenshots and recordings (main.cjs).
     captureProtection: {
         supported:

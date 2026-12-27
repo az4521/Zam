@@ -1934,6 +1934,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.unavailable": "No disponible",
     "notificationSettings.enable": "Activar",
     "notificationSettings.pushService": "Servicio push",
+    "notificationSettings.desktopPush": "Notificarme con Zam cerrado",
+    "notificationSettings.desktopPushHint":
+        "Un aviso push inicia Zam en segundo plano para mostrarlo y después Zam se cierra. Los mensajes pasan por un servicio UnifiedPush.",
+    "notificationSettings.desktopPushNoDistributor":
+        "No se encontró ningún servicio UnifiedPush. En KDE, instala KUnifiedPush y elige un servidor push en Preferencias del sistema.",
+    "notificationSettings.desktopPushActionRequired":
+        "Tu servicio UnifiedPush aún no tiene servidor push. En KDE, elige uno en Preferencias del sistema y vuelve a activar esto.",
+    "notificationSettings.desktopPushFailed":
+        "El servicio UnifiedPush rechazó el registro. Desactiva y activa esto para volver a intentarlo.",
+    "notificationSettings.desktopPushWaiting":
+        "Esperando al servicio UnifiedPush…",
     "notificationSettings.pushServiceLabel": "Entregadas a través de",
     "notificationSettings.pushServiceDescription":
         "Con la app cerrada. UnifiedPush funciona sin Google.",
@@ -5201,6 +5212,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.preUploadAttachments": "Subir adjuntos antes de enviar",
     "settingsSearch.stickyCallMembership": "Membresía de llamada sticky",
     "settingsSearch.pushDiagnostics": "Diagnóstico de notificaciones push",
+    "settingsSearch.desktopPush": "Notificaciones con Zam cerrado",
     "settingsSearch.pushService": "Servicio push (UnifiedPush / Firebase)",
     "settingsSearch.language": "Idioma",
 

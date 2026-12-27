@@ -44,6 +44,12 @@ import {
     type IosSideloadPushConfig,
 } from "$lib/utils/iosSideloadPush";
 import {
+    getDesktopPushStatus,
+    hasDesktopPush,
+    onDesktopPushStatus,
+    type DesktopPushStatus,
+} from "$lib/desktopPush";
+import {
     getPushProviderPref,
     getUnifiedPushStatus,
     onUnifiedPushEvents,
@@ -76,7 +82,7 @@ const APP_ID = isIos() ? "moe.crafty.matrix.ios" : "moe.crafty.matrix";
 
 // Prefix of the pusher's device_display_name; stale-pusher cleanup and the
 // debug check match on it.
-const DEVICE_LABEL = isIos() ? "iOS" : "Android";
+const DEVICE_LABEL = isIos() ? "iOS" : hasDesktopPush() ? "Desktop" : "Android";
 
 // FCM push is only attempted when a real gateway is configured. Builds shipped
 // WITHOUT a Firebase google-services.json are caught natively instead
@@ -92,6 +98,7 @@ let pushInitialised = false;
 let activeProvider: "fcm" | "unifiedpush" | "ios-bark" | "ios-ntfy" | null =
     null;
 let stopUnifiedPushEvents: (() => Promise<void>) | null = null;
+let stopDesktopPushStatus: (() => void) | null = null;
 
 // The pushkey (FCM token or UnifiedPush endpoint) we actually registered this
 // run. Kept so unregister can delete the RIGHT pusher — deleting with an empty
@@ -146,6 +153,7 @@ export const pushDebug: PushDebugState = {
 export async function initPush(
     matrixClient: import("matrix-js-sdk").MatrixClient,
 ): Promise<void> {
+    if (hasDesktopPush()) return initDesktopPush(matrixClient);
     if (!Capacitor.isNativePlatform()) return;
     if (pushInitialised) return;
     pushInitialised = true;
@@ -198,6 +206,51 @@ export async function initPush(
         pushDebug.lastError = "Push init failed: " + String(err);
         console.warn("[push] Push init failed - continuing without push.", err);
     }
+}
+
+/**
+ * Desktop: the main process holds the registration (electron/desktopPush.cjs)
+ * and reports the endpoint; this keeps the account's pusher in step with it.
+ */
+async function initDesktopPush(
+    matrixClient: import("matrix-js-sdk").MatrixClient,
+): Promise<void> {
+    if (pushInitialised) return;
+    pushInitialised = true;
+    // One status at a time, so an older one can't finish last.
+    let applying = Promise.resolve();
+    const apply = (status: DesktopPushStatus) =>
+        (applying = applying.then(async () => {
+            // Signed out or switched off meanwhile.
+            if (!stopDesktopPushStatus) return;
+            await applyDesktopPush(matrixClient, status);
+        }));
+    stopDesktopPushStatus = onDesktopPushStatus((s) => void apply(s));
+    const status = await getDesktopPushStatus().catch(() => null);
+    if (status) await apply(status);
+}
+
+async function applyDesktopPush(
+    matrixClient: import("matrix-js-sdk").MatrixClient,
+    status: DesktopPushStatus,
+): Promise<void> {
+    pushDebug.provider = status.enabled ? "unifiedpush" : "none";
+    pushDebug.upDistributor = status.distributor;
+    pushDebug.upEndpoint = status.endpoint;
+    pushDebug.upGateway = status.gateway;
+    pushDebug.lastError = status.error;
+    if (status.enabled && status.endpoint && status.gateway) {
+        activeProvider = "unifiedpush";
+        await registerPusher(matrixClient, status.endpoint, status.gateway);
+        return;
+    }
+    // Enabled with no endpoint yet: the distributor will report one.
+    if (status.enabled && status.error !== "UNREGISTERED") return;
+    // Also clears a pusher this account kept from before it was switched off
+    // under another account.
+    await deleteRegisteredPusher(matrixClient);
+    const deviceId = matrixClient.getDeviceId();
+    if (deviceId) await removeStaleDevicePushers(matrixClient, deviceId, "");
 }
 
 /** The notification permission on iOS, asking first when `ask` and undecided. */
@@ -672,6 +725,8 @@ async function stopTransport(): Promise<void> {
     if (activeProvider === "fcm") {
         await PushNotifications.removeAllListeners().catch(() => {});
     }
+    stopDesktopPushStatus?.();
+    stopDesktopPushStatus = null;
     if (stopUnifiedPushEvents) {
         await stopUnifiedPushEvents().catch(() => {});
         stopUnifiedPushEvents = null;
@@ -759,7 +814,7 @@ export async function requestNativeNotificationPermission(
 export async function unregisterPush(
     matrixClient: import("matrix-js-sdk").MatrixClient,
 ): Promise<void> {
-    if (!Capacitor.isNativePlatform()) return;
+    if (!Capacitor.isNativePlatform() && !hasDesktopPush()) return;
     const deviceId = matrixClient.getDeviceId();
     if (!deviceId) return;
 

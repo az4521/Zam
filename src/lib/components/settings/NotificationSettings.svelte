@@ -83,6 +83,13 @@
         type PushProviderPref,
         type UnifiedPushStatus,
     } from "$lib/unifiedPush";
+    import {
+        getDesktopPushStatus,
+        hasDesktopPush,
+        onDesktopPushStatus,
+        setDesktopPushEnabled,
+        type DesktopPushStatus,
+    } from "$lib/desktopPush";
     import { Capacitor } from "@capacitor/core";
     import { onMount } from "svelte";
 
@@ -357,6 +364,55 @@
         document.addEventListener("visibilitychange", onVisible);
         return () =>
             document.removeEventListener("visibilitychange", onVisible);
+    });
+
+    // ── Desktop: notifications while Zam is quit ──────────────────────────
+    let desktopPush = $state<DesktopPushStatus | null>(null);
+    let desktopPushSaving = $state(false);
+    onMount(() => {
+        if (!hasDesktopPush()) return;
+        const refresh = () =>
+            getDesktopPushStatus()
+                .then((s) => (desktopPush = s))
+                .catch(() => {});
+        void refresh();
+        // The usual way to set a distributor up is to leave and come back.
+        window.addEventListener("focus", refresh);
+        const stop = onDesktopPushStatus((s) => (desktopPush = s));
+        return () => {
+            window.removeEventListener("focus", refresh);
+            stop();
+        };
+    });
+
+    async function changeDesktopPush(enabled: boolean, distributor?: string) {
+        desktopPushSaving = true;
+        try {
+            desktopPush = await setDesktopPushEnabled(enabled, distributor);
+        } catch {
+            showErrorToast(t("notificationSettings.pushServiceSwitchFailed"));
+        } finally {
+            desktopPushSaving = false;
+        }
+    }
+
+    const desktopPushNote = $derived.by(() => {
+        if (!desktopPush) return "";
+        if (desktopPush.distributors.length === 0)
+            return t("notificationSettings.desktopPushNoDistributor");
+        if (!desktopPush.enabled) return "";
+        if (desktopPush.error === "ACTION_REQUIRED")
+            return t("notificationSettings.desktopPushActionRequired");
+        if (desktopPush.error)
+            return t("notificationSettings.desktopPushFailed");
+        if (!desktopPush.endpoint)
+            return t("notificationSettings.desktopPushWaiting");
+        return t("notificationSettings.pushServiceActiveUnifiedPush", {
+            label:
+                desktopPush.distributors.find(
+                    (d) => d.name === desktopPush?.distributor,
+                )?.label ?? "",
+        });
     });
 
     // A chosen distributor that has since been uninstalled has no option;
@@ -740,6 +796,54 @@
                     {permissionButtonLabel()}
                 </button>
             </SettingRow>
+        </section>
+    {/if}
+
+    {#if desktopPush}
+        <section data-setting-anchor="notif-desktop-push">
+            <p class="section-heading mb-2">
+                {t("notificationSettings.pushService")}
+            </p>
+            <SettingRow
+                title={t("notificationSettings.desktopPush")}
+                hint={t("notificationSettings.desktopPushHint")}
+            >
+                <ToggleSwitch
+                    checked={desktopPush.enabled}
+                    onChange={(on) => changeDesktopPush(on)}
+                    disabled={desktopPushSaving ||
+                        !settingsState.deviceNotifications ||
+                        (!desktopPush.enabled &&
+                            desktopPush.distributors.length === 0)}
+                    label={t("notificationSettings.desktopPush")}
+                />
+            </SettingRow>
+            {#if desktopPush.enabled && desktopPush.distributors.length > 1}
+                <SettingRow title={t("notificationSettings.pushServiceLabel")}>
+                    <Select
+                        variant="row"
+                        label={t("notificationSettings.pushServiceLabel")}
+                        value={desktopPush.distributor ?? ""}
+                        disabled={desktopPushSaving}
+                        onchange={(e) =>
+                            changeDesktopPush(true, e.currentTarget.value)}
+                    >
+                        {#each desktopPush.distributors as d (d.name)}
+                            <option value={d.name}
+                                >{t(
+                                    "notificationSettings.pushServiceUnifiedPush",
+                                    { label: d.label },
+                                )}</option
+                            >
+                        {/each}
+                    </Select>
+                </SettingRow>
+            {/if}
+            {#if desktopPushNote}
+                <p class="text-xs text-zam-textMuted mt-2" aria-live="polite">
+                    {desktopPushNote}
+                </p>
+            {/if}
         </section>
     {/if}
 

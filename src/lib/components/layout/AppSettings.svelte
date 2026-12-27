@@ -43,6 +43,7 @@
     } from "$lib/utils/settingsSearch";
     import { findSettingRow, revealSettingRow } from "$lib/utils/settingRow";
     import { isDesktopTray } from "$lib/desktopTray";
+    import { hasDesktopPush } from "$lib/desktopPush";
     import RichPresenceSettings from "$lib/components/settings/RichPresenceSettings.svelte";
     import { Capacitor } from "@capacitor/core";
     import { Search, X } from "lucide-svelte";
@@ -107,6 +108,7 @@
     // fixed for the page's lifetime, except that a keyboard can show up.
     const platform = $derived({
         desktopTray: isDesktopTray(),
+        desktopPush: hasDesktopPush(),
         nativeApp: Capacitor.isNativePlatform(),
         // Always: the Matrix widgets switch is on the page on every build.
         richPresence: true,
@@ -220,8 +222,6 @@
 
     let sidebarEls: Record<string, HTMLButtonElement | null> = $state({});
     let dialogEl: HTMLDivElement | null = null;
-    let lastMode: string | null = null;
-
 
     // The native permission and push checks feed the Notifications page only.
     // They start once the phone dialog has slid in, so their replies do not
@@ -235,6 +235,8 @@
             );
         else preloadNotificationSettings();
     });
+    let lastMode: string | null = null;
+
     // Crossing the 768px breakpoint destroys the element that had focus and drops
     // focus to <body>, outside the focus trap. Moves between the two phone pages
     // are PhonePages' job.

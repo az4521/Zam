@@ -1909,6 +1909,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.unavailable": "Indisponible",
     "notificationSettings.enable": "Activer",
     "notificationSettings.pushService": "Service push",
+    "notificationSettings.desktopPush": "Me notifier quand Zam est fermé",
+    "notificationSettings.desktopPushHint":
+        "Un push démarre Zam en arrière-plan pour l’afficher, puis Zam se referme. Les messages passent par un service UnifiedPush.",
+    "notificationSettings.desktopPushNoDistributor":
+        "Aucun service UnifiedPush trouvé. Sous KDE, installez KUnifiedPush, puis choisissez un serveur push dans la Configuration du système.",
+    "notificationSettings.desktopPushActionRequired":
+        "Votre service UnifiedPush n’a pas encore de serveur push. Sous KDE, choisissez-en un dans la Configuration du système, puis réactivez ceci.",
+    "notificationSettings.desktopPushFailed":
+        "Le service UnifiedPush a refusé l’inscription. Désactivez puis réactivez ceci pour réessayer.",
+    "notificationSettings.desktopPushWaiting":
+        "En attente du service UnifiedPush…",
     "notificationSettings.pushServiceLabel": "Distribuées via",
     "notificationSettings.pushServiceDescription":
         "Quand l’app est fermée. UnifiedPush marche sans Google.",
@@ -5149,6 +5160,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Téléverser les pièces jointes avant l'envoi",
     "settingsSearch.stickyCallMembership": "Appartenance aux appels en sticky",
     "settingsSearch.pushDiagnostics": "Diagnostic des notifications push",
+    "settingsSearch.desktopPush": "Notifications quand Zam est fermé",
     "settingsSearch.pushService": "Service push (UnifiedPush / Firebase)",
     "settingsSearch.language": "Langue",
 

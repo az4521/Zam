@@ -41,6 +41,26 @@ push. Coming back restarts crypto in place
 fails the app reloads, with drafts carried across in sessionStorage. Logcat tag `PushDecrypt`
 shows each push's path and the page's stage timings.
 
+## Push on the Linux desktop
+
+Opt-in, and only for when Zam is **quit**: a running Zam syncs, and polls its other accounts. The
+user's UnifiedPush distributor (KUnifiedPush on KDE) delivers over D-Bus.
+
+- `electron/unifiedPush.cjs` speaks the D-Bus protocol: version 2, falling back to 1.
+- `electron/desktopPush.cjs` holds the setting and the registration in `userData`
+  (`desktop-push.json`) and pairs the endpoint with a Matrix gateway as Android does. The page only
+  registers each account's pusher for the endpoint main reports (`initDesktopPush` in `push.ts`).
+- The distributor starts Zam through a D-Bus service file, `moe.crafty.matrix.UnifiedPush`, and
+  **drops apps D-Bus can't start**. The Flatpak ships the file; elsewhere `desktopPush.cjs` writes it
+  to `~/.local/share/dbus-1/services` and rewrites it at every start, since AppImages move.
+- `zam --push-wake` has no tray icon and no visible window. `electron/pushWake.cjs` opens a hidden
+  blank page, which passes the push to the service worker (`DESKTOP_PUSH`). The worker runs the same
+  `handlePush` as for web push, but its notifications go back to main to be shown: in Electron a
+  worker's `getNotifications()` never settles.
+- The process leaves 5 s after the last push, or 10 minutes after it while a notification is up (a
+  Linux notification can only be clicked while the process that showed it runs). A click, or the user
+  opening Zam, turns it into the normal app (`startFullApp` in `main.cjs`).
+
 ## Service worker (`static/sw.js`)
 
 `initServiceWorker()` lives in `client.ts` but is called from the route on login/restore. The

@@ -9,6 +9,9 @@ with `autoDownload` off behind `updates:*` IPC, and screen-share via `setDisplay
 round-tripped to an in-app picker. `preload.cjs` exposes exactly `window.desktop = { showWindow,
 updates, screenShare }`. Plugins' raw sockets run in main through `pluginSockets.cjs` (see [Plugin system](plugins.md)).
 
+A Linux push service can start Zam while it is quit (`--push-wake`), see
+[Push on the Linux desktop](notifications.md#push-on-the-linux-desktop).
+
 ## Android
 
 `MatrixMessagingService.java` is a `FirebaseMessagingService` that enriches data-only Sygnal pushes

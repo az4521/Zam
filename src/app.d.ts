@@ -515,6 +515,23 @@ declare global {
                     cb: (ev: { id: number; type: "click" | "close" }) => void,
                 ) => () => void;
             };
+            /** Notifications while Zam is quit (electron/desktopPush.cjs). */
+            push?: {
+                supported: boolean;
+                info: () => Promise<
+                    import("$lib/desktopPush").DesktopPushStatus
+                >;
+                setEnabled: (
+                    enabled: boolean,
+                    distributor?: string,
+                ) => Promise<import("$lib/desktopPush").DesktopPushStatus>;
+                onStatus: (
+                    cb: (
+                        status: import("$lib/desktopPush").DesktopPushStatus,
+                    ) => void,
+                ) => () => void;
+                onOpen: (cb: (hash: string) => void) => () => void;
+            };
             /** Hide every window from screen capture (setContentProtection).
              *  `supported` is false on Linux, where it does nothing. */
             captureProtection?: {

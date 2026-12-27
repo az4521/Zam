@@ -507,6 +507,13 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "notifications",
+        label: t("settingsSearch.desktopPush"),
+        keywords: ["push", "unifiedpush", "kunifiedpush", "kde", "quit"],
+        anchor: "notif-desktop-push",
+        available: (p) => p.desktopPush,
+    },
+    {
+        tab: "notifications",
         label: t("settingsSearch.pushService"),
         keywords: [
             "unifiedpush",

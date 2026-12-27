@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=moe.crafty.matrix.UnifiedPush
+Exec=/app/bin/zam --push-wake

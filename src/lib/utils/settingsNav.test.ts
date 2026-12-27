@@ -118,12 +118,14 @@ describe("settingsNavView", () => {
 describe("platform-gated tabs", () => {
     const web = {
         desktopTray: false,
+        desktopPush: false,
         nativeApp: false,
         richPresence: false,
         keyboard: true,
     };
     const desktop = {
         desktopTray: true,
+        desktopPush: false,
         nativeApp: false,
         richPresence: true,
         keyboard: true,
@@ -157,6 +159,7 @@ describe("platform-gated tabs", () => {
     it("hides Keybinds on a phone without a keyboard, in the list and by itself", () => {
         const phone = {
             desktopTray: false,
+            desktopPush: false,
             nativeApp: true,
             richPresence: true,
             keyboard: false,

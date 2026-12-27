@@ -63,6 +63,8 @@ const { createCallPriority } = require("./callPriority.cjs");
 const { createGameGpuPause } = require("./gameGpuPause.cjs");
 const { createProxyManager } = require("./proxy.cjs");
 const { createAutostart } = require("./autostart.cjs");
+const { createDesktopPush, PUSH_WAKE_FLAG } = require("./desktopPush.cjs");
+const { createPushWake } = require("./pushWake.cjs");
 const { createRichPresence } = require("./richPresence.cjs");
 const { createPresenceImages } = require("./presenceImages.cjs");
 const { linuxExeIconAsync, windowsSteamIcon } = require("./exeIcon.cjs");
@@ -288,6 +290,10 @@ function packedTwemoji(urlPath) {
     return twemojiPack.pack?.get(m[1]) ?? null;
 }
 
+// A blank page on the app's origin for a push-started Zam to reach the service
+// worker from, without loading the app (pushWakePreload.cjs).
+const PUSH_PAGE_PATH = "/zam-push-page";
+
 // Minimal static server for ../build with SPA fallback to index.html.
 function startServer() {
     return new Promise((resolve, reject) => {
@@ -307,6 +313,11 @@ function startServer() {
                 return;
             }
             const urlPath = (req.url || "/").split("?")[0];
+            if (urlPath === PUSH_PAGE_PATH) {
+                res.writeHead(200, { "Content-Type": MIME[".html"] });
+                res.end("<!doctype html><title>Zam</title>");
+                return;
+            }
             if (urlPath.startsWith("/twemoji/svg/")) {
                 // The desktop app ships Twemoji packed, not as loose files.
                 const svg = packedTwemoji(urlPath);
@@ -1254,6 +1265,112 @@ function nativeTagId(tag) {
 
 function clampText(v, max) {
     return typeof v === "string" ? v.slice(0, max) : "";
+}
+
+// --- Notifications while Zam is quit (desktopPush.cjs, pushWake.cjs) --------
+const PUSH_WAKE = process.argv.includes(PUSH_WAKE_FLAG);
+// Set while a push-started process has not become the full app.
+let pushWake = null;
+// The room to open once the page loads, as in a cold start from a web
+// notification (src/lib/utils/deepLinkHash.ts).
+let startHash = "";
+
+const desktopPush = createDesktopPush({
+    app,
+    inFlatpak: IN_FLATPAK,
+    fetch: (...args) => net.fetch(...args),
+    // While Zam runs it syncs, and polls its other accounts, so only a
+    // push-started process has any use for the message.
+    onMessage: (message) => pushWake?.push(message),
+    onStatus: (status) => {
+        if (mainWindow && !mainWindow.isDestroyed())
+            mainWindow.webContents.send("desktop-push:status", status);
+    },
+});
+ipcMain.handle("desktop-push:info", () => desktopPush.info());
+ipcMain.handle("desktop-push:set", (_e, enabled, distributor) =>
+    desktopPush.setEnabled(
+        !!enabled,
+        typeof distributor === "string" ? distributor : undefined,
+    ),
+);
+
+function pushRoomHash({ roomId, eventId, userId }) {
+    if (typeof roomId !== "string" || !roomId) return "";
+    const params = new URLSearchParams({ room: roomId });
+    if (typeof eventId === "string" && eventId) params.set("event", eventId);
+    if (typeof userId === "string" && userId) params.set("user", userId);
+    return `#${params}`;
+}
+
+// Kept from being collected, which would lose the click, once pushWake is gone.
+const wakeNotifications = new Set();
+function showWakeNotification({ title, body, silent }) {
+    const icon = getNotificationIcon();
+    const n = new Notification({
+        title: clampText(title, 256),
+        body: clampText(body, 1024),
+        silent,
+        ...(icon.isEmpty() ? {} : { icon }),
+    });
+    wakeNotifications.add(n);
+    n.on("close", () => wakeNotifications.delete(n));
+    n.show();
+    return {
+        onClick: (cb) => n.on("click", cb),
+        onClose: (cb) => n.on("close", cb),
+        close: () => n.close(),
+    };
+}
+
+async function openPushPage() {
+    const url = await appUrl();
+    const win = new BrowserWindow({
+        show: false,
+        webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
+            preload: path.join(__dirname, "pushWakePreload.cjs"),
+        },
+    });
+    await win.loadURL(url + PUSH_PAGE_PATH);
+    return {
+        send: (channel, ...args) => {
+            if (!win.isDestroyed()) win.webContents.send(channel, ...args);
+        },
+        close: () => {
+            if (!win.isDestroyed()) win.destroy();
+        },
+    };
+}
+
+async function startPushWake() {
+    pushWake = createPushWake({
+        openPage: openPushPage,
+        showNotification: showWakeNotification,
+        exit: () => app.quit(),
+        onOpen: (data) => {
+            const hash = pushRoomHash(data);
+            if (pushWake) startFullApp(hash);
+            // Already the full app: the page takes the room from the address
+            // the way it does at a start.
+            else if (mainWindow && !mainWindow.isDestroyed()) {
+                showWindow();
+                if (hash)
+                    mainWindow.webContents.send("desktop-push:open", hash);
+            }
+        },
+    });
+    ipcMain.on("push-wake:worker", (_e, id, message) =>
+        pushWake?.fromWorker(id, message),
+    );
+    try {
+        if (!(await desktopPush.listen())) app.quit();
+    } catch (err) {
+        console.error("[push] could not take delivery:", err);
+        app.quit();
+    }
 }
 
 ipcMain.on("notify:show", (_e, payload) => {
@@ -3103,9 +3220,18 @@ const RENDERER_RELOAD_LIMIT = 3;
 const RENDERER_RELOAD_WINDOW_MS = 60_000;
 const rendererReloadTimes = [];
 
-async function createWindow() {
-    const url = await startServer();
+// Started once and kept: a push-started Zam that becomes the full app already
+// has it running.
+let appServer = null;
+async function appUrl() {
+    appServer ??= startServer();
+    const url = await appServer;
     appServerOrigin = new URL(url).origin;
+    return url;
+}
+
+async function createWindow() {
+    const url = await appUrl();
     const savedState = loadWindowState();
     let openAs = restartWindowState.take();
     // "Start minimised to tray": a login launch stays in the tray.
@@ -3270,7 +3396,8 @@ async function createWindow() {
         mainLog.info("renderer responsive again"),
     );
 
-    mainWindow.loadURL(url);
+    mainWindow.loadURL(url + startHash);
+    startHash = "";
 
     const appOrigin = new URL(url).origin;
 
@@ -3986,6 +4113,24 @@ if (QUIT_FOR_UPDATE) {
 } else if (app.requestSingleInstanceLock()) startApp();
 else app.quit();
 
+let proxyReady = Promise.resolve();
+
+/** The window, the tray and everything that runs beside them. A push-started
+ *  process gets here when the user opens Zam or clicks a notification. */
+function startFullApp(hash = "") {
+    pushWake?.stop();
+    pushWake = null;
+    startHash = hash;
+    void proxyReady.then(() => createWindow());
+    createTray();
+    setupAutoUpdater();
+    startMemoryGuard();
+    detectNvidiaVideo();
+    void forgetStaleEncodeCrash();
+    autostart.refresh();
+    void desktopPush.start();
+}
+
 function startApp() {
     app.on("second-instance", (_e, argv) => {
         if (argv.includes(QUIT_FOR_UPDATE_FLAG)) {
@@ -3993,6 +4138,13 @@ function startApp() {
             appAudio.stop();
             nativeShare.stop();
             app.quit();
+            return;
+        }
+        // A push raced our own start. This Zam is running, so it syncs.
+        if (argv.includes(PUSH_WAKE_FLAG)) return;
+        // Opened while only here for a push.
+        if (pushWake) {
+            startFullApp();
             return;
         }
         // The update we just started, up and waiting for this process to quit.
@@ -4017,16 +4169,16 @@ function startApp() {
         // Before the server starts: it serves whichever UI this picks.
         setupBundleUpdater();
         // The proxy first, so the page's first requests already use it.
-        proxyManager.apply().finally(() => createWindow());
-        createTray();
-        setupAutoUpdater();
-        startMemoryGuard();
-        detectNvidiaVideo();
-        void forgetStaleEncodeCrash();
-        autostart.refresh();
+        proxyReady = proxyManager.apply().catch(() => {});
+        if (PUSH_WAKE) void proxyReady.then(startPushWake);
+        else startFullApp();
     });
 
     app.on("activate", () => {
+        if (pushWake) {
+            startFullApp();
+            return;
+        }
         if (BrowserWindow.getAllWindows().length === 0) createWindow();
         else showWindow();
     });

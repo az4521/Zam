@@ -2007,6 +2007,17 @@ export const en = {
     "notificationSettings.unavailable": "Unavailable",
     "notificationSettings.enable": "Enable",
     "notificationSettings.pushService": "Push Service",
+    "notificationSettings.desktopPush": "Notify me while Zam is closed",
+    "notificationSettings.desktopPushHint":
+        "A push starts Zam in the background to show it, then Zam closes again. Messages go through a UnifiedPush service.",
+    "notificationSettings.desktopPushNoDistributor":
+        "No UnifiedPush service was found. On KDE, install KUnifiedPush, then choose a push server in System Settings.",
+    "notificationSettings.desktopPushActionRequired":
+        "Your UnifiedPush service has no push server yet. On KDE, choose one in System Settings, then turn this on again.",
+    "notificationSettings.desktopPushFailed":
+        "The UnifiedPush service refused the registration. Turn this off and on to try again.",
+    "notificationSettings.desktopPushWaiting":
+        "Waiting for the UnifiedPush service…",
     "notificationSettings.pushServiceLabel": "Delivered through",
     "notificationSettings.pushServiceDescription":
         "Used while the app is closed. UnifiedPush works without Google.",
@@ -5078,6 +5089,7 @@ export const en = {
     "settingsSearch.preUploadAttachments": "Upload attachments before sending",
     "settingsSearch.stickyCallMembership": "Sticky call membership",
     "settingsSearch.pushDiagnostics": "Push diagnostics",
+    "settingsSearch.desktopPush": "Notifications while Zam is closed",
     "settingsSearch.pushService": "Push service (UnifiedPush / Firebase)",
     "settingsSearch.language": "Language",
 

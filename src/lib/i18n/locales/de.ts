@@ -1919,6 +1919,18 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.unavailable": "Nicht verfügbar",
     "notificationSettings.enable": "Aktivieren",
     "notificationSettings.pushService": "Push-Dienst",
+    "notificationSettings.desktopPush":
+        "Benachrichtigen, wenn Zam geschlossen ist",
+    "notificationSettings.desktopPushHint":
+        "Ein Push startet Zam im Hintergrund, um ihn anzuzeigen, danach schließt sich Zam wieder. Die Nachrichten laufen über einen UnifiedPush-Dienst.",
+    "notificationSettings.desktopPushNoDistributor":
+        "Es wurde kein UnifiedPush-Dienst gefunden. Installiere unter KDE KUnifiedPush und wähle dann in den Systemeinstellungen einen Push-Server.",
+    "notificationSettings.desktopPushActionRequired":
+        "Dein UnifiedPush-Dienst hat noch keinen Push-Server. Wähle unter KDE einen in den Systemeinstellungen und schalte dies dann erneut ein.",
+    "notificationSettings.desktopPushFailed":
+        "Der UnifiedPush-Dienst hat die Registrierung abgelehnt. Schalte dies aus und wieder ein, um es erneut zu versuchen.",
+    "notificationSettings.desktopPushWaiting":
+        "Warten auf den UnifiedPush-Dienst…",
     "notificationSettings.pushServiceLabel": "Zugestellt über",
     "notificationSettings.pushServiceDescription":
         "Wenn die App geschlossen ist. UnifiedPush geht ohne Google.",
@@ -5168,6 +5180,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.preUploadAttachments": "Anhänge vor dem Senden hochladen",
     "settingsSearch.stickyCallMembership": "Sticky-Anrufmitgliedschaft",
     "settingsSearch.pushDiagnostics": "Push-Diagnose",
+    "settingsSearch.desktopPush": "Benachrichtigungen bei geschlossenem Zam",
     "settingsSearch.pushService": "Push-Dienst (UnifiedPush / Firebase)",
     "settingsSearch.language": "Sprache",
 
