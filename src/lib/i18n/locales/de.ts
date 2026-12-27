@@ -337,6 +337,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "ignoredUsers.none": "Du ignorierst niemanden.",
     "ignoredUsers.failed":
         "Deine Ignorierliste konnte nicht geändert werden. Versuche es erneut.",
+    "ignoredUsers.ignoreFor": "Ignorieren für",
+    "ignoredUsers.oneDay": "1 Tag",
+    "ignoredUsers.oneWeek": "1 Woche",
+    "ignoredUsers.untilTurnedOff": "Bis ich es wieder aufhebe",
+    "ignoredUsers.until": "Ignoriert bis {time}",
     "ignoredUsers.messageFrom": "Nachricht von einem ignorierten Benutzer",
     "ignoredUsers.ignoredCount":
         "{count, plural, one {# ignorierte Nachricht} other {# ignorierte Nachrichten}}",

@@ -114,8 +114,21 @@ function withEntry(
 /**
  * `content` with `userId` ignored or not. Ignoring someone also switches the
  * list back on. Someone on an ignored server needs an exception to be shown.
+ * Any temporary end time for `userId` is dropped: this is indefinite or off.
  */
 export function withUserIgnored(
+    content: unknown,
+    userId: string,
+    ignored: boolean,
+): Content {
+    return withExpiry(
+        withUserIgnoredPlain(content, userId, ignored),
+        userId,
+        null,
+    );
+}
+
+function withUserIgnoredPlain(
     content: unknown,
     userId: string,
     ignored: boolean,
@@ -129,6 +142,112 @@ export function withUserIgnored(
         serverOf(userId),
     );
     return withEntry(content, "users", userId, viaServer ? "allow" : null);
+}
+
+// ── Temporary ignores ──────────────────────────────────────────────────────
+// The MSC's shape is untouched: the person stays an `ignore` entry under
+// `users`, so every client reads a valid config. The end time is a separate
+// top-level map under this namespaced key. Clients that don't know it keep
+// the person ignored for good, and only Zam ends the ignore.
+
+/** Account-data key: user id to epoch ms when that person's ignore ends. */
+export const SOFT_IGNORE_EXPIRY_KEY = "moe.crafty.zam.soft_ignore_until";
+
+/** The largest delay setTimeout accepts (about 24.8 days). */
+export const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
+
+/** The offered temporary durations, in presentation order (ms). */
+export const TEMP_IGNORE_DURATIONS_MS = [
+    3_600_000, // 1 hour
+    28_800_000, // 8 hours
+    86_400_000, // 1 day
+    604_800_000, // 1 week
+] as const;
+
+/** Each user's temporary end time, from the namespaced map. */
+export function parseIgnoreExpiries(content: unknown): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const [id, until] of Object.entries(
+        record(record(content)[SOFT_IGNORE_EXPIRY_KEY]),
+    )) {
+        if (typeof until === "number" && Number.isFinite(until) && until > 0)
+            out[id] = until;
+    }
+    return out;
+}
+
+/**
+ * When `userId`'s temporary ignore ends, or null when it is indefinite, not
+ * set, or the person is not ignored.
+ */
+export function ignoreExpiresAt(
+    content: unknown,
+    userId: string,
+): number | null {
+    if (!parseSoftIgnore(content).ignoredUsers.has(userId)) return null;
+    return parseIgnoreExpiries(content)[userId] ?? null;
+}
+
+/** The nearest end time among the temporary ignores still in force, or null. */
+export function nextIgnoreExpiry(content: unknown): number | null {
+    const ignored = parseSoftIgnore(content).ignoredUsers;
+    let next: number | null = null;
+    for (const [id, until] of Object.entries(parseIgnoreExpiries(content))) {
+        if (ignored.has(id) && (next === null || until < next)) next = until;
+    }
+    return next;
+}
+
+/** `content` with `userId` ignored until `until` (epoch ms). */
+export function withUserIgnoredUntil(
+    content: unknown,
+    userId: string,
+    until: number,
+): Content {
+    return withExpiry(
+        withUserIgnoredPlain(content, userId, true),
+        userId,
+        until,
+    );
+}
+
+/** `content` with `userId`'s end time set, or removed when `until` is null. */
+function withExpiry(
+    content: unknown,
+    userId: string,
+    until: number | null,
+): Content {
+    const expiries: Record<string, unknown> = {
+        ...record(record(content)[SOFT_IGNORE_EXPIRY_KEY]),
+    };
+    delete expiries[userId];
+    if (until !== null) expiries[userId] = until;
+    const out: Content = { ...record(content) };
+    if (Object.keys(expiries).length > 0)
+        out[SOFT_IGNORE_EXPIRY_KEY] = expiries;
+    else delete out[SOFT_IGNORE_EXPIRY_KEY];
+    return out;
+}
+
+/**
+ * `content` with every temporary ignore that has ended removed, the same
+ * object when none has (so a caller can tell nothing needs writing).
+ */
+export function withExpiredIgnores(content: unknown, now: number): unknown {
+    const expired = Object.entries(parseIgnoreExpiries(content))
+        .filter(([, until]) => until <= now)
+        .map(([id]) => id);
+    let next: unknown = content;
+    for (const id of expired) next = withUserIgnored(next, id, false);
+    return next;
+}
+
+/**
+ * How long a timer may wait before checking an end time: never past the
+ * setTimeout limit, so a long ignore is re-checked and re-armed.
+ */
+export function expiryTimerDelay(until: number, now: number): number {
+    return Math.min(Math.max(until - now, 0), MAX_TIMER_DELAY_MS);
 }
 
 export function withoutIgnoredRoom(content: unknown, roomId: string): Content {

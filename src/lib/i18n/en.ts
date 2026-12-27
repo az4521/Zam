@@ -345,6 +345,11 @@ export const en = {
     "ignoredUsers.enabled": "Hide ignored users",
     "ignoredUsers.none": "You aren't ignoring anyone.",
     "ignoredUsers.failed": "Couldn't change your ignore list. Try again.",
+    "ignoredUsers.ignoreFor": "Ignore for",
+    "ignoredUsers.oneDay": "1 day",
+    "ignoredUsers.oneWeek": "1 week",
+    "ignoredUsers.untilTurnedOff": "Until I turn it off",
+    "ignoredUsers.until": "Ignored until {time}",
     "ignoredUsers.messageFrom": "Message from an ignored user",
     "ignoredUsers.ignoredCount":
         "{count, plural, one {# ignored message} other {# ignored messages}}",

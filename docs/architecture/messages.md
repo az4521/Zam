@@ -44,3 +44,14 @@ In the timeline and in threads, neighbouring hidden messages form one block (`hi
 shown and hidden as a whole. A date line or the unread divider starts a new block.
 
 Anything that shows another person's text asks `hiddenSender` / `hiddenSenderText`, which cover both.
+
+**Temporary ignores** (the profile card's Ignore offers 1 hour, 8 hours, 1 day, 1 week, or until turned
+off; other entry points stay indefinite). The `users` entry stays a plain `ignore`, so other clients read
+a valid MSC4584 config. The end time sits in the same account data under the namespaced top-level key
+`moe.crafty.zam.soft_ignore_until` (user id to epoch ms). Other clients ignore that key and keep the
+person ignored until Zam ends it. Pure rules are in `utils/softIgnore.ts`. The store keeps one timer for
+the nearest end time (re-armed on every change, clamped to the 24.8 day setTimeout limit) and sweeps on
+sync, start, `visibilitychange` and `focus`. The sweep writes only when something has ended, and removes
+the entry and the push rule, so a second device that already did so is a no-op. Limitation: if Zam is
+closed when an ignore ends, its push rule stays until the next start (the app's own checks still hide
+the messages). Ignored users settings shows the end time.

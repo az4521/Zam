@@ -8,6 +8,7 @@
     import { untrack } from "svelte";
     import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
+    import { TEMP_IGNORE_DURATIONS_MS } from "$lib/utils/softIgnore";
     import type { Room } from "matrix-js-sdk";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import Portal from "$lib/components/ui/Portal.svelte";
@@ -20,6 +21,10 @@
     } from "$lib/utils/powerLevelTags";
     import { nextRpcExpiry, parseRpcField } from "$lib/utils/richPresence";
     import BottomSheet from "$lib/components/ui/BottomSheet.svelte";
+    import LayerSheet from "$lib/components/ui/LayerSheet.svelte";
+    import { dismissOnOutsidePointer } from "$lib/actions/dismissOnOutsidePointer";
+    import { focusTrap } from "$lib/actions/focusTrap";
+    import { placeMenu } from "$lib/actions/placeMenu";
     import { auth } from "$lib/stores/auth.svelte";
     import {
         interfaceState,
@@ -404,6 +409,17 @@
     >(null);
     let confirming = $state<null | "kick" | "ban">(null);
     let errorMsg = $state<string | null>(null);
+    // Duration choices for Ignore. `ms: null` is until turned off.
+    let ignorePickerOpen = $state(false);
+    let ignoreButton = $state<HTMLButtonElement | null>(null);
+    const [hourMs, eightHoursMs, dayMs, weekMs] = TEMP_IGNORE_DURATIONS_MS;
+    const ignoreDurationChoices: { label: string; ms: number | null }[] = [
+        { label: t("liveLocation.n1Hour"), ms: hourMs },
+        { label: t("liveLocation.n8Hours"), ms: eightHoursMs },
+        { label: t("ignoredUsers.oneDay"), ms: dayMs },
+        { label: t("ignoredUsers.oneWeek"), ms: weekMs },
+        { label: t("ignoredUsers.untilTurnedOff"), ms: null },
+    ];
     let copied = $state(false);
     let copyTimeout: ReturnType<typeof setTimeout> | undefined;
 
@@ -492,6 +508,7 @@
         devicesError = false;
         pending = null;
         confirming = null;
+        ignorePickerOpen = false;
         errorMsg = null;
         copied = false;
         loadTrust();
@@ -672,13 +689,20 @@
         }
     }
 
-    async function toggleIgnore() {
+    /**
+     * Ignore for `durationMs` (omitted: until turned off), or stop when they
+     * are already ignored. A temporary ignore ends by itself.
+     */
+    async function toggleIgnore(durationMs?: number) {
         pending = "ignore";
         errorMsg = null;
+        ignorePickerOpen = false;
         const target = userId;
         const wasIgnored = ignored;
+        const until =
+            durationMs === undefined ? undefined : Date.now() + durationMs;
         const outcome = await actionRequests.run(() =>
-            setUserIgnored(target, !wasIgnored),
+            setUserIgnored(target, !wasIgnored, until),
         );
         if (outcome.status === "stale") return;
         pending = null;
@@ -1097,7 +1121,13 @@
                 </div>
                 <div class={asSheet ? "flex gap-2" : "contents"}>
                     <button
-                        onclick={toggleIgnore}
+                        bind:this={ignoreButton}
+                        onclick={() =>
+                            ignored
+                                ? toggleIgnore()
+                                : (ignorePickerOpen = !ignorePickerOpen)}
+                        aria-haspopup={ignored ? undefined : "menu"}
+                        aria-expanded={ignored ? undefined : ignorePickerOpen}
                         disabled={pending !== null}
                         title={t("ignoredUsers.ignoreHint")}
                         class="{actionSize} {quietAction} rounded hover:bg-hover text-sm font-semibold transition-colors disabled:opacity-50 {asSheet
@@ -1204,6 +1234,20 @@
     </div>
 {/snippet}
 
+{#snippet ignoreChoices()}
+    {#each ignoreDurationChoices as choice (choice.label)}
+        <button
+            role="menuitem"
+            onclick={() => toggleIgnore(choice.ms ?? undefined)}
+            class="menu-row w-full text-start text-zam-textPrimary hover:bg-hover transition-colors {asSheet
+                ? 'min-h-11'
+                : ''}"
+        >
+            {choice.label}
+        </button>
+    {/each}
+{/snippet}
+
 {#if preview}
     <!-- data-zam-profile-card: a stable hook for plugins that draw on the
          card (plugin profile sections are left out of the preview). -->
@@ -1231,5 +1275,38 @@
         >
             {@render cardBody()}
         </div>
+    {/if}
+{/if}
+
+{#if open && !preview && ignorePickerOpen && !ignored && ignoreButton}
+    {#if asSheet}
+        <LayerSheet
+            title={t("ignoredUsers.ignoreFor")}
+            onClose={() => (ignorePickerOpen = false)}
+        >
+            <div role="menu" class="pb-1">{@render ignoreChoices()}</div>
+        </LayerSheet>
+    {:else}
+        <!-- Beside the button, so the card keeps its height. -->
+        {@const rect = ignoreButton.getBoundingClientRect()}
+        <Portal>
+            <div
+                role="menu"
+                tabindex="-1"
+                aria-label={t("ignoredUsers.ignoreFor")}
+                use:placeMenu={{ x: rect.right + 4, y: rect.top }}
+                use:focusTrap={{ onEscape: () => (ignorePickerOpen = false) }}
+                use:dismissOnOutsidePointer={{
+                    onDismiss: () => (ignorePickerOpen = false),
+                    ignore: ignoreButton,
+                }}
+                class="fixed z-[60] bg-zam-backgroundTertiary border border-zam-divider rounded-lg shadow-xl py-1 w-44"
+            >
+                <p class="menu-heading text-xs text-zam-textMuted">
+                    {t("ignoredUsers.ignoreFor")}
+                </p>
+                {@render ignoreChoices()}
+            </div>
+        </Portal>
     {/if}
 {/if}

@@ -331,6 +331,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "ignoredUsers.none": "Ви нікого не ігноруєте.",
     "ignoredUsers.failed":
         "Не вдалося змінити список ігнорованих. Спробуйте ще раз.",
+    "ignoredUsers.ignoreFor": "Ігнорувати протягом",
+    "ignoredUsers.oneDay": "1 день",
+    "ignoredUsers.oneWeek": "1 тиждень",
+    "ignoredUsers.untilTurnedOff": "Доки я не вимкну",
+    "ignoredUsers.until": "Ігнорується до {time}",
     "ignoredUsers.messageFrom": "Повідомлення від ігнорованого користувача",
     "ignoredUsers.ignoredCount":
         "{count, plural, one {# ігнороване повідомлення} few {# ігноровані повідомлення} many {# ігнорованих повідомлень} other {# ігнорованого повідомлення}}",
