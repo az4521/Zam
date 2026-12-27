@@ -201,6 +201,12 @@ export function isWsSfuUrl(url: string): boolean {
     return /^wss?:\/\//i.test(url);
 }
 
+/** Whether a URL someone else named may be an SFU's own: `wss://`, and with
+ *  no user name or password in it. */
+export function isSecureSfuUrl(url: string): boolean {
+    return /^wss:\/\//i.test(url) && normalServiceUrl(url) !== null;
+}
+
 function asLivekit(t: unknown): {
     livekit_service_url: string;
     livekit_alias?: string;

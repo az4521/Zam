@@ -806,6 +806,73 @@ describe("the receiver's disk", () => {
         await running;
         expect(highest).toBe(39);
     });
+
+    // LiveKit 1.14 closes a receiver's connection once 16 MiB waits for it on
+    // the SFU (MaxDataChannelBufferedAmount). By default the SFU neither blocks
+    // nor drops before that, so a slow receiver shows no loss to slow down for.
+    it("never queues more than an SFU holds for a slow receiver", async () => {
+        const SFU_LIMIT = 16 * 1024 * 1024;
+        const blocks = 170;
+        const size = blocks * BLOCK_SIZE;
+        // Zeros, read a block at a time: the file itself is never in memory.
+        const file = {
+            size,
+            slice: (from: number, to: number) => ({
+                arrayBuffer: async () => new ArrayBuffer(to - from),
+            }),
+        } as unknown as Blob;
+        const { key } = await generateTransferKey();
+        const queue: { block: number; bytes: number }[] = [];
+        let queued = 0;
+        let mostQueued = 0;
+        let lastSend = Date.now();
+        let onPacket = (_: Uint8Array): void => {};
+        const sender = new BlockSender(
+            file,
+            key,
+            "t",
+            {
+                send: async (p) => {
+                    lastSend = Date.now();
+                    const d = decodePacket(p);
+                    if (d?.kind !== "data") return;
+                    queue.push({ block: d.data.block, bytes: p.length });
+                    queued += p.length;
+                    mostQueued = Math.max(mostQueued, queued);
+                },
+                onPacket: (h) => (onPacket = h),
+            },
+            () => {},
+            randomLeaves(blocks),
+            // No timeouts: this is about the window alone.
+            { ...FAST, resendMs: 20_000, stallMs: 25_000 },
+        );
+        let done = false;
+        const running = sender.run().then(() => (done = true));
+        try {
+            onPacket(encodeAckPacket({ contiguous: 0, have: [] }));
+            await until(() => queue.length > 0);
+            for (let block = 0; block < blocks; block++) {
+                // The sender has put out all its window lets it.
+                await until(
+                    () =>
+                        queue.some((q) => q.block === block) &&
+                        Date.now() - lastSend >= 10,
+                );
+                while (queue[0]?.block === block)
+                    queued -= queue.shift()!.bytes;
+                onPacket(encodeAckPacket({ contiguous: block + 1, have: [] }));
+            }
+            await running;
+            expect(done).toBe(true);
+            // Room for a few resends as well.
+            expect(mostQueued).toBeLessThan(SFU_LIMIT - 3 * BLOCK_SIZE);
+            // Still well past the starting window, or it would crawl.
+            expect(mostQueued).toBeGreaterThan(10 * BLOCK_SIZE);
+        } finally {
+            sender.stop();
+        }
+    });
 });
 
 describe("the stall clock", () => {

@@ -71,7 +71,7 @@ import {
     type FileOffer,
 } from "$lib/utils/fileTransfer";
 import { withRandomFileName } from "$lib/utils/randomFileName";
-import { isWsSfuUrl } from "$lib/utils/voiceCall";
+import { isSecureSfuUrl, isWsSfuUrl } from "$lib/utils/voiceCall";
 import { serverName } from "$lib/utils/joinConsent";
 import {
     requestRefusal,
@@ -187,8 +187,8 @@ interface SfuRoomTarget {
 }
 
 interface TransferRooms extends TransferLink {
-    /** The room we publish in, on our own SFU. */
-    joinOwn(target: SfuRoomTarget): Promise<void>;
+    /** The room we publish in, on our own SFU. Gives the SFU's own URL. */
+    joinOwn(target: SfuRoomTarget): Promise<string>;
     /** The peer's room, to hear what it publishes there. */
     joinPeer(target: SfuRoomTarget): Promise<void>;
     close(): void;
@@ -493,7 +493,7 @@ function openLink(
     async function join(
         target: SfuRoomTarget,
         slot: "own" | "peer",
-    ): Promise<void> {
+    ): Promise<string> {
         peerIdentities = await identities;
         const deviceId = liveCrypto().client.getDeviceId();
         if (!deviceId) throw new Error("no device");
@@ -505,7 +505,7 @@ function openLink(
                 target.serviceUrl,
             ),
         };
-        const { room, lk } = await joinHiddenSfuRoom(target, hidden);
+        const { room, lk, url } = await joinHiddenSfuRoom(target, hidden);
         // Heard in either room: an older receiver publishes in the sender's.
         room.on(
             lk.RoomEvent.DataReceived,
@@ -525,9 +525,10 @@ function openLink(
         });
         if (closed) {
             void room.disconnect();
-            return;
+            return url;
         }
         current[slot] = room;
+        return url;
     }
 
     // LiveKit gets through short drops itself. This is for a longer one, past
@@ -551,10 +552,13 @@ function openLink(
 
     return {
         joinOwn: async (target) => {
-            await join(target, "own");
+            const url = await join(target, "own");
             ownJoined = true;
+            return url;
         },
-        joinPeer: (target) => join(target, "peer"),
+        joinPeer: async (target) => {
+            await join(target, "peer");
+        },
         send: async (packet) => {
             // Without a room of our own we publish nowhere: the sender's room may
             // not let us publish in it, and the acknowledgements go as to-device
@@ -593,10 +597,29 @@ function namedRoom(content: Record<string, unknown>): SfuRoomTarget | null {
     return { serviceUrl, alias };
 }
 
+/** How a request or accept names our own room. `sfu_url` is for a peer who
+ *  can't see that our homeserver advertises the service (trustedPeerRoom). */
+function roomFields(
+    room: SfuRoomTarget,
+    sfuUrl: string,
+): Record<string, unknown> {
+    return {
+        service_url: room.serviceUrl,
+        alias: room.alias,
+        ...(isWsSfuUrl(sfuUrl) ? { sfu_url: sfuUrl } : {}),
+    };
+}
+
 /**
- * The peer's room, if it's on an SFU their homeserver advertises. Joining
- * hands that server our OpenID token and our address, so a peer can't send
- * us to any server they like.
+ * The peer's room, if their homeserver stands behind its SFU. Joining hands
+ * that server our address, and an lk-jwt-service our OpenID token, so a peer
+ * can't send us to any server they like.
+ *
+ * Their .well-known says so, or else their homeserver does when asked for the
+ * token: a homeserver may list its SFU only in `/rtc/transports`, which only
+ * its own users can read. Ours fetches that token over federation (MSC4195),
+ * and theirs refuses it for any URL but its own SFU's, so nothing connects to
+ * an SFU it doesn't run.
  */
 async function trustedPeerRoom(
     peerUserId: string,
@@ -613,6 +636,12 @@ async function trustedPeerRoom(
             ? { ...room, serverName: server }
             : room;
     }
+    const sfuUrl = isWsSfuUrl(room.serviceUrl)
+        ? room.serviceUrl
+        : content.sfu_url;
+    const server = serverName(peerUserId);
+    if (server && typeof sfuUrl === "string" && isSecureSfuUrl(sfuUrl))
+        return { serviceUrl: sfuUrl, alias: room.alias, serverName: server };
     console.warn(
         `[file-transfer] ${peerUserId} named an SFU their homeserver doesn't advertise`,
     );
@@ -737,7 +766,7 @@ async function serveRequest(
                 { roomId: offered.roomId, transferId },
             );
             try {
-                await ownLink.joinOwn(target);
+                const sfuUrl = await ownLink.joinOwn(target);
                 rooms = ownLink;
                 // Without it, acknowledgements still come over to-device messages.
                 const peerRoom = await receiverRoom;
@@ -751,8 +780,7 @@ async function serveRequest(
                             ),
                         );
                 engine = macLink(ownLink, await deriveMacKey(raw), 1);
-                accept.service_url = target.serviceUrl;
-                accept.alias = alias;
+                Object.assign(accept, roomFields(target, sfuUrl));
             } catch (err) {
                 // Our SFU refused the token or can't be reached (matrix.org's
                 // lk-jwt-service, say). That ends this route, not the transfer:
@@ -1230,20 +1258,21 @@ async function receiveFile(
         let ownRoom = await ownSfuTarget(
             transferRoomAlias(randomToken()),
         ).catch(() => null);
+        let ownSfuUrl = "";
         if (ownRoom)
-            await rooms.joinOwn(ownRoom).catch((err) => {
+            try {
+                ownSfuUrl = await rooms.joinOwn(ownRoom);
+            } catch (err) {
                 console.warn("[file-transfer] couldn't open our room", err);
                 ownRoom = null;
-            });
+            }
         // Listening before the request goes out, so no reply can slip past.
         const verdict = awaitVerdict(session);
         verdict.catch(() => {});
         await sendTo(session, FILE_REQUEST_TYPE, {
             room_id: roomId,
             ...(relayOnly ? { relay_only: true } : {}),
-            ...(ownRoom
-                ? { service_url: ownRoom.serviceUrl, alias: ownRoom.alias }
-                : {}),
+            ...(ownRoom ? roomFields(ownRoom, ownSfuUrl) : {}),
         });
         const accept = await untilAborted(session, verdict);
         const key = keyBytes(accept.key);

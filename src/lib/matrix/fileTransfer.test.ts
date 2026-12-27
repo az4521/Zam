@@ -61,6 +61,15 @@ let tamper:
 const sfuless = new Set<string>();
 /** Users whose named SFU their homeserver doesn't advertise. */
 const rogueSfu = new Set<string>();
+/** What each join asked for: the SFU and, over federation, its homeserver. */
+const joinTargets: {
+    identity: string;
+    serviceUrl: string;
+    alias: string;
+    serverName?: string;
+}[] = [];
+/** Users whose homeserver refuses to issue a token for the URL they named. */
+const unvouched = new Set<string>();
 /** Identities whose SFU answers their next token request with this status
  *  (say matrix.org's lk-jwt-service refusing a slot or an OpenID token). */
 const refusedJoins = new Map<string, number>();
@@ -154,7 +163,14 @@ function fakeLivekit(identity: string) {
             sfuless.has(identity)
                 ? null
                 : { serviceUrl: "https://sfu.example", alias },
-        joinHiddenSfuRoom: async (target: { alias: string }) => {
+        joinHiddenSfuRoom: async (target: {
+            serviceUrl: string;
+            alias: string;
+            serverName?: string;
+        }) => {
+            joinTargets.push({ identity, ...target });
+            if (target.serverName && unvouched.has(target.serverName))
+                throw new Error("400: not this server's SFU");
             const status = refusedJoins.get(identity);
             if (status !== undefined) {
                 refusedJoins.delete(identity);
@@ -169,6 +185,7 @@ function fakeLivekit(identity: string) {
             joined.push({ identity, alias: target.alias });
             return {
                 room,
+                url: "wss://sfu.example",
                 lk: {
                     RoomEvent: {
                         DataReceived: "dataReceived",
@@ -598,6 +615,8 @@ beforeEach(() => {
     owners.clear();
     sfuless.clear();
     rogueSfu.clear();
+    unvouched.clear();
+    joinTargets.length = 0;
     refusedJoins.clear();
     declines.clear();
     consentAsked.length = 0;
@@ -692,6 +711,7 @@ describe("a direct transfer", () => {
         const alice = await session("@alice:x", "A");
         const bob = await session("@bob:x", "B");
         rogueSfu.add("@bob:x");
+        unvouched.add("x");
         await alice.transfer.offerFile("!r:x", fileOf(1000));
         vi.useFakeTimers({ shouldAdvanceTime: true });
         const accepting = acceptIn(bob, alice);
@@ -708,6 +728,7 @@ describe("a direct transfer", () => {
         const alice = await session("@alice:x", "A");
         const bob = await session("@bob:x", "B");
         rogueSfu.add("@alice:x");
+        unvouched.add("x");
         await alice.transfer.offerFile("!r:x", fileOf(1000));
         await acceptIn(bob, alice);
         await until(() =>
@@ -722,6 +743,57 @@ describe("a direct transfer", () => {
         expect(joinedBy(RECEIVER).some((a) => owners.get(a) === SENDER)).toBe(
             false,
         );
+        expect(sink.finished).toBe(0);
+    });
+
+    it("gets a token through the peer's homeserver when it advertises its SFU only to its own users", async () => {
+        const alice = await session("@alice:x", "A");
+        const bob = await session("@bob:x", "B");
+        rogueSfu.add("@alice:x");
+        rogueSfu.add("@bob:x");
+        await alice.transfer.offerFile("!r:x", fileOf(1000));
+        await acceptIn(bob, alice);
+        expect(sink.finished).toBe(1);
+        // Each asked for the other's SFU by its own URL, naming the
+        // homeserver, and never sent its lk-jwt-service an OpenID token.
+        for (const [who, peer] of [
+            [SENDER, RECEIVER],
+            [RECEIVER, SENDER],
+        ])
+            expect(
+                joinTargets.filter(
+                    (j) => j.identity === who && owners.get(j.alias) === peer,
+                ),
+            ).toEqual([
+                {
+                    identity: who,
+                    serviceUrl: "wss://sfu.example",
+                    alias: expect.any(String),
+                    serverName: "x",
+                },
+            ]);
+        expect(directLog).toEqual([]);
+    });
+
+    it.each([
+        "https://evil.example",
+        "ws://evil.example",
+        "wss://a:b@evil.example",
+        7,
+    ])("ignores %s as an SFU's own URL", async (url) => {
+        const alice = await session("@alice:x", "A");
+        const bob = await session("@bob:x", "B");
+        rogueSfu.add("@alice:x");
+        tamper = (type, content) =>
+            type === FILE_ACCEPT_TYPE ? { ...content, sfu_url: url } : content;
+        await alice.transfer.offerFile("!r:x", fileOf(1000));
+        await acceptIn(bob, alice);
+        await until(() =>
+            bob.store.fileTransfersState.views.some(
+                (v) => v.phase === "failed",
+            ),
+        );
+        expect(joinTargets.some((j) => j.serviceUrl === url)).toBe(false);
         expect(sink.finished).toBe(0);
     });
 

@@ -1918,6 +1918,16 @@ async function fetchHomeserverJwt(
     return { url: target.serviceUrl, jwt: res.jwt };
 }
 
+/** The error for a token request an lk-jwt-service refused. What it said goes
+ *  in the log: the status alone doesn't tell its refusals apart. */
+async function sfuRefusal(res: Response, serviceUrl: string): Promise<Error> {
+    const said = (await res.text().catch(() => "")).slice(0, 300);
+    console.warn(`[call] ${serviceUrl} answered ${res.status}: ${said}`);
+    return new Error(
+        t("client.voiceServerRejectedTheJoin", { status: res.status }),
+    );
+}
+
 /** Ask an SFU's lk-jwt-service for a LiveKit token (legacy /sfu/get). On our
  *  own SFU it may publish; on another homeserver's it is listen-only. */
 async function fetchSfuJwt(
@@ -1937,11 +1947,7 @@ async function fetchSfuJwt(
             device_id: matrixClient.getDeviceId(),
         }),
     });
-    if (!res.ok) {
-        throw new Error(
-            t("client.voiceServerRejectedTheJoin", { status: res.status }),
-        );
-    }
+    if (!res.ok) throw await sfuRefusal(res, target.serviceUrl);
     return (await res.json()) as { url: string; jwt: string };
 }
 
@@ -2012,22 +2018,19 @@ async function fetchSlotJwt(
             slotId: target.alias,
             memberId: slot.memberId,
         });
-    if (!res.ok) {
-        throw new Error(
-            t("client.voiceServerRejectedTheJoin", { status: res.status }),
-        );
-    }
+    if (!res.ok) throw await sfuRefusal(res, target.serviceUrl);
     return (await res.json()) as { url: string; jwt: string };
 }
 
 /** Join a LiveKit room no call knows about. Nothing goes in the Matrix room,
- *  so only someone told its name can find it (see fileTransfer.ts). */
+ *  so only someone told its name can find it (see fileTransfer.ts). `url` is
+ *  the SFU's own WebSocket URL, as the token's issuer named it. */
 export async function joinHiddenSfuRoom(
     target: LivekitTarget,
     slot: HiddenSlot,
 ) {
     const { url, jwt } = await fetchSlotJwt(target, slot);
-    return connectHiddenRoom(url, jwt);
+    return { ...(await connectHiddenRoom(url, jwt)), url };
 }
 
 /** No LiveKit relay on this account's homeserver, so no hidden room exists. */
