@@ -557,10 +557,9 @@
             class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
         >
             {#if rosterLoading}
-                <span
-                    aria-hidden="true"
-                    class="block h-3 w-20 rounded bg-zam-textMuted/20 animate-pulse"
-                ></span>
+                <span aria-hidden="true" class="block animate-pulse zam-sk-blur"
+                    ><span class="block h-3 w-20 rounded zam-sk"></span></span
+                >
             {:else}
                 {t("memberList.members", {
                     length: roster.large

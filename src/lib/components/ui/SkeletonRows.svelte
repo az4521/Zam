@@ -43,7 +43,7 @@
 >
     {#if variant === "message"}
         {#each Array.from({ length: count }, (_, i) => i) as i (i)}
-            <div class="flex gap-3 px-4 py-1.5 blur-[1.5px]">
+            <div class="flex gap-3 px-4 py-1.5 zam-sk-blur">
                 <div class="w-10 h-10 flex-shrink-0 rounded-full zam-sk"></div>
                 <div class="flex-1 min-w-0">
                     <div
@@ -72,7 +72,7 @@
     {:else if variant === "plugin"}
         {#each Array.from({ length: count }, (_, i) => i) as i (i)}
             <div class="setting-row py-2.5">
-                <div class="flex-1 min-w-0">
+                <div class="flex-1 min-w-0 zam-sk-blur">
                     <div class="h-3 my-1 w-28 rounded zam-sk"></div>
                     <div class="h-2.5 my-[3px] w-20 rounded zam-sk"></div>
                     <div
@@ -87,7 +87,7 @@
         {#each Array.from({ length: count }, (_, i) => i) as i (i)}
             {#if variant === "member"}
                 <div
-                    class="flex items-center gap-2 px-2 mx-2"
+                    class="flex items-center gap-2 px-2 mx-2 zam-sk-blur"
                     style="height: 40px"
                 >
                     <div
@@ -102,7 +102,7 @@
                     </div>
                 </div>
             {:else}
-                <div class="flex items-center gap-2 px-2 py-1.5">
+                <div class="flex items-center gap-2 px-2 py-1.5 zam-sk-blur">
                     <div class="w-5 h-5 flex-shrink-0 rounded zam-sk"></div>
                     <div
                         class="h-3 rounded zam-sk {WIDTHS[i % WIDTHS.length]}"

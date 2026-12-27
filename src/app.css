@@ -1198,6 +1198,13 @@ details[open] > summary > .disclosure-arrow {
 
    `!important` is required: it has to beat Tailwind's `animate-*`
    utilities and component-scoped `<style>` blocks alike. */
+/* Loading placeholders are soft-focused, like content not yet readable. Every
+   skeleton takes its blur from here so they all match. Put it on a group of
+   shapes rather than on each one, and not on a real border or card. */
+.zam-sk-blur {
+    filter: blur(1.5px);
+}
+
 /* Streamer mode (applyStreamerMode in utils/theme.ts): blur private values.
    No hover reveal — a stream shows the pointer too. */
 :root[data-streamer-mode="true"] .streamer-hide {

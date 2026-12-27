@@ -57,7 +57,7 @@
             aria-hidden="true"
         >
             <div
-                class="flex flex-col items-center gap-2 overflow-hidden animate-pulse"
+                class="flex flex-col items-center gap-2 overflow-hidden animate-pulse zam-sk-blur"
             >
                 {#each Array.from({ length: railCount }, (_, k) => k) as n (n)}
                     <div
