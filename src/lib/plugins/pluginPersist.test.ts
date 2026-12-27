@@ -157,3 +157,15 @@ describe("autoUpdate persistence", () => {
         expect(back.plugins["a.b"].autoUpdate).toBe(false);
     });
 });
+
+it("keeps hosted plugins, including the off switch of one that is gone", () => {
+    const state = emptyPersistedState();
+    state.plugins.a = {
+        enabled: true,
+        source: "hosted",
+        location: "a%20b.zip",
+        stamp: "x",
+    };
+    state.plugins.b = { enabled: false, source: "hosted" };
+    expect(parsePersistedState(serializePersistedState(state))).toEqual(state);
+});

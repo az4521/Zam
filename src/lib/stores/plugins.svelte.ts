@@ -24,8 +24,9 @@ import { setMicFilterSource } from "$lib/audio/micFilters";
 import type { Manifest } from "$lib/plugins/manifest";
 import type { MentionBadgeSpec } from "$lib/plugins/types";
 
-/** `local`: loaded from a folder on this device (plugin development). */
-export type PluginSource = "builtin" | "repo" | "local";
+/** `local`: loaded from a folder on this device (plugin development).
+ *  `hosted`: from the web server's own plugins folder (self-hosted Zam). */
+export type PluginSource = "builtin" | "repo" | "local" | "hosted";
 
 export interface InstalledPluginRecord {
     manifest: Manifest;
@@ -38,6 +39,9 @@ export interface InstalledPluginRecord {
     sha?: string;
     /** The plugin's directory within its repo (repo plugins). */
     path?: string;
+    /** Absolute URL of a hosted plugin's folder; absent for one from a zip,
+     *  whose files are kept on the device like a local plugin's. */
+    hostedUrl?: string;
 }
 
 /** The shared reactive registry all extension points read from. Never
@@ -79,11 +83,13 @@ export function createPluginHost(
         registry: pluginRegistry,
         appVersion: APP_VERSION,
         source:
-            rec?.source === "local"
-                ? { local: true }
-                : rec?.source === "repo" && rec.repoRef && rec.sha && rec.path
-                  ? { repoRef: rec.repoRef, sha: rec.sha, path: rec.path }
-                  : null,
+            rec?.source === "hosted" && rec.hostedUrl
+                ? { hosted: rec.hostedUrl }
+                : rec?.source === "local" || rec?.source === "hosted"
+                  ? { local: true }
+                  : rec?.source === "repo" && rec.repoRef && rec.sha && rec.path
+                    ? { repoRef: rec.repoRef, sha: rec.sha, path: rec.path }
+                    : null,
     });
     hosts.set(pluginId, host);
     return host;

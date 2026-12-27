@@ -2190,6 +2190,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pluginsSettings.install": "Instalar",
     "pluginsSettings.repos": "Repositorios",
     "pluginsSettings.official": "Oficial",
+    "pluginsSettings.fromServer": "Instalado por este servidor",
     "pluginsSettings.localFolder": "Carpeta local",
     "pluginsSettings.loadFromFolder": "Cargar un plugin desde una carpeta",
     "pluginsSettings.loadFromFolderHint":

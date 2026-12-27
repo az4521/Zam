@@ -834,6 +834,8 @@
                                                 )}{/if}
                                         {:else if p.source === "local"}
                                             · {t("pluginsSettings.localFolder")}
+                                        {:else if p.source === "hosted"}
+                                            · {t("pluginsSettings.fromServer")}
                                         {/if}
                                     </p>
                                     {#if p.error}
@@ -965,7 +967,7 @@
                                     />
                                 </div>
                             </div>
-                            {#if p.source !== "builtin"}
+                            {#if p.source !== "builtin" && p.source !== "hosted"}
                                 <div class="flex items-center gap-2 mt-2">
                                     {#if p.source === "repo"}
                                         <label

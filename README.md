@@ -107,7 +107,7 @@ other clients still work with ZDMB, they just see plain rooms.
 
 run `npm run build` and copy the files in `build/` into a web directory. it's all static — there is no backend to serve. point your SPA fallback at `index.html` (e.g. nginx `try_files $uri $uri/ /index.html;`).
 
-to host it on your own domain (docker image, `config.json` for the default homeserver, your own push gateway and more, no rebuild needed), see [SELF_HOSTING.md](SELF_HOSTING.md).
+to host it on your own domain (docker image, `config.json` for the default homeserver, your own push gateway, plugins installed for everyone from a folder, and more, no rebuild needed), see [SELF_HOSTING.md](SELF_HOSTING.md).
 
 there are four _optional_ services the client talks to. none of them are needed to chat, but each one is a feature you don't get without it — and some of them have live defaults baked into the build, so read this before deploying a fork:
 

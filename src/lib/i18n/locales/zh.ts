@@ -2099,6 +2099,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pluginsSettings.install": "安装",
     "pluginsSettings.repos": "仓库",
     "pluginsSettings.official": "官方",
+    "pluginsSettings.fromServer": "由此服务器安装",
     "pluginsSettings.localFolder": "本地文件夹",
     "pluginsSettings.loadFromFolder": "从文件夹加载插件",
     "pluginsSettings.loadFromFolderHint":

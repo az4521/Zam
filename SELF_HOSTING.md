@@ -242,6 +242,65 @@ that the last copy applies immediately and a fresh one is fetched in the
 background, so an edit takes effect on the second reload. Offline starts use the
 last copy.
 
+## Plugins
+
+Plugins in the `plugins` folder next to `index.html` are installed and turned on
+for everyone who uses your copy of Zam in a browser. Drop them in as folders or
+as `.zip` files, in any mix:
+
+```
+plugins/
+    com.zam.dice/          a folder with a manifest.json in it
+        manifest.json
+        main.js
+    another-plugin.zip     the same thing, zipped
+```
+
+You can take ready-made ones from the `plugins/` folder of a plugin repository
+such as [zam-plugins](https://github.com/az4521/zam-plugins/tree/main/plugins).
+
+**Docker:** mount a folder. That is all; there is nothing to restart when you
+change what is in it.
+
+```bash
+docker run -d -p 8080:8080 \
+  -v "$PWD/plugins:/usr/share/nginx/html/plugins:ro" \
+  ghcr.io/az4521/zam:latest
+```
+
+The files must be readable by the container's unprivileged user
+(`chmod -R a+rX plugins` if in doubt).
+
+**Static files:** make a `plugins` folder in your web root, and keep it when you
+copy a new build over. Zam finds the plugins through the server's directory
+listing, so turn that on for this one folder:
+
+- nginx: copy the `location /plugins/` block from
+  [`docker/nginx.conf`](docker/nginx.conf).
+- Caddy: `file_server /plugins/* browse`.
+- Apache: `Options +Indexes` for the folder.
+
+If you can't, list the names yourself in `plugins/index.json`:
+
+```json
+["com.zam.dice", "another-plugin.zip"]
+```
+
+How it behaves:
+
+- Zam checks the folder each time it is opened, after sign-in. New plugins are
+  installed, changed files are updated and removed plugins disappear.
+- Users see these plugins in Settings > Plugins as "Installed by this server".
+  They can turn one off, and it stays off, but they can't remove it.
+- If a user already installed the same plugin themselves, their copy is used.
+- A plugin that can't be read is skipped, and the reason is written to the
+  browser console. A version that worked before stays in use.
+- Plugins run with full access to the app and the user's account, so only add
+  ones you trust. The folder and its listing are public, like the rest of the
+  site.
+- The desktop and mobile apps don't read this folder. Parts of a plugin that need
+  the desktop app (native code, raw sockets) don't work in a browser.
+
 ## Push notifications
 
 Browser and installed-PWA notifications use the Web Push API through a

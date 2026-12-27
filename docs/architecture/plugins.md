@@ -92,6 +92,19 @@ refused (`checkInstallId`). Every load, `onload` and `onunload` is
 wrapped in try/catch: a throwing plugin is auto-disabled and flagged, never fatal to boot. Boot runs
 after login/sync (`initPlugins`), built-ins first, loading only the enabled set.
 
+**Hosted plugins** (`hostedPlugins.ts`, `syncHostedPlugins` in `pluginBoot.ts`, web build only:
+`readsRuntimeConfig()`). The server's owner drops folders or zips into `/plugins/` next to
+`index.html` ([SELF_HOSTING.md](../../SELF_HOSTING.md#plugins)). Names come from the server's
+directory listing (nginx or Caddy JSON, or HTML), else from `plugins/index.json`. Boot starts the
+stored copies first, then scans the folder and installs, updates or removes with source `hosted`.
+There is no consent step: that server already serves the app's own code. They are on by default; the
+user's off switch is kept in `zam_plugins`, even while the plugin is gone from the server (an entry
+with no manifest). A copy from a repo or a local folder wins over the hosted one. A folder's assets
+are fetched on demand and checked against the manifest; a zip's are stored on the device like a local
+plugin's, and the zip is read again only when its ETag / Last-Modified changes. A scan the server
+could not answer (offline, 5xx) changes nothing, and a plugin whose files can't be read keeps its
+previous version. Hosted plugins are left out of plugin sync.
+
 **State and sync.** Per-device state lives in `localStorage["zam_plugins"]` (`pluginPersist.ts` —
 which plugins are installed and enabled, their source and repo ref, cached manifest, auto-update
 flag); per-plugin settings live under their own namespaced key (`pluginSettingsStore.ts`). There is

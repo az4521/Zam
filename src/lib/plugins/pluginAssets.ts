@@ -26,7 +26,14 @@ export interface LocalFileSource {
     local: true;
 }
 
-export type PluginFileSource = RepoFileSource | LocalFileSource;
+/** A plugin in a folder on the web server (hostedPlugins.ts). */
+export interface HostedFileSource {
+    /** Absolute URL of the plugin's folder, with a trailing slash. */
+    hosted: string;
+}
+
+export type PluginFileSource =
+    RepoFileSource | LocalFileSource | HostedFileSource;
 
 export function isLocalSource(src: PluginFileSource): src is LocalFileSource {
     return "local" in src;
@@ -39,6 +46,16 @@ export function localFileUrl(pluginId: string, rel: string): string {
 
 export function pluginFileUrl(src: RepoFileSource, rel: string): string {
     return pinnedFileUrl(normalizeRepoRef(src.repoRef), src.sha, src.path, rel);
+}
+
+function remoteFileUrl(
+    src: RepoFileSource | HostedFileSource,
+    file: ManifestFile,
+): string {
+    // The server's copy can change under the same path, so the checksum is
+    // part of the address and an old cached file is never taken for it.
+    if ("hosted" in src) return `${src.hosted}${file.path}?v=${file.sha256}`;
+    return pluginFileUrl(src, file.path);
 }
 
 export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
@@ -80,7 +97,7 @@ export function fetchPluginFile(
     file: ManifestFile,
 ): Promise<ArrayBuffer> {
     if (isLocalSource(src)) return readLocalPluginFile(pluginId, file.path);
-    const url = pluginFileUrl(src, file.path);
+    const url = remoteFileUrl(src, file);
     let p = inflight.get(url);
     if (!p) {
         p = (async () => {
@@ -93,7 +110,7 @@ export function fetchPluginFile(
             const res = await fetch(url);
             if (!res.ok)
                 throw new Error(
-                    `${file.path}: HTTP ${res.status} from the plugin repo`,
+                    `${file.path}: HTTP ${res.status} from ${"hosted" in src ? "the server" : "the plugin repo"}`,
                 );
             const bytes = await res.arrayBuffer();
             await verifyPluginFile(file, bytes);
@@ -126,7 +143,7 @@ export async function isPluginFileCached(
     if (!cache) return false;
     const url = isLocalSource(src)
         ? localFileUrl(pluginId, file.path)
-        : pluginFileUrl(src, file.path);
+        : remoteFileUrl(src, file);
     return !!(await cache.match(url).catch(() => null));
 }
 

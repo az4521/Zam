@@ -3,12 +3,17 @@ import { isCommitSha, isSafeRelPath } from "./repo";
 
 export interface PersistedPluginEntry {
     enabled: boolean;
-    source: "builtin" | "repo" | "local";
+    source: "builtin" | "repo" | "local" | "hosted";
     repoRef?: string;
     manifest?: Manifest;
     autoUpdate?: boolean;
     sha?: string;
     path?: string;
+    /** Hosted plugins: where in the server's plugins folder it came from, and
+     *  the version of the zip (hostedPlugins.ts). An entry with no manifest only
+     *  remembers `enabled` for a plugin the server no longer has. */
+    location?: string;
+    stamp?: string;
 }
 
 export interface PersistedPluginState {
@@ -45,7 +50,12 @@ export function parsePersistedState(raw: string | null): PersistedPluginState {
         const enabled = rawEntry.enabled;
         const source = rawEntry.source;
         if (typeof enabled !== "boolean") continue;
-        if (source !== "builtin" && source !== "repo" && source !== "local")
+        if (
+            source !== "builtin" &&
+            source !== "repo" &&
+            source !== "local" &&
+            source !== "hosted"
+        )
             continue;
         const entry: PersistedPluginEntry = { enabled, source };
         if (typeof rawEntry.repoRef === "string")
@@ -60,6 +70,9 @@ export function parsePersistedState(raw: string | null): PersistedPluginState {
         // Keep path only if it's a safe relative path
         if (typeof rawEntry.path === "string" && isSafeRelPath(rawEntry.path))
             entry.path = rawEntry.path;
+        if (typeof rawEntry.location === "string")
+            entry.location = rawEntry.location;
+        if (typeof rawEntry.stamp === "string") entry.stamp = rawEntry.stamp;
         out.plugins[id] = entry;
     }
     if (Array.isArray(data.repos)) {

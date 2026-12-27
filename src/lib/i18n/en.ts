@@ -2301,6 +2301,7 @@ export const en = {
     "pluginsSettings.install": "Install",
     "pluginsSettings.repos": "Repos",
     "pluginsSettings.official": "Official",
+    "pluginsSettings.fromServer": "Installed by this server",
     "pluginsSettings.localFolder": "Local folder",
     "pluginsSettings.loadFromFolder": "Load a plugin from a folder",
     "pluginsSettings.loadFromFolderHint":

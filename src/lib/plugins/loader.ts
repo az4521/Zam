@@ -19,10 +19,11 @@ export interface LoaderHostOps {
 
 export interface LoadablePlugin {
     manifest: Manifest;
-    source: "builtin" | "repo" | "local";
+    source: "builtin" | "repo" | "local" | "hosted";
     /** Resolve the plugin's module. Built-in: the bundled module. Repo:
      *  fetch(+cache) → blob-import. Local: the stored copy of the picked
-     *  folder → blob-import. Injected so tests supply a fake. */
+     *  folder → blob-import. Hosted: the stored copy of the server's plugins
+     *  folder. Injected so tests supply a fake. */
     load(): Promise<PluginModule>;
 }
 

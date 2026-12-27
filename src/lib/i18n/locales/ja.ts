@@ -2033,6 +2033,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pluginsSettings.install": "インストール",
     "pluginsSettings.repos": "リポジトリ",
     "pluginsSettings.official": "公式",
+    "pluginsSettings.fromServer": "このサーバーがインストール",
     "pluginsSettings.localFolder": "ローカルフォルダー",
     "pluginsSettings.loadFromFolder": "フォルダーからプラグインを読み込む",
     "pluginsSettings.loadFromFolderHint":

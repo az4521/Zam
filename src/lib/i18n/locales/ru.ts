@@ -2292,6 +2292,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pluginsSettings.install": "Установить",
     "pluginsSettings.repos": "Репозитории",
     "pluginsSettings.official": "Официальный",
+    "pluginsSettings.fromServer": "Установлено этим сервером",
     "pluginsSettings.localFolder": "Локальная папка",
     "pluginsSettings.loadFromFolder": "Загрузить плагин из папки",
     "pluginsSettings.loadFromFolderHint":
