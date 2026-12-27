@@ -542,6 +542,7 @@ import {
 } from "$lib/utils/pollContent";
 import { buildForwardContent, readForward } from "$lib/utils/forwarded";
 import { displayContent } from "$lib/utils/displayContent";
+import { aggregateBundledEdit } from "$lib/utils/bundledEdit";
 import { buildCallNotifyPushRules } from "$lib/utils/callPushRule";
 import { buildLocationContent } from "$lib/utils/location";
 import { shouldWriteStopBeacon } from "$lib/utils/liveLocation";
@@ -2095,6 +2096,7 @@ export async function startSync(
     decryptStickerRelationsOnMap(client);
     // Sliding sync leaves timeline member changes out of room state; see
     // applyTimelineMemberEvent.
+    aggregateBundledEditsOnMap(client);
     const onTimelineMember = guardOwnership(
         owner,
         readOwner,
@@ -15472,6 +15474,33 @@ const gappyStickerRooms = new Set<string>();
 const stickerHydrator = createStickerRelationHydrator();
 const MAX_HYDRATED_STICKER_EVENTS = 1000;
 const hydratedStickerEvents = new Map<string, MatrixEvent>();
+const bundledEditMapperPatched = new WeakSet<MatrixClient>();
+
+/**
+ * The event mapper makes a message's bundled newest edit (MSC3925) its
+ * replacement, but the SDK's Relations for that message never hold it, so the
+ * next edit or redaction it aggregates clears the bundle and the message shows
+ * its original text. Feed each bundled edit into its room's m.replace
+ * relations as it is mapped (see utils/bundledEdit.ts).
+ */
+function aggregateBundledEditsOnMap(client: MatrixClient): void {
+    if (bundledEditMapperPatched.has(client)) return;
+    bundledEditMapperPatched.add(client);
+    const getMapper = client.getEventMapper.bind(client);
+    client.getEventMapper = (options) => {
+        const mapper = getMapper(options);
+        return (plainOldJsObject: Partial<IEvent>) => {
+            const event = mapper(plainOldJsObject);
+            if (plainOldJsObject.unsigned?.["m.relations"]?.["m.replace"]) {
+                const roomId = event.getRoomId();
+                const room = roomId ? client.getRoom(roomId) : null;
+                if (room) aggregateBundledEdit(room.relations, event);
+            }
+            return event;
+        };
+    };
+}
+
 const stickerHydrationListeners = new Set<
     (event: MatrixEvent, room: Room) => void
 >();
