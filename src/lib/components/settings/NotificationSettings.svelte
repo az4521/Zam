@@ -86,6 +86,7 @@
     import {
         getDesktopPushStatus,
         hasDesktopPush,
+        isWindowsPush,
         onDesktopPushStatus,
         setDesktopPushEnabled,
         type DesktopPushStatus,
@@ -398,6 +399,17 @@
 
     const desktopPushNote = $derived.by(() => {
         if (!desktopPush) return "";
+        if (isWindowsPush()) {
+            if (desktopPush.installing)
+                return t("notificationSettings.desktopPushInstalling");
+            if (!desktopPush.enabled) return "";
+            if (desktopPush.error === "NO_RUNTIME")
+                return t("notificationSettings.desktopPushNoRuntime");
+            // A failed renewal leaves the channel before it working.
+            return desktopPush.endpoint
+                ? t("notificationSettings.desktopPushActiveWindows")
+                : t("notificationSettings.desktopPushFailedWindows");
+        }
         if (desktopPush.distributors.length === 0)
             return t("notificationSettings.desktopPushNoDistributor");
         if (!desktopPush.enabled) return "";
@@ -806,14 +818,17 @@
             </p>
             <SettingRow
                 title={t("notificationSettings.desktopPush")}
-                hint={t("notificationSettings.desktopPushHint")}
+                hint={isWindowsPush()
+                    ? t("notificationSettings.desktopPushHintWindows")
+                    : t("notificationSettings.desktopPushHint")}
             >
                 <ToggleSwitch
                     checked={desktopPush.enabled}
                     onChange={(on) => changeDesktopPush(on)}
                     disabled={desktopPushSaving ||
                         !settingsState.deviceNotifications ||
-                        (!desktopPush.enabled &&
+                        (!isWindowsPush() &&
+                            !desktopPush.enabled &&
                             desktopPush.distributors.length === 0)}
                     label={t("notificationSettings.desktopPush")}
                 />

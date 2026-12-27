@@ -61,6 +61,23 @@ user's UnifiedPush distributor (KUnifiedPush on KDE) delivers over D-Bus.
   Linux notification can only be clicked while the process that showed it runs). A click, or the user
   opening Zam, turns it into the normal app (`startFullApp` in `main.cjs`).
 
+## Push on Windows
+
+The same setting and the same `--push-wake` process as on Linux, with another carrier: the Windows
+Push Notification Services (WNS). Installed builds only, as a portable one has no fixed path to start.
+
+- `native/push-wake/zam-push.exe` is the program registered with Windows, which starts it for
+  **every** push, also while Zam runs. So it stays small: it hands the push to Zam over a named pipe
+  and leaves. With no Zam listening it starts the command line kept in
+  `HKCU\Software\moe.crafty.matrix\Push`, but not for a push that only moves an unread count.
+- `electron/windowsPush.cjs` listens on that pipe, asks for a new channel at every start and once a day
+  (channels last 30 days), and installs the Windows App Runtime when the user switches this on without
+  it. The installer's URL and SHA-256 are pinned.
+- The pusher uses app id `moe.crafty.matrix.windows` and our Sygnal, where
+  `sygnal/zam_wns_pushkin.py` holds the Entra app's secret. `REMOTE_ID` in `windowsPush.cjs` is that
+  app's enterprise application, so another Sygnal needs its own Entra app and its own build.
+- WNS gets event and room ids and counts, never content.
+
 ## Service worker (`static/sw.js`)
 
 `initServiceWorker()` lives in `client.ts` but is called from the route on login/restore. The

@@ -23,12 +23,13 @@ async function settle() {
 
 async function render(
     status: DesktopPushStatus,
-    { supported = true, after = status } = {},
+    { supported = true, after = status, service = "unifiedpush" } = {},
 ) {
     const setEnabled = vi.fn(async () => after);
     (window as unknown as { desktop: unknown }).desktop = {
         push: {
             supported,
+            service,
             info: async () => status,
             setEnabled,
             onStatus: () => () => {},
@@ -87,5 +88,35 @@ describe("NotificationSettings while Zam is closed", () => {
     it("explains a distributor with no push server", async () => {
         await render({ ...base, enabled: true, error: "ACTION_REQUIRED" });
         expect(host!.textContent).toContain("has no push server yet");
+    });
+});
+
+describe("NotificationSettings while Zam is closed, on Windows", () => {
+    const wns = { ...base, distributors: [] };
+    const service = "wns";
+
+    it("can be switched on with no distributor to choose", async () => {
+        const setEnabled = await render(wns, {
+            service,
+            after: { ...wns, enabled: true, endpoint: "https://wns/x" },
+        });
+        expect(host!.textContent).not.toContain("UnifiedPush");
+        toggle()!.click();
+        await settle();
+        expect(setEnabled).toHaveBeenCalledWith(true, undefined);
+        expect(host!.textContent).toContain("Windows starts Zam");
+    });
+
+    it("says what it is waiting for or missing", async () => {
+        await render({ ...wns, installing: true }, { service });
+        expect(host!.textContent).toContain("Installing the Windows App");
+        unmount(instance!);
+        instance = null;
+        host!.remove();
+        await render(
+            { ...wns, enabled: true, error: "NO_RUNTIME" },
+            { service },
+        );
+        expect(host!.textContent).toContain("Runtime is missing");
     });
 });

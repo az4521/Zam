@@ -518,6 +518,7 @@ declare global {
             /** Notifications while Zam is quit (electron/desktopPush.cjs). */
             push?: {
                 supported: boolean;
+                service?: "unifiedpush" | "wns";
                 info: () => Promise<
                     import("$lib/desktopPush").DesktopPushStatus
                 >;

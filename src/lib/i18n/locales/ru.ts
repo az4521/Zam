@@ -2102,6 +2102,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.desktopPushFailed":
         "Служба UnifiedPush отклонила регистрацию. Выключите и включите это, чтобы повторить попытку.",
     "notificationSettings.desktopPushWaiting": "Ожидание службы UnifiedPush…",
+    "notificationSettings.desktopPushHintWindows":
+        "Push-уведомление запускает Zam в фоне, чтобы показать его, после чего Zam закрывается. Уведомления идут через Microsoft и никогда не содержат текст сообщений. В первый раз Zam может загрузить компонент Windows от Microsoft (около 107 МБ).",
+    "notificationSettings.desktopPushInstalling":
+        "Установка Windows App Runtime от Microsoft…",
+    "notificationSettings.desktopPushNoRuntime":
+        "Windows App Runtime отсутствует. Выключите и включите это, чтобы установить его.",
+    "notificationSettings.desktopPushActiveWindows":
+        "Включено. Windows запускает Zam, когда приходит сообщение.",
+    "notificationSettings.desktopPushFailedWindows":
+        "Windows не приняла регистрацию. Проверьте подключение, затем выключите и включите это, чтобы повторить попытку.",
     "notificationSettings.pushServiceLabel": "Доставка через",
     "notificationSettings.pushServiceDescription":
         "Когда приложение закрыто. UnifiedPush работает без Google.",

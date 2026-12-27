@@ -2020,6 +2020,16 @@ export const en = {
         "The UnifiedPush service refused the registration. Turn this off and on to try again.",
     "notificationSettings.desktopPushWaiting":
         "Waiting for the UnifiedPush service…",
+    "notificationSettings.desktopPushHintWindows":
+        "A push starts Zam in the background to show it, then Zam closes again. Pushes go through Microsoft and never carry message text. The first time, Zam may download a Windows component from Microsoft (about 107 MB).",
+    "notificationSettings.desktopPushInstalling":
+        "Installing the Windows App Runtime from Microsoft…",
+    "notificationSettings.desktopPushNoRuntime":
+        "The Windows App Runtime is missing. Turn this off and on to install it.",
+    "notificationSettings.desktopPushActiveWindows":
+        "On. Windows starts Zam when a message arrives.",
+    "notificationSettings.desktopPushFailedWindows":
+        "Windows did not accept the registration. Check your connection, then turn this off and on to try again.",
     "notificationSettings.pushServiceLabel": "Delivered through",
     "notificationSettings.pushServiceDescription":
         "Used while the app is closed. UnifiedPush works without Google.",

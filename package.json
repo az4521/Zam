@@ -18,11 +18,12 @@
         "format": "prettier --write .",
         "electron": "electron .",
         "electron:dev": "npm run build && electron .",
-        "electron:build": "npm run build && npm run build:app-audio && npm run build:share-capture && npm run build:media-session && npm run build:mediaremote && node scripts/gen-shell-hash.mjs && electron-builder",
+        "electron:build": "npm run build && npm run build:app-audio && npm run build:share-capture && npm run build:media-session && npm run build:push-wake && npm run build:mediaremote && node scripts/gen-shell-hash.mjs && electron-builder",
         "build:app-audio": "node scripts/build-app-audio.mjs",
         "build:share-capture": "node scripts/build-share-capture.mjs",
         "build:media-session": "node scripts/build-media-session.mjs",
-        "test:electron": "node --test electron/nativeShare.test.cjs electron/discordFavourites.test.cjs electron/discordAttachments.test.cjs electron/encodeCrash.test.cjs electron/gpuMemoryGuard.test.cjs electron/idleCollect.test.cjs electron/callPriority.test.cjs electron/gitRefs.test.cjs electron/permissions.test.cjs electron/clipboardImage.test.cjs electron/clipboardFile.test.cjs electron/restartWindowState.test.cjs electron/desktopPush.test.cjs electron/pushWake.test.cjs",
+        "build:push-wake": "node scripts/build-push-wake.mjs",
+        "test:electron": "node --test electron/nativeShare.test.cjs electron/discordFavourites.test.cjs electron/discordAttachments.test.cjs electron/encodeCrash.test.cjs electron/gpuMemoryGuard.test.cjs electron/idleCollect.test.cjs electron/callPriority.test.cjs electron/gitRefs.test.cjs electron/permissions.test.cjs electron/clipboardImage.test.cjs electron/clipboardFile.test.cjs electron/restartWindowState.test.cjs electron/desktopPush.test.cjs electron/windowsPush.test.cjs electron/pushWake.test.cjs",
         "build:mac-on-linux": "node scripts/build-mac-on-linux.mjs",
         "build:mediaremote": "node scripts/build-mediaremote-adapter.mjs",
         "test": "vitest run",
@@ -71,6 +72,14 @@
                 {
                     "from": "native/media-session/build/zam-media.exe",
                     "to": "zam-media.exe"
+                },
+                {
+                    "from": "native/push-wake/build/zam-push.exe",
+                    "to": "zam-push.exe"
+                },
+                {
+                    "from": "native/push-wake/build/Microsoft.WindowsAppRuntime.Bootstrap.dll",
+                    "to": "Microsoft.WindowsAppRuntime.Bootstrap.dll"
                 }
             ]
         },

@@ -508,7 +508,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     {
         tab: "notifications",
         label: t("settingsSearch.desktopPush"),
-        keywords: ["push", "unifiedpush", "kunifiedpush", "kde", "quit"],
+        keywords: ["push", "unifiedpush", "kunifiedpush", "kde", "wns", "quit"],
         anchor: "notif-desktop-push",
         available: (p) => p.desktopPush,
     },

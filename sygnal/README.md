@@ -68,3 +68,25 @@ services:
 volumes:
     bark-data:
 ```
+
+---
+
+# Windows (WNS) Pushkin
+
+`zam_wns_pushkin.ZamWnsPushkin` sends the Windows desktop app's pushes through the Windows Push
+Notification Services. It needs a multi-tenant Entra app registration with a client secret; the
+desktop build carries that app's enterprise application object ID (`REMOTE_ID` in
+`electron/windowsPush.cjs`).
+
+```yaml
+apps:
+    moe.crafty.matrix.windows:
+        type: zam_wns_pushkin.ZamWnsPushkin
+        tenant_id: <directory (tenant) id>
+        client_id: <application (client) id>
+        # Only the secret's value, readable by Sygnal alone.
+        client_secret_file: /etc/sygnal/wns_secret
+```
+
+Mount `zam_wns_pushkin.py` beside `zam_relay_pushkin.py` on `PYTHONPATH`. When the client secret
+expires, pushes fail with `Entra refused a token` in the log until it is replaced and Sygnal restarted.

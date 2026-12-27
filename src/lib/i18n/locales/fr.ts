@@ -1920,6 +1920,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Le service UnifiedPush a refusé l’inscription. Désactivez puis réactivez ceci pour réessayer.",
     "notificationSettings.desktopPushWaiting":
         "En attente du service UnifiedPush…",
+    "notificationSettings.desktopPushHintWindows":
+        "Un push démarre Zam en arrière-plan pour l’afficher, puis Zam se referme. Les pushs passent par Microsoft et ne contiennent jamais le texte des messages. La première fois, Zam peut télécharger un composant Windows auprès de Microsoft (environ 107 Mo).",
+    "notificationSettings.desktopPushInstalling":
+        "Installation de Windows App Runtime depuis Microsoft…",
+    "notificationSettings.desktopPushNoRuntime":
+        "Windows App Runtime est absent. Désactivez puis réactivez ceci pour l’installer.",
+    "notificationSettings.desktopPushActiveWindows":
+        "Activé. Windows démarre Zam quand un message arrive.",
+    "notificationSettings.desktopPushFailedWindows":
+        "Windows n’a pas accepté l’inscription. Vérifiez votre connexion, puis désactivez et réactivez ceci pour réessayer.",
     "notificationSettings.pushServiceLabel": "Distribuées via",
     "notificationSettings.pushServiceDescription":
         "Quand l’app est fermée. UnifiedPush marche sans Google.",

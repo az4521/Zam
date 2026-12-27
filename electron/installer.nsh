@@ -86,6 +86,8 @@
     Pop $0
     nsExec::Exec 'taskkill /F /IM zam-media.exe'
     Pop $0
+    nsExec::Exec 'taskkill /F /IM zam-push.exe'
+    Pop $0
   !else
     nsExec::Exec '"$CmdPath" /C taskkill /F /IM zam-share.exe /FI "USERNAME eq %USERNAME%"'
     Pop $0
@@ -93,5 +95,16 @@
     Pop $0
     nsExec::Exec '"$CmdPath" /C taskkill /F /IM zam-media.exe /FI "USERNAME eq %USERNAME%"'
     Pop $0
+    nsExec::Exec '"$CmdPath" /C taskkill /F /IM zam-push.exe /FI "USERNAME eq %USERNAME%"'
+    Pop $0
   !endIf
+!macroend
+
+; Uninstalled for good, not replaced by a new version: have Windows stop
+; starting the push helper (electron/windowsPush.cjs).
+!macro customUnInstall
+  ${IfNot} ${isUpdated}
+    nsExec::Exec '"$INSTDIR\resources\zam-push.exe" unregister'
+    Pop $0
+  ${EndIf}
 !macroend

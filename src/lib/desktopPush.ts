@@ -8,20 +8,29 @@ export interface DesktopPushStatus {
     distributor: string | null;
     distributors: { name: string; label: string }[];
     endpoint: string | null;
-    /** The Matrix gateway to pair with the endpoint. */
+    /** The Matrix gateway to pair with the endpoint; null for WNS, which goes
+     *  through the project's own Sygnal. */
     gateway: string | null;
     /** Why there is no endpoint: "NO_DISTRIBUTOR", "UNREGISTERED", "FAILED" or
      *  the distributor's own reason ("ACTION_REQUIRED", "NETWORK", ...). */
     error: string | null;
+    /** WNS: the Windows App Runtime is being downloaded and installed. */
+    installing?: boolean;
 }
 
 function bridge() {
     return typeof window !== "undefined" ? window.desktop?.push : undefined;
 }
 
-/** This platform has a push service Zam can use (Linux: UnifiedPush). */
+/** This platform has a push service Zam can use (Linux: UnifiedPush, Windows:
+ *  WNS). */
 export function hasDesktopPush(): boolean {
     return bridge()?.supported === true;
+}
+
+/** The service is Microsoft's (electron/windowsPush.cjs), not UnifiedPush. */
+export function isWindowsPush(): boolean {
+    return hasDesktopPush() && bridge()?.service === "wns";
 }
 
 export async function getDesktopPushStatus(): Promise<DesktopPushStatus | null> {

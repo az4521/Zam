@@ -46,6 +46,7 @@ import {
 import {
     getDesktopPushStatus,
     hasDesktopPush,
+    isWindowsPush,
     onDesktopPushStatus,
     type DesktopPushStatus,
 } from "$lib/desktopPush";
@@ -77,8 +78,13 @@ const PUSH_GATEWAY_URL =
 // Must match the app_id configured for this app in Sygnal. UnifiedPush pushers
 // use it too: Matrix gateways for UnifiedPush ignore the app_id. The iOS app
 // pushes through APNs, a separate Sygnal `apns` app entry (bundle id
-// moe.crafty.matrix, with the APNs key), so it needs its own app_id.
-const APP_ID = isIos() ? "moe.crafty.matrix.ios" : "moe.crafty.matrix";
+// moe.crafty.matrix, with the APNs key), so it needs its own app_id, and so does
+// Windows (sygnal/zam_wns_pushkin.py).
+const APP_ID = isIos()
+    ? "moe.crafty.matrix.ios"
+    : isWindowsPush()
+      ? "moe.crafty.matrix.windows"
+      : "moe.crafty.matrix";
 
 // Prefix of the pusher's device_display_name; stale-pusher cleanup and the
 // debug check match on it.
@@ -234,14 +240,15 @@ async function applyDesktopPush(
     matrixClient: import("matrix-js-sdk").MatrixClient,
     status: DesktopPushStatus,
 ): Promise<void> {
+    const gateway = isWindowsPush() ? PUSH_GATEWAY_URL : status.gateway;
     pushDebug.provider = status.enabled ? "unifiedpush" : "none";
     pushDebug.upDistributor = status.distributor;
     pushDebug.upEndpoint = status.endpoint;
-    pushDebug.upGateway = status.gateway;
+    pushDebug.upGateway = gateway;
     pushDebug.lastError = status.error;
-    if (status.enabled && status.endpoint && status.gateway) {
+    if (status.enabled && status.endpoint && gateway) {
         activeProvider = "unifiedpush";
-        await registerPusher(matrixClient, status.endpoint, status.gateway);
+        await registerPusher(matrixClient, status.endpoint, gateway);
         return;
     }
     // Enabled with no endpoint yet: the distributor will report one.

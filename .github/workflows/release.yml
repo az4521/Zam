@@ -254,6 +254,11 @@ jobs:
             # windows runner has. A no-op on the other runners.
             - name: Build media session helper
               run: npm run build:media-session
+            # Windows: the push helper (native/push-wake) for notifications
+            # while Zam is closed. Needs MSVC, and a pinned NuGet package it
+            # downloads itself. A no-op on the other runners.
+            - name: Build push helper
+              run: npm run build:push-wake
             # The shell's fingerprint, packed into the app so it only accepts
             # web bundles built for it (scripts/shell-hash-lib.mjs).
             - name: Fingerprint the desktop shell

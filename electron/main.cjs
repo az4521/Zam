@@ -64,6 +64,7 @@ const { createGameGpuPause } = require("./gameGpuPause.cjs");
 const { createProxyManager } = require("./proxy.cjs");
 const { createAutostart } = require("./autostart.cjs");
 const { createDesktopPush, PUSH_WAKE_FLAG } = require("./desktopPush.cjs");
+const { createWindowsPush } = require("./windowsPush.cjs");
 const { createPushWake } = require("./pushWake.cjs");
 const { createRichPresence } = require("./richPresence.cjs");
 const { createPresenceImages } = require("./presenceImages.cjs");
@@ -1267,7 +1268,7 @@ function clampText(v, max) {
     return typeof v === "string" ? v.slice(0, max) : "";
 }
 
-// --- Notifications while Zam is quit (desktopPush.cjs, pushWake.cjs) --------
+// --- Notifications while Zam is quit (desktopPush.cjs, windowsPush.cjs, pushWake.cjs) --------
 const PUSH_WAKE = process.argv.includes(PUSH_WAKE_FLAG);
 // Set while a push-started process has not become the full app.
 let pushWake = null;
@@ -1275,7 +1276,9 @@ let pushWake = null;
 // notification (src/lib/utils/deepLinkHash.ts).
 let startHash = "";
 
-const desktopPush = createDesktopPush({
+const createPush =
+    process.platform === "win32" ? createWindowsPush : createDesktopPush;
+const desktopPush = createPush({
     app,
     inFlatpak: IN_FLATPAK,
     fetch: (...args) => net.fetch(...args),

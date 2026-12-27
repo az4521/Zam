@@ -263,9 +263,15 @@ contextBridge.exposeInMainWorld("desktop", {
             return () => ipcRenderer.removeListener("notify:event", h);
         },
     },
-    // Notifications while Zam is quit (desktopPush.cjs).
+    // Notifications while Zam is quit (desktopPush.cjs, windowsPush.cjs).
     push: {
-        supported: process.platform === "linux",
+        // A portable build unpacks somewhere else at each start, so Windows
+        // could not start it for a push.
+        supported:
+            process.platform === "linux" ||
+            (process.platform === "win32" &&
+                !process.env.PORTABLE_EXECUTABLE_FILE),
+        service: process.platform === "win32" ? "wns" : "unifiedpush",
         info: () => ipcRenderer.invoke("desktop-push:info"),
         setEnabled: (enabled, distributor) =>
             ipcRenderer.invoke("desktop-push:set", !!enabled, distributor),
