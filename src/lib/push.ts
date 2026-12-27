@@ -45,6 +45,7 @@ import {
 } from "$lib/utils/iosSideloadPush";
 import {
     getDesktopPushStatus,
+    desktopPushSignedIn,
     hasDesktopPush,
     isWindowsPush,
     onDesktopPushStatus,
@@ -234,6 +235,7 @@ async function initDesktopPush(
     stopDesktopPushStatus = onDesktopPushStatus((s) => void apply(s));
     const status = await getDesktopPushStatus().catch(() => null);
     if (status) await apply(status);
+    desktopPushSignedIn();
 }
 
 async function applyDesktopPush(

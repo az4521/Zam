@@ -1816,11 +1816,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.desktopPushWaiting":
         "UnifiedPush サービスを待っています…",
     "notificationSettings.desktopPushHintWindows":
-        "プッシュが届くと Zam がバックグラウンドで起動して通知を表示し、その後終了します。プッシュは Microsoft を経由しますが、メッセージの本文は含まれません。初回は Microsoft から Windows コンポーネント（約 107 MB）をダウンロードすることがあります。",
-    "notificationSettings.desktopPushInstalling":
-        "Microsoft から Windows App Runtime をインストールしています…",
-    "notificationSettings.desktopPushNoRuntime":
-        "Windows App Runtime がありません。オフにしてからオンにするとインストールします。",
+        "プッシュが届くと Zam がバックグラウンドで起動して通知を表示し、その後終了します。プッシュは Microsoft を経由しますが、メッセージの本文は含まれません。",
     "notificationSettings.desktopPushActiveWindows":
         "オンです。メッセージが届くと Windows が Zam を起動します。",
     "notificationSettings.desktopPushFailedWindows":

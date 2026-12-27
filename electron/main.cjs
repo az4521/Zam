@@ -1291,6 +1291,8 @@ const desktopPush = createPush({
     },
 });
 ipcMain.handle("desktop-push:info", () => desktopPush.info());
+// Windows only: on by default there (windowsPush.cjs).
+ipcMain.on("desktop-push:signed-in", () => void desktopPush.signedIn?.());
 ipcMain.handle("desktop-push:set", (_e, enabled, distributor) =>
     desktopPush.setEnabled(
         !!enabled,

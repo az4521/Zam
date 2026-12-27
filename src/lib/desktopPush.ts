@@ -14,8 +14,6 @@ export interface DesktopPushStatus {
     /** Why there is no endpoint: "NO_DISTRIBUTOR", "UNREGISTERED", "FAILED" or
      *  the distributor's own reason ("ACTION_REQUIRED", "NETWORK", ...). */
     error: string | null;
-    /** WNS: the Windows App Runtime is being downloaded and installed. */
-    installing?: boolean;
 }
 
 function bridge() {
@@ -35,6 +33,12 @@ export function isWindowsPush(): boolean {
 
 export async function getDesktopPushStatus(): Promise<DesktopPushStatus | null> {
     return (await bridge()?.info()) ?? null;
+}
+
+/** An account is signed in and wants notifications: where push is on by default
+ *  (Windows), the main process may now set it up. */
+export function desktopPushSignedIn(): void {
+    bridge()?.signedIn?.();
 }
 
 export async function setDesktopPushEnabled(

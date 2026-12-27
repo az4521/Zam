@@ -100,8 +100,8 @@
   !endIf
 !macroend
 
-; Uninstalled for good, not replaced by a new version: have Windows stop
-; starting the push helper (electron/windowsPush.cjs).
+; Uninstalled for good, not replaced by a new version: stop the push
+; listener and take it out of the login programs (electron/windowsPush.cjs).
 !macro customUnInstall
   ${IfNot} ${isUpdated}
     nsExec::Exec '"$INSTDIR\resources\zam-push.exe" unregister'

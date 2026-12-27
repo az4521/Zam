@@ -400,11 +400,7 @@
     const desktopPushNote = $derived.by(() => {
         if (!desktopPush) return "";
         if (isWindowsPush()) {
-            if (desktopPush.installing)
-                return t("notificationSettings.desktopPushInstalling");
             if (!desktopPush.enabled) return "";
-            if (desktopPush.error === "NO_RUNTIME")
-                return t("notificationSettings.desktopPushNoRuntime");
             // A failed renewal leaves the channel before it working.
             return desktopPush.endpoint
                 ? t("notificationSettings.desktopPushActiveWindows")

@@ -107,16 +107,8 @@ describe("NotificationSettings while Zam is closed, on Windows", () => {
         expect(host!.textContent).toContain("Windows starts Zam");
     });
 
-    it("says what it is waiting for or missing", async () => {
-        await render({ ...wns, installing: true }, { service });
-        expect(host!.textContent).toContain("Installing the Windows App");
-        unmount(instance!);
-        instance = null;
-        host!.remove();
-        await render(
-            { ...wns, enabled: true, error: "NO_RUNTIME" },
-            { service },
-        );
-        expect(host!.textContent).toContain("Runtime is missing");
+    it("says when Windows gave no channel", async () => {
+        await render({ ...wns, enabled: true, error: "CHANNEL" }, { service });
+        expect(host!.textContent).toContain("did not accept the registration");
     });
 });

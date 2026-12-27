@@ -64,15 +64,19 @@ user's UnifiedPush distributor (KUnifiedPush on KDE) delivers over D-Bus.
 ## Push on Windows
 
 The same setting and the same `--push-wake` process as on Linux, with another carrier: the Windows
-Push Notification Services (WNS). Installed builds only, as a portable one has no fixed path to start.
+Push Notification Services (WNS). Installed builds only, as a portable one has
+no fixed path to start. Unlike on Linux it is **on by default**: `signedIn` in `windowsPush.cjs` sets it
+up once an account with notifications on is there.
 
-- `native/push-wake/zam-push.exe` is the program registered with Windows, which starts it for
-  **every** push, also while Zam runs. So it stays small: it hands the push to Zam over a named pipe
-  and leaves. With no Zam listening it starts the command line kept in
-  `HKCU\Software\moe.crafty.matrix\Push`, but not for a push that only moves an unread count.
-- `electron/windowsPush.cjs` listens on that pipe, asks for a new channel at every start and once a day
-  (channels last 30 days), and installs the Windows App Runtime when the user switches this on without
-  it. The installer's URL and SHA-256 are pinned.
+- Windows only starts packaged apps for a push, so `native/push-wake/zam-push.exe` keeps running
+  (about 2 MB) and waits for them, started by Zam and, in installed builds, at login (the `Run` key).
+  It hands each push to Zam over a named pipe. With no Zam listening it starts the command line kept in
+  `HKCU\Software\moe.crafty.matrix\Push\<pipe>`, but not for a push that only moves an unread count.
+- It talks to Windows through `Microsoft.Internal.FrameworkUdk.dll` (0.9 MB, shipped beside it, pinned
+  in `scripts/build-push-wake.mjs`), the undocumented layer under the Windows App SDK's own push
+  component. The documented way needs the 107 MB Windows App Runtime installed on the PC.
+- `electron/windowsPush.cjs` listens on that pipe and asks for a new channel at every start and once a
+  day (channels last 30 days).
 - The pusher uses app id `moe.crafty.matrix.windows` and our Sygnal, where
   `sygnal/zam_wns_pushkin.py` holds the Entra app's secret. `REMOTE_ID` in `windowsPush.cjs` is that
   app's enterprise application, so another Sygnal needs its own Entra app and its own build.

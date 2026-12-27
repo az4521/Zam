@@ -519,6 +519,7 @@ declare global {
             push?: {
                 supported: boolean;
                 service?: "unifiedpush" | "wns";
+                signedIn?: () => void;
                 info: () => Promise<
                     import("$lib/desktopPush").DesktopPushStatus
                 >;

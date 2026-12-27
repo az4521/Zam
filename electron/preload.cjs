@@ -273,6 +273,7 @@ contextBridge.exposeInMainWorld("desktop", {
                 !process.env.PORTABLE_EXECUTABLE_FILE),
         service: process.platform === "win32" ? "wns" : "unifiedpush",
         info: () => ipcRenderer.invoke("desktop-push:info"),
+        signedIn: () => ipcRenderer.send("desktop-push:signed-in"),
         setEnabled: (enabled, distributor) =>
             ipcRenderer.invoke("desktop-push:set", !!enabled, distributor),
         onStatus: (cb) => {

@@ -1921,11 +1921,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.desktopPushWaiting":
         "En attente du service UnifiedPush…",
     "notificationSettings.desktopPushHintWindows":
-        "Un push démarre Zam en arrière-plan pour l’afficher, puis Zam se referme. Les pushs passent par Microsoft et ne contiennent jamais le texte des messages. La première fois, Zam peut télécharger un composant Windows auprès de Microsoft (environ 107 Mo).",
-    "notificationSettings.desktopPushInstalling":
-        "Installation de Windows App Runtime depuis Microsoft…",
-    "notificationSettings.desktopPushNoRuntime":
-        "Windows App Runtime est absent. Désactivez puis réactivez ceci pour l’installer.",
+        "Un push démarre Zam en arrière-plan pour l’afficher, puis Zam se referme. Les pushs passent par Microsoft et ne contiennent jamais le texte des messages.",
     "notificationSettings.desktopPushActiveWindows":
         "Activé. Windows démarre Zam quand un message arrive.",
     "notificationSettings.desktopPushFailedWindows":

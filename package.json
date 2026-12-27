@@ -78,8 +78,8 @@
                     "to": "zam-push.exe"
                 },
                 {
-                    "from": "native/push-wake/build/Microsoft.WindowsAppRuntime.Bootstrap.dll",
-                    "to": "Microsoft.WindowsAppRuntime.Bootstrap.dll"
+                    "from": "native/push-wake/build/Microsoft.Internal.FrameworkUdk.dll",
+                    "to": "Microsoft.Internal.FrameworkUdk.dll"
                 }
             ]
         },

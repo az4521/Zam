@@ -1,13 +1,14 @@
-// Notifications while Zam is quit, on Windows. The Windows Push Notification
-// Services (WNS) start our helper, native/push-wake/zam-push.exe, for each
-// push. It hands the push to the running Zam over a named pipe, or starts
-// `Zam --push-wake` first, and pushWake.cjs shows it.
+// Notifications while Zam is quit, on Windows. Our helper,
+// native/push-wake/zam-push.exe, keeps running and waits for pushes from the
+// Windows Push Notification Services (WNS). It hands each to the running Zam
+// over a named pipe, or starts `Zam --push-wake` first, and pushWake.cjs shows
+// it.
 //
 // Same interface as desktopPush.cjs, which is the Linux side. The Matrix
 // gateway is the project's Sygnal (sygnal/zam_wns_pushkin.py), which the page
 // knows, so none is reported here.
 
-const { execFile } = require("child_process");
+const { execFile, spawn } = require("child_process");
 const crypto = require("crypto");
 const fs = require("fs");
 const net = require("net");
@@ -22,22 +23,8 @@ const REMOTE_ID = "662663db-01dd-47e1-af4f-b097f27e9de2";
 // Channels last 30 days, and Zam can stay open longer than that.
 const RENEW_MS = 24 * 60 * 60_000;
 const HELPER_TIMEOUT_MS = 60_000;
-// CO_E_SERVER_EXEC_FAILURE: Windows' own push process crashed as it started,
-// which it now and then does. The next try starts it anew.
-const SERVER_CRASHED = "0x80080005";
-// With nothing registered, Windows' push process leaves about 5 s later, even
-// if something registers meanwhile, and pushes then go nowhere.
-const SETTLE_MS = 7000;
 // WNS carries at most 5000 bytes.
 const MAX_PUSH_BYTES = 16 * 1024;
-
-// The Windows App Runtime, which most PCs lack in the form an unpackaged app
-// needs. Pinned: this file and no other is run.
-const RUNTIME_URL =
-    "https://download.microsoft.com/download/712421b4-6f72-47fc-acb8-2ebf030b2260/WindowsAppRuntimeInstall-x64.exe";
-const RUNTIME_SHA256 =
-    "b8cda840267ab72797f654f801f9a064ab6d9e508cedee3df79f772f104db6d6";
-const RUNTIME_TIMEOUT_MS = 10 * 60_000;
 
 /** One argument of a Windows command line (CommandLineToArgvW's rules). */
 function quoteArg(arg) {
@@ -58,56 +45,34 @@ function runFile(file, args, timeout) {
     });
 }
 
-/** Download the runtime's installer, check it and run it. */
-async function installRuntime({ dir, fetch: fetchFn, run = runFile }) {
-    const res = await fetchFn(RUNTIME_URL, {
-        signal: AbortSignal.timeout(RUNTIME_TIMEOUT_MS),
+/** The process that waits for pushes. It outlives Zam, and a second one for the
+ *  same pipe leaves at once. */
+function startListener(file, pipe) {
+    const child = spawn(file, ["listen", pipe], {
+        detached: true,
+        stdio: "ignore",
+        windowsHide: true,
+        cwd: process.env.SystemRoot,
     });
-    if (!res.ok) throw new Error(`runtime download: HTTP ${res.status}`);
-    fs.mkdirSync(dir, { recursive: true });
-    // A folder of its own: an installer loads DLLs from beside itself.
-    const own = fs.mkdtempSync(path.join(dir, "zam-runtime-"));
-    const file = path.join(own, "WindowsAppRuntimeInstall-x64.exe");
-    try {
-        const hash = crypto.createHash("sha256");
-        const out = await fs.promises.open(file, "wx");
-        try {
-            for await (const chunk of res.body) {
-                hash.update(chunk);
-                await out.writeFile(chunk);
-            }
-        } finally {
-            await out.close();
-        }
-        if (hash.digest("hex") !== RUNTIME_SHA256)
-            throw new Error("runtime download: wrong checksum");
-        const { err } = await run(file, ["--quiet"], RUNTIME_TIMEOUT_MS);
-        if (err) throw err;
-    } finally {
-        fs.rmSync(own, { recursive: true, force: true });
-    }
+    child.on("error", (err) => console.warn("[push] listener:", err));
+    child.unref();
 }
 
 /**
  * @param {object} deps
  * @param {import("electron").App} deps.app
- * @param {typeof fetch} deps.fetch
  * @param {(status: object) => void} deps.onStatus the registration changed
  * @param {(message: Buffer) => void} deps.onMessage
  * @param {(args: string[]) => Promise<{ err: Error | null, stdout: string }>}
  *   [deps.runHelper]
- * @param {() => Promise<void>} [deps.install]
- * @param {number} [deps.settleMs]
+ * @param {(pipe: string) => void} [deps.runListener]
  */
 function createWindowsPush({
     app,
-    fetch: fetchFn,
     onStatus,
     onMessage,
     runHelper = (args) => runFile(helperPath(app), args, HELPER_TIMEOUT_MS),
-    install = () =>
-        installRuntime({ dir: app.getPath("temp"), fetch: fetchFn }),
-    settleMs = SETTLE_MS,
+    runListener = (name) => startListener(helperPath(app), name),
 }) {
     const userData = app.getPath("userData");
     const statePath = path.join(userData, STATE_FILE);
@@ -117,13 +82,14 @@ function createWindowsPush({
         const saved = JSON.parse(fs.readFileSync(statePath, "utf8"));
         if (saved && typeof saved === "object") state = saved;
     } catch {
-        // Never switched on.
+        // First start.
     }
+    // On until the user switches it off. A development build would leave a
+    // registration behind that starts it.
+    const isOn = () => state.enabled ?? app.isPackaged;
     let error = null;
-    let installing = false;
     let server = null;
     let renewTimer = null;
-    let unregisteredAt = -Infinity;
     // setEnabled, start and the renewals run one at a time.
     let queue = Promise.resolve();
     const serial = (fn) => (queue = queue.catch(() => {}).then(fn));
@@ -133,12 +99,11 @@ function createWindowsPush({
         fs.writeFileSync(statePath, JSON.stringify(state), { mode: 0o600 });
     }
     const status = () => ({
-        enabled: !!state.enabled,
+        enabled: isOn(),
         distributor: null,
         distributors: [],
         endpoint: state.enabled ? (state.endpoint ?? null) : null,
         gateway: null,
-        installing,
         error,
     });
     const changed = () => onStatus(status());
@@ -172,23 +137,18 @@ function createWindowsPush({
         });
     }
 
-    async function helper(args) {
-        const result = await runHelper(args);
-        return result.stdout.includes(SERVER_CRASHED)
-            ? runHelper(args)
-            : result;
-    }
-
     async function requestChannel() {
         const command = [
             app.getPath("exe"),
             ...(app.isPackaged ? [] : [app.getAppPath()]),
         ].map(quoteArg);
-        const { err, stdout } = await helper([
+        const { err, stdout } = await runHelper([
             "register",
-            REMOTE_ID,
             pipe,
+            REMOTE_ID,
             [...command, PUSH_WAKE_FLAG].join(" "),
+            // Have the listener back after a restart of the PC, too.
+            ...(app.isPackaged ? ["login"] : []),
         ]);
         try {
             return JSON.parse(stdout);
@@ -197,35 +157,23 @@ function createWindowsPush({
         }
     }
 
-    /** @param {boolean} mayInstall the user just switched this on */
-    async function register(mayInstall) {
+    async function register() {
         error = null;
         try {
             await listen();
-            const settle = unregisteredAt + settleMs - Date.now();
-            if (settle > 0) await new Promise((r) => setTimeout(r, settle));
-            let result = await requestChannel();
-            if (result.error === "NO_RUNTIME" && mayInstall) {
-                installing = true;
-                changed();
-                try {
-                    await install();
-                } finally {
-                    installing = false;
-                }
-                result = await requestChannel();
-            }
+            const result = await requestChannel();
             if (typeof result.uri === "string") {
                 save({ endpoint: result.uri });
-                return;
+            } else {
+                console.error("[push] no channel:", result);
+                error = result.error || "FAILED";
             }
-            console.error("[push] no channel:", result);
-            error = result.error || "FAILED";
-            // Offline, say: the channel we have still works.
         } catch (err) {
             console.error("[push] registration failed:", err);
             error = "FAILED";
         }
+        // Also after a failure: offline, say, the channel we have still works.
+        if (state.endpoint) runListener(pipe);
     }
 
     function renewDaily() {
@@ -233,7 +181,7 @@ function createWindowsPush({
         renewTimer = setInterval(() => {
             void serial(async () => {
                 if (!state.enabled) return;
-                await register(false);
+                await register();
                 changed();
             });
         }, RENEW_MS);
@@ -247,7 +195,18 @@ function createWindowsPush({
             if (!state.enabled) return Promise.resolve();
             renewDaily();
             return serial(async () => {
-                await register(false);
+                await register();
+                changed();
+            });
+        },
+        /** An account is signed in with notifications on: set up what being on
+         *  by default takes. */
+        signedIn() {
+            return serial(async () => {
+                if (!isOn() || state.endpoint) return;
+                if (!state.enabled) save({ enabled: true });
+                await register();
+                renewDaily();
                 changed();
             });
         },
@@ -261,14 +220,13 @@ function createWindowsPush({
             return serial(async () => {
                 if (enabled) {
                     save({ enabled: true });
-                    await register(true);
+                    await register();
                     renewDaily();
-                } else if (state.enabled) {
+                } else if (isOn()) {
                     clearInterval(renewTimer);
                     save({ enabled: false, endpoint: null });
                     error = null;
-                    const { err } = await helper(["unregister"]);
-                    unregisteredAt = Date.now();
+                    const { err } = await runHelper(["unregister", pipe]);
                     // It forgets how to start Zam before anything can fail.
                     if (err) console.warn("[push] could not unregister:", err);
                 }
@@ -291,4 +249,4 @@ function helperPath(app) {
         : path.join(__dirname, "..", "native", "push-wake", "build", HELPER);
 }
 
-module.exports = { createWindowsPush, installRuntime, pipeName, quoteArg };
+module.exports = { createWindowsPush, pipeName, quoteArg };

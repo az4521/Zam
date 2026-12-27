@@ -1935,11 +1935,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "UnifiedPush 服务拒绝了注册。关闭再开启此项即可重试。",
     "notificationSettings.desktopPushWaiting": "正在等待 UnifiedPush 服务…",
     "notificationSettings.desktopPushHintWindows":
-        "收到推送时，Zam 会在后台启动以显示通知，然后再次关闭。推送经由 Microsoft 传递，绝不包含消息内容。首次开启时，Zam 可能会从 Microsoft 下载一个 Windows 组件（约 107 MB）。",
-    "notificationSettings.desktopPushInstalling":
-        "正在安装来自 Microsoft 的 Windows App Runtime…",
-    "notificationSettings.desktopPushNoRuntime":
-        "缺少 Windows App Runtime。关闭再开启此项即可安装。",
+        "收到推送时，Zam 会在后台启动以显示通知，然后再次关闭。推送经由 Microsoft 传递，绝不包含消息内容。",
     "notificationSettings.desktopPushActiveWindows":
         "已开启。收到消息时，Windows 会启动 Zam。",
     "notificationSettings.desktopPushFailedWindows":
