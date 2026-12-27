@@ -31,6 +31,11 @@
    paint nothing instead of the broken glyph and file name, so the blurred
    stand-in background shows until it heals. A gradient, not a data: URL,
    so no img-src rule is involved. */
+/* The same for an image with no source yet, such as one waiting for its
+   authenticated download. Chromium otherwise draws a 1px light frame round it
+   when it has no alt text, and the broken glyph and file name when it does. */
+img:not([src]):not([srcset]),
+img[src=""]:not([srcset]),
 img[data-img-broken] {
     content: linear-gradient(transparent, transparent);
 }
