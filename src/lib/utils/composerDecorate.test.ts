@@ -7,7 +7,7 @@ const emojiSrc = (code: string) =>
 describe("decorateComposerText", () => {
     it("shows a custom emote's image and keeps its token text", () => {
         expect(decorateComposerText("hi :blob: :nope:", { emojiSrc })).toBe(
-            'hi <span class="composer-custom-emoji"><img src="https://x/blob.png" alt="" draggable="false" contenteditable="false" />:blob:</span> :nope:',
+            'hi <span class="composer-custom-emoji" spellcheck="false"><img src="https://x/blob.png" alt="" draggable="false" contenteditable="false" />:blob:</span> :nope:',
         );
     });
 
@@ -24,10 +24,12 @@ describe("decorateComposerText", () => {
     });
 
     it("highlights mentions only when asked", () => {
-        expect(decorateComposerText("@al", { emojiSrc })).toBe("@al");
+        expect(decorateComposerText("@al", { emojiSrc })).toBe(
+            '<span spellcheck="false">@al</span>',
+        );
         expect(
             decorateComposerText("@al", { emojiSrc, isMention: () => true }),
-        ).toBe('<span class="composer-mention">@al</span>');
+        ).toBe('<span class="composer-mention" spellcheck="false">@al</span>');
     });
 
     it("keeps a trailing newline visible", () => {
@@ -52,7 +54,7 @@ describe("decorateComposerText", () => {
 
     it("finds a token right after an underscore glued to a word", () => {
         expect(decorateComposerText("a_:blob:_", { emojiSrc })).toBe(
-            'a_<span class="composer-custom-emoji"><img src="https://x/blob.png" alt="" draggable="false" contenteditable="false" />:blob:</span>_',
+            'a_<span class="composer-custom-emoji" spellcheck="false"><img src="https://x/blob.png" alt="" draggable="false" contenteditable="false" />:blob:</span>_',
         );
     });
 
@@ -66,7 +68,7 @@ describe("decorateComposerText", () => {
                 mentionTokens,
             }),
         ).toBe(
-            'join <span class="composer-mention">#My Cool Channel</span>! today',
+            'join <span class="composer-mention" spellcheck="false">#My Cool Channel</span>! today',
         );
     });
 
@@ -79,7 +81,9 @@ describe("decorateComposerText", () => {
                 isMention,
                 mentionTokens,
             }),
-        ).toBe('hi <span class="composer-mention">@John Doe</span>, welcome');
+        ).toBe(
+            'hi <span class="composer-mention" spellcheck="false">@John Doe</span>, welcome',
+        );
     });
 
     it("picks the longest matching mention when one is a prefix of another", () => {
@@ -92,7 +96,7 @@ describe("decorateComposerText", () => {
                 mentionTokens,
             }),
         ).toBe(
-            'see <span class="composer-mention">#My Channel 2</span> and <span class="composer-mention">#My Channel</span>!',
+            'see <span class="composer-mention" spellcheck="false">#My Channel 2</span> and <span class="composer-mention" spellcheck="false">#My Channel</span>!',
         );
     });
 
@@ -105,7 +109,7 @@ describe("decorateComposerText", () => {
                 isMention,
                 mentionTokens,
             }),
-        ).toBe("join #My Cool today");
+        ).toBe('join <span spellcheck="false">#My</span> Cool today');
     });
 
     it("keeps markdown-like characters inside multi-word room names intact and escaped", () => {
@@ -118,7 +122,7 @@ describe("decorateComposerText", () => {
                 mentionTokens,
             }),
         ).toBe(
-            '<span class="composer-mention">#Q&amp;A *live*</span> and <span class="composer-mention">#foo_bar_baz</span>',
+            '<span class="composer-mention" spellcheck="false">#Q&amp;A *live*</span> and <span class="composer-mention" spellcheck="false">#foo_bar_baz</span>',
         );
     });
 });

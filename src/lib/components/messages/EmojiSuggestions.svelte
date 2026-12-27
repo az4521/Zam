@@ -8,6 +8,7 @@
     import { SUGGESTION_LIST_CLASS } from "./suggestionList";
     import { keepSelectedVisible } from "$lib/utils/keepSelectedVisible";
     import { EMOJI_THUMB_SIZE } from "$lib/utils/pickerThumbCache";
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import type { EmojiCandidate } from "$lib/utils/emojiAutocomplete";
 
     /** The pack sprite for a suggested emote. Reading the tick makes the row
@@ -44,12 +45,13 @@
         >
             {#if candidate.kind === "unicode"}
                 <span class="text-xl w-6 text-center flex-shrink-0"
-                    >{candidate.emoji}</span
+                    >{@html renderPlainTextWithTwemoji(
+                        candidate.emoji,
+                        "w-6 h-6 block",
+                    )}</span
                 >
                 <span class="text-sm text-zam-textPrimary truncate"
                     >:{candidate.name}:</span
-                >
-                <span class="text-xs text-zam-textMuted">{candidate.emoji}</span
                 >
             {:else}
                 {@const sprite = candidate.mxcUrl

@@ -826,6 +826,15 @@ describe("renderUserMentionNames", () => {
         expect(renderUserMentionNames(html, resolve)).toBe(html);
     });
 
+    it("does not double the @ of a name that starts with one", () => {
+        expect(
+            renderUserMentionNames(
+                '<a href="https://matrix.to/#/@bob:hs">@bob</a>',
+                () => "@Bobby",
+            ),
+        ).toContain(">@Bobby</a>");
+    });
+
     it("accepts the bare localpart as mention text", () => {
         expect(
             renderUserMentionNames(

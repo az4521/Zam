@@ -498,7 +498,7 @@ export function renderUserMentionNames(
             if (!label.startsWith("@") && label !== localpart) return m;
             const name = resolve(target.userId)?.trim();
             if (!name) return m;
-            return `${open}${escapeText(`@${name}`)}${close}`;
+            return `${open}${escapeText(name.startsWith("@") ? name : `@${name}`)}${close}`;
         },
     );
 }

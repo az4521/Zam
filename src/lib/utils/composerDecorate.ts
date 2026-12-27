@@ -91,7 +91,7 @@ function customEmojiHtml(
     if (!/^:[a-zA-Z0-9_+-]+:$/.test(token)) return null;
     const src = emojiSrc(token.slice(1, -1));
     if (!src) return null;
-    return `<span class="composer-custom-emoji"><img src="${escapeHtml(src)}" alt="" draggable="false" contenteditable="false" />${escapeHtml(token)}</span>`;
+    return `<span class="composer-custom-emoji" spellcheck="false"><img src="${escapeHtml(src)}" alt="" draggable="false" contenteditable="false" />${escapeHtml(token)}</span>`;
 }
 
 export function decorateComposerText(
@@ -117,7 +117,11 @@ export function decorateComposerText(
             (token.startsWith("@") || token.startsWith("#")) &&
             isMention(token)
         ) {
-            html += `<span class="composer-mention">${escapeHtml(token)}</span>`;
+            html += `<span class="composer-mention" spellcheck="false">${escapeHtml(token)}</span>`;
+        } else if (token.startsWith("@") || token.startsWith("#")) {
+            // A name still being typed, or one that is not a known member or
+            // room: it is not a pill, but the spell checker must not underline it.
+            html += `<span spellcheck="false">${escapeHtml(token)}</span>`;
         } else if (/^https?:\/\//i.test(token)) {
             html += `<span class="composer-link">${escapeHtml(token)}</span>`;
         } else if (token.startsWith("`")) {
