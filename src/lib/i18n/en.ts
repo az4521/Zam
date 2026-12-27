@@ -3135,8 +3135,9 @@ export const en = {
     "securitySettings.recoveryIsNotSetUp": "Recovery is not set up",
     "securitySettings.thisAccountHasNoRecoveryKey":
         "This account has no recovery key and no key backup until you finish the step below.",
-    "securitySettings.lostYourRecoveryKeyResetRecovery":
-        "Lost your recovery key? Reset recovery",
+    "securitySettings.turnOn": "Turn on",
+    "securitySettings.resetRecovery": "Reset recovery",
+    "securitySettings.lostYourRecoveryKey": "Lost your recovery key?",
     "securitySettings.resettingCreatesA": "Resetting creates a",
     "securitySettings.new": "new",
     "securitySettings.recoveryKeyAndReplacesYourCurrent":

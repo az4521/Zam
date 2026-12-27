@@ -2995,8 +2995,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Wiederherstellung ist nicht eingerichtet",
     "securitySettings.thisAccountHasNoRecoveryKey":
         "Dieses Konto hat keinen Wiederherstellungsschlüssel und kein Schlüssel-Backup, bis du den Schritt unten abschließt.",
-    "securitySettings.lostYourRecoveryKeyResetRecovery":
-        "Wiederherstellungsschlüssel verloren? Wiederherstellung zurücksetzen",
+    "securitySettings.turnOn": "Einschalten",
+    "securitySettings.resetRecovery": "Wiederherstellung zurücksetzen",
+    "securitySettings.lostYourRecoveryKey":
+        "Wiederherstellungsschlüssel verloren?",
     "securitySettings.resettingCreatesA": "Das Zurücksetzen erstellt einen",
     "securitySettings.new": "neuen",
     "securitySettings.recoveryKeyAndReplacesYourCurrent":

@@ -103,23 +103,23 @@
 </script>
 
 <section class="space-y-4">
-    <div>
-        <p class="text-sm font-medium text-zam-textPrimary">
+    <div class="space-y-1">
+        <h3 class="section-heading">
             {t("keyExportSettings.exportOrImportRoomKeys")}
-        </p>
-        <p class="text-xs text-zam-textMuted mt-1">
+        </h3>
+        <p class="text-xs text-zam-textMuted">
             {t("keyExportSettings.aKeyFileLetsAnotherApp")}
         </p>
     </div>
 
     <form
-        class="space-y-2"
+        class="px-3 md:px-3.5 space-y-2"
         onsubmit={(e) => {
             e.preventDefault();
             doExport();
         }}
     >
-        <p class="section-heading">
+        <p class="text-sm font-medium text-zam-textPrimary">
             {t("keyExportSettings.export")}
         </p>
         <input
@@ -167,13 +167,13 @@
     </form>
 
     <form
-        class="space-y-2"
+        class="px-3 md:px-3.5 space-y-2"
         onsubmit={(e) => {
             e.preventDefault();
             doImport();
         }}
     >
-        <p class="section-heading">
+        <p class="text-sm font-medium text-zam-textPrimary">
             {t("keyExportSettings.import")}
         </p>
         <input

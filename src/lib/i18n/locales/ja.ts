@@ -2825,8 +2825,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "securitySettings.recoveryIsNotSetUp": "リカバリーは設定されていません",
     "securitySettings.thisAccountHasNoRecoveryKey":
         "このアカウントにはリカバリーキーもキーバックアップもありません。以下の手順を完了してください。",
-    "securitySettings.lostYourRecoveryKeyResetRecovery":
-        "リカバリーキーを紛失した場合はリカバリーをリセット",
+    "securitySettings.turnOn": "オンにする",
+    "securitySettings.resetRecovery": "リカバリーをリセット",
+    "securitySettings.lostYourRecoveryKey": "リカバリーキーを紛失しましたか？",
     "securitySettings.resettingCreatesA": "リセットすると",
     "securitySettings.new": "新しい",
     "securitySettings.recoveryKeyAndReplacesYourCurrent":

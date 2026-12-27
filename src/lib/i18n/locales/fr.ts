@@ -2979,8 +2979,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "La récupération n'est pas configurée",
     "securitySettings.thisAccountHasNoRecoveryKey":
         "Ce compte n'a ni clé de récupération ni sauvegarde des clés tant que vous n'avez pas terminé l'étape ci-dessous.",
-    "securitySettings.lostYourRecoveryKeyResetRecovery":
-        "Clé de récupération perdue ? Réinitialiser la récupération",
+    "securitySettings.turnOn": "Activer",
+    "securitySettings.resetRecovery": "Réinitialiser la récupération",
+    "securitySettings.lostYourRecoveryKey":
+        "Vous avez perdu votre clé de récupération ?",
     "securitySettings.resettingCreatesA": "La réinitialisation crée une",
     "securitySettings.new": "nouvelle",
     "securitySettings.recoveryKeyAndReplacesYourCurrent":

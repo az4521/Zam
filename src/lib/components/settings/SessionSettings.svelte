@@ -453,30 +453,32 @@
                     : t("sessionSettings.unavailable")}</span
             >
         </div>
-        {#if deviceEd25519}
-            <p class="text-xs text-zam-textMuted">
-                {t("sessionSettings.thisDeviceSKey")}
-                <span
-                    class="font-mono text-zam-textPrimary break-all select-all"
-                    >{deviceEd25519}</span
-                >
-            </p>
-        {:else if cryptoActive}
-            <!-- An Ed25519 key is always this long, so the text takes the same
+        <div class="px-3 md:px-3.5">
+            {#if deviceEd25519}
+                <p class="text-xs text-zam-textMuted">
+                    {t("sessionSettings.thisDeviceSKey")}
+                    <span
+                        class="font-mono text-zam-textPrimary break-all select-all"
+                        >{deviceEd25519}</span
+                    >
+                </p>
+            {:else if cryptoActive}
+                <!-- An Ed25519 key is always this long, so the text takes the same
                  number of lines once the key is there. -->
-            <p class="text-xs text-zam-textMuted">
-                {t("sessionSettings.thisDeviceSKey")}
-                <span
-                    class="font-mono break-all opacity-20"
-                    aria-label={t("sessionSettings.loadingDeviceKey")}
-                    >{"0".repeat(43)}</span
-                >
-            </p>
-        {:else}
-            <p class="text-xs text-zam-textMuted">
-                {t("sessionSettings.endToEndEncryptionCouldNot")}
-            </p>
-        {/if}
+                <p class="text-xs text-zam-textMuted">
+                    {t("sessionSettings.thisDeviceSKey")}
+                    <span
+                        class="font-mono break-all opacity-20"
+                        aria-label={t("sessionSettings.loadingDeviceKey")}
+                        >{"0".repeat(43)}</span
+                    >
+                </p>
+            {:else}
+                <p class="text-xs text-zam-textMuted">
+                    {t("sessionSettings.endToEndEncryptionCouldNot")}
+                </p>
+            {/if}
+        </div>
     </section>
     <div>
         {#if cryptoActive}
@@ -513,7 +515,7 @@
         {/if}
     </div>
     <div
-        class="flex items-center justify-between gap-3"
+        class="flex items-center justify-between gap-3 px-3 md:px-3.5"
         data-setting-anchor="security-sessions"
     >
         <p class="text-xs text-zam-textMuted">
@@ -528,8 +530,10 @@
                 : t("sessionSettings.refresh")}</button
         >
     </div>
-    {#if error}<p class="text-sm text-zam-danger">{error}</p>{/if}
-    {#if verifyError}<p class="text-sm text-zam-danger">
+    {#if error}<p class="px-3 md:px-3.5 text-sm text-zam-danger">
+            {error}
+        </p>{/if}
+    {#if verifyError}<p class="px-3 md:px-3.5 text-sm text-zam-danger">
             {verifyError}
         </p>{/if}
     {#if current}
@@ -547,7 +551,7 @@
             })}
         </p>
         {#if loaded && others.length === 0}
-            <p class="text-sm text-zam-textMuted">
+            <p class="px-3 md:px-3.5 text-sm text-zam-textMuted">
                 {t("sessionSettings.noOtherSessionsYouReOnly")}
             </p>
         {:else}

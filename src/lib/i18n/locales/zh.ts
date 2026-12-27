@@ -2890,8 +2890,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "securitySettings.recoveryIsNotSetUp": "恢复未设置",
     "securitySettings.thisAccountHasNoRecoveryKey":
         "在你完成下面的步骤之前，此账户没有恢复密钥，也没有密钥备份。",
-    "securitySettings.lostYourRecoveryKeyResetRecovery":
-        "丢失了恢复密钥？重置恢复",
+    "securitySettings.turnOn": "开启",
+    "securitySettings.resetRecovery": "重置恢复",
+    "securitySettings.lostYourRecoveryKey": "丢失了恢复密钥？",
     "securitySettings.resettingCreatesA": "重置会创建一个",
     "securitySettings.new": "新的",
     "securitySettings.recoveryKeyAndReplacesYourCurrent":

@@ -3170,8 +3170,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "securitySettings.recoveryIsNotSetUp": "Відновлення не налаштовано",
     "securitySettings.thisAccountHasNoRecoveryKey":
         "Цей обліковий запис не має ключа відновлення й резервної копії ключів, доки ви не завершите крок нижче.",
-    "securitySettings.lostYourRecoveryKeyResetRecovery":
-        "Втратили ключ відновлення? Скиньте відновлення",
+    "securitySettings.turnOn": "Увімкнути",
+    "securitySettings.resetRecovery": "Скинути відновлення",
+    "securitySettings.lostYourRecoveryKey": "Втратили ключ відновлення?",
     "securitySettings.resettingCreatesA": "Скидання створює",
     "securitySettings.new": "новий",
     "securitySettings.recoveryKeyAndReplacesYourCurrent":

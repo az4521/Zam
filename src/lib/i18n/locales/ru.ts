@@ -3146,8 +3146,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "securitySettings.recoveryIsNotSetUp": "Восстановление не настроено",
     "securitySettings.thisAccountHasNoRecoveryKey":
         "У этой учётной записи нет ключа восстановления и резервной копии ключей, пока вы не выполните шаг ниже.",
-    "securitySettings.lostYourRecoveryKeyResetRecovery":
-        "Потеряли ключ восстановления? Сбросить восстановление",
+    "securitySettings.turnOn": "Включить",
+    "securitySettings.resetRecovery": "Сбросить восстановление",
+    "securitySettings.lostYourRecoveryKey": "Потеряли ключ восстановления?",
     "securitySettings.resettingCreatesA": "Сброс создаёт",
     "securitySettings.new": "новый",
     "securitySettings.recoveryKeyAndReplacesYourCurrent":

@@ -1982,8 +1982,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "securitySettings.recoveryIsNotSetUp": "ܦܘܪܩܢܐ ܠܐ ܝܠܗ ܡܛܘܝܒܐ",
     "securitySettings.thisAccountHasNoRecoveryKey":
         "ܗܢܐ ܚܘܫܒܢܐ ܠܝܬ ܠܗ ܩܠܝܕܐ ܕܦܘܪܩܢܐ ܘܠܐ ܢܘܣܚܐ ܕܒܣܬܪ ܕܩܠܝܕ̈ܐ ܗܕܝܡܐ ܕܡܫܠܡܬ ܕܪܓܐ ܕܠܬܚܬ.",
-    "securitySettings.lostYourRecoveryKeyResetRecovery":
-        "ܛܥܝܠܘܟ ܩܠܝܕܐ ܕܦܘܪܩܢܐ؟ ܚܕܬ ܦܘܪܩܢܐ",
     "securitySettings.resettingCreatesA": "ܚܘܕܬܐ ܒܪܝܐ",
     "securitySettings.new": "ܚܕܬܐ",
     "securitySettings.recoveryKeyAndReplacesYourCurrent":

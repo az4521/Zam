@@ -3149,8 +3149,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "securitySettings.recoveryIsNotSetUp": "A recuperação não está configurada",
     "securitySettings.thisAccountHasNoRecoveryKey":
         "Esta conta não tem chave de recuperação nem backup de chaves até você concluir a etapa abaixo.",
-    "securitySettings.lostYourRecoveryKeyResetRecovery":
-        "Perdeu sua chave de recuperação? Redefinir recuperação",
+    "securitySettings.turnOn": "Ativar",
+    "securitySettings.resetRecovery": "Redefinir recuperação",
+    "securitySettings.lostYourRecoveryKey": "Perdeu sua chave de recuperação?",
     "securitySettings.resettingCreatesA": "Redefinir cria uma",
     "securitySettings.new": "nova",
     "securitySettings.recoveryKeyAndReplacesYourCurrent":
