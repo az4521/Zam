@@ -30,6 +30,7 @@
     } from "$lib/matrix/client";
     import { ensurePackSheets, sheetImagesOf } from "$lib/matrix/packSheets";
     import { roomsState } from "$lib/stores/rooms.svelte";
+    import { prefetchGifs } from "$lib/stores/gifPrefetch";
     import type { PickerSearchBinding } from "$lib/utils/pickerSearch";
 
     interface Props {
@@ -106,6 +107,9 @@
     let slideStarted = $state(false);
     onMount(() => {
         preloadPickers();
+        // Opening the panel is intent: the GIF tab's first page starts loading
+        // now, so it is ready if the user switches to it.
+        prefetchGifs();
         requestAnimationFrame(() =>
             requestAnimationFrame(() =>
                 setTimeout(() => {

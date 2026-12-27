@@ -145,10 +145,17 @@
         type EmojiEntry,
     } from "$lib/data/emojis";
     import { lazyOnce } from "$lib/utils/lazyOnce";
+    import { prefetchGifs } from "$lib/stores/gifPrefetch";
     // Loaded the first time a picker opens, then reused (lazyOnce).
     const loadGifPicker = lazyOnce(
         () => import("$lib/components/ui/GifPicker.svelte"),
     );
+    // Pointing at the GIF button is the first sign that GIFs are wanted. Nothing
+    // is asked of the GIF provider before that.
+    function warmGifPicker() {
+        prefetchGifs();
+        void loadGifPicker().catch(() => {});
+    }
     const loadSoundPicker = lazyOnce(
         () => import("$lib/components/ui/SoundPicker.svelte"),
     );
@@ -4084,6 +4091,8 @@
                 <div class="flex-shrink-0">
                     <button
                         onclick={() => openPicker("gif")}
+                        onpointerenter={warmGifPicker}
+                        onfocus={warmGifPicker}
                         disabled={disabled || !!activeEdit}
                         class="icon-button {composerButton}"
                         title={t("messageInput.favouriteGifs")}

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { untrack } from "svelte";
     import { releaseDecoder } from "$lib/actions/releaseDecoder";
     import {
         resolveEventFavouriteUrl,
@@ -22,8 +23,14 @@
 
     let src = $state<string | null>(null);
 
+    // Keyed by the event, not the object. A parent rebuilds `source` whenever
+    // its item changes (a tag edit, a refreshed list), and a new object must
+    // not blank an image that is already showing.
+    const key = $derived(`${source.roomId}\n${source.eventId}`);
+
     $effect(() => {
-        const s = source;
+        void key;
+        const s = untrack(() => source);
         let live = true;
         src = null;
         void resolveEventFavouriteUrl(s).then((u) => {

@@ -13,6 +13,7 @@ import {
     GIF_CACHE_TTL_MS,
 } from "$lib/utils/gifCache";
 import { GIF_RESULT_CAP, pagesToDrop } from "$lib/utils/gifResultWindow";
+import { trendingPrefetch } from "$lib/utils/gifPrefetch";
 
 const DEBOUNCE_MS = 350;
 
@@ -45,6 +46,8 @@ class GifSearchState {
     loading = $state(false);
     error = $state<string | null>(null);
     exhausted = $state(false);
+    /** Goes up each time a page-1 load replaces the whole list. */
+    listVersion = $state(0);
     /** True when the results come from a plugin, not KLIPY. */
     pluginSource = $state(false);
 }
@@ -64,6 +67,8 @@ let cachedAt = 0;
  *  (once past GIF_RESULT_CAP) needs these to cut on page boundaries. */
 let pageLengths: number[] = [];
 
+/** Forget the held results. Only for a change of source: a search keeps the
+ *  shown list until its replacement arrives (see run). */
 function resetResults(): void {
     gifSearchState.items = [];
     gifSearchState.page = 1;
@@ -111,12 +116,21 @@ async function run(
     gifSearchState.query = query;
     gifSearchState.loading = true;
     gifSearchState.error = null;
-    // Fresh load: drop any stale exhaustion from a prior search so it can't
-    // survive into this request's in-flight window or an error.
-    // A fresh query clears the previous query's results up front.
-    if (!append) resetResults();
+    // A search keeps the shown list until the response replaces it, so a
+    // refresh changes tiles in place instead of blanking the grid first. The
+    // old list's exhaustion must not carry into this request, though.
+    if (!append) gifSearchState.exhausted = false;
+    const prefetched =
+        !append &&
+        page === 1 &&
+        !query.trim() &&
+        kind === "gifs" &&
+        source === KLIPY_SOURCE
+            ? trendingPrefetch.take()
+            : null;
     try {
-        const { items, hasNext } = await source.fetch(query, page, kind);
+        const { items, hasNext } =
+            prefetched ?? (await source.fetch(query, page, kind));
         if (seq !== requestSeq) return; // a newer request superseded this one
         if (append) {
             const seen = new Set(gifSearchState.items.map((i) => i.id));
@@ -128,6 +142,7 @@ async function run(
             dropLeadingPages(pagesToDrop(pageLengths, GIF_RESULT_CAP, 0));
         } else {
             gifSearchState.items = items;
+            gifSearchState.listVersion++;
             pageLengths = [items.length];
         }
         gifSearchState.page = page;

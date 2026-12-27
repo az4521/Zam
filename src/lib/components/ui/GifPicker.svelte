@@ -12,6 +12,10 @@
     /** Favourites whose site media failed to load this session: their stored
      *  copy is shown instead. */
     const directTileFailed = new SvelteSet<string>();
+    /** The grid's last measured width. A reopened picker starts from it, so its
+     *  first tiles land in their final columns instead of one column that
+     *  then re-flows. */
+    let lastMasonryWidth = 0;
 </script>
 
 <script lang="ts">
@@ -66,9 +70,9 @@
     import PickerPlaceholder from "$lib/components/ui/PickerPlaceholder.svelte";
     import type { PickerSearchBinding } from "$lib/utils/pickerSearch";
     import { COMPOSER_PICKER_SIZE } from "$lib/utils/pickerSize";
-    import { safeAspectRatio } from "$lib/utils/mediaDimensions";
     import {
         favouriteAspectStyle,
+        learnedGifAspect,
         learnGifAspect,
     } from "$lib/utils/gifAspect.svelte";
     import { overlayActionClass } from "$lib/utils/touchTargets";
@@ -79,7 +83,9 @@
         type NavKey,
     } from "$lib/utils/listboxNavigation";
     import { anchoredActiveIndex } from "$lib/utils/listboxAnchor";
-    import { distributeColumns, masonryColumnCount } from "$lib/utils/masonry";
+    import { masonryColumnCount } from "$lib/utils/masonry";
+    import { createColumnMemory, placeStably } from "$lib/utils/gifColumns";
+    import { tileAspectRatio, tileHeightRatio } from "$lib/utils/gifTileBox";
 
     interface Props {
         onSelect: (url: string) => void;
@@ -180,16 +186,36 @@
     // row is always the newest few and nothing but the list itself decides
     // where a tile sits; KLIPY results carry dimensions, so they balance by
     // height, and appending a page never moves the tiles already shown.
-    let masonryWidth = $state(0);
+    let masonryWidth = $state(lastMasonryWidth);
+    $effect(() => {
+        if (masonryWidth > 0) lastMasonryWidth = masonryWidth;
+    });
     const columnCount = $derived(masonryColumnCount(masonryWidth, 165, 4));
+    // Columns persist across renders (utils/gifColumns): a tile keeps its
+    // column when the list around it changes, so it is not remounted and its
+    // media is not reloaded.
+    const favouriteMemory = createColumnMemory();
+    const resultMemory = createColumnMemory();
     const favouriteColumns = $derived(
-        distributeColumns(visibleFavourites, columnCount),
-    );
-    const resultColumns = $derived(
-        distributeColumns(gifSearchState.items, columnCount, (r) =>
-            r.width > 0 && r.height > 0 ? r.height / r.width : 1,
+        placeStably(
+            visibleFavourites,
+            columnCount,
+            (g) => g.url,
+            () => 1,
+            favouriteMemory,
         ),
     );
+    const resultColumns = $derived(
+        placeStably(
+            gifSearchState.items,
+            columnCount,
+            (r) => r.id,
+            (r) => tileHeightRatio(r.width, r.height),
+            resultMemory,
+        ),
+    );
+    // Starred check per tile, without a scan of the favourites per tile.
+    const favouriteUrls = $derived(new Set(favourites.map((g) => g.url)));
 
     // --- Keyboard navigation over the results ------------------------------
     //
@@ -331,12 +357,12 @@
         pickUrl(gif.url);
     }
 
-    // KLIPY's width/height are typed as numbers but arrive as third-party JSON,
-    // so they are untrusted style input exactly like a remote event's info.w/h.
-    // No dimensions → no style at all (the grid falls back to natural size).
-    function gifAspectRatioStyle(w: unknown, h: unknown): string | undefined {
-        const ratio = safeAspectRatio(w, h, "");
-        return ratio ? `aspect-ratio: ${ratio}` : undefined;
+    // The tile's box is reserved before its image arrives: KLIPY's reported
+    // size (untrusted third-party JSON, validated by tileAspectRatio), else
+    // what an earlier load of this preview taught us, else square. Matches the
+    // height the column balance assumes, so nothing changes size on load.
+    function resultTileStyle(r: GifResult): string {
+        return `aspect-ratio: ${tileAspectRatio(r.width, r.height, learnedGifAspect(r.previewUrl))}`;
     }
 
     // Favourites starred before the picker sent klipy.com page links are keyed
@@ -462,6 +488,15 @@
             gridEl.scrollTop + gridEl.clientHeight >= gridEl.scrollHeight - 200;
         if (nearBottom) void loadMoreKeepingPlace();
     }
+
+    // The old list stays up until a search answers, so the new one would
+    // otherwise appear at the old scroll position.
+    $effect(() => {
+        void gifSearchState.listVersion;
+        untrack(() => {
+            if (gridEl && tab !== "favourites") gridEl.scrollTop = 0;
+        });
+    });
 
     // Dropping the oldest page removes tiles above the viewport, which moves
     // everything below them up. Pin the tile at the top of the view to its old
@@ -1065,6 +1100,9 @@
                             {#each column as placed (placed.item.id)}
                                 {@const r = placed.item}
                                 {@const idx = placed.idx}
+                                {@const starred = favouriteUrls.has(
+                                    gifSendUrl(r),
+                                )}
                                 <div
                                     class="relative group/gif mb-1"
                                     data-tile={r.id}
@@ -1098,10 +1136,7 @@
                                                 use:gifTileVideo={r.previewVideoUrl}
                                                 poster={r.previewPosterUrl}
                                                 class="w-full h-auto block rounded bg-zam-backgroundTertiary pointer-events-none"
-                                                style={gifAspectRatioStyle(
-                                                    r.width,
-                                                    r.height,
-                                                )}
+                                                style={resultTileStyle(r)}
                                                 autoplay
                                                 muted
                                                 loop
@@ -1116,10 +1151,21 @@
                                                 class="w-full h-auto block rounded bg-zam-backgroundTertiary"
                                                 loading="lazy"
                                                 decoding="async"
-                                                style={gifAspectRatioStyle(
-                                                    r.width,
-                                                    r.height,
-                                                )}
+                                                style={resultTileStyle(r)}
+                                                onload={(e) => {
+                                                    if (
+                                                        r.width > 0 &&
+                                                        r.height > 0
+                                                    )
+                                                        return;
+                                                    const img =
+                                                        e.currentTarget as HTMLImageElement;
+                                                    learnGifAspect(
+                                                        r.previewUrl,
+                                                        img.naturalWidth,
+                                                        img.naturalHeight,
+                                                    );
+                                                }}
                                             />
                                         {/if}
                                     </button>
@@ -1128,16 +1174,12 @@
                                             e.stopPropagation();
                                             toggleStar(r);
                                         }}
-                                        title={isFavouriteGif(gifSendUrl(r))
+                                        title={starred
                                             ? t("common.removeFromFavourites")
                                             : t("common.addToFavourites")}
                                         aria-label={t("gifPicker.favourite")}
-                                        aria-pressed={isFavouriteGif(
-                                            gifSendUrl(r),
-                                        )}
-                                        class="absolute top-1 end-1 transition-opacity {favBtnClass} {isFavouriteGif(
-                                            gifSendUrl(r),
-                                        )
+                                        aria-pressed={starred}
+                                        class="absolute top-1 end-1 transition-opacity {favBtnClass} {starred
                                             ? 'text-zam-warning opacity-100'
                                             : activeIndex === idx
                                               ? 'text-white opacity-100'
