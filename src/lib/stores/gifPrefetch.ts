@@ -8,6 +8,7 @@ import {
     PREFETCH_IMAGE_COUNT,
     preloadUrlsFor,
     trendingPrefetch,
+    warmImages,
 } from "$lib/utils/gifPrefetch";
 
 /**
@@ -21,12 +22,7 @@ export function prefetchGifs(): void {
     trendingPrefetch.start(async () => {
         const page = await KLIPY_SOURCE.fetch("", 1, "gifs");
         if (settingsState.gifPickerMedia !== "homeserver") {
-            for (const url of preloadUrlsFor(
-                page.items,
-                PREFETCH_IMAGE_COUNT,
-            )) {
-                new Image().src = url;
-            }
+            warmImages(preloadUrlsFor(page.items, PREFETCH_IMAGE_COUNT));
         }
         return page;
     });

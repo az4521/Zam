@@ -588,6 +588,7 @@ import {
 } from "$lib/matrix/crypto";
 import { deletePackSheets } from "$lib/matrix/packSheets";
 import { deleteProfileCache } from "$lib/matrix/profileCacheStore";
+import { deleteFavouriteStillCache } from "$lib/matrix/favouriteStillStore";
 export { getCachedDeviceDisplayNames };
 import { mxcToHttp, resetMediaUploadSizeLimit, sendFile } from "./media";
 import { getCryptoDbName } from "$lib/utils/cryptoStore";
@@ -837,6 +838,7 @@ export async function deleteStoredAccountData(
         deleteMediaSizes(key),
         deletePackSheets(userId),
         deleteProfileCache(userId),
+        deleteFavouriteStillCache(userId),
     ]);
 }
 
@@ -2996,6 +2998,7 @@ export async function logout(): Promise<void> {
             void deletePackSheets(userId);
             // Other people's profile fields are account-scoped too.
             void deleteProfileCache(userId);
+            void deleteFavouriteStillCache(userId);
         }
         resetRoomListCache();
         resetHierarchyCache();

@@ -86,6 +86,24 @@
     import { masonryColumnCount } from "$lib/utils/masonry";
     import { createColumnMemory, placeStably } from "$lib/utils/gifColumns";
     import { tileAspectRatio, tileHeightRatio } from "$lib/utils/gifTileBox";
+    import { getClient } from "$lib/matrix/runtime";
+    import {
+        favouriteStillViews,
+        forgetFavouriteStills,
+        listStoredStillUrls,
+        loadFavouriteStillViews,
+        rememberFavouriteStill,
+    } from "$lib/matrix/favouriteStillStore";
+    import {
+        captureStill,
+        runWhenIdle,
+    } from "$lib/utils/favouriteStillCapture";
+    import {
+        FAVOURITE_STILL_MAX_COUNT,
+        staleStillUrls,
+        stillCaptureAllowed,
+    } from "$lib/utils/favouriteStillRules";
+    import { corsModeFor } from "$lib/utils/gifCorsHosts";
 
     interface Props {
         onSelect: (url: string) => void;
@@ -190,32 +208,166 @@
     $effect(() => {
         if (masonryWidth > 0) lastMasonryWidth = masonryWidth;
     });
+    // Read synchronously as the grid mounts, before the first paint, so the
+    // columns are placed for their real width. bind:clientWidth keeps it
+    // current after that. Columns are not drawn until there is a width (see
+    // the grids below), so no tile lands in a one-column guess first.
+    function seedMasonryWidth(node: HTMLElement) {
+        masonryWidth = node.clientWidth;
+    }
+    // The first tiles' stills load first; the rest wait their turn.
+    const EAGER_STILLS = 8;
     const columnCount = $derived(masonryColumnCount(masonryWidth, 165, 4));
     // Columns persist across renders (utils/gifColumns): a tile keeps its
     // column when the list around it changes, so it is not remounted and its
     // media is not reloaded.
     const favouriteMemory = createColumnMemory();
     const resultMemory = createColumnMemory();
+    // No columns until the grid is measured: a guessed single column would be
+    // torn down and rebuilt in the real ones a frame later.
     const favouriteColumns = $derived(
-        placeStably(
-            visibleFavourites,
-            columnCount,
-            (g) => g.url,
-            () => 1,
-            favouriteMemory,
-        ),
+        masonryWidth > 0
+            ? placeStably(
+                  visibleFavourites,
+                  columnCount,
+                  (g) => g.url,
+                  () => 1,
+                  favouriteMemory,
+              )
+            : [],
     );
     const resultColumns = $derived(
-        placeStably(
-            gifSearchState.items,
-            columnCount,
-            (r) => r.id,
-            (r) => tileHeightRatio(r.width, r.height),
-            resultMemory,
-        ),
+        masonryWidth > 0
+            ? placeStably(
+                  gifSearchState.items,
+                  columnCount,
+                  (r) => r.id,
+                  (r) => tileHeightRatio(r.width, r.height),
+                  resultMemory,
+              )
+            : [],
     );
     // Starred check per tile, without a scan of the favourites per tile.
     const favouriteUrls = $derived(new Set(favourites.map((g) => g.url)));
+
+    // --- On-device still cache of favourites (see favouriteStillStore) -----
+    // A favourite's stored still is its tile's still until its own media is
+    // there. A still is captured from a tile that has already painted, once.
+    const stillsPending = new Set<string>();
+
+    function storedStillOf(url: string): string | undefined {
+        return favouriteStillViews.get(url)?.src;
+    }
+
+    /** The box of a favourite tile before its image: its own size, else the
+     *  size its stored still was captured at, else nothing. */
+    function favouriteBox(gif: FavouriteGif): string {
+        const own = favouriteAspectStyle(gif);
+        if (own) return own;
+        const view = favouriteStillViews.get(gif.url);
+        return view && view.width > 0 && view.height > 0
+            ? `aspect-ratio: ${view.width} / ${view.height}`
+            : "";
+    }
+
+    function accountId(): string | null {
+        return getClient()?.getUserId() ?? null;
+    }
+
+    /** Capture a favourite's still from what its tile shows. `els` are tried
+     *  in order (a video's decoded frame, then its still). Runs once per
+     *  favourite, when idle. Stored only if the same account is still signed
+     *  in when the encode finishes, and the favourite is still starred and
+     *  within the cap then. */
+    function rememberStill(
+        url: string,
+        els: (HTMLImageElement | HTMLVideoElement)[],
+    ) {
+        const account = accountId();
+        if (!account || favouriteStillViews.has(url) || stillsPending.has(url))
+            return;
+        stillsPending.add(url);
+        runWhenIdle(async () => {
+            try {
+                const still = await captureStill(els);
+                if (!still || accountId() !== account) return;
+                const rank = favouritesState.gifs.findIndex(
+                    (g) => g.url === url,
+                );
+                if (
+                    !stillCaptureAllowed(
+                        favouriteStillViews.size,
+                        FAVOURITE_STILL_MAX_COUNT,
+                        rank,
+                    )
+                )
+                    return;
+                rememberFavouriteStill(
+                    account,
+                    url,
+                    still.mime,
+                    still.bytes,
+                    still.width,
+                    still.height,
+                );
+            } finally {
+                stillsPending.delete(url);
+            }
+        });
+    }
+
+    /** Elements that can give a still of a tile: its video, then its images. */
+    function stillSources(
+        el: HTMLElement,
+    ): (HTMLImageElement | HTMLVideoElement)[] {
+        const out: (HTMLImageElement | HTMLVideoElement)[] = [];
+        if (el instanceof HTMLVideoElement) out.push(el);
+        for (const img of el.parentElement?.querySelectorAll("img") ?? [])
+            out.push(img);
+        return out;
+    }
+
+    // Hosts that send CORS headers get crossorigin; a load that fails with it
+    // is retried once without it before the tile gives up.
+    const noCorsUrls = new SvelteSet<string>();
+    function corsFor(url: string | undefined): "anonymous" | undefined {
+        return url && !noCorsUrls.has(url) ? corsModeFor(url) : undefined;
+    }
+    /** True when a retry without CORS has started (the caller then does not
+     *  count the load as failed). */
+    function retryWithoutCors(e: Event, url: string | undefined): boolean {
+        const el = e.currentTarget as HTMLImageElement | HTMLVideoElement;
+        if (!url || !el.hasAttribute("crossorigin") || noCorsUrls.has(url))
+            return false;
+        noCorsUrls.add(url);
+        el.removeAttribute("crossorigin");
+        el.src = url;
+        return true;
+    }
+
+    // Load the account's stills once (local reads), and drop the stored stills
+    // of favourites that are gone. Nothing is dropped before the list has
+    // loaded, or while it is locked.
+    $effect(() => {
+        void favouriteUrls;
+        untrack(() => {
+            const account = accountId();
+            if (!account) return;
+            void loadFavouriteStillViews(account).then(async () => {
+                const stored = await listStoredStillUrls(account);
+                // Read the list now, not the one this effect ran with: a star
+                // made meanwhile must not lose its still.
+                const current = new Set(favouritesState.gifs.map((g) => g.url));
+                const stale = staleStillUrls(
+                    stored,
+                    current,
+                    favouritesState.loaded,
+                    favouritesState.locked,
+                );
+                if (stale.length) forgetFavouriteStills(account, stale);
+            });
+        });
+    });
 
     // --- Keyboard navigation over the results ------------------------------
     //
@@ -472,6 +624,20 @@
                     ? { width: r.width, height: r.height }
                     : {}),
             });
+        // The tile on screen already shows this GIF: keep its still.
+        const shown = Array.from(
+            document.querySelectorAll<HTMLImageElement | HTMLVideoElement>(
+                `[data-tile="${CSS.escape(r.id)}"] video, [data-tile="${CSS.escape(r.id)}"] [data-still]`,
+            ),
+        ).sort(
+            (a, b) =>
+                Number(!(a instanceof HTMLVideoElement)) -
+                Number(!(b instanceof HTMLVideoElement)),
+        );
+        if (shown.length) {
+            const els = shown;
+            queueMicrotask(() => rememberStill(url, els));
+        }
     }
 
     // Favourite videos that are granted playback (in or near view, or hovered).
@@ -819,6 +985,7 @@
                     role="group"
                     aria-label={t("gifPicker.favourites")}
                     bind:clientWidth={masonryWidth}
+                    use:seedMasonryWidth
                 >
                     {#each favouriteColumns as column, c (c)}
                         <div class="flex-1 min-w-0">
@@ -863,9 +1030,8 @@
                                                  box, so nothing shifts. -->
                                                 <div
                                                     class="w-full block rounded bg-zam-backgroundTertiary"
-                                                    style={favouriteAspectStyle(
-                                                        gif,
-                                                    ) || "aspect-ratio: 1"}
+                                                    style={favouriteBox(gif) ||
+                                                        "aspect-ratio: 1"}
                                                 ></div>
                                             {:else}
                                                 <FavouriteFileImg
@@ -873,6 +1039,13 @@
                                                         gif.source,
                                                     )!}
                                                     video={!!gif.video}
+                                                    still={storedStillOf(
+                                                        gif.url,
+                                                    )}
+                                                    onready={(el) =>
+                                                        rememberStill(gif.url, [
+                                                            el,
+                                                        ])}
                                                     class="w-full h-auto block rounded bg-zam-backgroundTertiary pointer-events-none"
                                                     style={favouriteAspectStyle(
                                                         gif,
@@ -907,53 +1080,143 @@
                                                 aria-hidden="true"
                                             ></video>
                                         {:else if tile.previewVideoUrl}
-                                            <video
-                                                use:gifTileVideo={favouriteTileUrl(
-                                                    tile.previewVideoUrl,
-                                                )}
-                                                poster={tile.previewUrl !==
-                                                tile.previewVideoUrl
-                                                    ? favouriteTileUrl(
-                                                          tile.previewUrl,
-                                                      )
-                                                    : undefined}
-                                                onerror={() =>
-                                                    directFailed(gif, tile)}
-                                                class="w-full h-auto block rounded bg-zam-backgroundTertiary pointer-events-none"
-                                                style={favouriteAspectStyle(
-                                                    gif,
-                                                )}
-                                                autoplay
-                                                muted
-                                                loop
-                                                playsinline
-                                                disablepictureinpicture
-                                                aria-hidden="true"
-                                            ></video>
+                                            <!-- A still under the video, which
+                                             shows once it has a frame: the box
+                                             is never blank. -->
+                                            <div
+                                                class="relative w-full rounded overflow-hidden bg-zam-backgroundTertiary pointer-events-none"
+                                                style={favouriteBox(gif) ||
+                                                    "aspect-ratio: 1"}
+                                            >
+                                                {#if storedStillOf(gif.url) || tile.previewUrl !== tile.previewVideoUrl}
+                                                    <img
+                                                        src={storedStillOf(
+                                                            gif.url,
+                                                        ) ??
+                                                            favouriteTileUrl(
+                                                                tile.previewUrl,
+                                                            )}
+                                                        alt=""
+                                                        class="absolute inset-0 w-full h-full block"
+                                                        loading={idx <
+                                                        EAGER_STILLS
+                                                            ? "eager"
+                                                            : "lazy"}
+                                                        fetchpriority={idx <
+                                                        EAGER_STILLS
+                                                            ? "high"
+                                                            : "auto"}
+                                                        decoding="async"
+                                                    />
+                                                {/if}
+                                                <video
+                                                    use:gifTileVideo={favouriteTileUrl(
+                                                        tile.previewVideoUrl,
+                                                    )}
+                                                    crossorigin={corsFor(
+                                                        favouriteTileUrl(
+                                                            tile.previewVideoUrl,
+                                                        ),
+                                                    )}
+                                                    onerror={(e) => {
+                                                        const u =
+                                                            favouriteTileUrl(
+                                                                tile.previewVideoUrl,
+                                                            );
+                                                        if (
+                                                            !retryWithoutCors(
+                                                                e,
+                                                                u,
+                                                            )
+                                                        )
+                                                            directFailed(
+                                                                gif,
+                                                                tile,
+                                                            );
+                                                    }}
+                                                    onloadeddata={(e) =>
+                                                        rememberStill(
+                                                            gif.url,
+                                                            stillSources(
+                                                                e.currentTarget,
+                                                            ),
+                                                        )}
+                                                    class="gif-tile-video absolute inset-0 w-full h-full block"
+                                                    autoplay
+                                                    muted
+                                                    loop
+                                                    playsinline
+                                                    disablepictureinpicture
+                                                    aria-hidden="true"
+                                                ></video>
+                                            </div>
                                         {:else}
-                                            <img
-                                                src={favouriteTileUrl(
-                                                    tile.previewUrl,
-                                                )}
-                                                onerror={() =>
-                                                    directFailed(gif, tile)}
-                                                alt=""
-                                                class="w-full h-auto block rounded bg-zam-backgroundTertiary"
-                                                loading="lazy"
-                                                decoding="async"
-                                                style={favouriteAspectStyle(
-                                                    gif,
-                                                )}
-                                                onload={(e) => {
-                                                    const img =
-                                                        e.currentTarget as HTMLImageElement;
-                                                    learnGifAspect(
-                                                        gif.previewUrl,
-                                                        img.naturalWidth,
-                                                        img.naturalHeight,
-                                                    );
-                                                }}
-                                            />
+                                            {@const realSrc = favouriteTileUrl(
+                                                tile.previewUrl,
+                                            )}
+                                            <!-- The stored still sits under the real image,
+                                             which is drawn on top once it has loaded, so an
+                                             animated GIF keeps animating. -->
+                                            <div
+                                                class="relative w-full rounded bg-zam-backgroundTertiary"
+                                                style={favouriteBox(gif) ||
+                                                    undefined}
+                                            >
+                                                {#if storedStillOf(gif.url)}
+                                                    <img
+                                                        src={storedStillOf(
+                                                            gif.url,
+                                                        )}
+                                                        alt=""
+                                                        class="absolute inset-0 w-full h-full block rounded"
+                                                        decoding="async"
+                                                    />
+                                                {/if}
+                                                <img
+                                                    src={realSrc}
+                                                    crossorigin={corsFor(
+                                                        realSrc,
+                                                    )}
+                                                    onerror={(e) => {
+                                                        if (
+                                                            !retryWithoutCors(
+                                                                e,
+                                                                realSrc,
+                                                            )
+                                                        )
+                                                            directFailed(
+                                                                gif,
+                                                                tile,
+                                                            );
+                                                    }}
+                                                    alt=""
+                                                    class="block w-full rounded {favouriteBox(
+                                                        gif,
+                                                    )
+                                                        ? 'absolute inset-0 h-full'
+                                                        : 'h-auto'}"
+                                                    loading={idx < EAGER_STILLS
+                                                        ? "eager"
+                                                        : "lazy"}
+                                                    fetchpriority={idx <
+                                                    EAGER_STILLS
+                                                        ? "high"
+                                                        : "auto"}
+                                                    decoding="async"
+                                                    onload={(e) => {
+                                                        const img =
+                                                            e.currentTarget as HTMLImageElement;
+                                                        learnGifAspect(
+                                                            gif.previewUrl,
+                                                            img.naturalWidth,
+                                                            img.naturalHeight,
+                                                        );
+                                                        rememberStill(gif.url, [
+                                                            img,
+                                                        ]);
+                                                    }}
+                                                />
+                                            </div>
                                         {/if}
                                         {#if gif.video}
                                             <span
@@ -1094,6 +1357,7 @@
                         ? t("common.searchResults")
                         : t("gifPicker.trending")}
                     bind:clientWidth={masonryWidth}
+                    use:seedMasonryWidth
                 >
                     {#each resultColumns as column, c (c)}
                         <div class="flex-1 min-w-0">
@@ -1128,46 +1392,115 @@
                                             idx}
                                         class="block w-full rounded overflow-hidden hover:opacity-80 transition-opacity"
                                     >
-                                        {#if r.previewVideoUrl}
-                                            <!-- Video, not the animated webp: webp only
-                                         starts animating once fully downloaded,
-                                         mp4 plays while it streams. -->
-                                            <video
-                                                use:gifTileVideo={r.previewVideoUrl}
-                                                poster={r.previewPosterUrl}
-                                                class="w-full h-auto block rounded bg-zam-backgroundTertiary pointer-events-none"
-                                                style={resultTileStyle(r)}
-                                                autoplay
-                                                muted
-                                                loop
-                                                playsinline
-                                                disablepictureinpicture
-                                                aria-hidden="true"
-                                            ></video>
-                                        {:else}
-                                            <img
-                                                src={r.previewUrl}
-                                                alt=""
-                                                class="w-full h-auto block rounded bg-zam-backgroundTertiary"
-                                                loading="lazy"
-                                                decoding="async"
-                                                style={resultTileStyle(r)}
-                                                onload={(e) => {
-                                                    if (
-                                                        r.width > 0 &&
-                                                        r.height > 0
-                                                    )
-                                                        return;
-                                                    const img =
-                                                        e.currentTarget as HTMLImageElement;
-                                                    learnGifAspect(
+                                        <!-- The box is sized first, then layered:
+                                         KLIPY's blurred preview (when it sent
+                                         one), the still, and for a video tile the
+                                         video on top, shown once it has a frame.
+                                         So the tile is never blank. -->
+                                        <div
+                                            class="relative w-full rounded overflow-hidden bg-zam-backgroundTertiary pointer-events-none"
+                                            style={resultTileStyle(r)}
+                                        >
+                                            {#if r.blurPreviewUrl}
+                                                <img
+                                                    src={r.blurPreviewUrl}
+                                                    alt=""
+                                                    class="absolute inset-0 w-full h-full block"
+                                                    decoding="async"
+                                                />
+                                            {/if}
+                                            {#if r.previewVideoUrl}
+                                                {@const still =
+                                                    r.previewPosterUrl ??
+                                                    (r.previewUrl !==
+                                                    r.previewVideoUrl
+                                                        ? r.previewUrl
+                                                        : undefined)}
+                                                {#if still}
+                                                    <img
+                                                        src={still}
+                                                        crossorigin={corsFor(
+                                                            still,
+                                                        )}
+                                                        onerror={(e) =>
+                                                            retryWithoutCors(
+                                                                e,
+                                                                still,
+                                                            )}
+                                                        data-still
+                                                        alt=""
+                                                        class="absolute inset-0 w-full h-full block"
+                                                        loading={idx <
+                                                        EAGER_STILLS
+                                                            ? "eager"
+                                                            : "lazy"}
+                                                        fetchpriority={idx <
+                                                        EAGER_STILLS
+                                                            ? "high"
+                                                            : "auto"}
+                                                        decoding="async"
+                                                    />
+                                                {/if}
+                                                <!-- Video, not the animated webp: webp only
+                                                 starts animating once fully downloaded,
+                                                 mp4 plays while it streams. -->
+                                                <video
+                                                    use:gifTileVideo={r.previewVideoUrl}
+                                                    crossorigin={corsFor(
+                                                        r.previewVideoUrl,
+                                                    )}
+                                                    onerror={(e) =>
+                                                        retryWithoutCors(
+                                                            e,
+                                                            r.previewVideoUrl,
+                                                        )}
+                                                    class="gif-tile-video absolute inset-0 w-full h-full block"
+                                                    autoplay
+                                                    muted
+                                                    loop
+                                                    playsinline
+                                                    disablepictureinpicture
+                                                    aria-hidden="true"
+                                                ></video>
+                                            {:else}
+                                                <img
+                                                    src={r.previewUrl}
+                                                    crossorigin={corsFor(
                                                         r.previewUrl,
-                                                        img.naturalWidth,
-                                                        img.naturalHeight,
-                                                    );
-                                                }}
-                                            />
-                                        {/if}
+                                                    )}
+                                                    onerror={(e) =>
+                                                        retryWithoutCors(
+                                                            e,
+                                                            r.previewUrl,
+                                                        )}
+                                                    data-still
+                                                    alt=""
+                                                    class="absolute inset-0 w-full h-full block"
+                                                    loading={idx < EAGER_STILLS
+                                                        ? "eager"
+                                                        : "lazy"}
+                                                    fetchpriority={idx <
+                                                    EAGER_STILLS
+                                                        ? "high"
+                                                        : "auto"}
+                                                    decoding="async"
+                                                    onload={(e) => {
+                                                        if (
+                                                            r.width > 0 &&
+                                                            r.height > 0
+                                                        )
+                                                            return;
+                                                        const img =
+                                                            e.currentTarget as HTMLImageElement;
+                                                        learnGifAspect(
+                                                            r.previewUrl,
+                                                            img.naturalWidth,
+                                                            img.naturalHeight,
+                                                        );
+                                                    }}
+                                                />
+                                            {/if}
+                                        </div>
                                     </button>
                                     <button
                                         onclick={(e) => {
@@ -1228,5 +1561,11 @@
     .search-input:focus {
         outline: none;
         border-color: rgb(var(--zam-accent-rgb) / 0.3);
+    }
+
+    /* A tile's video sits over its still and stays transparent until gifTileVideo
+       marks it as having a frame. Opacity changes at once, with no fade. */
+    .gif-tile-video:not([data-frame]) {
+        opacity: 0;
     }
 </style>

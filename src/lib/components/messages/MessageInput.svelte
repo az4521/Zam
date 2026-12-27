@@ -4146,6 +4146,11 @@
                     class="icon-button {composerButton}"
                     title={t("common.emoji")}
                     {disabled}
+                    onpointerdown={() => {
+                        // On touch this button opens the panel that holds the
+                        // GIFs: the press is intent, so the GIF tab starts now.
+                        if (interfaceState.isTouchscreen) prefetchGifs();
+                    }}
                 >
                     <Smile size={20} />
                 </button>

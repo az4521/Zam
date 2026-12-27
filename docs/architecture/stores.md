@@ -37,6 +37,26 @@ or first-seen profile is written. Own edits go through `setCachedProfile`. Sign-
 account delete that account's records (`logout`, `deleteStoredAccountData`). Cached content is read
 through the same accessors as fresh content.
 
+**Favourite GIF stills.** A small still of each starred GIF is kept in IndexedDB `zam-favourite-stills`
+(`matrix/favouriteStillStore.ts`, caps and eviction in `utils/favouriteStillRules.ts`): at most 200 stills
+and about 4 MB per account, longest edge 240 px. Each record is AES-GCM encrypted with a fresh IV under a
+non-extractable key kept in the same database, one key per account, and its account and url are the
+additional data, so a record cannot be moved. Stills are captured only from media the page already decoded
+and that a canvas can read: blob, data, same-origin, and the GIF hosts in `utils/gifCorsHosts.ts` (KLIPY,
+Tenor, GIPHY), whose tiles load them with `crossorigin` so the capture reuses the tile's request. Other
+cross-origin media stays with the browser's HTTP cache. Nothing is fetched to fill the cache, including with
+the homeserver media setting: only media the page already shows is read. A still comes from a video's decoded
+frame when there is one, else from its still image. Captures run when idle and are stored only if the same
+account is still signed in when the encode finishes, the favourite is still starred, and it is within the
+cap. A favourite's rank is its place in the newest-first list; at the cap only the 200 most recent favourites
+get stills, and eviction drops the least recently read still (`used` is set on read and on write). Stills are
+read when the picker opens and shown under their tile until the file is decoded; the real image is drawn on
+top, so animated GIFs keep animating. Object URLs are revoked when a favourite goes and on session teardown.
+A star is dropped only once the favourites list has loaded (`favouritesState.loaded`, set only for a value
+read, not for a locked or absent list) and is not locked. Writes check an epoch that sign-out bumps, so a
+capture that finishes after sign-out stores nothing. Sign-out and removing an account delete the account's
+stills and key (`deleteFavouriteStillCache`).
+
 **Never persist a session key by hand.** `matrix_session` (the pre-multi-account key) is read once
 at boot, migrated into the registry, and deleted. Per-account keys are namespaced `${base}:${userId}`
 by `src/lib/utils/scopedStorage.ts`, which also adopts and removes the pre-multi-account bare key on

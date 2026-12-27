@@ -356,6 +356,15 @@ export function resolveEventFavouriteUrl(
     return loadEventFavourite(source).then((found) => found?.url ?? null);
 }
 
+/** The object URL of a favourite already loaded this session, read without
+ *  waiting, or null when it has not settled. Lets a tile paint at once. */
+export function cachedEventFavouriteUrl(
+    source: EventFavouriteSource,
+): string | null {
+    const entry = eventFavourites.get(eventFavouriteKey(source));
+    return entry?.settled && entry.url ? entry.url : null;
+}
+
 /** The pointed-at GIF as a File, ready to attach to the composer. Carries the
  *  source event's media for reuse when it has some, and its file name. */
 export async function eventFavouriteFile(
