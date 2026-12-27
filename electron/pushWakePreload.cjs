@@ -8,20 +8,25 @@ const worker = navigator.serviceWorker.getRegistration("/").then((r) => {
 });
 worker.catch(() => {});
 
-ipcRenderer.on("push-wake:push", async (_e, id, data, shown) => {
-    const reply = (message) =>
-        ipcRenderer.send("push-wake:worker", id, message);
+/** Pass a message to the worker, and what it answers to the app as job `id`. */
+async function toWorker(id, message) {
     try {
         const active = await worker;
         const channel = new MessageChannel();
-        channel.port1.onmessage = (e) => reply(e.data);
-        active.postMessage({ type: "DESKTOP_PUSH", data, shown }, [
-            channel.port2,
-        ]);
+        channel.port1.onmessage = (e) =>
+            ipcRenderer.send("push-wake:worker", id, e.data);
+        active.postMessage(message, [channel.port2]);
     } catch (err) {
         console.error("[push]", err);
     }
-});
+}
+
+ipcRenderer.on("push-wake:push", (_e, id, data, shown) =>
+    toWorker(id, { type: "DESKTOP_PUSH", data, shown }),
+);
+ipcRenderer.on("push-wake:reply", (_e, id, reply) =>
+    toWorker(id, { type: "DESKTOP_REPLY", reply }),
+);
 
 ipcRenderer.on("push-wake:closed", async (_e, tag) => {
     try {

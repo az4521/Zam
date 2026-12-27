@@ -60,3 +60,20 @@ export function onDesktopPushStatus(
 export function onDesktopPushOpen(cb: (hash: string) => void): () => void {
     return bridge()?.onOpen(cb) ?? (() => {});
 }
+
+/** A reply typed into a notification that was shown before Zam opened. */
+export interface DesktopPushReply {
+    roomId: string;
+    eventId?: string;
+    userId: string;
+    text: string;
+    /** It did not go out: back into the composer with it, never sent. */
+    unsent: boolean;
+}
+
+/** Replies from such notifications. Returns an unsubscribe. */
+export function onDesktopPushReply(
+    cb: (reply: DesktopPushReply) => void,
+): () => void {
+    return bridge()?.onReply?.(cb) ?? (() => {});
+}

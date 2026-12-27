@@ -449,7 +449,7 @@
     import { consumeNativeDeclines } from "$lib/declinedInvites";
     import { decideNotificationRoute } from "$lib/utils/notificationRouting";
     import { parseDeepLinkHash } from "$lib/utils/deepLinkHash";
-    import { onDesktopPushOpen } from "$lib/desktopPush";
+    import { onDesktopPushOpen, onDesktopPushReply } from "$lib/desktopPush";
     import { shouldShowWhatsNew } from "$lib/utils/changelog";
     import {
         registerNotificationSurface,
@@ -2652,6 +2652,22 @@
                     link.eventId,
                 );
         });
+        const stopDesktopPushReply = onDesktopPushReply((r) => {
+            if (r.unsent)
+                void openUnsentReplyFromNotification(
+                    r.roomId,
+                    r.userId,
+                    r.text,
+                    r.eventId,
+                );
+            else
+                void quickReplyFromNotification(
+                    r.roomId,
+                    r.userId,
+                    r.text,
+                    r.eventId,
+                );
+        });
         // Web push notification taps (service worker) deep-link via postMessage.
         const onSwMessage = (e: MessageEvent) => {
             if (e.data?.type === "OPEN_ROOM" && e.data.roomId) {
@@ -3465,6 +3481,7 @@
             unsubThreadSummaries();
             unsubUpdateWatch();
             stopDesktopPushOpen();
+            stopDesktopPushReply();
             stopRichPresence();
             stopWatchingKeyboard();
             stopTrackingViewport();

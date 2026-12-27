@@ -81,6 +81,12 @@ up once an account with notifications on is there.
   `sygnal/zam_wns_pushkin.py` holds the Entra app's secret. `REMOTE_ID` in `windowsPush.cjs` is that
   app's enterprise application, so another Sygnal needs its own Entra app and its own build.
 - WNS gets event and room ids and counts, never content.
+- These notifications have a reply field (Electron has none on Linux). `pushWake.cjs` hands the reply to
+  the worker (`DESKTOP_REPLY`), which sends it with `pushReplyHeadless.ts`, as Android does, so Zam does
+  not open. One that did not go out comes back as "Reply not sent", and a click puts it in the composer.
+  Once the process has become the full app, the page sends replies instead (`desktop-push:reply`). After
+  the process has left (10 minutes), a reply typed in the Action Center reaches nobody.
+- To test it against a local homeserver, put https in front: the worker ignores http homeservers.
 
 ## Service worker (`static/sw.js`)
 

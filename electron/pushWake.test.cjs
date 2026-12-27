@@ -13,7 +13,14 @@ const tick = () => new Promise((r) => setImmediate(r));
 function rig({ openPage } = {}) {
     const timers = new Map();
     let timerId = 0;
-    const r = { sent: [], popups: [], opened: [], exits: 0, pageClosed: 0 };
+    const r = {
+        sent: [],
+        popups: [],
+        opened: [],
+        replies: [],
+        exits: 0,
+        pageClosed: 0,
+    };
     r.wake = createPushWake({
         openPage:
             openPage ??
@@ -27,6 +34,7 @@ function rig({ openPage } = {}) {
             return {
                 onClick: (cb) => (popup.click = cb),
                 onClose: (cb) => (popup.dismiss = cb),
+                onReply: (cb) => (popup.reply = cb),
                 close: () => {
                     popup.closed = true;
                     popup.dismiss();
@@ -34,6 +42,7 @@ function rig({ openPage } = {}) {
             };
         },
         onOpen: (d) => r.opened.push(d),
+        onReply: (d, text) => r.replies.push([d.roomId, text]),
         exit: () => r.exits++,
         setTimer: (fn, ms) => {
             timers.set(++timerId, { fn, ms });
@@ -100,6 +109,58 @@ test("a click opens the room, also after becoming the full app", async () => {
         ["!a", "!b"],
     );
     assert.equal(r.pageClosed, 1);
+    assert.deepEqual(r.delays(), []);
+});
+
+test("a reply goes out through the worker, without opening Zam", async () => {
+    const r = rig();
+    await r.wake.push(message);
+    r.show(1, "a", { roomId: "!a", eventId: "$a", userId: "@me" });
+    r.wake.fromWorker(1, { type: "done" });
+    r.popups[0].reply("  hello ");
+    await tick();
+    const [channel, id, sent] = r.sent.at(-1);
+    assert.equal(channel, "push-wake:reply");
+    assert.equal(sent.text, "hello");
+    assert.equal(sent.roomId, "!a");
+    assert.equal(sent.userId, "@me");
+    assert.match(sent.txnId, /^zam-notif-/);
+    assert.deepEqual(r.delays(), [60_000]);
+    r.wake.fromWorker(id, { type: "replied", ok: true });
+    assert.equal(r.popups.length, 1);
+    assert.deepEqual(r.delays(), [5_000]);
+    assert.deepEqual(r.opened, []);
+});
+
+test("a reply that did not go out is kept, for the composer", async () => {
+    const r = rig();
+    await r.wake.push(message);
+    r.show(1, "a", { roomId: "!a", userId: "@me" });
+    r.popups[0].reply("hello");
+    await tick();
+    r.wake.fromWorker(2, { type: "replied", ok: false });
+    assert.equal(r.popups[1].title, "Reply not sent");
+    assert.equal(r.popups[1].body, "hello");
+    r.popups[1].click();
+    assert.equal(r.opened[0].unsentReply, "hello");
+    assert.equal(r.opened[0].roomId, "!a");
+});
+
+test("opening Zam lets a reply finish; later ones go to the page", async () => {
+    const r = rig();
+    await r.wake.push(message);
+    r.show(1, "a", { roomId: "!a", userId: "@me" });
+    r.show(1, "b", { roomId: "!b", userId: "@me" });
+    r.popups[0].reply("first");
+    await tick();
+    r.wake.stop();
+    await tick();
+    assert.equal(r.pageClosed, 0);
+    r.wake.fromWorker(2, { type: "replied", ok: true });
+    await tick();
+    assert.equal(r.pageClosed, 1);
+    r.popups[1].reply("second");
+    assert.deepEqual(r.replies, [["!b", "second"]]);
     assert.deepEqual(r.delays(), []);
 });
 

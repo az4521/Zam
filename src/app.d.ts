@@ -533,6 +533,11 @@ declare global {
                     ) => void,
                 ) => () => void;
                 onOpen: (cb: (hash: string) => void) => () => void;
+                onReply?: (
+                    cb: (
+                        reply: import("$lib/desktopPush").DesktopPushReply,
+                    ) => void,
+                ) => () => void;
             };
             /** Hide every window from screen capture (setContentProtection).
              *  `supported` is false on Linux, where it does nothing. */

@@ -1136,6 +1136,10 @@ self.addEventListener("message", (event) => {
 		);
 		return;
 	}
+	if (event.data?.type === "DESKTOP_REPLY" && event.ports[0]) {
+		event.waitUntil(handleDesktopReply(event.data.reply, event.ports[0]));
+		return;
+	}
 	if (event.data?.type === "DESKTOP_PUSH_CLOSED") {
 		desktopShown.delete(event.data.tag);
 		return;
@@ -3597,7 +3601,16 @@ function useDesktopNotifications(port, shown) {
 		if (tag.startsWith("silent:")) return;
 		desktopPort?.postMessage({
 			type: "show",
-			notification: { tag, title, body: options.body || "", data },
+			notification: {
+				tag,
+				title,
+				body: options.body || "",
+				data,
+				canReply:
+					!!data.roomId &&
+					!!data.userId &&
+					!!options.actions?.some((a) => a.action === "reply"),
+			},
 		});
 	};
 	self.registration.getNotifications = async (filter) =>
@@ -3614,6 +3627,36 @@ async function handleDesktopPush(data, shown, port) {
 	} finally {
 		port.postMessage({ type: "done" });
 	}
+}
+
+/** A reply typed into a desktop notification. No page of the app is open, so it
+ *  is sent from here (src/lib/pushReplyHeadless.ts). */
+async function handleDesktopReply({ roomId, eventId, userId, text, txnId }, port) {
+	let sent = null;
+	try {
+		await authReady;
+		const headless = self.pushDecryptHeadless;
+		let session = sessionForAccount(userId);
+		if (session && sessionNeedsRefresh(session, Date.now())) {
+			session = (await refreshSwSession(session)) || session;
+		}
+		if (headless && session?.deviceId) {
+			sent = await headless.replyHeadless({
+				homeserverUrl: session.homeserverUrl,
+				accessToken: session.accessToken,
+				userId: session.userId,
+				deviceId: session.deviceId,
+				roomId,
+				eventId: eventId || undefined,
+				text,
+				txnId,
+				wasmUrl: new URL(headless.wasmPath, self.location.href).href,
+			});
+		}
+	} catch {
+		// Reported as not sent.
+	}
+	port.postMessage({ type: "replied", ok: !!sent });
 }
 
 // Quick-action handlers for notification actions (Reply / Mark as read).

@@ -5,6 +5,8 @@
 // once nothing is left to do; opening Zam or clicking a notification turns it
 // into the normal app (main.cjs startFullApp).
 
+const crypto = require("crypto");
+
 // A push normally follows the start at once.
 const FIRST_PUSH_MS = 15_000;
 const IDLE_EXIT_MS = 5_000;
@@ -16,6 +18,9 @@ const SHOWN_EXIT_MS = 10 * 60_000;
 const WORKER_ACK_MS = 10_000;
 // Longer than a ring (RING_AUTO_DISMISS_MS) plus the enrichment before it.
 const WORKER_DONE_MS = 90_000;
+// Longer than a reply takes at worst: key requests, and the wait for the crypto
+// store while a push is decrypted.
+const REPLY_MS = 60_000;
 
 /** The push-gateway body, or null when it is not one. */
 function parsePush(message) {
@@ -42,10 +47,15 @@ function isBadgePush(body) {
  * @param {object} deps
  * @param {() => Promise<{ send: (channel: string, ...args: unknown[]) => void,
  *   close: () => void }>} deps.openPage the hidden page, ready to receive
- * @param {(n: { title: string, body: string, silent: boolean }) => {
+ * @param {(n: { title: string, body: string, silent: boolean,
+ *   canReply: boolean }) => {
  *   onClick: (cb: () => void) => void, onClose: (cb: () => void) => void,
+ *   onReply: (cb: (text: string) => void) => void,
  *   close: () => void }} deps.showNotification
- * @param {(data: object) => void} deps.onOpen a notification was clicked
+ * @param {(data: object) => void} deps.onOpen a notification was clicked; with
+ *   `unsentReply` when it was the one about a reply that did not go out
+ * @param {(data: object, text: string) => void} deps.onReply a reply, once this
+ *   has become the full app, which then sends it
  * @param {() => void} deps.exit
  * @param {typeof setTimeout} [deps.setTimer]
  * @param {typeof clearTimeout} [deps.clearTimer]
@@ -54,6 +64,7 @@ function createPushWake({
     openPage,
     showNotification,
     onOpen,
+    onReply,
     exit,
     setTimer = setTimeout,
     clearTimer = clearTimeout,
@@ -78,10 +89,14 @@ function createPushWake({
         if (!working.size) armExit(shown.size ? SHOWN_EXIT_MS : IDLE_EXIT_MS);
     }
 
-    function show({ tag, title, body, silent, data }) {
-        if (stopped) return;
+    function show({ tag, title, body, silent, data, canReply }) {
         close(tag);
-        const popup = showNotification({ title, body, silent: !!silent });
+        const popup = showNotification({
+            title,
+            body,
+            silent: !!silent,
+            canReply: !!canReply,
+        });
         const entry = { popup, data: data || {} };
         shown.set(tag, entry);
         popup.onClick(() => {
@@ -89,11 +104,18 @@ function createPushWake({
             shown.delete(tag);
             onOpen(entry.data);
         });
+        popup.onReply((text) => {
+            if (shown.get(tag) !== entry || !text.trim()) return;
+            shown.delete(tag);
+            if (stopped) onReply(entry.data, text.trim());
+            else void reply(entry.data, text.trim());
+        });
         popup.onClose(() => {
             // Replaced or taken down by us: already forgotten.
             if (shown.get(tag) !== entry) return;
             shown.delete(tag);
             // Ends the worker's ring for a call.
+            if (stopped) return;
             page?.then((p) => p.send("push-wake:closed", tag)).catch(() => {});
             settle();
         });
@@ -110,8 +132,48 @@ function createPushWake({
         if (!job) return;
         clearTimer(job.timer);
         working.delete(id);
-        settle();
+        if (stopped) closePage();
+        else settle();
     }
+    /** Have the worker send a reply, without opening Zam. */
+    async function reply(data, text) {
+        const id = nextId++;
+        clearTimer(exitTimer);
+        working.set(id, {
+            reply: { data, text },
+            timer: setTimer(() => replied(id, false), REPLY_MS),
+        });
+        try {
+            page ??= openPage();
+            const p = await page;
+            if (working.has(id))
+                p.send("push-wake:reply", id, {
+                    roomId: data.roomId,
+                    eventId: data.eventId,
+                    userId: data.userId,
+                    text,
+                    txnId: `zam-notif-${crypto.randomUUID()}`,
+                });
+        } catch (err) {
+            console.error("[push] could not open the page:", err);
+            page = null;
+            replied(id, false);
+        }
+    }
+    function replied(id, ok) {
+        const job = working.get(id);
+        if (!job?.reply) return;
+        // It may have gone through after all, so never send it again unasked.
+        if (!ok)
+            show({
+                tag: `reply:${id}`,
+                title: "Reply not sent",
+                body: job.reply.text,
+                data: { ...job.reply.data, unsentReply: job.reply.text },
+            });
+        finish(id);
+    }
+
     /** The worker never answered: a message must still not go missing. */
     function fallBack(id) {
         const job = working.get(id);
@@ -158,7 +220,9 @@ function createPushWake({
 
     /** What the worker says about push `id`. */
     function fromWorker(id, message) {
-        if (stopped || !message) return;
+        if (!message) return;
+        // Then only the replies still on their way count.
+        if (stopped && message.type !== "replied") return;
         // Pushes that overlap share the newest one's port, so these can name
         // a push that is already done.
         if (message.type === "show") return show(message.notification);
@@ -170,6 +234,7 @@ function createPushWake({
             clearTimer(job.timer);
             job.timer = setTimer(() => finish(id), WORKER_DONE_MS);
         } else if (message.type === "done") finish(id);
+        else if (message.type === "replied") replied(id, message.ok === true);
     }
 
     /** Stop handling pushes, taking the hidden page down. Notifications stay
@@ -177,8 +242,16 @@ function createPushWake({
     function stop() {
         stopped = true;
         clearTimer(exitTimer);
-        for (const { timer } of working.values()) clearTimer(timer);
-        working.clear();
+        for (const [id, job] of working) {
+            if (job.reply) continue;
+            clearTimer(job.timer);
+            working.delete(id);
+        }
+        closePage();
+    }
+    /** Once stopped, but not before the replies on their way are out. */
+    function closePage() {
+        if (working.size) return;
         page?.then((p) => p.close()).catch(() => {});
         page = null;
     }

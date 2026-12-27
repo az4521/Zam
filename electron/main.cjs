@@ -1310,12 +1310,16 @@ function pushRoomHash({ roomId, eventId, userId }) {
 
 // Kept from being collected, which would lose the click, once pushWake is gone.
 const wakeNotifications = new Set();
-function showWakeNotification({ title, body, silent }) {
+function showWakeNotification({ title, body, silent, canReply }) {
     const icon = getNotificationIcon();
     const n = new Notification({
         title: clampText(title, 256),
         body: clampText(body, 1024),
         silent,
+        // Linux has no reply field.
+        ...(canReply && process.platform === "win32"
+            ? { hasReply: true, replyPlaceholder: "Reply…" }
+            : {}),
         ...(icon.isEmpty() ? {} : { icon }),
     });
     wakeNotifications.add(n);
@@ -1324,9 +1328,30 @@ function showWakeNotification({ title, body, silent }) {
     return {
         onClick: (cb) => n.on("click", cb),
         onClose: (cb) => n.on("close", cb),
+        onReply: (cb) =>
+            n.on("reply", (details, text) =>
+                cb(String(details?.reply ?? text ?? "")),
+            ),
         close: () => n.close(),
     };
 }
+
+// Replies for the page, kept until it is there to take them: `unsent` ones go
+// back into the composer, the others are sent.
+let wakeReplies = [];
+let pageTakesReplies = false;
+function replyInPage(reply) {
+    if (pageTakesReplies && mainWindow && !mainWindow.isDestroyed())
+        mainWindow.webContents.send("desktop-push:reply", reply);
+    else wakeReplies.push(reply);
+}
+ipcMain.on("desktop-push:takes-replies", (_e, takes) => {
+    pageTakesReplies = !!takes;
+    if (!takes) return;
+    const waiting = wakeReplies;
+    wakeReplies = [];
+    waiting.forEach(replyInPage);
+});
 
 async function openPushPage() {
     const url = await appUrl();
@@ -1351,24 +1376,37 @@ async function openPushPage() {
 }
 
 async function startPushWake() {
-    pushWake = createPushWake({
+    const wake = createPushWake({
         openPage: openPushPage,
         showNotification: showWakeNotification,
         exit: () => app.quit(),
+        onReply: ({ roomId, eventId, userId }, text) =>
+            replyInPage({ roomId, eventId, userId, text, unsent: false }),
         onOpen: (data) => {
+            const { roomId, eventId, userId, unsentReply } = data;
+            if (unsentReply)
+                replyInPage({
+                    roomId,
+                    eventId,
+                    userId,
+                    text: unsentReply,
+                    unsent: true,
+                });
             const hash = pushRoomHash(data);
             if (pushWake) startFullApp(hash);
             // Already the full app: the page takes the room from the address
             // the way it does at a start.
             else if (mainWindow && !mainWindow.isDestroyed()) {
                 showWindow();
-                if (hash)
+                if (hash && !unsentReply)
                     mainWindow.webContents.send("desktop-push:open", hash);
             }
         },
     });
+    pushWake = wake;
+    // Also once this is the full app, for a reply still on its way.
     ipcMain.on("push-wake:worker", (_e, id, message) =>
-        pushWake?.fromWorker(id, message),
+        wake.fromWorker(id, message),
     );
     try {
         if (!(await desktopPush.listen())) app.quit();

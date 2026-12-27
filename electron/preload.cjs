@@ -287,6 +287,16 @@ contextBridge.exposeInMainWorld("desktop", {
             ipcRenderer.on("desktop-push:open", h);
             return () => ipcRenderer.removeListener("desktop-push:open", h);
         },
+        // A reply typed into such a notification.
+        onReply: (cb) => {
+            const h = (_e, reply) => cb(reply);
+            ipcRenderer.on("desktop-push:reply", h);
+            ipcRenderer.send("desktop-push:takes-replies", true);
+            return () => {
+                ipcRenderer.removeListener("desktop-push:reply", h);
+                ipcRenderer.send("desktop-push:takes-replies", false);
+            };
+        },
     },
     // Hide every window from screenshots and recordings (main.cjs).
     captureProtection: {
