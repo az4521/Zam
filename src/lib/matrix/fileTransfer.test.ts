@@ -61,6 +61,9 @@ let tamper:
 const sfuless = new Set<string>();
 /** Users whose named SFU their homeserver doesn't advertise. */
 const rogueSfu = new Set<string>();
+/** Identities whose SFU answers their next token request with this status
+ *  (say matrix.org's lk-jwt-service refusing a slot or an OpenID token). */
+const refusedJoins = new Map<string, number>();
 /** Identities that say no when asked to connect directly. */
 const declines = new Set<string>();
 const consentAsked: { identity: string; fileTransfer: boolean }[] = [];
@@ -152,6 +155,11 @@ function fakeLivekit(identity: string) {
                 ? null
                 : { serviceUrl: "https://sfu.example", alias },
         joinHiddenSfuRoom: async (target: { alias: string }) => {
+            const status = refusedJoins.get(identity);
+            if (status !== undefined) {
+                refusedJoins.delete(identity);
+                throw new Error(`voice server rejected the join: ${status}`);
+            }
             if (!rooms.has(target.alias)) {
                 rooms.set(target.alias, new Map());
                 owners.set(target.alias, identity);
@@ -590,6 +598,7 @@ beforeEach(() => {
     owners.clear();
     sfuless.clear();
     rogueSfu.clear();
+    refusedJoins.clear();
     declines.clear();
     consentAsked.length = 0;
     directLog.length = 0;
@@ -1333,5 +1342,63 @@ describe("a direct transfer", () => {
         });
         expect(joinedBy(SENDER)).toEqual([]);
         expect(bob.store.fileTransfersState.views[0].failure).toBe("refused");
+    });
+
+    // matrix.org's lk-jwt-service answers a token request it won't grant with
+    // an error status, not a 404/405 that would send us to /sfu/get. A sender
+    // whose own SFU refuses must still reach the receiver by the direct link.
+    it.each([403, 502])(
+        "falls back to the direct link when the sender's SFU answers %i",
+        async (status) => {
+            refusedJoins.set(SENDER, status);
+            const alice = await session("@alice:x", "A");
+            const bob = await session("@bob:x", "B");
+            await alice.transfer.offerFile("!r:x", fileOf(2 * 1024 * 1024));
+            await acceptIn(bob, alice);
+            expect(sink.finished).toBe(1);
+            expect(sink.written.size).toBe(2);
+            await until(() =>
+                alice.store.fileTransfersState.views.some(
+                    (v) => v.phase === "done",
+                ),
+            );
+            // Still asked first: the direct link shows each its other's address.
+            expect(consentAsked).toEqual([
+                { identity: SENDER, fileTransfer: true },
+                { identity: RECEIVER, fileTransfer: true },
+            ]);
+            expect(directLog.map((d) => d.side)).toEqual([
+                "sender",
+                "receiver",
+            ]);
+            expect(joinedBy(SENDER)).toEqual([]);
+        },
+    );
+
+    it("still asks before connecting directly when the sender's SFU refuses", async () => {
+        refusedJoins.set(SENDER, 403);
+        declines.add(SENDER);
+        const alice = await session("@alice:x", "A");
+        const bob = await session("@bob:x", "B");
+        await alice.transfer.offerFile("!r:x", fileOf(1000));
+        await acceptIn(bob, alice);
+        expect(sink.finished).toBe(0);
+        expect(directLog).toEqual([]);
+        expect(sentBy(SENDER, FILE_CANCEL_TYPE)?.content.reason).toBe(
+            "declined",
+        );
+    });
+
+    it("still moves the file when the receiver's SFU refuses its token", async () => {
+        refusedJoins.set(RECEIVER, 502);
+        const alice = await session("@alice:x", "A");
+        const bob = await session("@bob:x", "B");
+        await alice.transfer.offerFile("!r:x", fileOf(1000));
+        await acceptIn(bob, alice);
+        // Its own room is out, so it joins only the sender's, and its
+        // acknowledgements go as to-device messages.
+        expect(joinedBy(RECEIVER)).toEqual(joinedBy(SENDER));
+        expect(sink.finished).toBe(1);
+        expect(sent.some((m) => m.type.endsWith(".ack"))).toBe(true);
     });
 });

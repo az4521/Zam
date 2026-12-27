@@ -729,26 +729,43 @@ async function serveRequest(
         };
         const alias = transferRoomAlias(randomToken());
         const target = await ownSfuTarget(alias);
-        let engine: TransferLink;
+        let engine: TransferLink | null = null;
         if (target) {
-            rooms = openLink(
+            const ownLink = openLink(
                 transferPeerIdentities(peer.userId, peer.deviceId, transferId),
                 session,
                 { roomId: offered.roomId, transferId },
             );
-            await rooms.joinOwn(target);
-            // Without it, acknowledgements still come over to-device messages.
-            const peerRoom = await receiverRoom;
-            if (peerRoom)
-                await rooms
-                    .joinPeer(peerRoom)
-                    .catch((err) =>
-                        console.warn("[file-transfer] receiver's room", err),
-                    );
-            accept.service_url = target.serviceUrl;
-            accept.alias = alias;
-            engine = macLink(rooms, await deriveMacKey(raw), 1);
-        } else {
+            try {
+                await ownLink.joinOwn(target);
+                rooms = ownLink;
+                // Without it, acknowledgements still come over to-device messages.
+                const peerRoom = await receiverRoom;
+                if (peerRoom)
+                    await ownLink
+                        .joinPeer(peerRoom)
+                        .catch((err) =>
+                            console.warn(
+                                "[file-transfer] receiver's room",
+                                err,
+                            ),
+                        );
+                engine = macLink(ownLink, await deriveMacKey(raw), 1);
+                accept.service_url = target.serviceUrl;
+                accept.alias = alias;
+            } catch (err) {
+                // Our SFU refused the token or can't be reached (matrix.org's
+                // lk-jwt-service, say). That ends this route, not the transfer:
+                // the direct link is the next one, and it asks the user first.
+                console.warn("[file-transfer] couldn't use our SFU", err);
+                ownLink.close();
+                rooms = null;
+                engine = null;
+                // Cancelled meanwhile: don't ask about another route.
+                if (session.abort.signal.aborted) throw new TransferCancelled();
+            }
+        }
+        if (!engine) {
             // No SFU of ours: connect to the receiver's device instead. A relayed
             // one that no TURN server can carry isn't worth asking the user about.
             if (relayOnly && !hasTurnRelay(await homeserverTurn()))
