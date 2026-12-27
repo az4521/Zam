@@ -105,6 +105,38 @@ arms and which collides with the drawer swipes. For the same reason full reloads
 logout, add account) use `location.replace` / `goto(..., { replaceState: true })` so they never
 stack history.
 
+## Mobile drawers
+
+Three phone drawers slide in over the chat: the left navigation drawer (`AppShell.svelte`), and
+the right-hand member list and pinned/media panel (`MessageArea.svelte`). All three follow the same
+pattern:
+
+- **Drag is DOM-only.** A recognised drag reports each translate to a `drawerFrame`
+  (`utils/drawerFrame.ts`). It writes `transform` on the drawer and `opacity` on the backdrop and
+  the edge shadow straight to the DOM, at most once per animation frame. No `$state` is written per
+  touchmove; `$state` changes only when the drag is recognised and when the settle starts.
+- **Settle starts from the finger.** On release the last position is written without a transition,
+  the layout is flushed, and then the target is written with the transition. The drawer, backdrop and
+  shadow share one duration and easing. The left drawer's duration is momentum-scaled
+  (`decideDrawerSnap`); the right-hand drawers use 0.3s.
+- **Rest values stay in the template.** The drawer's `style:transform` is driven by its rest
+  `$state` (so a remount starts correctly). Because `$state` only changes at a settle boundary,
+  Svelte never rewrites the transform mid-drag. Drawers use `style:` directives, never one
+  `style=` string, so a re-render cannot overwrite a frame write.
+- **Motion attribute.** `data-drawer-motion` is `"dragging"` while the finger moves a drawer and
+  `"settling"` while it animates, and is absent at rest. It also covers programmatic opens such as
+  the menu button. Plugins use it to hold video still.
+- **Inert.** A closed drawer is `inert` and `aria-hidden` (A11Y-02). Opening clears `inert` at once,
+  so a tap during the settle cannot fall through to the backdrop. Closing sets it only when the
+  settle ends, on `transitionend` for `transform`, with a timer fallback for reduced motion, a hidden
+  page or an interrupted transition.
+- **Backdrop and shadow.** The backdrop is solid black and fades from 0 to 0.5 opacity. It has no
+  pointer events while closed. The edge shadow is a static strip inside the drawer's layer, so
+  box-shadow never toggles on the moving element.
+
+The pure pieces live in `utils/drawerFrame.ts` (tested in `drawerFrame.test.ts`). The closed-state
+polarity is pinned by `drawerInert.wiring.test.ts`, which reads the markup.
+
 ## Settings
 
 `AppSettings.svelte` is a thin router over the panels in `components/settings/`. The pure

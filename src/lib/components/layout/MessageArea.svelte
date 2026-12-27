@@ -216,6 +216,12 @@
     import { pluginMount } from "$lib/plugins/pluginMount";
     import { rollupRoomThreadUnread } from "$lib/utils/threadUnread";
     import { isOffCanvasClosed } from "$lib/utils/drawerInert";
+    import {
+        blurEditableFocus,
+        createDrawerFrame,
+        DRAG_SLOP_PX,
+        type DrawerFrame,
+    } from "$lib/utils/drawerFrame";
     import { preventDefault } from "svelte/legacy";
     import { isPollStartEventType } from "$lib/utils/pollContent";
     import { isFileOfferEventType } from "$lib/utils/fileTransfer";
@@ -264,7 +270,7 @@
         callControlMode,
         isRecentlyLeftHere,
     } from "$lib/utils/voiceCall";
-    import { scrollBehavior } from "$lib/utils/motionPreference";
+    import { motionOK, scrollBehavior } from "$lib/utils/motionPreference";
     import {
         ANNOUNCE_DEBOUNCE_MS,
         EMPTY_ANNOUNCER,
@@ -1065,40 +1071,90 @@
             : "p-1.5 rounded",
     );
 
-    // Animated right drawer (mobile member list)
-    const MEMBER_WIDTH = 280;
+    // Animated right drawers (mobile member list and pinned panel)
+    // Both slide in from the right. While a finger moves one, the DOM is driven
+    // by a drawerFrame (see utils/drawerFrame.ts); $state is written only when
+    // the drag is recognised and when it settles.
+    const DRAWER_EASE = "cubic-bezier(0.4, 0, 0.2, 1)";
+    const DRAWER_SETTLE_MS = 300;
     // The side drawers always slide in from the right: the panel arrangement
     // is pinned left-to-right in every language (see the root below).
     const DIR = 1;
     const uiDir = localeInfo().dir;
+
+    // Animated right drawer (mobile member list)
+    const MEMBER_WIDTH = 280;
     let memberTranslate = $state(MEMBER_WIDTH);
     let isMemberDragging = $state(false);
+    let memberDrawerMotion: "dragging" | "settling" | null = $state(null);
+    // Inert while closed (A11Y-02). Opening clears it at once; closing sets it
+    // only after the slide, so a tap during the settle cannot fall through.
+    let memberInert = $state(true);
     let memberDragPending = false;
     let memberDragStartX = 0;
     let memberDragStartY = 0;
     let memberDragBase = 0;
+    let memberDragSlopDx = 0;
+    // Whether the member drag began with the list open (decides the release).
+    let memberDragStartedOpen = false;
+    let memberEl: HTMLElement | undefined = $state();
+    let memberBackdropEl: HTMLElement | undefined = $state();
+    let memberShadowEl: HTMLElement | undefined = $state();
+    let memberFrame: DrawerFrame | null = null;
 
     // Element the touch began on — used to detect swipes that should scroll a
     // wide code block / table natively rather than dragging a drawer open.
     let dragTarget: Element | null = null;
 
     $effect(() => {
-        if (!isMemberDragging) {
-            memberTranslate = showMemberList ? 0 : MEMBER_WIDTH;
-        }
+        const drawer = memberEl;
+        const backdrop = memberBackdropEl;
+        const shadow = memberShadowEl;
+        if (!drawer || !backdrop || !shadow) return;
+        const frame = untrack(() =>
+            createDrawerFrame({
+                drawer,
+                backdrop,
+                shadow,
+                width: () => MEMBER_WIDTH,
+                initial: untrack(() => memberTranslate),
+            }),
+        );
+        memberFrame = frame;
+        return () => {
+            frame.destroy();
+            if (memberFrame === frame) memberFrame = null;
+        };
     });
 
-    const memberBackdropOpacity = $derived(
-        isMobile ? ((MEMBER_WIDTH - memberTranslate) / MEMBER_WIDTH) * 0.5 : 0,
-    );
+    /** Animate the member list to `target` (0 open, MEMBER_WIDTH closed). */
+    function settleMember(target: number) {
+        if (target === 0) memberInert = false;
+        memberTranslate = target;
+        memberDrawerMotion = "settling";
+        if (!memberFrame) {
+            memberDrawerMotion = null;
+            memberInert = isOffCanvasClosed(target, MEMBER_WIDTH);
+            return;
+        }
+        memberFrame.settle(target, {
+            durationMs: motionOK() ? DRAWER_SETTLE_MS : 0,
+            easing: DRAWER_EASE,
+            onDone: () => {
+                memberDrawerMotion = null;
+                memberInert = isOffCanvasClosed(target, MEMBER_WIDTH);
+            },
+        });
+    }
 
-    // Right-hand drawer: it parks at +MEMBER_WIDTH when closed and opens at 0.
-    // It stays mounted while closed, so without this a hardware keyboard tabs
-    // into invisible controls (audit A11Y-02). Same notion as the box-shadow
-    // gate in the markup (`memberTranslate >= MEMBER_WIDTH`).
-    const memberDrawerClosed = $derived(
-        isOffCanvasClosed(memberTranslate, MEMBER_WIDTH),
-    );
+    $effect(() => {
+        const open = showMemberList;
+        untrack(() => {
+            if (!isMemberDragging) settleMember(open ? 0 : MEMBER_WIDTH);
+        });
+    });
+
+    const memberBackdropRest = $derived(memberTranslate === 0 ? 0.5 : 0);
 
     function memberDragMove(e: TouchEvent) {
         if (!memberDragPending && !isMemberDragging) return;
@@ -1109,7 +1165,7 @@
             cleanupMemberListeners();
             if (isMemberDragging) {
                 isMemberDragging = false;
-                memberTranslate = memberDragBase;
+                settleMember(memberDragStartedOpen ? 0 : MEMBER_WIDTH);
             }
             return;
         }
@@ -1119,7 +1175,8 @@
         const dy = touch.clientY - memberDragStartY;
 
         if (memberDragPending) {
-            if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+            if (Math.abs(dx) < DRAG_SLOP_PX && Math.abs(dy) < DRAG_SLOP_PX)
+                return;
             if (Math.abs(dy) > Math.abs(dx)) {
                 memberDragPending = false;
                 cleanupMemberListeners();
@@ -1141,14 +1198,23 @@
             }
             memberDragPending = false;
             isMemberDragging = true;
-            (document.activeElement as HTMLElement)?.blur();
+            memberDrawerMotion = "dragging";
+            memberDragSlopDx = dx > 0 ? DRAG_SLOP_PX : -DRAG_SLOP_PX;
+            if (openingGesture) memberInert = false;
+            memberDragBase = memberFrame?.beginDrag() ?? memberDragBase;
+            blurEditableFocus();
         }
 
         if (isMemberDragging) {
             e.preventDefault();
-            memberTranslate = Math.max(
-                0,
-                Math.min(MEMBER_WIDTH, memberDragBase + dx),
+            memberFrame?.move(
+                Math.max(
+                    0,
+                    Math.min(
+                        MEMBER_WIDTH,
+                        memberDragBase + dx - memberDragSlopDx,
+                    ),
+                ),
             );
         }
     }
@@ -1158,12 +1224,15 @@
         cleanupMemberListeners();
         if (!isMemberDragging) return;
         isMemberDragging = false;
-        const progress = (MEMBER_WIDTH - memberTranslate) / MEMBER_WIDTH;
-        const startedOpen = memberDragBase === 0;
+        // The release decision uses the finger's final position, even if its
+        // frame has not run yet.
+        const current = memberFrame?.latest ?? memberTranslate;
+        const progress = (MEMBER_WIDTH - current) / MEMBER_WIDTH;
+        const startedOpen = memberDragStartedOpen;
         const open = startedOpen ? progress >= 0.75 : progress > 0.25;
         if (open) openSidebar("members", () => {});
         else if (interfaceState.sidebar === "members") closeSidebar();
-        memberTranslate = open ? 0 : MEMBER_WIDTH;
+        settleMember(open ? 0 : MEMBER_WIDTH);
     }
 
     function cleanupMemberListeners() {
@@ -1186,6 +1255,7 @@
             return;
         memberDragStartX = e.touches[0].clientX;
         memberDragStartY = e.touches[0].clientY;
+        memberDragStartedOpen = showMemberList;
         memberDragBase = showMemberList ? 0 : MEMBER_WIDTH;
         memberDragPending = true;
         document.addEventListener("touchmove", memberDragMove, {
@@ -1206,10 +1276,60 @@
     let PINNED_WIDTH = $state(PINNED_WIDTH_DEFAULT);
     let pinnedTranslate = $state(PINNED_WIDTH_DEFAULT);
     let isPinnedDragging = $state(false);
+    let pinnedDrawerMotion: "dragging" | "settling" | null = $state(null);
+    // Inert while closed; see memberInert. The panel content stays mounted
+    // until the slide has finished.
+    let pinnedInert = $state(true);
     let pinnedDragPending = false;
     let pinnedDragStartX = 0;
     let pinnedDragStartY = 0;
     let pinnedDragBase = 0;
+    let pinnedDragSlopDx = 0;
+    let pinnedEl: HTMLElement | undefined = $state();
+    let pinnedBackdropEl: HTMLElement | undefined = $state();
+    let pinnedShadowEl: HTMLElement | undefined = $state();
+    let pinnedFrame: DrawerFrame | null = null;
+
+    $effect(() => {
+        const drawer = pinnedEl;
+        const backdrop = pinnedBackdropEl;
+        const shadow = pinnedShadowEl;
+        if (!drawer || !backdrop || !shadow) return;
+        const frame = untrack(() =>
+            createDrawerFrame({
+                drawer,
+                backdrop,
+                shadow,
+                width: () => PINNED_WIDTH,
+                initial: untrack(() => pinnedTranslate),
+            }),
+        );
+        pinnedFrame = frame;
+        return () => {
+            frame.destroy();
+            if (pinnedFrame === frame) pinnedFrame = null;
+        };
+    });
+
+    /** Animate the pinned panel to `target` (0 open, PINNED_WIDTH closed). */
+    function settlePinned(target: number) {
+        if (target === 0) pinnedInert = false;
+        pinnedTranslate = target;
+        pinnedDrawerMotion = "settling";
+        if (!pinnedFrame) {
+            pinnedDrawerMotion = null;
+            pinnedInert = isOffCanvasClosed(target, PINNED_WIDTH);
+            return;
+        }
+        pinnedFrame.settle(target, {
+            durationMs: motionOK() ? DRAWER_SETTLE_MS : 0,
+            easing: DRAWER_EASE,
+            onDone: () => {
+                pinnedDrawerMotion = null;
+                pinnedInert = isOffCanvasClosed(target, PINNED_WIDTH);
+            },
+        });
+    }
 
     $effect(() => {
         if (showRightPanel) {
@@ -1221,21 +1341,50 @@
                       screenWidth - CHAT_STRIP_WIDTH,
                   );
         }
-        if (!isPinnedDragging) {
-            pinnedTranslate = showRightPanel ? 0 : untrack(() => PINNED_WIDTH);
-        }
+        const open = showRightPanel;
+        untrack(() => {
+            if (isPinnedDragging) return;
+            // A width change while closed (media panel) must re-park the drawer at
+            // the new width before it slides in, or it starts on screen.
+            if (
+                open &&
+                pinnedFrame &&
+                !pinnedFrame.settling &&
+                pinnedTranslate !== 0
+            )
+                pinnedFrame.settle(PINNED_WIDTH, {
+                    durationMs: 0,
+                    easing: DRAWER_EASE,
+                });
+            settlePinned(open ? 0 : PINNED_WIDTH);
+        });
     });
 
-    const pinnedBackdropOpacity = $derived(
-        isMobile ? ((PINNED_WIDTH - pinnedTranslate) / PINNED_WIDTH) * 0.5 : 0,
+    // Which right-hand panel the drawer shows. While it slides out it keeps the
+    // panel that was open, so closing one panel never mounts a different one.
+    type RightPanel =
+        "notifications" | "search" | "threads" | "media" | "pinned";
+    const rightPanelNow = $derived<RightPanel | null>(
+        showNotificationsPanel
+            ? "notifications"
+            : showSearchPanel
+              ? "search"
+              : showThreadsPanel
+                ? "threads"
+                : showMediaPanel
+                  ? "media"
+                  : showPinnedPanel
+                    ? "pinned"
+                    : null,
     );
+    let retainedRightPanel: RightPanel | null = $state(null);
+    $effect(() => {
+        if (rightPanelNow) retainedRightPanel = rightPanelNow;
+        else if (pinnedInert) retainedRightPanel = null;
+    });
+    const displayedRightPanel = $derived(rightPanelNow ?? retainedRightPanel);
 
-    // Right-hand drawer: parks at +PINNED_WIDTH when closed, opens at 0. Same
-    // notion as the box-shadow gate in the markup
-    // (`pinnedTranslate >= PINNED_WIDTH`).
-    const rightPanelClosed = $derived(
-        isOffCanvasClosed(pinnedTranslate, PINNED_WIDTH),
-    );
+    const pinnedBackdropRest = $derived(pinnedTranslate === 0 ? 0.5 : 0);
 
     function pinnedDragMove(e: TouchEvent) {
         if (!pinnedDragPending && !isPinnedDragging) return;
@@ -1244,7 +1393,7 @@
             cleanupPinnedListeners();
             if (isPinnedDragging) {
                 isPinnedDragging = false;
-                pinnedTranslate = pinnedDragBase;
+                settlePinned(0);
             }
             return;
         }
@@ -1253,7 +1402,8 @@
         const dx = rawDx * DIR;
         const dy = touch.clientY - pinnedDragStartY;
         if (pinnedDragPending) {
-            if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+            if (Math.abs(dx) < DRAG_SLOP_PX && Math.abs(dy) < DRAG_SLOP_PX)
+                return;
             if (Math.abs(dy) > Math.abs(dx) || dx <= 0) {
                 pinnedDragPending = false;
                 cleanupPinnedListeners();
@@ -1268,13 +1418,21 @@
             }
             pinnedDragPending = false;
             isPinnedDragging = true;
-            (document.activeElement as HTMLElement)?.blur();
+            pinnedDrawerMotion = "dragging";
+            pinnedDragSlopDx = DRAG_SLOP_PX;
+            pinnedDragBase = pinnedFrame?.beginDrag() ?? pinnedDragBase;
+            blurEditableFocus();
         }
         if (isPinnedDragging) {
             e.preventDefault();
-            pinnedTranslate = Math.max(
-                0,
-                Math.min(PINNED_WIDTH, pinnedDragBase + dx),
+            pinnedFrame?.move(
+                Math.max(
+                    0,
+                    Math.min(
+                        PINNED_WIDTH,
+                        pinnedDragBase + dx - pinnedDragSlopDx,
+                    ),
+                ),
             );
         }
     }
@@ -1284,10 +1442,13 @@
         cleanupPinnedListeners();
         if (!isPinnedDragging) return;
         isPinnedDragging = false;
-        const progress = (PINNED_WIDTH - pinnedTranslate) / PINNED_WIDTH;
+        // The release decision uses the finger's final position, even if its
+        // frame has not run yet.
+        const current = pinnedFrame?.latest ?? pinnedTranslate;
+        const progress = (PINNED_WIDTH - current) / PINNED_WIDTH;
         const stayOpen = progress > 0.75; // close if dragged more than 25% away
         if (!stayOpen) closeSidebar();
-        pinnedTranslate = stayOpen ? 0 : PINNED_WIDTH;
+        settlePinned(stayOpen ? 0 : PINNED_WIDTH);
     }
 
     function cleanupPinnedListeners() {
@@ -4566,36 +4727,35 @@
             </div>
         {:else if isMobile}
             <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+            <!-- Backdrop and edge shadow are written per frame by drawerFrame.ts. -->
             <div
-                class="absolute inset-0 z-30"
-                style="background: rgba(0,0,0,{pinnedBackdropOpacity}); pointer-events: {pinnedBackdropOpacity >
-                0.01
-                    ? 'auto'
-                    : 'none'};"
+                bind:this={pinnedBackdropEl}
+                class="absolute inset-0 z-30 bg-black will-change-[opacity]"
+                style:opacity={pinnedBackdropRest}
+                style:pointer-events={isPinnedDragging || pinnedTranslate === 0
+                    ? "auto"
+                    : "none"}
                 onclick={() => {
                     if (!isPinnedDragging) closeSidebar();
                 }}
             ></div>
             <div
-                class="absolute inset-y-0 right-0 z-40 pt-safe pb-safe bg-zam-backgroundSecondary"
-                style="width: {PINNED_WIDTH}px; transform: translateX({pinnedTranslate *
-                    DIR}px); {isPinnedDragging
-                    ? ''
-                    : 'transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);'} {pinnedTranslate >=
-                PINNED_WIDTH
-                    ? ''
-                    : 'box-shadow: -25px 0 50px -12px rgba(0,0,0,0.5);'}"
-                inert={rightPanelClosed}
-                aria-hidden={rightPanelClosed ? "true" : undefined}
+                bind:this={pinnedEl}
+                class="absolute inset-y-0 right-0 z-40 pt-safe pb-safe bg-zam-backgroundSecondary will-change-transform"
+                style:width="{PINNED_WIDTH}px"
+                style:transform="translateX({pinnedTranslate * DIR}px)"
+                data-drawer-motion={pinnedDrawerMotion ?? undefined}
+                inert={pinnedInert}
+                aria-hidden={pinnedInert ? "true" : undefined}
             >
-                {#if showNotificationsPanel}
+                {#if displayedRightPanel === "notifications"}
                     {#await loadNotificationsPanel() then { default: NotificationsPanel }}
                         <NotificationsPanel
                             onClose={closeSidebar}
                             onJumpTo={(_rid, eid) => scrollToMessage(eid)}
                         />
                     {/await}
-                {:else if showSearchPanel}
+                {:else if displayedRightPanel === "search"}
                     {#await loadMessageSearchPanel() then { default: MessageSearchPanel }}
                         <MessageSearchPanel
                             {room}
@@ -4603,7 +4763,7 @@
                             onJumpTo={scrollToMessage}
                         />
                     {/await}
-                {:else if showThreadsPanel}
+                {:else if displayedRightPanel === "threads"}
                     {#await loadThreadsListPanel() then { default: ThreadsListPanel }}
                         <ThreadsListPanel
                             {room}
@@ -4611,7 +4771,7 @@
                             onOpenThread={openThread}
                         />
                     {/await}
-                {:else if showMediaPanel}
+                {:else if displayedRightPanel === "media"}
                     {#await loadRoomMediaPanel() then { default: RoomMediaPanel }}
                         <RoomMediaPanel
                             {room}
@@ -4619,7 +4779,7 @@
                             onJumpTo={scrollToMessage}
                         />
                     {/await}
-                {:else if showPinnedPanel || !rightPanelClosed}
+                {:else if displayedRightPanel === "pinned"}
                     {#await loadPinnedMessagesPanel() then { default: PinnedMessagesPanel }}
                         <PinnedMessagesPanel
                             {room}
@@ -4628,6 +4788,14 @@
                         />
                     {/await}
                 {/if}
+                <!-- Edge shadow, outside the drawer box and in its layer. It is
+                     invisible at rest and faded in by the frame writes, so the
+                     moving drawer itself never repaints for it. -->
+                <div
+                    bind:this={pinnedShadowEl}
+                    class="pointer-events-none absolute inset-y-0 right-full w-6 will-change-[opacity]"
+                    style="background: linear-gradient(to left, rgba(0,0,0,0.45), rgba(0,0,0,0));"
+                ></div>
             </div>
         {:else if showNotificationsPanel}
             {#await loadNotificationsPanel() then { default: NotificationsPanel }}
@@ -4677,29 +4845,38 @@
         <!-- Member list sidebar (animated overlay on mobile, inline on desktop) -->
         {#if isMobile}
             <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+            <!-- Backdrop and edge shadow are written per frame by drawerFrame.ts. -->
             <div
-                class="absolute inset-0 z-30"
-                style="background: rgba(0,0,0,{memberBackdropOpacity}); pointer-events: {memberBackdropOpacity >
-                0.01
-                    ? 'auto'
-                    : 'none'};"
+                bind:this={memberBackdropEl}
+                class="absolute inset-0 z-30 bg-black will-change-[opacity]"
+                style:opacity={memberBackdropRest}
+                style:pointer-events={isMemberDragging || memberTranslate === 0
+                    ? "auto"
+                    : "none"}
                 onclick={() => {
                     if (!isMemberDragging) closeSidebar();
                 }}
             ></div>
             <div
-                class="absolute inset-y-0 right-0 z-40 pt-safe pb-safe bg-zam-backgroundSecondary"
-                style="width: {MEMBER_WIDTH}px; transform: translateX({memberTranslate *
-                    DIR}px); {isMemberDragging
-                    ? ''
-                    : 'transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);'} {memberTranslate >=
-                MEMBER_WIDTH
-                    ? ''
-                    : 'box-shadow: -25px 0 50px -12px rgba(0,0,0,0.5);'}"
-                inert={memberDrawerClosed}
-                aria-hidden={memberDrawerClosed ? "true" : undefined}
+                bind:this={memberEl}
+                class="absolute inset-y-0 right-0 z-40 pt-safe pb-safe bg-zam-backgroundSecondary will-change-transform"
+                style:width="{MEMBER_WIDTH}px"
+                style:transform="translateX({memberTranslate * DIR}px)"
+                data-drawer-motion={memberDrawerMotion ?? undefined}
+                inert={memberInert}
+                aria-hidden={memberInert ? "true" : undefined}
             >
-                <MemberList {room} visible={!memberDrawerClosed} />
+                <!-- visible: false while closed, so the roster is not built for a
+                     drawer nobody can see. It turns true when a drag or open starts
+                     and stays true through the close slide. -->
+                <MemberList {room} visible={!memberInert} />
+                <!-- Edge shadow, outside the drawer box and in its layer (see the
+                     pinned panel). -->
+                <div
+                    bind:this={memberShadowEl}
+                    class="pointer-events-none absolute inset-y-0 right-full w-6 will-change-[opacity]"
+                    style="background: linear-gradient(to left, rgba(0,0,0,0.45), rgba(0,0,0,0));"
+                ></div>
             </div>
         {:else if showMemberList}
             <MemberList {room} />

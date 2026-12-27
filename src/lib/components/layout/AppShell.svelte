@@ -436,6 +436,12 @@
     import { decideDrawerSnap, MAX_SNAP_MS } from "$lib/utils/drawerSnap";
     import { SwipeVelocity } from "$lib/utils/swipeVelocity";
     import {
+        blurEditableFocus,
+        createDrawerFrame,
+        DRAG_SLOP_PX,
+        type DrawerFrame,
+    } from "$lib/utils/drawerFrame";
+    import {
         notificationsToClose,
         appendPostedEventId,
         type PostedNotificationEntry,
@@ -567,46 +573,102 @@
     // left; only panel *contents* follow the UI direction.
     const DIR = 1;
     const uiDir = localeInfo().dir;
+    const DRAWER_EASE = "cubic-bezier(0.2, 0, 0, 1)";
+    // Rest position. Written when a drag is recognised and when it settles,
+    // never per move: during a drag the DOM is driven by `drawerFrame` directly.
     let drawerTranslate = $state(-initialDrawerWidth);
+    // Set while a drag is recognised; drives `data-drawer-motion`.
     let isDragging = $state(false);
+    // "dragging" while the finger moves it, "settling" while it animates, and
+    // absent at rest. Plugins hold media still on this attribute.
+    let drawerMotion: "dragging" | "settling" | null = $state(null);
+    // Inert while closed (A11Y-02). Opening turns it off at once; closing turns
+    // it on only when the slide has finished, so a tap during the settle cannot
+    // fall through to the backdrop and close a drawer that is opening.
+    let leftInert = $state(true);
     let dragStartX = 0;
     let dragBaseTranslate = 0;
+    let dragSlopDx = 0;
+    // Whether the current drag began with the drawer open. Decides the snap-back
+    // target; the position it continues from is read when the drag is recognised.
+    let dragStartOpen = false;
 
-    // Duration of the current settle animation. A drag release computes a
-    // momentum-scaled value; every programmatic change falls back to the default.
-    let snapDurationMs = $state(MAX_SNAP_MS);
-    // One-shot: the drag-release path sets this so the sync effect below does not
-    // clobber the momentum-scaled duration when it re-runs from the same change.
-    let keepSnapDuration = false;
+    let drawerEl: HTMLElement | undefined = $state();
+    let drawerBackdropEl: HTMLElement | undefined = $state();
+    let drawerShadowEl: HTMLElement | undefined = $state();
+    let drawerFrame: DrawerFrame | null = null;
+
     // Velocity sampling for flick detection (px/ms; + = opening).
     // Windowed, not last-sample: see swipeVelocity.ts.
     const dragVelocity = new SwipeVelocity();
 
-    // Keep translate in sync when state changes programmatically (hamburger, etc.)
+    // The frame owns the DOM writes for the elements it is bound to; it is
+    // rebuilt if the mobile drawer is unmounted and mounted again.
     $effect(() => {
-        const open = interfaceState.leftOpen;
-        if (!isDragging) {
-            drawerTranslate = open ? 0 : -drawerWidth;
-            if (keepSnapDuration) keepSnapDuration = false;
-            else snapDurationMs = MAX_SNAP_MS;
-        }
+        const drawer = drawerEl;
+        const backdrop = drawerBackdropEl;
+        const shadow = drawerShadowEl;
+        if (!drawer || !backdrop || !shadow) return;
+        const frame = untrack(() =>
+            createDrawerFrame({
+                drawer,
+                backdrop,
+                shadow,
+                width: () => drawerWidth,
+                initial: untrack(() => drawerTranslate),
+            }),
+        );
+        drawerFrame = frame;
+        return () => {
+            frame.destroy();
+            if (drawerFrame === frame) drawerFrame = null;
+        };
     });
 
-    const backdropOpacity = $derived(
-        interfaceState.isMobile && drawerWidth > 0
-            ? ((drawerTranslate + drawerWidth) / drawerWidth) * 0.5
-            : 0,
-    );
+    /**
+     * Animate the drawer to `target` (0 open, -width closed). Opening makes it
+     * interactive at once; closing blocks it only after the slide ends.
+     */
+    function settleLeft(target: number, durationMs: number) {
+        if (target === 0) leftInert = false;
+        drawerTranslate = target;
+        drawerMotion = "settling";
+        if (!drawerFrame) {
+            drawerMotion = null;
+            leftInert = isOffCanvasClosed(target, -drawerWidth);
+            return;
+        }
+        drawerFrame.settle(target, {
+            durationMs: motionOK() ? durationMs : 0,
+            easing: DRAWER_EASE,
+            onDone: () => {
+                drawerMotion = null;
+                leftInert = isOffCanvasClosed(target, -drawerWidth);
+            },
+        });
+    }
 
-    // The mobile drawer stays mounted when closed — it is only translated off
-    // screen — so without this a hardware keyboard tabs straight into invisible
-    // controls (audit A11Y-02). `inert` also removes the subtree from the
-    // accessibility tree; `aria-hidden` is belt-and-braces for webviews that
-    // predate `inert`. Same notion as the box-shadow gate below it
-    // (`drawerTranslate <= -drawerWidth`), expressed once.
-    const leftDrawerClosed = $derived(
-        isOffCanvasClosed(drawerTranslate, -drawerWidth),
-    );
+    // Keep translate in sync when state changes programmatically (hamburger, etc.).
+    // A release has already settled the drawer, so this is a no-op for it.
+    $effect(() => {
+        const open = interfaceState.leftOpen;
+        untrack(() => {
+            if (isDragging) return;
+            settleLeft(open ? 0 : -drawerWidth, MAX_SNAP_MS);
+        });
+    });
+
+    // A width change at rest (text scale, or the first measurement differing from
+    // the seed) re-parks a closed drawer at once: no animation, and it stays inert.
+    $effect(() => {
+        const width = drawerWidth;
+        untrack(() => {
+            if (isDragging || interfaceState.leftOpen) return;
+            settleLeft(-width, 0);
+        });
+    });
+
+    const leftBackdropRest = $derived(drawerTranslate === 0 ? 0.5 : 0);
 
     let dragPending = false; // touch down, direction not yet determined
     let dragStartY = 0;
@@ -622,7 +684,7 @@
             cleanupDocListeners();
             if (isDragging) {
                 isDragging = false;
-                drawerTranslate = dragBaseTranslate;
+                settleLeft(dragStartOpen ? 0 : -drawerWidth, MAX_SNAP_MS);
             }
             return;
         }
@@ -634,7 +696,8 @@
         dragVelocity.add(e.timeStamp, touch.clientX);
 
         if (dragPending) {
-            if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+            if (Math.abs(dx) < DRAG_SLOP_PX && Math.abs(dy) < DRAG_SLOP_PX)
+                return;
             if (Math.abs(dy) > Math.abs(dx)) {
                 // Primarily vertical — cancel
                 dragPending = false;
@@ -657,14 +720,22 @@
             }
             dragPending = false;
             isDragging = true;
-            (document.activeElement as HTMLElement)?.blur();
+            drawerMotion = "dragging";
+            // The slop is already past the finger. A settle still running is frozen
+            // where it is, and the drag continues from that place.
+            dragSlopDx = dx > 0 ? DRAG_SLOP_PX : -DRAG_SLOP_PX;
+            if (openingGesture) leftInert = false;
+            dragBaseTranslate = drawerFrame?.beginDrag() ?? dragBaseTranslate;
+            blurEditableFocus();
         }
 
         if (isDragging) {
             e.preventDefault();
-            drawerTranslate = Math.min(
-                0,
-                Math.max(-drawerWidth, dragBaseTranslate + dx),
+            drawerFrame?.move(
+                Math.min(
+                    0,
+                    Math.max(-drawerWidth, dragBaseTranslate + dx - dragSlopDx),
+                ),
             );
         }
     }
@@ -674,15 +745,15 @@
         cleanupDocListeners();
         if (!isDragging) return;
         isDragging = false;
+        // The release decision uses the finger's final position, even if its
+        // frame has not run yet.
         const { open, durationMs } = decideDrawerSnap(
-            drawerTranslate,
+            drawerFrame?.latest ?? drawerTranslate,
             drawerWidth,
             dragVelocity.velocity(e.timeStamp) * DIR,
         );
-        snapDurationMs = durationMs;
-        keepSnapDuration = true; // survive the sync effect's re-run
         interfaceState.leftOpen = open;
-        drawerTranslate = open ? 0 : -drawerWidth;
+        settleLeft(open ? 0 : -drawerWidth, durationMs);
     }
 
     function cleanupDocListeners() {
@@ -709,7 +780,8 @@
         // A pause before release drops the velocity to zero, which correctly
         // cancels a flick.
         dragVelocity.reset(e.timeStamp, dragStartX);
-        dragBaseTranslate = interfaceState.leftOpen ? 0 : -drawerWidth;
+        dragStartOpen = interfaceState.leftOpen;
+        dragBaseTranslate = dragStartOpen ? 0 : -drawerWidth;
         dragPending = true;
         document.addEventListener("touchmove", drawerDragMove, {
             passive: false,
@@ -3655,29 +3727,28 @@
         {:else}
             <!-- Mobile: animated drawer + backdrop -->
             <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <!-- Backdrop and edge shadow are written per frame by drawerFrame.ts; the
+                 style: directives only set their rest value at a settle boundary. -->
             <div
-                class="fixed inset-0 z-30"
-                style="background: rgba(0,0,0,{backdropOpacity}); pointer-events: {backdropOpacity >
-                0.01
-                    ? 'auto'
-                    : 'none'};"
+                bind:this={drawerBackdropEl}
+                class="fixed inset-0 z-30 bg-black will-change-[opacity]"
+                style:opacity={leftBackdropRest}
+                style:pointer-events={isDragging || drawerTranslate === 0
+                    ? "auto"
+                    : "none"}
                 ontouchstart={drawerDragStart}
                 onclick={() => {
                     if (!isDragging) interfaceState.leftOpen = false;
                 }}
             ></div>
             <div
+                bind:this={drawerEl}
                 bind:offsetWidth={drawerWidth}
-                class="fixed inset-y-0 left-0 z-40 flex flex-col w-[19.5rem]"
-                style="transform: translateX({drawerTranslate *
-                    DIR}px); {isDragging
-                    ? ''
-                    : `transition: transform ${snapDurationMs}ms cubic-bezier(0.2, 0, 0, 1);`} {drawerTranslate <=
-                -drawerWidth
-                    ? ''
-                    : 'box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);'}"
-                inert={leftDrawerClosed}
-                aria-hidden={leftDrawerClosed ? "true" : undefined}
+                class="fixed inset-y-0 left-0 z-40 flex flex-col w-[19.5rem] will-change-transform"
+                style:transform="translateX({drawerTranslate * DIR}px)"
+                data-drawer-motion={drawerMotion ?? undefined}
+                inert={leftInert}
+                aria-hidden={leftInert ? "true" : undefined}
             >
                 <div class="flex flex-1 min-h-0 overflow-hidden">
                     <SpaceSidebar onOpenSpaceSettings={openRoomSettings} />
@@ -3697,6 +3768,14 @@
                         }}
                     />
                 </div>
+                <!-- Edge shadow, outside the drawer box and in its layer. It is
+                     invisible at rest and faded in by the frame writes, so the
+                     moving drawer itself never repaints for it. -->
+                <div
+                    bind:this={drawerShadowEl}
+                    class="pointer-events-none absolute inset-y-0 left-full w-6 will-change-[opacity]"
+                    style="background: linear-gradient(to right, rgba(0,0,0,0.45), rgba(0,0,0,0));"
+                ></div>
             </div>
         {/if}
 
