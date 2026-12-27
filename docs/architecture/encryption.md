@@ -44,6 +44,11 @@ message is encrypted (from `installEncryptGuard`, read before the key is shared)
 and at most 500 keys per account. A recipient's device must have been known then, or be signed by its owner.
 Without a record only our own verified sessions get an answer.
 
+**Rooms that have not loaded** (`matrix/unknownRoomGuard.ts`). matrix-js-sdk sends an event for a room it
+does not know in plain text, without an error, and for a moment after a start that is every room. The
+guard wraps the client's `encryptEventIfNeeded`, which every event passes through: it waits for the room,
+and without one it refuses to send unless the server says the room is not encrypted.
+
 ## Native vault (`nativeVault.ts`, `idbMirror.ts`)
 
 A small copy of what must survive Chromium storage loss, kept outside Chromium. It holds the

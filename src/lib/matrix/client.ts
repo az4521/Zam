@@ -426,6 +426,7 @@ import {
 } from "$lib/utils/threadName";
 import type { ThreadInfo } from "$lib/utils/threadList";
 import { addOrderHints, placeAfterHints } from "./orderHint";
+import { guardUnknownRooms } from "./unknownRoomGuard";
 import {
     COMMET_ORDER_KEY,
     ELEMENT_SPACE_ORDER_KEY,
@@ -1106,6 +1107,7 @@ async function createAuthenticatedClient(opts: {
     }
 
     addOrderHints(client, bottomEventId, () => settingsState.orderHints);
+    guardUnknownRooms(client);
     letPolicyRefusalsPassSendGate();
     keepGameMovesInRoom();
     applyEditsInJumpViews();
