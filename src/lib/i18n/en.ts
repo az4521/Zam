@@ -1243,7 +1243,7 @@ export const en = {
         "This deletes the pack and all of its images.",
     "imagePackEditor.useInAllRooms": "Use in all my rooms",
     "imagePackEditor.useInAllRoomsHint":
-        "Its emoji and stickers show up everywhere you chat.",
+        "Its emoji and stickers come first in every room's picker. Packs you don't choose here are listed at the end.",
     "imagePackEditor.attribution": "Credit: {value}",
     "imagePackEditor.attributionPlaceholder": "Credit / attribution (optional)",
     "imagePackEditor.uploadPackAvatar": "Upload pack icon",
@@ -1252,7 +1252,7 @@ export const en = {
     "sharedPackSettings.yourPackDetails": "Your pack details",
     "sharedPackSettings.enabledEverywhere": "Packs enabled in all rooms",
     "sharedPackSettings.enabledEverywhereHint":
-        "Packs from rooms you are in can be used in every room, not just the room that owns them.",
+        "These packs come first in every room's picker. Your rooms' other packs work everywhere too, and are listed at the end.",
     "sharedPackSettings.availableInYourRooms": "Packs in your rooms",
     "sharedPackSettings.searchPacks": "Search packs",
     "sharedPackSettings.noPacksFound": "No packs found",

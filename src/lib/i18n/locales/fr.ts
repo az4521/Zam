@@ -5398,7 +5398,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Le pack et toutes ses images seront supprimés.",
     "imagePackEditor.useInAllRooms": "Utiliser dans tous mes salons",
     "imagePackEditor.useInAllRoomsHint":
-        "Ses émojis et autocollants apparaissent partout où vous discutez.",
+        "Ses émojis et autocollants apparaissent en premier dans le sélecteur de chaque salon. Les packs non choisis ici sont à la fin.",
     "imagePackEditor.attribution": "Crédit : {value}",
     "imagePackEditor.attributionPlaceholder":
         "Crédit / attribution (facultatif)",
@@ -5410,7 +5410,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "sharedPackSettings.enabledEverywhere":
         "Packs activés dans tous les salons",
     "sharedPackSettings.enabledEverywhereHint":
-        "Les packs des salons où vous êtes peuvent être utilisés dans tous les salons, pas seulement dans celui qui les possède.",
+        "Ces packs apparaissent en premier dans le sélecteur de chaque salon. Les autres packs de vos salons fonctionnent aussi partout et sont à la fin.",
     "sharedPackSettings.availableInYourRooms": "Packs de vos salons",
     "sharedPackSettings.searchPacks": "Rechercher des packs",
     "sharedPackSettings.noPacksFound": "Aucun pack trouvé",

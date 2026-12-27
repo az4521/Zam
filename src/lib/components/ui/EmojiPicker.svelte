@@ -9,6 +9,7 @@
     } from "$lib/data/emojis";
     import {
         getCustomEmojiPacks,
+        getOtherEmojiPacks,
         getOwnAvatarUrl,
         type CustomEmoji,
     } from "$lib/matrix/client";
@@ -150,6 +151,14 @@
             room,
         );
     });
+    // Packs of the user's other rooms, after the standard emoji. Their images
+    // load as they scroll in: only the packs above get sheets.
+    const otherPacks = $derived.by(() => {
+        void roomsState.roomsTick;
+        return unicodeOnly ? [] : getOtherEmojiPacks(customPacks);
+    });
+    const allPacks = $derived([...customPacks, ...otherPacks]);
+
     // Custom emoji from every pack shown, one sheet group per pack in display
     // order. Untracked ensure: sheet state is read only by emojiSprite below.
     $effect(() => {
@@ -186,7 +195,7 @@
     // the pack's current shortcode and http url when the pack still has it.
     const customByMxc = $derived.by(() => {
         const out = new Map<string, CustomEmoji>();
-        for (const p of customPacks)
+        for (const p of allPacks)
             for (const e of p.emojis)
                 if (!out.has(e.mxcUrl)) out.set(e.mxcUrl, e);
         return out;
@@ -215,12 +224,18 @@
             avatarUrl: undefined,
             isCustom: false as const,
         })),
+        ...otherPacks.map((p) => ({
+            id: p.id,
+            label: p.name,
+            avatarUrl: p.avatarUrl,
+            isCustom: true as const,
+        })),
     ]);
 
     // Search results: custom first, then standard
     const searchCustom = $derived(
         search
-            ? customPacks.flatMap((p) =>
+            ? allPacks.flatMap((p) =>
                   p.emojis
                       .filter((e) =>
                           e.shortcode
@@ -310,6 +325,15 @@
                 items.push({ kind: "standard", sectionId: cat.id, data: e });
             }
         }
+        for (const pack of otherPacks) {
+            for (const e of pack.emojis) {
+                items.push({
+                    kind: "custom",
+                    sectionId: pack.id,
+                    data: { ...e, packId: pack.id },
+                });
+            }
+        }
         return items;
     });
 
@@ -336,6 +360,10 @@
         for (const cat of emojiCategories) {
             offsets.set(cat.id, offset);
             offset += cat.emojis.length;
+        }
+        for (const pack of otherPacks) {
+            offsets.set(pack.id, offset);
+            offset += pack.emojis.length;
         }
         return offsets;
     });
@@ -394,6 +422,12 @@
                 label: c.name,
                 start: at(c.id),
                 count: c.emojis.length,
+            })),
+            ...otherPacks.map((p) => ({
+                id: p.id,
+                label: p.name,
+                start: at(p.id),
+                count: p.emojis.length,
             })),
         ];
     });

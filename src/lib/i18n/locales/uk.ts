@@ -1272,7 +1272,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Набір і всі його зображення буде видалено.",
     "imagePackEditor.useInAllRooms": "Використовувати в усіх моїх кімнатах",
     "imagePackEditor.useInAllRoomsHint":
-        "Його емодзі та стікери з’являються скрізь, де ви спілкуєтеся.",
+        "Його емодзі та стікери будуть першими у списку вибору в кожній кімнаті. Набори, не вибрані тут, розташовані в кінці.",
     "imagePackEditor.attribution": "Авторство: {value}",
     "imagePackEditor.attributionPlaceholder":
         "Авторство / подяка (необов’язково)",
@@ -1283,7 +1283,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "sharedPackSettings.yourPackDetails": "Подробиці вашого набору",
     "sharedPackSettings.enabledEverywhere": "Набори, ввімкнені в усіх кімнатах",
     "sharedPackSettings.enabledEverywhereHint":
-        "Набори з кімнат, у яких ви перебуваєте, можна використовувати в кожній кімнаті, а не лише в тій, якій вони належать.",
+        "Ці набори йдуть першими у списку вибору в кожній кімнаті. Інші набори ваших кімнат теж працюють усюди й розташовані в кінці.",
     "sharedPackSettings.availableInYourRooms": "Набори у ваших кімнатах",
     "sharedPackSettings.searchPacks": "Пошук наборів",
     "sharedPackSettings.noPacksFound": "Наборів не знайдено",

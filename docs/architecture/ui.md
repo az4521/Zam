@@ -147,3 +147,11 @@ permission-dependent tab list.
 A panel that waits for the server starts from what it showed last time (`utils/pageSnapshot.ts`, per
 account in localStorage), so its sections do not move while it loads. A snapshot may be out of date:
 buttons that act on it stay disabled until the fresh answer arrives.
+
+## Custom emoji and sticker packs
+
+The pickers list the user's own pack, the room's and its spaces' packs, and the packs enabled for all rooms
+first, then the standard emoji, then the packs of every other joined room (`getOtherEmojiPacks`,
+`getOtherStickerPacks`). Typed `:shortcodes:` find those too. As a shortcode is resolved by name, they never take
+one that an earlier pack or a standard emoji has (`utils/otherPacks.ts`). They get no sprite sheets: their
+images load as they scroll in.

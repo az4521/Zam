@@ -5,6 +5,7 @@
         STICKER_ATTACHMENT_EVENT_TYPE,
         canSendEventType,
         getCustomStickerPacks,
+        getOtherStickerPacks,
         getOwnAvatarUrl,
         getRoom,
         type CustomSticker,
@@ -78,14 +79,19 @@
         if (!interfaceState.isTouchscreen) searchEl?.focus();
     });
 
-    const stickerPacks = $derived(
+    const offeredPacks = $derived(
         getCustomStickerPacks(roomsState.activeSpaceId, room),
     );
+    // The packs of the user's other rooms come last, without sheets.
+    const stickerPacks = $derived([
+        ...offeredPacks,
+        ...getOtherStickerPacks(offeredPacks),
+    ]);
 
     // Sticker sheets for every pack shown, one group per pack in display
     // order. Untracked ensure: sheet state is read only by stickerSprite.
     $effect(() => {
-        const packs = stickerPacks.map((p) => sheetImagesOf(p.stickers));
+        const packs = offeredPacks.map((p) => sheetImagesOf(p.stickers));
         untrack(() => ensurePackSheets("sticker", packs));
     });
 
