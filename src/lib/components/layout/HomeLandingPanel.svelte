@@ -1,4 +1,5 @@
 <script lang="ts">
+    import MenuAttentionDot from "$lib/components/layout/MenuAttentionDot.svelte";
     import { untrack } from "svelte";
     import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
@@ -141,10 +142,11 @@
         >
             <button
                 onclick={onMenuOpen}
-                class="icon-button p-1.5"
+                class="icon-button relative p-1.5"
                 aria-label={t("common.openRoomList")}
             >
                 <Menu size={20} />
+                <MenuAttentionDot />
             </button>
             <span class="font-semibold text-zam-textPrimary truncate min-w-0"
                 >{title}</span

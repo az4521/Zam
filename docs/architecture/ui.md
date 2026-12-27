@@ -148,6 +148,15 @@ A panel that waits for the server starts from what it showed last time (`utils/p
 account in localStorage), so its sections do not move while it loads. A snapshot may be out of date:
 buttons that act on it stay disabled until the fresh answer arrives.
 
+## Unread DMs and invites
+
+Every unread message of a DM counts, as a mention does in a room (`utils/dmAttention.ts`, applied in
+`getShownUnreadInfo`), unless the DM is muted or set to mentions only. The count comes from the server or the
+room's own state, so a DM that arrived while Zam was closed counts too. Up to five unread DMs also get their
+avatar on the rail, under Home (`railUnreadDms`), until they are opened. On phones the rail is behind the menu
+button, so that button has a red dot in every main view (`MenuAttentionDot`) while there is a mention, an unread
+DM or an invite (`stores/attention.svelte.ts`). The app icon badge counts mentions and unread DMs.
+
 ## Custom emoji and sticker packs
 
 The pickers list the user's own pack, the room's and its spaces' packs, and the packs enabled for all rooms

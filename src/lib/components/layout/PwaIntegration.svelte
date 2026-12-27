@@ -1,6 +1,6 @@
 <script lang="ts">
     import { untrack } from "svelte";
-    import { getLoudNotificationCount } from "$lib/stores/notifications.svelte";
+    import { attentionCount } from "$lib/stores/attention.svelte";
     import { voiceCallState } from "$lib/stores/voiceCall.svelte";
     import { syncAppBadge } from "$lib/utils/appBadge";
     import { badgeNavigator } from "$lib/nativeBadge";
@@ -24,9 +24,9 @@
         };
     });
 
-    // Badge follows the loud notification count.
+    // Badge follows mentions and unread DMs.
     $effect(() => {
-        const count = getLoudNotificationCount();
+        const count = attentionCount();
         untrack(() => syncAppBadge(count, badgeNavigator()));
     });
 

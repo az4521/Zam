@@ -1,4 +1,5 @@
 <script lang="ts">
+    import MenuAttentionDot from "$lib/components/layout/MenuAttentionDot.svelte";
     import PingBadge from "$lib/components/ui/PingBadge.svelte";
     import { pageSlide } from "$lib/utils/pageTransition";
     import { roomLabel } from "$lib/utils/roomLabel";
@@ -128,7 +129,6 @@
         clearSelectedMessage,
         type SidebarId,
     } from "$lib/stores/interface.svelte";
-    import { getLoudNotificationCount } from "$lib/stores/notifications.svelte";
     import { hiddenSender } from "$lib/stores/softIgnore.svelte";
     import HiddenMessagesHeader from "$lib/components/messages/HiddenMessagesHeader.svelte";
     import {
@@ -825,9 +825,6 @@
     });
 
     onMount(() => releasePluginPanelSlot);
-
-    // Any loud (red) notification anywhere → badge the mobile hamburger.
-    const hasAnyLoud = $derived(getLoudNotificationCount() > 0);
 
     let jumpingToEventId = $state<string | null>(null);
 
@@ -3952,12 +3949,7 @@
                             d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"
                         />
                     </svg>
-                    {#if hasAnyLoud}
-                        <span
-                            class="absolute top-2.5 end-2.5 w-2 h-2 rounded-full bg-zam-danger border border-zam-background"
-                            aria-label={t("messageArea.unreadNotifications")}
-                        ></span>
-                    {/if}
+                    <MenuAttentionDot class="top-2 end-2" />
                 </button>
             {/if}
             {#if threadParentRoom}

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import MenuAttentionDot from "$lib/components/layout/MenuAttentionDot.svelte";
     import { hiddenSenderText } from "$lib/stores/softIgnore.svelte";
     import { untrack } from "svelte";
     import { t } from "$lib/i18n";
@@ -744,10 +745,11 @@
                 <button
                     type="button"
                     onclick={onMenuOpen}
-                    class="icon-button p-1.5 -ms-1.5"
+                    class="icon-button relative p-1.5 -ms-1.5"
                     aria-label={t("common.openRoomList")}
                 >
                     <Menu size={20} />
+                    <MenuAttentionDot />
                 </button>
             {/if}
             <h2 class="font-semibold text-zam-textPrimary flex-1 truncate">

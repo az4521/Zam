@@ -1,4 +1,5 @@
 <script lang="ts">
+    import MenuAttentionDot from "$lib/components/layout/MenuAttentionDot.svelte";
     import { t } from "$lib/i18n";
     import { tick, untrack } from "svelte";
     import { Lock, X } from "lucide-svelte";
@@ -204,13 +205,14 @@
         {#if isMobile}
             <button
                 onclick={onMenuOpen}
-                class="icon-button p-1.5 -ms-1 flex-shrink-0"
+                class="icon-button relative p-1.5 -ms-1 flex-shrink-0"
                 title={t("common.openRoomList")}
                 aria-label={t("common.openRoomList")}
             >
                 <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z" />
                 </svg>
+                <MenuAttentionDot />
             </button>
         {/if}
         <Avatar src={profile.avatarUrl} {name} id={userId} size={24} />

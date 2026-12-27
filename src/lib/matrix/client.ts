@@ -263,6 +263,7 @@ import {
     type MaterializedCache,
 } from "./roomListCache";
 import { BootUnread, type UnreadVerdict } from "$lib/utils/bootUnread";
+import { dmAttentionCount } from "$lib/utils/dmAttention";
 import { otherRoomPacks } from "$lib/utils/otherPacks";
 import { emojiForShortcode } from "$lib/data/emojiShortcodes";
 import { ReceiptsLoaded } from "$lib/utils/receiptsLoaded";
@@ -3889,6 +3890,19 @@ export function getOrphanRooms(): Room[] {
             !allSpaceChildIds.has(r.roomId) &&
             !directIds.has(r.roomId),
     );
+}
+
+/** The ids of one `m.direct` content, so asking per room builds no set. */
+const directIdsByContent = new WeakMap<object, Set<string>>();
+function isDirectRoomId(roomId: string): boolean {
+    const content = lookupAccountData(EventType.Direct)?.getContent();
+    if (!content) return false;
+    let ids = directIdsByContent.get(content);
+    if (!ids) {
+        ids = getDirectRoomIds();
+        directIdsByContent.set(content, ids);
+    }
+    return ids.has(roomId);
 }
 
 /** Joined DMs, without those hidden by a soft ignore (which must not ring). */
@@ -8197,6 +8211,8 @@ function receiptCoversRoomEvent(
 export function getRoomUnreadInfo(room: Room): {
     unread: boolean;
     highlight: number;
+    /** The server's unread count, when it is known to be current. */
+    total?: number;
 } {
     // Still waiting on sync for this room: show what it was at the last run.
     const held = bootUnread.get(room.roomId);
@@ -8233,7 +8249,7 @@ export function getRoomUnreadInfo(room: Room): {
         }
     }
 
-    if (total >= 1) return { unread: true, highlight };
+    if (total >= 1) return { unread: true, highlight, total };
     if (getMarkedUnread(room)) return { unread: true, highlight };
 
     // getEventReadUpTo returns null when the receipt points at an event that
@@ -8264,7 +8280,18 @@ export function getShownUnreadInfo(room: Room): {
     unread: boolean;
     highlight: number;
 } {
-    return applyMutedUnread(room, getRoomUnreadInfo(room));
+    // The info can be a held record (bootUnread), so it is copied, not changed.
+    const { unread, highlight, total } = getRoomUnreadInfo(room);
+    // A DM is always meant for the user, so all of its unread messages count
+    // (dmAttention.ts).
+    const count =
+        unread && isDirectRoomId(room.roomId)
+            ? dmAttentionCount(
+                  { unread, highlight, total },
+                  getRoomNotificationSetting(room.roomId),
+              )
+            : highlight;
+    return applyMutedUnread(room, { unread, highlight: count });
 }
 
 /** roomHasThreadUnread for display; see getShownUnreadInfo. */

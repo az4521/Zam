@@ -57,6 +57,7 @@
         getLoudCount,
         hasLoudInRoom,
     } from "$lib/stores/notifications.svelte";
+    import { railUnreadDms } from "$lib/utils/dmAttention";
     import { mentionCount, sumMentionCounts } from "$lib/utils/mentionCounts";
     import {
         badgePredicate,
@@ -852,6 +853,28 @@
             .filter((r): r is Room => r !== null);
     });
 
+    // Unread DMs get their avatar right under Home, so one is seen from any
+    // space. Opening it takes it off again.
+    const unreadRailDms = $derived.by((): Room[] => {
+        void roomsState.roomsTick;
+        void roomsState.unreadTick;
+        const skip = new Set(pinnedRailRooms.map((r) => r.roomId));
+        if (roomsState.activeRoomId && !roomsState.draftDm)
+            skip.add(roomsState.activeRoomId);
+        return railUnreadDms(
+            roomsState.directRooms.map((room) => ({
+                id: room.roomId,
+                room,
+                count: mentionCount(
+                    getShownUnreadInfo(room).highlight,
+                    getLoudCount(room.roomId),
+                ),
+                ts: room.getLastActiveTimestamp(),
+            })),
+            skip,
+        ).map((d) => d.room);
+    });
+
     function getRoomRailNotifs(room: Room): {
         unread: boolean;
         highlight: number;
@@ -1401,12 +1424,8 @@
         )}
     {/if}
 
-    <!-- Separator -->
-    <div class="w-8 h-px bg-zam-divider my-1 flex-shrink-0"></div>
-
-    <!-- Pinned rooms: round avatars straight into a room, in the Home context.
-         Not draggable: their order is the order they were pinned in. -->
-    {#each pinnedRailRooms as room (room.roomId)}
+    <!-- A room as a round avatar on the rail, opened in the Home context. -->
+    {#snippet railRoomButton(room: Room)}
         {@const roomName = getRoomDisplayName(room)}
         {@const isActive = roomsState.activeRoomId === room.roomId}
         {@const notifs = getRoomRailNotifs(room)}
@@ -1469,6 +1488,19 @@
                 />
             {/each}
         </button>
+    {/snippet}
+
+    {#each unreadRailDms as room (room.roomId)}
+        {@render railRoomButton(room)}
+    {/each}
+
+    <!-- Separator -->
+    <div class="w-8 h-px bg-zam-divider my-1 flex-shrink-0"></div>
+
+    <!-- Pinned rooms: round avatars straight into a room, in the Home context.
+         Not draggable: their order is the order they were pinned in. -->
+    {#each pinnedRailRooms as room (room.roomId)}
+        {@render railRoomButton(room)}
     {/each}
     {#if pinnedRailRooms.length > 0}
         <div class="w-8 h-px bg-zam-divider my-1 flex-shrink-0"></div>
@@ -2266,7 +2298,9 @@
                 <button
                     onclick={() => handleUnpinRoom(cm.roomId)}
                     class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-hover text-start"
-                    >{t("pinnedRooms.unpinFromSidebar")}</button
+                    >{roomsState.pinnedRooms.includes(cm.roomId)
+                        ? t("pinnedRooms.unpinFromSidebar")
+                        : t("pinnedRooms.pinToSidebar")}</button
                 >
             {:else if cm.kind === "folder"}
                 <button
