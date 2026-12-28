@@ -5,6 +5,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("../matrix/client", () => ({
     sendReaction: vi.fn().mockResolvedValue(undefined),
     getClient: vi.fn().mockReturnValue({ __sentinel: "client" }),
+    fetchOpenIdToken: vi.fn().mockResolvedValue({
+        access_token: "tok",
+        token_type: "Bearer",
+        matrix_server_name: "example.org",
+        expires_in: 3600,
+    }),
 }));
 vi.mock("../matrix/pluginHost", () => ({
     sendEventContent: vi.fn().mockResolvedValue("$evt"),
@@ -704,6 +710,34 @@ describe("buildHostApi — call and midi capabilities", () => {
         await expect(zam.midi.play(new ArrayBuffer(1))).rejects.toThrow(
             /"midi" capability/,
         );
+    });
+});
+
+describe("buildHostApi — matrix.getOpenIdToken", () => {
+    const build = (capabilities?: string[]) =>
+        buildHostApi({
+            pluginId: "p",
+            manifest: { ...manifest("p"), capabilities },
+            registry: createRegistryData(),
+            appVersion: "1",
+        });
+
+    it("needs the openid capability, and requests no token without it", async () => {
+        await expect(
+            build(["messages:read"]).zam.matrix.getOpenIdToken(),
+        ).rejects.toThrow(/"openid" capability/);
+        expect(client.fetchOpenIdToken).not.toHaveBeenCalled();
+    });
+
+    it("returns the homeserver's token with the capability", async () => {
+        await expect(
+            build(["openid"]).zam.matrix.getOpenIdToken(),
+        ).resolves.toEqual({
+            access_token: "tok",
+            token_type: "Bearer",
+            matrix_server_name: "example.org",
+            expires_in: 3600,
+        });
     });
 });
 

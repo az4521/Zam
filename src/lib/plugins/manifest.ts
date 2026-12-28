@@ -41,6 +41,8 @@ export const KNOWN_CAPABILITIES = [
     /** zam.midi: Zam's MIDI synth (the sound bank), for playing songs and
      *  live notes. */
     "midi",
+    /** zam.matrix.getOpenIdToken: prove the user's Matrix ID to a server. */
+    "openid",
 ] as const;
 
 export type Capability = (typeof KNOWN_CAPABILITIES)[number];

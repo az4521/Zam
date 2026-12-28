@@ -8,7 +8,7 @@
  * startReply) routes through hostBridge, wired by later items.
  */
 import type { Manifest } from "./manifest";
-import type { ZamPluginApi, Disposable } from "./types";
+import type { ZamPluginApi, Disposable, PluginOpenIdToken } from "./types";
 import type { PluginRegistryData } from "./registry";
 import { addEntry } from "./registry";
 import {
@@ -34,7 +34,12 @@ import { gifProviderProblem } from "./pluginGifs";
 import { closePluginPanelOf, openRegisteredPanel } from "./pluginPanel.svelte";
 import { navigateToRoom } from "../stores/rooms.svelte";
 import { viewedRoomId } from "./pluginNav.svelte";
-import { sendReaction, getOwnUserId, getClient } from "../matrix/client";
+import {
+    sendReaction,
+    getOwnUserId,
+    getClient,
+    fetchOpenIdToken,
+} from "../matrix/client";
 import {
     sendEventContent,
     getPluginRoomSummary,
@@ -556,6 +561,10 @@ export function buildHostApi(opts: BuildHostApiOptions): PluginHost {
                 setPluginAccountData(type, content, roomId),
             getProfile: (userId) => getPluginProfile(userId),
             getPresence: (userId) => getPluginPresence(userId),
+            getOpenIdToken: async () => {
+                needCapability("openid", "matrix.getOpenIdToken");
+                return (await fetchOpenIdToken()) as PluginOpenIdToken;
+            },
         },
 
         presence: {

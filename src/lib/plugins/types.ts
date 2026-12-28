@@ -936,6 +936,16 @@ export interface PluginRingtoneCallback extends PluginRingtoneBase {
 export type PluginRingtone = PluginRingtoneAudio | PluginRingtoneCallback;
 
 /** The `zam` object a plugin's `onload` receives (spec §6). */
+/** An OpenID token as the homeserver returns it (`zam.matrix.getOpenIdToken`). */
+export interface PluginOpenIdToken {
+    access_token: string;
+    token_type: string;
+    /** The homeserver to check the token with. */
+    matrix_server_name: string;
+    /** Seconds until it expires. */
+    expires_in: number;
+}
+
 export interface ZamPluginApi {
     app: { version: string };
     plugin: { id: string; manifest: Manifest };
@@ -1246,6 +1256,15 @@ export interface ZamPluginApi {
         /** A user's online status as Zam last heard it, or null when the
          *  server sends none. */
         getPresence(userId: string): PluginPresenceState | null;
+        /**
+         * A new short-lived OpenID token, which proves the user's Matrix ID to
+         * a server: that server passes it to the homeserver's
+         * `/_matrix/federation/v1/openid/userinfo`. It is not the access token
+         * and cannot act on the account, but whoever holds it can pass as the
+         * user to other services that accept these tokens, so send it only to
+         * a server the user agreed to. Needs the "openid" capability.
+         */
+        getOpenIdToken(): Promise<PluginOpenIdToken>;
     };
 
     storage: {
