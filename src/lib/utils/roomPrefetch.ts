@@ -14,8 +14,9 @@ export const PREFETCH_CONCURRENCY = 2;
 export const PREFETCH_SETTLE_MS = 400;
 /**
  * How long a prefetched read-position window stays usable. It lives in its
- * own timeline set, so edits and redactions arriving by sync never reach it;
- * past this the room view loads a fresh one instead. Matches the cooldown so
+ * own timeline set, so edits and redactions arriving by sync are applied when
+ * it is shown (getContextWindowEvents in client.ts); past this the room view
+ * loads a fresh one instead. Matches the cooldown so
  * an expired window is fetched again the next time its row is on screen.
  */
 export const ANCHOR_WINDOW_TTL_MS = PREFETCH_COOLDOWN_MS;

@@ -551,6 +551,7 @@ import {
 import { buildForwardContent, readForward } from "$lib/utils/forwarded";
 import { displayContent } from "$lib/utils/displayContent";
 import { editToApply } from "$lib/utils/bundledEdit";
+import { RecentRedactions } from "$lib/utils/recentRedactions";
 import { buildCallNotifyPushRules } from "$lib/utils/callPushRule";
 import { buildLocationContent } from "$lib/utils/location";
 import { shouldWriteStopBeacon } from "$lib/utils/liveLocation";
@@ -2166,6 +2167,12 @@ export async function startSync(
         },
     );
     client.on(ClientEvent.Event as never, onRedactionHydratedStickers as never);
+    const onRedactionDetached = guardOwnership(
+        owner,
+        readOwner,
+        (event: MatrixEvent) => redactDetachedCopies(client, event),
+    );
+    client.on(ClientEvent.Event as never, onRedactionDetached as never);
     // Our own receipt can land after the newest message already decrypted and
     // was counted unread (the receipts extension runs last under sliding sync).
     // Re-check the room then. Registered here, before AppShell subscribes
@@ -2226,6 +2233,7 @@ export async function startSync(
             ClientEvent.Event as never,
             onRedactionHydratedStickers as never,
         );
+        client.off(ClientEvent.Event as never, onRedactionDetached as never);
         client.off(RoomEvent.Receipt as never, onOwnReceipt as never);
         client.off(
             MatrixEventEvent.Decrypted as never,
@@ -10139,6 +10147,32 @@ const MAX_CONTEXT_TIMELINE_SETS = 4;
 const contextTimelineSets = new Map<string, EventTimelineSet>();
 onSessionTeardown(() => contextTimelineSets.clear());
 
+const recentRedactions = new RecentRedactions();
+onSessionTeardown(() => recentRedactions.clear());
+const detachedRedactionListeners = new Set<
+    (event: MatrixEvent, room: Room) => void
+>();
+
+/**
+ * Apply a deletion from sync to the copies of the message outside the room's
+ * own timelines: the jump view and a fetched reply target. Windows built ahead
+ * of time are checked when they are shown (getContextWindowEvents).
+ */
+function redactDetachedCopies(client: MatrixClient, event: MatrixEvent): void {
+    const targetId = recentRedactions.remember(event);
+    const room = targetId ? client.getRoom(event.getRoomId()) : null;
+    if (!targetId || !room) return;
+    const redact = (copy: MatrixEvent | null | undefined) => {
+        if (!copy || !recentRedactions.apply(room, [copy])) return;
+        for (const cb of detachedRedactionListeners) cb(event, room);
+    };
+    redact(contextTimelineSets.get(room.roomId)?.findEventById(targetId));
+    void singleEventCache
+        .get(`${room.roomId}|${targetId}`)
+        ?.then(redact)
+        .catch(() => {});
+}
+
 function rememberContextTimelineSet(
     roomId: string,
     set: EventTimelineSet,
@@ -10156,6 +10190,8 @@ function rememberContextTimelineSet(
  *  identically to the live timeline so the jump view matches normal rendering. */
 export function getContextWindowEvents(window: TimelineWindow): MatrixEvent[] {
     const raw = window.getEvents();
+    const room = contextWindowRooms.get(window);
+    if (room) recentRedactions.apply(room, raw);
     decryptForDisplay(raw);
     return dedupeById(
         collapseCallEvents(raw.filter(isRenderableTimelineEvent)),
@@ -16437,8 +16473,16 @@ export function onRedactionEvent(
     callback: (event: MatrixEvent, room: Room) => void,
 ): () => void {
     const handler = (event: MatrixEvent, r: Room) => callback(event, r);
+    // A copy outside the room's timelines (redactDetachedCopies).
+    const onDetached = (event: MatrixEvent, r: Room) => {
+        if (r.roomId === room.roomId) callback(event, r);
+    };
     room.on(RoomEvent.Redaction as never, handler as never);
-    return () => room.off(RoomEvent.Redaction as never, handler as never);
+    detachedRedactionListeners.add(onDetached);
+    return () => {
+        room.off(RoomEvent.Redaction as never, handler as never);
+        detachedRedactionListeners.delete(onDetached);
+    };
 }
 
 export function onReceiptEvent(room: Room, callback: () => void): () => void {

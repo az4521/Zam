@@ -2716,6 +2716,8 @@
         const currentRoomId = roomId;
         const unsub = onRedactionEvent(currentRoom, () => {
             setMessages(currentRoomId, getTimelineMessages(currentRoom));
+            if (isContextView && contextWindow)
+                contextMessages = getContextWindowEvents(contextWindow);
             bumpReactionTick();
         });
         return unsub;
