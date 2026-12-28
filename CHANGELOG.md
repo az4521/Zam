@@ -4,6 +4,25 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.70.6
+
+✨ **New**
+
+- **Username and password for proxies**, on desktop, Android and iOS. This includes SOCKS5 proxies.
+- **Separate Tor circuits per account.** Zam can sign in to the proxy with random credentials for each account and server, so Tor uses a different circuit for each. On iOS the circuits are separate per account only.
+- **Noise suppression on an NPU (experimental).** FastEnhancer can use the computer's AI chip, which frees up the CPU and GPU. Off by default, and only in the desktop app, on Windows 11 24H2 or macOS 14.4 and later with a supported chip.
+- **Plugins can make web requests to sites that block other pages (CORS)** in the desktop app. A plugin has to list the sites it may reach, and the requests go through your proxy without cookies.
+
+🔄 **Changed**
+
+- **Zam leaves the GPU to your game.** While a game runs, FastEnhancer moves to the CPU, and animations and silent looping videos stop while Zam is not focused. This needs game detection, or Steam or Discord presence.
+
+🐛 **Fixed**
+
+- **Restarting without the GPU when a game makes it crash** now works for crashes it used to miss. Zam also remembers those games and restarts as soon as one starts. The option has a clearer name, and the settings tell you when Zam can't see your games.
+- **Link previews keep their image** when the preview reloads.
+- **Loaded thumbnails are no longer hidden behind their blurred placeholder** while the full image downloads.
+
 ## v1.70.5
 
 ✨ **New**
