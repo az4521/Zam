@@ -4,6 +4,19 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.70.5
+
+✨ **New**
+
+- **Plugins can prove your Matrix ID to a server** without full access to your account. A plugin has to declare this as its own `openid` permission.
+
+🐛 **Fixed**
+
+- **Edited messages show their newest text everywhere**, including in unread rooms you had not opened yet. Your own edits also show when the device clock is behind, and deleting the newest edit brings back the one before it.
+- **Deleted messages also disappear** from rooms loaded ahead of time, from the view you get by jumping to a message, and from reply previews.
+- **A new message no longer erases a reply you are typing in a Windows notification.** It is added to the notification while that is on screen.
+- **Home no longer counts rooms that have their own avatar in the rail.** An unread DM showed its count twice.
+
 ## v1.70.4
 
 🔒 **Security and privacy**
