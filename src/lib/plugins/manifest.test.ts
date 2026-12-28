@@ -519,3 +519,24 @@ describe("parseManifest sockets", () => {
         expect(m.sockets).toBeUndefined();
     });
 });
+
+describe("parseManifest fetch", () => {
+    const base = {
+        id: "com.example.fetch",
+        name: "Fetch",
+        version: "1.0.0",
+        description: "HTTP requests",
+        author: "a",
+        entry: "main.js",
+    };
+
+    it("keeps valid sites and rejects anything else", () => {
+        const fetch = ["https://example.org", "https://*.example.org:*"];
+        expect(parseManifest({ ...base, fetch }).fetch).toEqual(fetch);
+        expect(parseManifest(base)).not.toHaveProperty("fetch");
+        for (const bad of ["https://example.org", ["example.org"], [1]])
+            expect(() => parseManifest({ ...base, fetch: bad })).toThrow(
+                /fetch/,
+            );
+    });
+});

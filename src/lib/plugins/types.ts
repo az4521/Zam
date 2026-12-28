@@ -840,6 +840,12 @@ export interface PluginCallTransportFactory {
     create(ctx: PluginCallTransportContext): PluginCallTransport;
 }
 
+/** What zam.network.fetch takes of the browser's RequestInit. */
+export type PluginFetchInit = Pick<
+    RequestInit,
+    "method" | "headers" | "body" | "cache" | "redirect" | "signal"
+>;
+
 /** A TCP connection (zam.network.connectTcp). */
 export interface PluginTcpSocket {
     readonly remoteHost: string;
@@ -1402,7 +1408,8 @@ export interface ZamPluginApi {
         registerTransport(factory: PluginCallTransportFactory): Disposable;
     };
 
-    /** Raw sockets, in the desktop and Android apps. Needs the "sockets"
+    /** Raw sockets and HTTP requests. The sockets work in the desktop and
+     *  mobile apps. They need the "sockets"
      *  capability, and the manifest's `sockets` must list every endpoint
      *  ("tcp:127.0.0.1:7656", "udp:*:*"; `*` matches any host or port): a
      *  connection or datagram anywhere else throws. Sockets close when the
@@ -1416,6 +1423,18 @@ export interface ZamPluginApi {
             localHost?: string;
             localPort?: number;
         }): Promise<PluginUdpSocket>;
+        /** Whether `fetch` below gets past CORS here (the desktop app). */
+        fetchAvailable(): boolean;
+        /** Like the browser's fetch, but on the desktop made by Zam itself:
+         *  CORS does not apply, and the user's proxy and Chromium's HTTP
+         *  cache do. Elsewhere it is the browser's fetch, so the server has
+         *  to allow the request. Never sends the user's cookies. Needs the
+         *  "fetch" capability, and the manifest's `fetch` must list every
+         *  site, those it redirects to included ("https://example.org",
+         *  "https://*.example.org", "https://*"; IP addresses and localhost
+         *  only by name): anything else rejects. The body streams; read it to
+         *  the end or cancel it. Aborted when the plugin unloads. */
+        fetch(url: string | URL, init?: PluginFetchInit): Promise<Response>;
     };
 
     /** Zam's MIDI synth: the sound bank behind MIDI messages in the

@@ -7,7 +7,7 @@ port** — localStorage is origin-keyed and the session lives there, so a changi
 user out. Single window plus tray with close-to-tray, a single-instance lock, `electron-updater`
 with `autoDownload` off behind `updates:*` IPC, and screen-share via `setDisplayMediaRequestHandler`
 round-tripped to an in-app picker. `preload.cjs` exposes exactly `window.desktop = { showWindow,
-updates, screenShare }`. Plugins' raw sockets run in main through `pluginSockets.cjs` (see [Plugin system](plugins.md)).
+updates, screenShare }`. Plugins' raw sockets and HTTP requests run in main through `pluginSockets.cjs` and `pluginFetch.cjs` (see [Plugin system](plugins.md)).
 
 **Proxy** (`proxy.cjs`, Settings > General > Network). Chromium can't sign in to a SOCKS5 proxy, so with
 a username and password the session points at a loopback SOCKS5 relay (`proxyRelay.cjs`; `ProxyRelay.java`

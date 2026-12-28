@@ -56,6 +56,7 @@ const { parseWindowState, fitToDisplays } = require("./windowState.cjs");
 const { registerPluginNative } = require("./pluginNative.cjs");
 const { registerPluginFrames } = require("./pluginFrames.cjs");
 const { registerPluginSockets } = require("./pluginSockets.cjs");
+const { registerPluginFetch } = require("./pluginFetch.cjs");
 const { registerGlobalHotkeys } = require("./globalHotkeys.cjs");
 const { createUpdateSchedule } = require("./updateSchedule.cjs");
 const { isMeteredNetwork } = require("./meteredNetwork.cjs");
@@ -522,6 +523,9 @@ registerPluginFrames(app, ipcMain, () => mainWindow);
 
 // Plugins' raw TCP/UDP sockets (zam.network).
 registerPluginSockets(ipcMain);
+
+// Plugins' HTTP requests (zam.network.fetch).
+registerPluginFetch(ipcMain, net);
 
 // --- Auto-updater (packaged desktop app only) -----------------------------
 //

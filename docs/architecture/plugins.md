@@ -170,6 +170,18 @@ unloads (`closeAll`), and main closes a page's sockets on navigation, renderer c
 The rules are disclosure, not a sandbox: plugins are full-trust page code and can call the bridge
 without the check.
 
+**HTTP requests** (`pluginFetch.ts`, `fetchRules.ts`, `electron/pluginFetch.cjs`,
+`zam.network.fetch`, capability `fetch`). On the desktop, main makes the request with `net.request`
+(IPC `plugin-fetch:open`, `read`, `cancel`), so CORS does not apply and the user's proxy, the HTTP
+cache and pooled connections do. The page gets a normal `Response` and pulls its body chunk by chunk.
+Session cookies are neither sent nor kept. The manifest's `fetch` lists the sites a plugin may reach
+(`https://example.org`, `https://*.example.org`, `https://*`, `http://127.0.0.1:8080`); `*` never
+matches an IP address or localhost. Main returns redirects instead of following them, and the page
+checks each target against the list first. Main limits a plugin to 64 requests and ends a page's
+requests when the page goes away; unloading the plugin aborts its own. Everywhere else
+`fetchAvailable()` is false and `fetch` is the browser's, CORS included (its redirects are not
+checked). Like `sockets`, the list is disclosure, not a sandbox.
+
 **Host-rendered plugin HTML is sanitized.** A plugin builds its own DOM inside `ui`, panel and
 popover mounts — that is the plugin's own responsibility under the full-trust model — but anywhere
 Zam renders HTML _on a plugin's behalf_ it passes through `sanitizeMatrixHtml`: custom-embed markup

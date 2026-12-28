@@ -724,6 +724,33 @@ declare global {
                 }) => Promise<boolean>;
                 remove: (id: string) => Promise<void>;
             };
+            /** zam.network.fetch (electron/pluginFetch.cjs). `redirect` is
+             *  where a 3xx points; it was not followed. A read without
+             *  `data` is the end of the body. */
+            pluginFetch?: {
+                open: (req: {
+                    id: number;
+                    pluginId: string;
+                    url: string;
+                    method: string;
+                    headers: [string, string][];
+                    body: Uint8Array | null;
+                    cache?: RequestCache;
+                }) => Promise<{
+                    ok: boolean;
+                    status?: number;
+                    statusText?: string;
+                    headers?: [string, string][];
+                    redirect?: string;
+                    error?: string;
+                }>;
+                read: (id: number) => Promise<{
+                    ok: boolean;
+                    data?: Uint8Array<ArrayBuffer>;
+                    error?: string;
+                }>;
+                cancel: (id: number) => Promise<void>;
+            };
             /** zam.network (electron/pluginSockets.cjs): raw sockets. */
             pluginSockets?: {
                 tcp: (req: {

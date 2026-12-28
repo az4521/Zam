@@ -93,6 +93,7 @@ import { midiAvailable, openSynth, playSong } from "./pluginMidiApi";
 import { normalizeTweetHost } from "../utils/tweetEmbed";
 import { registerPluginCallTransport } from "../matrix/call/pluginTransport";
 import { createPluginSockets, socketsAvailable } from "./pluginSockets";
+import { createPluginFetch, fetchAvailable } from "./pluginFetch";
 import {
     ringtoneProblem,
     stopPluginRingtonesOf,
@@ -131,6 +132,7 @@ export function buildHostApi(opts: BuildHostApiOptions): PluginHost {
     const disposables = new Set<Disposable>();
     let styleCount = 0;
     const sockets = createPluginSockets(pluginId, manifest.sockets);
+    const requests = createPluginFetch(pluginId, manifest.fetch);
     const needCapability = (cap: string, what: string): void => {
         if (!manifest.capabilities?.includes(cap))
             throw new Error(
@@ -693,6 +695,11 @@ export function buildHostApi(opts: BuildHostApiOptions): PluginHost {
                 needCapability("sockets", "network.openUdp");
                 return sockets.openUdp(opts);
             },
+            fetchAvailable: () => fetchAvailable(),
+            fetch: async (url, init) => {
+                needCapability("fetch", "network.fetch");
+                return requests.fetch(url, init);
+            },
         },
 
         midi: {
@@ -770,6 +777,7 @@ export function buildHostApi(opts: BuildHostApiOptions): PluginHost {
         clearPluginPresence(pluginId);
         clearPluginCallData(pluginId);
         sockets.closeAll();
+        requests.closeAll();
         closeCallPanel(pluginId);
         closePluginPanelOf(pluginId);
         // A ring this plugin is playing falls back to the built-in tone.

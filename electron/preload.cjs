@@ -163,6 +163,12 @@ contextBridge.exposeInMainWorld("desktop", {
             return () => ipcRenderer.removeListener("plugin-sockets:event", h);
         },
     },
+    // Plugins' HTTP requests (pluginFetch.cjs, zam.network.fetch).
+    pluginFetch: {
+        open: (req) => ipcRenderer.invoke("plugin-fetch:open", req),
+        read: (id) => ipcRenderer.invoke("plugin-fetch:read", id),
+        cancel: (id) => ipcRenderer.invoke("plugin-fetch:cancel", id),
+    },
     // Plugins' rules for embedded pages (pluginFrames.cjs, zam.frames).
     pluginFrames: {
         add: (rule) => ipcRenderer.invoke("plugin-frames:add", rule),

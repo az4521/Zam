@@ -8,6 +8,7 @@
 import { isValidSemver } from "./semver";
 import { isSafeRelPath } from "./repo";
 import type { SettingsSchema } from "./settingsSchema";
+import { parseFetchRule } from "./fetchRules";
 import { parseSocketRule } from "./socketRules";
 
 export const KNOWN_CAPABILITIES = [
@@ -38,6 +39,9 @@ export const KNOWN_CAPABILITIES = [
     /** zam.network: raw TCP/UDP sockets to the endpoints the manifest's
      *  `sockets` lists (desktop only). */
     "sockets",
+    /** zam.network.fetch: HTTP requests, without CORS on the desktop, to the
+     *  sites the manifest's `fetch` lists. */
+    "fetch",
     /** zam.midi: Zam's MIDI synth (the sound bank), for playing songs and
      *  live notes. */
     "midi",
@@ -93,6 +97,9 @@ export interface Manifest {
     native?: ManifestNative;
     /** Endpoints zam.network may reach ("tcp:127.0.0.1:7656"; socketRules.ts). */
     sockets?: string[];
+    /** Sites zam.network.fetch may reach ("https://example.org";
+     *  fetchRules.ts). */
+    fetch?: string[];
 }
 
 /** Largest single file a plugin may ship (GitHub's own limit is 100 MB). */
@@ -313,6 +320,17 @@ export function parseManifest(input: unknown): Manifest {
                     `Manifest field "sockets" has an invalid endpoint (got: ${JSON.stringify(s)}); use "tcp:HOST:PORT" or "udp:HOST:PORT", * for any`,
                 );
         result.sockets = sockets as string[];
+    }
+    if ("fetch" in raw && raw.fetch !== undefined) {
+        const sites = raw.fetch;
+        if (!Array.isArray(sites))
+            throw new Error(`Manifest field "fetch" must be an array`);
+        for (const s of sites)
+            if (typeof s !== "string" || !parseFetchRule(s))
+                throw new Error(
+                    `Manifest field "fetch" has an invalid site (got: ${JSON.stringify(s)}); use "https://HOST" or "https://HOST:PORT" without a path, * for any`,
+                );
+        result.fetch = sites as string[];
     }
 
     return result;
