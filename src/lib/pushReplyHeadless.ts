@@ -46,6 +46,8 @@ export interface HeadlessReplyParams {
     txnId: string;
     /** Where the crypto WASM is served from. */
     wasmUrl: string;
+    /** Makes the homeserver requests (hostFetch.ts); plain fetch if absent. */
+    fetchFn?: typeof fetch;
 }
 
 export interface HeadlessReplyResult {
@@ -162,17 +164,20 @@ interface Api {
 function makeApi(params: HeadlessReplyParams): Api {
     const base = params.homeserverUrl.replace(/\/+$/, "");
     const call = async (method: string, path: string, body?: unknown) => {
-        const res = await fetch(`${base}/_matrix/client/v3${path}`, {
-            method,
-            headers: {
-                Authorization: `Bearer ${params.accessToken}`,
-                ...(body !== undefined
-                    ? { "Content-Type": "application/json" }
-                    : {}),
+        const res = await (params.fetchFn ?? fetch)(
+            `${base}/_matrix/client/v3${path}`,
+            {
+                method,
+                headers: {
+                    Authorization: `Bearer ${params.accessToken}`,
+                    ...(body !== undefined
+                        ? { "Content-Type": "application/json" }
+                        : {}),
+                },
+                body: body !== undefined ? JSON.stringify(body) : undefined,
+                signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
             },
-            body: body !== undefined ? JSON.stringify(body) : undefined,
-            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        });
+        );
         const json = (await res.json().catch(() => ({}))) as Record<
             string,
             unknown

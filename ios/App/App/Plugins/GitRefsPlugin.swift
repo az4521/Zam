@@ -36,6 +36,12 @@ public class GitRefsPlugin: CAPPlugin, CAPBridgedPlugin {
         config.timeoutIntervalForRequest = GitRefsPlugin.timeoutSeconds
         config.timeoutIntervalForResource = GitRefsPlugin.timeoutSeconds
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        do {
+            try ZamProxy.apply(to: config)
+        } catch {
+            call.resolve(["text": NSNull()])
+            return
+        }
         let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
 
         var request = URLRequest(url: url)

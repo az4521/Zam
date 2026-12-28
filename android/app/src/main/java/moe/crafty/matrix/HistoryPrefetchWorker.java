@@ -167,7 +167,7 @@ public class HistoryPrefetchWorker extends Worker {
                 continue;
             }
             try {
-                ZamProxy.proxyFor(base);
+                ZamProxy.proxyFor(base, accountOf(p));
             } catch (IOException e) {
                 HistoryPrefetchStore.recordRun(p, "proxy-unsupported", null);
                 continue;
@@ -329,7 +329,7 @@ public class HistoryPrefetchWorker extends Worker {
     /** GET one page with the access token, through ZamProxy like every native request. */
     private static Fetch fetch(Plan p, String roomId, String from) throws IOException {
         URL url = messagesUrl(p.baseUrl, roomId, from, p.pageSize, p.filter);
-        HttpURLConnection conn = ZamProxy.open(url);
+        HttpURLConnection conn = ZamProxy.open(url, accountOf(p));
         try {
             conn.setConnectTimeout(CONNECT_TIMEOUT);
             conn.setReadTimeout(READ_TIMEOUT);
@@ -347,6 +347,11 @@ public class HistoryPrefetchWorker extends Worker {
         } finally {
             conn.disconnect();
         }
+    }
+
+    /** Whose circuits a plan's requests take. Old plans name no user. */
+    private static String accountOf(Plan p) {
+        return p.userId != null && !p.userId.isEmpty() ? p.userId : "plan:" + p.accountKey;
     }
 
     static URL messagesUrl(String baseUrl, String roomId, String from, int limit, String filter)

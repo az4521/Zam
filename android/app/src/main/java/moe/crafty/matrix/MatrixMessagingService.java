@@ -298,7 +298,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             // chances to pick up a torn set (see the record mirror below).
             // Null → no usable credentials.
             String hs = session != null ? session.homeserverUrl : null;
-            String token = session != null ? session.accessToken : null;
+            Login login = session != null ? session.login() : null;
             String selfUserId = session != null ? session.userId : null;
             String selfDeviceId = session != null ? session.deviceId : null;
 
@@ -330,7 +330,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                 SessionRecord fresh = refreshSession(ctx, tag, session);
                 if (fresh != null) {
                     session = fresh;
-                    token = fresh.accessToken;
+                    login = fresh.login();
                 }
             }
             Boolean readElsewhere = Boolean.FALSE;
@@ -338,7 +338,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                 // Another device is demonstrably in use → stay quiet. Checked
                 // before the enrichment fetches below so a suppressed push costs
                 // one request instead of five. Never throws; false on any doubt.
-                if (shouldStayQuiet(ctx, tag, hs, token, selfUserId, selfDeviceId)) return;
+                if (shouldStayQuiet(ctx, tag, hs, login, selfUserId, selfDeviceId)) return;
                 // Already read on another client: when the phone wakes, FCM can
                 // deliver pushes queued while it was off. Fails open (see
                 // isRoomReadElsewhere). Runs before the event is known, so it also
@@ -362,7 +362,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                     SessionRecord fresh = refreshSession(ctx, tag, session);
                     if (fresh != null) {
                         session = fresh;
-                        token = fresh.accessToken;
+                        login = fresh.login();
                         continue;
                     }
                 }
@@ -395,7 +395,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             if (session != null && roomId != null && eventId != null) {
                 // Room display name.
                 // (A DM overrides this with the other person's name below.)
-                String roomName = fetchRoomName(hs, token, roomId);
+                String roomName = fetchRoomName(hs, login, roomId);
                 if (roomName != null) title = roomName;
 
                 // The event itself → sender + body.
@@ -403,11 +403,11 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                 // DM-ness, fetched at most once (the call gate and the avatar
                 // fallback below both need it). Null until asked.
                 Boolean direct = null;
-                JSONObject event = fetchEvent(hs, token, roomId, eventId);
+                JSONObject event = fetchEvent(hs, login, roomId, eventId);
                 if (event == null) {
                     // One retry: a request sent just after wake can still fail.
                     pauseQuietly(RETRY_DELAY_MS);
-                    event = fetchEvent(hs, token, roomId, eventId);
+                    event = fetchEvent(hs, login, roomId, eventId);
                     PushLog.log(ctx, tag + "event fetch retry "
                         + (event != null ? "succeeded" : "failed (" + lastRequestOutcome() + ")"));
                 }
@@ -416,14 +416,14 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                 // room under "shared" history). Either way the room's
                 // stripped state says who invited us and to what.
                 if (event == null || isOwnInvite(event, selfUserId)) {
-                    InviteInfo invite = fetchInvite(hs, token, selfUserId, roomId);
+                    InviteInfo invite = fetchInvite(hs, login, selfUserId, roomId);
                     if (invite != null) {
                         PushLog.log(ctx, tag + "invite"
                             + (invite.isSpace ? " to a space" : invite.isDirect ? " to a DM" : ""));
                         String[] inviteText = inviteNotification(invite);
                         Bitmap inviteIcon = inviteText[2] != null
-                            ? fetchMxcThumbnail(hs, token, inviteText[2], 128) : null;
-                        refreshSelfIcon(ctx, hs, token, selfUserId);
+                            ? fetchMxcThumbnail(hs, login, inviteText[2], 128) : null;
+                        refreshSelfIcon(ctx, hs, login, selfUserId);
                         if (sessionIsActive && MainActivity.isInForeground()) {
                             PushLog.log(ctx, tag + "skipped: app came to the front during enrichment");
                             return;
@@ -471,7 +471,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                             : null;
                         boolean fromPage = clear != null;
                         if (clear == null) {
-                            clear = HeadlessDecryptor.decrypt(ctx, hs, token,
+                            clear = HeadlessDecryptor.decrypt(ctx, hs, login.accessToken,
                                 selfUserId, selfDeviceId, roomId, event,
                                 HEADLESS_DECRYPT_TIMEOUT);
                         }
@@ -487,12 +487,12 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                         // A mentions-only room gets every encrypted message
                         // pushed (via the e2ee_mentions override), so notify
                         // only for a real mention of this user.
-                        if (hasEncryptedMentionsRule(hs, token, roomId)) {
+                        if (hasEncryptedMentionsRule(hs, login, roomId)) {
                             if (clear == null) {
                                 PushLog.log(ctx, tag + "skipped: undecryptable message in a mentions-only room");
                                 return;
                             }
-                            String myName = fetchOwnRoomDisplayName(hs, token, roomId, selfUserId);
+                            String myName = fetchOwnRoomDisplayName(hs, login, roomId, selfUserId);
                             if (!isMentionOfUser(event.optJSONObject("content"), selfUserId, myName)) {
                                 PushLog.log(ctx, tag + "skipped: not a mention in a mentions-only room");
                                 return;
@@ -522,7 +522,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                         content != null && content.optBoolean("moe.crafty.hidden_history", false);
                     String body = content != null && !hiddenPlaceholder
                         ? content.optString("body", "") : "";
-                    String senderName = fetchSenderName(hs, token, roomId, sender);
+                    String senderName = fetchSenderName(hs, login, roomId, sender);
                     if (senderName == null || senderName.isEmpty()) senderName = sender;
 
                     String name = senderName.trim();
@@ -531,7 +531,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                     // not repeated in the text: it would only say the same
                     // name twice. (A DM usually has no m.room.name, which is
                     // why the title used to stay "New message".)
-                    if (direct == null) direct = isDirectRoom(hs, token, selfUserId, roomId);
+                    if (direct == null) direct = isDirectRoom(hs, login, selfUserId, roomId);
                     final boolean dm = direct;
                     if (dm && !name.isEmpty()) title = name;
                     // Like the app's own notifications: a thread reply says so.
@@ -604,7 +604,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                         boolean isImage = type.equals("m.sticker")
                             || (type.equals("m.room.message") && msgtype.equals("m.image"));
                         if (isImage && !hideBody && content != null) {
-                            msgImage = fetchNotificationImage(ctx, hs, token, content);
+                            msgImage = fetchNotificationImage(ctx, hs, login, content);
                             // The body of an image is its file name unless a
                             // caption was given (then filename differs).
                             String fileName = content.optString("filename", "");
@@ -629,24 +629,24 @@ public class MatrixMessagingService extends FirebaseMessagingService {
 
                 // Large icon: room avatar, or — for a DM with no room avatar —
                 // the other member's (i.e. the sender's) avatar.
-                String avatarMxc = fetchRoomAvatar(hs, token, roomId);
+                String avatarMxc = fetchRoomAvatar(hs, login, roomId);
                 if (avatarMxc == null && !sender.isEmpty()
-                        && (direct != null ? direct : isDirectRoom(hs, token, selfUserId, roomId))) {
-                    avatarMxc = fetchUserAvatar(hs, token, roomId, sender);
+                        && (direct != null ? direct : isDirectRoom(hs, login, selfUserId, roomId))) {
+                    avatarMxc = fetchUserAvatar(hs, login, roomId, sender);
                 }
                 if (avatarMxc != null) {
-                    largeIcon = fetchMxcThumbnail(hs, token, avatarMxc, 128);
+                    largeIcon = fetchMxcThumbnail(hs, login, avatarMxc, 128);
                 }
                 // The sender's own avatar, for their line in the conversation.
                 if (!sender.isEmpty()) {
-                    String senderMxc = fetchUserAvatar(hs, token, roomId, sender);
+                    String senderMxc = fetchUserAvatar(hs, login, roomId, sender);
                     if (senderMxc != null) {
-                        senderIcon = fetchMxcThumbnail(hs, token, senderMxc, 128);
+                        senderIcon = fetchMxcThumbnail(hs, login, senderMxc, 128);
                     }
                 }
                 // The account's own avatar, for the "You" side of the
                 // conversation (a reply typed into the notification).
-                refreshSelfIcon(ctx, hs, token, selfUserId);
+                refreshSelfIcon(ctx, hs, login, selfUserId);
             }
         } catch (Throwable t) {
             // Any failure → fall back to the generic notification.
@@ -714,6 +714,20 @@ public class MatrixMessagingService extends FirebaseMessagingService {
     // ── Session record ──────────────────────────────────────────────────────
 
     /**
+     * What a request is made with. The user id picks the proxy's circuits
+     * (ZamProxy.open), so requests take this instead of a bare token.
+     */
+    static final class Login {
+        final String accessToken;
+        final String userId;
+
+        Login(String accessToken, String userId) {
+            this.accessToken = accessToken;
+            this.userId = userId;
+        }
+    }
+
+    /**
      * The mirrored web session: homeserver, token and identity as ONE value.
      *
      * Hand-written mirror of parseNativeSession() in
@@ -730,6 +744,10 @@ public class MatrixMessagingService extends FirebaseMessagingService {
      * which is the safe direction.
      */
     static final class SessionRecord {
+        Login login() {
+            return new Login(accessToken, userId);
+        }
+
         final String homeserverUrl;
         final String accessToken;
         final String userId;
@@ -1204,9 +1222,9 @@ public class MatrixMessagingService extends FirebaseMessagingService {
      * already runs on a Firebase background thread, and httpGet is bounded by
      * the 5s connect/read timeouts.
      */
-    private static boolean shouldStayQuiet(Context ctx, String tag, String hs, String token,
+    private static boolean shouldStayQuiet(Context ctx, String tag, String hs, Login login,
             String userId, String deviceId) {
-        boolean quiet = shouldStayQuiet(hs, token, userId, deviceId);
+        boolean quiet = shouldStayQuiet(hs, login, userId, deviceId);
         if (quiet) {
             PushLog.log(ctx, tag + "skipped: another device is active ("
                 + lastQuietDetail + ")");
@@ -1219,13 +1237,13 @@ public class MatrixMessagingService extends FirebaseMessagingService {
     // UnifiedPush push racing it would only mislabel one log line.
     private static volatile String lastQuietDetail = "";
 
-    private static boolean shouldStayQuiet(String hs, String token, String userId, String deviceId) {
-        if (hs == null || token == null || userId == null || deviceId == null) return false;
+    private static boolean shouldStayQuiet(String hs, Login login, String userId, String deviceId) {
+        if (hs == null || login == null || userId == null || deviceId == null) return false;
         if (userId.isEmpty() || deviceId.isEmpty()) return false;
         try {
             String url = hs + "/_matrix/client/v3/user/" + enc(userId)
                 + "/account_data/" + enc(ACTIVE_SESSION_KEY);
-            String body = httpGet(url, token);
+            String body = httpGet(url, login);
             if (body == null) return false; // no blob, or the request failed
             JSONObject blob = new JSONObject(body);
 
@@ -1367,17 +1385,17 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             String filter = PushReadCheck.syncV3FilterJson(roomIds);
             return httpGet(session.homeserverUrl
                 + "/_matrix/client/v3/sync?timeout=0&set_presence=offline&filter="
-                + enc(filter), session.accessToken);
+                + enc(filter), session.login());
         }
         String body = PushReadCheck.slidingSyncRequestJson(PUSH_CHECK_CONN_ID, roomIds);
         return httpPostJson(session.homeserverUrl
             + "/_matrix/client/unstable/org.matrix.simplified_msc3575/sync?timeout=0",
-            session.accessToken, body);
+            session.login(), body);
     }
 
-    private static JSONObject fetchEvent(String hs, String token, String roomId, String eventId) {
+    private static JSONObject fetchEvent(String hs, Login login, String roomId, String eventId) {
         String url = hs + "/_matrix/client/v3/rooms/" + enc(roomId) + "/event/" + enc(eventId);
-        String json = httpGet(url, token);
+        String json = httpGet(url, login);
         if (json == null) return null;
         try {
             return new JSONObject(json);
@@ -1386,10 +1404,10 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         }
     }
 
-    private static String fetchRoomName(String hs, String token, String roomId) {
+    private static String fetchRoomName(String hs, Login login, String roomId) {
         String url = hs + "/_matrix/client/v3/rooms/" + enc(roomId)
             + "/state/m.room.name/";
-        String json = httpGet(url, token);
+        String json = httpGet(url, login);
         if (json == null) return null;
         try {
             String name = new JSONObject(json).optString("name", "");
@@ -1399,10 +1417,10 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         }
     }
 
-    private static String fetchRoomAvatar(String hs, String token, String roomId) {
+    private static String fetchRoomAvatar(String hs, Login login, String roomId) {
         String url = hs + "/_matrix/client/v3/rooms/" + enc(roomId)
             + "/state/m.room.avatar/";
-        String json = httpGet(url, token);
+        String json = httpGet(url, login);
         if (json == null) return null;
         try {
             String mxc = new JSONObject(json).optString("url", "");
@@ -1419,10 +1437,10 @@ public class MatrixMessagingService extends FirebaseMessagingService {
      * cannot be read at all does it fall back to "at most two joined
      * members", so a lookup failure still lets a real DM ring.
      */
-    private static boolean isDirectRoom(String hs, String token, String userId, String roomId) {
+    private static boolean isDirectRoom(String hs, Login login, String userId, String roomId) {
         if (userId != null) {
             String direct = httpGet(hs + "/_matrix/client/v3/user/" + enc(userId)
-                + "/account_data/m.direct", token);
+                + "/account_data/m.direct", login);
             if (direct != null) {
                 try {
                     JSONObject byUser = new JSONObject(direct);
@@ -1441,7 +1459,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             }
         }
         String url = hs + "/_matrix/client/v3/rooms/" + enc(roomId) + "/joined_members";
-        String json = httpGet(url, token);
+        String json = httpGet(url, login);
         if (json == null) return false;
         try {
             JSONObject joined = new JSONObject(json).optJSONObject("joined");
@@ -1481,7 +1499,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
      * the app's own sync (and its to-device queue) is untouched. Null when
      * the room holds no pending invite for us.
      */
-    private static InviteInfo fetchInvite(String hs, String token, String selfUserId,
+    private static InviteInfo fetchInvite(String hs, Login login, String selfUserId,
             String roomId) {
         if (selfUserId == null) return null;
         try {
@@ -1499,7 +1517,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                 .put("presence", none)
                 .put("account_data", none);
             String json = httpGet(hs + "/_matrix/client/v3/sync?timeout=0&set_presence=offline"
-                + "&filter=" + enc(filter.toString()), token);
+                + "&filter=" + enc(filter.toString()), login);
             if (json == null) return null;
             JSONObject rooms = new JSONObject(json).optJSONObject("rooms");
             JSONObject invites = rooms != null ? rooms.optJSONObject("invite") : null;
@@ -1511,7 +1529,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             if (info != null && !info.inviterId.isEmpty()
                     && (info.inviterName.isEmpty() || info.inviterAvatar.isEmpty())) {
                 String profile = httpGet(hs + "/_matrix/client/v3/profile/"
-                    + enc(info.inviterId), token);
+                    + enc(info.inviterId), login);
                 if (profile != null) {
                     JSONObject p = new JSONObject(profile);
                     if (info.inviterName.isEmpty()) {
@@ -1735,7 +1753,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
      * SELF_ICON_TTL_MS: the image is fetched again only when its mxc changed.
      * No avatar removes the cached one. Failures keep what is cached.
      */
-    private static void refreshSelfIcon(Context ctx, String hs, String token, String userId) {
+    private static void refreshSelfIcon(Context ctx, String hs, Login login, String userId) {
         if (userId == null || userId.isEmpty()) return;
         try {
             SharedPreferences prefs =
@@ -1747,7 +1765,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             if (now - checked < SELF_ICON_TTL_MS && now >= checked
                     && (knownMxc.isEmpty() || f.isFile())) return;
             String json = httpGet(hs + "/_matrix/client/v3/profile/" + enc(userId)
-                + "/avatar_url", token);
+                + "/avatar_url", login);
             String mxc = "";
             if (json != null) {
                 mxc = new JSONObject(json).optString("avatar_url", "");
@@ -1760,7 +1778,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             if (mxc.isEmpty()) {
                 f.delete();
             } else if (!mxc.equals(knownMxc) || !f.isFile()) {
-                Bitmap bmp = fetchMxcThumbnail(hs, token, mxc, 128);
+                Bitmap bmp = fetchMxcThumbnail(hs, login, mxc, 128);
                 if (bmp == null) return;
                 java.io.File dir = f.getParentFile();
                 if (dir != null) dir.mkdirs();
@@ -1780,10 +1798,10 @@ public class MatrixMessagingService extends FirebaseMessagingService {
     }
 
     /** A user's avatar: per-room member state first, then global profile. */
-    private static String fetchUserAvatar(String hs, String token, String roomId, String userId) {
+    private static String fetchUserAvatar(String hs, Login login, String roomId, String userId) {
         String memberUrl = hs + "/_matrix/client/v3/rooms/" + enc(roomId)
             + "/state/m.room.member/" + enc(userId);
-        String json = httpGet(memberUrl, token);
+        String json = httpGet(memberUrl, login);
         if (json != null) {
             try {
                 String mxc = new JSONObject(json).optString("avatar_url", "");
@@ -1791,7 +1809,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             } catch (Exception ignored) {}
         }
         String profileUrl = hs + "/_matrix/client/v3/profile/" + enc(userId) + "/avatar_url";
-        json = httpGet(profileUrl, token);
+        json = httpGet(profileUrl, login);
         if (json != null) {
             try {
                 String mxc = new JSONObject(json).optString("avatar_url", "");
@@ -1801,12 +1819,12 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         return null;
     }
 
-    private static String fetchSenderName(String hs, String token, String roomId, String userId) {
+    private static String fetchSenderName(String hs, Login login, String roomId, String userId) {
         if (userId == null || userId.isEmpty()) return null;
         // Per-room display name (member state) first; fall back to global profile.
         String memberUrl = hs + "/_matrix/client/v3/rooms/" + enc(roomId)
             + "/state/m.room.member/" + enc(userId);
-        String json = httpGet(memberUrl, token);
+        String json = httpGet(memberUrl, login);
         if (json != null) {
             try {
                 String n = new JSONObject(json).optString("displayname", "");
@@ -1814,7 +1832,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             } catch (Exception ignored) {}
         }
         String profileUrl = hs + "/_matrix/client/v3/profile/" + enc(userId) + "/displayname";
-        json = httpGet(profileUrl, token);
+        json = httpGet(profileUrl, login);
         if (json != null) {
             try {
                 String n = new JSONObject(json).optString("displayname", "");
@@ -1825,11 +1843,11 @@ public class MatrixMessagingService extends FirebaseMessagingService {
     }
 
     /** The user's own per-room display name from member state, or "" if none. */
-    private static String fetchOwnRoomDisplayName(String hs, String token, String roomId,
+    private static String fetchOwnRoomDisplayName(String hs, Login login, String roomId,
                                                   String userId) {
         if (userId == null || userId.isEmpty()) return "";
         String json = httpGet(hs + "/_matrix/client/v3/rooms/" + enc(roomId)
-            + "/state/m.room.member/" + enc(userId), token);
+            + "/state/m.room.member/" + enc(userId), login);
         if (json == null) return "";
         try {
             Object name = new JSONObject(json).opt("displayname");
@@ -1840,9 +1858,9 @@ public class MatrixMessagingService extends FirebaseMessagingService {
     }
 
     /** True when a room has an enabled "mentions only" override for encrypted events. */
-    private static boolean hasEncryptedMentionsRule(String hs, String token, String roomId) {
+    private static boolean hasEncryptedMentionsRule(String hs, Login login, String roomId) {
         String json = httpGet(hs + "/_matrix/client/v3/pushrules/global/override/"
-            + enc(ENCRYPTED_MENTIONS_RULE_PREFIX + roomId), token);
+            + enc(ENCRYPTED_MENTIONS_RULE_PREFIX + roomId), login);
         if (json == null) return false;
         try {
             return !Boolean.FALSE.equals(new JSONObject(json).opt("enabled"));
@@ -1926,7 +1944,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
      * back as its first frame (a notification cannot animate). Null on any
      * failure, so the notification just says an image was sent.
      */
-    private static Bitmap fetchNotificationImage(Context ctx, String hs, String token,
+    private static Bitmap fetchNotificationImage(Context ctx, String hs, Login login,
             JSONObject content) {
         try {
             JSONObject file = content.optJSONObject("file");
@@ -1937,7 +1955,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                 String iv = file.optString("iv", "");
                 JSONObject hashes = file.optJSONObject("hashes");
                 if (!mxc.startsWith("mxc://") || key == null || iv.isEmpty()) return null;
-                byte[] cipher = downloadMxc(hs, token, mxc);
+                byte[] cipher = downloadMxc(hs, login, mxc);
                 if (cipher == null) return null;
                 String want = hashes != null ? hashes.optString("sha256", "") : "";
                 if (want.isEmpty()) return null;
@@ -1964,33 +1982,33 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                 + enc(rest.substring(0, slash)) + "/" + enc(rest.substring(slash + 1))
                 + "?width=" + IMAGE_MAX_PX + "&height=" + IMAGE_MAX_PX
                 + "&method=scale&animated=false";
-            byte[] data = httpGetBytes(url, token);
+            byte[] data = httpGetBytes(url, login);
             Bitmap bmp = data != null ? decodeScaled(data) : null;
             if (bmp != null) return bmp;
             // No thumbnail (some servers): fall back to the file itself.
-            byte[] full = downloadMxc(hs, token, mxc);
+            byte[] full = downloadMxc(hs, login, mxc);
             return full != null ? decodeScaled(full) : null;
         } catch (Throwable t) {
             return null;
         }
     }
 
-    private static byte[] downloadMxc(String hs, String token, String mxc) {
+    private static byte[] downloadMxc(String hs, Login login, String mxc) {
         String rest = mxc.substring("mxc://".length());
         int slash = rest.indexOf('/');
         if (slash < 0) return null;
         return httpGetBytes(hs + "/_matrix/client/v1/media/download/"
-            + enc(rest.substring(0, slash)) + "/" + enc(rest.substring(slash + 1)), token);
+            + enc(rest.substring(0, slash)) + "/" + enc(rest.substring(slash + 1)), login);
     }
 
     /** GET returning at most IMAGE_MAX_BYTES; null on error or when larger. */
-    private static byte[] httpGetBytes(String urlStr, String token) {
+    private static byte[] httpGetBytes(String urlStr, Login login) {
         HttpURLConnection conn = null;
         try {
-            conn = ZamProxy.open(new URL(urlStr));
+            conn = ZamProxy.open(new URL(urlStr), login.userId);
             conn.setConnectTimeout(CONNECT_TIMEOUT);
             conn.setReadTimeout(READ_TIMEOUT);
-            conn.setRequestProperty("Authorization", "Bearer " + token);
+            conn.setRequestProperty("Authorization", "Bearer " + login.accessToken);
             if (conn.getResponseCode() != 200) return null;
             if (conn.getContentLengthLong() > IMAGE_MAX_BYTES) return null;
             try (InputStream is = conn.getInputStream()) {
@@ -2071,7 +2089,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
     }
 
     /** Download an mxc:// thumbnail as a Bitmap (authenticated media endpoint). */
-    private static Bitmap fetchMxcThumbnail(String hs, String token, String mxc, int size) {
+    private static Bitmap fetchMxcThumbnail(String hs, Login login, String mxc, int size) {
         // mxc://server/mediaId
         String rest = mxc.substring("mxc://".length());
         int slash = rest.indexOf('/');
@@ -2082,10 +2100,10 @@ public class MatrixMessagingService extends FirebaseMessagingService {
             + enc(mediaId) + "?width=" + size + "&height=" + size + "&method=crop";
         HttpURLConnection conn = null;
         try {
-            conn = ZamProxy.open(new URL(url));
+            conn = ZamProxy.open(new URL(url), login.userId);
             conn.setConnectTimeout(CONNECT_TIMEOUT);
             conn.setReadTimeout(READ_TIMEOUT);
-            conn.setRequestProperty("Authorization", "Bearer " + token);
+            conn.setRequestProperty("Authorization", "Bearer " + login.accessToken);
             int status = conn.getResponseCode();
             byte[] data = null;
             if (status == 200) {
@@ -2094,7 +2112,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                 }
             } else if (status >= 400 && status < 500) {
                 // Some servers refuse to thumbnail an SVG.
-                data = downloadMxc(hs, token, mxc);
+                data = downloadMxc(hs, login, mxc);
             }
             return data != null ? circleCrop(decodeScaled(data), size) : null;
         } catch (Exception e) {
@@ -2166,15 +2184,15 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         return "HTTP " + status + (errcode != null ? " " + errcode : "");
     }
 
-    private static String httpGet(String urlStr, String token) {
+    private static String httpGet(String urlStr, Login login) {
         HttpURLConnection conn = null;
         LAST_STATUS.set(-1);
         LAST_ERRCODE.set(null);
         try {
-            conn = ZamProxy.open(new URL(urlStr));
+            conn = ZamProxy.open(new URL(urlStr), login.userId);
             conn.setConnectTimeout(CONNECT_TIMEOUT);
             conn.setReadTimeout(READ_TIMEOUT);
-            conn.setRequestProperty("Authorization", "Bearer " + token);
+            conn.setRequestProperty("Authorization", "Bearer " + login.accessToken);
             int code = conn.getResponseCode();
             noteStatus(code, conn);
             if (code != 200) return null;
@@ -2193,17 +2211,17 @@ public class MatrixMessagingService extends FirebaseMessagingService {
     }
 
     /** POST a JSON body. Response text on 200, else null. Same timeouts and auth as httpGet. */
-    private static String httpPostJson(String urlStr, String token, String json) {
+    private static String httpPostJson(String urlStr, Login login, String json) {
         HttpURLConnection conn = null;
         LAST_STATUS.set(-1);
         LAST_ERRCODE.set(null);
         try {
-            conn = ZamProxy.open(new URL(urlStr));
+            conn = ZamProxy.open(new URL(urlStr), login.userId);
             conn.setConnectTimeout(CONNECT_TIMEOUT);
             conn.setReadTimeout(READ_TIMEOUT);
             conn.setRequestMethod("POST");
             conn.setDoOutput(true);
-            conn.setRequestProperty("Authorization", "Bearer " + token);
+            conn.setRequestProperty("Authorization", "Bearer " + login.accessToken);
             conn.setRequestProperty("Content-Type", "application/json");
             byte[] payload = json.getBytes("UTF-8");
             conn.setFixedLengthStreamingMode(payload.length);

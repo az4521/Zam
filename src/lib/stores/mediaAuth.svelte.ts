@@ -1,5 +1,6 @@
 import { untrack } from "svelte";
 import { getActiveAccount } from "$lib/stores/accounts.svelte";
+import { accountFetch, accountsAreIsolated } from "$lib/accountFetch";
 import { withUsableToken } from "$lib/inactiveAccountTokens";
 import { jxlFallbackUrl, maybeDecodeJxl } from "$lib/utils/jxl";
 import { heifFallbackUrl, maybeDecodeHeif } from "$lib/utils/heif";
@@ -231,12 +232,13 @@ async function failedFetch(res: Response): Promise<FetchedMediaBlob> {
 async function fetchAuthedOrDownloadFallback(
     src: string,
     token: string,
+    fetchFn?: typeof fetch,
 ): Promise<FetchedMediaBlob> {
     const headers = { Authorization: `Bearer ${token}` };
     let res: Response;
     let raw: Blob | null;
     try {
-        ({ res, raw } = await fetchLaneBlob(src, headers));
+        ({ res, raw } = await fetchLaneBlob(src, headers, undefined, fetchFn));
     } catch {
         // Offline, or the connection dropped while the body was arriving.
         return { ok: false, transient: true };
@@ -252,7 +254,12 @@ async function fetchAuthedOrDownloadFallback(
         if (fallback) {
             let second: { res: Response; raw: Blob | null };
             try {
-                second = await fetchLaneBlob(fallback, headers);
+                second = await fetchLaneBlob(
+                    fallback,
+                    headers,
+                    undefined,
+                    fetchFn,
+                );
             } catch {
                 return { ok: false, transient: true };
             }
@@ -368,12 +375,13 @@ export function rewriteAuthedMediaOrigin(
  * Fetch an inactive signed-in account's avatar with its own token against its
  * homeserver, falling back to the active account's homeserver + token if the
  * inactive account's token is missing/expired (e.g. an unrefreshed OAuth
- * session) or fails. Returns failure details so callers can retry transient
+ * session) or fails. Not with separate Tor circuits per account: asking as the
+ * active account would tie the two together. Returns failure details so callers can retry transient
  * errors.
  */
 export async function accountMediaBlobResult(
     src: string,
-    account: { accessToken: string; homeserverUrl: string },
+    account: { userId: string; accessToken: string; homeserverUrl: string },
 ): Promise<MediaBlobResult> {
     let accountOrigin: string;
     try {
@@ -394,12 +402,13 @@ export async function accountMediaBlobResult(
         const primary = await fetchAuthedOrDownloadFallback(
             validForAccount,
             account.accessToken,
+            accountFetch(account.userId),
         );
         if (primary.ok) fetched = primary;
         else lastFailure = primary;
     }
 
-    if (!fetched) {
+    if (!fetched && !(await accountsAreIsolated())) {
         const active = mediaCreds();
         if (active) {
             const rewritten = rewriteAuthedMediaOrigin(
@@ -443,7 +452,7 @@ export async function accountMediaBlobResult(
  */
 export async function accountMediaBlobUrl(
     src: string,
-    account: { accessToken: string; homeserverUrl: string },
+    account: { userId: string; accessToken: string; homeserverUrl: string },
 ): Promise<string | null> {
     return (await accountMediaBlobResult(src, account)).url;
 }

@@ -1038,7 +1038,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "proxySettings.password": "Contraseña (opcional)",
     "proxySettings.isolate": "Circuitos de Tor separados por cuenta",
     "proxySettings.isolateHint":
-        "Inicia sesión en el proxy SOCKS5 con credenciales aleatorias para cada cuenta y servidor, de modo que Tor use un circuito distinto para cada uno. Sustituye al nombre de usuario y la contraseña. Las solicitudes en segundo plano de tus otras cuentas en el mismo servidor base aún pueden compartir circuito.",
+        "Inicia sesión en el proxy SOCKS5 con credenciales aleatorias para cada cuenta y servidor, de modo que Tor use un circuito distinto para cada uno. Sustituye al nombre de usuario y la contraseña.",
+    "proxySettings.isolateUpdate":
+        "Actualiza la aplicación para completarlo: hasta entonces, las solicitudes en segundo plano de tus otras cuentas en el mismo servidor base aún pueden compartir circuito.",
     "proxySettings.bypass": "No usar el proxy para",
     "proxySettings.pacUrl": "URL del archivo PAC",
     "proxySettings.calls": "Llamadas",

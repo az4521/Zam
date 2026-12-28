@@ -986,7 +986,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "proxySettings.password": "密码（可选）",
     "proxySettings.isolate": "每个账户使用独立的 Tor 线路",
     "proxySettings.isolateHint":
-        "为每个账户和服务器使用随机凭据登录 SOCKS5 代理，让 Tor 分别使用不同的线路。会取代用户名和密码。同一主服务器上其他账户的后台请求仍可能共用线路。",
+        "为每个账户和服务器使用随机凭据登录 SOCKS5 代理，让 Tor 分别使用不同的线路。会取代用户名和密码。",
+    "proxySettings.isolateUpdate":
+        "请更新应用以完全分开：在此之前，同一主服务器上其他账户的后台请求仍可能共用线路。",
     "proxySettings.bypass": "以下地址不使用代理",
     "proxySettings.pacUrl": "PAC 文件 URL",
     "proxySettings.calls": "通话",

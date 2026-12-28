@@ -13,8 +13,23 @@ async function toWorker(id, message) {
     try {
         const active = await worker;
         const channel = new MessageChannel();
-        channel.port1.onmessage = (e) =>
-            ipcRenderer.send("push-wake:worker", id, e.data);
+        channel.port1.onmessage = async (e) => {
+            // The worker's homeserver requests, so each account's go over its
+            // own Tor circuits (accountRequests.cjs).
+            if (e.data?.type === "request") {
+                const { request } = e.data;
+                const answer = await ipcRenderer
+                    .invoke("proxy:account-request", request)
+                    .catch((err) => ({ ok: false, error: String(err) }));
+                channel.port1.postMessage({
+                    type: "answer",
+                    id: request.id,
+                    answer,
+                });
+            } else if (e.data?.type === "request-cancel") {
+                ipcRenderer.send("proxy:account-cancel", e.data.id);
+            } else ipcRenderer.send("push-wake:worker", id, e.data);
+        };
         active.postMessage(message, [channel.port2]);
     } catch (err) {
         console.error("[push]", err);

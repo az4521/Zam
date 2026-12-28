@@ -98,6 +98,7 @@ import {
     isSlidingSyncKnownSupported,
     setSlidingSyncEnabled,
 } from "$lib/matrix/slidingSyncPref";
+import { accountFetch } from "$lib/accountFetch";
 import { discoverOAuthMetadata, type PendingOAuth } from "$lib/matrix/oauth";
 import type { OAuthSessionInfo, StoredAccount } from "$lib/utils/accounts";
 import { plainExpiresAt, plainOauth } from "$lib/utils/swAuthMessage";
@@ -1487,6 +1488,7 @@ export async function getAccountManagementUrl(
 export async function signOutStoredAccount(
     account: StoredAccount,
 ): Promise<void> {
+    const fetchFn = accountFetch(account.userId);
     try {
         if (account.oauth) {
             // A refresh under way would replace the tokens revoked here.
@@ -1498,12 +1500,20 @@ export async function signOutStoredAccount(
                         a.deviceId === account.deviceId,
                 ) ?? account;
             if (!account.oauth) return;
-            const metadata = await discoverOAuthMetadata(account.homeserverUrl);
+            const metadata = await discoverOAuthMetadata(
+                account.homeserverUrl,
+                fetchFn,
+            );
             if (!metadata) return;
-            const oauth2 = new OAuth2(metadata, {
-                clientId: account.oauth.clientId,
-                deviceId: account.deviceId,
-            });
+            const oauth2 = new OAuth2(
+                metadata,
+                {
+                    clientId: account.oauth.clientId,
+                    deviceId: account.deviceId,
+                },
+                undefined,
+                { fetchFn },
+            );
             await Promise.allSettled([
                 account.refreshToken
                     ? oauth2.revokeToken(account.refreshToken, "refresh_token")
@@ -1512,7 +1522,7 @@ export async function signOutStoredAccount(
             ]);
             return;
         }
-        await fetch(
+        await fetchFn(
             `${account.homeserverUrl.replace(/\/$/, "")}/_matrix/client/v3/logout`,
             {
                 method: "POST",

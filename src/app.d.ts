@@ -47,6 +47,11 @@ declare global {
         /** False when calls can't bypass (OS proxy settings in use). */
         callBypassAvailable: boolean;
         error: string | null;
+        /** Accounts really are kept apart: `isolate`, on a SOCKS5 proxy. */
+        isolated?: boolean;
+        /** The app can send other accounts' background requests on circuits
+         *  of their own. Absent in native apps older than this page. */
+        accountRequests?: boolean;
         /** Android: false when the WebView can't override the proxy. */
         supported?: boolean;
         /** Proxy / call modes this platform offers; all when absent
@@ -250,6 +255,13 @@ declare global {
                 /** The account whose traffic follows, for `isolate`; ""
                  *  while signing in. Older native apps lack it. */
                 account?: (name: string) => Promise<void>;
+                /** Make a request as an account that isn't the active one, on
+                 *  that account's own circuits. Null when accounts aren't
+                 *  kept apart: send it the ordinary way. */
+                accountRequest?: (
+                    request: import("$lib/utils/hostFetch").HostRequest,
+                ) => Promise<import("$lib/utils/hostFetch").HostAnswer>;
+                accountCancel?: (id: string) => void;
                 /** How a request to `url` is routed right now, in PAC form
                  *  ("DIRECT", "PROXY host:port", "SOCKS5 host:port"); null
                  *  when it can't be told. */

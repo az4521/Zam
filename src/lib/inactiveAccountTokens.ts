@@ -19,6 +19,7 @@
 // - the new pair is stored before the lock is let go;
 // - leaving the page waits for a refresh under way (settleTokenRefreshes).
 
+import { accountFetch } from "$lib/accountFetch";
 import { isAppPageLockHeld } from "$lib/appPageLock";
 import {
     accountsState,
@@ -138,7 +139,7 @@ async function refresh(
                 userId,
                 staleAccessToken,
                 now: Date.now(),
-                fetchFn: (input, init) => fetch(input, init),
+                fetchFn: accountFetch(userId),
                 timeoutMs: FETCH_TIMEOUT_MS,
             });
             if (!outcome.ok) {

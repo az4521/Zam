@@ -311,6 +311,35 @@ final class HeadlessDecryptor {
                 answer.set(result);
                 done.countDown();
             }
+
+            /** A homeserver request, on the account's own circuits. The page
+             *  gets the answer through zamHostAnswer (build-push-decrypt.mjs);
+             *  null when it is to send the request itself. */
+            @JavascriptInterface
+            public void request(String json) {
+                final JSONObject request;
+                try {
+                    request = new JSONObject(json);
+                } catch (org.json.JSONException e) {
+                    return;
+                }
+                AccountRequest.start(request, result -> {
+                    String js = "zamHostAnswer(" + JSONObject.quote(request.optString("id"))
+                        + "," + result + ")";
+                    w.post(() -> {
+                        try {
+                            w.evaluateJavascript(js, null);
+                        } catch (Throwable ignored) {
+                            // torn down meanwhile
+                        }
+                    });
+                });
+            }
+
+            @JavascriptInterface
+            public void cancel(String id) {
+                AccountRequest.cancel(id);
+            }
         }, "PushDecryptHost");
         // The hidden push page mirrors crypto-store changes and the account list
         // into the native vault (window.ZamVault.call), so they survive a WebView

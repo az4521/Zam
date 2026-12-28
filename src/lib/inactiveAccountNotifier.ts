@@ -9,6 +9,7 @@
 // /notifications touches nothing; the decryptor below fetches pending room
 // keys without acknowledging them, as the push decryptors do.
 
+import { accountFetch } from "$lib/accountFetch";
 import { refreshInactiveAccount } from "$lib/inactiveAccountTokens";
 import { decryptHeadless } from "$lib/pushDecryptHeadless";
 import {
@@ -204,6 +205,7 @@ export function startInactiveAccountNotifier(
                 event: { ...event, room_id: roomId },
                 wasmUrl: new URL("/push-decrypt/crypto.wasm", location.href)
                     .href,
+                fetchFn: accountFetch(account.userId),
             }).catch(() => null);
             if (clear) {
                 type = clear.type;
@@ -283,7 +285,7 @@ export function startInactiveAccountNotifier(
 
 function get(account: StoredAccount, path: string): Promise<Response> {
     const base = account.homeserverUrl.replace(/\/+$/, "");
-    return fetch(base + path, {
+    return accountFetch(account.userId)(base + path, {
         headers: { Authorization: `Bearer ${account.accessToken}` },
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });

@@ -20,7 +20,6 @@ enum MatrixSession {
     static let accountsKey = "matrix_session_accounts"
 
     private static let recordVersion: Double = 1
-    private static let session = URLSession(configuration: .ephemeral)
 
     // MARK: - Resolution
 
@@ -62,17 +61,18 @@ enum MatrixSession {
     // MARK: - Requests
 
     /// One authenticated JSON request. Returns the body on a 2xx response,
-    /// nil on any other status, timeout or transport error.
-    static func request(_ method: String, _ url: URL, token: String, body: Data?, timeout: TimeInterval) async -> Data? {
+    /// nil on any other status, timeout or transport error. Goes through the
+    /// user's proxy, as the record's account.
+    static func request(_ method: String, _ url: URL, as record: Record, body: Data?, timeout: TimeInterval) async -> Data? {
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
         req.httpMethod = method
-        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("Bearer \(record.accessToken)", forHTTPHeaderField: "Authorization")
         if let body = body {
             req.httpBody = body
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         do {
-            let (data, response) = try await session.data(for: req)
+            let (data, response) = try await ZamProxy.session(account: record.userId).data(for: req)
             guard let http = response as? HTTPURLResponse,
                   (200..<300).contains(http.statusCode) else {
                 return nil

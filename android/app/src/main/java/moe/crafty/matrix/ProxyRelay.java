@@ -53,20 +53,23 @@ final class ProxyRelay {
         final String username;
         final String password;
         final boolean isolate;
+        /** With isolate: whose circuits. Null for the active account's. */
+        final String account;
 
         private Upstream(String scheme, String host, int port, String username, String password,
-                boolean isolate) {
+                boolean isolate, String account) {
             this.scheme = scheme;
             this.host = host;
             this.port = port;
             this.username = username;
             this.password = password;
             this.isolate = isolate;
+            this.account = account;
         }
 
         private String key() {
             return scheme + "\0" + host + "\0" + port + "\0" + username + "\0" + password + "\0"
-                    + isolate;
+                    + isolate + "\0" + (account == null ? "" : account);
         }
     }
 
@@ -77,6 +80,13 @@ final class ProxyRelay {
     /** The upstream for a proxy rule, or null when it needs no relay or the
      *  relay can't front it (SOCKS4, direct, malformed). */
     static Upstream upstreamFor(String rule, String username, String password, boolean isolate) {
+        return upstreamFor(rule, username, password, isolate, null);
+    }
+
+    /** As above; with isolate, on the circuits of `account`, whichever
+     *  account is active. Null for the active one's. */
+    static Upstream upstreamFor(String rule, String username, String password, boolean isolate,
+            String account) {
         Matcher m = RULE.matcher(rule);
         if (!m.matches()) return null;
         String scheme = m.group(1) == null ? "http" : m.group(1).toLowerCase(Locale.ROOT);
@@ -100,10 +110,10 @@ final class ProxyRelay {
         if (port < 1 || port > 65535) return null;
         String host = m.group(2).replaceAll("^\\[|\\]$", "");
         if (isolate && "socks5".equals(scheme)) {
-            return new Upstream(scheme, host, port, "", "", true);
+            return new Upstream(scheme, host, port, "", "", true, account);
         }
         if (username.isEmpty() && password.isEmpty()) return null;
-        return new Upstream(scheme, host, port, username, password, false);
+        return new Upstream(scheme, host, port, username, password, false, null);
     }
 
     private static final Map<String, ProxyRelay> relays = new HashMap<>();
@@ -156,7 +166,7 @@ final class ProxyRelay {
             if (next.equals(account)) return;
             account = next;
             for (ProxyRelay relay : relays.values()) {
-                if (relay.up.isolate) relay.cutAll();
+                if (relay.up.isolate && relay.up.account == null) relay.cutAll();
             }
         }
     }
@@ -347,7 +357,7 @@ final class ProxyRelay {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(secret, "HmacSHA256"));
-            byte[] sum = mac.doFinal((account + "\0" + target.host.toLowerCase(Locale.ROOT))
+            byte[] sum = mac.doFinal(((up.account != null ? up.account : account) + "\0" + target.host.toLowerCase(Locale.ROOT))
                     .getBytes(StandardCharsets.UTF_8));
             StringBuilder hex = new StringBuilder();
             for (byte b : sum) hex.append(String.format(Locale.ROOT, "%02x", b & 0xff));

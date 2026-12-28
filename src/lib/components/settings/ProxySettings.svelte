@@ -209,6 +209,11 @@
                         label={t("proxySettings.isolate")}
                     />
                 </SettingRow>
+                {#if draft.isolate && info && !info.accountRequests}
+                    <p class="text-xs text-zam-textMuted">
+                        {t("proxySettings.isolateUpdate")}
+                    </p>
+                {/if}
             {/if}
             <div>
                 <label class={labelClass} for="proxy-bypass"

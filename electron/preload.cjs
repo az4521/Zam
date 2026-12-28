@@ -398,6 +398,11 @@ contextBridge.exposeInMainWorld("desktop", {
                 "call:set-active",
                 !!active,
                 opts ? { needsTimers: !!opts.needsTimers } : undefined,
+        // A request for an account that isn't the active one, on its own
+        // circuits (accountRequests.cjs).
+        accountRequest: (request) =>
+            ipcRenderer.invoke("proxy:account-request", request),
+        accountCancel: (id) => ipcRenderer.send("proxy:account-cancel", id),
             ),
     },
     // Settings > Debug: Chromium's GPU report and the hardware acceleration

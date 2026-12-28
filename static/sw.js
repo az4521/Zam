@@ -1798,6 +1798,7 @@ async function refreshSwSession(session) {
 			.refreshHeadless({
 				userId: session.userId,
 				accessToken: session.accessToken,
+				fetchFn: sessionFetch(session),
 			})
 			.catch(() => null);
 		if (!fresh || typeof fresh.accessToken !== "string" || !fresh.accessToken) {
@@ -1861,6 +1862,51 @@ async function refreshSwSession(session) {
 	return run;
 }
 
+// Set while the desktop app has this worker handle a push (DESKTOP_PUSH below).
+let desktopPort = null;
+const desktopAnswers = new Map();
+
+function useDesktopPort(port) {
+	desktopPort = port;
+	port.onmessage = (event) => {
+		if (event.data?.type !== "answer") return;
+		desktopAnswers.get(event.data.id)?.(event.data.answer);
+		desktopAnswers.delete(event.data.id);
+	};
+}
+
+// `fetch` for an account's own homeserver requests. In a desktop app started
+// by a push, the app makes them, over that account's own Tor circuits when the
+// proxy setting keeps accounts apart (src/lib/utils/hostFetch.ts).
+function sessionFetch(session) {
+	const port = desktopPort;
+	if (!port) return (input, init) => fetch(input, init);
+	const headless = self.pushDecryptHeadless;
+	if (!headless?.createHostFetch) {
+		return () => Promise.reject(new TypeError("no push bundle"));
+	}
+	return headless.createHostFetch(
+		{
+			request: (request) =>
+				new Promise((resolve) => {
+					// The app may be gone, with nobody left to answer.
+					const timer = setTimeout(() => {
+						desktopAnswers.delete(request.id);
+						port.postMessage({ type: "request-cancel", id: request.id });
+						resolve({ ok: false, error: "no answer" });
+					}, 60000);
+					desktopAnswers.set(request.id, (answer) => {
+						clearTimeout(timer);
+						resolve(answer);
+					});
+					port.postMessage({ type: "request", request });
+				}),
+			cancel: (id) => port.postMessage({ type: "request-cancel", id }),
+		},
+		session.userId,
+	);
+}
+
 // `session` is the account to ask as; omitted, the active account.
 async function mxGetWithStatus(path, session) {
 	await authReady;
@@ -1870,7 +1916,7 @@ async function mxGetWithStatus(path, session) {
 		? s.homeserverUrl.slice(0, -1)
 		: s.homeserverUrl;
 	try {
-		const res = await fetch(base + path, {
+		const res = await sessionFetch(s)(base + path, {
 			headers: { Authorization: `Bearer ${s.accessToken}` },
 		});
 		if (!res.ok) {
@@ -2006,7 +2052,7 @@ async function mxPost(path, body, session) {
 		? s.homeserverUrl.slice(0, -1)
 		: s.homeserverUrl;
 	try {
-		const res = await fetch(base + path, {
+		const res = await sessionFetch(s)(base + path, {
 			method: "POST",
 			headers: {
 				Authorization: `Bearer ${s.accessToken}`,
@@ -2357,7 +2403,7 @@ async function fetchReadCheckJson(roomIds, session) {
 	try {
 		let res;
 		if (session.slidingSync) {
-			res = await fetch(
+			res = await sessionFetch(session)(
 				base +
 					"/_matrix/client/unstable/org.matrix.simplified_msc3575/sync?timeout=0",
 				{
@@ -2375,7 +2421,7 @@ async function fetchReadCheckJson(roomIds, session) {
 			const filter = encodeURIComponent(
 				JSON.stringify(syncV3FilterObject(roomIds)),
 			);
-			res = await fetch(
+			res = await sessionFetch(session)(
 				`${base}/_matrix/client/v3/sync?timeout=0&set_presence=offline&filter=${filter}`,
 				{
 					headers: { Authorization: `Bearer ${session.accessToken}` },
@@ -2600,6 +2646,7 @@ async function decryptInWorker(roomId, event, session) {
 				event,
 				// The app's own hashed copy; build-push-decrypt.mjs stamps the path.
 				wasmUrl: new URL(headless.wasmPath, self.location.href).href,
+				fetchFn: sessionFetch(session),
 			}),
 			new Promise((resolve) =>
 				setTimeout(() => resolve(null), HEADLESS_DECRYPT_TIMEOUT_MS),
@@ -3575,7 +3622,6 @@ function handlePush(data, waitUntil) {
 // never settles) and their clicks go nowhere, so the registration's two calls
 // are replaced with ones that talk to the app. Only the app sends these
 // messages, so nothing changes in a browser.
-let desktopPort = null;
 const desktopShown = new Map();
 
 function desktopNotification(tag, data) {
@@ -3590,7 +3636,7 @@ function desktopNotification(tag, data) {
 }
 
 function useDesktopNotifications(port, shown) {
-	desktopPort = port;
+	useDesktopPort(port);
 	for (const n of Array.isArray(shown) ? shown : []) {
 		desktopShown.set(n.tag, desktopNotification(n.tag, n.data));
 	}
@@ -3633,6 +3679,7 @@ async function handleDesktopPush(data, shown, port) {
  *  is sent from here (src/lib/pushReplyHeadless.ts). */
 async function handleDesktopReply({ roomId, eventId, userId, text, txnId }, port) {
 	let sent = null;
+	useDesktopPort(port);
 	try {
 		await authReady;
 		const headless = self.pushDecryptHeadless;
@@ -3651,6 +3698,7 @@ async function handleDesktopReply({ roomId, eventId, userId, text, txnId }, port
 				text,
 				txnId,
 				wasmUrl: new URL(headless.wasmPath, self.location.href).href,
+				fetchFn: sessionFetch(session),
 			});
 		}
 	} catch {
@@ -3847,7 +3895,7 @@ async function addDirectRoom(session, userId, roomId) {
 		? session.homeserverUrl.slice(0, -1)
 		: session.homeserverUrl;
 	try {
-		await fetch(base + path, {
+		await sessionFetch(session)(base + path, {
 			method: "PUT",
 			headers: {
 				Authorization: `Bearer ${session.accessToken}`,

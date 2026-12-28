@@ -1044,7 +1044,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "proxySettings.password": "Passwort (optional)",
     "proxySettings.isolate": "Getrennte Tor-Kanäle pro Konto",
     "proxySettings.isolateHint":
-        "Meldet sich beim SOCKS5-Proxy für jedes Konto und jeden Server mit zufälligen Zugangsdaten an, damit Tor jeweils einen anderen Kanal nutzt. Ersetzt Benutzername und Passwort. Hintergrundanfragen deiner anderen Konten auf demselben Homeserver können sich weiterhin einen Kanal teilen.",
+        "Meldet sich beim SOCKS5-Proxy für jedes Konto und jeden Server mit zufälligen Zugangsdaten an, damit Tor jeweils einen anderen Kanal nutzt. Ersetzt Benutzername und Passwort.",
+    "proxySettings.isolateUpdate":
+        "Aktualisiere die App, damit das vollständig gilt: Bis dahin können sich Hintergrundanfragen deiner anderen Konten auf demselben Homeserver weiterhin einen Kanal teilen.",
     "proxySettings.bypass": "Proxy nicht verwenden für",
     "proxySettings.pacUrl": "URL der PAC-Datei",
     "proxySettings.calls": "Anrufe",

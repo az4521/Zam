@@ -976,7 +976,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "proxySettings.password": "パスワード（任意）",
     "proxySettings.isolate": "アカウントごとに Tor 回線を分ける",
     "proxySettings.isolateHint":
-        "アカウントとサーバーごとにランダムな認証情報で SOCKS5 プロキシに接続し、Tor がそれぞれ別の回線を使うようにします。ユーザー名とパスワードの代わりに使われます。同じホームサーバーにある他のアカウントのバックグラウンド通信は、回線を共有することがあります。",
+        "アカウントとサーバーごとにランダムな認証情報で SOCKS5 プロキシに接続し、Tor がそれぞれ別の回線を使うようにします。ユーザー名とパスワードの代わりに使われます。",
+    "proxySettings.isolateUpdate":
+        "完全に分けるにはアプリを更新してください。それまでは、同じホームサーバーにある他のアカウントのバックグラウンド通信が回線を共有することがあります。",
     "proxySettings.bypass": "プロキシを使用しない対象",
     "proxySettings.pacUrl": "PAC ファイルの URL",
     "proxySettings.calls": "通話",

@@ -201,6 +201,7 @@ private final class IosWebBundleNet: NSObject, WebBundleNet, URLSessionTaskDeleg
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = IosWebBundleNet.connectTimeout
         config.timeoutIntervalForResource = IosWebBundleNet.readTimeout
+        try ZamProxy.apply(to: config)
         let session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
 
@@ -242,6 +243,7 @@ private final class IosWebBundleNet: NSObject, WebBundleNet, URLSessionTaskDeleg
         config.timeoutIntervalForRequest = IosWebBundleNet.connectTimeout
         config.timeoutIntervalForResource = 300
         let downloader = StreamingDownloader(dest: dest, maxBytes: maxBytes, progress: progress)
+        try ZamProxy.apply(to: config)
         let session = URLSession(configuration: config, delegate: downloader, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
 

@@ -136,7 +136,7 @@ public class MessageActionReceiver extends BroadcastReceiver {
         if (session == null) return;
         String url = session.homeserverUrl + "/_matrix/client/v3/rooms/"
             + MatrixMessagingService.enc(roomId) + "/leave";
-        boolean ok = request("POST", url, session.accessToken, "{}") != null;
+        boolean ok = request("POST", url, session.login(), "{}") != null;
         PushLog.log(context, "invite to room " + PushLog.shortId(roomId)
             + (ok ? " declined" : " decline failed"));
         if (ok) recordDecline(context, session.userId, roomId);
@@ -192,7 +192,7 @@ public class MessageActionReceiver extends BroadcastReceiver {
         String target = eventId;
         if (target == null || target.isEmpty()) {
             // No event on the notification: the newest event in the room.
-            String json = request("GET", base + "/messages?dir=b&limit=1", session.accessToken, null);
+            String json = request("GET", base + "/messages?dir=b&limit=1", session.login(), null);
             if (json == null) return;
             JSONArray chunk = new JSONObject(json).optJSONArray("chunk");
             if (chunk == null || chunk.length() == 0) return;
@@ -203,7 +203,7 @@ public class MessageActionReceiver extends BroadcastReceiver {
         JSONObject body = new JSONObject();
         body.put("m.fully_read", target);
         body.put(receiptsPrivate(prefs, session.userId, roomId) ? "m.read.private" : "m.read", target);
-        request("POST", base + "/read_markers", session.accessToken, body.toString());
+        request("POST", base + "/read_markers", session.login(), body.toString());
     }
 
     private static boolean receiptsPrivate(SharedPreferences prefs, String userId, String roomId) {
@@ -226,14 +226,14 @@ public class MessageActionReceiver extends BroadcastReceiver {
     }
 
     /** Minimal authenticated request; the body on 2xx, else null. */
-    private static String request(String method, String url, String token, String jsonBody)
-            throws Exception {
-        HttpURLConnection conn = ZamProxy.open(new URL(url));
+    private static String request(String method, String url,
+            MatrixMessagingService.Login login, String jsonBody) throws Exception {
+        HttpURLConnection conn = ZamProxy.open(new URL(url), login.userId);
         try {
             conn.setRequestMethod(method);
             conn.setConnectTimeout(TIMEOUT_MS);
             conn.setReadTimeout(TIMEOUT_MS);
-            conn.setRequestProperty("Authorization", "Bearer " + token);
+            conn.setRequestProperty("Authorization", "Bearer " + login.accessToken);
             if (jsonBody != null) {
                 conn.setDoOutput(true);
                 conn.setRequestProperty("Content-Type", "application/json");

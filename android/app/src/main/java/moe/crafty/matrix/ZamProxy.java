@@ -291,15 +291,24 @@ final class ZamProxy {
     /** The relay's address when `rule` needs a sign-in, else `rule`. On
      *  failure too: the traffic then still goes to that proxy, not around it. */
     private static String relayed(String rule, Prefs p) {
-        ProxyRelay.Upstream up =
-                ProxyRelay.upstreamFor(rule, p.username, p.password, p.isolate);
-        if (up == null) return rule;
         try {
-            return "socks5://127.0.0.1:" + ProxyRelay.portFor(up);
+            return relayed(rule, p, null);
         } catch (IOException e) {
             Log.w(TAG, "Proxy relay didn't start", e);
             return rule;
         }
+    }
+
+    private static String relayed(String rule, Prefs p, String account) throws IOException {
+        ProxyRelay.Upstream up =
+                ProxyRelay.upstreamFor(rule, p.username, p.password, p.isolate, account);
+        return up == null ? rule : "socks5://127.0.0.1:" + ProxyRelay.portFor(up);
+    }
+
+    /** Whether accounts really are kept on circuits of their own. */
+    static boolean isolated() {
+        for (ProxyRelay.Upstream up : relaysFor(prefs)) if (up.isolate) return true;
+        return false;
     }
 
     private static Set<ProxyRelay.Upstream> relaysFor(Prefs p) {
@@ -336,12 +345,22 @@ final class ZamProxy {
      * background request never quietly skips the proxy.
      */
     static HttpURLConnection open(URL url) throws IOException {
+        return open(url, null);
+    }
+
+    /**
+     * As above, for a request made as one signed-in account. With circuit
+     * isolation it takes that account's own circuits: a push may be for any of
+     * them, whichever one the app has open. Every request that carries an
+     * access token must name its account.
+     */
+    static HttpURLConnection open(URL url, String account) throws IOException {
         if ("system".equals(prefs.mode)) return (HttpURLConnection) url.openConnection();
-        return (HttpURLConnection) url.openConnection(proxyFor(url));
+        return (HttpURLConnection) url.openConnection(proxyFor(url, account));
     }
 
     /** The proxy for `url` in "direct" / "manual" mode. */
-    static Proxy proxyFor(URL url) throws IOException {
+    static Proxy proxyFor(URL url, String account) throws IOException {
         Prefs p = prefs;
         if ("direct".equals(p.mode) || p.rules.isEmpty()) return Proxy.NO_PROXY;
         String host = url.getHost().toLowerCase(Locale.ROOT).replaceAll("^\\[|\\]$", "");
@@ -359,7 +378,7 @@ final class ZamProxy {
                     || (ProxyConfig.MATCH_HTTPS.equals(r.filter) && "https".equals(scheme));
             if (!applies) continue;
             if (r.direct) return Proxy.NO_PROXY;
-            return toJavaProxy(relayed(r.url, p));
+            return toJavaProxy(relayed(r.url, p, account));
         }
         // No rule for this scheme: Chromium sends it direct too.
         return Proxy.NO_PROXY;

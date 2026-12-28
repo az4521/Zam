@@ -145,6 +145,26 @@ public class ProxyRelayTest {
     }
 
     @Test
+    public void keepsAnAccountsOwnRelayOnItsIdentity() throws Exception {
+        String rule = "socks5://127.0.0.1:" + socksProxy();
+        ProxyRelay.Upstream shared = ProxyRelay.upstreamFor(rule, "", "", true);
+        ProxyRelay.Upstream ofB = ProxyRelay.upstreamFor(rule, "", "", true, "@b:x");
+        assertNotEquals(ProxyRelay.portFor(shared), ProxyRelay.portFor(ofB));
+        ProxyRelay.setAccount("@a:x");
+        connect(shared, "one.example", 0);
+        String a = seen.poll(5, TimeUnit.SECONDS);
+        Socket s = connect(ofB, "one.example", 0);
+        String b = seen.poll(5, TimeUnit.SECONDS);
+        assertNotEquals(a, b);
+        // Switching to B leaves its connection up and its identity the same.
+        ProxyRelay.setAccount("@b:x");
+        s.getOutputStream().write('x');
+        assertEquals('x', s.getInputStream().read());
+        connect(shared, "one.example", 0);
+        assertEquals(b, seen.poll(5, TimeUnit.SECONDS));
+    }
+
+    @Test
     public void leavesOtherRulesAlone() {
         assertNull(ProxyRelay.upstreamFor("socks5://h:1", "", "", false));
         assertNull(ProxyRelay.upstreamFor("socks4://h:1", "u", "p", false));

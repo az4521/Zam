@@ -10,6 +10,9 @@
 // Isolation is for Tor, which puts connections with different SOCKS
 // credentials on different circuits (IsolateSOCKSAuth, its default). Each
 // (account, target host) pair gets random credentials, new on every run.
+// The relay can't see who made a connection, so its shared ports count as the
+// active account's; requests for another account come in on a port of that
+// account's own (`rewrite` with an account, accountRequests.cjs).
 //
 // It listens on 127.0.0.1 only, on a random port, and only while in use.
 // Other programs on this computer could use the proxy through it, but never
@@ -38,6 +41,18 @@ function parseUpstream(rule) {
     const port = m[3] ? Number(m[3]) : DEFAULT_PORTS[scheme];
     if (port < 1 || port > 65535) return null;
     return { scheme, host: m[2].replace(/^\[|\]$/g, ""), port };
+}
+
+/** Whether isolation has any effect on `rules`: only SOCKS5 has credentials
+ *  Tor looks at. */
+function canIsolate(rules) {
+    return rules
+        .split(/[;,\s]+/)
+        .some(
+            (rule) =>
+                parseUpstream(rule.replace(/^[a-z]+=/i, ""))?.scheme ===
+                "socks5",
+        );
 }
 
 /** Wait until exactly `n` bytes can be taken; the rest stays buffered. */
@@ -175,7 +190,7 @@ function createProxyRelay() {
         if (!up.isolate) return up;
         const hex = crypto
             .createHmac("sha256", secret)
-            .update(`${account}\0${target.host.toLowerCase()}`)
+            .update(`${up.account ?? account}\0${target.host.toLowerCase()}`)
             .digest("hex");
         return { username: hex.slice(0, 32), password: hex.slice(32) };
     }
@@ -254,9 +269,10 @@ function createProxyRelay() {
     /**
      * `rules` with every proxy that needs the relay replaced by it, and the
      * relays in use (for `retain`). A rule it can't front stays, so the
-     * traffic still goes to that proxy, never around it.
+     * traffic still goes to that proxy, never around it. With `owner`, the
+     * isolated ones are that account's own, whichever account is active.
      */
-    async function rewrite(rules, { username, password, isolate }) {
+    async function rewrite(rules, { username, password, isolate }, owner) {
         const used = new Set();
         const one = async (rule) => {
             const parsed = parseUpstream(rule);
@@ -264,7 +280,7 @@ function createProxyRelay() {
             const isolated = !!isolate && parsed.scheme === "socks5";
             if (!isolated && !username && !password) return rule;
             const up = isolated
-                ? { ...parsed, isolate: true }
+                ? { ...parsed, isolate: true, account: owner }
                 : { ...parsed, username, password };
             const key = JSON.stringify(up);
             if (!relays.has(key)) {
@@ -311,7 +327,7 @@ function createProxyRelay() {
         if (next === account) return;
         account = next;
         for (const relay of byPort.values()) {
-            if (!relay.up.isolate) continue;
+            if (!relay.up.isolate || relay.up.account) continue;
             for (const sock of relay.sockets) sock.destroy();
         }
     }
@@ -330,4 +346,4 @@ function createProxyRelay() {
     return { rewrite, retain, setAccount, describe };
 }
 
-module.exports = { createProxyRelay, parseUpstream };
+module.exports = { createProxyRelay, parseUpstream, canIsolate };

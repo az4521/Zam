@@ -64,6 +64,7 @@ const { createCallPriority } = require("./callPriority.cjs");
 const { createGameGpuPause } = require("./gameGpuPause.cjs");
 const { webnnReachesNpus, findNpu } = require("./webnn.cjs");
 const { createProxyManager } = require("./proxy.cjs");
+const { registerAccountRequests } = require("./accountRequests.cjs");
 const { createAutostart } = require("./autostart.cjs");
 const { createDesktopPush, PUSH_WAKE_FLAG } = require("./desktopPush.cjs");
 const { createWindowsPush, setToastText } = require("./windowsPush.cjs");
@@ -1742,6 +1743,7 @@ app.on("will-quit", () => vault?.close());
 const autostart = createAutostart({ app, inFlatpak: IN_FLATPAK });
 ipcMain.handle("autostart:info", () => autostart.info());
 ipcMain.handle("autostart:set", (_e, enabled) => autostart.set(enabled));
+registerAccountRequests(ipcMain, net, proxyManager.accountSession);
 ipcMain.handle("autostart:set-start-minimized", (_e, on) =>
     autostart.setStartMinimized(on),
 );

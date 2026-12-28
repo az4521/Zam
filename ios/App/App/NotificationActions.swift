@@ -166,7 +166,7 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
         var target = eventId ?? ""
         if target.isEmpty {
             guard let url = URL(string: base + "/messages?dir=b&limit=1"),
-                  let data = await MatrixSession.request("GET", url, token: session.accessToken, body: nil, timeout: 8),
+                  let data = await MatrixSession.request("GET", url, as: session, body: nil, timeout: 8),
                   let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let chunk = obj["chunk"] as? [[String: Any]],
                   let first = chunk.first?["event_id"] as? String
@@ -177,7 +177,7 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
         guard let url = URL(string: base + "/read_markers"),
               let body = try? JSONSerialization.data(withJSONObject: ["m.fully_read": target, receipt: target])
         else { return }
-        _ = await MatrixSession.request("POST", url, token: session.accessToken, body: body, timeout: 8)
+        _ = await MatrixSession.request("POST", url, as: session, body: body, timeout: 8)
         PushLog.append("room \(String(roomId.prefix(8))) marked read from notification")
     }
 
@@ -203,7 +203,7 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
                   + MatrixSession.enc(roomId) + "/leave")
         else { return }
         let ok = await MatrixSession.request(
-            "POST", url, token: session.accessToken, body: Data("{}".utf8), timeout: 8
+            "POST", url, as: session, body: Data("{}".utf8), timeout: 8
         ) != nil
         PushLog.append("invite to room \(String(roomId.prefix(8)))" + (ok ? " declined" : " decline failed"))
         if ok { recordDecline(userId: userId, roomId: roomId) }

@@ -2,7 +2,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const net = require("node:net");
 const { once } = require("node:events");
-const { createProxyRelay, parseUpstream } = require("./proxyRelay.cjs");
+const {
+    createProxyRelay,
+    parseUpstream,
+    canIsolate,
+} = require("./proxyRelay.cjs");
 
 async function listen(t, onSocket) {
     const open = new Set();
@@ -187,4 +191,37 @@ test("parses proxy rules", () => {
     });
     assert.equal(parseUpstream("https://p.example").port, 443);
     assert.equal(parseUpstream("direct://"), null);
+});
+
+test("an account's own relay stays on its identity", async (t) => {
+    const seen = [];
+    const port = await socksProxy(t, seen);
+    const relay = createProxyRelay();
+    t.after(() => relay.retain(new Set()));
+    const prefs = { username: "", password: "", isolate: true };
+    const rule = `socks5://127.0.0.1:${port}`;
+    const shared = await relay.rewrite(rule, prefs);
+    const ofB = await relay.rewrite(rule, prefs, "@b:x");
+    assert.notEqual(shared.rules, ofB.rules);
+    relay.setAccount("@a:x");
+    const a = await connect(shared.rules, "one.example");
+    const b = await connect(ofB.rules, "one.example");
+    assert.notEqual(seen[0].user, seen[1].user);
+    // Switching to B cuts A off, not B, whose identity carries over.
+    const closed = once(a.s, "close");
+    relay.setAccount("@b:x");
+    await closed;
+    assert.equal(await b.read(3), "hi ");
+    b.s.write("still");
+    assert.equal(await b.read(5), "still");
+    const active = await connect(shared.rules, "one.example");
+    assert.equal(seen[2].user, seen[1].user);
+    for (const c of [b, active]) c.s.destroy();
+});
+
+test("only SOCKS5 proxies can isolate", () => {
+    assert.equal(canIsolate("http=h:1; https=socks5://i:2"), true);
+    assert.equal(canIsolate("socks://i:2"), true);
+    assert.equal(canIsolate("h:1, socks4://i:2"), false);
+    assert.equal(canIsolate(""), false);
 });

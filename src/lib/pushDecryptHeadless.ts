@@ -50,6 +50,8 @@ import "./polyfills";
 
 // The page's "reply" mode (a reply typed into an Android notification).
 export { replyHeadless } from "./pushReplyHeadless";
+// How the worker and the hidden page reach the native app's requests.
+export { createHostFetch } from "./utils/hostFetch";
 
 export interface HeadlessDecryptParams {
     homeserverUrl: string;
@@ -61,6 +63,8 @@ export interface HeadlessDecryptParams {
     event: Record<string, unknown>;
     /** Where the crypto WASM is served from. */
     wasmUrl: string;
+    /** Makes the homeserver requests (hostFetch.ts); plain fetch if absent. */
+    fetchFn?: typeof fetch;
 }
 
 export interface HeadlessDecryptResult {
@@ -228,10 +232,11 @@ async function receivePendingToDevice(
     params: HeadlessDecryptParams,
 ): Promise<boolean> {
     const base = params.homeserverUrl.replace(/\/+$/, "");
+    const fetchFn = params.fetchFn ?? fetch;
     let events: unknown[] | null = null;
 
     try {
-        const mscRes = await fetch(
+        const mscRes = await fetchFn(
             `${base}/_matrix/client/unstable/org.matrix.simplified_msc3575/sync?timeout=0`,
             {
                 method: "POST",
@@ -263,7 +268,7 @@ async function receivePendingToDevice(
         const url =
             `${base}/_matrix/client/v3/sync?timeout=0&set_presence=offline` +
             `&filter=${encodeURIComponent(TO_DEVICE_ONLY_FILTER)}`;
-        const res = await fetch(url, {
+        const res = await fetchFn(url, {
             headers: { Authorization: `Bearer ${params.accessToken}` },
             signal: AbortSignal.timeout(TO_DEVICE_CLASSIC_TIMEOUT_MS),
         });
@@ -339,7 +344,7 @@ async function tryImportFromBackup(
             `${base}/_matrix/client/v3/room_keys/keys/` +
             `${encodeURIComponent(params.roomId)}/${encodeURIComponent(sessionId)}` +
             `?version=${encodeURIComponent(bk.backupVersion)}`;
-        const res = await fetch(url, {
+        const res = await (params.fetchFn ?? fetch)(url, {
             headers: { Authorization: `Bearer ${params.accessToken}` },
             signal: AbortSignal.timeout(BACKUP_KEY_FETCH_TIMEOUT_MS),
         });
@@ -388,6 +393,8 @@ export interface HeadlessRefreshParams {
     userId: string;
     /** The access token the push service found not working. */
     accessToken: string;
+    /** As in HeadlessDecryptParams. */
+    fetchFn?: typeof fetch;
 }
 
 export interface HeadlessRefreshResult {
@@ -479,7 +486,8 @@ export async function refreshHeadless(
                     userId: params.userId,
                     staleAccessToken: params.accessToken,
                     now: Date.now(),
-                    fetchFn: (input, init) => fetch(input, init),
+                    fetchFn:
+                        params.fetchFn ?? ((input, init) => fetch(input, init)),
                     timeoutMs: REFRESH_FETCH_TIMEOUT_MS,
                 });
                 if (!outcome.ok) {

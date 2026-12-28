@@ -414,7 +414,7 @@ final class NotificationService: UNNotificationServiceExtension {
 
     private func getJSON(_ s: MatrixSession.Record, _ path: String) async -> [String: Any]? {
         guard let url = URL(string: s.homeserverUrl + path),
-              let data = await MatrixSession.request("GET", url, token: s.accessToken,
+              let data = await MatrixSession.request("GET", url, as: s,
                                                      body: nil, timeout: 6) else {
             return nil
         }
@@ -423,7 +423,7 @@ final class NotificationService: UNNotificationServiceExtension {
 
     private func mediaGet(_ s: MatrixSession.Record, _ path: String) async -> Data? {
         guard let url = URL(string: s.homeserverUrl + path),
-              let data = await MatrixSession.request("GET", url, token: s.accessToken,
+              let data = await MatrixSession.request("GET", url, as: s,
                                                      body: nil, timeout: 6),
               !data.isEmpty, data.count <= Self.maxMediaBytes else {
             return nil
@@ -557,7 +557,7 @@ final class NotificationService: UNNotificationServiceExtension {
         ]
         guard let payload = try? JSONSerialization.data(withJSONObject: body),
               let url = URL(string: s.homeserverUrl + "/_matrix/client/unstable/org.matrix.simplified_msc3575/sync?timeout=0"),
-              let data = await MatrixSession.request("POST", url, token: s.accessToken, body: payload, timeout: 6) else {
+              let data = await MatrixSession.request("POST", url, as: s, body: payload, timeout: 6) else {
             return nil
         }
         return MatrixSession.jsonObject(data)

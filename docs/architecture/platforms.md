@@ -14,8 +14,12 @@ a username and password the session points at a loopback SOCKS5 relay (`proxyRel
 on Android) that signs in to the real proxy. "Separate Tor circuits per account" makes the relay use
 random credentials per (account, target host). `routes/+page.svelte` names the account through
 `setProxyAccount` before its first request, and a change cuts the previous account's connections. The
-relay can't tell who sent a request, so background requests for inactive accounts use the active
-account's credentials: they share a circuit only when they go to the same host.
+relay can't tell who sent a request, so it counts everything on its shared ports as the active
+account's. Any request with **another account's token** must therefore go through `accountFetch(userId)`
+(`src/lib/accountFetch.ts`), never plain `fetch`: with isolation on, the native app makes it, on a relay
+port of that account's own (`accountRequests.cjs`, `AccountRequest.java`, `ProxyPlugin.swift`). It fails
+rather than fall back to the shared connection. The push worker does the same over its port to main
+(`sessionFetch` in `sw.js`), and native Android code names the account in `ZamProxy.open(url, account)`.
 
 A Linux push service can start Zam while it is quit (`--push-wake`), see
 [Push on the Linux desktop](notifications.md#push-on-the-linux-desktop).
@@ -83,6 +87,8 @@ the app's plugins, the iOS counterpart of `MainActivity.java`. Layout, build and
 - **Proxy.** `ProxyPlugin` needs iOS 17 (`WKWebsiteDataStore.proxyConfigurations`). Below 17 the
   settings are stored and the proxy reports "Proxy needs iOS 17 or later". WebKit signs in to proxies
   itself, so there is no relay, and circuit isolation is per account, not per host.
+  Native requests, also those of the extensions, take the proxy from `Shared/ZamProxy.swift`: every new
+  `URLSessionConfiguration` needs `ZamProxy.apply(to:account:)`, or it goes around the proxy.
 - **Not on iOS.** Screen share, UnifiedPush, APK and web-bundle updates, the Android-only plugins, and
   native code inside Zam plugins (`PluginNative`).
 - **Build and CI.** `npx cap sync ios`, then open `ios/App/App.xcodeproj`. New Swift files must be added

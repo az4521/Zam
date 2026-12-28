@@ -948,6 +948,7 @@ describe("transient media failures", () => {
 
 describe("accountMediaBlobUrl", () => {
     const other = {
+        userId: "@me:other.example",
         accessToken: "other-tok",
         homeserverUrl: "https://other.example",
     };

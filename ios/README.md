@@ -157,6 +157,9 @@ Below 17 the settings are saved and the plugin reports "Proxy needs iOS 17 or la
 adds call-server hosts to `ProxyConfiguration.excludedDomains` to bypass the proxy for signalling (WebRTC UDP media
 already bypasses the WKWebView HTTP/SOCKS proxy).
 
+`Shared/ZamProxy.swift` holds the settings (in the App Group, so extensions see them) and applies them to
+native `URLSession` requests, each on its own account's credentials.
+
 ## CI and distribution
 
 `.github/workflows/ios.yml` is reusable (`workflow_call`) and runnable by hand on any branch

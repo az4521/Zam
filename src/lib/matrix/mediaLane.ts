@@ -53,6 +53,7 @@ export function fetchLaneBlob(
     url: string,
     headers: Record<string, string>,
     signal?: AbortSignal,
+    fetchFn: typeof fetch = (input, init) => fetch(input, init),
 ): Promise<{ res: Response; raw: Blob | null }> {
     return runMediaRequest(async () => {
         const init: PriorityRequestInit = {
@@ -60,7 +61,7 @@ export function fetchLaneBlob(
             signal,
             priority: "low",
         };
-        const res = await fetch(url, init);
+        const res = await fetchFn(url, init);
         return { res, raw: res.ok ? await res.blob() : null };
     }, signal);
 }
