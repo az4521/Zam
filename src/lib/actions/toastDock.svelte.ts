@@ -51,19 +51,23 @@ export function watchDockedHeight(cb: (height: number) => void): () => void {
                 },
             ),
         );
-    const observer = new ResizeObserver(measure);
+    // Missing in the oldest WebViews: measured once and on window resizes there.
+    const observer =
+        typeof ResizeObserver === "undefined"
+            ? null
+            : new ResizeObserver(measure);
     for (const node of nodes) {
-        observer.observe(node);
+        observer?.observe(node);
         // Something opening below moves the composer without resizing it, but
         // takes the room from the messages above.
         if (node.previousElementSibling)
-            observer.observe(node.previousElementSibling);
+            observer?.observe(node.previousElementSibling);
     }
     window.addEventListener("resize", measure);
     window.visualViewport?.addEventListener("resize", measure);
     measure();
     return () => {
-        observer.disconnect();
+        observer?.disconnect();
         window.removeEventListener("resize", measure);
         window.visualViewport?.removeEventListener("resize", measure);
     };
