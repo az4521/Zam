@@ -42,6 +42,7 @@ import { createRegistryData, countEntries } from "./registry";
 import type { Manifest } from "./manifest";
 import { hostBridge } from "./hostBridge";
 import * as richPresence from "../stores/richPresence.svelte";
+import { setCachedProfile } from "../stores/profileFields.svelte";
 
 const manifest = (id: string): Manifest => ({
     id,
@@ -798,5 +799,32 @@ describe("buildHostApi — rooms.addMentionBadge", () => {
                 match: undefined as never,
             }),
         ).toThrow(/match/);
+    });
+});
+
+describe("buildHostApi: shared profile cache", () => {
+    it("hands out copies, reports changes, and stops on unload", () => {
+        const host = buildHostApi({
+            pluginId: "a",
+            manifest: manifest("a"),
+            registry: createRegistryData(),
+            appVersion: "1",
+        });
+        const user = "@bob:example.org";
+        const seen: string[] = [];
+        host.zam.matrix.onProfileChange((id) => seen.push(id));
+
+        setCachedProfile(user, { "org.example.field": { a: 1 } });
+        expect(seen).toEqual([user]);
+
+        const copy = host.zam.matrix.getCachedProfile(user)!;
+        (copy["org.example.field"] as { a: number }).a = 2;
+        expect(host.zam.matrix.getCachedProfile(user)).toEqual({
+            "org.example.field": { a: 1 },
+        });
+
+        host.disposeAll();
+        setCachedProfile(user, {});
+        expect(seen).toEqual([user]);
     });
 });

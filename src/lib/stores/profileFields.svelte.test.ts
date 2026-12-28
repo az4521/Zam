@@ -30,7 +30,11 @@ vi.mock("$lib/stores/auth.svelte", () => ({
 const ME = "@me:example.org";
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-import { getCachedProfile, requestProfile } from "./profileFields.svelte";
+import {
+    getCachedProfile,
+    onProfileChange,
+    requestProfile,
+} from "./profileFields.svelte";
 
 let seq = 0;
 const bob = () => `@bob${++seq}:example.org`;
@@ -97,6 +101,31 @@ describe("extended profile stale-while-revalidate", () => {
         expect((await readProfileRecord(ME, user))?.profile).toEqual({
             "m.biography": "kept",
         });
+    });
+
+    it("tells listeners about the disk copy and a real change only", async () => {
+        const seen: unknown[] = [];
+        const changed = bob();
+        const same = bob();
+        const stop = onProfileChange((id) =>
+            seen.push([id, getCachedProfile(id)?.["m.biography"]]),
+        );
+        await writeProfileRecord(ME, changed, { "m.biography": "old" }, 1);
+        await writeProfileRecord(ME, same, { "m.biography": "same" }, 1);
+        net.fetch = async (id) => ({
+            "m.biography": id === changed ? "new" : "same",
+        });
+        requestProfile(changed);
+        await vi.waitFor(() => expect(seen).toHaveLength(2));
+        requestProfile(same);
+        await vi.waitFor(() => expect(seen).toHaveLength(3));
+        await new Promise((r) => setTimeout(r, 20));
+        stop();
+        expect(seen).toEqual([
+            [changed, "old"],
+            [changed, "new"],
+            [same, "same"],
+        ]);
     });
 
     it("drops an answer that arrives after the account changed", async () => {

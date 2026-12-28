@@ -30,7 +30,8 @@ full-window overlays, app settings pages, `notify`), `events` (a read-only bus w
 boundary-preserving slice of `client.ts` — `sendMessage` [2-arg], `sendEvent` (custom non-state
 types), `sendMedia` (encrypts in encrypted rooms), `sendImage` (plaintext only), `sendSticker`,
 `react`, state and account data reads and writes (minus the types Zam's own settings, moderation and
-crypto own), profiles, presence, `getOpenIdToken` (`openid` capability: a short-lived token that
+crypto own), profiles (`getCachedProfile` / `onProfileChange` share the app's on-disk extended
+profile cache, so plugins need not fetch and cache profiles themselves), presence, `getOpenIdToken` (`openid` capability: a short-lived token that
 proves the user's Matrix ID to a server, so plugins need not reach for `unsafe`), and plain
 room/member/event summaries, never live SDK objects),
 `ringtones` (incoming-call ringtones: a looping audio `src` or `start`/`stop` callbacks, shown in

@@ -63,6 +63,29 @@ function putCache(key: string, entry: Entry): void {
     setBounded(cache, key, entry, PROFILE_CACHE_MAX);
 }
 
+type ProfileListener = (userId: string) => void;
+const listeners = new Set<ProfileListener>();
+
+/**
+ * Hear about each user whose profile arrives (from disk or the server) or
+ * changes. For code outside Svelte, like plugins; components read
+ * `getCachedProfile`. Returns an unsubscribe.
+ */
+export function onProfileChange(listener: ProfileListener): () => void {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+}
+
+function notifyChange(userId: string): void {
+    for (const listener of [...listeners]) {
+        try {
+            listener(userId);
+        } catch (err) {
+            console.warn("[profiles] change listener failed", err);
+        }
+    }
+}
+
 onSessionTeardown(() => {
     cache.clear();
     queued.length = 0;
@@ -177,6 +200,7 @@ function loadThenQueue(userId: string, key: string): void {
                 fetched: record.fetched,
             });
             profileFieldsState.tick++;
+            notifyChange(userId);
             if (needsTouch(record.used, Date.now()))
                 void touchProfileRecord(account, userId, Date.now());
         })
@@ -211,6 +235,7 @@ export function setCachedProfile(
     });
     if (auth.userId) persist(auth.userId, userId, next);
     profileFieldsState.tick++;
+    notifyChange(userId);
 }
 
 function pump(): void {
@@ -238,6 +263,7 @@ function pump(): void {
                 // profile). Only a change or a first sight is written to disk.
                 if (profile !== null && account && (refreshed.changed || !prev))
                     persist(account, userId, refreshed.profile);
+                if (refreshed.changed || !prev) notifyChange(userId);
             })
             .catch(() => {
                 if (!ownedClient(owner)) return;

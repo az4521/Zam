@@ -70,6 +70,7 @@ import {
 } from "../stores/richPresence.svelte";
 import {
     getCachedProfile,
+    onProfileChange,
     requestProfile,
 } from "../stores/profileFields.svelte";
 import { PROFILE_FIELDS, readFieldWithLegacy } from "../utils/extendedProfile";
@@ -562,6 +563,18 @@ export function buildHostApi(opts: BuildHostApiOptions): PluginHost {
             setAccountData: (type, content, roomId) =>
                 setPluginAccountData(type, content, roomId),
             getProfile: (userId) => getPluginProfile(userId),
+            getCachedProfile: (userId) => {
+                requestProfile(userId);
+                const profile = getCachedProfile(userId);
+                // A copy: the cached object is shared with the app.
+                return profile
+                    ? (JSON.parse(JSON.stringify(profile)) as typeof profile)
+                    : null;
+            },
+            onProfileChange: (handler) =>
+                track({
+                    dispose: onProfileChange(guarded(pluginId, handler)),
+                }),
             getPresence: (userId) => getPluginPresence(userId),
             getOpenIdToken: async () => {
                 needCapability("openid", "matrix.getOpenIdToken");

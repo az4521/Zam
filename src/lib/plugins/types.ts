@@ -1259,6 +1259,17 @@ export interface ZamPluginApi {
         getProfile(
             userId: string,
         ): Promise<{ displayName: string | null; avatarUrl: string | null }>;
+        /** A user's whole extended profile (every field, custom ones too) from
+         *  Zam's cache, or null when none is loaded yet. The cache is kept on
+         *  disk and shared with the app, so this is right at once for most
+         *  people after a restart or an account switch. It also loads a
+         *  missing profile, or refreshes an old one, in the background:
+         *  `onProfileChange` says when that brings something new. Fields are
+         *  whatever the user wrote, so check them before use. */
+        getCachedProfile(userId: string): Record<string, unknown> | null;
+        /** Called with the user ID when a profile arrives in Zam's cache or
+         *  changes there. Also fires for profiles you did not ask for. */
+        onProfileChange(handler: (userId: string) => void): Disposable;
         /** A user's online status as Zam last heard it, or null when the
          *  server sends none. */
         getPresence(userId: string): PluginPresenceState | null;
