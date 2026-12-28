@@ -26,6 +26,9 @@ public class ProxyPlugin extends Plugin {
         ret.put("mode", p.mode);
         ret.put("rules", p.rules);
         ret.put("bypass", p.bypass);
+        ret.put("username", p.username);
+        ret.put("password", p.password);
+        ret.put("isolate", p.isolate);
         ret.put("pacUrl", "");
         ret.put("calls", p.calls);
         ret.put("launchFlags", new JSArray());
@@ -59,9 +62,19 @@ public class ProxyPlugin extends Plugin {
                 call.getString("mode", "system"),
                 call.getString("rules", ""),
                 call.getString("bypass", ""),
-                call.getString("calls", "default"));
+                call.getString("calls", "default"),
+                call.getString("username", ""),
+                call.getString("password", ""),
+                Boolean.TRUE.equals(call.getBoolean("isolate", false)));
         ZamProxy.set(next);
         call.resolve(info());
+    }
+
+    /** Whose traffic follows, for circuit isolation ("" = signing in). */
+    @PluginMethod
+    public void account(PluginCall call) {
+        ProxyRelay.setAccount(call.getString("name", ""));
+        call.resolve();
     }
 
     @PluginMethod

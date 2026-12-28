@@ -1067,6 +1067,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "proxySettings.server": "Проксі-сервер",
     "proxySettings.serverHint":
         "socks5://, socks4://, http:// або https:// з хостом і портом. Tor зазвичай має адресу socks5://127.0.0.1:9050.",
+    "proxySettings.username": "Ім'я користувача (необов'язково)",
+    "proxySettings.password": "Пароль (необов'язково)",
+    "proxySettings.isolate": "Окремі ланцюги Tor для кожного облікового запису",
+    "proxySettings.isolateHint":
+        "Підключається до проксі SOCKS5 з випадковими обліковими даними для кожного облікового запису й сервера, щоб Tor використовував для них різні ланцюги. Замінює ім'я користувача та пароль. Фонові запити інших ваших облікових записів на тому самому домашньому сервері все ще можуть іти спільним ланцюгом.",
     "proxySettings.bypass": "Не використовувати проксі для",
     "proxySettings.pacUrl": "URL файлу PAC",
     "proxySettings.calls": "Виклики",

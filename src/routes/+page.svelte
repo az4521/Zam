@@ -52,6 +52,7 @@
         switchActive,
     } from "$lib/stores/accounts.svelte";
     import { holdAppPageLock } from "$lib/appPageLock";
+    import { setProxyAccount } from "$lib/proxyBridge";
     import { getLastOpenedRoomId } from "$lib/stores/rooms.svelte";
     import {
         deepLinkBootAccount,
@@ -476,6 +477,7 @@
                 if (bootAs && !addModeAtInit && !oauthReturnAtInit) {
                     restoring = true;
                 } else {
+                    await setProxyAccount("");
                     return;
                 }
             }
@@ -485,6 +487,8 @@
                 reloadPresetCache();
             }
             const stored = loadStoredSession();
+            // Before this account's first request.
+            await setProxyAccount(stored?.userId ?? "");
             if (!stored) {
                 restoring = false;
                 return;

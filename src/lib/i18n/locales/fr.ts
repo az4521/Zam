@@ -1035,6 +1035,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "proxySettings.server": "Serveur proxy",
     "proxySettings.serverHint":
         "socks5://, socks4://, http:// ou https:// avec hôte et port. Tor est en général socks5://127.0.0.1:9050.",
+    "proxySettings.username": "Nom d'utilisateur (facultatif)",
+    "proxySettings.password": "Mot de passe (facultatif)",
+    "proxySettings.isolate": "Circuits Tor séparés par compte",
+    "proxySettings.isolateHint":
+        "Se connecte au proxy SOCKS5 avec des identifiants aléatoires pour chaque compte et chaque serveur, afin que Tor utilise un circuit différent pour chacun. Remplace le nom d'utilisateur et le mot de passe. Les requêtes en arrière-plan de vos autres comptes sur le même serveur d'accueil peuvent encore partager un circuit.",
     "proxySettings.bypass": "Ne pas utiliser le proxy pour",
     "proxySettings.pacUrl": "URL du fichier PAC",
     "proxySettings.calls": "Appels",

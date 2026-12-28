@@ -377,6 +377,8 @@ contextBridge.exposeInMainWorld("desktop", {
                 "proxy:call-targets",
                 Array.isArray(hosts) ? hosts.map(String) : [],
             ),
+        // Whose traffic follows, for Tor circuit isolation ("" = signing in).
+        account: (name) => ipcRenderer.invoke("proxy:account", String(name)),
         // How a request to `url` is routed now: "DIRECT", "PROXY h:p", ...
         route: (url) => ipcRenderer.invoke("proxy:route", String(url)),
     },

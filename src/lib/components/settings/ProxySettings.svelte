@@ -1,4 +1,6 @@
 <script lang="ts">
+    import SettingRow from "./SettingRow.svelte";
+    import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import Select from "$lib/components/ui/Select.svelte";
     import { t } from "$lib/i18n";
     import { onMount } from "svelte";
@@ -10,10 +12,13 @@
     const bridge = proxyBridge();
 
     let info = $state<DesktopProxyInfo | null>(null);
-    let draft = $state<DesktopProxyPrefs>({
+    let draft = $state<Required<DesktopProxyPrefs>>({
         mode: "system",
         rules: "",
         bypass: "",
+        username: "",
+        password: "",
+        isolate: false,
         pacUrl: "",
         calls: "default",
     });
@@ -27,6 +32,9 @@
             mode: next.mode,
             rules: next.rules,
             bypass: next.bypass,
+            username: next.username ?? "",
+            password: next.password ?? "",
+            isolate: next.isolate ?? false,
             pacUrl: next.pacUrl,
             calls: next.calls,
         };
@@ -44,6 +52,9 @@
             (draft.mode !== info.mode ||
                 draft.rules !== info.rules ||
                 draft.bypass !== info.bypass ||
+                draft.username !== (info.username ?? "") ||
+                draft.password !== (info.password ?? "") ||
+                draft.isolate !== (info.isolate ?? false) ||
                 draft.pacUrl !== info.pacUrl ||
                 draft.calls !== info.calls),
     );
@@ -80,6 +91,9 @@
     // Only Android limits modes, and only Android proxies native requests
     // from Java, which can't use every proxy scheme.
     const android = $derived(!!info?.modes);
+
+    // A native app older than this page can't sign in to a proxy.
+    const canSignIn = $derived(info?.username !== undefined);
 
     const bypassUnavailable = $derived(
         draft.calls === "direct" &&
@@ -150,6 +164,52 @@
                     </p>
                 {/if}
             </div>
+            {#if canSignIn}
+                {#if !draft.isolate}
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class={labelClass} for="proxy-username"
+                                >{t("proxySettings.username")}</label
+                            >
+                            <input
+                                enterkeyhint="next"
+                                id="proxy-username"
+                                type="text"
+                                class={inputClass}
+                                spellcheck="false"
+                                autocapitalize="none"
+                                autocomplete="off"
+                                maxlength="255"
+                                bind:value={draft.username}
+                            />
+                        </div>
+                        <div>
+                            <label class={labelClass} for="proxy-password"
+                                >{t("proxySettings.password")}</label
+                            >
+                            <input
+                                enterkeyhint="next"
+                                id="proxy-password"
+                                type="password"
+                                class={inputClass}
+                                autocomplete="new-password"
+                                maxlength="255"
+                                bind:value={draft.password}
+                            />
+                        </div>
+                    </div>
+                {/if}
+                <SettingRow
+                    title={t("proxySettings.isolate")}
+                    hint={t("proxySettings.isolateHint")}
+                >
+                    <ToggleSwitch
+                        checked={draft.isolate}
+                        onChange={(on) => (draft.isolate = on)}
+                        label={t("proxySettings.isolate")}
+                    />
+                </SettingRow>
+            {/if}
             <div>
                 <label class={labelClass} for="proxy-bypass"
                     >{t("proxySettings.bypass")}</label

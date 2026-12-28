@@ -34,6 +34,9 @@ import java.util.regex.Pattern;
  * every WebView in the process. Native requests (push enrichment, quick
  * replies, updaters) open their connections through {@link #open(URL)}.
  *
+ * A proxy with a username and password, or circuit isolation, is reached
+ * through {@link ProxyRelay}, which signs in; both halves are pointed at it.
+ *
  * Differences from desktop:
  *  - No PAC: ProxyConfig only takes fixed rules and a bypass list.
  *  - Calls "proxy" (WebRTC IP handling "disable_non_proxied_udp") has no
@@ -58,12 +61,27 @@ final class ZamProxy {
         final String rules;
         final String bypass;
         final String calls;
+        final String username;
+        final String password;
+        /** Random SOCKS5 credentials per account (Tor circuits). */
+        final boolean isolate;
 
-        Prefs(String mode, String rules, String bypass, String calls) {
+        Prefs(String mode, String rules, String bypass, String calls,
+                String username, String password, boolean isolate) {
             this.mode = "direct".equals(mode) || "manual".equals(mode) ? mode : "system";
             this.rules = clean(rules, 1000);
             this.bypass = clean(bypass, 4000);
             this.calls = "direct".equals(calls) ? "direct" : "default";
+            this.username = credential(username);
+            this.password = credential(password);
+            this.isolate = isolate;
+        }
+
+        /** As typed: a password may start or end with a space. */
+        private static String credential(String v) {
+            if (v == null) return "";
+            String s = v.replaceAll("[\\r\\n]", "");
+            return s.length() > 255 ? s.substring(0, 255) : s;
         }
 
         private static String clean(String v, int max) {
@@ -73,7 +91,8 @@ final class ZamProxy {
         }
     }
 
-    private static volatile Prefs prefs = new Prefs("system", "", "", "default");
+    private static volatile Prefs prefs = 
+            new Prefs("system", "", "", "default", "", "", false);
     private static volatile Context app;
     /** Call server hosts sent direct while calls = "direct"; grows over the run. */
     private static final Set<String> directHosts = new LinkedHashSet<>();
@@ -94,7 +113,10 @@ final class ZamProxy {
                 sp.getString("mode", "system"),
                 sp.getString("rules", ""),
                 sp.getString("bypass", ""),
-                sp.getString("calls", "default"));
+                sp.getString("calls", "default"),
+                sp.getString("username", ""),
+                sp.getString("password", ""),
+                sp.getBoolean("isolate", false));
         if (!"system".equals(prefs.mode)) {
             String err = applyToWebView(prefs);
             if (err != null) Log.w(TAG, "Saved proxy settings don't apply: " + err);
@@ -130,12 +152,16 @@ final class ZamProxy {
         }
         prefs = next;
         lastError = null;
+        ProxyRelay.retain(relaysFor(next));
         if (app != null) {
             app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                     .putString("mode", next.mode)
                     .putString("rules", next.rules)
                     .putString("bypass", next.bypass)
                     .putString("calls", next.calls)
+                    .putString("username", next.username)
+                    .putString("password", next.password)
+                    .putBoolean("isolate", next.isolate)
                     .apply();
         }
         return null;
@@ -215,7 +241,7 @@ final class ZamProxy {
         }
         for (Rule r : parseRules(p.rules)) {
             if (r.direct) b.addDirect(r.filter);
-            else b.addProxyRule(r.url, r.filter);
+            else b.addProxyRule(relayed(r.url, p), r.filter);
         }
         for (String entry : bypassList(p)) b.addBypassRule(entry);
         return b.build();
@@ -259,6 +285,31 @@ final class ZamProxy {
             }
         }
         if (out.isEmpty()) throw new IllegalArgumentException("No proxy server given");
+        return out;
+    }
+
+    /** The relay's address when `rule` needs a sign-in, else `rule`. On
+     *  failure too: the traffic then still goes to that proxy, not around it. */
+    private static String relayed(String rule, Prefs p) {
+        ProxyRelay.Upstream up =
+                ProxyRelay.upstreamFor(rule, p.username, p.password, p.isolate);
+        if (up == null) return rule;
+        try {
+            return "socks5://127.0.0.1:" + ProxyRelay.portFor(up);
+        } catch (IOException e) {
+            Log.w(TAG, "Proxy relay didn't start", e);
+            return rule;
+        }
+    }
+
+    private static Set<ProxyRelay.Upstream> relaysFor(Prefs p) {
+        Set<ProxyRelay.Upstream> out = new LinkedHashSet<>();
+        if (!"manual".equals(p.mode) || p.rules.isEmpty()) return out;
+        for (Rule r : parseRules(p.rules)) {
+            ProxyRelay.Upstream up =
+                    ProxyRelay.upstreamFor(r.url, p.username, p.password, p.isolate);
+            if (up != null) out.add(up);
+        }
         return out;
     }
 
@@ -308,7 +359,7 @@ final class ZamProxy {
                     || (ProxyConfig.MATCH_HTTPS.equals(r.filter) && "https".equals(scheme));
             if (!applies) continue;
             if (r.direct) return Proxy.NO_PROXY;
-            return toJavaProxy(r.url);
+            return toJavaProxy(relayed(r.url, p));
         }
         // No rule for this scheme: Chromium sends it direct too.
         return Proxy.NO_PROXY;

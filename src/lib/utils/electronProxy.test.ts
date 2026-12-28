@@ -44,6 +44,9 @@ describe("sanitizePrefs", () => {
             mode: "system",
             rules: "",
             bypass: "",
+            username: "",
+            password: "",
+            isolate: false,
             pacUrl: "",
             calls: "default",
         });

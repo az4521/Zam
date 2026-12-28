@@ -970,6 +970,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "proxySettings.server": "プロキシサーバー",
     "proxySettings.serverHint":
         "socks5://、socks4://、http:// または https:// にホストとポートを続けて指定します。Tor は通常 socks5://127.0.0.1:9050 です。",
+    "proxySettings.username": "ユーザー名（任意）",
+    "proxySettings.password": "パスワード（任意）",
+    "proxySettings.isolate": "アカウントごとに Tor 回線を分ける",
+    "proxySettings.isolateHint":
+        "アカウントとサーバーごとにランダムな認証情報で SOCKS5 プロキシに接続し、Tor がそれぞれ別の回線を使うようにします。ユーザー名とパスワードの代わりに使われます。同じホームサーバーにある他のアカウントのバックグラウンド通信は、回線を共有することがあります。",
     "proxySettings.bypass": "プロキシを使用しない対象",
     "proxySettings.pacUrl": "PAC ファイルの URL",
     "proxySettings.calls": "通話",

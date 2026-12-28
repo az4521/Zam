@@ -1045,6 +1045,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "proxySettings.server": "Прокси-сервер",
     "proxySettings.serverHint":
         "socks5://, socks4://, http:// или https:// с хостом и портом. Для Tor обычно socks5://127.0.0.1:9050.",
+    "proxySettings.username": "Имя пользователя (необязательно)",
+    "proxySettings.password": "Пароль (необязательно)",
+    "proxySettings.isolate": "Отдельные цепочки Tor для каждой учётной записи",
+    "proxySettings.isolateHint":
+        "Подключается к прокси SOCKS5 со случайными учётными данными для каждой учётной записи и каждого сервера, чтобы Tor использовал для них разные цепочки. Заменяет имя пользователя и пароль. Фоновые запросы других ваших учётных записей на том же домашнем сервере всё ещё могут идти по общей цепочке.",
     "proxySettings.bypass": "Не использовать прокси для",
     "proxySettings.pacUrl": "URL файла PAC",
     "proxySettings.calls": "Звонки",

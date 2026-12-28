@@ -9,6 +9,14 @@ with `autoDownload` off behind `updates:*` IPC, and screen-share via `setDisplay
 round-tripped to an in-app picker. `preload.cjs` exposes exactly `window.desktop = { showWindow,
 updates, screenShare }`. Plugins' raw sockets run in main through `pluginSockets.cjs` (see [Plugin system](plugins.md)).
 
+**Proxy** (`proxy.cjs`, Settings > General > Network). Chromium can't sign in to a SOCKS5 proxy, so with
+a username and password the session points at a loopback SOCKS5 relay (`proxyRelay.cjs`; `ProxyRelay.java`
+on Android) that signs in to the real proxy. "Separate Tor circuits per account" makes the relay use
+random credentials per (account, target host). `routes/+page.svelte` names the account through
+`setProxyAccount` before its first request, and a change cuts the previous account's connections. The
+relay can't tell who sent a request, so background requests for inactive accounts use the active
+account's credentials: they share a circuit only when they go to the same host.
+
 A Linux push service can start Zam while it is quit (`--push-wake`), see
 [Push on the Linux desktop](notifications.md#push-on-the-linux-desktop).
 
@@ -73,7 +81,8 @@ the app's plugins, the iOS counterpart of `MainActivity.java`. Layout, build and
   calls arrive as time-sensitive notifications, and CallKit rings only while the app is in the
   background.
 - **Proxy.** `ProxyPlugin` needs iOS 17 (`WKWebsiteDataStore.proxyConfigurations`). Below 17 the
-  settings are stored and the proxy reports "Proxy needs iOS 17 or later".
+  settings are stored and the proxy reports "Proxy needs iOS 17 or later". WebKit signs in to proxies
+  itself, so there is no relay, and circuit isolation is per account, not per host.
 - **Not on iOS.** Screen share, UnifiedPush, APK and web-bundle updates, the Android-only plugins, and
   native code inside Zam plugins (`PluginNative`).
 - **Build and CI.** `npx cap sync ios`, then open `ios/App/App.xcodeproj`. New Swift files must be added

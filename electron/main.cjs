@@ -1709,6 +1709,9 @@ ipcMain.handle("proxy:set", (_e, prefs) => proxyManager.set(prefs));
 ipcMain.handle("proxy:call-targets", (_e, hosts) =>
     proxyManager.addCallTargets(hosts),
 );
+ipcMain.handle("proxy:account", (_e, name) =>
+    proxyManager.setAccount(String(name ?? "")),
+);
 ipcMain.handle("proxy:route", (_e, url) => proxyManager.route(url));
 
 // --- Native vault (vault.cjs) -----------------------------------------------

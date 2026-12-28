@@ -23,7 +23,7 @@
         "build:share-capture": "node scripts/build-share-capture.mjs",
         "build:media-session": "node scripts/build-media-session.mjs",
         "build:push-wake": "node scripts/build-push-wake.mjs",
-        "test:electron": "node --test electron/nativeShare.test.cjs electron/discordFavourites.test.cjs electron/discordAttachments.test.cjs electron/encodeCrash.test.cjs electron/gpuMemoryGuard.test.cjs electron/idleCollect.test.cjs electron/callPriority.test.cjs electron/gitRefs.test.cjs electron/permissions.test.cjs electron/clipboardImage.test.cjs electron/clipboardFile.test.cjs electron/restartWindowState.test.cjs electron/desktopPush.test.cjs electron/windowsPush.test.cjs electron/pushWake.test.cjs electron/wakeToast.test.cjs",
+        "test:electron": "node --test electron/nativeShare.test.cjs electron/discordFavourites.test.cjs electron/discordAttachments.test.cjs electron/encodeCrash.test.cjs electron/gpuMemoryGuard.test.cjs electron/idleCollect.test.cjs electron/callPriority.test.cjs electron/gitRefs.test.cjs electron/permissions.test.cjs electron/clipboardImage.test.cjs electron/clipboardFile.test.cjs electron/restartWindowState.test.cjs electron/desktopPush.test.cjs electron/windowsPush.test.cjs electron/pushWake.test.cjs electron/wakeToast.test.cjs electron/proxyRelay.test.cjs",
         "build:mac-on-linux": "node scripts/build-mac-on-linux.mjs",
         "build:mediaremote": "node scripts/build-mediaremote-adapter.mjs",
         "test": "vitest run",

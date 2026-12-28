@@ -2,6 +2,7 @@ import Foundation
 import Darwin
 import Network
 import CFNetwork
+import CryptoKit
 import WebKit
 import Capacitor
 
@@ -24,13 +25,21 @@ private struct ProxyPrefs: Codable {
     var rules: String
     var bypass: String
     var calls: String
+    var username: String
+    var password: String
+    /// Random SOCKS5 credentials per account, so Tor separates their circuits.
+    var isolate: Bool
 
-    init(mode: String?, rules: String?, bypass: String?, calls: String? = nil) {
+    init(mode: String?, rules: String?, bypass: String?, calls: String? = nil,
+         username: String? = nil, password: String? = nil, isolate: Bool? = nil) {
         let m = mode ?? "system"
         self.mode = (m == "direct" || m == "manual") ? m : "system"
         self.rules = cleanText(rules, limit: 1000)
         self.bypass = cleanText(bypass, limit: 4000)
         self.calls = calls == "direct" ? "direct" : "default"
+        self.username = cleanCredential(username)
+        self.password = cleanCredential(password)
+        self.isolate = isolate ?? false
     }
 
     init(from decoder: Decoder) throws {
@@ -39,7 +48,10 @@ private struct ProxyPrefs: Codable {
             mode: try container.decodeIfPresent(String.self, forKey: .mode),
             rules: try container.decodeIfPresent(String.self, forKey: .rules),
             bypass: try container.decodeIfPresent(String.self, forKey: .bypass),
-            calls: try container.decodeIfPresent(String.self, forKey: .calls)
+            calls: try container.decodeIfPresent(String.self, forKey: .calls),
+            username: try container.decodeIfPresent(String.self, forKey: .username),
+            password: try container.decodeIfPresent(String.self, forKey: .password),
+            isolate: try container.decodeIfPresent(Bool.self, forKey: .isolate)
         )
     }
 }
@@ -60,6 +72,14 @@ private func cleanText(_ value: String?, limit: Int) -> String {
         .replacingOccurrences(of: "\n", with: " ")
     let trimmed = flat.trimmingCharacters(in: .whitespacesAndNewlines)
     return String(trimmed.prefix(limit))
+}
+
+/// As typed: a password may start or end with a space.
+private func cleanCredential(_ value: String?) -> String {
+    let flat = (value ?? "")
+        .replacingOccurrences(of: "\r", with: "")
+        .replacingOccurrences(of: "\n", with: "")
+    return String(flat.prefix(255))
 }
 
 private func errorText(_ error: Error) -> String {
@@ -182,7 +202,8 @@ private func isValidBypassHost(_ raw: String) -> String? {
 /// The proxy list for `prefs`. Empty means WebKit's own handling: system proxy
 /// settings in "system", and "direct" (and manual with no rules) go direct.
 @available(iOS 17.0, *)
-private func proxyConfigurations(for prefs: ProxyPrefs, directHosts: [String]) throws -> [ProxyConfiguration] {
+private func proxyConfigurations(for prefs: ProxyPrefs, directHosts: [String],
+                                 isolation: (username: String, password: String)) throws -> [ProxyConfiguration] {
     guard prefs.mode == "manual", !prefs.rules.isEmpty else { return [] }
     var excluded = excludedDomains(prefs.bypass)
     if prefs.calls == "direct" {
@@ -203,6 +224,11 @@ private func proxyConfigurations(for prefs: ProxyPrefs, directHosts: [String]) t
             var config = socks
                 ? ProxyConfiguration(socksv5Proxy: endpoint)
                 : ProxyConfiguration(httpCONNECTProxy: endpoint)
+            if socks && prefs.isolate {
+                config.applyCredential(username: isolation.username, password: isolation.password)
+            } else if !prefs.username.isEmpty || !prefs.password.isEmpty {
+                config.applyCredential(username: prefs.username, password: prefs.password)
+            }
             config.excludedDomains = excluded
             configs.append(config)
         }
@@ -218,12 +244,22 @@ public class ProxyPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "info", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "set", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "callTargets", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "account", returnType: CAPPluginReturnPromise),
     ]
 
     /// Main thread only (plugin calls and applySaved both run there).
     private static var prefs: ProxyPrefs = loadSavedPrefs()
     /// Call-server hosts excluded from the proxy when calls == "direct" (max 64).
     private static var directHosts: [String] = []
+    /// Isolation: credentials derive from this run's key and the account in use
+    /// (per account only; WebKit can't pick them per server).
+    private static let isolationKey = SymmetricKey(size: .bits256)
+    private static var account = UUID().uuidString
+    private static var isolation: (username: String, password: String) {
+        let mac = HMAC<SHA256>.authenticationCode(for: Data(account.utf8), using: isolationKey)
+        let hex = mac.map { String(format: "%02x", $0) }.joined()
+        return (String(hex.prefix(32)), String(hex.suffix(32)))
+    }
     /// Shown as `error` in info(). Nil when the setting is in force.
     private static var lastError: String? = nil
 
@@ -258,10 +294,33 @@ public class ProxyPlugin: CAPPlugin, CAPBridgedPlugin {
             mode: call.getString("mode"),
             rules: call.getString("rules"),
             bypass: call.getString("bypass"),
-            calls: call.getString("calls")
+            calls: call.getString("calls"),
+            username: call.getString("username"),
+            password: call.getString("password"),
+            isolate: call.getBool("isolate")
         )
         ProxyPlugin.commit(next, store: bridge?.webView?.configuration.websiteDataStore)
         call.resolve(ProxyPlugin.infoPayload())
+    }
+
+    /// Whose traffic follows, for circuit isolation ("" = signing in).
+    @objc func account(_ call: CAPPluginCall) {
+        let name = call.getString("name") ?? ""
+        let next = name.isEmpty ? UUID().uuidString : name
+        if next != ProxyPlugin.account {
+            ProxyPlugin.account = next
+            if ProxyPlugin.prefs.isolate {
+                do {
+                    ProxyPlugin.lastError = try ProxyPlugin.push(
+                        ProxyPlugin.prefs,
+                        to: bridge?.webView?.configuration.websiteDataStore
+                    )
+                } catch {
+                    ProxyPlugin.lastError = errorText(error)
+                }
+            }
+        }
+        call.resolve()
     }
 
     @objc func callTargets(_ call: CAPPluginCall) {
@@ -301,6 +360,9 @@ public class ProxyPlugin: CAPPlugin, CAPBridgedPlugin {
             "mode": prefs.mode,
             "rules": prefs.rules,
             "bypass": prefs.bypass,
+            "username": prefs.username,
+            "password": prefs.password,
+            "isolate": prefs.isolate,
             "pacUrl": "",
             "calls": prefs.calls,
             "launchFlags": [String](),
@@ -329,7 +391,7 @@ public class ProxyPlugin: CAPPlugin, CAPBridgedPlugin {
     /// when the rules can't be used. Returns the note to report, or nil.
     private static func push(_ p: ProxyPrefs, to store: WKWebsiteDataStore?) throws -> String? {
         if #available(iOS 17.0, *) {
-            let configs = try proxyConfigurations(for: p, directHosts: directHosts)
+            let configs = try proxyConfigurations(for: p, directHosts: directHosts, isolation: isolation)
             store?.proxyConfigurations = configs
             return directNote(for: p)
         }
@@ -359,7 +421,8 @@ public class ProxyPlugin: CAPPlugin, CAPBridgedPlugin {
               let saved = try? JSONDecoder().decode(ProxyPrefs.self, from: data) else {
             return ProxyPrefs(mode: nil, rules: nil, bypass: nil, calls: nil)
         }
-        return ProxyPrefs(mode: saved.mode, rules: saved.rules, bypass: saved.bypass, calls: saved.calls)
+        return ProxyPrefs(mode: saved.mode, rules: saved.rules, bypass: saved.bypass, calls: saved.calls,
+                          username: saved.username, password: saved.password, isolate: saved.isolate)
     }
 
     private static func persist(_ p: ProxyPrefs) {

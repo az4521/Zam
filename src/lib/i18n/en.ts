@@ -1040,6 +1040,11 @@ export const en = {
     "proxySettings.server": "Proxy server",
     "proxySettings.serverHint":
         "socks5://, socks4://, http:// or https:// with host and port. Tor is usually socks5://127.0.0.1:9050.",
+    "proxySettings.username": "Username (optional)",
+    "proxySettings.password": "Password (optional)",
+    "proxySettings.isolate": "Separate Tor circuits per account",
+    "proxySettings.isolateHint":
+        "Signs in to the SOCKS5 proxy with random credentials for each account and server, so Tor uses a different circuit for each. Replaces the username and password. Background requests for your other accounts on the same homeserver can still share a circuit.",
     "proxySettings.bypass": "Don't use the proxy for",
     "proxySettings.pacUrl": "PAC file URL",
     "proxySettings.calls": "Calls",

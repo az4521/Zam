@@ -26,6 +26,13 @@ declare global {
         rules: string;
         /** Manual mode: hosts, IPs or CIDRs that skip the proxy. */
         bypass: string;
+        /** Manual mode: the proxy's sign-in. Absent in the info of an older
+         *  native app, which can't sign in. */
+        username?: string;
+        password?: string;
+        /** Manual mode, SOCKS5: random credentials per account, so Tor keeps
+         *  accounts on separate circuits. */
+        isolate?: boolean;
         pacUrl: string;
         /** How calls treat the proxy: Chromium's default (UDP direct, TCP
          *  through it), straight to the call servers, or only through it. */
@@ -238,6 +245,9 @@ declare global {
                 /** Hosts of call servers about to be connected to, so they
                  *  can bypass the proxy; resolves once the rules apply. */
                 callTargets: (hosts: string[]) => Promise<void>;
+                /** The account whose traffic follows, for `isolate`; ""
+                 *  while signing in. Older native apps lack it. */
+                account?: (name: string) => Promise<void>;
                 /** How a request to `url` is routed right now, in PAC form
                  *  ("DIRECT", "PROXY host:port", "SOCKS5 host:port"); null
                  *  when it can't be told. */

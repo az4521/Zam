@@ -416,7 +416,15 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     {
         tab: "general",
         label: t("settingsSearch.proxy"),
-        keywords: ["proxy", "socks", "tor", "pac", "bypass", "network"],
+        keywords: [
+            "proxy",
+            "socks",
+            "tor",
+            "circuit",
+            "pac",
+            "bypass",
+            "network",
+        ],
         anchor: "cust-network",
         available: (p) => p.desktopTray || p.nativeApp,
     },
