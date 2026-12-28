@@ -762,10 +762,12 @@
             : isAuthedMediaUrl(current)
               ? await authedMediaBlobUrl(current)
               : null;
-        if (url && displayedImageSrc === current) {
+        if (displayedImageSrc !== current) {
+            // Another src took over meanwhile; its own load decides.
+            if (url) URL.revokeObjectURL(url);
+        } else if (url) {
             healedImage = { src: current, url };
         } else {
-            if (url) URL.revokeObjectURL(url);
             imageError = true;
         }
     }
@@ -819,7 +821,12 @@
         return () => {
             live = false;
             ac.abort();
-            if (made) URL.revokeObjectURL(made);
+            if (made) {
+                // Forget it too, or the same preview coming back would show
+                // the revoked URL until its new fetch is in.
+                URL.revokeObjectURL(made);
+                imageBlob = null;
+            }
             made = null;
         };
     });
