@@ -45,8 +45,18 @@ function toastArguments(type, id, data) {
     return `type=${type}&tag=${id}&data=${encoded}`;
 }
 
-/** Same look as Electron's own toast. */
-function wakeToastXml({ id, title, body, silent, canReply, icon, data }) {
+/** Same look as Electron's own toast. `growing` adds a line for later messages,
+ *  which reads "{more}" until setToastText (windowsPush.cjs) fills it. */
+function wakeToastXml({
+    id,
+    title,
+    body,
+    silent,
+    canReply,
+    growing,
+    icon,
+    data,
+}) {
     const args = (type) => escapeXml(toastArguments(type, id, data));
     const image = icon
         ? `<image placement="appLogoOverride" hint-crop="none" src="${escapeXml(icon)}"/>`
@@ -57,7 +67,7 @@ function wakeToastXml({ id, title, body, silent, canReply, icon, data }) {
         : "";
     return (
         `<toast launch="${args("click")}"><visual><binding template="ToastGeneric">` +
-        `<text>${escapeXml(title)}</text><text>${escapeXml(body)}</text>${image}` +
+        `<text>${escapeXml(title)}</text><text>${escapeXml(body)}</text>${growing ? "<text>{more}</text>" : ""}${image}` +
         `</binding></visual>${actions}${silent ? `<audio silent="true"/>` : ""}</toast>`
     );
 }

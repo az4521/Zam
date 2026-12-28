@@ -11,6 +11,10 @@
 //       is there. A second one for the same pipe leaves at once.
 //   zam-push unregister [pipe]
 //       That one, or every one.
+//   zam-push retext <app user model id> <toast tag> <toast group>
+//       Sets the text of {more} in that toast to what comes in on stdin (UTF-8),
+//       leaving a reply being typed into it alone. Exits with 0 when it did.
+//       Electron can only replace a toast.
 //
 // The PushNotifications_ functions come from Microsoft.Internal.FrameworkUdk.dll,
 // which Microsoft ships with the Windows App SDK for its own push component
@@ -22,6 +26,10 @@
 #include <inspectable.h>
 #include <shellapi.h>
 #include <userenv.h>
+#include <windows.foundation.collections.h>
+#include <windows.ui.notifications.h>
+#include <wrl/client.h>
+#include <wrl/wrappers/corewrappers.h>
 #include <cstdio>
 #include <deque>
 #include <mutex>
@@ -322,6 +330,50 @@ static void unregisterPush(std::wstring const &pipe)
     if (!app.empty() && loadPlatform()) wpn.remove(app.c_str());
 }
 
+// --- The text of a toast --------------------------------------------------
+
+static int retext(std::wstring const &app, std::wstring const &tag, std::wstring const &group)
+{
+    using namespace ABI::Windows::UI::Notifications;
+    using Microsoft::WRL::ComPtr;
+    using Microsoft::WRL::Wrappers::HString;
+    using Microsoft::WRL::Wrappers::HStringReference;
+
+    std::string body;
+    char part[4096];
+    DWORD n = 0;
+    HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
+    while (ReadFile(in, part, sizeof(part), &n, nullptr) && n) body.append(part, n);
+    std::wstring text(MultiByteToWideChar(CP_UTF8, 0, body.data(), (int)body.size(), nullptr, 0), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, body.data(), (int)body.size(), text.data(), (int)text.size());
+
+    HString id, tagText, groupText, value;
+    if (FAILED(id.Set(app.c_str(), (unsigned)app.size())) || FAILED(tagText.Set(tag.c_str(), (unsigned)tag.size())) ||
+        FAILED(groupText.Set(group.c_str(), (unsigned)group.size())) ||
+        FAILED(value.Set(text.c_str(), (unsigned)text.size())))
+        return 1;
+
+    ComPtr<IInspectable> made;
+    ComPtr<INotificationData> data;
+    ComPtr<ABI::Windows::Foundation::Collections::IMap<HSTRING, HSTRING>> values;
+    boolean replaced;
+    if (FAILED(RoActivateInstance(HStringReference(RuntimeClass_Windows_UI_Notifications_NotificationData).Get(), &made)) ||
+        FAILED(made.As(&data)) || FAILED(data->get_Values(&values)) ||
+        FAILED(values->Insert(HStringReference(L"more").Get(), value.Get(), &replaced)))
+        return 1;
+
+    ComPtr<IToastNotificationManagerStatics> manager;
+    ComPtr<IToastNotifier> notifier;
+    ComPtr<IToastNotifier2> updater;
+    NotificationUpdateResult result = NotificationUpdateResult_Failed;
+    if (FAILED(RoGetActivationFactory(HStringReference(RuntimeClass_Windows_UI_Notifications_ToastNotificationManager).Get(),
+                                      IID_PPV_ARGS(&manager))) ||
+        FAILED(manager->CreateToastNotifierWithId(id.Get(), &notifier)) || FAILED(notifier.As(&updater)) ||
+        FAILED(updater->UpdateWithTagAndGroup(data.Get(), tagText.Get(), groupText.Get(), &result)))
+        return 1;
+    return result == NotificationUpdateResult_Succeeded ? 0 : 1;
+}
+
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 {
     int argc = 0;
@@ -336,6 +388,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
         code = listenFor(args[2]);
     else if (mode == L"register" && argc >= 5)
         code = registerPush(args[2], args[3], args[4], argc > 5 && args[5] == L"login");
+    else if (mode == L"retext" && argc == 5)
+        code = retext(args[2], args[3], args[4]);
     else if (mode == L"unregister")
     {
         std::vector<std::wstring> pipes(args.begin() + 2, args.end());

@@ -64,7 +64,7 @@ const { createGameGpuPause } = require("./gameGpuPause.cjs");
 const { createProxyManager } = require("./proxy.cjs");
 const { createAutostart } = require("./autostart.cjs");
 const { createDesktopPush, PUSH_WAKE_FLAG } = require("./desktopPush.cjs");
-const { createWindowsPush } = require("./windowsPush.cjs");
+const { createWindowsPush, setToastText } = require("./windowsPush.cjs");
 const { randomUUID } = require("crypto");
 const { createPushWake } = require("./pushWake.cjs");
 const {
@@ -1316,9 +1316,12 @@ function pushRoomHash({ roomId, eventId, userId }) {
 
 // Kept from being collected, which would lose the click, once pushWake is gone.
 const wakeNotifications = new Map(); // id -> Notification
-function showWakeNotification({ title, body, silent, canReply, data }) {
+const WAKE_TOAST_GROUP = "zam-wake";
+function showWakeNotification({ title, body, silent, canReply, plain, data }) {
     const icon = getNotificationIcon();
     const id = randomUUID();
+    const holdsDraft = process.platform === "win32" && !!canReply;
+    const growing = holdsDraft && !plain;
     const content = {
         title: clampText(title, 256),
         body: clampText(body, 1024),
@@ -1331,10 +1334,12 @@ function showWakeNotification({ title, body, silent, canReply, data }) {
         ...(process.platform === "win32"
             ? {
                   id,
+                  groupId: WAKE_TOAST_GROUP,
                   toastXml: wakeToastXml({
                       ...content,
                       id,
                       canReply,
+                      growing,
                       data,
                       icon: path.join(ICONS_DIR, "icon.png"),
                   }),
@@ -1355,6 +1360,20 @@ function showWakeNotification({ title, body, silent, canReply, data }) {
     return {
         onClick: (cb) => n.on("click", cb),
         onClose,
+        onTimedOut: (cb) =>
+            n.on("close", (details) => {
+                if (details?.reason === "timedOut") cb();
+            }),
+        holdsDraft,
+        setMore: growing
+            ? (text) =>
+                  setToastText(app, {
+                      appId: APP_USER_MODEL_ID,
+                      tag: id,
+                      group: WAKE_TOAST_GROUP,
+                      text,
+                  })
+            : null,
         onReply: (cb) =>
             n.on("reply", (details, text) =>
                 cb(String(details?.reply ?? text ?? "")),

@@ -22,6 +22,11 @@ const WORKER_DONE_MS = 90_000;
 // Longer than a reply takes at worst: key requests, and the wait for the crypto
 // store while a push is decrypted.
 const REPLY_MS = 60_000;
+// Older notifications of one room left in the Action Center, see makeRoom.
+const KEPT_PER_TAG = 5;
+// A toast has room for about four lines below its title.
+const MORE_LINES = 3;
+const MORE_LINE_CHARS = 120;
 
 /** The push-gateway body, or null when it is not one. */
 function parsePush(message) {
@@ -49,10 +54,15 @@ function isBadgePush(body) {
  * @param {() => Promise<{ send: (channel: string, ...args: unknown[]) => void,
  *   close: () => void }>} deps.openPage the hidden page, ready to receive
  * @param {(n: { title: string, body: string, silent: boolean,
- *   canReply: boolean, data: object }) => {
+ *   canReply: boolean, plain: boolean, data: object }) => {
  *   onClick: (cb: () => void) => void, onClose: (cb: () => void) => void,
  *   onReply: (cb: (text: string) => void) => void,
+ *   onTimedOut: (cb: () => void) => void, holdsDraft: boolean,
+ *   setMore: ((text: string) => Promise<boolean>) | null,
  *   close: () => void }} deps.showNotification
+ *   `onTimedOut`: it left the screen for the Action Center. `holdsDraft`: a
+ *   reply can be typed into it, which closing it would erase. `setMore` sets
+ *   the text of later messages in it, and `plain` asks for one without that
  * @param {(data: object) => void} deps.onOpen a notification was clicked; with
  *   `unsentReply` when it was the one about a reply that did not go out
  * @param {(data: object, text: string) => void} deps.onReply a reply, once this
@@ -70,7 +80,7 @@ function createPushWake({
     setTimer = setTimeout,
     clearTimer = clearTimeout,
 }) {
-    const shown = new Map(); // tag -> { popup, data }
+    const shown = new Map(); // tag -> entries (see post), oldest first
     const working = new Map(); // push id -> { body, timer, acked, showedAny }
     let nextId = 1;
     let page = null;
@@ -90,43 +100,119 @@ function createPushWake({
         if (!working.size) armExit(shown.size ? SHOWN_EXIT_MS : IDLE_EXIT_MS);
     }
 
-    function show({ tag, title, body, silent, data, canReply }) {
-        close(tag);
-        const entry = { popup: null, data: data || {} };
+    function show(n) {
+        const onScreen = shown.get(n.tag)?.find((e) => !e.timedOut);
+        if (n.canReply && onScreen?.popup.setMore) addTo(onScreen, n);
+        else post(n);
+    }
+    /** Add a message to the notification on screen, where a reply may be half
+     *  typed. No new popup, so not to one that is in the Action Center. */
+    function addTo(entry, n) {
+        const text = n.title === entry.title ? n.body : `${n.title}: ${n.body}`;
+        entry.more.push(
+            String(text).replace(/\s+/g, " ").trim().slice(0, MORE_LINE_CHARS),
+        );
+        entry.more = entry.more.slice(-MORE_LINES);
+        entry.newest = n.data || {};
+        void setMore(entry).then((ok) => {
+            // Gone in the meantime, or it cannot be changed.
+            if (!ok && !entry.done && !stopped) post(n);
+        });
+    }
+    /** One at a time, so that an older text never lands last. */
+    function setMore(entry) {
+        const { setMore: set } = entry.popup;
+        const text = entry.more.join("\n");
+        entry.setting = entry.setting.then(() => set(text)).catch(() => false);
+        return entry.setting;
+    }
+
+    function post({ tag, title, body, silent, data, canReply, plain }) {
+        makeRoom(tag);
+        const entry = {
+            popup: null,
+            title,
+            data: data || {},
+            newest: data || {}, // of the last message in it
+            more: [], // messages added since
+            setting: Promise.resolve(true),
+            timedOut: false,
+            done: false, // opened, or taken down by us
+        };
         const popup = showNotification({
             title,
             body,
             silent: !!silent,
             canReply: !!canReply,
+            plain: !!plain,
             data: entry.data,
         });
         entry.popup = popup;
-        shown.set(tag, entry);
+        shown.set(tag, [...(shown.get(tag) ?? []), entry]);
+        popup.onTimedOut(() => (entry.timedOut = true));
         popup.onClick(() => {
-            if (shown.get(tag) !== entry) return;
-            shown.delete(tag);
-            onOpen(entry.data);
+            if (!forget(tag, entry)) return;
+            // The room opens, so its other notifications are done too.
+            entry.done = true;
+            close(tag);
+            onOpen(entry.newest);
         });
         popup.onReply((text) => {
-            if (shown.get(tag) !== entry || !text.trim()) return;
-            shown.delete(tag);
+            if (!text.trim() || !forget(tag, entry)) return;
             reply(entry.data, text);
         });
         popup.onClose(() => {
             // Replaced or taken down by us: already forgotten.
-            if (shown.get(tag) !== entry) return;
-            shown.delete(tag);
-            // Ends the worker's ring for a call.
-            if (stopped) return;
+            if (!forget(tag, entry)) return;
+            // Ends the worker's ring for a call. The worker knows only the
+            // tag, so not while another notification has it.
+            if (stopped || shown.has(tag)) return;
             page?.then((p) => p.send("push-wake:closed", tag)).catch(() => {});
             settle();
         });
+        // Empties the line for later messages, which shows a placeholder until
+        // then. A toast where that fails is replaced by one without the line.
+        if (popup.setMore)
+            void setMore(entry).then((ok) => {
+                if (ok || stopped || !forget(tag, entry)) return;
+                // Not `done`: messages added since still need showing.
+                popup.close();
+                post({ tag, title, body, silent, data, canReply, plain: true });
+            });
+    }
+    /** False when it was already forgotten. */
+    function forget(tag, entry) {
+        const entries = shown.get(tag);
+        if (!entries?.includes(entry)) return false;
+        const rest = entries.filter((e) => e !== entry);
+        if (rest.length) shown.set(tag, rest);
+        else shown.delete(tag);
+        return true;
     }
     function close(tag) {
-        const entry = shown.get(tag);
-        if (!entry) return;
+        const entries = shown.get(tag) ?? [];
         shown.delete(tag);
-        entry.popup.close();
+        for (const entry of entries) {
+            entry.done = true;
+            entry.popup.close();
+        }
+    }
+    /** Take down what a new notification replaces, except where a reply may be
+     *  half typed: Windows does not say, and closing the toast erases it. That
+     *  is the one on screen, or any in the Action Center. Windows shows one at
+     *  a time, so those after the one on screen are still waiting their turn
+     *  and a burst of messages pops up only its first and its last. */
+    function makeRoom(tag) {
+        const entries = shown.get(tag) ?? [];
+        const drafts = entries.filter((e) => e.popup.holdsDraft);
+        const onScreen = drafts.find((e) => !e.timedOut);
+        const inCenter = drafts.filter((e) => e.timedOut).slice(-KEPT_PER_TAG);
+        for (const entry of entries) {
+            if (entry === onScreen || inCenter.includes(entry)) continue;
+            forget(tag, entry);
+            entry.done = true;
+            entry.popup.close();
+        }
     }
 
     function finish(id) {
@@ -219,7 +305,10 @@ function createPushWake({
                     "push-wake:push",
                     id,
                     body,
-                    [...shown].map(([tag, { data }]) => ({ tag, data })),
+                    [...shown].map(([tag, entries]) => ({
+                        tag,
+                        data: entries.at(-1).newest,
+                    })),
                 );
         } catch (err) {
             console.error("[push] could not open the page:", err);

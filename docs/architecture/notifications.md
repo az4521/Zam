@@ -85,6 +85,10 @@ up once an account with notifications on is there.
   the worker (`DESKTOP_REPLY`), which sends it with `pushReplyHeadless.ts`, as Android does, so Zam does
   not open. One that did not go out comes back as "Reply not sent", and a click puts it in the composer.
   Once the process has become the full app, the page sends replies instead (`desktop-push:reply`).
+- Closing a toast erases a half-typed reply in it, and Windows does not say when someone types. So a new
+  message is added to the room's toast while that is on screen: `zam-push.exe retext` changes the text in
+  place, which Electron cannot. An added message does not pop up, so one that comes when the toast is in
+  the Action Center gets its own, and the last few there stay (`makeRoom` in `electron/pushWake.cjs`).
 - They keep working in the Action Center after the process has left. Windows then starts
   `Zam.exe -Embedding` and hands over the toast's arguments and the typed text, so
   `electron/wakeToast.cjs` writes the toast itself, with the room in those arguments. A click opens the

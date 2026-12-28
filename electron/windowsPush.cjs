@@ -23,6 +23,7 @@ const REMOTE_ID = "662663db-01dd-47e1-af4f-b097f27e9de2";
 // Channels last 30 days, and Zam can stay open longer than that.
 const RENEW_MS = 24 * 60 * 60_000;
 const HELPER_TIMEOUT_MS = 60_000;
+const RETEXT_TIMEOUT_MS = 5_000;
 // WNS carries at most 5000 bytes.
 const MAX_PUSH_BYTES = 16 * 1024;
 
@@ -249,4 +250,21 @@ function helperPath(app) {
         : path.join(__dirname, "..", "native", "push-wake", "build", HELPER);
 }
 
-module.exports = { createWindowsPush, pipeName, quoteArg };
+/** Set {more} in a toast that is up (wakeToast.cjs), keeping what is being typed
+ *  into it. Resolves to whether it worked. The text goes over stdin: other
+ *  programs can read a command line. */
+function setToastText(app, { appId, tag, group, text }) {
+    return new Promise((resolve) => {
+        const child = execFile(
+            helperPath(app),
+            ["retext", appId, tag, group],
+            { timeout: RETEXT_TIMEOUT_MS, windowsHide: true },
+            (err) => resolve(!err),
+        );
+        // Not started, or gone already: the callback above has the outcome.
+        child.stdin?.on("error", () => {});
+        child.stdin?.end(text);
+    });
+}
+
+module.exports = { createWindowsPush, pipeName, quoteArg, setToastText };

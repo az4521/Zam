@@ -45,6 +45,11 @@ test("message text cannot break or add to the toast", () => {
     assert.ok(!xml.includes("<actions>"));
 });
 
+test("only a growing toast has the line for later messages", () => {
+    assert.ok(toast({ growing: true }).includes("<text>{more}</text>"));
+    assert.ok(!toast({}).includes("{more}"));
+});
+
 test("a toast from elsewhere is a plain click", () => {
     for (const details of [
         undefined,

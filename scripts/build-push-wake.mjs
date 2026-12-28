@@ -120,7 +120,9 @@ const cl = [
     `/Fo:"${outDir}\\\\"`,
     "/link",
     "/SUBSYSTEM:WINDOWS",
-    ...["ole32", "advapi32", "shell32", "userenv"].map((l) => `${l}.lib`),
+    ...["ole32", "advapi32", "shell32", "userenv", "runtimeobject"].map(
+        (l) => `${l}.lib`,
+    ),
 ].join(" ");
 execFileSync(
     "cmd.exe",
