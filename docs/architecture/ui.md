@@ -153,7 +153,9 @@ buttons that act on it stay disabled until the fresh answer arrives.
 Every unread message of a DM counts, as a mention does in a room (`utils/dmAttention.ts`, applied in
 `getShownUnreadInfo`), unless the DM is muted or set to mentions only. The count comes from the server or the
 room's own state, so a DM that arrived while Zam was closed counts too. Up to five unread DMs also get their
-avatar on the rail, under Home (`railUnreadDms`), until they are opened. On phones the rail is behind the menu
+avatar on the rail, under Home (`railUnreadDms`), until they are opened. Home and the
+Direct messages button leave out rooms that have their own avatar on the rail (unread DMs and pinned rooms), so
+nothing is badged twice; DMs past the five still count there. On phones the rail is behind the menu
 button, so that button has a red dot in every main view (`MenuAttentionDot`) while there is a mention, an unread
 DM or an invite (`stores/attention.svelte.ts`). The app icon badge counts mentions and unread DMs.
 

@@ -195,8 +195,9 @@
         pings: number[];
     };
 
-    /** Unread and mention state across some of Home's rooms. */
-    /** Unanswered invites count too: they are easy to miss from a space. */
+    /** Unread and mention state across some of Home's rooms. A room with its own
+     *  avatar on the rail shows its badge there, so it is not counted again.
+     *  Unanswered invites count too: they are easy to miss from a space. */
     function homeNotifsOf(lists: Room[][], invites: number): HomeNotifs {
         void roomsState.unreadTick;
         let unread = invites > 0;
@@ -206,6 +207,7 @@
         const pingCounts: number[][] = [];
         for (const list of lists) {
             for (const r of list) {
+                if (railRoomIds.has(r.roomId)) continue;
                 if (hasLoudInRoom(r.roomId)) {
                     loud = true;
                     unread = true;
@@ -874,6 +876,11 @@
             skip,
         ).map((d) => d.room);
     });
+
+    /** Rooms with their own avatar, and so their own badge, on the rail. */
+    const railRoomIds = $derived(
+        new Set([...pinnedRailRooms, ...unreadRailDms].map((r) => r.roomId)),
+    );
 
     function getRoomRailNotifs(room: Room): {
         unread: boolean;
