@@ -23,7 +23,8 @@ that only changes the web UI ships it as a signed bundle (`scripts/build-bundle.
   The renderer applies a downloaded update (reload for a bundle, restart for an installer) through
   `applyDownloadedUpdateWhenIdle` in `stores/updateBanner.svelte.ts`, only when "Automatic updates" is on and
   `canApplyUpdateNow` allows it: never in or ringing for a call, and only with the window out of sight
-  or the user idle for `AUTO_AWAY_MS`. A staged bundle is also taken at launch, before any page exists.
+  or the user idle for `AUTO_AWAY_MS`. A restarted window comes back as it was, without the focus if another
+  app was in use (`electron/restartWindowState.cjs`). A staged bundle is also taken at launch, before any page exists.
   The page confirms each applied bundle with `updates:bundle-ready`; one that never does is banned at the
   next launch. Debug > "Hide update prompts" hides the banner and toast only; checking and auto-apply
   carry on. Flatpak gets bundles too. A release that needs a new shell installs through the Flatpak

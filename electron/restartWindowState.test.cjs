@@ -32,6 +32,15 @@ test("a minimised window restarts minimised", () => {
     );
 });
 
+test("a window that was not in use restarts without the focus", () => {
+    const dir = tempDir();
+    createRestartWindowState({ userDataDir: dir }).record("inactive");
+    assert.equal(
+        createRestartWindowState({ userDataDir: dir }).take(),
+        "inactive",
+    );
+});
+
 test("no record opens the window", () => {
     assert.equal(
         createRestartWindowState({ userDataDir: tempDir() }).take(),
@@ -68,6 +77,8 @@ test("windowMode reads the window", () => {
     });
     assert.equal(windowMode(win(false, false)), "hidden");
     assert.equal(windowMode(win(true, true)), "minimized");
-    assert.equal(windowMode(win(true, false)), "shown");
+    assert.equal(windowMode(win(true, false), true), "shown");
+    // Open while another app is in use: must not come back with the focus.
+    assert.equal(windowMode(win(true, false), false), "inactive");
     assert.equal(windowMode(null), "shown");
 });

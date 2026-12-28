@@ -586,7 +586,9 @@ const restartWindowState = createRestartWindowState({
     userDataDir: app.getPath("userData"),
 });
 const recordRestartWindow = () =>
-    restartWindowState.record(windowMode(mainWindow));
+    restartWindowState.record(
+        windowMode(mainWindow, !!BrowserWindow.getFocusedWindow()),
+    );
 
 // Post a status object to the current window (reassigned by createWindow).
 // The latest status, so a check asked for mid-download (opening About) can
@@ -3521,6 +3523,8 @@ async function createWindow() {
     // Windows resolves a taskbar button's icon through the Start-menu shortcut
     // registered for the app's AppUserModelID, and a stale shortcut (a dead
     // portable/temp-dir one, say) turns it blank. Pin the icon explicitly.
+    // Restarted while another app was in use: on screen again without the focus.
+    if (openAs === "inactive") mainWindow.showInactive();
     if (process.platform === "win32") {
         try {
             mainWindow.setAppDetails({
