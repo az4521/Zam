@@ -4,6 +4,30 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.70.7
+
+🔒 **Security and privacy**
+
+- **Your other accounts use their own Tor circuits too.** With separate circuits on, only the open account was kept apart. Checking for messages, sign-in refreshes, media and pushes for the other accounts went out on the open account's circuits.
+- **A separate UnifiedPush address for each account**, on Linux and Android. With one shared address, a homeserver could tell that two accounts belong together. Open each of your accounts once to finish the switch.
+
+✨ **New**
+
+- **Joins of people who can't send messages are hidden**, so they no longer fill announcement rooms. You can show them again in the messages settings.
+- **Pop-up notifications and the taskbar flash are separate settings.** Turning off the flash no longer turns off notifications. Both start from your old choice.
+- **Send a test notification** from the notification settings, to check that your system shows them.
+- **Plugins can use the profiles Zam has already saved**, so they can show them at once and don't download them a second time.
+
+🔄 **Changed**
+
+- **Flatpak notifications go straight to the desktop's notification service**, and the log says why a notification was not shown.
+
+🐛 **Fixed**
+
+- **Pushes for your other accounts are shown while Zam is open**, not only after you quit it.
+- **Zam no longer takes the focus when it restarts itself**, for example after an update, while you are using another app.
+- **Short messages like "Message text copied" appear above the message box** instead of covering it.
+
 ## v1.70.6
 
 ✨ **New**
