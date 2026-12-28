@@ -4,11 +4,22 @@
     import { X } from "lucide-svelte";
     import { toastsState, dismissToast } from "$lib/stores/toasts.svelte";
     import { motionOK } from "$lib/utils/motionPreference";
+    import { watchDockedHeight } from "$lib/actions/toastDock.svelte";
+
+    const showing = $derived(toastsState.toasts.length > 0);
+    // Above the composer, so that a toast never covers what you type into.
+    let docked = $state(0);
+    $effect(() => {
+        if (showing) return watchDockedHeight((height) => (docked = height));
+    });
 </script>
 
-{#if toastsState.toasts.length}
+{#if showing}
     <div
-        class="fixed bottom-[calc(1.5rem_+_env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 pointer-events-none"
+        style:bottom={docked
+            ? `calc(${docked}px + 0.25rem)`
+            : "calc(1.5rem + env(safe-area-inset-bottom, 0px))"}
+        class="fixed left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 pointer-events-none"
     >
         {#each toastsState.toasts as toast (toast.id)}
             <!-- Definite width on mobile (w-[90vw]) so the toast never shrink-

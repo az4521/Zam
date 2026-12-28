@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { toastDock } from "$lib/actions/toastDock.svelte";
     import MenuAttentionDot from "$lib/components/layout/MenuAttentionDot.svelte";
     import { t } from "$lib/i18n";
     import { tick, untrack } from "svelte";
@@ -262,7 +263,7 @@
         </div>
     </div>
 
-    <div class="flex-shrink-0">
+    <div use:toastDock class="flex-shrink-0">
         {#if error}
             <p role="alert" class="px-4 mb-1 text-sm text-zam-danger">
                 {error}

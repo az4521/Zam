@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { toastDock } from "$lib/actions/toastDock.svelte";
     import MenuAttentionDot from "$lib/components/layout/MenuAttentionDot.svelte";
     import PingBadge from "$lib/components/ui/PingBadge.svelte";
     import { pageSlide } from "$lib/utils/pageTransition";
@@ -4665,7 +4666,11 @@
              the floating pills above can be offset to clear it. A room sync
              has not delivered yet still gets the real composer: plain text
              sent there waits in the outbox until the room arrives. -->
-        <div bind:clientHeight={composerHeight} class="flex-shrink-0">
+        <div
+            bind:clientHeight={composerHeight}
+            use:toastDock
+            class="flex-shrink-0"
+        >
             {#if selectionOn}
                 <MessageSelectionBar {room} />
             {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { toastDock } from "$lib/actions/toastDock.svelte";
     import HiddenMessagesHeader from "$lib/components/messages/HiddenMessagesHeader.svelte";
     import { hiddenSender } from "$lib/stores/softIgnore.svelte";
     import { roomLabel } from "$lib/utils/roomLabel";
@@ -513,7 +514,7 @@
     </div>
 
     <!-- Reply input -->
-    <div class="flex-shrink-0">
+    <div use:toastDock class="flex-shrink-0">
         <MessageInput
             bind:this={messageInputEl}
             roomId={room.roomId}

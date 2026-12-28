@@ -159,6 +159,11 @@ nothing is badged twice; DMs past the five still count there. On phones the rail
 button, so that button has a red dot in every main view (`MenuAttentionDot`) while there is a mention, an unread
 DM or an invite (`stores/attention.svelte.ts`). The app icon badge counts mentions and unread DMs.
 
+## Toasts
+
+`ErrorToasts.svelte` shows them just above the composer, whatever its height. The element holding a composer (or
+what replaces it, like the selection bar) marks itself with `use:toastDock` (`actions/toastDock.svelte.ts`).
+
 ## Custom emoji and sticker packs
 
 The pickers list the user's own pack, the room's and its spaces' packs, and the packs enabled for all rooms.
