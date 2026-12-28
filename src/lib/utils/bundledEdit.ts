@@ -17,11 +17,63 @@ import type { MatrixEvent } from "matrix-js-sdk";
 /** The minimal Relations container surface this needs. */
 export interface EditRelations {
     aggregateChildEvent(event: MatrixEvent): unknown;
-    getChildEventsForEvent(
-        eventId: string,
-        relationType: string,
-        eventType: string,
-    ): { getRelations(): MatrixEvent[] } | undefined;
+    getAllChildEventsForEvent(eventId: string): MatrixEvent[];
+}
+
+/**
+ * Whether an edit of ours is still on its way. Its timestamp is this device's
+ * clock, which cannot be compared with the server's, so it counts as newer
+ * than every edit the server has. A failed one ("not_sent") does not.
+ */
+function isOnItsWay(edit: MatrixEvent): boolean {
+    return !!edit.status && edit.status !== "not_sent";
+}
+
+/**
+ * The edit of `target` to show: the newest one by its sender, and of two with
+ * the same time the one that came last. Null when there is none.
+ */
+export function newestEdit(
+    target: MatrixEvent,
+    edits: readonly MatrixEvent[],
+): MatrixEvent | null {
+    let newest: MatrixEvent | null = null;
+    for (const edit of edits) {
+        if (
+            edit.getSender() !== target.getSender() ||
+            edit.isRedacted() ||
+            edit.status === "cancelled"
+        )
+            continue;
+        if (newest) {
+            const onItsWay = isOnItsWay(edit);
+            if (onItsWay !== isOnItsWay(newest)) {
+                if (!onItsWay) continue;
+            } else if (edit.getTs() < newest.getTs()) continue;
+        }
+        newest = edit;
+    }
+    return newest;
+}
+
+/**
+ * The edit `target` should show but does not, or null when it is up to date.
+ * The SDK only updates one copy of a message, the one it last put in a
+ * timeline; a jump view or a window built ahead of time can hold another.
+ */
+export function editToApply(
+    relations: EditRelations,
+    target: MatrixEvent,
+): MatrixEvent | null {
+    const id = target.getId();
+    if (!id || target.isRedacted() || target.isState()) return null;
+    const known = relations
+        .getAllChildEventsForEvent(id)
+        .filter((e) => e.isRelation("m.replace"));
+    if (known.length === 0) return null;
+    const current = target.replacingEvent();
+    const newest = newestEdit(target, current ? [...known, current] : known);
+    return !newest || newest.getId() === current?.getId() ? null : newest;
 }
 
 /**
@@ -36,20 +88,6 @@ export function aggregateBundledEdit(
     const bundled = target.replacingEvent();
     if (!bundled?.getId()) return;
     relations.aggregateChildEvent(bundled);
-
-    const known =
-        relations
-            .getChildEventsForEvent(
-                target.getId()!,
-                "m.replace",
-                target.getType(),
-            )
-            ?.getRelations() ?? [];
-    let newest = bundled;
-    for (const edit of known) {
-        if (edit.getSender() !== target.getSender() || edit.isRedacted())
-            continue;
-        if (edit.getTs() > newest.getTs()) newest = edit;
-    }
-    if (newest !== bundled) target.makeReplaced(newest);
+    const newer = editToApply(relations, target);
+    if (newer) target.makeReplaced(newer);
 }

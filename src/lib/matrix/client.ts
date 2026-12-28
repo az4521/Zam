@@ -78,6 +78,10 @@ import { RelationsContainer } from "matrix-js-sdk/lib/models/relations-container
 import { DecryptionFailureCode } from "matrix-js-sdk/lib/crypto-api";
 import { installSharedReEmitter } from "$lib/matrix/sharedReEmitter";
 import {
+    installEditSelection,
+    patchEventMapper,
+} from "$lib/matrix/editDelivery";
+import {
     shouldKickSync,
     watchdogOverdueMs,
 } from "$lib/utils/slidingSyncHelpers";
@@ -546,7 +550,7 @@ import {
 } from "$lib/utils/pollContent";
 import { buildForwardContent, readForward } from "$lib/utils/forwarded";
 import { displayContent } from "$lib/utils/displayContent";
-import { aggregateBundledEdit } from "$lib/utils/bundledEdit";
+import { editToApply } from "$lib/utils/bundledEdit";
 import { buildCallNotifyPushRules } from "$lib/utils/callPushRule";
 import { buildLocationContent } from "$lib/utils/location";
 import { shouldWriteStopBeacon } from "$lib/utils/liveLocation";
@@ -671,6 +675,7 @@ export type {
 
 // Must run before any MatrixClient is created; see sharedReEmitter.ts.
 installSharedReEmitter();
+installEditSelection();
 
 // The SDK (>=v35) strongly-types account-data methods against the
 // `AccountDataEvents` interface. Declare the custom, app-specific account-data
@@ -2103,7 +2108,7 @@ export async function startSync(
     );
     client.on(RoomStateEvent.Events, onMemberState);
     decryptStickerRelationsOnMap(client);
-    aggregateBundledEditsOnMap(client);
+    patchEventMapper(client);
     // Sliding sync leaves timeline member changes out of room state; see
     // applyTimelineMemberEvent.
     const onTimelineMember = guardOwnership(
@@ -4385,6 +4390,28 @@ function decryptForDisplay(events: MatrixEvent[]): void {
         if (replacement?.shouldAttemptDecryption())
             void matrixClient.decryptEventIfNeeded(replacement);
     }
+    applyKnownEdits(events);
+}
+
+/**
+ * Give messages about to be shown the newest edit the room knows. The SDK
+ * keeps one copy of a message up to date; this covers the others (a jump view,
+ * a window built ahead of time), whichever way they were loaded.
+ */
+function applyKnownEdits(events: MatrixEvent[]): void {
+    const stale = events.filter((e) => {
+        const room = matrixClient?.getRoom(e.getRoomId());
+        return !!room && !!editToApply(room.relations, e);
+    });
+    if (stale.length === 0) return;
+    // Applying one bumps a tick, which a $derived reading the messages may not.
+    queueMicrotask(() => {
+        for (const e of stale) {
+            const room = matrixClient?.getRoom(e.getRoomId());
+            const edit = room && editToApply(room.relations, e);
+            if (edit) e.makeReplaced(edit);
+        }
+    });
 }
 
 export function getTimelineMessages(room: Room): MatrixEvent[] {
@@ -8550,7 +8577,13 @@ export function onEditEvent(
     const onReplaced = (target: MatrixEvent) => {
         const roomId = target.getRoomId();
         const room = roomId ? matrixClient?.getRoom(roomId) : null;
-        if (room) callback(target, room);
+        if (!room) return;
+        // The jump view may show its own copy of the message.
+        const copy = contextTimelineSets
+            .get(room.roomId)
+            ?.findEventById(target.getId() ?? "");
+        if (copy && copy !== target) applyKnownEdits([copy]);
+        callback(target, room);
     };
     matrixClient.on(RoomEvent.Timeline, handler as never);
     matrixClient.on(MatrixEventEvent.Replaced as never, onReplaced as never);
@@ -15574,33 +15607,6 @@ function decryptStickerRelationsOnMap(client: MatrixClient): void {
                         void client.decryptEventIfNeeded(event);
                     }
                 });
-            }
-            return event;
-        };
-    };
-}
-
-const bundledEditMapperPatched = new WeakSet<MatrixClient>();
-
-/**
- * The event mapper makes a message's bundled newest edit (MSC3925) its
- * replacement, but the SDK's Relations for that message never hold it, so the
- * next edit or redaction it aggregates clears the bundle and the message shows
- * its original text. Feed each bundled edit into its room's m.replace
- * relations as it is mapped (see utils/bundledEdit.ts).
- */
-function aggregateBundledEditsOnMap(client: MatrixClient): void {
-    if (bundledEditMapperPatched.has(client)) return;
-    bundledEditMapperPatched.add(client);
-    const getMapper = client.getEventMapper.bind(client);
-    client.getEventMapper = (options) => {
-        const mapper = getMapper(options);
-        return (plainOldJsObject: Partial<IEvent>) => {
-            const event = mapper(plainOldJsObject);
-            if (plainOldJsObject.unsigned?.["m.relations"]?.["m.replace"]) {
-                const roomId = event.getRoomId();
-                const room = roomId ? client.getRoom(roomId) : null;
-                if (room) aggregateBundledEdit(room.relations, event);
             }
             return event;
         };
