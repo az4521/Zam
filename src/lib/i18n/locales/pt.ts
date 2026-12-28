@@ -1674,6 +1674,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.showJoinEvents": "Mostrar entradas",
     "messagesMediaSettings.showJoinEventsDesc":
         "Uma linha na linha do tempo quando alguém entra na sala.",
+    "messagesMediaSettings.hideReadOnlyJoins":
+        "Ocultar entradas de quem não pode enviar mensagens",
+    "messagesMediaSettings.hideReadOnlyJoinsDesc":
+        "Em salas onde só algumas pessoas podem escrever, só as entradas delas ganham uma linha.",
     "messagesMediaSettings.showLeaveEvents": "Mostrar saídas",
     "messagesMediaSettings.showLeaveEventsDesc":
         "Uma linha quando alguém sai, é removido ou banido.",
@@ -5128,6 +5132,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.dateFormat": "Formato de data",
     "settingsSearch.showMatrixIds": "Mostrar IDs Matrix",
     "settingsSearch.showJoinEvents": "Mostrar entradas",
+    "settingsSearch.hideReadOnlyJoins":
+        "Ocultar entradas de quem não pode enviar mensagens",
     "settingsSearch.showLeaveEvents": "Mostrar saídas",
     "settingsSearch.readReceiptAvatars": "Avatares de confirmação de leitura",
     "settingsSearch.linkPreviews": "Prévias de links",

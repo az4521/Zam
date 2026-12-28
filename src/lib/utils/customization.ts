@@ -26,6 +26,7 @@ export interface ClientCustomization {
     highlightMentions?: boolean;
     showNameColours?: boolean;
     showJoinEvents?: boolean;
+    hideReadOnlyJoins?: boolean;
     showLeaveEvents?: boolean;
     shareCallStatus?: boolean;
     themePresets?: Record<string, CustomPreset>;
@@ -51,6 +52,7 @@ export const OWNED_CUSTOMIZATION_KEYS: readonly (keyof ClientCustomization)[] =
         "highlightMentions",
         "showNameColours",
         "showJoinEvents",
+        "hideReadOnlyJoins",
         "showLeaveEvents",
         "shareCallStatus",
         "themePresets",
@@ -129,6 +131,7 @@ export function sanitizeCustomization(raw: unknown): ClientCustomization {
         highlightMentions: bool(r.highlightMentions),
         showNameColours: bool(r.showNameColours),
         showJoinEvents: bool(r.showJoinEvents),
+        hideReadOnlyJoins: bool(r.hideReadOnlyJoins),
         showLeaveEvents: bool(r.showLeaveEvents),
         shareCallStatus: bool(r.shareCallStatus),
         themePresets: themePresetsMap(r.themePresets),

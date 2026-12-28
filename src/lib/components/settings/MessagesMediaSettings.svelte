@@ -17,6 +17,7 @@
         setShowMatrixIds,
         setShowReadReceiptAvatars,
         setShowJoinEvents,
+        setHideReadOnlyJoins,
         setShowLeaveEvents,
         setHoldToOpenMessageMenu,
         setSpellCheckEnabled,
@@ -566,6 +567,18 @@
                 label={t("messagesMediaSettings.showJoinEvents")}
             />
         </SettingRow>
+        {#if settingsState.showJoinEvents}
+            <SettingRow
+                title={t("messagesMediaSettings.hideReadOnlyJoins")}
+                hint={t("messagesMediaSettings.hideReadOnlyJoinsDesc")}
+            >
+                <ToggleSwitch
+                    checked={settingsState.hideReadOnlyJoins}
+                    onChange={setHideReadOnlyJoins}
+                    label={t("messagesMediaSettings.hideReadOnlyJoins")}
+                />
+            </SettingRow>
+        {/if}
         <SettingRow
             title={t("messagesMediaSettings.showLeaveEvents")}
             hint={t("messagesMediaSettings.showLeaveEventsDesc")}

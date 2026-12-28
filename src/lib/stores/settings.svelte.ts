@@ -523,6 +523,9 @@ export const settingsState = $state({
     /** Show a compact line in the timeline when someone joins the room (a real
      *  join, not a name or avatar change). Default ON. Rides customization sync. */
     showJoinEvents: readBool("showJoinEvents", true),
+    /** Leave out the join lines of people who may not post in the room (most
+     *  of an announcement room). Default ON. Rides customization sync. */
+    hideReadOnlyJoins: readBool("hideReadOnlyJoins", true),
     /** Show a compact line when someone leaves, is kicked or is banned. Default
      *  OFF. Rides customization sync. */
     showLeaveEvents: readBool("showLeaveEvents", false),
@@ -1138,6 +1141,7 @@ export function customizationSnapshot(): ClientCustomization {
         highlightMentions: settingsState.highlightMentions,
         showNameColours: settingsState.showNameColours,
         showJoinEvents: settingsState.showJoinEvents,
+        hideReadOnlyJoins: settingsState.hideReadOnlyJoins,
         showLeaveEvents: settingsState.showLeaveEvents,
         shareCallStatus: settingsState.shareCallStatus,
         themePresets: Object.fromEntries(
@@ -1463,6 +1467,10 @@ export function applyCustomization(c: ClientCustomization): void {
         settingsState.showJoinEvents = c.showJoinEvents;
         writeBool("showJoinEvents", c.showJoinEvents);
     }
+    if (c.hideReadOnlyJoins !== undefined) {
+        settingsState.hideReadOnlyJoins = c.hideReadOnlyJoins;
+        writeBool("hideReadOnlyJoins", c.hideReadOnlyJoins);
+    }
     if (c.showLeaveEvents !== undefined) {
         settingsState.showLeaveEvents = c.showLeaveEvents;
         writeBool("showLeaveEvents", c.showLeaveEvents);
@@ -1715,6 +1723,11 @@ export function setRightAlignOwnBubbles(value: boolean): void {
 export function setShowJoinEvents(value: boolean): void {
     settingsState.showJoinEvents = value;
     writeBool("showJoinEvents", value);
+}
+
+export function setHideReadOnlyJoins(value: boolean): void {
+    settingsState.hideReadOnlyJoins = value;
+    writeBool("hideReadOnlyJoins", value);
 }
 
 export function setShowLeaveEvents(value: boolean): void {

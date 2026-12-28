@@ -4247,11 +4247,51 @@ function isShownMembershipEvent(e: MatrixEvent): boolean {
     });
     return (
         kind !== null &&
-        isMembershipLineVisible(kind, {
-            showJoins: settingsState.showJoinEvents,
-            showLeaves: settingsState.showLeaveEvents,
-        })
+        isMembershipLineVisible(
+            kind,
+            {
+                showJoins: settingsState.showJoinEvents,
+                showLeaves: settingsState.showLeaveEvents,
+                hideReadOnlyJoins: settingsState.hideReadOnlyJoins,
+            },
+            () => {
+                const room = matrixClient?.getRoom(e.getRoomId());
+                return !room || userMayPost(room, e.getStateKey() ?? "");
+            },
+        )
     );
+}
+
+/** Whether `userId` may post messages in the room, like canSendMessages for
+ *  oneself. Reads the power levels event, not the member, who may have left
+ *  or not be loaded. Yes while there is no such event. */
+function userMayPost(room: Room, userId: string): boolean {
+    if (!hasPowerLevelsEvent(room)) return true;
+    const pl = getRoomPowerLevels(room);
+    const level = effectivePowerLevel({
+        rawPowerLevel: coercePl(pl.users[userId], pl.users_default),
+        isCreator: isRoomCreator(room, userId),
+        immutableCreators: roomVersionHasImmutableCreators(room.getVersion()),
+    });
+    const required = pl.events[messageEventType(room)];
+    return level >= coercePl(required, pl.events_default);
+}
+
+/** Changes when what userMayPost goes by does: the timeline then has to be
+ *  read again, as its join lines depend on it. */
+export function postingRulesKey(room: Room): string {
+    const levels = room
+        .getLiveTimeline()
+        .getState(EventTimeline.FORWARDS)
+        ?.getStateEvents("m.room.power_levels", "");
+    return `${levels?.getId() ?? ""} ${messageEventType(room)}`;
+}
+
+/** The type a message is sent as, which is what power levels go by. */
+function messageEventType(room: Room): string {
+    return room.hasEncryptionStateEvent()
+        ? "m.room.encrypted"
+        : "m.room.message";
 }
 
 function isRenderableTimelineEvent(e: MatrixEvent): boolean {
@@ -14345,10 +14385,7 @@ export function canSendEventType(
  *  `events_default`. With no power-levels event loaded yet this says yes, so
  *  a room whose state is still arriving never locks the composer. */
 export function canSendMessages(room: Room): boolean {
-    const type = room.hasEncryptionStateEvent()
-        ? "m.room.encrypted"
-        : "m.room.message";
-    return canSendEventType(room, type);
+    return canSendEventType(room, messageEventType(room));
 }
 
 const roomStateFetches = new Map<string, Promise<void>>();

@@ -1553,6 +1553,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.showJoinEvents": "显示加入事件",
     "messagesMediaSettings.showJoinEventsDesc":
         "有人加入房间时在时间线中显示一行。",
+    "messagesMediaSettings.hideReadOnlyJoins": "隐藏无法发送消息的人的加入事件",
+    "messagesMediaSettings.hideReadOnlyJoinsDesc":
+        "在只有部分人可以发言的房间中，只显示这些人的加入事件。",
     "messagesMediaSettings.showLeaveEvents": "显示离开事件",
     "messagesMediaSettings.showLeaveEventsDesc":
         "有人离开、被踢出或被封禁时显示一行。",
@@ -4610,6 +4613,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.dateFormat": "日期格式",
     "settingsSearch.showMatrixIds": "显示 Matrix ID",
     "settingsSearch.showJoinEvents": "显示加入事件",
+    "settingsSearch.hideReadOnlyJoins": "隐藏无法发送消息的人的加入事件",
     "settingsSearch.showLeaveEvents": "显示离开事件",
     "settingsSearch.readReceiptAvatars": "已读回执头像",
     "settingsSearch.linkPreviews": "链接预览",

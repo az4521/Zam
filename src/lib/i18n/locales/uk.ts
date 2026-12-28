@@ -1701,6 +1701,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.showJoinEvents": "Показувати входи",
     "messagesMediaSettings.showJoinEventsDesc":
         "Рядок у стрічці, коли хтось приєднується до кімнати.",
+    "messagesMediaSettings.hideReadOnlyJoins":
+        "Приховувати входи тих, хто не може писати",
+    "messagesMediaSettings.hideReadOnlyJoinsDesc":
+        "У кімнатах, де писати можуть не всі, рядок з'являється лише для входу тих, хто може.",
     "messagesMediaSettings.showLeaveEvents": "Показувати виходи",
     "messagesMediaSettings.showLeaveEventsDesc":
         "Рядок, коли хтось виходить, його вилучено або заблоковано.",
@@ -5090,6 +5094,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.dateFormat": "Формат дати",
     "settingsSearch.showMatrixIds": "Показувати ID Matrix",
     "settingsSearch.showJoinEvents": "Показувати входи",
+    "settingsSearch.hideReadOnlyJoins":
+        "Приховувати входи тих, хто не може писати",
     "settingsSearch.showLeaveEvents": "Показувати виходи",
     "settingsSearch.readReceiptAvatars": "Аватари підтверджень прочитання",
     "settingsSearch.linkPreviews": "Попередній перегляд посилань",

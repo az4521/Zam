@@ -51,6 +51,7 @@
     import { settingsState } from "$lib/stores/settings.svelte";
     import {
         getTimelineMessages,
+        postingRulesKey,
         getLatestTimelineEvent,
         resolveQuickReplyThreadRoot,
         onTimelineEvent,
@@ -2323,6 +2324,7 @@
     $effect(() => {
         settingsState.showAllEvents; // track only the toggles
         settingsState.showJoinEvents;
+        settingsState.hideReadOnlyJoins;
         settingsState.showLeaveEvents;
         untrack(() => {
             if (isContextView) return;
@@ -2664,6 +2666,36 @@
             unsub();
             unsubCall();
         };
+    });
+
+    // Join lines depend on who may post (hideReadOnlyJoins). Under sliding sync
+    // the power levels can arrive after the messages, and they can change.
+    const postingRules = $derived(
+        (void roomsState.roomsTick, postingRulesKey(room)),
+    );
+    $effect(() => {
+        void postingRules;
+        const currentRoom = room;
+        const currentRoomId = roomId;
+        untrack(() => {
+            if (isContextView) {
+                if (loadingOlder || loadingNewer || !contextWindow) return;
+                const next = getContextWindowEvents(contextWindow);
+                if (contextMessages && !sameEventList(next, contextMessages))
+                    contextMessages = next;
+                return;
+            }
+            if (loadingOlder) {
+                decryptedWhileLoading = true;
+                return;
+            }
+            // Not loaded yet: opening the room reads it with these rules.
+            if (!messagesState.byRoom[currentRoomId]) return;
+            const next = getTimelineMessages(currentRoom);
+            if (sameEventList(next, getMessages(currentRoomId))) return;
+            setMessages(currentRoomId, next);
+            if (isAtBottom) tick().then(() => scrollToBottom(false));
+        });
     });
 
     // Subscribe to local echo updates (own pending messages in Detached ordering mode)

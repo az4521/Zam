@@ -185,6 +185,12 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "messages-media",
+        label: t("settingsSearch.hideReadOnlyJoins"),
+        keywords: ["joined", "join", "announcement", "read-only", "member"],
+        anchor: "cust-messages",
+    },
+    {
+        tab: "messages-media",
         label: t("settingsSearch.showLeaveEvents"),
         keywords: ["left", "leave", "kicked", "banned", "member"],
         anchor: "cust-messages",

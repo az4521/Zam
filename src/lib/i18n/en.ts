@@ -1652,6 +1652,10 @@ export const en = {
     "messagesMediaSettings.showJoinEvents": "Show join events",
     "messagesMediaSettings.showJoinEventsDesc":
         "A line in the timeline when someone joins the room.",
+    "messagesMediaSettings.hideReadOnlyJoins":
+        "Hide joins from people who can't send messages",
+    "messagesMediaSettings.hideReadOnlyJoinsDesc":
+        "In rooms where only some people can post, only their joins get a line.",
     "messagesMediaSettings.showLeaveEvents": "Show leave events",
     "messagesMediaSettings.showLeaveEventsDesc":
         "A line when someone leaves, is kicked or is banned.",
@@ -5042,6 +5046,8 @@ export const en = {
     "settingsSearch.dateFormat": "Date format",
     "settingsSearch.showMatrixIds": "Show Matrix IDs",
     "settingsSearch.showJoinEvents": "Show join events",
+    "settingsSearch.hideReadOnlyJoins":
+        "Hide joins from people who can't send messages",
     "settingsSearch.showLeaveEvents": "Show leave events",
     "settingsSearch.readReceiptAvatars": "Read receipt avatars",
     "settingsSearch.linkPreviews": "Link previews",

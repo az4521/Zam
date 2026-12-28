@@ -1547,6 +1547,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.showJoinEvents": "Beitritte anzeigen",
     "messagesMediaSettings.showJoinEventsDesc":
         "Eine Zeile im Verlauf, wenn jemand dem Raum beitritt.",
+    "messagesMediaSettings.hideReadOnlyJoins":
+        "Beitritte von Personen ohne Schreibrecht ausblenden",
+    "messagesMediaSettings.hideReadOnlyJoinsDesc":
+        "In Räumen, in denen nur manche schreiben dürfen, bekommen nur deren Beitritte eine Zeile.",
     "messagesMediaSettings.showLeaveEvents": "Austritte anzeigen",
     "messagesMediaSettings.showLeaveEventsDesc":
         "Eine Zeile, wenn jemand den Raum verlässt, entfernt oder gesperrt wird.",
@@ -5131,6 +5135,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.dateFormat": "Datumsformat",
     "settingsSearch.showMatrixIds": "Matrix-IDs anzeigen",
     "settingsSearch.showJoinEvents": "Beitritte anzeigen",
+    "settingsSearch.hideReadOnlyJoins":
+        "Beitritte von Personen ohne Schreibrecht ausblenden",
     "settingsSearch.showLeaveEvents": "Austritte anzeigen",
     "settingsSearch.readReceiptAvatars": "Avatare für Lesebestätigungen",
     "settingsSearch.linkPreviews": "Linkvorschauen",

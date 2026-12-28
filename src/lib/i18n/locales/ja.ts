@@ -1464,6 +1464,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.showJoinEvents": "参加イベントを表示",
     "messagesMediaSettings.showJoinEventsDesc":
         "誰かがルームに参加したとき、タイムラインに1行表示します。",
+    "messagesMediaSettings.hideReadOnlyJoins":
+        "メッセージを送信できない人の参加を隠す",
+    "messagesMediaSettings.hideReadOnlyJoinsDesc":
+        "一部の人だけが投稿できるルームでは、その人たちの参加だけを表示します。",
     "messagesMediaSettings.showLeaveEvents": "退出イベントを表示",
     "messagesMediaSettings.showLeaveEventsDesc":
         "誰かが退出、キック、またはBANされたとき1行表示します。",
@@ -4504,6 +4508,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.dateFormat": "日付の形式",
     "settingsSearch.showMatrixIds": "Matrix IDを表示",
     "settingsSearch.showJoinEvents": "参加イベントを表示",
+    "settingsSearch.hideReadOnlyJoins":
+        "メッセージを送信できない人の参加を隠す",
     "settingsSearch.showLeaveEvents": "退出イベントを表示",
     "settingsSearch.readReceiptAvatars": "既読のアバター",
     "settingsSearch.linkPreviews": "リンクプレビュー",
