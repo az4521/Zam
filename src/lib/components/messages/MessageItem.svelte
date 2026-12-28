@@ -4425,9 +4425,11 @@
                                                 />
                                             {/if}
                                             {#if senderThumbUrl}
+                                                <!-- Positioned, or the blurred preview
+                                                     above would be painted over it. -->
                                                 <button
                                                     type="button"
-                                                    class="block"
+                                                    class="relative block"
                                                     title={mediaFilename ||
                                                         undefined}
                                                     onclick={openImageUpload}

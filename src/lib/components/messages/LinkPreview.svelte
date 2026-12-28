@@ -894,8 +894,8 @@
     );
     const cardImgClass = $derived(
         cardImageBox
-            ? "relative block max-w-full h-auto max-h-72 rounded object-contain"
-            : "relative block w-full aspect-[1200/630] bg-black/10 rounded object-contain",
+            ? "block max-w-full h-auto max-h-72 rounded object-contain"
+            : "block w-full aspect-[1200/630] bg-black/10 rounded object-contain",
     );
 
     // What the preview most likely is, for the placeholder: media on its own
@@ -1645,8 +1645,10 @@
         transform: scale(1.1);
     }
     /* The full image fades in over the placeholder. The app-wide
-       reduced-motion rule in app.css collapses this duration. */
+       reduced-motion rule in app.css collapses this duration. Positioned,
+       because an unpositioned image is painted under the absolute one. */
     .embed-full {
+        position: relative;
         transition: opacity 150ms ease-out;
     }
     .embed-full.embed-pending {
