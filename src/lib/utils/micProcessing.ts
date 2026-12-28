@@ -37,6 +37,8 @@ export interface MicTuning {
     attenuationDb: number;
     /** Run FastEnhancer on the GPU (MicChainOptions.feGpu). */
     feGpu?: boolean;
+    /** Try it on an NPU first (MicChainOptions.feNpu). */
+    feNpu?: boolean;
 }
 
 export const DEFAULT_MIC_TUNING: MicTuning = {

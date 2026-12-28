@@ -138,6 +138,8 @@ declare global {
         source: "msc4544" | "arrpc";
         app: { id: string; name: string };
         presenceId: string;
+        /** The app is a game, as far as the desktop side can tell. */
+        game?: boolean;
         presence: unknown;
     }
 
@@ -381,6 +383,22 @@ declare global {
                 setH264ProfileFix: (enabled: boolean) => Promise<void>;
                 setGameAuto: (enabled: boolean) => Promise<void>;
                 setSkiaGraphite: (enabled: boolean) => Promise<void>;
+                /** WebNN for noise suppression (the NPU), off by default. */
+                webnn?: {
+                    /** Whether this run uses it. */
+                    active: () => Promise<boolean>;
+                    info: () => Promise<{
+                        /** The NPU's name; null without one WebNN can use. */
+                        npu: string | null;
+                        /** The saved choice (applies on the next launch). */
+                        enabled: boolean;
+                        /** Whether this run uses it. */
+                        activeAtLaunch: boolean;
+                    }>;
+                    set: (enabled: boolean) => Promise<void>;
+                };
+                /** Whether images loaded from now on may animate. */
+                setImagesAnimated?: (animated: boolean) => Promise<void>;
                 setNvidiaEncode: (enabled: boolean) => Promise<void>;
                 setNvidiaVideo: (
                     mode: "auto" | "vulkan" | "off",

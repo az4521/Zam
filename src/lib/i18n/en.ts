@@ -626,7 +626,7 @@ export const en = {
     "gpuDebug.hardwareAcceleration": "Hardware acceleration",
     "gpuDebug.hardwareAccelerationHint":
         "Turn off if videos are black. Needs a restart.",
-    "gpuDebug.gameAuto": "Pause the GPU while a game runs",
+    "gpuDebug.gameAuto": "Restart without the GPU if a game makes it crash",
     "gpuDebug.gameAutoHint":
         "If the GPU keeps crashing while a game is running (the game holds its memory), Zam restarts without hardware acceleration and restarts again with it once the game closes. Needs game detection in Settings > General. Waits for the end of a call.",
     "gpuDebug.gameAutoActive": "Running without the GPU until the game closes.",
@@ -3717,6 +3717,11 @@ export const en = {
     "voiceAudioSettings.noiseSuppressionGpu": "GPU acceleration",
     "voiceAudioSettings.noiseSuppressionGpuHint":
         "Frees up the CPU, adds about 11 ms of delay",
+    "voiceAudioSettings.noiseSuppressionNpu": "NPU acceleration (experimental)",
+    "voiceAudioSettings.noiseSuppressionNpuHint":
+        "Frees up the CPU and GPU by using the computer's AI chip",
+    "voiceAudioSettings.noiseSuppressionNpuNone":
+        "No supported NPU found. Needs an AI chip, with Windows 11 24H2 or macOS 14.4 or later.",
     "voiceAudioSettings.nsRnnoise": "RNNoise",
     "voiceAudioSettings.nsRnnoiseHint": "Small and steady, runs on your device",
     "voiceAudioSettings.nsRnnoiseUnsupported":

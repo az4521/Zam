@@ -612,7 +612,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.hardwareAcceleration": "Aceleração de hardware",
     "gpuDebug.hardwareAccelerationHint":
         "Desative se os vídeos ficarem pretos. Requer reiniciar.",
-    "gpuDebug.gameAuto": "Pausar a GPU enquanto um jogo roda",
+    "gpuDebug.gameAuto": "Reiniciar sem a GPU se um jogo a fizer falhar",
     "gpuDebug.gameAutoHint":
         "Se a GPU continuar falhando enquanto um jogo roda (o jogo ocupa a memória dela), o Zam reinicia sem aceleração de hardware e reinicia de novo com ela quando o jogo fechar. Requer a detecção de jogos em Configurações > Geral. Espera o fim de uma chamada.",
     "gpuDebug.gameAutoActive": "Rodando sem GPU até o jogo fechar.",
@@ -3767,6 +3767,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.noiseSuppressionGpu": "Aceleração por GPU",
     "voiceAudioSettings.noiseSuppressionGpuHint":
         "Alivia a CPU, adiciona uns 11 ms de atraso",
+    "voiceAudioSettings.noiseSuppressionNpu":
+        "Aceleração por NPU (experimental)",
+    "voiceAudioSettings.noiseSuppressionNpuHint":
+        "Alivia a CPU e a GPU usando o chip de IA do computador",
+    "voiceAudioSettings.noiseSuppressionNpuNone":
+        "Nenhuma NPU compatível encontrada. Requer um chip de IA e Windows 11 24H2 ou macOS 14.4 ou posterior.",
     "voiceAudioSettings.nsRnnoise": "RNNoise",
     "voiceAudioSettings.nsRnnoiseHint":
         "Leve e estável, roda no seu dispositivo",

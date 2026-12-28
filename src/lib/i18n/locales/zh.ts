@@ -588,7 +588,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.title": "GPU",
     "gpuDebug.hardwareAcceleration": "硬件加速",
     "gpuDebug.hardwareAccelerationHint": "视频黑屏时请关闭，需要重启",
-    "gpuDebug.gameAuto": "游戏运行时暂停GPU",
+    "gpuDebug.gameAuto": "游戏导致 GPU 崩溃时，不使用 GPU 重启",
     "gpuDebug.gameAutoHint":
         "如果游戏运行期间GPU不断崩溃（游戏占满了显存），Zam会在关闭硬件加速的状态下重启，并在游戏关闭后重新开启并再次重启。需要在设置 > 常规中开启游戏检测。会等待通话结束。",
     "gpuDebug.gameAutoActive": "在游戏关闭前不使用GPU运行。",
@@ -3414,6 +3414,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.noiseSuppressionGpu": "GPU 加速",
     "voiceAudioSettings.noiseSuppressionGpuHint":
         "减轻 CPU 负担，增加约 11 毫秒延迟",
+    "voiceAudioSettings.noiseSuppressionNpu": "NPU 加速（实验性）",
+    "voiceAudioSettings.noiseSuppressionNpuHint":
+        "使用电脑的 AI 芯片，减轻 CPU 和 GPU 负担",
+    "voiceAudioSettings.noiseSuppressionNpuNone":
+        "未找到支持的 NPU。需要 AI 芯片，以及 Windows 11 24H2 或 macOS 14.4 及更高版本。",
     "voiceAudioSettings.nsRnnoise": "RNNoise",
     "voiceAudioSettings.nsRnnoiseHint": "轻量稳定，在你的设备上运行",
     "voiceAudioSettings.nsRnnoiseUnsupported":

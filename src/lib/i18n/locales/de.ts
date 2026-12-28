@@ -626,7 +626,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.hardwareAcceleration": "Hardwarebeschleunigung",
     "gpuDebug.hardwareAccelerationHint":
         "Bei schwarzen Videos ausschalten. Neustart nötig.",
-    "gpuDebug.gameAuto": "GPU pausieren, solange ein Spiel läuft",
+    "gpuDebug.gameAuto":
+        "Ohne GPU neu starten, wenn ein Spiel sie abstürzen lässt",
     "gpuDebug.gameAutoHint":
         "Stürzt die GPU ab, während ein Spiel läuft (das Spiel belegt ihren Speicher), startet Zam ohne Hardwarebeschleunigung neu und nach dem Ende des Spiels wieder mit. Benötigt die Spielerkennung unter Einstellungen > Allgemein. Wartet das Ende eines Anrufs ab.",
     "gpuDebug.gameAutoActive": "Läuft ohne GPU, bis das Spiel beendet ist.",
@@ -3724,6 +3725,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.noiseSuppressionGpu": "GPU-Beschleunigung",
     "voiceAudioSettings.noiseSuppressionGpuHint":
         "Entlastet die CPU, etwa 11 ms mehr Verzögerung",
+    "voiceAudioSettings.noiseSuppressionNpu":
+        "NPU-Beschleunigung (experimentell)",
+    "voiceAudioSettings.noiseSuppressionNpuHint":
+        "Entlastet CPU und GPU, indem der KI-Chip des Computers genutzt wird",
+    "voiceAudioSettings.noiseSuppressionNpuNone":
+        "Keine unterstützte NPU gefunden. Erfordert einen KI-Chip sowie Windows 11 24H2 oder macOS 14.4 oder neuer.",
     "voiceAudioSettings.nsRnnoise": "RNNoise",
     "voiceAudioSettings.nsRnnoiseHint":
         "Klein und stabil, läuft auf deinem Gerät",

@@ -1266,6 +1266,16 @@ details[open] > summary > .disclosure-arrow {
     animation-iteration-count: infinite !important;
 }
 
+/* A game is running and Zam isn't focused (gameQuiet.ts): the same rule, so
+   nothing redraws the window over and over. Spinners stop too. */
+:root[data-game-quiet="true"] *,
+:root[data-game-quiet="true"] *::before,
+:root[data-game-quiet="true"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+}
+
 /* Rich contenteditable editor: the composer (MessageInput), which also edits
    messages. Decorations come from composerDecorate.ts. */
 .composer-editor {

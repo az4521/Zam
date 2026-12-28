@@ -36,3 +36,23 @@ plugin transport is heard only by clients that have that plugin. Publishing on a
 replaces our SFU publish but not listening: we still receive from everyone else's SFU. The mesh and
 plugin transports ask first (`meshConsent.svelte.ts`): the mesh before opening direct connections, a
 plugin transport before the first receive over it in a call.
+
+### Noise suppression engines
+
+FastEnhancer runs in one of three places, tried in this order (`micChain.ts`), each falling back to
+the next when it can't start, fails its self-test against the CPU engine, or can't keep up:
+
+1. WebNN (`fastenhancerNnEngine.ts`), for an NPU. Off by default and desktop only: Chromium keeps
+   WebNN behind a flag, which `main.cjs` sets at launch when the option is on. It is offered only
+   with an NPU that WebNN can reach (`electron/webnn.cjs`: Windows 11 24H2, macOS 14.4 on Apple silicon).
+   Elsewhere WebNN runs on the CPU and costs more than our own CPU engine. A page can't tell which
+   device a WebNN context really uses.
+2. WebGPU (`fastenhancerGpuEngine.ts`), by default for the Base model, but not while a game runs.
+3. The CPU, in the audio worklet.
+
+### While a game runs
+
+`stores/runningGames.ts` says whether a game is running, from the rich presence events (so only on the
+desktop app, with game detection, Steam or Discord presence on). It moves FastEnhancer off the GPU, and
+`gameQuiet.ts` stops CSS animations, silent looping videos and animated images while Zam isn't focused.
+`electron/gameGpuPause.cjs` is separate: it restarts Zam without the GPU after repeated GPU crashes.

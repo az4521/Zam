@@ -62,6 +62,7 @@ const { createUpdateSchedule } = require("./updateSchedule.cjs");
 const { isMeteredNetwork } = require("./meteredNetwork.cjs");
 const { createCallPriority } = require("./callPriority.cjs");
 const { createGameGpuPause } = require("./gameGpuPause.cjs");
+const { webnnReachesNpus, findNpu } = require("./webnn.cjs");
 const { createProxyManager } = require("./proxy.cjs");
 const { createAutostart } = require("./autostart.cjs");
 const { createDesktopPush, PUSH_WAKE_FLAG } = require("./desktopPush.cjs");
@@ -2352,6 +2353,32 @@ ipcMain.handle("gpu:set-h264-profile-fix", (_e, enabled) => {
     writeGpuPrefs({ h264ProfileFix: enabled ? undefined : false });
 });
 
+// Looked up once, when first asked for: it takes Windows a second or two.
+let npuLookup = null;
+const npuName = () => (npuLookup ??= findNpu());
+// The launch flag only goes by the saved choice, so check that the NPU is
+// still there before using it.
+const webnnActive = async () => webnnAtLaunch && !!(await npuName());
+ipcMain.handle("gpu:webnn-active", webnnActive);
+ipcMain.handle("gpu:webnn-info", async () => {
+    const npu = await npuName();
+    return {
+        npu,
+        enabled: !!npu && readGpuPrefs().webnn === true,
+        activeAtLaunch: await webnnActive(),
+    };
+});
+ipcMain.handle("gpu:set-webnn", async (_e, enabled) => {
+    if (enabled && !(await npuName())) throw new Error("no NPU");
+    writeGpuPrefs({ webnn: enabled ? true : undefined });
+});
+
+// Freeze or free animated images (src/lib/gameQuiet.ts). Chromium applies it
+// as an image loads, so the page sets the ones already up again.
+ipcMain.handle("gpu:set-images-animated", (e, animated) => {
+    e.sender.setImageAnimationPolicy(animated ? "animate" : "noAnimation");
+});
+
 ipcMain.handle("gpu:set-skia-graphite", (_e, enabled) => {
     writeGpuPrefs({
         skiaGraphite: enabled ? true : undefined,
@@ -4135,6 +4162,11 @@ if (nvidiaEncode) {
         app.commandLine.appendSwitch("disable-accelerated-video-decode");
     }
 }
+// WebNN, for FastEnhancer on an NPU (src/lib/audio/fastenhancerNnEngine.ts).
+// Chromium still has it behind a flag. It can only be turned on with an NPU
+// (webnn.cjs); without one it runs on the CPU, slower than our own engine.
+const webnnAtLaunch = webnnReachesNpus() && readGpuPrefs().webnn === true;
+if (webnnAtLaunch) features.push("WebMachineLearningNeuralNetwork");
 // Skia's Graphite backend (Dawn: D3D11/D3D12/Metal/Vulkan) instead of Ganesh,
 // for debugging rendering. Needs hardware acceleration; off by default.
 // If it breaks the window the settings can't be reached to turn it off, so a

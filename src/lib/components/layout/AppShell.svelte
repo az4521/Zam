@@ -12,6 +12,7 @@
     import { localeInfo, t } from "$lib/i18n";
     import { onMount, untrack } from "svelte";
     import { motionOK } from "$lib/utils/motionPreference";
+    import { startGameQuiet } from "$lib/gameQuiet";
     import { isSilentZamEvent } from "$lib/utils/silentZamEvents";
     import { targetCanScrollHoriz } from "$lib/utils/scrollHoriz";
     import { canStartLayoutSwipe } from "$lib/utils/gestureTarget";
@@ -2111,6 +2112,7 @@
         // Rich presence from local apps (MSC4544, arRPC): off unless the user
         // turned it on in Settings > General. No-op off Electron.
         const stopRichPresence = startRichPresence();
+        const stopGameQuiet = startGameQuiet();
 
         // App-wide update watch: mirror the desktop launch-check status into the
         // in-app banner, and run the Android launch check + download here
@@ -3483,6 +3485,7 @@
             stopDesktopPushOpen();
             stopDesktopPushReply();
             stopRichPresence();
+            stopGameQuiet();
             stopWatchingKeyboard();
             stopTrackingViewport();
             window.removeEventListener("focus", onWindowFocus);

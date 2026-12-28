@@ -582,7 +582,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.hardwareAcceleration": "ハードウェアアクセラレーション",
     "gpuDebug.hardwareAccelerationHint":
         "動画が黒くなる場合はオフに。再起動が必要です。",
-    "gpuDebug.gameAuto": "ゲーム中はGPUを一時停止",
+    "gpuDebug.gameAuto": "ゲームで GPU がクラッシュしたら GPU なしで再起動",
     "gpuDebug.gameAutoHint":
         "ゲームの実行中にGPUがクラッシュし続ける場合（ゲームがGPUメモリを占有）、Zamはハードウェアアクセラレーションなしで再起動し、ゲーム終了後に再び有効にして再起動します。設定 > 一般のゲーム検出が必要です。通話の終了を待ちます。",
     "gpuDebug.gameAutoActive": "ゲームが終了するまでGPUなしで動作中です。",
@@ -3367,6 +3367,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.noiseSuppressionGpu": "GPUアクセラレーション",
     "voiceAudioSettings.noiseSuppressionGpuHint":
         "CPU の負荷を下げ、約 11 ms 遅延が増えます",
+    "voiceAudioSettings.noiseSuppressionNpu": "NPUアクセラレーション（試験的）",
+    "voiceAudioSettings.noiseSuppressionNpuHint":
+        "パソコンの AI チップを使い、CPU と GPU の負荷を下げます",
+    "voiceAudioSettings.noiseSuppressionNpuNone":
+        "対応する NPU が見つかりません。AI チップと、Windows 11 24H2 以降または macOS 14.4 以降が必要です。",
     "voiceAudioSettings.nsRnnoise": "RNNoise",
     "voiceAudioSettings.nsRnnoiseHint": "軽量で安定。端末上で動作します",
     "voiceAudioSettings.nsRnnoiseUnsupported":

@@ -8,6 +8,7 @@ import {
 } from "$lib/matrix/client";
 import { auth } from "$lib/stores/auth.svelte";
 import { requestProfile } from "$lib/stores/profileFields.svelte";
+import { forgetGames, noteGame } from "$lib/stores/runningGames";
 import {
     readRichPresenceApps,
     readRichPresenceGames,
@@ -362,6 +363,7 @@ export async function syncRichPresence(): Promise<void> {
         clearLocal();
     } else if (!arrpc) {
         // arRPC went off: whatever it reported is gone.
+        forgetGames((p) => !/^(scan|steam)-/.test(p));
         for (const [k, h] of held) {
             if (richPresenceState.apps[h.appKey]?.source === "arrpc")
                 held.delete(k);
@@ -369,8 +371,12 @@ export async function syncRichPresence(): Promise<void> {
         dropInvites(() => true);
         schedulePublish();
     }
+    if (!scan) forgetGames((p) => p.startsWith("scan-"));
     if (!media) dropMedia();
-    if (!steam) dropSteam();
+    if (!steam) {
+        dropSteam();
+        forgetGames((p) => p.startsWith("steam-"));
+    }
 }
 
 /** The games that can be invited to right now (see richPresenceState.invites). */
@@ -534,6 +540,7 @@ function clearHeld(): void {
 
 /** Sharing from this computer went off: plugins and widgets have their own switches. */
 function clearLocal(): void {
+    forgetGames(() => true);
     for (const [k, h] of held) if (!isClientAppKey(h.appKey)) held.delete(k);
     blocked.clear();
     dropInvites(() => true);
@@ -891,6 +898,7 @@ function handleEvent(ev: DesktopRichPresenceEvent): void {
     if (typeof ev.presenceId !== "string") return;
     const id = typeof ev.app?.id === "string" ? ev.app.id.slice(0, 128) : "";
     if (!id) return;
+    noteGame(ev);
     const name =
         (typeof ev.app.name === "string" && ev.app.name.trim().slice(0, 64)) ||
         id;

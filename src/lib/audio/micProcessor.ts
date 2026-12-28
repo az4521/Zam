@@ -132,7 +132,8 @@ export function createMicProcessor(initial: MicChainOptions): MicProcessor {
             next.level === config.level &&
             next.pauseGate === config.pauseGate &&
             next.attenuationDb === config.attenuationDb &&
-            Boolean(next.feGpu) === Boolean(config.feGpu)
+            Boolean(next.feGpu) === Boolean(config.feGpu) &&
+            Boolean(next.feNpu) === Boolean(config.feNpu)
         )
             return;
         config = next;

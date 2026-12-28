@@ -243,6 +243,27 @@
         (void pluginRegistry.tick,
         isPluginFilterKey(nsMode) ? findMicFilter(nsMode) : null),
     );
+    // WebNN for FastEnhancer: desktop only, and only with an NPU. Applies on
+    // the next launch. Null until the desktop side has looked for one.
+    const webnnBridge = window.desktop?.gpu?.webnn;
+    let npu = $state<{
+        npu: string | null;
+        enabled: boolean;
+        activeAtLaunch: boolean;
+    } | null>(null);
+    void webnnBridge
+        ?.info()
+        .then((i) => (npu = i))
+        .catch(() => {});
+    async function setNpu(enabled: boolean) {
+        if (!npu) return;
+        npu.enabled = enabled;
+        try {
+            await webnnBridge?.set(enabled);
+        } catch {
+            npu.enabled = !enabled;
+        }
+    }
     const micPlan = $derived(
         planMicProcessing(
             settingsState.noiseSuppressionMode,
@@ -255,6 +276,7 @@
                     settingsState.noiseSuppressionMode,
                     settingsState.noiseSuppressionGpu,
                 ),
+                feNpu: npu?.activeAtLaunch ?? false,
             },
         ),
     );
@@ -858,6 +880,33 @@
                     label={t("voiceAudioSettings.noiseSuppressionGpu")}
                 />
             </SettingRow>
+        {/if}
+        {#if webnnBridge && noiseSuppressionHasGpu(settingsState.noiseSuppressionMode)}
+            <SettingRow
+                title={t("voiceAudioSettings.noiseSuppressionNpu")}
+                hint={npu && !npu.npu
+                    ? t("voiceAudioSettings.noiseSuppressionNpuNone")
+                    : t("voiceAudioSettings.noiseSuppressionNpuHint")}
+            >
+                <ToggleSwitch
+                    checked={npu?.enabled ?? false}
+                    disabled={!npu?.npu}
+                    onChange={setNpu}
+                    label={t("voiceAudioSettings.noiseSuppressionNpu")}
+                />
+            </SettingRow>
+            {#if npu && npu.enabled !== npu.activeAtLaunch}
+                <div class="setting-row">
+                    <p class="flex-1 text-xs text-zam-warning">
+                        {t("gpuDebug.restartToApply")}
+                    </p>
+                    <button
+                        onclick={() => window.desktop?.gpu?.relaunch()}
+                        class="button button-primary"
+                        >{t("gpuDebug.restart")}</button
+                    >
+                </div>
+            {/if}
         {/if}
         <SettingRow title={t("voiceAudioSettings.echoCancellation")}>
             <ToggleSwitch

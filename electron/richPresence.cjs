@@ -507,6 +507,8 @@ function createRichPresence({
             source: "arrpc",
             app,
             presenceId: socketId,
+            // Not every app that reports over RPC is a game (editors do too).
+            game: viaScan || !!known,
             presence: presence ?? null,
         });
     }
@@ -643,6 +645,7 @@ function createRichPresence({
             source: "arrpc",
             app: { id, name },
             presenceId: id,
+            game: true,
             presence: {
                 application_id: id,
                 name,

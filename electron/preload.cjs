@@ -428,6 +428,13 @@ contextBridge.exposeInMainWorld("desktop", {
             ipcRenderer.invoke("gpu:set-game-auto", !!enabled),
         setSkiaGraphite: (enabled) =>
             ipcRenderer.invoke("gpu:set-skia-graphite", !!enabled),
+        webnn: {
+            active: () => ipcRenderer.invoke("gpu:webnn-active"),
+            info: () => ipcRenderer.invoke("gpu:webnn-info"),
+            set: (enabled) => ipcRenderer.invoke("gpu:set-webnn", !!enabled),
+        },
+        setImagesAnimated: (animated) =>
+            ipcRenderer.invoke("gpu:set-images-animated", !!animated),
         setNvidiaVideo: (mode) =>
             ipcRenderer.invoke("gpu:set-nvidia-video", String(mode)),
         relaunch: () => ipcRenderer.send("app:relaunch"),

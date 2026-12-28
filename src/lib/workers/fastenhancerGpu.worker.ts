@@ -1,6 +1,7 @@
 /// <reference types="@webgpu/types" />
 /**
- * FastEnhancer's network on the GPU ($lib/audio/fastenhancerGpuEngine), in a
+ * FastEnhancer's network on the GPU ($lib/audio/fastenhancerGpuEngine) or
+ * through WebNN ($lib/audio/fastenhancerNnEngine), in a
  * dedicated Worker so neither the audio thread nor the page's main thread
  * ever waits on it. One Worker serves the page: the page starts a model
  * ({ type: "engine" }), which is checked against the wasm engine's output
@@ -21,11 +22,23 @@ import {
     FeGpuModel,
     type FeDims,
 } from "$lib/audio/fastenhancerGpuEngine";
+import {
+    FeNnModel,
+    type NnApi,
+    type NnBuilder,
+    type NnContext,
+} from "$lib/audio/fastenhancerNnEngine";
+
+/** What runs the network: our WebGPU kernels, or the system's machine
+ *  learning runtime (an NPU where it has one). */
+export type FeBackend = "webgpu" | "webnn";
 
 export type FeGpuWorkerMessage =
     | {
           type: "engine";
+          /** Names this engine: one per backend and model size. */
           model: string;
+          backend: FeBackend;
           wasm: ArrayBuffer;
           weights: ArrayBuffer;
           dims: FeDims;
@@ -50,8 +63,19 @@ const SELFTEST_PIPELINE = 4;
 /** Max concurrent GPU submissions per live mic session before failing over. */
 const MAX_WORKER_INFLIGHT = 10;
 
+interface FeSession {
+    readonly inflightCount: number;
+    process(spec: Float32Array<ArrayBuffer>): Promise<Float32Array>;
+    destroy(): void;
+}
+interface FeModel {
+    session(): FeSession | Promise<FeSession>;
+    destroy(): void;
+}
+
 interface Engine {
-    model: FeGpuModel;
+    backend: FeBackend;
+    model: FeModel;
     detail: string;
     dead: boolean;
 }
@@ -81,9 +105,13 @@ function getDevice() {
             dev.lost.then((l) => {
                 console.warn("FastEnhancer: WebGPU device lost:", l.message);
                 device = null;
-                for (const e of live) e.dead = true;
-                live.clear();
-                engines.clear();
+                for (const e of live) {
+                    if (e.backend !== "webgpu") continue;
+                    e.dead = true;
+                    live.delete(e);
+                }
+                for (const key of engines.keys())
+                    if (key.startsWith("webgpu:")) engines.delete(key);
             });
             return { device: dev, detail };
         })();
@@ -112,7 +140,7 @@ function testSignal(): Float32Array {
 
 /** The GPU's output against the wasm engine's on the same signal, in dB. */
 async function selfTest(
-    model: FeGpuModel,
+    model: FeModel,
     m: Extract<FeGpuWorkerMessage, { type: "engine" }>,
 ): Promise<number> {
     const x = testSignal();
@@ -127,7 +155,7 @@ async function selfTest(
         stft.analyze(x.subarray(t * FE_HOP, (t + 1) * FE_HOP), s);
         return s;
     });
-    const sess = model.session();
+    const sess = await model.session();
     const masks: Float32Array[] = new Array(SELFTEST_HOPS);
     try {
         // Bounded pipeline so the staging pool is reused with zero buffer churn.
@@ -161,29 +189,90 @@ async function selfTest(
     return 10 * Math.log10(sig / Math.max(err, 1e-30));
 }
 
-async function startEngine(
-    m: Extract<FeGpuWorkerMessage, { type: "engine" }>,
-): Promise<Engine & { snrDb: number }> {
+type EngineRequest = Extract<FeGpuWorkerMessage, { type: "engine" }>;
+
+async function webgpuModel(m: EngineRequest) {
     const { device: dev, detail } = await getDevice();
     const model = await FeGpuModel.create(
         dev,
         m.dims,
         new Float32Array(m.weights.slice(0)),
     );
-    const snrDb = await selfTest(model, m);
+    return { model, detail, lost: null };
+}
+
+/** The NPU, asked for by name. WebNN doesn't say what it really runs on: with
+ *  no NPU it can reach it uses the GPU or the CPU. */
+async function webnnModel(m: EngineRequest) {
+    const ml = (navigator as Navigator & { ml?: NnApi }).ml;
+    const Builder = (
+        self as unknown as { MLGraphBuilder?: new (c: NnContext) => NnBuilder }
+    ).MLGraphBuilder;
+    if (!ml || !Builder) throw new Error("no WebNN here");
+    const context = await ml.createContext({
+        deviceType: "npu",
+        powerPreference: "low-power",
+    });
+    try {
+        const nn = await FeNnModel.create(
+            context,
+            new Builder(context),
+            m.dims,
+            new Float32Array(m.weights.slice(0)),
+        );
+        const model: FeModel = {
+            session: () => nn.session(),
+            destroy: () => {
+                nn.destroy();
+                context.destroy();
+            },
+        };
+        return { model, detail: "WebNN", lost: context.lost };
+    } catch (err) {
+        context.destroy();
+        throw err;
+    }
+}
+
+async function startEngine(
+    m: EngineRequest,
+): Promise<Engine & { snrDb: number }> {
+    const { model, detail, lost } = await (m.backend === "webnn"
+        ? webnnModel(m)
+        : webgpuModel(m));
+    let snrDb: number;
+    try {
+        snrDb = await selfTest(model, m);
+    } catch (err) {
+        model.destroy();
+        throw err;
+    }
     if (!(snrDb >= SELFTEST_MIN_SNR_DB)) {
         model.destroy();
         throw new Error(
             `self-test failed on ${detail}: ${snrDb.toFixed(1)} dB against the CPU engine`,
         );
     }
-    const engine = { model, detail, dead: false, snrDb };
+    const engine = {
+        backend: m.backend,
+        model,
+        detail,
+        dead: false,
+        snrDb,
+    };
     live.add(engine);
+    void lost?.then((l) => {
+        if (engine.dead) return;
+        console.warn("FastEnhancer: WebNN context lost:", l.message);
+        engine.dead = true;
+        live.delete(engine);
+        engines.delete(m.model);
+    });
     return engine;
 }
 
 function serve(port: MessagePort, enginePromise: Promise<Engine>): void {
-    let sess: ReturnType<FeGpuModel["session"]> | null = null;
+    let sess: FeSession | null = null;
     let engine: Engine | null = null;
     let failed = false;
     let closed = false;
@@ -194,11 +283,15 @@ function serve(port: MessagePort, enginePromise: Promise<Engine>): void {
         failed = true;
         port.postMessage(errorText(err));
     };
-    enginePromise.then((e) => {
-        if (closed) return;
-        engine = e;
-        sess = e.model.session();
-    }, fail);
+    enginePromise
+        .then(async (e) => {
+            if (closed) return;
+            engine = e;
+            const s = await e.model.session();
+            if (closed) s.destroy();
+            else sess = s;
+        })
+        .catch(fail);
     port.onmessage = (e) => {
         if (e.data === "close") {
             closed = true;

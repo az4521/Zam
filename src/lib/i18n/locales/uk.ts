@@ -641,7 +641,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.hardwareAcceleration": "Апаратне прискорення",
     "gpuDebug.hardwareAccelerationHint":
         "Вимкніть, якщо відео чорне. Потрібен перезапуск.",
-    "gpuDebug.gameAuto": "Вимикати GPU на час гри",
+    "gpuDebug.gameAuto": "Перезапускатися без GPU, якщо через гру він падає",
     "gpuDebug.gameAutoHint":
         "Якщо GPU постійно падає, поки йде гра (гра займає його пам'ять), Zam перезапускається без апаратного прискорення і знову з ним після закриття гри. Потрібне визначення ігор у Налаштування > Загальні. Чекає завершення дзвінка.",
     "gpuDebug.gameAutoActive": "Робота без GPU до закриття гри.",
@@ -3750,6 +3750,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.noiseSuppressionGpu": "Прискорення GPU",
     "voiceAudioSettings.noiseSuppressionGpuHint":
         "Розвантажує CPU, додає близько 11 мс затримки",
+    "voiceAudioSettings.noiseSuppressionNpu":
+        "Прискорення NPU (експериментально)",
+    "voiceAudioSettings.noiseSuppressionNpuHint":
+        "Розвантажує CPU і GPU, використовуючи ШІ-чип комп'ютера",
+    "voiceAudioSettings.noiseSuppressionNpuNone":
+        "Підтримуваний NPU не знайдено. Потрібен ШІ-чип і Windows 11 24H2 або macOS 14.4 чи новіша.",
     "voiceAudioSettings.nsRnnoise": "RNNoise",
     "voiceAudioSettings.nsRnnoiseHint":
         "Легкий і стабільний, працює на вашому пристрої",

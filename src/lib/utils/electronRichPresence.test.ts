@@ -925,6 +925,7 @@ describe("Steam presence", () => {
                 source: "arrpc",
                 app: { id: "steam-570", name: "Dota 2" },
                 presenceId: "steam-570",
+                game: true,
                 presence: {
                     application_id: "steam-570",
                     name: "Dota 2",

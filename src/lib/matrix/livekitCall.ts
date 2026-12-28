@@ -292,6 +292,8 @@ import { showErrorToast } from "$lib/stores/toasts.svelte";
 import { deepFilterSupported } from "$lib/audio/deepFilter";
 import { contextNeedsResume } from "$lib/audio/keepContextRunning";
 import { prepareDenoiser } from "$lib/audio/prepareDenoiser";
+import { webnnActive } from "$lib/audio/webnnAccess";
+import { gameRunning, onGameRunningChange } from "$lib/stores/runningGames";
 import { acquireVoiceFilters } from "$lib/audio/voiceFilterLifetime";
 import type { MicGainMode } from "$lib/utils/micGainMode";
 import {
@@ -3715,6 +3717,7 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
               joinDenoise,
               DENOISE_JOIN_WAIT_MS,
               joinChain?.feGpu ?? false,
+              joinChain?.feNpu ?? false,
           )
         : Promise.resolve(false);
     await leaveVoiceCallInternal();
@@ -6357,12 +6360,37 @@ function micTuning(): MicTuning {
     return {
         pauseGate: settingsState.micPauseGate,
         attenuationDb: settingsState.dfAttenuationDb,
-        feGpu: noiseSuppressionUsesGpu(
-            settingsState.noiseSuppressionMode,
-            settingsState.noiseSuppressionGpu,
-        ),
+        // A running game needs the GPU more; an NPU is not in its way.
+        feGpu:
+            !gameRunning() &&
+            noiseSuppressionUsesGpu(
+                settingsState.noiseSuppressionMode,
+                settingsState.noiseSuppressionGpu,
+            ),
+        feNpu: webnnActive(),
     };
 }
+
+/** Move the live mic's noise model to or from the GPU as a game starts or
+ *  ends. Only the mic chain is rebuilt; the mic itself keeps running. */
+async function followGameRunning(): Promise<void> {
+    const call = activeVoice;
+    const track = call?.local.getTrack(call.lk.Track.Source.Microphone) as
+        LivekitClient.LocalAudioTrack | undefined;
+    if (!track?.getProcessor()) return;
+    const { chain } = planMicProcessing(
+        settingsState.noiseSuppressionMode,
+        settingsState.micGainMode,
+        deepFilterSupported(),
+        micTuning(),
+    );
+    try {
+        await applyMicProcessor(track, chain);
+    } catch (err) {
+        console.warn("Mic chain change for a game failed:", err);
+    }
+}
+onGameRunningChange(() => void followGameRunning());
 
 /** Live NS/EC/AGC change on the published mic track (no-op when not in a
  *  call — the next join reads the settings via audioCaptureDefaults). */
