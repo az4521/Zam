@@ -2101,6 +2101,13 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Активно: управляется сопутствующим Web Push приложением.",
     "notificationSettings.iosPushActiveOff":
         "Push-уведомления отключены на этом устройстве iOS.",
+    "notificationSettings.test": "Тестовое уведомление",
+    "notificationSettings.testHint":
+        "Показывает уведомление сейчас, чтобы проверить, разрешает ли система уведомления от Zam.",
+    "notificationSettings.testSend": "Отправить",
+    "notificationSettings.testBody": "Уведомления от Zam работают.",
+    "notificationSettings.testFailed":
+        "Система не показала уведомление ({reason}).",
     "notificationSettings.desktopPush": "Уведомлять, когда Zam закрыт",
     "notificationSettings.desktopPushHint":
         "Push-уведомление запускает Zam в фоне, чтобы показать его, после чего Zam закрывается. Сообщения идут через службу UnifiedPush.",

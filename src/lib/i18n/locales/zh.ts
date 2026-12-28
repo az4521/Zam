@@ -1933,6 +1933,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.iosPushActivePwa":
         "活动：由 Companion 推送 PWA 管理。",
     "notificationSettings.iosPushActiveOff": "此 iOS 设备上的推送通知已关闭。",
+    "notificationSettings.test": "测试通知",
+    "notificationSettings.testHint":
+        "立即显示一条通知，检查系统是否允许 Zam 发送通知。",
+    "notificationSettings.testSend": "发送",
+    "notificationSettings.testBody": "Zam 的通知工作正常。",
+    "notificationSettings.testFailed": "系统未显示该通知（{reason}）。",
     "notificationSettings.desktopPush": "Zam 关闭时仍通知我",
     "notificationSettings.desktopPushHint":
         "收到推送时，Zam 会在后台启动以显示通知，然后再次关闭。消息通过 UnifiedPush 服务传递。",

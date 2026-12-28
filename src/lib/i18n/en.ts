@@ -2018,6 +2018,13 @@ export const en = {
     "notificationSettings.unavailable": "Unavailable",
     "notificationSettings.enable": "Enable",
     "notificationSettings.pushService": "Push Service",
+    "notificationSettings.test": "Test notification",
+    "notificationSettings.testHint":
+        "Shows one now, to check that your system lets Zam post them.",
+    "notificationSettings.testSend": "Send",
+    "notificationSettings.testBody": "Notifications from Zam are working.",
+    "notificationSettings.testFailed":
+        "Your system did not show the notification ({reason}).",
     "notificationSettings.desktopPush": "Notify me while Zam is closed",
     "notificationSettings.desktopPushHint":
         "A push starts Zam in the background to show it, then Zam closes again. Messages go through a UnifiedPush service.",

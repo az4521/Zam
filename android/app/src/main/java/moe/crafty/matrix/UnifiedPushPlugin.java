@@ -1,7 +1,6 @@
 package moe.crafty.matrix;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 
@@ -15,12 +14,14 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import org.unifiedpush.android.connector.UnifiedPush;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Web-layer bridge for UnifiedPush (see src/lib/unifiedPush.ts). Lists the
- * installed distributors, registers with the chosen one and reports the
- * endpoint back; UnifiedPushService does the actual receiving.
+ * installed distributors, registers an account with the chosen one and reports
+ * its endpoint back; UnifiedPushService does the actual receiving.
  *
  * Endpoint changes are delivered as events ("endpoint", "unregistered",
  * "registrationFailed") retained until a listener consumes them, and the
@@ -60,25 +61,38 @@ public class UnifiedPushPlugin extends Plugin {
             d.put("label", appLabel(ctx, pkg));
             distributors.put(d);
         }
-        SharedPreferences prefs = UnifiedPushService.prefs(ctx);
+        String userId = call.getString("userId");
         JSObject ret = new JSObject();
         ret.put("distributors", distributors);
         ret.put("savedDistributor", UnifiedPush.getSavedDistributor(ctx));
         ret.put("ackDistributor", UnifiedPush.getAckDistributor(ctx));
-        ret.put("endpoint", prefs.getString(UnifiedPushService.KEY_ENDPOINT, null));
-        ret.put("gateway", prefs.getString(UnifiedPushService.KEY_GATEWAY, null));
+        ret.put("endpoint", userId == null ? null : UnifiedPushService.endpointOf(ctx, userId));
+        ret.put("gateway", userId == null ? null : UnifiedPushService.gatewayOf(ctx, userId));
         ret.put("fcmAvailable", fcmAvailable(ctx));
         call.resolve(ret);
     }
 
     /**
-     * Register with `distributor` (a package name), or with the previously
-     * saved one, or with the only one installed. Resolves once the request is
-     * sent; the endpoint arrives later as an "endpoint" event.
+     * Register `userId` with `distributor` (a package name), or with the
+     * previously saved one, or with the only one installed. `accounts` are all
+     * that are signed in. Resolves once the request is sent; the endpoint
+     * arrives later as an "endpoint" event.
      */
     @PluginMethod
     public void register(PluginCall call) {
         Context ctx = getContext();
+        String userId = call.getString("userId");
+        if (userId == null || userId.isEmpty()) {
+            call.reject("No account to register");
+            return;
+        }
+        Set<String> signedIn = new HashSet<>();
+        signedIn.add(userId);
+        JSArray accounts = call.getArray("accounts", new JSArray());
+        for (int i = 0; i < accounts.length(); i++) {
+            String account = accounts.optString(i, "");
+            if (!account.isEmpty()) signedIn.add(account);
+        }
         List<String> available = externalDistributors(ctx);
         String distributor = call.getString("distributor");
         if (distributor == null) distributor = UnifiedPush.getSavedDistributor(ctx);
@@ -89,13 +103,16 @@ public class UnifiedPushPlugin extends Plugin {
         }
         String previous = UnifiedPush.getSavedDistributor(ctx);
         if (previous != null && !previous.equals(distributor)) {
-            // The old distributor's endpoint is about to be replaced; don't
-            // let the web layer register a pusher for it in the meantime.
-            UnifiedPushService.clearStored(ctx);
+            // The old distributor's endpoints are about to be replaced; don't
+            // let the web layer register a pusher for one in the meantime.
+            UnifiedPushService.unregisterAll(ctx);
         }
         try {
+            // First: the connector forgets the distributor when the last
+            // registration goes.
+            UnifiedPushService.openAccount(ctx, userId, signedIn);
             UnifiedPush.saveDistributor(ctx, distributor);
-            UnifiedPush.register(ctx, UnifiedPushService.INSTANCE, null, null);
+            UnifiedPush.register(ctx, userId, null, null);
         } catch (Exception e) {
             call.reject("UnifiedPush registration failed: " + e.getMessage());
             return;
@@ -105,14 +122,14 @@ public class UnifiedPushPlugin extends Plugin {
         call.resolve(ret);
     }
 
-    /** Drop the registration with the distributor and forget the endpoint. */
+    /** Drop `userId`'s registration with the distributor and forget its
+     *  endpoint; without one, those of every account. */
     @PluginMethod
     public void unregister(PluginCall call) {
         Context ctx = getContext();
-        try {
-            UnifiedPush.unregister(ctx, UnifiedPushService.INSTANCE);
-        } catch (Exception ignored) {}
-        UnifiedPushService.clearStored(ctx);
+        String userId = call.getString("userId");
+        if (userId != null) UnifiedPushService.unregister(ctx, userId);
+        else UnifiedPushService.unregisterAll(ctx);
         call.resolve();
     }
 

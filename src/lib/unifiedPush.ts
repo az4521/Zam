@@ -2,7 +2,8 @@
 // UnifiedPushService.java): FCM-free push on Android through a distributor
 // app the user picks (ntfy, NextPush, Sunup, ...). push.ts decides whether this
 // or FCM is used and registers the Matrix pusher; this module only talks to
-// native. Every export is safe to call off Android: it no-ops or reports
+// native. Each account registers for itself and gets its own endpoint, so a
+// homeserver can't match two accounts by it. Every export is safe to call off Android: it no-ops or reports
 // "unavailable".
 
 import { Capacitor, registerPlugin } from "@capacitor/core";
@@ -20,7 +21,8 @@ export interface UnifiedPushStatus {
     savedDistributor: string | null;
     /** Same, but only once the distributor has acknowledged a registration. */
     ackDistributor: string | null;
-    /** Latest endpoint the distributor gave us (persisted natively). */
+    /** Latest endpoint the distributor gave the account asked about
+     *  (persisted natively). */
     endpoint: string | null;
     /** The Matrix push gateway paired with `endpoint`. */
     gateway: string | null;
@@ -31,25 +33,30 @@ export interface UnifiedPushStatus {
 export interface UnifiedPushEndpoint {
     endpoint: string;
     gateway: string;
+    /** Whose. Missing from an app older than per-account registrations. */
+    userId?: string;
 }
 
 interface UnifiedPushPlugin {
-    getStatus(): Promise<UnifiedPushStatus>;
-    register(options: { distributor?: string }): Promise<{
+    getStatus(options: { userId?: string }): Promise<UnifiedPushStatus>;
+    register(options: {
         distributor: string;
-    }>;
-    unregister(): Promise<void>;
+        userId: string;
+        accounts: string[];
+    }): Promise<{ distributor: string }>;
+    /** One account's registration, or every one. */
+    unregister(options: { userId?: string }): Promise<void>;
     addListener(
         eventName: "endpoint",
         listenerFunc: (e: UnifiedPushEndpoint) => void,
     ): Promise<PluginListenerHandle>;
     addListener(
         eventName: "unregistered",
-        listenerFunc: () => void,
+        listenerFunc: (e?: { userId?: string }) => void,
     ): Promise<PluginListenerHandle>;
     addListener(
         eventName: "registrationFailed",
-        listenerFunc: (e: { reason: string }) => void,
+        listenerFunc: (e: { reason: string; userId?: string }) => void,
     ): Promise<PluginListenerHandle>;
 }
 
@@ -78,10 +85,12 @@ export function lastUnifiedPushStatus(): UnifiedPushStatus | null {
     return lastStatus;
 }
 
-export async function getUnifiedPushStatus(): Promise<UnifiedPushStatus> {
+export async function getUnifiedPushStatus(
+    userId?: string,
+): Promise<UnifiedPushStatus> {
     if (!unifiedPushSupported()) return EMPTY_STATUS;
     try {
-        const s = await UnifiedPush.getStatus();
+        const s = await UnifiedPush.getStatus(userId ? { userId } : {});
         lastStatus = {
             ...EMPTY_STATUS,
             ...s,
@@ -93,19 +102,20 @@ export async function getUnifiedPushStatus(): Promise<UnifiedPushStatus> {
     }
 }
 
-/** Ask the distributor for an endpoint. It arrives via onUnifiedPushEvent. */
+/** Ask the distributor for `userId`'s endpoint; `accounts` are all that are
+ *  signed in, and others' registrations are dropped. It arrives via onUnifiedPushEvent. */
 export async function registerUnifiedPush(
-    distributor?: string,
-): Promise<string> {
-    const { distributor: used } = await UnifiedPush.register(
-        distributor ? { distributor } : {},
-    );
-    return used;
+    distributor: string,
+    userId: string,
+    accounts: string[],
+): Promise<void> {
+    await UnifiedPush.register({ distributor, userId, accounts });
 }
 
-export async function unregisterUnifiedPush(): Promise<void> {
+/** Drop `userId`'s registration, or without one all of them. */
+export async function unregisterUnifiedPush(userId?: string): Promise<void> {
     if (!unifiedPushSupported()) return;
-    await UnifiedPush.unregister().catch(() => {});
+    await UnifiedPush.unregister(userId ? { userId } : {}).catch(() => {});
 }
 
 export interface UnifiedPushHandlers {
@@ -114,16 +124,22 @@ export interface UnifiedPushHandlers {
     onFailed: (reason: string) => void;
 }
 
-/** Subscribe to native endpoint changes; returns an unsubscribe function. */
+/** Subscribe to `userId`'s native endpoint changes; returns an unsubscribe function. */
 export async function onUnifiedPushEvents(
+    userId: string,
     handlers: UnifiedPushHandlers,
 ): Promise<() => Promise<void>> {
+    const ours = (e?: { userId?: string }) => !e?.userId || e.userId === userId;
     const handles = await Promise.all([
-        UnifiedPush.addListener("endpoint", handlers.onEndpoint),
-        UnifiedPush.addListener("unregistered", handlers.onUnregistered),
-        UnifiedPush.addListener("registrationFailed", (e) =>
-            handlers.onFailed(e.reason),
-        ),
+        UnifiedPush.addListener("endpoint", (e) => {
+            if (ours(e)) handlers.onEndpoint(e);
+        }),
+        UnifiedPush.addListener("unregistered", (e) => {
+            if (ours(e)) handlers.onUnregistered();
+        }),
+        UnifiedPush.addListener("registrationFailed", (e) => {
+            if (ours(e)) handlers.onFailed(e.reason);
+        }),
     ]);
     return async () => {
         await Promise.all(handles.map((h) => h.remove()));

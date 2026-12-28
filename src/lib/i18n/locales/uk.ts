@@ -2128,6 +2128,13 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Активно: керується супутнім push-застосунком.",
     "notificationSettings.iosPushActiveOff":
         "Push-сповіщення вимкнено на цьому пристрої iOS.",
+    "notificationSettings.test": "Тестове сповіщення",
+    "notificationSettings.testHint":
+        "Показує сповіщення зараз, щоб перевірити, чи дозволяє система сповіщення від Zam.",
+    "notificationSettings.testSend": "Надіслати",
+    "notificationSettings.testBody": "Сповіщення від Zam працюють.",
+    "notificationSettings.testFailed":
+        "Система не показала сповіщення ({reason}).",
     "notificationSettings.desktopPush": "Сповіщати, коли Zam закрито",
     "notificationSettings.desktopPushHint":
         "Push-сповіщення запускає Zam у фоні, щоб показати його, після чого Zam закривається. Повідомлення йдуть через службу UnifiedPush.",

@@ -5,6 +5,11 @@
 // The choice and the registration live here, in userData, because a push can
 // start Zam with no page to ask. The page registers the Matrix pusher for
 // whatever endpoint this reports (src/lib/push.ts).
+//
+// Every account has a registration, and so an endpoint, of its own: with a
+// shared one, two accounts on a homeserver have the same pushkey and it can
+// tell that they are one person's. An account gets its registration when it is
+// opened, since only then can its pusher be pointed at the new endpoint.
 
 const crypto = require("crypto");
 const fs = require("fs");
@@ -65,7 +70,8 @@ async function discoverGateway(endpoint, fetchFn) {
  * @param {object} deps
  * @param {import("electron").App} deps.app
  * @param {boolean} deps.inFlatpak
- * @param {typeof fetch} deps.fetch
+ * @param {(url: string, init: object, userId: string) => Promise<Response>} deps.fetch
+ *   makes the request as that account
  * @param {(status: object) => void} deps.onStatus the registration changed
  * @param {(message: Buffer) => void} deps.onMessage
  * @param {NodeJS.ProcessEnv} [deps.env]
@@ -84,6 +90,9 @@ function createDesktopPush({
 }) {
     const supported = platform === "linux";
     const statePath = () => path.join(app.getPath("userData"), STATE_FILE);
+    // { enabled, distributor, accounts: { [userId]: { token, endpoint,
+    // gateway } } }, plus `token`: the registration all accounts shared before
+    // each had its own. That one stays until every account has moved off it.
     let state = {};
     try {
         const saved = JSON.parse(fs.readFileSync(statePath(), "utf8"));
@@ -91,9 +100,14 @@ function createDesktopPush({
     } catch {
         // Never switched on.
     }
+    if (!state.accounts || typeof state.accounts !== "object")
+        state.accounts = {};
+    // The account that is open, and all that are signed in, as the page says.
+    let current = null;
+    let signedIn = null;
     let error = null;
     let distributors = [];
-    // setEnabled and start run one at a time.
+    // Everything that registers or unregisters runs one at a time.
     let queue = Promise.resolve();
     const serial = (fn) => (queue = queue.catch(() => {}).then(fn));
 
@@ -102,43 +116,101 @@ function createDesktopPush({
         fs.writeFileSync(statePath(), JSON.stringify(state), { mode: 0o600 });
     }
 
-    const status = () => ({
-        enabled: !!state.enabled,
-        distributor: state.distributor ?? null,
-        distributors,
-        endpoint: state.enabled ? (state.endpoint ?? null) : null,
-        gateway: state.enabled ? (state.gateway ?? null) : null,
-        error,
+    const accountOf = (token) =>
+        Object.keys(state.accounts).find(
+            (userId) => state.accounts[userId].token === token,
+        );
+    const saveAccount = (userId, changes) =>
+        save({
+            accounts: {
+                ...state.accounts,
+                [userId]: { ...state.accounts[userId], ...changes },
+            },
+        });
+    const newRegistration = () => ({
+        token: crypto.randomUUID(),
+        endpoint: null,
+        gateway: null,
     });
+
+    /** The endpoint and gateway are those of the account that is open. */
+    const status = () => {
+        const own = (state.enabled && state.accounts[current]) || {};
+        return {
+            enabled: !!state.enabled,
+            userId: current,
+            distributor: state.distributor ?? null,
+            distributors,
+            endpoint: own.endpoint ?? null,
+            gateway: own.gateway ?? null,
+            error,
+        };
+    };
     const changed = () => onStatus(status());
 
     const connector = supported
         ? createConnector({
               serviceName: SERVICE_NAME,
+              // Whose it is, the push says itself (its push tag).
               onMessage: (token, message) => {
-                  if (state.enabled && token === state.token)
+                  if (!state.enabled || !token) return;
+                  if (token === state.token || accountOf(token))
                       onMessage(message);
               },
               onEndpoint: (token, endpoint) => {
-                  if (token === state.token) void takeEndpoint(token, endpoint);
+                  const userId = accountOf(token);
+                  if (userId) void takeEndpoint(userId, token, endpoint);
               },
               onUnregistered: (token) => {
-                  if (!state.enabled || token !== state.token) return;
-                  save({ endpoint: null, gateway: null });
+                  if (!state.enabled || !token) return;
+                  if (token === state.token) save({ token: null });
+                  const userId = accountOf(token);
+                  if (!userId) return;
+                  saveAccount(userId, { endpoint: null, gateway: null });
+                  if (userId !== current) return;
                   error = "UNREGISTERED";
                   changed();
               },
           })
         : null;
 
-    async function takeEndpoint(token, endpoint) {
+    async function takeEndpoint(userId, token, endpoint) {
         if (!/^https?:\/\//.test(endpoint)) return;
-        const gateway = await discoverGateway(endpoint, fetchFn);
-        // Switched off or re-registered meanwhile.
-        if (!state.enabled || token !== state.token) return;
-        error = null;
-        save({ endpoint, gateway });
-        changed();
+        const gateway = await discoverGateway(endpoint, (url, init) =>
+            fetchFn(url, init, userId),
+        );
+        // Switched off, signed out or re-registered meanwhile.
+        if (!state.enabled || state.accounts[userId]?.token !== token) return;
+        saveAccount(userId, { endpoint, gateway });
+        if (userId === current) {
+            error = null;
+            changed();
+        }
+        void serial(dropShared);
+    }
+
+    async function drop(token) {
+        if (!token || !state.distributor) return;
+        await connector
+            .unregister(state.distributor, token)
+            .catch((err) => console.warn("[push] could not unregister:", err));
+    }
+
+    /** The shared registration goes once every account has its own endpoint. */
+    async function dropShared() {
+        const { token } = state;
+        if (!token || !signedIn) return;
+        if (!signedIn.every((id) => state.accounts[id]?.endpoint)) return;
+        save({ token: null, endpoint: undefined, gateway: undefined });
+        await drop(token);
+    }
+
+    async function dropAccount(userId) {
+        const token = state.accounts[userId]?.token;
+        if (!token) return;
+        const { [userId]: _gone, ...accounts } = state.accounts;
+        save({ accounts });
+        await drop(token);
     }
 
     // The file D-Bus starts Zam from. A Flatpak ships its own.
@@ -184,14 +256,35 @@ function createDesktopPush({
                 return;
             }
             // Another distributor is another registration.
-            if (wanted !== state.distributor || !state.token)
+            if (wanted !== state.distributor)
                 save({
                     distributor: wanted,
-                    token: crypto.randomUUID(),
-                    endpoint: null,
-                    gateway: null,
+                    token: null,
+                    accounts: Object.fromEntries(
+                        Object.keys(state.accounts).map((id) => [
+                            id,
+                            newRegistration(),
+                        ]),
+                    ),
                 });
-            await connector.register(wanted, state.token, "Zam");
+            if (current && !state.accounts[current])
+                saveAccount(current, newRegistration());
+            const own = state.accounts[current]?.token;
+            const others = Object.values(state.accounts)
+                .map((a) => a.token)
+                .concat(state.token || [])
+                .filter((token) => token !== own);
+            // The distributor shows this name, so it says nothing of whose.
+            if (own) await connector.register(wanted, own, "Zam");
+            for (const token of others)
+                try {
+                    await connector.register(wanted, token, "Zam");
+                } catch (err) {
+                    // At a start no account is open yet, and Settings should
+                    // still say why.
+                    if (!own) throw err;
+                    console.warn("[push] registration failed:", err);
+                }
         } catch (err) {
             console.error("[push] registration failed:", err);
             error = err.reason || "FAILED";
@@ -199,22 +292,17 @@ function createDesktopPush({
     }
 
     async function unregister() {
-        const { distributor, token } = state;
-        save({
-            enabled: false,
-            token: null,
-            endpoint: null,
-            gateway: null,
-        });
+        const tokens = Object.values(state.accounts)
+            .map((a) => a.token)
+            .concat(state.token || []);
+        save({ enabled: false, token: null, accounts: {} });
         error = null;
-        try {
-            if (distributor && token)
-                await connector.unregister(distributor, token);
-            await connector.releaseName();
-        } catch (err) {
-            // The distributor drops it itself once D-Bus can't start us.
-            console.warn("[push] could not unregister:", err);
-        }
+        // One that stays, the distributor drops itself once D-Bus can't start
+        // us.
+        for (const token of tokens) await drop(token);
+        await connector
+            .releaseName()
+            .catch((err) => console.warn("[push] still named:", err));
         if (!inFlatpak) fs.rmSync(servicePath(), { force: true });
     }
 
@@ -236,6 +324,30 @@ function createDesktopPush({
             return serial(async () => {
                 await register();
                 changed();
+            });
+        },
+        /** `userId` is open, and `accounts` are all that are signed in. */
+        account(userId, accounts) {
+            if (!supported) return Promise.resolve(status());
+            return serial(async () => {
+                current = userId;
+                signedIn = [...new Set([userId, ...accounts])];
+                for (const id of Object.keys(state.accounts))
+                    if (!signedIn.includes(id)) await dropAccount(id);
+                if (state.enabled) {
+                    if (!state.accounts[userId]?.endpoint) await register();
+                    await dropShared();
+                }
+                changed();
+                return status();
+            });
+        },
+        /** Signed out, or its notifications switched off on this device. */
+        forget(userId) {
+            if (!supported) return Promise.resolve();
+            return serial(async () => {
+                if (current === userId) current = null;
+                await dropAccount(userId);
             });
         },
         /** A push started this process: only take delivery. */

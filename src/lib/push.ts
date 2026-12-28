@@ -21,7 +21,7 @@ import {
 } from "$lib/utils/pusherVerification";
 import { webPushAppId, webPushGatewayUrl } from "$lib/webPush";
 import { nativeNotificationIds } from "$lib/utils/nativeNotificationId";
-import { ensurePushTag } from "$lib/stores/accounts.svelte";
+import { accountsState, ensurePushTag } from "$lib/stores/accounts.svelte";
 import { pushTagPayload } from "$lib/utils/pushTag";
 import { navigateToRoom } from "$lib/stores/rooms.svelte";
 import { isIos } from "$lib/utils/mobileNative";
@@ -44,7 +44,8 @@ import {
     type IosSideloadPushConfig,
 } from "$lib/utils/iosSideloadPush";
 import {
-    getDesktopPushStatus,
+    openDesktopPushAccount,
+    forgetDesktopPushAccount,
     desktopPushSignedIn,
     hasDesktopPush,
     isWindowsPush,
@@ -188,7 +189,9 @@ export async function initPush(
 
         // iOS has one transport: APNs through @capacitor/push-notifications
         // (the "fcm" path below; the plugin hands back an APNs token there).
-        const status = await getUnifiedPushStatus();
+        const status = await getUnifiedPushStatus(
+            matrixClient.getUserId() ?? undefined,
+        );
         const provider = resolvePushProvider(
             getPushProviderPref(),
             status,
@@ -223,6 +226,8 @@ async function initDesktopPush(
     matrixClient: import("matrix-js-sdk").MatrixClient,
 ): Promise<void> {
     if (pushInitialised) return;
+    const userId = matrixClient.getUserId();
+    if (!userId) return;
     pushInitialised = true;
     // One status at a time, so an older one can't finish last.
     let applying = Promise.resolve();
@@ -230,10 +235,15 @@ async function initDesktopPush(
         (applying = applying.then(async () => {
             // Signed out or switched off meanwhile.
             if (!stopDesktopPushStatus) return;
+            // Another account's endpoint, from before this one was opened.
+            if (status.userId !== undefined && status.userId !== userId) return;
             await applyDesktopPush(matrixClient, status);
         }));
     stopDesktopPushStatus = onDesktopPushStatus((s) => void apply(s));
-    const status = await getDesktopPushStatus().catch(() => null);
+    const status = await openDesktopPushAccount(
+        userId,
+        accountsState.registry.accounts.map((a) => a.userId),
+    ).catch(() => null);
     if (status) await apply(status);
     desktopPushSignedIn();
 }
@@ -460,10 +470,12 @@ async function initUnifiedPush(
     distributor: string,
     status: UnifiedPushStatus,
 ): Promise<void> {
+    const userId = matrixClient.getUserId();
+    if (!userId) return;
     activeProvider = "unifiedpush";
     pushDebug.upDistributor = distributor;
 
-    stopUnifiedPushEvents = await onUnifiedPushEvents({
+    stopUnifiedPushEvents = await onUnifiedPushEvents(userId, {
         onEndpoint: ({ endpoint, gateway }) => {
             console.log("[push] UnifiedPush endpoint received");
             pushDebug.upEndpoint = endpoint;
@@ -498,7 +510,11 @@ async function initUnifiedPush(
     // Re-register on every start, as the UnifiedPush spec asks: it is how a
     // distributor that lost its state gets us back. An unchanged endpoint
     // makes registerPusher a no-op.
-    await registerUnifiedPush(distributor);
+    await registerUnifiedPush(
+        distributor,
+        userId,
+        accountsState.registry.accounts.map((a) => a.userId),
+    );
 }
 
 /**
@@ -827,8 +843,14 @@ export async function unregisterPush(
     const deviceId = matrixClient.getDeviceId();
     if (!deviceId) return;
 
-    // The UnifiedPush registration itself is kept: its endpoint is not tied
-    // to an account, and the next login reuses it.
+    // The UnifiedPush registration is this account's own. Before the pusher:
+    // signing out does not wait for the homeserver.
+    const userId = matrixClient.getUserId();
+    if (userId) {
+        forgetDesktopPushAccount(userId);
+        if (activeProvider === "unifiedpush" && !hasDesktopPush())
+            void unregisterUnifiedPush(userId);
+    }
     await deleteRegisteredPusher(matrixClient);
     await stopTransport();
 }

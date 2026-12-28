@@ -42,6 +42,8 @@ export interface NativeNotificationHandle {
     close: () => void;
     onclick: (() => void) | null;
     onclose: (() => void) | null;
+    /** The system did not show it. */
+    onfail?: ((reason: string) => void) | null;
 }
 
 let nextNativeId = 1;
@@ -62,10 +64,11 @@ export function showNativeNotification(opts: {
     if (typeof window === "undefined") return null;
     const bridge = window.desktop?.notify;
     if (!bridge?.show || !bridge.onEvent) return null;
-    unsubscribeNative ??= bridge.onEvent(({ id, type }) => {
+    unsubscribeNative ??= bridge.onEvent(({ id, type, error }) => {
         const handle = nativeHandles.get(id);
         if (!handle) return;
-        if (type === "close") nativeHandles.delete(id);
+        if (type !== "click") nativeHandles.delete(id);
+        if (type === "failed") handle.onfail?.(error ?? "");
         (type === "click" ? handle.onclick : handle.onclose)?.();
     });
     const id = nextNativeId++;

@@ -552,7 +552,11 @@ declare global {
                 }) => void;
                 close: (id: number) => void;
                 onEvent: (
-                    cb: (ev: { id: number; type: "click" | "close" }) => void,
+                    cb: (ev: {
+                        id: number;
+                        type: "click" | "close" | "failed";
+                        error?: string;
+                    }) => void,
                 ) => () => void;
             };
             /** Notifications while Zam is quit (electron/desktopPush.cjs). */
@@ -560,6 +564,13 @@ declare global {
                 supported: boolean;
                 service?: "unifiedpush" | "wns";
                 signedIn?: () => void;
+                /** The open account and all signed-in ones, where each has a
+                 *  registration of its own (Linux). */
+                account?: (
+                    userId: string,
+                    accounts: string[],
+                ) => Promise<import("$lib/desktopPush").DesktopPushStatus>;
+                forget?: (userId: string) => void;
                 info: () => Promise<
                     import("$lib/desktopPush").DesktopPushStatus
                 >;

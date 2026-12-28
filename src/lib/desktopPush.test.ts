@@ -74,6 +74,34 @@ describe("desktop push pusher", () => {
         });
     });
 
+    it("tells main whose it is and ignores another account's endpoint", async () => {
+        const account = vi.fn(async () => ({
+            ...on,
+            userId: "@me:example.org",
+        }));
+        const forget = vi.fn();
+        Object.assign(bridge, { account, forget });
+        try {
+            const { client, report } = await setup(off);
+            expect(account).toHaveBeenCalledWith(
+                "@me:example.org",
+                expect.any(Array),
+            );
+            report({
+                ...on,
+                userId: "@other:example.org",
+                endpoint: "https://ntfy.example/other",
+            });
+            await settle();
+            expect(client.setPusher).toHaveBeenCalledTimes(1);
+            expect(client.setPusher.mock.calls[0][0].pushkey).toBe(on.endpoint);
+            await signOut();
+            expect(forget).toHaveBeenCalledWith("@me:example.org");
+        } finally {
+            Object.assign(bridge, { account: undefined, forget: undefined });
+        }
+    });
+
     it("waits for an endpoint, then drops the pusher when switched off", async () => {
         const { client, report } = await setup({ ...on, endpoint: null });
         expect(client.setPusher).not.toHaveBeenCalled();

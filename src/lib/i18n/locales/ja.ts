@@ -1813,6 +1813,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.unavailable": "利用不可",
     "notificationSettings.enable": "有効化",
     "notificationSettings.pushService": "プッシュサービス",
+    "notificationSettings.test": "テスト通知",
+    "notificationSettings.testHint":
+        "今すぐ通知を 1 件表示し、システムが Zam の通知を許可しているか確認します。",
+    "notificationSettings.testSend": "送信",
+    "notificationSettings.testBody": "Zam の通知は正常に動作しています。",
+    "notificationSettings.testFailed":
+        "システムが通知を表示しませんでした ({reason})。",
     "notificationSettings.desktopPush": "Zam を閉じているときも通知する",
     "notificationSettings.desktopPushHint":
         "プッシュが届くと Zam がバックグラウンドで起動して通知を表示し、その後終了します。メッセージは UnifiedPush サービスを経由します。",

@@ -280,6 +280,19 @@ contextBridge.exposeInMainWorld("desktop", {
         service: process.platform === "win32" ? "wns" : "unifiedpush",
         info: () => ipcRenderer.invoke("desktop-push:info"),
         signedIn: () => ipcRenderer.send("desktop-push:signed-in"),
+        // A registration for each account: Windows has one for all of Zam.
+        ...(process.platform === "linux"
+            ? {
+                  account: (userId, accounts) =>
+                      ipcRenderer.invoke(
+                          "desktop-push:account",
+                          userId,
+                          accounts,
+                      ),
+                  forget: (userId) =>
+                      ipcRenderer.send("desktop-push:forget", userId),
+              }
+            : {}),
         setEnabled: (enabled, distributor) =>
             ipcRenderer.invoke("desktop-push:set", !!enabled, distributor),
         onStatus: (cb) => {
@@ -385,6 +398,11 @@ contextBridge.exposeInMainWorld("desktop", {
             ),
         // Whose traffic follows, for Tor circuit isolation ("" = signing in).
         account: (name) => ipcRenderer.invoke("proxy:account", String(name)),
+        // A request for an account that isn't the active one, on its own
+        // circuits (accountRequests.cjs).
+        accountRequest: (request) =>
+            ipcRenderer.invoke("proxy:account-request", request),
+        accountCancel: (id) => ipcRenderer.send("proxy:account-cancel", id),
         // How a request to `url` is routed now: "DIRECT", "PROXY h:p", ...
         route: (url) => ipcRenderer.invoke("proxy:route", String(url)),
     },
@@ -398,11 +416,6 @@ contextBridge.exposeInMainWorld("desktop", {
                 "call:set-active",
                 !!active,
                 opts ? { needsTimers: !!opts.needsTimers } : undefined,
-        // A request for an account that isn't the active one, on its own
-        // circuits (accountRequests.cjs).
-        accountRequest: (request) =>
-            ipcRenderer.invoke("proxy:account-request", request),
-        accountCancel: (id) => ipcRenderer.send("proxy:account-cancel", id),
             ),
     },
     // Settings > Debug: Chromium's GPU report and the hardware acceleration

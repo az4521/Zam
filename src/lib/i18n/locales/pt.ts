@@ -2096,6 +2096,14 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Ativo: gerenciado pelo PWA de push complementar.",
     "notificationSettings.iosPushActiveOff":
         "As notificações push estão desativadas neste dispositivo iOS.",
+    "notificationSettings.test": "Notificação de teste",
+    "notificationSettings.testHint":
+        "Mostra uma agora para verificar se o seu sistema permite as notificações do Zam.",
+    "notificationSettings.testSend": "Enviar",
+    "notificationSettings.testBody":
+        "As notificações do Zam estão funcionando.",
+    "notificationSettings.testFailed":
+        "O seu sistema não mostrou a notificação ({reason}).",
     "notificationSettings.desktopPush": "Notificar-me com o Zam fechado",
     "notificationSettings.desktopPushHint":
         "Um push inicia o Zam em segundo plano para mostrá-lo e depois o Zam se fecha. As mensagens passam por um serviço UnifiedPush.",

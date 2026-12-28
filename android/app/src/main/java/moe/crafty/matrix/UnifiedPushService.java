@@ -12,6 +12,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.unifiedpush.android.connector.FailedReason;
 import org.unifiedpush.android.connector.PushService;
+import org.unifiedpush.android.connector.UnifiedPush;
 import org.unifiedpush.android.connector.data.PushEndpoint;
 import org.unifiedpush.android.connector.data.PushMessage;
 
@@ -19,6 +20,9 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -33,6 +37,10 @@ import java.util.concurrent.Executors;
  * (MatrixMessagingService.handleMatrixPush), so enrichment, active-session
  * suppression, call ringing and the reply/mark-read actions all behave alike.
  *
+ * Every account has a registration (a connector "instance", named by its user
+ * id) and so an endpoint of its own: with a shared one, two accounts on a
+ * homeserver have the same pushkey, which tells it that they are one person's.
+ *
  * The endpoint and the Matrix gateway it pairs with are kept in SharedPreferences
  * so the web layer can (re)register the pusher on its next start even when the
  * distributor handed us a new endpoint while the app was not running.
@@ -43,9 +51,16 @@ import java.util.concurrent.Executors;
 public class UnifiedPushService extends PushService {
 
     static final String PREFS = "moe.crafty.matrix.unifiedpush";
-    static final String KEY_ENDPOINT = "endpoint";
-    static final String KEY_GATEWAY = "gateway";
-    static final String INSTANCE = "default";
+    private static final String KEY_ENDPOINT = "endpoint";
+    private static final String KEY_GATEWAY = "gateway";
+    // The user ids that have a registration, and all that were signed in when
+    // one was last made.
+    private static final String KEY_REGISTERED = "registered";
+    private static final String KEY_SIGNED_IN = "signedIn";
+    // The registration all accounts shared before each had its own. Its
+    // endpoint is under the bare keys. It stays until every account has moved
+    // off it, which one does when it is opened.
+    static final String SHARED_INSTANCE = "default";
 
     // Used when the push server does not run a Matrix gateway of its own (see
     // discoverGateway). The UnifiedPush project's public instance of
@@ -65,12 +80,19 @@ public class UnifiedPushService extends PushService {
         final Context ctx = getApplicationContext();
         final String url = endpoint.getUrl();
         EXECUTOR.execute(() -> {
-            String gateway = discoverGateway(url);
+            boolean shared = SHARED_INSTANCE.equals(instance);
+            String gateway = discoverGateway(url, shared ? null : instance);
+            // Signed out meanwhile.
+            if (!shared && !registered(ctx).contains(instance)) return;
             prefs(ctx).edit()
-                .putString(KEY_ENDPOINT, url)
-                .putString(KEY_GATEWAY, gateway)
+                .putString(key(KEY_ENDPOINT, instance), url)
+                .putString(key(KEY_GATEWAY, instance), gateway)
                 .apply();
+            // No account registers a pusher for the shared one any more.
+            if (shared) return;
+            dropShared(ctx);
             JSObject data = new JSObject();
+            data.put("userId", instance);
             data.put("endpoint", url);
             data.put("gateway", gateway);
             UnifiedPushPlugin.emit("endpoint", data);
@@ -100,22 +122,92 @@ public class UnifiedPushService extends PushService {
     @Override
     public void onRegistrationFailed(@NonNull FailedReason reason, @NonNull String instance) {
         JSObject data = new JSObject();
+        data.put("userId", instance);
         data.put("reason", reason.name());
         UnifiedPushPlugin.emit("registrationFailed", data);
     }
 
     @Override
     public void onUnregistered(@NonNull String instance) {
-        clearStored(getApplicationContext());
-        UnifiedPushPlugin.emit("unregistered", new JSObject());
+        clearStored(getApplicationContext(), instance);
+        if (SHARED_INSTANCE.equals(instance)) return;
+        JSObject data = new JSObject();
+        data.put("userId", instance);
+        UnifiedPushPlugin.emit("unregistered", data);
     }
 
     static SharedPreferences prefs(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    static void clearStored(Context ctx) {
-        prefs(ctx).edit().remove(KEY_ENDPOINT).remove(KEY_GATEWAY).apply();
+    static String key(String key, String instance) {
+        return SHARED_INSTANCE.equals(instance) ? key : key + ":" + instance;
+    }
+
+    static String endpointOf(Context ctx, String userId) {
+        return prefs(ctx).getString(key(KEY_ENDPOINT, userId), null);
+    }
+
+    static String gatewayOf(Context ctx, String userId) {
+        return prefs(ctx).getString(key(KEY_GATEWAY, userId), null);
+    }
+
+    private static Set<String> registered(Context ctx) {
+        return new HashSet<>(prefs(ctx).getStringSet(KEY_REGISTERED, new HashSet<>()));
+    }
+
+    /** Note the registration `userId` is about to make, and drop those of
+     *  accounts no longer among the `signedIn`. */
+    static void openAccount(Context ctx, String userId, Set<String> signedIn) {
+        for (String other : registered(ctx)) {
+            if (!signedIn.contains(other)) unregister(ctx, other);
+        }
+        Set<String> now = registered(ctx);
+        now.add(userId);
+        prefs(ctx).edit()
+            .putStringSet(KEY_REGISTERED, now)
+            .putStringSet(KEY_SIGNED_IN, new HashSet<>(signedIn))
+            .apply();
+        dropShared(ctx);
+    }
+
+    /** The shared registration goes once every account has its own endpoint. */
+    private static synchronized void dropShared(Context ctx) {
+        if (endpointOf(ctx, SHARED_INSTANCE) == null) return;
+        Set<String> signedIn = prefs(ctx).getStringSet(KEY_SIGNED_IN, new HashSet<>());
+        if (!allMoved(signedIn, prefs(ctx).getAll())) return;
+        unregister(ctx, SHARED_INSTANCE);
+    }
+
+    static boolean allMoved(Set<String> signedIn, Map<String, ?> stored) {
+        if (signedIn.isEmpty()) return false;
+        for (String userId : signedIn) {
+            if (stored.get(key(KEY_ENDPOINT, userId)) == null) return false;
+        }
+        return true;
+    }
+
+    static void unregister(Context ctx, String instance) {
+        try {
+            UnifiedPush.unregister(ctx, instance);
+        } catch (Exception ignored) {}
+        clearStored(ctx, instance);
+        Set<String> left = registered(ctx);
+        if (left.remove(instance)) {
+            prefs(ctx).edit().putStringSet(KEY_REGISTERED, left).apply();
+        }
+    }
+
+    static void unregisterAll(Context ctx) {
+        for (String userId : registered(ctx)) unregister(ctx, userId);
+        unregister(ctx, SHARED_INSTANCE);
+    }
+
+    private static void clearStored(Context ctx, String instance) {
+        prefs(ctx).edit()
+            .remove(key(KEY_ENDPOINT, instance))
+            .remove(key(KEY_GATEWAY, instance))
+            .apply();
     }
 
     /**
@@ -172,15 +264,16 @@ public class UnifiedPushService extends PushService {
      * UnifiedPush Matrix spec: if the push server itself answers
      * GET <origin>/_matrix/push/v1/notify with {"unifiedpush":{"gateway":"matrix"}}
      * (ntfy does), the homeserver can POST straight to it. Otherwise fall back
-     * to the public gateway. Blocking.
+     * to the public gateway. Asked as `account` (null: the shared endpoint).
+     * Blocking.
      */
-    static String discoverGateway(String endpoint) {
+    static String discoverGateway(String endpoint, String account) {
         HttpURLConnection conn = null;
         try {
             URL ep = new URL(endpoint);
             String candidate = ep.getProtocol() + "://" + ep.getAuthority()
                 + "/_matrix/push/v1/notify";
-            conn = ZamProxy.open(new URL(candidate));
+            conn = ZamProxy.open(new URL(candidate), account);
             conn.setConnectTimeout(CONNECT_TIMEOUT);
             conn.setReadTimeout(READ_TIMEOUT);
             conn.setInstanceFollowRedirects(false);

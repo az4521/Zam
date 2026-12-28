@@ -5,6 +5,8 @@
 
 export interface DesktopPushStatus {
     enabled: boolean;
+    /** Whose endpoint this is, where each account has its own. */
+    userId?: string | null;
     distributor: string | null;
     distributors: { name: string; label: string }[];
     endpoint: string | null;
@@ -33,6 +35,24 @@ export function isWindowsPush(): boolean {
 
 export async function getDesktopPushStatus(): Promise<DesktopPushStatus | null> {
     return (await bridge()?.info()) ?? null;
+}
+
+/** `userId` is open: the status with its own endpoint, or for the whole app
+ *  where the system gives only one. `accounts` are all that are signed in; the
+ *  registrations of others are dropped. */
+export async function openDesktopPushAccount(
+    userId: string,
+    accounts: string[],
+): Promise<DesktopPushStatus | null> {
+    const b = bridge();
+    return (
+        (await (b?.account ? b.account(userId, accounts) : b?.info())) ?? null
+    );
+}
+
+/** The account signed out, or wants no notifications here. */
+export function forgetDesktopPushAccount(userId: string): void {
+    bridge()?.forget?.(userId);
 }
 
 /** An account is signed in and wants notifications: where push is on by default

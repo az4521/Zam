@@ -47,9 +47,17 @@ Opt-in, and only for when Zam is **quit**: a running Zam syncs, and polls its ot
 user's UnifiedPush distributor (KUnifiedPush on KDE) delivers over D-Bus.
 
 - `electron/unifiedPush.cjs` speaks the D-Bus protocol: version 2, falling back to 1.
-- `electron/desktopPush.cjs` holds the setting and the registration in `userData`
-  (`desktop-push.json`) and pairs the endpoint with a Matrix gateway as Android does. The page only
-  registers each account's pusher for the endpoint main reports (`initDesktopPush` in `push.ts`).
+- `electron/desktopPush.cjs` holds the setting and the registrations in `userData`
+  (`desktop-push.json`) and pairs each endpoint with a Matrix gateway as Android does. The page only
+  registers its account's pusher for the endpoint main reports (`initDesktopPush` in `push.ts`).
+- **Every account has a registration of its own**, here and with UnifiedPush on Android (a connector
+  instance named by the user id): the endpoint is the pushkey, so a shared one tells a homeserver
+  that two accounts are one person's. The gateway is looked up over the account's own circuits. The
+  page names the open account and all signed-in ones (`openDesktopPushAccount`); an account is
+  registered when it is opened, as only then can its pusher change, and dropped on sign-out. The
+  registration all accounts shared up to 1.70.6 stays until each has its own endpoint. WNS and FCM
+  give one address per installed app, so accounts share it there. The push server itself still sees
+  one device connect for all of them.
 - The distributor starts Zam through a D-Bus service file, `moe.crafty.matrix.UnifiedPush`, and
   **drops apps D-Bus can't start**. The Flatpak ships the file; elsewhere `desktopPush.cjs` writes it
   to `~/.local/share/dbus-1/services` and rewrites it at every start, since AppImages move.
@@ -60,6 +68,11 @@ user's UnifiedPush distributor (KUnifiedPush on KDE) delivers over D-Bus.
 - The process leaves 5 s after the last push, or 10 minutes after it while a notification is up (a
   Linux notification can only be clicked while the process that showed it runs). A click, or the user
   opening Zam, turns it into the normal app (`startFullApp` in `main.cjs`).
+
+Notifications Zam posts while it runs go through libnotify. In a Flatpak that would use the
+notification portal; `flatpak/zam.sh` sets `NOTIFY_IGNORE_PORTAL` so that they go to
+`org.freedesktop.Notifications` directly. One the system refuses is logged (`[notify]`), and
+Settings > Notifications has a test that says so.
 
 ## Push on Windows
 

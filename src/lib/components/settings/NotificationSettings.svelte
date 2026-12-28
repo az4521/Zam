@@ -41,6 +41,7 @@
     import {
         canFlashTaskbar,
         type DesktopAlertMode,
+        showNativeNotification,
     } from "$lib/utils/desktopAlert";
     import {
         initWebPush,
@@ -395,6 +396,22 @@
         } finally {
             desktopPushSaving = false;
         }
+    }
+
+    // ── Desktop: does the system show our notifications at all? ────────────
+    const canTestNotification =
+        typeof window !== "undefined" && !!window.desktop?.notify;
+    function sendTestNotification() {
+        const shown = showNativeNotification({
+            title: "Zam",
+            body: t("notificationSettings.testBody"),
+            tag: "zam-test",
+        });
+        if (shown)
+            shown.onfail = (reason) =>
+                showErrorToast(
+                    t("notificationSettings.testFailed", { reason }),
+                );
     }
 
     const desktopPushNote = $derived.by(() => {
@@ -802,6 +819,22 @@
                     class="button button-primary flex-shrink-0"
                 >
                     {permissionButtonLabel()}
+                </button>
+            </SettingRow>
+        </section>
+    {/if}
+
+    {#if canTestNotification}
+        <section data-setting-anchor="notif-test">
+            <SettingRow
+                title={t("notificationSettings.test")}
+                hint={t("notificationSettings.testHint")}
+            >
+                <button
+                    onclick={sendTestNotification}
+                    class="button button-primary flex-shrink-0"
+                >
+                    {t("notificationSettings.testSend")}
                 </button>
             </SettingRow>
         </section>

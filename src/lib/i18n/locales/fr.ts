@@ -1918,6 +1918,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.unavailable": "Indisponible",
     "notificationSettings.enable": "Activer",
     "notificationSettings.pushService": "Service push",
+    "notificationSettings.test": "Notification de test",
+    "notificationSettings.testHint":
+        "En affiche une maintenant pour vérifier que votre système autorise celles de Zam.",
+    "notificationSettings.testSend": "Envoyer",
+    "notificationSettings.testBody": "Les notifications de Zam fonctionnent.",
+    "notificationSettings.testFailed":
+        "Votre système n'a pas affiché la notification ({reason}).",
     "notificationSettings.desktopPush": "Me notifier quand Zam est fermé",
     "notificationSettings.desktopPushHint":
         "Un push démarre Zam en arrière-plan pour l’afficher, puis Zam se referme. Les messages passent par un service UnifiedPush.",

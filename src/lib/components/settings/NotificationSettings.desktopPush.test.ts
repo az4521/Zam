@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, tick, unmount } from "svelte";
 import NotificationSettings from "./NotificationSettings.svelte";
+import { toastsState } from "$lib/stores/toasts.svelte";
 import type { DesktopPushStatus } from "$lib/desktopPush";
 
 const KDE = { name: "org.unifiedpush.Distributor.kde", label: "KDE" };
@@ -88,6 +89,31 @@ describe("NotificationSettings while Zam is closed", () => {
     it("explains a distributor with no push server", async () => {
         await render({ ...base, enabled: true, error: "ACTION_REQUIRED" });
         expect(host!.textContent).toContain("has no push server yet");
+    });
+});
+
+describe("the test notification", () => {
+    it("says when the system did not show it", async () => {
+        let event: (ev: unknown) => void = () => {};
+        const show = vi.fn();
+        (window as unknown as { desktop: unknown }).desktop = {
+            notify: {
+                show,
+                close: () => {},
+                flash: () => {},
+                onEvent: (cb: typeof event) => ((event = cb), () => {}),
+            },
+        };
+        host = document.createElement("div");
+        document.body.appendChild(host);
+        instance = mount(NotificationSettings, { target: host });
+        await settle();
+        host.querySelector<HTMLButtonElement>(
+            '[data-setting-anchor="notif-test"] button',
+        )!.click();
+        const { id } = show.mock.calls[0][0];
+        event({ id, type: "failed", error: "refused" });
+        expect(toastsState.toasts.at(-1)?.message).toContain("refused");
     });
 });
 

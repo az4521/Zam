@@ -1293,7 +1293,10 @@ const createPush =
 const desktopPush = createPush({
     app,
     inFlatpak: IN_FLATPAK,
-    fetch: (...args) => net.fetch(...args),
+    fetch: async (url, init, userId) => {
+        const own = await proxyManager.accountSession(userId);
+        return (own ?? net).fetch(url, init);
+    },
     // While Zam runs it syncs, and polls its other accounts, so only a
     // push-started process has any use for the message.
     onMessage: (message) => pushWake?.push(message),
@@ -1303,6 +1306,18 @@ const desktopPush = createPush({
     },
 });
 ipcMain.handle("desktop-push:info", () => desktopPush.info());
+// Linux only: a registration for each account (desktopPush.cjs).
+ipcMain.handle("desktop-push:account", (_e, userId, accounts) => {
+    if (typeof userId !== "string" || !userId || !Array.isArray(accounts))
+        return desktopPush.status();
+    return desktopPush.account(
+        userId,
+        accounts.filter((id) => typeof id === "string" && id),
+    );
+});
+ipcMain.on("desktop-push:forget", (_e, userId) => {
+    if (typeof userId === "string" && userId) void desktopPush.forget(userId);
+});
 // Windows only: on by default there (windowsPush.cjs).
 ipcMain.on("desktop-push:signed-in", () => void desktopPush.signedIn?.());
 ipcMain.handle("desktop-push:set", (_e, enabled, distributor) =>
@@ -1520,9 +1535,17 @@ async function startPushWake() {
 }
 
 ipcMain.on("notify:show", (_e, payload) => {
-    if (!Notification.isSupported()) return;
     const { id, title, body, tag, silent } = payload || {};
     if (!Number.isFinite(id)) return;
+    const report = (type, error) => {
+        if (mainWindow && !mainWindow.isDestroyed())
+            mainWindow.webContents.send("notify:event", { id, type, error });
+    };
+    if (!Notification.isSupported()) {
+        console.warn("[notify] this system has no notification service");
+        report("failed", "unsupported");
+        return;
+    }
     // Same tag = the previous popup is replaced, like Web Notification's tag.
     const tagStr = clampText(tag, 200);
     const previous = tagStr ? notificationIdByTag.get(tagStr) : undefined;
@@ -1556,13 +1579,14 @@ ipcMain.on("notify:show", (_e, payload) => {
     liveNotifications.set(id, n);
     if (tagStr) notificationIdByTag.set(tagStr, id);
     trimLiveNotifications();
-    const report = (type) => {
-        if (mainWindow && !mainWindow.isDestroyed())
-            mainWindow.webContents.send("notify:event", { id, type });
-    };
     n.on("click", () => {
         showWindow();
         report("click");
+    });
+    n.on("failed", (_e, error) => {
+        console.warn("[notify] not shown:", error);
+        forgetNotification(id);
+        report("failed", String(error || "refused"));
     });
     n.on("close", (details) => {
         // A Windows toast that timed out has only moved into Action Center:
@@ -1719,6 +1743,7 @@ ipcMain.handle("proxy:account", (_e, name) =>
     proxyManager.setAccount(String(name ?? "")),
 );
 ipcMain.handle("proxy:route", (_e, url) => proxyManager.route(url));
+registerAccountRequests(ipcMain, net, proxyManager.accountSession);
 
 // --- Native vault (vault.cjs) -----------------------------------------------
 
@@ -1743,7 +1768,6 @@ app.on("will-quit", () => vault?.close());
 const autostart = createAutostart({ app, inFlatpak: IN_FLATPAK });
 ipcMain.handle("autostart:info", () => autostart.info());
 ipcMain.handle("autostart:set", (_e, enabled) => autostart.set(enabled));
-registerAccountRequests(ipcMain, net, proxyManager.accountSession);
 ipcMain.handle("autostart:set-start-minimized", (_e, on) =>
     autostart.setStartMinimized(on),
 );
