@@ -542,14 +542,8 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "notifications",
-        label: t("settingsSearch.desktopAlertsPopUpAndTaskbar"),
-        keywords: [
-            "popup",
-            "taskbar",
-            "flash",
-            "desktop notification",
-            "toast",
-        ],
+        label: t("settingsSearch.taskbarFlash"),
+        keywords: ["taskbar", "flash", "dock", "bounce", "desktop alerts"],
         anchor: "notif-desktop",
         available: (p) => p.desktopTray,
     },
@@ -558,7 +552,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         label: t("settingsSearch.popUpNotifications"),
         keywords: ["popup", "desktop notification", "toast"],
         anchor: "notif-desktop",
-        available: (p) => !p.desktopTray && !p.nativeApp,
+        available: (p) => !p.nativeApp,
     },
     {
         tab: "notifications",

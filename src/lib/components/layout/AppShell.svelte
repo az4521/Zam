@@ -450,7 +450,11 @@
     import { consumeNativeDeclines } from "$lib/declinedInvites";
     import { decideNotificationRoute } from "$lib/utils/notificationRouting";
     import { parseDeepLinkHash } from "$lib/utils/deepLinkHash";
-    import { onDesktopPushOpen, onDesktopPushReply } from "$lib/desktopPush";
+    import {
+        onDesktopPushMessage,
+        onDesktopPushOpen,
+        onDesktopPushReply,
+    } from "$lib/desktopPush";
     import { shouldShowWhatsNew } from "$lib/utils/changelog";
     import {
         registerNotificationSurface,
@@ -1027,6 +1031,40 @@
     // read by notifyIncomingCall(), which an $effect calls.
     let notificationsShutDown = false;
 
+    /**
+     * Say in the log why a message raised no notification: "I never get any"
+     * reports had nothing to go on. A run of the same reason is one line, and
+     * it names no room or person, since logs get shared.
+     */
+    let lastNotShown = "";
+    function notShown(reason: string) {
+        if (reason === lastNotShown) return;
+        lastNotShown = reason;
+        console.info("[notifications] not shown:", reason);
+    }
+    /** Flash the taskbar and allow the pop-up, each as its own setting says.
+     *  False when there is no pop-up to show. */
+    function alertAllowed(loud: boolean): boolean {
+        const held = settingsState.streamerMode
+            ? "streamer mode"
+            : !settingsState.deviceNotifications
+              ? "off on this device"
+              : null;
+        if (held) {
+            notShown(held);
+            return false;
+        }
+        // Taskbar flash / dock bounce needs no notification permission.
+        if (shouldAlertDesktop(settingsState.taskbarFlashMode, loud))
+            flashTaskbar();
+        if (!shouldAlertDesktop(settingsState.desktopAlertMode, loud)) {
+            notShown(`pop-ups set to ${settingsState.desktopAlertMode}`);
+            return false;
+        }
+        lastNotShown = "";
+        return true;
+    }
+
     /** Snapshot for the pure rule — the Map itself never leaves this file. */
     function postedEntries(): PostedNotificationEntry[] {
         return [...postedRoomNotifications.entries()].map(
@@ -1135,17 +1173,13 @@
         // another one now would strand it above the next account's session.
         if (notificationsShutDown) return;
         // Streamer mode: not even "<sender> in <room>" may pop over a stream.
-        if (settingsState.streamerMode || !settingsState.deviceNotifications)
-            return;
-        if (!shouldAlertDesktop(settingsState.desktopAlertMode, loud)) return;
         if (
             document.hasFocus() &&
             !roomsState.showInbox &&
             roomsState.activeRoomId === room.roomId
         )
-            return;
-        // Taskbar flash / dock bounce needs no notification permission.
-        flashTaskbar();
+            return notShown("its room is open and focused");
+        if (!alertAllowed(loud)) return;
         const sender = getMemberName(room, event.getSender() ?? "");
         const eventId = event.getId();
         // The account this popup belongs to, captured at POST time: the click
@@ -1270,6 +1304,7 @@
             accounts: () => accountsState.registry.accounts,
             activeUserId: () => auth.userId,
             post: postAccountNotification,
+            onPush: onDesktopPushMessage,
         });
     }
 
@@ -1281,11 +1316,7 @@
      */
     function postAccountNotification(notice: AccountNotice) {
         if (notificationsShutDown) return;
-        if (settingsState.streamerMode || !settingsState.deviceNotifications)
-            return;
-        if (!shouldAlertDesktop(settingsState.desktopAlertMode, notice.loud))
-            return;
-        flashTaskbar();
+        if (!alertAllowed(notice.loud)) return;
         const text = notificationBody({
             sender: notice.sender,
             body: notice.body,
@@ -1389,7 +1420,7 @@
                         room.hasUserReadEvent(userId, eventId),
                 })
             )
-                return;
+                return notShown("already read");
             // Catch-up backlog (a long time away, then the app opened) still
             // gets its inbox rows, but no ping and no popup per old message.
             emitNotificationNow(
@@ -1411,7 +1442,7 @@
     ) {
         // Do Not Disturb: no popup, sound or inbox ping on this device either
         // (the master push rule only silences the server's pushes).
-        if (settingsState.doNotDisturb) return;
+        if (settingsState.doNotDisturb) return notShown("Do Not Disturb");
         if (hiddenSender(event.getSender())) return;
         // A hidden-history placeholder ("_") shows its real text only once the
         // edit carrying it arrives: wait up to 3 s, then fall back to the
@@ -1504,8 +1535,9 @@
         });
 
         // Any notifying event also pops a desktop notification.
-        if (live && !quietForOtherDevice)
-            showDesktopNotification(event, room, body, loud);
+        if (!live) notShown("arrived while starting, or an old message");
+        else if (quietForOtherDevice) notShown("another device is in use");
+        else showDesktopNotification(event, room, body, loud);
     }
 
     // Incoming DM calls get their own notification and suppression rule: the

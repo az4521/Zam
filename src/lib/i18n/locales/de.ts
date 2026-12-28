@@ -1932,6 +1932,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.test": "Testbenachrichtigung",
     "notificationSettings.testHint":
         "Zeigt jetzt eine an, um zu prüfen, ob dein System Benachrichtigungen von Zam zulässt.",
+    "notificationSettings.testPopUpsOff":
+        "Pop-up-Benachrichtigungen stehen auf „Keine“, daher zeigen Nachrichten keine an.",
     "notificationSettings.testSend": "Senden",
     "notificationSettings.testBody":
         "Benachrichtigungen von Zam funktionieren.",
@@ -1978,10 +1980,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.playASoundForLoudNotifications":
         "Bei lauten Benachrichtigungen einen Ton abspielen",
     "notificationSettings.desktopAlerts": "Desktop-Hinweise",
-    "notificationSettings.popUpAndTaskbarFlash":
-        "Pop-up und Blinken der Taskleiste",
-    "notificationSettings.whichNotificationsShowASystemPop":
-        "Während Zam im Hintergrund ist",
+    "notificationSettings.taskbarFlash": "Blinken der Taskleiste",
     "notificationSettings.popUps": "Pop-ups",
     "notificationSettings.popUpNotifications": "Pop-up-Benachrichtigungen",
     "notificationSettings.whichNotificationsShowASystemPopUp":
@@ -5170,8 +5169,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.pushNotificationsPermission":
         "Berechtigung für Push-Benachrichtigungen",
     "settingsSearch.notificationSound": "Benachrichtigungston",
-    "settingsSearch.desktopAlertsPopUpAndTaskbar":
-        "Desktop-Hinweise (Pop-up und Blinken der Taskleiste)",
+    "settingsSearch.taskbarFlash": "Blinken der Taskleiste",
     "settingsSearch.popUpNotifications": "Pop-up-Benachrichtigungen",
     "settingsSearch.quietOnMyOtherDevices": "Auf meinen anderen Geräten leise",
     "settingsSearch.privateReadReceipts": "Private Lesebestätigungen",

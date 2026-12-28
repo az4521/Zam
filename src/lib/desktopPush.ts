@@ -81,6 +81,14 @@ export function onDesktopPushOpen(cb: (hash: string) => void): () => void {
     return bridge()?.onOpen(cb) ?? (() => {});
 }
 
+/** Pushes that arrive while Zam runs, as the gateway's JSON. Returns an
+ *  unsubscribe. */
+export function onDesktopPushMessage(
+    cb: (message: string) => void,
+): () => void {
+    return bridge()?.onMessage?.(cb) ?? (() => {});
+}
+
 /** A reply typed into a notification that was shown before Zam opened. */
 export interface DesktopPushReply {
     roomId: string;

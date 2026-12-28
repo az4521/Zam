@@ -1816,6 +1816,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.test": "テスト通知",
     "notificationSettings.testHint":
         "今すぐ通知を 1 件表示し、システムが Zam の通知を許可しているか確認します。",
+    "notificationSettings.testPopUpsOff":
+        "ポップアップ通知が「なし」に設定されているため、メッセージの通知は表示されません。",
     "notificationSettings.testSend": "送信",
     "notificationSettings.testBody": "Zam の通知は正常に動作しています。",
     "notificationSettings.testFailed":
@@ -1860,10 +1862,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.playASoundForLoudNotifications":
         "大きな通知で音を鳴らす",
     "notificationSettings.desktopAlerts": "デスクトップのアラート",
-    "notificationSettings.popUpAndTaskbarFlash":
-        "ポップアップとタスクバーの点滅",
-    "notificationSettings.whichNotificationsShowASystemPop":
-        "Zam がバックグラウンドのとき",
+    "notificationSettings.taskbarFlash": "タスクバーの点滅",
     "notificationSettings.popUps": "ポップアップ",
     "notificationSettings.popUpNotifications": "ポップアップ通知",
     "notificationSettings.whichNotificationsShowASystemPopUp":
@@ -4537,8 +4536,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.customEmotes": "カスタム絵文字",
     "settingsSearch.pushNotificationsPermission": "プッシュ通知の権限",
     "settingsSearch.notificationSound": "通知音",
-    "settingsSearch.desktopAlertsPopUpAndTaskbar":
-        "デスクトップ通知(ポップアップとタスクバーの点滅)",
+    "settingsSearch.taskbarFlash": "タスクバーの点滅",
     "settingsSearch.popUpNotifications": "ポップアップ通知",
     "settingsSearch.quietOnMyOtherDevices": "他のデバイスでは静かに",
     "settingsSearch.privateReadReceipts": "プライベート既読通知",

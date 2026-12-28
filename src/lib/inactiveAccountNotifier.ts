@@ -1,7 +1,9 @@
 // Notifications for the accounts signed in here that are NOT the active one,
 // while the app is open (desktop, and browsers without web push: there the
 // service worker covers them). Only the active account runs a client, so each
-// other account polls the server's own notification list instead.
+// other account polls the server's own notification list instead. Where the
+// desktop app gets pushes, they are shown as they arrive: sooner, and also when
+// the server's list lacks the message. The two share the list of shown events.
 //
 // Deliberately not /sync: a sync for another account's device would consume
 // its to-device messages (room keys among them), which its own session then
@@ -14,11 +16,13 @@ import { refreshInactiveAccount } from "$lib/inactiveAccountTokens";
 import { decryptHeadless } from "$lib/pushDecryptHeadless";
 import {
     isLoudNotification,
+    parsePushedEvent,
     pickNewNotifications,
     type ServerNotification,
 } from "$lib/utils/accountNotifications";
 import {
     createBoundedIdSet,
+    isTooOldToAlert,
     type BoundedIdSet,
 } from "$lib/utils/notifyDecrypted";
 import type { StoredAccount } from "$lib/utils/accounts";
@@ -44,6 +48,8 @@ export interface InactiveAccountNotifierOptions {
     accounts: () => readonly StoredAccount[];
     activeUserId: () => string | null;
     post: (notice: AccountNotice) => void;
+    /** Subscribe to the pushes that reach the running app, as JSON. */
+    onPush?: (cb: (message: string) => void) => () => void;
     /** Between two polls of one account. */
     intervalMs?: number;
 }
@@ -134,23 +140,87 @@ export function startInactiveAccountNotifier(
         schedule();
     };
 
+    /** GET as the account, with its token refreshed first if it has to be. */
+    async function getRefreshed(
+        account: StoredAccount,
+        state: AccountState,
+        path: string,
+    ): Promise<{ account: StoredAccount; res: Response }> {
+        const res = await get(account, path);
+        if (res.status !== 401 || !account.oauth) return { account, res };
+        const fresh = await refreshInactiveAccount(
+            account.userId,
+            account.accessToken,
+        );
+        if (fresh.accessToken === null) {
+            if (fresh.refused) return { account, res };
+            throw new Error("token refresh failed");
+        }
+        account = { ...account, accessToken: fresh.accessToken };
+        state.token = fresh.accessToken;
+        return { account, res: await get(account, path) };
+    }
+
+    async function pushed(message: string) {
+        const push = parsePushedEvent(message);
+        if (!push) return;
+        const { roomId, eventId } = push;
+        let account = opts
+            .accounts()
+            .find(
+                (a) => a.pushTag === push.account || a.userId === push.account,
+            );
+        // The open account's messages come with its sync.
+        if (!account || account.userId === opts.activeUserId()) return;
+        // An account added since the last tick has no state yet.
+        if (!states.has(account.userId)) tick();
+        const state = states.get(account.userId);
+        if (!state || state.shown.has(eventId)) return;
+
+        let event: ServerNotification["event"] = { event_id: eventId };
+        try {
+            const got = await getRefreshed(
+                account,
+                state,
+                `/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/event/${encodeURIComponent(eventId)}`,
+            );
+            account = got.account;
+            if (got.res.status === 403 || got.res.status === 404) {
+                // An invite: only the server's list has it.
+                state.nextAt = Date.now();
+                schedule();
+                return;
+            }
+            if (!got.res.ok) throw new Error(`HTTP ${got.res.status}`);
+            event = {
+                ...((await got.res.json()) as ServerNotification["event"]),
+                event_id: eventId,
+            };
+        } catch (err) {
+            // Shown without its text, rather than not at all.
+            console.warn("[notifications] could not read a push:", err);
+        }
+        if (event?.sender === account.userId) return;
+        // A push server hands over what it kept while this device was away.
+        if (isTooOldToAlert(event?.origin_server_ts as number, Date.now()))
+            return;
+        // The poll, or a second copy of the push, may have been quicker.
+        if (state.shown.has(eventId)) return;
+        state.shown.add(eventId);
+        const notice = await describe(account, { room_id: roomId, event });
+        if (stopped || opts.activeUserId() === account.userId) return;
+        if (notice) opts.post({ ...notice, loud: push.loud });
+    }
+
     async function poll(account: StoredAccount, state: AccountState) {
         try {
-            const path = "/_matrix/client/v3/notifications?limit=20";
-            let res = await get(account, path);
-            if (res.status === 401 && account.oauth) {
-                const fresh = await refreshInactiveAccount(
-                    account.userId,
-                    account.accessToken,
-                );
-                if (fresh.accessToken !== null) {
-                    account = { ...account, accessToken: fresh.accessToken };
-                    state.token = fresh.accessToken;
-                    res = await get(account, path);
-                } else if (!fresh.refused) {
-                    throw new Error("token refresh failed");
-                }
-            }
+            const got = await getRefreshed(
+                account,
+                state,
+                "/_matrix/client/v3/notifications?limit=20",
+            );
+            account = got.account;
+            const { res } = got;
             if (res.status === 401) {
                 state.rejected = true;
                 return;
@@ -170,6 +240,8 @@ export function startInactiveAccountNotifier(
             state.cursor = cursor;
             for (const n of fresh) {
                 const id = n.event?.event_id as string;
+                // A push may have shown it since the list was read.
+                if (state.shown.has(id)) continue;
                 state.shown.add(id);
                 if (stopped || opts.activeUserId() === account.userId) return;
                 const notice = await describe(account, n);
@@ -178,7 +250,10 @@ export function startInactiveAccountNotifier(
             }
             state.failures = 0;
             state.nextAt = Date.now() + interval;
-        } catch {
+        } catch (err) {
+            // Once per outage. No account name: logs get shared.
+            if (state.failures === 0)
+                console.warn("[notifications] could not poll an account:", err);
             state.failures++;
             state.nextAt =
                 Date.now() +
@@ -277,8 +352,10 @@ export function startInactiveAccountNotifier(
     }
 
     tick();
+    const unsubscribe = opts.onPush?.((message) => void pushed(message));
     return () => {
         stopped = true;
+        unsubscribe?.();
         clearTimeout(timer);
     };
 }

@@ -60,6 +60,60 @@ export function pickNewNotifications(
     return { fresh, cursor: newest };
 }
 
+/** A message a push gateway told this device about. */
+export interface PushedEvent {
+    roomId: string;
+    eventId: string;
+    /** The account's push tag, or its user id from an old pusher. */
+    account: string;
+    loud: boolean;
+}
+
+/**
+ * The event a gateway's push names, or null for anything else (a badge
+ * refresh, or one that does not say whose it is). Reads the account from the
+ * places unwrapPushPayload in static/sw.js does.
+ */
+export function parsePushedEvent(raw: string): PushedEvent | null {
+    const isObject = (v: unknown): v is Record<string, unknown> =>
+        typeof v === "object" && v !== null && !Array.isArray(v);
+    let json: unknown;
+    try {
+        json = JSON.parse(raw);
+    } catch {
+        return null;
+    }
+    if (!isObject(json)) return null;
+    const n = isObject(json.notification) ? json.notification : json;
+    const devices = (Array.isArray(n.devices) ? n.devices : []).filter(
+        isObject,
+    );
+    const account = [
+        n,
+        json,
+        ...devices.map((d) => isObject(d.data) && d.data.default_payload),
+    ]
+        .filter(isObject)
+        .flatMap((o) => [o.zam_tag, o.zam_account])
+        .find((v): v is string => typeof v === "string" && v !== "");
+    if (
+        !account ||
+        typeof n.room_id !== "string" ||
+        !n.room_id ||
+        typeof n.event_id !== "string" ||
+        !n.event_id
+    )
+        return null;
+    return {
+        roomId: n.room_id,
+        eventId: n.event_id,
+        account,
+        // "event_id_only" pushes carry no tweaks. Servers send "low" for a
+        // message without a sound.
+        loud: n.prio !== "low",
+    };
+}
+
 /** Whether the push actions ask for a sound (the "loud" tier). */
 export function isLoudNotification(actions: unknown): boolean {
     return (

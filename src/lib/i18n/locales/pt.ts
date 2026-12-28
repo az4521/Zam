@@ -2099,6 +2099,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.test": "Notificação de teste",
     "notificationSettings.testHint":
         "Mostra uma agora para verificar se o seu sistema permite as notificações do Zam.",
+    "notificationSettings.testPopUpsOff":
+        "As notificações em pop-up estão em “Nenhuma”, então as mensagens não mostrarão nenhuma.",
     "notificationSettings.testSend": "Enviar",
     "notificationSettings.testBody":
         "As notificações do Zam estão funcionando.",
@@ -2144,10 +2146,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.playASoundForLoudNotifications":
         "Tocar um som para notificações com som",
     "notificationSettings.desktopAlerts": "Alertas do desktop",
-    "notificationSettings.popUpAndTaskbarFlash":
-        "Pop-up e piscar da barra de tarefas",
-    "notificationSettings.whichNotificationsShowASystemPop":
-        "Enquanto o Zam está em segundo plano",
+    "notificationSettings.taskbarFlash": "Piscar da barra de tarefas",
     "notificationSettings.popUps": "Pop-ups",
     "notificationSettings.popUpNotifications": "Notificações em pop-up",
     "notificationSettings.whichNotificationsShowASystemPopUp":
@@ -5168,8 +5167,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.pushNotificationsPermission":
         "Permissão de notificações push",
     "settingsSearch.notificationSound": "Som de notificação",
-    "settingsSearch.desktopAlertsPopUpAndTaskbar":
-        "Alertas do desktop (pop-up e piscar da barra de tarefas)",
+    "settingsSearch.taskbarFlash": "Piscar da barra de tarefas",
     "settingsSearch.popUpNotifications": "Notificações em pop-up",
     "settingsSearch.quietOnMyOtherDevices":
         "Silêncio nos meus outros dispositivos",

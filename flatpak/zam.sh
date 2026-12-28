@@ -4,11 +4,6 @@
 # the desktop file, so the compositor shows the right icon and name.
 export TMPDIR="${XDG_RUNTIME_DIR}/app/${FLATPAK_ID}"
 export CHROME_DESKTOP=moe.crafty.matrix.desktop
-# In a Flatpak, libnotify posts through the notification portal, where a stored
-# "no" or a portal backend that drops one goes unseen, and before Plasma 6.4.1
-# a click never came back. Post straight to the desktop's notification service
-# instead, which the manifest allows (org.freedesktop.Notifications).
-export NOTIFY_IGNORE_PORTAL="${NOTIFY_IGNORE_PORTAL:-1}"
 # NVIDIA hardware video decode goes through nvidia-vaapi-driver, which libva
 # won't choose on its own. Only force it when every render node is NVIDIA, so
 # hybrid laptops keep the integrated GPU's driver for the node Chromium

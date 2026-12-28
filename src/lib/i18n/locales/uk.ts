@@ -2131,6 +2131,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.test": "Тестове сповіщення",
     "notificationSettings.testHint":
         "Показує сповіщення зараз, щоб перевірити, чи дозволяє система сповіщення від Zam.",
+    "notificationSettings.testPopUpsOff":
+        "Для спливаючих сповіщень вибрано «Жодних», тому повідомлення їх не показуватимуть.",
     "notificationSettings.testSend": "Надіслати",
     "notificationSettings.testBody": "Сповіщення від Zam працюють.",
     "notificationSettings.testFailed":
@@ -2174,9 +2176,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.playASoundForLoudNotifications":
         "Відтворювати звук для гучних сповіщень",
     "notificationSettings.desktopAlerts": "Сповіщення на комп’ютері",
-    "notificationSettings.popUpAndTaskbarFlash":
-        "Спливаюче вікно та мигання на панелі завдань",
-    "notificationSettings.whichNotificationsShowASystemPop": "Поки Zam у фоні",
+    "notificationSettings.taskbarFlash": "Мигання на панелі завдань",
     "notificationSettings.popUps": "Спливаючі вікна",
     "notificationSettings.popUpNotifications": "Спливаючі сповіщення",
     "notificationSettings.whichNotificationsShowASystemPopUp":
@@ -5128,8 +5128,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.customEmotes": "Власні емодзі",
     "settingsSearch.pushNotificationsPermission": "Дозвіл на push-сповіщення",
     "settingsSearch.notificationSound": "Звук сповіщення",
-    "settingsSearch.desktopAlertsPopUpAndTaskbar":
-        "Сповіщення на комп’ютері (спливаюче вікно та мигання на панелі завдань)",
+    "settingsSearch.taskbarFlash": "Мигання на панелі завдань",
     "settingsSearch.popUpNotifications": "Спливаючі сповіщення",
     "settingsSearch.quietOnMyOtherDevices": "Тиша на моїх інших пристроях",
     "settingsSearch.privateReadReceipts": "Приватні підтвердження прочитання",

@@ -782,11 +782,15 @@ export const settingsState = $state({
      *  sound and push delivery. Off unregisters this device's pusher; other
      *  devices and the account's push rules are untouched. */
     deviceNotifications: readBool("deviceNotifications", true),
-    /** Device-global: which notifications raise the OS pop-up and taskbar
-     *  flash: "loud" (sound tweak only), "all" (loud + silent, the default) or
+    /** Device-global: which notifications raise the OS pop-up: "loud" (sound tweak only), "all" (loud + silent, the default) or
      *  "none". Device-local by design (readString/writeString, never scoped):
      *  it is a per-machine call, like hideNotificationBody. */
     desktopAlertMode: normalizeDesktopAlertMode(readString("desktopAlertMode")),
+    /** The same choice for the taskbar flash. One setting used to cover both,
+     *  so until this one is chosen it follows what was stored there. */
+    taskbarFlashMode: normalizeDesktopAlertMode(
+        readString("taskbarFlashMode") ?? readString("desktopAlertMode"),
+    ),
     /** Keep the mobile room-list drawer open after navigating (Home, spaces,
      *  rooms) instead of auto-closing it. */
     keepSidebarOpen: readBool(
@@ -2115,7 +2119,15 @@ export function setDeviceNotifications(value: boolean): void {
     writeBool("deviceNotifications", value);
 }
 
+export function setTaskbarFlashMode(value: DesktopAlertMode): void {
+    const next = normalizeDesktopAlertMode(value);
+    settingsState.taskbarFlashMode = next;
+    writeString("taskbarFlashMode", next);
+}
+
 export function setDesktopAlertMode(value: DesktopAlertMode): void {
+    // Or a taskbar setting never chosen would change with it at the next start.
+    setTaskbarFlashMode(settingsState.taskbarFlashMode);
     const next = normalizeDesktopAlertMode(value);
     settingsState.desktopAlertMode = next;
     writeString("desktopAlertMode", next);

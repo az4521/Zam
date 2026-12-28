@@ -43,8 +43,13 @@ shows each push's path and the page's stage timings.
 
 ## Push on the Linux desktop
 
-Opt-in, and only for when Zam is **quit**: a running Zam syncs, and polls its other accounts. The
-user's UnifiedPush distributor (KUnifiedPush on KDE) delivers over D-Bus.
+Opt-in. It starts Zam when it is **quit**. A running Zam syncs its open account and ignores that
+account's pushes; a push for another account goes to the page (`desktop-push:message`), where
+`inactiveAccountNotifier.ts` fetches the event and shows it. That notifier also polls each other
+account's `/notifications` every 30 s, for those without push; both share the list of shown events.
+continuwuity has no `/notifications` (404), so there only pushes can show another account's messages.
+Main keeps pushes that arrive while no page takes them (a start, an account switch). The user's
+UnifiedPush distributor (KUnifiedPush on KDE) delivers over D-Bus.
 
 - `electron/unifiedPush.cjs` speaks the D-Bus protocol: version 2, falling back to 1.
 - `electron/desktopPush.cjs` holds the setting and the registrations in `userData`
@@ -69,10 +74,13 @@ user's UnifiedPush distributor (KUnifiedPush on KDE) delivers over D-Bus.
   Linux notification can only be clicked while the process that showed it runs). A click, or the user
   opening Zam, turns it into the normal app (`startFullApp` in `main.cjs`).
 
-Notifications Zam posts while it runs go through libnotify. In a Flatpak that would use the
-notification portal; `flatpak/zam.sh` sets `NOTIFY_IGNORE_PORTAL` so that they go to
-`org.freedesktop.Notifications` directly. One the system refuses is logged (`[notify]`), and
-Settings > Notifications has a test that says so.
+Notifications Zam posts while it runs go through libnotify, which in a Flatpak uses the
+notification portal, the same as those of a push-started process. One the system refuses is logged
+(`[notify]`), and Settings > Notifications has a test that says so. One that Zam itself holds back
+logs its reason (`[notifications] not shown`, `notShown` in `AppShell.svelte`).
+
+Pop-ups (`desktopAlertMode`) and the taskbar flash (`taskbarFlashMode`) are separate settings, for the
+whole device. They apply while Zam runs; a push that starts a quit Zam does not look at them.
 
 ## Push on Windows
 

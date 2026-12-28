@@ -1949,6 +1949,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.test": "Notificación de prueba",
     "notificationSettings.testHint":
         "Muestra una ahora para comprobar que tu sistema permite las notificaciones de Zam.",
+    "notificationSettings.testPopUpsOff":
+        "Las notificaciones emergentes están en «Ninguna», así que los mensajes no mostrarán ninguna.",
     "notificationSettings.testSend": "Enviar",
     "notificationSettings.testBody": "Las notificaciones de Zam funcionan.",
     "notificationSettings.testFailed":
@@ -1993,10 +1995,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.playASoundForLoudNotifications":
         "Reproducir un sonido para las notificaciones sonoras",
     "notificationSettings.desktopAlerts": "Alertas de escritorio",
-    "notificationSettings.popUpAndTaskbarFlash":
-        "Ventana emergente y parpadeo de la barra de tareas",
-    "notificationSettings.whichNotificationsShowASystemPop":
-        "Mientras Zam está en segundo plano",
+    "notificationSettings.taskbarFlash": "Parpadeo de la barra de tareas",
     "notificationSettings.popUps": "Ventanas emergentes",
     "notificationSettings.popUpNotifications": "Notificaciones emergentes",
     "notificationSettings.whichNotificationsShowASystemPopUp":
@@ -5200,8 +5199,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.pushNotificationsPermission":
         "Permiso de notificaciones push",
     "settingsSearch.notificationSound": "Sonido de notificación",
-    "settingsSearch.desktopAlertsPopUpAndTaskbar":
-        "Alertas de escritorio (ventana emergente y parpadeo de la barra de tareas)",
+    "settingsSearch.taskbarFlash": "Parpadeo de la barra de tareas",
     "settingsSearch.popUpNotifications": "Notificaciones emergentes",
     "settingsSearch.quietOnMyOtherDevices":
         "Silencio en mis otros dispositivos",

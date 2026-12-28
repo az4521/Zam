@@ -306,6 +306,16 @@ contextBridge.exposeInMainWorld("desktop", {
             ipcRenderer.on("desktop-push:open", h);
             return () => ipcRenderer.removeListener("desktop-push:open", h);
         },
+        // A push that arrived while Zam runs, as JSON.
+        onMessage: (cb) => {
+            const h = (_e, message) => cb(message);
+            ipcRenderer.on("desktop-push:message", h);
+            ipcRenderer.send("desktop-push:takes-messages", true);
+            return () => {
+                ipcRenderer.removeListener("desktop-push:message", h);
+                ipcRenderer.send("desktop-push:takes-messages", false);
+            };
+        },
         // A reply typed into such a notification.
         onReply: (cb) => {
             const h = (_e, reply) => cb(reply);

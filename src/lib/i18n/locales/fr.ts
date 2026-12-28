@@ -1921,6 +1921,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.test": "Notification de test",
     "notificationSettings.testHint":
         "En affiche une maintenant pour vérifier que votre système autorise celles de Zam.",
+    "notificationSettings.testPopUpsOff":
+        "Les notifications contextuelles sont réglées sur « Aucune », les messages n’en afficheront donc pas.",
     "notificationSettings.testSend": "Envoyer",
     "notificationSettings.testBody": "Les notifications de Zam fonctionnent.",
     "notificationSettings.testFailed":
@@ -1965,10 +1967,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.playASoundForLoudNotifications":
         "Jouer un son pour les notifications sonores",
     "notificationSettings.desktopAlerts": "Alertes du bureau",
-    "notificationSettings.popUpAndTaskbarFlash":
-        "Fenêtre contextuelle et clignotement de la barre des tâches",
-    "notificationSettings.whichNotificationsShowASystemPop":
-        "Quand Zam est en arrière-plan",
+    "notificationSettings.taskbarFlash": "Clignotement de la barre des tâches",
     "notificationSettings.popUps": "Fenêtres contextuelles",
     "notificationSettings.popUpNotifications": "Notifications contextuelles",
     "notificationSettings.whichNotificationsShowASystemPopUp":
@@ -5145,8 +5144,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.pushNotificationsPermission":
         "Autorisation des notifications push",
     "settingsSearch.notificationSound": "Son des notifications",
-    "settingsSearch.desktopAlertsPopUpAndTaskbar":
-        "Alertes du bureau (fenêtre et clignotement de la barre des tâches)",
+    "settingsSearch.taskbarFlash": "Clignotement de la barre des tâches",
     "settingsSearch.popUpNotifications": "Notifications contextuelles",
     "settingsSearch.quietOnMyOtherDevices": "Silence sur mes autres appareils",
     "settingsSearch.privateReadReceipts": "Accusés de lecture privés",

@@ -1936,6 +1936,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.test": "测试通知",
     "notificationSettings.testHint":
         "立即显示一条通知，检查系统是否允许 Zam 发送通知。",
+    "notificationSettings.testPopUpsOff":
+        "弹窗通知已设为“无”，因此消息不会弹出通知。",
     "notificationSettings.testSend": "发送",
     "notificationSettings.testBody": "Zam 的通知工作正常。",
     "notificationSettings.testFailed": "系统未显示该通知（{reason}）。",
@@ -1975,8 +1977,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.notificationSound": "通知声音",
     "notificationSettings.playASoundForLoudNotifications": "为响铃通知播放声音",
     "notificationSettings.desktopAlerts": "桌面提醒",
-    "notificationSettings.popUpAndTaskbarFlash": "弹窗和任务栏闪烁",
-    "notificationSettings.whichNotificationsShowASystemPop": "Zam 在后台运行时",
+    "notificationSettings.taskbarFlash": "任务栏闪烁",
     "notificationSettings.popUps": "弹窗",
     "notificationSettings.popUpNotifications": "弹窗通知",
     "notificationSettings.whichNotificationsShowASystemPopUp":
@@ -4641,8 +4642,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.customEmotes": "自定义表情",
     "settingsSearch.pushNotificationsPermission": "推送通知权限",
     "settingsSearch.notificationSound": "通知声音",
-    "settingsSearch.desktopAlertsPopUpAndTaskbar":
-        "桌面提醒（弹窗和任务栏闪烁）",
+    "settingsSearch.taskbarFlash": "任务栏闪烁",
     "settingsSearch.popUpNotifications": "弹窗通知",
     "settingsSearch.quietOnMyOtherDevices": "我的其他设备保持安静",
     "settingsSearch.privateReadReceipts": "私密已读回执",

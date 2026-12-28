@@ -2021,6 +2021,8 @@ export const en = {
     "notificationSettings.test": "Test notification",
     "notificationSettings.testHint":
         "Shows one now, to check that your system lets Zam post them.",
+    "notificationSettings.testPopUpsOff":
+        "Pop-up notifications are set to None, so messages will not show one.",
     "notificationSettings.testSend": "Send",
     "notificationSettings.testBody": "Notifications from Zam are working.",
     "notificationSettings.testFailed":
@@ -2065,9 +2067,7 @@ export const en = {
     "notificationSettings.playASoundForLoudNotifications":
         "Play a sound for loud notifications",
     "notificationSettings.desktopAlerts": "Desktop alerts",
-    "notificationSettings.popUpAndTaskbarFlash": "Pop-up and taskbar flash",
-    "notificationSettings.whichNotificationsShowASystemPop":
-        "While Zam is in the background",
+    "notificationSettings.taskbarFlash": "Taskbar flash",
     "notificationSettings.popUps": "Pop-ups",
     "notificationSettings.popUpNotifications": "Pop-up notifications",
     "notificationSettings.whichNotificationsShowASystemPopUp":
@@ -5079,8 +5079,7 @@ export const en = {
     "settingsSearch.pushNotificationsPermission":
         "Push notifications permission",
     "settingsSearch.notificationSound": "Notification sound",
-    "settingsSearch.desktopAlertsPopUpAndTaskbar":
-        "Desktop alerts (pop-up and taskbar flash)",
+    "settingsSearch.taskbarFlash": "Taskbar flash",
     "settingsSearch.popUpNotifications": "Pop-up notifications",
     "settingsSearch.quietOnMyOtherDevices": "Quiet on my other devices",
     "settingsSearch.privateReadReceipts": "Private read receipts",

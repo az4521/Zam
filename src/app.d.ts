@@ -584,6 +584,7 @@ declare global {
                     ) => void,
                 ) => () => void;
                 onOpen: (cb: (hash: string) => void) => () => void;
+                onMessage?: (cb: (message: string) => void) => () => void;
                 onReply?: (
                     cb: (
                         reply: import("$lib/desktopPush").DesktopPushReply,

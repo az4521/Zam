@@ -253,7 +253,7 @@ const SSO_DONE_PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>Z
 function handleSsoCallback(reqUrl) {
     if (!mainWindow) return;
     mainWindow.webContents.send("sso:callback", reqUrl);
-    showWindow();
+    showWindow("sign-in finished");
 }
 
 // The renderer opens its sign-in page (OAuth or SSO) here. The general link
@@ -436,8 +436,10 @@ function startServer() {
     });
 }
 
-function showWindow() {
+/** `why` goes to the log, for "Zam took the focus by itself" reports. */
+function showWindow(why) {
     if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainLog.info("window brought up", why);
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
     mainWindow.focus();
@@ -445,7 +447,7 @@ function showWindow() {
 
 // The renderer asks for this when a call notification is clicked while the
 // window is hidden in the tray.
-ipcMain.on("show-window", showWindow);
+ipcMain.on("show-window", () => showWindow("the page asked"));
 
 // The call's pop-out (preload callPip). Sizes are clamped to what a pop-out
 // can sensibly be; anything else is ignored.
@@ -1299,13 +1301,32 @@ const desktopPush = createPush({
         const own = await proxyManager.accountSession(userId);
         return (own ?? net).fetch(url, init);
     },
-    // While Zam runs it syncs, and polls its other accounts, so only a
-    // push-started process has any use for the message.
-    onMessage: (message) => pushWake?.push(message),
+    // The full app syncs its open account; the page shows those of the others
+    // (src/lib/inactiveAccountNotifier.ts).
+    onMessage: (message) => {
+        if (pushWake) void pushWake.push(message);
+        else pushToPage(message.toString("utf8"));
+    },
     onStatus: (status) => {
         if (mainWindow && !mainWindow.isDestroyed())
             mainWindow.webContents.send("desktop-push:status", status);
     },
+});
+// Kept while no page takes them: at a start, or while accounts are switched.
+const MAX_WAITING_PUSHES = 50;
+let pageTakesPushes = false;
+let waitingPushes = [];
+function pushToPage(message) {
+    if (pageTakesPushes && mainWindow && !mainWindow.isDestroyed())
+        mainWindow.webContents.send("desktop-push:message", message);
+    else waitingPushes = [...waitingPushes, message].slice(-MAX_WAITING_PUSHES);
+}
+ipcMain.on("desktop-push:takes-messages", (_e, takes) => {
+    pageTakesPushes = !!takes;
+    if (!takes) return;
+    const waiting = waitingPushes;
+    waitingPushes = [];
+    waiting.forEach(pushToPage);
 });
 ipcMain.handle("desktop-push:info", () => desktopPush.info());
 // Linux only: a registration for each account (desktopPush.cjs).
@@ -1438,7 +1459,7 @@ function openFromNotification(data) {
     // Already the full app: the page takes the room from the address the way it
     // does at a start.
     else if (mainWindow && !mainWindow.isDestroyed()) {
-        showWindow();
+        showWindow("push notification clicked");
         if (hash && !unsentReply)
             mainWindow.webContents.send("desktop-push:open", hash);
     } else startHash = hash;
@@ -1529,10 +1550,12 @@ async function startPushWake() {
     const forToast = activations.length > 0;
     takeActivations();
     try {
-        if (!(await desktopPush.listen()) && !forToast) app.quit();
+        const listening = await desktopPush.listen();
+        // Not once the user has opened Zam meanwhile.
+        if (!listening && !forToast && pushWake === wake) app.quit();
     } catch (err) {
         console.error("[push] could not take delivery:", err);
-        if (!forToast) app.quit();
+        if (!forToast && pushWake === wake) app.quit();
     }
 }
 
@@ -1582,7 +1605,7 @@ ipcMain.on("notify:show", (_e, payload) => {
     if (tagStr) notificationIdByTag.set(tagStr, id);
     trimLiveNotifications();
     n.on("click", () => {
-        showWindow();
+        showWindow("notification clicked");
         report("click");
     });
     n.on("failed", (_e, error) => {
@@ -3500,6 +3523,8 @@ async function createWindow() {
     // Restarted minimised: a taskbar button, not a window over the user's.
     // Windows and macOS minimise a never-shown window straight to the taskbar
     // or Dock; Linux window managers may ignore that for an unmapped window.
+    // Restarted while another app was in use: on screen again without the focus.
+    if (openAs === "inactive") mainWindow.showInactive();
     if (openAs === "minimized") {
         if (process.platform === "linux") mainWindow.showInactive();
         mainWindow.minimize();
@@ -3523,8 +3548,6 @@ async function createWindow() {
     // Windows resolves a taskbar button's icon through the Start-menu shortcut
     // registered for the app's AppUserModelID, and a stale shortcut (a dead
     // portable/temp-dir one, say) turns it blank. Pin the icon explicitly.
-    // Restarted while another app was in use: on screen again without the focus.
-    if (openAs === "inactive") mainWindow.showInactive();
     if (process.platform === "win32") {
         try {
             mainWindow.setAppDetails({
@@ -4073,7 +4096,7 @@ function createTray() {
     tray.setToolTip("Zam");
     tray.setContextMenu(
         Menu.buildFromTemplate([
-            { label: "Show", click: showWindow },
+            { label: "Show", click: () => showWindow("tray menu") },
             // Reachable when the window itself is drawn too badly to use.
             { label: "Repaint", click: repaintGpu },
             { type: "separator" },
@@ -4086,7 +4109,7 @@ function createTray() {
             },
         ]),
     );
-    tray.on("click", showWindow);
+    tray.on("click", () => showWindow("tray icon"));
 }
 
 // Single-instance: focus the existing window instead of launching a second copy.
@@ -4393,7 +4416,7 @@ function startApp() {
         }
         // The update we just started, up and waiting for this process to quit.
         if (argv.includes(AFTER_UPDATE_FLAG)) flatpakShell?.newVersionStarted();
-        else showWindow();
+        else showWindow("Zam was started again");
     });
 
     app.whenReady().then(() => {
@@ -4426,10 +4449,13 @@ function startApp() {
             return;
         }
         if (BrowserWindow.getAllWindows().length === 0) createWindow();
-        else showWindow();
+        else showWindow("app activated");
     });
 
     app.on("before-quit", () => {
+        // What asked for it, for "Zam closed itself" reports. No such line
+        // before the next start means a crash.
+        mainLog.info("quit", new Error("asked for by").stack);
         isQuitting = true;
         globalHotkeys.stop();
     });

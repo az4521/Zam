@@ -2104,6 +2104,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.test": "Тестовое уведомление",
     "notificationSettings.testHint":
         "Показывает уведомление сейчас, чтобы проверить, разрешает ли система уведомления от Zam.",
+    "notificationSettings.testPopUpsOff":
+        "Для всплывающих уведомлений выбрано «Нет», поэтому сообщения не будут их показывать.",
     "notificationSettings.testSend": "Отправить",
     "notificationSettings.testBody": "Уведомления от Zam работают.",
     "notificationSettings.testFailed":
@@ -2147,9 +2149,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.playASoundForLoudNotifications":
         "Проигрывать звук для громких уведомлений",
     "notificationSettings.desktopAlerts": "Оповещения на рабочем столе",
-    "notificationSettings.popUpAndTaskbarFlash":
-        "Всплывающее окно и мигание на панели задач",
-    "notificationSettings.whichNotificationsShowASystemPop": "Пока Zam в фоне",
+    "notificationSettings.taskbarFlash": "Мигание на панели задач",
     "notificationSettings.popUps": "Всплывающие окна",
     "notificationSettings.popUpNotifications": "Всплывающие уведомления",
     "notificationSettings.whichNotificationsShowASystemPopUp":
@@ -5134,8 +5134,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.pushNotificationsPermission":
         "Разрешение на push-уведомления",
     "settingsSearch.notificationSound": "Звук уведомления",
-    "settingsSearch.desktopAlertsPopUpAndTaskbar":
-        "Оповещения на рабочем столе (всплывающее окно и мигание на панели задач)",
+    "settingsSearch.taskbarFlash": "Мигание на панели задач",
     "settingsSearch.popUpNotifications": "Всплывающие уведомления",
     "settingsSearch.quietOnMyOtherDevices": "Тишина на моих других устройствах",
     "settingsSearch.privateReadReceipts": "Приватные отметки о прочтении",

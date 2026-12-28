@@ -31,10 +31,11 @@
     } from "$lib/utils/activeSession";
     import { validateKeyword } from "$lib/utils/keywordRules";
     import { changeDoNotDisturb } from "$lib/stores/presence.svelte";
-    import { showErrorToast } from "$lib/stores/toasts.svelte";
+    import { showErrorToast, showToast } from "$lib/stores/toasts.svelte";
     import {
         setActiveSessionGraceMs,
         setDesktopAlertMode,
+        setTaskbarFlashMode,
         setDeviceNotifications,
         settingsState,
     } from "$lib/stores/settings.svelte";
@@ -412,6 +413,10 @@
                 showErrorToast(
                     t("notificationSettings.testFailed", { reason }),
                 );
+        if (settingsState.desktopAlertMode === "none")
+            showToast(t("notificationSettings.testPopUpsOff"), {
+                tone: "accent",
+            });
     }
 
     const desktopPushNote = $derived.by(() => {
@@ -1203,25 +1208,35 @@
                     : t("notificationSettings.popUps")}
             </p>
             <SettingRow
-                title={taskbarFlash
-                    ? t("notificationSettings.popUpAndTaskbarFlash")
-                    : t("notificationSettings.popUpNotifications")}
-                hint={taskbarFlash
-                    ? t("notificationSettings.whichNotificationsShowASystemPop")
-                    : t(
-                          "notificationSettings.whichNotificationsShowASystemPopUp",
-                      )}
+                title={t("notificationSettings.popUpNotifications")}
+                hint={t(
+                    "notificationSettings.whichNotificationsShowASystemPopUp",
+                )}
             >
                 <OptionSelector
                     collapse
                     value={settingsState.desktopAlertMode}
                     options={alertModeOptions}
                     onChange={setDesktopAlertMode}
-                    ariaLabel={taskbarFlash
-                        ? t("notificationSettings.desktopAlerts")
-                        : t("notificationSettings.popUps")}
+                    ariaLabel={t("notificationSettings.popUpNotifications")}
                 />
             </SettingRow>
+            {#if taskbarFlash}
+                <SettingRow
+                    title={t("notificationSettings.taskbarFlash")}
+                    hint={t(
+                        "notificationSettings.whichNotificationsShowASystemPopUp",
+                    )}
+                >
+                    <OptionSelector
+                        collapse
+                        value={settingsState.taskbarFlashMode}
+                        options={alertModeOptions}
+                        onChange={setTaskbarFlashMode}
+                        ariaLabel={t("notificationSettings.taskbarFlash")}
+                    />
+                </SettingRow>
+            {/if}
         </section>
     {/if}
 
