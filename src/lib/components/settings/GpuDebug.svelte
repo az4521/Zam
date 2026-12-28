@@ -12,6 +12,8 @@
         type MemorySample,
     } from "$lib/utils/memorySeries";
     import { downloadObjectUrl } from "$lib/utils/saveFile";
+    import { settingsState } from "$lib/stores/settings.svelte";
+    import { richPresenceState } from "$lib/stores/richPresence.svelte";
 
     // Which video codecs decode and encode on the GPU, probed in the page so
     // the web and Android builds show them too. On desktop (window.desktop.gpu
@@ -268,6 +270,15 @@
             error = (e as Error)?.message ?? String(e);
         }
     }
+
+    // Whether anything tells the desktop side which games run.
+    const seesGames = $derived(
+        settingsState.richPresenceEnabled &&
+            (settingsState.richPresenceArrpc ||
+                settingsState.richPresenceSteam ||
+                (settingsState.richPresenceScan &&
+                    !richPresenceState.status?.scan.needsPermission)),
+    );
 
     async function setGameAuto(enabled: boolean) {
         const ga = report?.gameAuto;
@@ -556,6 +567,11 @@
                     {t("gpuDebug.gameAutoHint")}
                     {#if ga.pausedAtLaunch}{t("gpuDebug.gameAutoActive")}{/if}
                 </p>
+                {#if ga.enabled && !seesGames}
+                    <p class="text-xs text-zam-warning">
+                        {t("gpuDebug.gameAutoBlind")}
+                    </p>
+                {/if}
             {/snippet}
             <ToggleSwitch
                 checked={ga.enabled}

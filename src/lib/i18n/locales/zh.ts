@@ -590,7 +590,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.hardwareAccelerationHint": "视频黑屏时请关闭，需要重启",
     "gpuDebug.gameAuto": "游戏导致 GPU 崩溃时，不使用 GPU 重启",
     "gpuDebug.gameAutoHint":
-        "如果游戏运行期间GPU不断崩溃（游戏占满了显存），Zam会在关闭硬件加速的状态下重启，并在游戏关闭后重新开启并再次重启。需要在设置 > 常规中开启游戏检测。会等待通话结束。",
+        "如果游戏占满显存导致 Zam 的图形进程不断崩溃，Zam 会在不使用硬件加速的状态下重启，直到游戏关闭。下次该游戏一启动，Zam 就会立即重启。需要在设置 > 常规中开启游戏检测。会等待通话结束。",
+    "gpuDebug.gameAutoBlind":
+        "Zam 无法检测到你的游戏：请在设置 > 常规中开启游戏检测，并允许其请求的访问权限。",
     "gpuDebug.gameAutoActive": "在游戏关闭前不使用GPU运行。",
     "gpuDebug.nvidiaVideo": "NVIDIA 视频解码",
     "gpuDebug.nvidiaVideoHint": "自动模式使用 Vulkan，在 Wayland 下关闭",

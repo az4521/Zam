@@ -628,7 +628,9 @@ export const en = {
         "Turn off if videos are black. Needs a restart.",
     "gpuDebug.gameAuto": "Restart without the GPU if a game makes it crash",
     "gpuDebug.gameAutoHint":
-        "If the GPU keeps crashing while a game is running (the game holds its memory), Zam restarts without hardware acceleration and restarts again with it once the game closes. Needs game detection in Settings > General. Waits for the end of a call.",
+        "If a game takes the GPU's memory and Zam's graphics keep crashing, Zam restarts without hardware acceleration until the game closes. Next time, it restarts as soon as that game starts. Needs game detection in Settings > General. Waits for the end of a call.",
+    "gpuDebug.gameAutoBlind":
+        "Zam can't see your games: turn on game detection in Settings > General and allow any access it asks for.",
     "gpuDebug.gameAutoActive": "Running without the GPU until the game closes.",
     "gpuDebug.nvidiaVideo": "NVIDIA video decoding",
     "gpuDebug.nvidiaVideoHint":

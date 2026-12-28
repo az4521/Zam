@@ -623,7 +623,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "À désactiver si les vidéos sont noires. Redémarrage requis.",
     "gpuDebug.gameAuto": "Redémarrer sans le GPU si un jeu le fait planter",
     "gpuDebug.gameAutoHint":
-        "Si le GPU plante pendant qu'un jeu tourne (le jeu occupe sa mémoire), Zam redémarre sans accélération matérielle puis avec elle une fois le jeu fermé. Nécessite la détection des jeux dans Paramètres > Général. Attend la fin d'un appel.",
+        "Si un jeu occupe la mémoire du GPU et que l'affichage de Zam plante à répétition, Zam redémarre sans accélération matérielle jusqu'à la fermeture du jeu. La fois suivante, il redémarre dès le lancement de ce jeu. Nécessite la détection des jeux dans Paramètres > Général. Attend la fin d'un appel.",
+    "gpuDebug.gameAutoBlind":
+        "Zam ne voit pas vos jeux : activez la détection des jeux dans Paramètres > Général et autorisez l'accès demandé.",
     "gpuDebug.gameAutoActive":
         "Fonctionne sans GPU jusqu'à la fermeture du jeu.",
     "gpuDebug.restartToApply": "Redémarrez Zam pour appliquer ce changement.",

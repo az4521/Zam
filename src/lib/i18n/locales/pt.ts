@@ -614,7 +614,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Desative se os vídeos ficarem pretos. Requer reiniciar.",
     "gpuDebug.gameAuto": "Reiniciar sem a GPU se um jogo a fizer falhar",
     "gpuDebug.gameAutoHint":
-        "Se a GPU continuar falhando enquanto um jogo roda (o jogo ocupa a memória dela), o Zam reinicia sem aceleração de hardware e reinicia de novo com ela quando o jogo fechar. Requer a detecção de jogos em Configurações > Geral. Espera o fim de uma chamada.",
+        "Se um jogo ocupar a memória da GPU e os gráficos do Zam falharem repetidamente, o Zam reinicia sem aceleração de hardware até o jogo fechar. Na próxima vez, reinicia assim que esse jogo começar. Requer a detecção de jogos em Configurações > Geral. Espera o fim de uma chamada.",
+    "gpuDebug.gameAutoBlind":
+        "O Zam não consegue ver seus jogos: ative a detecção de jogos em Configurações > Geral e permita o acesso solicitado.",
     "gpuDebug.gameAutoActive": "Rodando sem GPU até o jogo fechar.",
     "gpuDebug.nvidiaVideo": "Decodificação de vídeo NVIDIA",
     "gpuDebug.nvidiaVideoHint":

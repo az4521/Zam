@@ -55,4 +55,4 @@ the next when it can't start, fails its self-test against the CPU engine, or can
 `stores/runningGames.ts` says whether a game is running, from the rich presence events (so only on the
 desktop app, with game detection, Steam or Discord presence on). It moves FastEnhancer off the GPU, and
 `gameQuiet.ts` stops CSS animations, silent looping videos and animated images while Zam isn't focused.
-`electron/gameGpuPause.cjs` is separate: it restarts Zam without the GPU after repeated GPU crashes.
+`electron/gameGpuPause.cjs` is separate: it restarts Zam without the GPU when a game keeps crashing it, and at once for a game that did before.

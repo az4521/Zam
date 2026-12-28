@@ -26,11 +26,12 @@ const game = (id = "g1", on = true) => ({
     source: "arrpc",
     presenceId: id,
     app: { id, name: id },
+    game: on,
     presence: on ? { type: 0 } : null,
 });
 
 describe("isGamePresence", () => {
-    it("counts playing, not listening or other sources", () => {
+    it("counts games, not players, editors or other sources", () => {
         expect(isGamePresence(game())).toBe(true);
         expect(
             isGamePresence({
@@ -42,8 +43,9 @@ describe("isGamePresence", () => {
         expect(
             isGamePresence({
                 source: "arrpc",
-                presenceId: "x",
-                presence: { type: 2 },
+                presenceId: "editor",
+                game: false,
+                presence: { type: 0 },
             }),
         ).toBe(false);
         expect(isGamePresence({ ...game(), source: "msc4544" })).toBe(false);
@@ -57,6 +59,7 @@ describe("createGameGpuPause", () => {
     let call: boolean;
     let writes: object[];
     let relaunches: number;
+    let known: string[];
     let timers: { at: number; fn: () => void; dead: boolean }[];
 
     const make = () =>
@@ -65,6 +68,7 @@ describe("createGameGpuPause", () => {
             pausedAtLaunch: () => paused,
             hardwareAccelerationOn: () => !paused,
             callActive: () => call,
+            crashers: () => known,
             writePrefs: (p: object) => writes.push(p),
             relaunch: () => relaunches++,
             now: () => t,
@@ -94,6 +98,7 @@ describe("createGameGpuPause", () => {
         call = false;
         writes = [];
         relaunches = 0;
+        known = [];
         timers = [];
     });
 
@@ -105,7 +110,63 @@ describe("createGameGpuPause", () => {
         advance(1000);
         p.onGpuExit();
         expect(relaunches).toBe(1);
+        expect(writes).toEqual([
+            { gameGpuCrashers: ["g1"] },
+            { gamePausedAt: t },
+        ]);
+    });
+
+    it("counts crashes from just before the game was noticed", () => {
+        const p = make();
+        p.onGpuExit();
+        p.onGpuExit();
+        advance(15_000);
+        p.onPresence(game());
+        expect(relaunches).toBe(1);
+    });
+
+    it("ignores crashes from long before the game", () => {
+        const p = make();
+        p.onGpuExit();
+        p.onGpuExit();
+        advance(PAUSE_WINDOW_MS + 1);
+        p.onPresence(game());
+        expect(relaunches).toBe(0);
+    });
+
+    it("pauses at once for a game that crashed the GPU before", () => {
+        known = ["g1"];
+        const p = make();
+        p.onPresence(game("other"));
+        expect(relaunches).toBe(0);
+        p.onPresence(game("g1"));
+        expect(relaunches).toBe(1);
         expect(writes).toEqual([{ gamePausedAt: t }]);
+    });
+
+    it("remembers a game whose crashes came during a call", () => {
+        known = ["old"];
+        call = true;
+        const p = make();
+        p.onPresence(game());
+        p.onGpuExit();
+        p.onGpuExit();
+        p.onGpuExit();
+        expect(relaunches).toBe(0);
+        expect(writes).toEqual([{ gameGpuCrashers: ["old", "g1"] }]);
+    });
+
+    it("keeps a held pause while the game's report changes hands", () => {
+        call = true;
+        const p = make();
+        p.onPresence(game("scan-1"));
+        p.onGpuExit();
+        p.onGpuExit();
+        p.onPresence(game("scan-1", false));
+        p.onPresence(game("socket-1"));
+        call = false;
+        p.onCallChange();
+        expect(relaunches).toBe(1);
     });
 
     it("ignores exits with no game, spread out, or the option off", () => {

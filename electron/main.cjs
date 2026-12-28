@@ -2189,6 +2189,10 @@ const gameGpuPause = createGameGpuPause({
     pausedAtLaunch: () => gamePausedAtLaunch,
     hardwareAccelerationOn: () => hardwareAccelerationAtLaunch,
     callActive: () => callActive,
+    crashers: () => {
+        const ids = readGpuPrefs().gameGpuCrashers;
+        return Array.isArray(ids) ? ids : [];
+    },
     writePrefs: writeGpuPrefs,
     relaunch: () => relaunchApp(),
     log: (msg) => mainLog.info("gameGpuPause", msg),
@@ -2197,8 +2201,12 @@ gameGpuPause.start();
 app.on("will-quit", () => gameGpuPause.stop());
 
 ipcMain.handle("gpu:set-game-auto", (_e, enabled) => {
-    // Turning it off while paused ends the pause on the next launch.
-    writeGpuPrefs({ gameGpuAuto: enabled ? true : undefined });
+    // Turning it off while paused ends the pause on the next launch, and
+    // forgets the games that crashed the GPU.
+    writeGpuPrefs({
+        gameGpuAuto: enabled ? true : undefined,
+        ...(enabled ? {} : { gameGpuCrashers: undefined }),
+    });
 });
 
 // Settings > Debug: Chromium's memory by process and allocator, plus each
@@ -2822,9 +2830,10 @@ app.on("child-process-gone", (_e, details) => {
 // A game holding the video memory: restart without the GPU while it runs
 // (opt-in, Settings > Debug). The game state is fed from rich presence.
 app.on("child-process-gone", (_e, details) => {
-    if (details.type !== "GPU") return;
-    if (details.reason === "clean-exit" || details.reason === "killed") return;
-    if (isRepaintExit()) return;
+    if (details.type !== "GPU" || isQuitting) return;
+    // "killed" counts: our own kills are repaints, and the rest are the
+    // system taking it down, which is what running out of memory looks like.
+    if (details.reason === "clean-exit" || isRepaintExit()) return;
     gameGpuPause.onGpuExit();
 });
 

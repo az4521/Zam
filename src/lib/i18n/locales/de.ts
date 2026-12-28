@@ -629,7 +629,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.gameAuto":
         "Ohne GPU neu starten, wenn ein Spiel sie abstürzen lässt",
     "gpuDebug.gameAutoHint":
-        "Stürzt die GPU ab, während ein Spiel läuft (das Spiel belegt ihren Speicher), startet Zam ohne Hardwarebeschleunigung neu und nach dem Ende des Spiels wieder mit. Benötigt die Spielerkennung unter Einstellungen > Allgemein. Wartet das Ende eines Anrufs ab.",
+        "Belegt ein Spiel den GPU-Speicher und stürzt Zams Grafik immer wieder ab, startet Zam ohne Hardwarebeschleunigung neu, bis das Spiel beendet ist. Beim nächsten Mal startet es neu, sobald dieses Spiel beginnt. Benötigt die Spielerkennung unter Einstellungen > Allgemein. Wartet das Ende eines Anrufs ab.",
+    "gpuDebug.gameAutoBlind":
+        "Zam kann deine Spiele nicht sehen: Aktiviere die Spielerkennung unter Einstellungen > Allgemein und erlaube den angeforderten Zugriff.",
     "gpuDebug.gameAutoActive": "Läuft ohne GPU, bis das Spiel beendet ist.",
     "gpuDebug.restartToApply": "Starte Zam neu, um diese Änderung anzuwenden.",
     "gpuDebug.restart": "Neu starten",

@@ -584,7 +584,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "動画が黒くなる場合はオフに。再起動が必要です。",
     "gpuDebug.gameAuto": "ゲームで GPU がクラッシュしたら GPU なしで再起動",
     "gpuDebug.gameAutoHint":
-        "ゲームの実行中にGPUがクラッシュし続ける場合（ゲームがGPUメモリを占有）、Zamはハードウェアアクセラレーションなしで再起動し、ゲーム終了後に再び有効にして再起動します。設定 > 一般のゲーム検出が必要です。通話の終了を待ちます。",
+        "ゲームがGPUメモリを占有してZamの描画が繰り返しクラッシュすると、ゲームが終了するまでハードウェアアクセラレーションなしで再起動します。次回からは、そのゲームが始まるとすぐに再起動します。設定 > 一般のゲーム検出が必要です。通話中は終了まで待ちます。",
+    "gpuDebug.gameAutoBlind":
+        "Zamがゲームを検出できません。設定 > 一般でゲーム検出をオンにし、求められたアクセスを許可してください。",
     "gpuDebug.gameAutoActive": "ゲームが終了するまでGPUなしで動作中です。",
     "gpuDebug.nvidiaVideo": "NVIDIA ビデオデコード",
     "gpuDebug.nvidiaVideoHint": "自動では Vulkan を使用 (Wayland ではオフ)",
