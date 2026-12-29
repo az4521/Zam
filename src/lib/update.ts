@@ -95,6 +95,7 @@ export function parseReleaseAssets(raw: unknown): ReleaseAsset[] {
                     typeof a.content_type === "string"
                         ? a.content_type
                         : undefined,
+                size: typeof a.size === "number" ? a.size : undefined,
             });
         }
     }

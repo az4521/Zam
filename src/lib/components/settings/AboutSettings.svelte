@@ -20,6 +20,7 @@
         type UpdateStatusInput,
         type UpdateStatusView,
     } from "$lib/utils/updateStatus";
+    import { updateAssetSize } from "$lib/utils/updateSize";
     import {
         isDesktopUpdater,
         desktopCheck,
@@ -82,6 +83,11 @@
     const view = $derived(
         updateStatusView({
             ...desktopStatus,
+            // The app-wide watch looks the size up.
+            size:
+                updateBannerState.status.version === desktopStatus.version
+                    ? updateBannerState.status.size
+                    : undefined,
             autoEnabled: settingsState.autoUpdateEnabled,
         }),
     );
@@ -202,6 +208,7 @@
                 ...androidStatus,
                 phase: "available",
                 version: result.latest,
+                size: updateAssetSize(result.assets ?? [], "shell", "android"),
             };
             // Auto-download only on a background (app-open) check when the
             // toggles allow it on this connection. A manual "Check for updates" tap stays confirm-

@@ -36,6 +36,7 @@ import {
     webBundleDownload,
 } from "$lib/androidWebBundle";
 import { pickApkAsset, versionCodeFromSemver } from "$lib/utils/androidUpdate";
+import { updateAssetSize } from "$lib/utils/updateSize";
 import { checkForUpdate, openReleasePage } from "$lib/update";
 import { settingsState } from "$lib/stores/settings.svelte";
 
@@ -96,6 +97,49 @@ export function dismissUpdateBanner(): void {
     updateBannerState.dismissed = true;
 }
 
+// Download sizes by "kind version", so repeated checks ask GitHub once.
+const knownSizes = new Map<string, number>();
+const SIZE_WAIT_MS = 4000;
+
+/**
+ * Bytes the offered update downloads, or undefined when the release list
+ * doesn't answer in time: the offer must not wait for a detail.
+ */
+async function offeredUpdateSize(
+    kind: "shell" | "bundle",
+    version: string | undefined,
+): Promise<number | undefined> {
+    if (!version) return undefined;
+    const key = `${kind} ${version}`;
+    const known = knownSizes.get(key);
+    if (known) return known;
+    const platform = isAndroidUpdater()
+        ? "android"
+        : (window.desktop?.pluginNative?.platform ?? "");
+    const lookup = checkForUpdate()
+        .then((info) => {
+            if (info.latest !== version) return undefined;
+            const size = updateAssetSize(info.assets ?? [], kind, platform);
+            if (size) knownSizes.set(key, size);
+            return size;
+        })
+        .catch(() => undefined);
+    const timeout = new Promise<undefined>((resolve) =>
+        setTimeout(() => resolve(undefined), SIZE_WAIT_MS),
+    );
+    return Promise.race([lookup, timeout]);
+}
+
+/** Desktop: add the size to an update the main process just offered. */
+async function addOfferedSize(): Promise<void> {
+    const { phase, kind, version } = updateBannerState.status;
+    if (phase !== "available") return;
+    const size = await offeredUpdateSize(kind ?? "shell", version);
+    const now = updateBannerState.status;
+    if (size && now.phase === "available" && now.version === version)
+        setStatus({ size });
+}
+
 /**
  * Android: whether a background check may download what it finds. On a metered
  * connection only with "Update on metered networks" on; otherwise the update
@@ -132,8 +176,12 @@ export async function androidBundleStep(
             setStatus({ phase: "downloaded", ...base });
             return true;
         }
-        setStatus({ phase: "available", ...base });
-        if (mode === "offer") return true;
+        if (mode === "offer") {
+            // Before the offer, not after: the phone's toast shows it once.
+            const size = await offeredUpdateSize("bundle", found.version);
+            setStatus({ phase: "available", size, ...base });
+            return true;
+        }
         setStatus({ phase: "downloading", percent: 0, ...base });
         await webBundleDownload((percent) =>
             setStatus({ phase: "downloading", percent }),
@@ -191,7 +239,11 @@ async function androidFlow(force: boolean): Promise<void> {
             setStatus({ phase: "downloaded", version: info.latest });
             return;
         }
-        setStatus({ phase: "available", version: info.latest });
+        setStatus({
+            phase: "available",
+            version: info.latest,
+            size: updateAssetSize(info.assets ?? [], "shell", "android"),
+        });
         if (!download) return;
         const url = pickApkAsset(info.assets ?? []);
         if (!url) {
@@ -219,7 +271,8 @@ async function androidFlow(force: boolean): Promise<void> {
 export function initUpdateWatch(): () => void {
     if (isDesktopUpdater()) {
         const unsub = onDesktopUpdateStatus((s) => {
-            setStatus(s);
+            setStatus({ size: undefined, ...s });
+            void addOfferedSize();
             void applyDownloadedUpdateWhenIdle();
         });
         // A download that finished while the user was busy applies at the first

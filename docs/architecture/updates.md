@@ -11,6 +11,10 @@ toast offers the download. Metered comes from the system: `electron/meteredNetwo
 unmetered on macOS) and `ApkUpdaterPlugin.isMetered` on Android, where a held download resumes once the
 phone is on an unmetered network. An APK downloaded earlier is found again after a restart (`downloadedApk`).
 
+The offer shows the download size when it is known (`addOfferedSize` in `stores/updateBanner.svelte.ts`). It is
+read from the release's asset list (`utils/updateSize.ts`), so it works with the shells already installed. A failed
+or slow lookup only leaves the size out. Linux installers have none: the page can't tell an AppImage from a Flatpak.
+
 **Desktop web bundles (no reinstall).** The desktop shell serves `build/` from a folder, so a release
 that only changes the web UI ships it as a signed bundle (`scripts/build-bundle.mjs` → `zam-bundle.json`
 
