@@ -143,13 +143,23 @@ export function cancelOffscreenImage(
  * ratio from them only while the image has something to load: without a `src`
  * WebKit draws one line of alt text instead, so every image above the view
  * shrank to that and grew again on the way back in, moving the timeline.
- * An inline style is always honoured.
+ * An inline style is always honoured. It also beats the picture's own ratio, so
+ * it comes off once the image loads (releaseShape).
  */
 function holdShape(node: HTMLImageElement) {
     const width = Number(node.getAttribute("width"));
     const height = Number(node.getAttribute("height"));
     if (width > 0 && height > 0)
         node.style.aspectRatio = `${width} / ${height}`;
+}
+
+/**
+ * Let a loaded image take its own ratio. The attributes come from the sender
+ * and can be wrong (a photo sent with its unrotated size), which left it small
+ * between empty bars.
+ */
+function releaseShape(node: HTMLImageElement) {
+    node.style.removeProperty("aspect-ratio");
 }
 
 /** Set on a timeline `<img>` that has nothing good to paint; see app.css. */
@@ -177,14 +187,18 @@ function brokenImageFlag(node: HTMLImageElement) {
         node.setAttribute(BROKEN_IMAGE_ATTR, "");
     };
     const clear = () => node.removeAttribute(BROKEN_IMAGE_ATTR);
+    const loaded = () => {
+        releaseShape(node);
+        clear();
+    };
     node.addEventListener("error", set);
-    node.addEventListener("load", clear);
+    node.addEventListener("load", loaded);
     return {
         set,
         clear,
         destroy() {
             node.removeEventListener("error", set);
-            node.removeEventListener("load", clear);
+            node.removeEventListener("load", loaded);
         },
     };
 }
