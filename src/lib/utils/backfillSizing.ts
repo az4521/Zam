@@ -10,9 +10,18 @@
 
 /** Visible messages to keep loaded above the viewport while scrolling up. */
 export const BACKFILL_BUFFER_ROWS = 30;
+/** The same where the timeline cancels shifts with its top spacer (WebKit).
+ *  Loaded rows above the view are what the spacer has to give: once a flick
+ *  has used them up, holding the view takes a scroll write, and that stops the
+ *  flick on iOS. */
+export const BACKFILL_BUFFER_ROWS_SPACER = 90;
 /** Visible messages one page aims to add: each lands in one frame, and ~28
  *  rows measured as a ~50ms frame, so pages stay below that. */
 export const BACKFILL_ROWS_PER_PAGE = 15;
+/** The same for the larger spacer buffer, which 15 at a time doesn't refill
+ *  between two flicks. Rows outside the window aren't mounted, so a page this
+ *  size doesn't cost a frame either. */
+export const BACKFILL_ROWS_PER_PAGE_SPACER = 40;
 export const BACKFILL_MIN_EVENTS = 15;
 export const BACKFILL_MAX_EVENTS = 300;
 /** Escalating page sizes when consecutive pages yield zero visible messages. */
@@ -29,9 +38,10 @@ export function nextBackfillLimit(
     _rowsNeeded: number,
     visibleRatio: number,
     emptyStreak = 0,
+    rowsPerPage = BACKFILL_ROWS_PER_PAGE,
 ): number {
     const ratioLimit = Math.ceil(
-        BACKFILL_ROWS_PER_PAGE / Math.max(visibleRatio, MIN_RATIO),
+        rowsPerPage / Math.max(visibleRatio, MIN_RATIO),
     );
     const streakFloor =
         emptyStreak > 0
