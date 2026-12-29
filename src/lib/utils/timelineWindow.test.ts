@@ -4,6 +4,7 @@ import {
     nextWindow,
     rowOffsets,
     rowsInRange,
+    tailWindow,
     windowAround,
 } from "./timelineWindow";
 
@@ -123,6 +124,22 @@ describe("nextWindow", () => {
             current: { start: 495, end: 515 },
         });
         expect(w).toEqual({ start: 0, end: 10 });
+    });
+});
+
+describe("tailWindow", () => {
+    it("holds only the newest rows, however long the list is", () => {
+        expect(tailWindow(1000, 40)).toEqual({ start: 960, end: 1000 });
+        expect(tailWindow(5, 40)).toEqual({ start: 0, end: 5 });
+    });
+
+    it("reaches back to rows that must stay mounted", () => {
+        const pinned = { start: 900, end: 901 };
+        expect(tailWindow(1000, 40, pinned)).toEqual({ start: 900, end: 1000 });
+        expect(tailWindow(1000, 40, { start: 990, end: 991 })).toEqual({
+            start: 960,
+            end: 1000,
+        });
     });
 });
 

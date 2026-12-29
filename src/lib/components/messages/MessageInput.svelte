@@ -318,6 +318,9 @@
          *  jumped-to context window: snapping to its bottom paged it forward
          *  all the way to live. */
         keepScrollOnSend?: boolean;
+        /** Go to the newest message after a send. Defaults to scrolling
+         *  `scrollEl` there. */
+        onSnapToBottom?: () => void;
         threadRootId?: string | null;
         composerKey?: string;
         /** Bound out to the parent: true while a mention/emoji/slash suggestion
@@ -351,6 +354,7 @@
         onThreadCreated,
         scrollEl,
         keepScrollOnSend = false,
+        onSnapToBottom,
         threadRootId = null,
         composerKey,
         autocompleteOpen = $bindable(false),
@@ -369,7 +373,8 @@
         try {
             const el = scrollEl;
             if (!(el instanceof HTMLElement) || !el.isConnected) return;
-            el.scrollTop = el.scrollHeight;
+            if (onSnapToBottom) onSnapToBottom();
+            else el.scrollTop = el.scrollHeight;
         } catch {
             // A parent unmounted mid-send turns destructured props into Svelte's
             // internal uninitialized symbol; ignore rather than failing the send.
