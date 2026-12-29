@@ -32,6 +32,7 @@ describe("parseRuntimeConfig", () => {
                 default_homeserver: "https://matrix.example.org/",
                 disable_custom_homeserver: true,
                 disable_registration: true,
+                disable_federation: true,
                 push_gateway_url:
                     "https://push.example.org/_matrix/push/v1/notify",
                 webpush_vapid_public_key: KEY,
@@ -43,6 +44,7 @@ describe("parseRuntimeConfig", () => {
             defaultHomeserver: "https://matrix.example.org",
             disableCustomHomeserver: true,
             disableRegistration: true,
+            disableFederation: true,
             pushGatewayUrl: "https://push.example.org/_matrix/push/v1/notify",
             webPushVapidPublicKey: KEY,
             webPushAppId: "org.example.zam.webpush",

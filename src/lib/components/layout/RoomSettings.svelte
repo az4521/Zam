@@ -12,6 +12,7 @@
     import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
+    import { otherServersOffered } from "$lib/config";
     import { isInviteBlockedError } from "$lib/utils/inviteBlocking";
     import type { Room, RoomMember } from "matrix-js-sdk";
     import { tick, untrack } from "svelte";
@@ -1099,7 +1100,9 @@
     const permGroups = $derived(
         PERM_GROUP_ORDER.map((group) => ({
             group,
-            entries: visibleEntries(isSpace).filter((e) => e.group === group),
+            entries: visibleEntries(isSpace, {
+                federation: otherServersOffered(),
+            }).filter((e) => e.group === group),
         })),
     );
     const customTypes = $derived(customEventTypes(plEvents));
@@ -2323,112 +2326,120 @@
                     >
                 {/if}
 
-                <div>
-                    <p class="section-heading mb-2">
-                        {t("roomSettings.serverAccessControl")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted mb-3">
-                        {t(
-                            "roomSettings.controlWhichHomeserversMayParticipateIn",
-                        )} <code>*</code>
-                        {t("roomSettings.matchesAnyCharacters")}
-                        <code>?</code>
-                        {t("roomSettings.matchesOneDeniedServersAreRemoved")}
-                    </p>
-
-                    {#if !aclPresent}
-                        <p class="text-xs text-zam-textMuted mb-3">
-                            {t("roomSettings.noServerAclIsSetAll")}
+                {#if otherServersOffered()}
+                    <div>
+                        <p class="section-heading mb-2">
+                            {t("roomSettings.serverAccessControl")}
                         </p>
-                    {/if}
+                        <p class="text-xs text-zam-textMuted mb-3">
+                            {t(
+                                "roomSettings.controlWhichHomeserversMayParticipateIn",
+                            )} <code>*</code>
+                            {t("roomSettings.matchesAnyCharacters")}
+                            <code>?</code>
+                            {t(
+                                "roomSettings.matchesOneDeniedServersAreRemoved",
+                            )}
+                        </p>
 
-                    <label for="acl-allow" class="section-heading block mb-1"
-                        >{t("roomSettings.allowedServersOnePerLine")}</label
-                    >
-                    <textarea
-                        id="acl-allow"
-                        bind:value={aclAllowText}
-                        rows="3"
-                        disabled={!canEditServerAcl}
-                        placeholder="*"
-                        class="field w-full font-mono h-auto py-2"
-                    ></textarea>
+                        {#if !aclPresent}
+                            <p class="text-xs text-zam-textMuted mb-3">
+                                {t("roomSettings.noServerAclIsSetAll")}
+                            </p>
+                        {/if}
 
-                    <label
-                        for="acl-deny"
-                        class="section-heading block mb-1 mt-3"
-                        >{t("roomSettings.deniedServersOnePerLine")}</label
-                    >
-                    <textarea
-                        id="acl-deny"
-                        bind:value={aclDenyText}
-                        rows="3"
-                        disabled={!canEditServerAcl}
-                        class="field w-full font-mono h-auto py-2"
-                    ></textarea>
-
-                    <SettingRow
-                        title={t("roomSettings.allowServersIdentifiedByARaw")}
-                        ><ToggleSwitch
-                            checked={aclAllowIp}
-                            onChange={(checked) => (aclAllowIp = checked)}
+                        <label
+                            for="acl-allow"
+                            class="section-heading block mb-1"
+                            >{t("roomSettings.allowedServersOnePerLine")}</label
+                        >
+                        <textarea
+                            id="acl-allow"
+                            bind:value={aclAllowText}
+                            rows="3"
                             disabled={!canEditServerAcl}
-                            label={t(
+                            placeholder="*"
+                            class="field w-full font-mono h-auto py-2"
+                        ></textarea>
+
+                        <label
+                            for="acl-deny"
+                            class="section-heading block mb-1 mt-3"
+                            >{t("roomSettings.deniedServersOnePerLine")}</label
+                        >
+                        <textarea
+                            id="acl-deny"
+                            bind:value={aclDenyText}
+                            rows="3"
+                            disabled={!canEditServerAcl}
+                            class="field w-full font-mono h-auto py-2"
+                        ></textarea>
+
+                        <SettingRow
+                            title={t(
                                 "roomSettings.allowServersIdentifiedByARaw",
                             )}
-                        /></SettingRow
-                    >
-
-                    {#if aclWarnings.length > 0}
-                        <div class="mt-3 space-y-1">
-                            {#each aclWarnings as w}
-                                <p class="text-sm text-zam-danger">
-                                    <TriangleAlert
-                                        size={14}
-                                        class="inline-block align-[-2px]"
-                                    />
-                                    {w}
-                                </p>
-                            {/each}
-                        </div>
-                    {/if}
-                    {#if aclError}<p class="text-sm text-zam-danger mt-2">
-                            {aclError}
-                        </p>{/if}
-
-                    {#if canEditServerAcl}
-                        <button
-                            onclick={saveServerAcl}
-                            disabled={aclSaving}
-                            class="button button-primary mt-3"
-                            >{aclSaving
-                                ? t("common.saving")
-                                : aclSuccess
-                                  ? t("roomSettings.saved")
-                                  : t("roomSettings.saveServerAcl")}</button
+                            ><ToggleSwitch
+                                checked={aclAllowIp}
+                                onChange={(checked) => (aclAllowIp = checked)}
+                                disabled={!canEditServerAcl}
+                                label={t(
+                                    "roomSettings.allowServersIdentifiedByARaw",
+                                )}
+                            /></SettingRow
                         >
-                    {:else}
-                        <p class="text-xs text-zam-textMuted mt-2">
-                            {t("roomSettings.youDoNotHavePermissionTo")}
-                        </p>
-                    {/if}
-                </div>
 
-                <div>
-                    <p class="section-heading mb-2">
-                        {t("roomSettings.policyServer")}
-                    </p>
-                    <p class="text-sm text-zam-textPrimary">
-                        {policyServer
-                            ? policyServer.via
-                            : t("roomSettings.policyServerNone")}
-                    </p>
-                    {#if policyServer}
-                        <p class="text-xs text-zam-textMuted mt-1">
-                            {t("roomSettings.policyServerHint")}
+                        {#if aclWarnings.length > 0}
+                            <div class="mt-3 space-y-1">
+                                {#each aclWarnings as w}
+                                    <p class="text-sm text-zam-danger">
+                                        <TriangleAlert
+                                            size={14}
+                                            class="inline-block align-[-2px]"
+                                        />
+                                        {w}
+                                    </p>
+                                {/each}
+                            </div>
+                        {/if}
+                        {#if aclError}<p class="text-sm text-zam-danger mt-2">
+                                {aclError}
+                            </p>{/if}
+
+                        {#if canEditServerAcl}
+                            <button
+                                onclick={saveServerAcl}
+                                disabled={aclSaving}
+                                class="button button-primary mt-3"
+                                >{aclSaving
+                                    ? t("common.saving")
+                                    : aclSuccess
+                                      ? t("roomSettings.saved")
+                                      : t("roomSettings.saveServerAcl")}</button
+                            >
+                        {:else}
+                            <p class="text-xs text-zam-textMuted mt-2">
+                                {t("roomSettings.youDoNotHavePermissionTo")}
+                            </p>
+                        {/if}
+                    </div>
+
+                    <div>
+                        <p class="section-heading mb-2">
+                            {t("roomSettings.policyServer")}
                         </p>
-                    {/if}
-                </div>
+                        <p class="text-sm text-zam-textPrimary">
+                            {policyServer
+                                ? policyServer.via
+                                : t("roomSettings.policyServerNone")}
+                        </p>
+                        {#if policyServer}
+                            <p class="text-xs text-zam-textMuted mt-1">
+                                {t("roomSettings.policyServerHint")}
+                            </p>
+                        {/if}
+                    </div>
+                {/if}
             </div>
         {/if}
 

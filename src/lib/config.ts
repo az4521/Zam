@@ -45,3 +45,9 @@ export function homeserverLocked(): boolean {
 export function registrationOffered(): boolean {
     return runtimeConfig().disableRegistration !== true;
 }
+
+/** Whether to offer settings about other homeservers. A server that doesn't
+ *  federate has no use for them (config.json `disable_federation`). */
+export function otherServersOffered(): boolean {
+    return runtimeConfig().disableFederation !== true;
+}

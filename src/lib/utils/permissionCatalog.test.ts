@@ -157,6 +157,15 @@ describe("visibleEntries", () => {
         expect(ids).toContain("pins");
         expect(ids).toContain("roomName");
     });
+
+    it("hides server access control when nothing federates", () => {
+        const ids = (federation: boolean) =>
+            visibleEntries(false, { federation }).map((e) => e.id);
+        expect(ids(true)).toContain("serverAcl");
+        expect(ids(false)).not.toContain("serverAcl");
+        // nor does a level the room already has bring it back as a custom row
+        expect(customEventTypes({ "m.room.server_acl": 100 })).toEqual([]);
+    });
 });
 
 describe("isLockedByEncryption", () => {
