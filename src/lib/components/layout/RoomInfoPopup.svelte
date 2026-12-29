@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Room } from "matrix-js-sdk";
     import { t } from "$lib/i18n";
-    import { X } from "lucide-svelte";
+    import { Settings, X } from "lucide-svelte";
     import Portal from "$lib/components/ui/Portal.svelte";
     import BottomSheet from "$lib/components/ui/BottomSheet.svelte";
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
@@ -14,17 +14,49 @@
         topic: string | null;
         iconKind: ChannelIconKind;
         isMobile: boolean;
+        /** Adds a "Room settings" button under the details. */
+        onOpenSettings?: () => void;
         onClose: () => void;
     }
-    let { room, roomName, topic, iconKind, isMobile, onClose }: Props =
-        $props();
+    let {
+        room,
+        roomName,
+        topic,
+        iconKind,
+        isMobile,
+        onOpenSettings,
+        onClose,
+    }: Props = $props();
+
+    function openSettings() {
+        // Close first: settings takes over the same modal slot.
+        onClose();
+        onOpenSettings?.();
+    }
 </script>
+
+{#snippet settingsButton()}
+    {#if onOpenSettings}
+        <div class="mt-3 border-t border-zam-divider pt-3">
+            <button
+                type="button"
+                onclick={openSettings}
+                class="w-full flex items-center gap-3 rounded px-2 py-2 touch:py-3 text-start text-sm text-zam-textPrimary transition-colors hover:bg-hover"
+            >
+                <Settings size={20} class="flex-shrink-0 text-zam-textMuted" />
+                <span class="flex-1 truncate">{t("roomList.roomSettings")}</span
+                >
+            </button>
+        </div>
+    {/if}
+{/snippet}
 
 <Portal>
     {#if isMobile}
         <BottomSheet {onClose}>
             <div class="px-4 pb-4 pt-1 max-h-[70vh] overflow-y-auto">
                 <RoomInfoBody {room} {roomName} {topic} {iconKind} />
+                {@render settingsButton()}
             </div>
         </BottomSheet>
     {:else}
@@ -42,6 +74,7 @@
                 <X size={18} />
             </button>
             <RoomInfoBody {room} {roomName} {topic} {iconKind} />
+            {@render settingsButton()}
         </ModalDialog>
     {/if}
 </Portal>

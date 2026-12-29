@@ -3944,6 +3944,7 @@
                             room={activeRoom}
                             isMobile={interfaceState.isMobile}
                             onMenuOpen={() => (interfaceState.leftOpen = true)}
+                            onOpenRoomSettings={openRoomSettings}
                         />
                     {/if}
                 </div>
