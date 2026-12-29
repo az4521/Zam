@@ -412,7 +412,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callPopout.returnToMain": "Zum Hauptfenster zurückkehren",
     "callPopout.windowTitle": "{room} (Anruf)",
     "callView.ringing": "Klingelt…",
-    "callView.closeCallView": "Anrufansicht schließen",
+    "callView.chat": "Chat",
+    "callView.openChat": "Chat öffnen",
     "callView.noOneIsInThisCall": "Niemand ist in diesem Anruf",
     "callView.backToGrid": "Zurück zum Raster",
     "callView.widgets": "Widgets",
@@ -1027,6 +1028,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "forwardMessageDialog.forward": "Weiterleiten",
     "forwardMessageDialog.failedToForwardMessage":
         "Nachricht konnte nicht weitergeleitet werden",
+    "forwardMessageDialog.all": "Alle",
+    "forwardMessageDialog.forwardedTo": "Weitergeleitet an {name}",
+    "forwardMessageDialog.forwardedToChats":
+        "{count, plural, one {An # Chat weitergeleitet} other {An # Chats weitergeleitet}}",
 
     // src/lib/components/settings/GeneralSettings.svelte
     "generalSettings.desktop": "Desktop",

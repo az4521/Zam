@@ -29,7 +29,7 @@
         ExternalLink,
         PictureInPicture2,
         LayoutGrid,
-        X,
+        MessageSquare,
     } from "lucide-svelte";
     import { longPress } from "$lib/actions/longPress";
     import Avatar from "$lib/components/ui/Avatar.svelte";
@@ -69,6 +69,7 @@
         getMemberAvatar,
         resumeVoicePlayback,
         getDirectRoomIds,
+        getShownUnreadInfo,
     } from "$lib/matrix/client";
     import {
         voiceCallState,
@@ -271,6 +272,9 @@
             canManageWidgets(room.roomId)
         );
     });
+    const chatUnread = $derived(
+        (void roomsState.unreadTick, getShownUnreadInfo(room)),
+    );
     function openWidgetsInChat(): void {
         showChatView();
         openSidebar("widgets", () => {});
@@ -604,15 +608,26 @@
                     <LayoutGrid size={20} />
                 </button>
             {/if}
-            <!-- Back to the chat. The call (if any) keeps running in the
-                 banner; this only closes the call screen. -->
+            <!-- To the room's text chat. The call (if any) keeps running in
+                 the banner; this only closes the call screen. -->
             <button
                 onclick={showChatView}
-                class="icon-button p-1.5"
-                title={t("callView.closeCallView")}
-                aria-label={t("callView.closeCallView")}
+                class="button button-secondary relative flex flex-shrink-0 items-center gap-2"
+                title={t("callView.openChat")}
+                aria-label={chatUnread.unread
+                    ? `${t("callView.openChat")}, ${t("messageArea.unreadNotifications")}`
+                    : t("callView.openChat")}
             >
-                <X size={20} />
+                <MessageSquare size={18} />
+                {t("callView.chat")}
+                {#if chatUnread.unread}
+                    <span
+                        class="absolute -end-1 -top-1 h-2.5 w-2.5 rounded-full ring-2 ring-zam-background {chatUnread.highlight >
+                        0
+                            ? 'bg-zam-danger'
+                            : 'bg-zam-accent'}"
+                    ></span>
+                {/if}
             </button>
         {/if}
     </div>
@@ -1365,14 +1380,25 @@
                 </button>
             </div>
         {:else if controlMode === "join"}
-            <button
-                onclick={() => joinCall(room.roomId)}
-                disabled={voiceCallState.joinPendingRoomId !== null}
-                class="flex items-center gap-2 px-6 py-2.5 rounded-full bg-zam-accent hover:bg-zam-accentHover text-white font-medium transition-colors disabled:opacity-60"
-            >
-                <Phone size={20} />
-                {joining ? t("common.joining") : t("callView.joinCall")}
-            </button>
+            <div class="flex flex-wrap items-center justify-center gap-3">
+                <button
+                    onclick={() => joinCall(room.roomId)}
+                    disabled={voiceCallState.joinPendingRoomId !== null}
+                    class="flex items-center gap-2 px-6 py-2.5 rounded-full bg-zam-accent hover:bg-zam-accentHover text-white font-medium transition-colors disabled:opacity-60"
+                >
+                    <Phone size={20} />
+                    {joining ? t("common.joining") : t("callView.joinCall")}
+                </button>
+                {#if !popout}
+                    <button
+                        onclick={showChatView}
+                        class="flex items-center gap-2 px-6 py-2.5 rounded-full border border-zam-divider bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary font-medium"
+                    >
+                        <MessageSquare size={20} />
+                        {t("callView.openChat")}
+                    </button>
+                {/if}
+            </div>
         {/if}
     </div>
 </div>

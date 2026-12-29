@@ -410,7 +410,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callPopout.returnToMain": "Вернуть в главное окно",
     "callPopout.windowTitle": "{room} (звонок)",
     "callView.ringing": "Вызов…",
-    "callView.closeCallView": "Закрыть экран звонка",
+    "callView.chat": "Чат",
+    "callView.openChat": "Открыть чат",
     "callView.noOneIsInThisCall": "В этом звонке никого нет",
     "callView.backToGrid": "Назад к сетке",
     "callView.widgets": "Виджеты",
@@ -1034,6 +1035,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "forwardMessageDialog.forward": "Переслать",
     "forwardMessageDialog.failedToForwardMessage":
         "Не удалось переслать сообщение",
+    "forwardMessageDialog.all": "Все",
+    "forwardMessageDialog.forwardedTo": "Переслано: {name}",
+    "forwardMessageDialog.forwardedToChats":
+        "{count, plural, one {Переслано в # чат} few {Переслано в # чата} many {Переслано в # чатов} other {Переслано в # чата}}",
 
     // src/lib/components/settings/GeneralSettings.svelte
     "generalSettings.desktop": "Рабочий стол",

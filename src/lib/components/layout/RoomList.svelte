@@ -83,6 +83,7 @@
         type DeviceMembership,
     } from "$lib/utils/callTileStatus";
     import {
+        MessageSquare,
         MicOff,
         HeadphoneOff,
         ScreenShare,
@@ -169,6 +170,7 @@
         splitMentionCounts,
     } from "$lib/utils/mentionBadges";
     import {
+        showChatView,
         interfaceState,
         openModal,
         closeModal,
@@ -2323,6 +2325,21 @@
                                 commitRawOrder(room, section!, v);
                         }}
                     />
+                {/if}
+                {#if isVideo && !reorderMode}
+                    <!-- The row itself opens the call screen. -->
+                    <button
+                        onclick={() => {
+                            setActiveRoom(room.roomId);
+                            showChatView();
+                        }}
+                        ondblclick={(e) => e.stopPropagation()}
+                        class="icon-button flex-shrink-0 p-1 opacity-0 focus-visible:opacity-100 group-hover/room:opacity-100 touch:me-1 touch:p-2 touch:opacity-100"
+                        title={t("callView.openChat")}
+                        aria-label={t("callView.openChat")}
+                    >
+                        <MessageSquare size={16} />
+                    </button>
                 {/if}
                 <!-- svelte-ignore a11y_consider_explicit_label -->
                 <button

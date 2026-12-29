@@ -366,7 +366,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callPopout.returnToMain": "返回主窗口",
     "callPopout.windowTitle": "{room}（通话）",
     "callView.ringing": "正在响铃…",
-    "callView.closeCallView": "关闭通话界面",
+    "callView.chat": "聊天",
+    "callView.openChat": "打开聊天",
     "callView.noOneIsInThisCall": "此通话中没有人",
     "callView.backToGrid": "返回网格",
     "callView.widgets": "小组件",
@@ -969,6 +970,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "forwardMessageDialog.forwarding": "正在转发…",
     "forwardMessageDialog.forward": "转发",
     "forwardMessageDialog.failedToForwardMessage": "转发消息失败",
+    "forwardMessageDialog.all": "全部",
+    "forwardMessageDialog.forwardedTo": "已转发给 {name}",
+    "forwardMessageDialog.forwardedToChats":
+        "{count, plural, other {已转发到 # 个聊天}}",
 
     // src/lib/components/settings/GeneralSettings.svelte
     "generalSettings.desktop": "桌面",

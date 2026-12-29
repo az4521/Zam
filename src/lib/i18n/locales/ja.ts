@@ -393,7 +393,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callPopout.returnToMain": "メインウィンドウに戻す",
     "callPopout.windowTitle": "{room}（通話）",
     "callView.ringing": "呼び出し中…",
-    "callView.closeCallView": "通話画面を閉じる",
+    "callView.chat": "チャット",
+    "callView.openChat": "チャットを開く",
     "callView.noOneIsInThisCall": "この通話には誰もいません",
     "callView.backToGrid": "グリッドに戻る",
     "callView.widgets": "ウィジェット",
@@ -961,6 +962,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "forwardMessageDialog.forward": "転送",
     "forwardMessageDialog.failedToForwardMessage":
         "メッセージの転送に失敗しました",
+    "forwardMessageDialog.all": "すべて",
+    "forwardMessageDialog.forwardedTo": "{name}に転送しました",
+    "forwardMessageDialog.forwardedToChats":
+        "{count, plural, other {#件のチャットに転送しました}}",
     "generalSettings.desktop": "デスクトップ",
     "proxySettings.network": "ネットワーク",
     "proxySettings.proxy": "プロキシ",

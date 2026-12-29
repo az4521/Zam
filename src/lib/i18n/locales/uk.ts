@@ -408,7 +408,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callPopout.returnToMain": "Повернути в головне вікно",
     "callPopout.windowTitle": "{room} (дзвінок)",
     "callView.ringing": "Дзвінок…",
-    "callView.closeCallView": "Закрити екран дзвінка",
+    "callView.chat": "Чат",
+    "callView.openChat": "Відкрити чат",
     "callView.noOneIsInThisCall": "У цьому виклику нікого немає",
     "callView.backToGrid": "Назад до сітки",
     "callView.widgets": "Віджети",
@@ -1056,6 +1057,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "forwardMessageDialog.forward": "Переслати",
     "forwardMessageDialog.failedToForwardMessage":
         "Не вдалося переслати повідомлення",
+    "forwardMessageDialog.all": "Усі",
+    "forwardMessageDialog.forwardedTo": "Переслано: {name}",
+    "forwardMessageDialog.forwardedToChats":
+        "{count, plural, one {Переслано в # чат} few {Переслано в # чати} many {Переслано в # чатів} other {Переслано в # чату}}",
 
     // src/lib/components/settings/GeneralSettings.svelte
     "generalSettings.desktop": "Комп’ютер",

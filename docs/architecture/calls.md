@@ -11,6 +11,10 @@ UI: `CallView`, `VoiceCallPanel`, `VideoTile`, `ActiveCallBanner`, `IncomingCall
 `stores/incomingCalls.svelte.ts`. Device handling lives in `lib/audio/`, track attachment in
 `actions/videoTrack.ts`.
 
+**A voice channel's text chat.** Opening a voice channel shows its call view without joining. The chat is one
+press away and never joins either: "Chat" in the header, "Open chat" beside "Join Call", and the chat button on the
+channel's row in the room list (`showChatView`).
+
 **Call pop-out.** `stores/callPopout.svelte.ts` opens the whole call view (`CallPopoutView`, which
 renders `CallView` with a `popout` prop) in its own window. The window comes from the desktop app's
 `zam-call-popout` popup (`electron/main.cjs`), Document Picture-in-Picture where available, or a

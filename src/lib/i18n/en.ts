@@ -420,7 +420,8 @@ export const en = {
     "callPopout.returnToMain": "Return to main window",
     "callPopout.windowTitle": "{room} (call)",
     "callView.ringing": "Ringing…",
-    "callView.closeCallView": "Close call view",
+    "callView.chat": "Chat",
+    "callView.openChat": "Open chat",
     "callView.noOneIsInThisCall": "No one is in this call",
     "callView.backToGrid": "Back to grid",
     "callView.widgets": "Widgets",
@@ -1029,6 +1030,10 @@ export const en = {
     "forwardMessageDialog.forwarding": "Forwarding…",
     "forwardMessageDialog.forward": "Forward",
     "forwardMessageDialog.failedToForwardMessage": "Failed to forward message",
+    "forwardMessageDialog.all": "All",
+    "forwardMessageDialog.forwardedTo": "Forwarded to {name}",
+    "forwardMessageDialog.forwardedToChats":
+        "{count, plural, one {Forwarded to # chat} other {Forwarded to # chats}}",
 
     // src/lib/components/settings/GeneralSettings.svelte
     "generalSettings.desktop": "Desktop",

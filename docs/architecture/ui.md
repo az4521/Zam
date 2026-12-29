@@ -164,6 +164,12 @@ DM or an invite (`stores/attention.svelte.ts`). The app icon badge counts mentio
 `ErrorToasts.svelte` shows them just above the composer, whatever its height. The element holding a composer (or
 what replaces it, like the selection bar) marks itself with `use:toastDock` (`actions/toastDock.svelte.ts`).
 
+## Choosing a chat
+
+`ui/ChatPicker.svelte` is the shared list for forwarding a message and for the system share sheet. Desktop shows
+direct messages and rooms in two columns, phones one list with a filter. The order is most recent activity first, or
+best match while searching (`utils/chatTargets.ts`). Rooms the user can't post in are left out.
+
 ## Custom emoji and sticker packs
 
 The pickers list the user's own pack, the room's and its spaces' packs, and the packs enabled for all rooms.

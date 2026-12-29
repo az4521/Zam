@@ -226,8 +226,9 @@ function autofocusTags(src: string): string[] {
 const quickActions = () => readComponent("layout/QuickActions.svelte");
 const spaceSidebar = () => readComponent("layout/SpaceSidebar.svelte");
 const roomDirectory = () => readComponent("layout/RoomDirectory.svelte");
-const forwardDialog = () =>
-    readComponent("messages/ForwardMessageDialog.svelte");
+// The list inside the forward and share dialogs, not a dialog itself.
+const chatPicker = () =>
+    readFileSync(resolve(COMPONENTS, "ui/ChatPicker.svelte"), "utf8");
 
 describe("ModalDialog adoption — Enter handlers reach the shell", () => {
     // QuickActions is the Ctrl+K create-room / create-space / join-room dialog.
@@ -271,8 +272,8 @@ describe("ModalDialog adoption — initial focus nomination", () => {
     // Its field is the shared SearchField, whose `autofocus` prop becomes
     // `data-autofocus` on the input. The phone's sheet leaves it out, because
     // focus there covers the room list with the keyboard.
-    it("ForwardMessageDialog nominates its room-search field on desktop", () => {
-        const text = normalize(forwardDialog());
+    it("ChatPicker nominates its room-search field on desktop", () => {
+        const text = normalize(chatPicker());
         const searchFields = [...text.matchAll(/<SearchField\b/g)].map((m) =>
             text.slice(m.index, tagEnd(text, m.index)),
         );
