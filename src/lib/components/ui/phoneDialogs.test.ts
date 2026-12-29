@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, tick, unmount, type Component } from "svelte";
 import { closeSheet, interfaceState } from "$lib/stores/interface.svelte";
 import ConfirmDialog from "./ConfirmDialog.svelte";
+import ConfirmFixture from "./ConfirmDialog.fixture.svelte";
 import Fixture from "./phoneDialogs.fixture.svelte";
 
 let instance: Record<string, unknown> | null = null;
@@ -127,5 +128,16 @@ describe("ConfirmDialog", () => {
 
         expect(onClose).toHaveBeenCalledOnce();
         expect(onConfirm).not.toHaveBeenCalled();
+    });
+});
+
+describe("ConfirmDialog about an item", () => {
+    it("runs the action with the item, though closing clears it", async () => {
+        const onDelete = vi.fn();
+        await render(ConfirmFixture, { onDelete });
+        button("Delete").click();
+        flushSync();
+        expect(onDelete).toHaveBeenCalledExactlyOnceWith("party");
+        expect(document.body.textContent).not.toContain("Delete party?");
     });
 });
