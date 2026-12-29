@@ -4514,6 +4514,7 @@
         <div
             bind:this={scrollEl}
             data-zam-region="timeline"
+            data-keep-bottom
             onscroll={onScroll}
             ontouchstart={stopScrollIntoView}
             role="log"

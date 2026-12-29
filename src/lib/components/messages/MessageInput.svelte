@@ -3405,7 +3405,7 @@
 
 <div
     data-zam-region={isThread ? undefined : "composer"}
-    class="px-4 pt-2 pb-[calc(1rem_+_env(safe-area-inset-bottom,0px))] md:pb-[calc(0.5rem_+_env(safe-area-inset-bottom,0px))] flex-shrink-0 relative"
+    class="px-4 pt-2 pb-[calc(1rem_+_var(--safe-bottom))] md:pb-[calc(0.5rem_+_var(--safe-bottom))] flex-shrink-0 relative"
 >
     <!-- Typing indicator: a reserved (fixed-height) row ABOVE the input, in
          flow within the composer's own space, so it never overlays the last

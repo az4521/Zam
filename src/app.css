@@ -308,6 +308,15 @@ html,
     box-sizing: border-box;
 }
 
+/* What the home indicator takes from the bottom of the screen. Nothing while the
+   app is fitted above the on-screen keyboard, which covers it. */
+:root {
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+[data-keyboard-open] {
+    --safe-bottom: 0px;
+}
+
 html,
 body {
     height: 100%;
@@ -1183,7 +1192,7 @@ details[open] > summary > .disclosure-arrow {
        and no padding extension, so those sheets silently got no inset.
        Define it once here. */
     .pb-safe {
-        padding-bottom: env(safe-area-inset-bottom, 0px);
+        padding-bottom: var(--safe-bottom);
     }
 
     .pt-safe {

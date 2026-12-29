@@ -5,4 +5,4 @@
  * `relative` makes the list the rows' offsetParent for keepSelectedVisible.
  */
 export const SUGGESTION_LIST_CLASS =
-    "relative max-h-[min(18rem,40vh)] overflow-y-auto overscroll-contain bg-zam-backgroundSecondary border border-zam-divider rounded-lg shadow-lg";
+    "relative max-h-[min(18rem,40vh,max(6rem,calc(var(--fitted-height,100vh)_-_12rem)))] overflow-y-auto overscroll-contain bg-zam-backgroundSecondary border border-zam-divider rounded-lg shadow-lg";
