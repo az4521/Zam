@@ -13,6 +13,8 @@ export interface DesktopPushStatus {
     /** The Matrix gateway to pair with the endpoint; null for WNS, which goes
      *  through the project's own Sygnal. */
     gateway: string | null;
+    /** The addresses of all accounts, where each has its own. */
+    accounts?: { userId: string; endpoint: string; gateway: string }[];
     /** Why there is no endpoint: "NO_DISTRIBUTOR", "UNREGISTERED", "FAILED" or
      *  the distributor's own reason ("ACTION_REQUIRED", "NETWORK", ...). */
     error: string | null;

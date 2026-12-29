@@ -44,6 +44,12 @@ import {
     type IosSideloadPushConfig,
 } from "$lib/utils/iosSideloadPush";
 import {
+    removeOtherPushers,
+    stopOtherPushers,
+    syncOtherPushers,
+    type AccountPushAddress,
+} from "$lib/otherAccountPushers";
+import {
     openDesktopPushAccount,
     forgetDesktopPushAccount,
     desktopPushSignedIn,
@@ -98,6 +104,17 @@ const DEVICE_LABEL = isIos() ? "iOS" : hasDesktopPush() ? "Desktop" : "Android";
 // throws ("Default FirebaseApp is not initialized"). UnifiedPush needs neither
 // and is gated on neither.
 const PUSH_ENABLED = !PUSH_GATEWAY_URL.includes("sygnal.example.com");
+
+const PUSHER_APP = { appId: APP_ID, label: DEVICE_LABEL };
+
+/** One address for the whole app (WNS, FCM), as every account's. */
+function sharedAddress(endpoint: string): AccountPushAddress[] {
+    return accountsState.registry.accounts.map(({ userId }) => ({
+        userId,
+        endpoint,
+        gateway: PUSH_GATEWAY_URL,
+    }));
+}
 
 let pushInitialised = false;
 
@@ -248,6 +265,10 @@ async function initDesktopPush(
     desktopPushSignedIn();
 }
 
+/** On at some point since Zam started: switching it off then has the other
+ *  accounts' pushers to remove. */
+let desktopPushWasOn = false;
+
 async function applyDesktopPush(
     matrixClient: import("matrix-js-sdk").MatrixClient,
     status: DesktopPushStatus,
@@ -261,10 +282,25 @@ async function applyDesktopPush(
     if (status.enabled && status.endpoint && gateway) {
         activeProvider = "unifiedpush";
         await registerPusher(matrixClient, status.endpoint, gateway);
-        return;
     }
-    // Enabled with no endpoint yet: the distributor will report one.
-    if (status.enabled && status.error !== "UNREGISTERED") return;
+    const userId = matrixClient.getUserId() ?? "";
+    if (status.enabled) {
+        desktopPushWasOn = true;
+        void syncOtherPushers(
+            userId,
+            isWindowsPush()
+                ? status.endpoint
+                    ? sharedAddress(status.endpoint)
+                    : []
+                : (status.accounts ?? []),
+            PUSHER_APP,
+        );
+        // With no endpoint yet, the distributor will report one.
+        if (status.error !== "UNREGISTERED") return;
+    } else if (desktopPushWasOn) {
+        desktopPushWasOn = false;
+        void removeOtherPushers(userId, PUSHER_APP);
+    }
     // Also clears a pusher this account kept from before it was switched off
     // under another account.
     await deleteRegisteredPusher(matrixClient);
@@ -415,6 +451,12 @@ async function initFcm(
         console.log("[push] FCM registration received");
         pushDebug.fcmToken = token.value;
         await registerPusher(matrixClient, token.value, PUSH_GATEWAY_URL);
+        if (!isIos())
+            void syncOtherPushers(
+                matrixClient.getUserId() ?? "",
+                sharedAddress(token.value),
+                PUSHER_APP,
+            );
     });
 
     PushNotifications.addListener("registrationError", (err) => {
@@ -474,6 +516,15 @@ async function initUnifiedPush(
     if (!userId) return;
     activeProvider = "unifiedpush";
     pushDebug.upDistributor = distributor;
+    const others = new Map(
+        (status.savedDistributor === distributor
+            ? (status.accounts ?? [])
+            : []
+        ).map((a) => [a.userId, a]),
+    );
+    const syncOthers = () =>
+        void syncOtherPushers(userId, [...others.values()], PUSHER_APP);
+    syncOthers();
 
     stopUnifiedPushEvents = await onUnifiedPushEvents(userId, {
         onEndpoint: ({ endpoint, gateway }) => {
@@ -481,6 +532,11 @@ async function initUnifiedPush(
             pushDebug.upEndpoint = endpoint;
             pushDebug.upGateway = gateway;
             void registerPusher(matrixClient, endpoint, gateway);
+        },
+        onOtherEndpoint: ({ userId: other, endpoint, gateway }) => {
+            if (!other) return;
+            others.set(other, { userId: other, endpoint, gateway });
+            syncOthers();
         },
         onUnregistered: () => {
             pushDebug.upEndpoint = null;
@@ -750,6 +806,7 @@ async function stopTransport(): Promise<void> {
     if (activeProvider === "fcm") {
         await PushNotifications.removeAllListeners().catch(() => {});
     }
+    stopOtherPushers();
     stopDesktopPushStatus?.();
     stopDesktopPushStatus = null;
     if (stopUnifiedPushEvents) {
@@ -834,6 +891,22 @@ export async function requestNativeNotificationPermission(
     pushDebug.permission = receive;
     if (receive === "granted" && matrixClient) await initPush(matrixClient);
     return toNotificationPermission(receive);
+}
+
+/** Notifications are off on this device: no account gets pushes here. */
+export async function disableDevicePush(
+    matrixClient: import("matrix-js-sdk").MatrixClient,
+): Promise<void> {
+    if (!Capacitor.isNativePlatform() && !hasDesktopPush()) return;
+    const perAccount = activeProvider === "unifiedpush" && !hasDesktopPush();
+    await unregisterPush(matrixClient);
+    const userId = matrixClient.getUserId() ?? "";
+    for (const a of accountsState.registry.accounts) {
+        if (a.userId === userId) continue;
+        forgetDesktopPushAccount(a.userId);
+        if (perAccount) void unregisterUnifiedPush(a.userId);
+    }
+    if (!isIos()) await removeOtherPushers(userId, PUSHER_APP);
 }
 
 export async function unregisterPush(

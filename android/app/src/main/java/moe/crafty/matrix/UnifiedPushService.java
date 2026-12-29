@@ -58,8 +58,8 @@ public class UnifiedPushService extends PushService {
     private static final String KEY_REGISTERED = "registered";
     private static final String KEY_SIGNED_IN = "signedIn";
     // The registration all accounts shared before each had its own. Its
-    // endpoint is under the bare keys. It stays until every account has moved
-    // off it, which one does when it is opened.
+    // endpoint is under the bare keys. It stays until every account has an
+    // endpoint of its own.
     static final String SHARED_INSTANCE = "default";
 
     // Used when the push server does not run a Matrix gateway of its own (see
@@ -152,20 +152,18 @@ public class UnifiedPushService extends PushService {
         return prefs(ctx).getString(key(KEY_GATEWAY, userId), null);
     }
 
-    private static Set<String> registered(Context ctx) {
+    static Set<String> registered(Context ctx) {
         return new HashSet<>(prefs(ctx).getStringSet(KEY_REGISTERED, new HashSet<>()));
     }
 
-    /** Note the registration `userId` is about to make, and drop those of
-     *  accounts no longer among the `signedIn`. */
-    static void openAccount(Context ctx, String userId, Set<String> signedIn) {
+    /** Note that the `signedIn` accounts are about to register, and drop the
+     *  registrations of others. */
+    static void setAccounts(Context ctx, Set<String> signedIn) {
         for (String other : registered(ctx)) {
             if (!signedIn.contains(other)) unregister(ctx, other);
         }
-        Set<String> now = registered(ctx);
-        now.add(userId);
         prefs(ctx).edit()
-            .putStringSet(KEY_REGISTERED, now)
+            .putStringSet(KEY_REGISTERED, new HashSet<>(signedIn))
             .putStringSet(KEY_SIGNED_IN, new HashSet<>(signedIn))
             .apply();
         dropShared(ctx);

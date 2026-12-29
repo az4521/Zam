@@ -26,6 +26,8 @@ export interface UnifiedPushStatus {
     endpoint: string | null;
     /** The Matrix push gateway paired with `endpoint`. */
     gateway: string | null;
+    /** The addresses of all accounts. Missing from an older app. */
+    accounts?: { userId: string; endpoint: string; gateway: string }[];
     /** This build has a Firebase config and the device has Play services. */
     fcmAvailable: boolean;
 }
@@ -102,8 +104,9 @@ export async function getUnifiedPushStatus(
     }
 }
 
-/** Ask the distributor for `userId`'s endpoint; `accounts` are all that are
- *  signed in, and others' registrations are dropped. It arrives via onUnifiedPushEvent. */
+/** Ask the distributor for an endpoint for each of `accounts`, all that are
+ *  signed in, `userId` being the open one; others' registrations are dropped.
+ *  They arrive via onUnifiedPushEvents. */
 export async function registerUnifiedPush(
     distributor: string,
     userId: string,
@@ -120,6 +123,8 @@ export async function unregisterUnifiedPush(userId?: string): Promise<void> {
 
 export interface UnifiedPushHandlers {
     onEndpoint: (e: UnifiedPushEndpoint) => void;
+    /** Another signed-in account's address came or changed. */
+    onOtherEndpoint: (e: UnifiedPushEndpoint) => void;
     onUnregistered: () => void;
     onFailed: (reason: string) => void;
 }
@@ -133,6 +138,7 @@ export async function onUnifiedPushEvents(
     const handles = await Promise.all([
         UnifiedPush.addListener("endpoint", (e) => {
             if (ours(e)) handlers.onEndpoint(e);
+            else handlers.onOtherEndpoint(e);
         }),
         UnifiedPush.addListener("unregistered", (e) => {
             if (ours(e)) handlers.onUnregistered();

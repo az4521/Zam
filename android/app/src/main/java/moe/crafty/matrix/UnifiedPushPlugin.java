@@ -68,15 +68,27 @@ public class UnifiedPushPlugin extends Plugin {
         ret.put("ackDistributor", UnifiedPush.getAckDistributor(ctx));
         ret.put("endpoint", userId == null ? null : UnifiedPushService.endpointOf(ctx, userId));
         ret.put("gateway", userId == null ? null : UnifiedPushService.gatewayOf(ctx, userId));
+        JSArray accounts = new JSArray();
+        for (String id : UnifiedPushService.registered(ctx)) {
+            String endpoint = UnifiedPushService.endpointOf(ctx, id);
+            String gateway = UnifiedPushService.gatewayOf(ctx, id);
+            if (endpoint == null || gateway == null) continue;
+            JSObject a = new JSObject();
+            a.put("userId", id);
+            a.put("endpoint", endpoint);
+            a.put("gateway", gateway);
+            accounts.put(a);
+        }
+        ret.put("accounts", accounts);
         ret.put("fcmAvailable", fcmAvailable(ctx));
         call.resolve(ret);
     }
 
     /**
-     * Register `userId` with `distributor` (a package name), or with the
-     * previously saved one, or with the only one installed. `accounts` are all
-     * that are signed in. Resolves once the request is sent; the endpoint
-     * arrives later as an "endpoint" event.
+     * Register `userId`, which is open, and `accounts`, all that are signed
+     * in, with `distributor` (a package name), or with the previously saved
+     * one, or with the only one installed. Resolves once the requests are sent;
+     * each endpoint arrives later as an "endpoint" event.
      */
     @PluginMethod
     public void register(PluginCall call) {
@@ -110,9 +122,9 @@ public class UnifiedPushPlugin extends Plugin {
         try {
             // First: the connector forgets the distributor when the last
             // registration goes.
-            UnifiedPushService.openAccount(ctx, userId, signedIn);
+            UnifiedPushService.setAccounts(ctx, signedIn);
             UnifiedPush.saveDistributor(ctx, distributor);
-            UnifiedPush.register(ctx, userId, null, null);
+            for (String account : signedIn) UnifiedPush.register(ctx, account, null, null);
         } catch (Exception e) {
             call.reject("UnifiedPush registration failed: " + e.getMessage());
             return;

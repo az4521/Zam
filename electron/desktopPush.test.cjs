@@ -202,6 +202,10 @@ test("each account has its own endpoint, asked about as that account", async () 
     r.handlers().onEndpoint(mine, "https://p.example/me");
     await r.settled();
     const before = await r.push.account(ALT, [ME, ALT]);
+    assert.deepEqual(
+        before.accounts.map((a) => a.userId),
+        [ME],
+    );
     assert.equal(before.userId, ALT);
     assert.equal(before.endpoint, null);
     const alts = tokens(r).accounts[ALT].token;
@@ -217,6 +221,24 @@ test("each account has its own endpoint, asked about as that account", async () 
         (await r.push.account(ME, [ME, ALT])).endpoint,
         "https://p.example/me",
     );
+});
+
+test("accounts that are not open get a registration too", async () => {
+    const r = await rig({ account: null });
+    await r.push.account(ME, [ME, ALT]);
+    await r.push.setEnabled(true);
+    const alts = tokens(r).accounts[ALT].token;
+    assert.ok(r.calls.some((c) => c[0] === "register" && c[2] === alts));
+    r.handlers().onEndpoint(alts, "https://p.example/alt");
+    await r.settled();
+    assert.equal(r.statuses.at(-1).endpoint, null);
+    assert.deepEqual(r.statuses.at(-1).accounts, [
+        {
+            userId: ALT,
+            endpoint: "https://p.example/alt",
+            gateway: "https://p.example/_matrix/push/v1/notify",
+        },
+    ]);
 });
 
 test("signing out unregisters only that account", async () => {

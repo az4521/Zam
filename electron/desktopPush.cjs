@@ -8,8 +8,8 @@
 //
 // Every account has a registration, and so an endpoint, of its own: with a
 // shared one, two accounts on a homeserver have the same pushkey and it can
-// tell that they are one person's. An account gets its registration when it is
-// opened, since only then can its pusher be pointed at the new endpoint.
+// tell that they are one person's. The page sets each account's pusher
+// (src/lib/otherAccountPushers.ts for those that are not open).
 
 const crypto = require("crypto");
 const fs = require("fs");
@@ -143,6 +143,15 @@ function createDesktopPush({
             distributors,
             endpoint: own.endpoint ?? null,
             gateway: own.gateway ?? null,
+            accounts: state.enabled
+                ? Object.entries(state.accounts)
+                      .filter(([, a]) => a.endpoint && a.gateway)
+                      .map(([userId, a]) => ({
+                          userId,
+                          endpoint: a.endpoint,
+                          gateway: a.gateway,
+                      }))
+                : [],
             error,
         };
     };
@@ -182,10 +191,8 @@ function createDesktopPush({
         // Switched off, signed out or re-registered meanwhile.
         if (!state.enabled || state.accounts[userId]?.token !== token) return;
         saveAccount(userId, { endpoint, gateway });
-        if (userId === current) {
-            error = null;
-            changed();
-        }
+        if (userId === current) error = null;
+        changed();
         void serial(dropShared);
     }
 
@@ -267,8 +274,8 @@ function createDesktopPush({
                         ]),
                     ),
                 });
-            if (current && !state.accounts[current])
-                saveAccount(current, newRegistration());
+            for (const id of signedIn ?? [])
+                if (!state.accounts[id]) saveAccount(id, newRegistration());
             const own = state.accounts[current]?.token;
             const others = Object.values(state.accounts)
                 .map((a) => a.token)
@@ -335,7 +342,8 @@ function createDesktopPush({
                 for (const id of Object.keys(state.accounts))
                     if (!signedIn.includes(id)) await dropAccount(id);
                 if (state.enabled) {
-                    if (!state.accounts[userId]?.endpoint) await register();
+                    if (signedIn.some((id) => !state.accounts[id]?.endpoint))
+                        await register();
                     await dropShared();
                 }
                 changed();
@@ -347,6 +355,7 @@ function createDesktopPush({
             if (!supported) return Promise.resolve();
             return serial(async () => {
                 if (current === userId) current = null;
+                signedIn = signedIn?.filter((id) => id !== userId) ?? null;
                 await dropAccount(userId);
             });
         },

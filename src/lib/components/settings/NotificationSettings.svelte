@@ -55,7 +55,7 @@
         pushDebug,
         requestNativeNotificationPermission,
         switchPushProvider,
-        unregisterPush,
+        disableDevicePush,
         initPush,
         applyIosSideloadPushConfig,
     } from "$lib/push";
@@ -313,7 +313,7 @@
                 await initPush(client);
                 await initWebPush(client);
             } else {
-                await unregisterPush(client);
+                await disableDevicePush(client);
                 await teardownWebPush(client);
             }
         } catch {
