@@ -4,6 +4,24 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.70.9
+
+✨ **New**
+
+- **Forward a message to several chats at once**, with your own message added if you like. If a chat can't be reached, only that one stays selected so you can try again.
+- **Read a voice channel's text chat without joining the call**, from the chat button in the room list or "Open chat" next to "Join Call".
+- **Updates show their download size** in the update prompt and on the About page, so you can decide whether to wait for Wi-Fi. Linux installers don't show one.
+
+🔄 **Changed**
+
+- **Choosing a chat to forward or share to is easier.** Direct messages and rooms have their own columns on desktop, and a filter on phones. Chats with recent activity come first, and rooms you can't post in are left out.
+- **The button for the text chat in a call is now labelled "Chat"** and has a dot when there are unread messages. It used to be a plain X.
+
+🐛 **Fixed**
+
+- **Jumping to the newest message from far back no longer freezes Zam**, and neither does sending a message from there.
+- **Deleting an emoji or sound pack works again**, and so does evening out the volume of a sound pack. Zam asked for confirmation and then did nothing.
+
 ## v1.70.8
 
 ✨ **New**
