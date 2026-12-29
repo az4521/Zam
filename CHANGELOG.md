@@ -4,6 +4,19 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.70.8
+
+✨ **New**
+
+- **Notifications show what a message replies to**, with the name and a short quote. The quote is left out when message text is hidden.
+
+🐛 **Fixed**
+
+- **Android notifications show the message again** instead of "sent a message". Since 1.70.7, Zam could not fetch missing message keys while it was closed. Replying from a notification and renewing an expired sign-in failed for the same reason.
+- **All your accounts get UnifiedPush notifications without being opened first**, on Linux and Android. If a push address changes on Windows or with Google's push service, your other accounts now follow it too.
+- **Turning off notifications for a device stops the pushes of all its accounts**, not only those of the open one.
+- **Stars like ★ and other plain symbols are shown as text** instead of broken images.
+
 ## v1.70.7
 
 🔒 **Security and privacy**
