@@ -43,6 +43,7 @@ Pick one:
     | ------------------------------- | -------------------------------------------------------------------- |
     | `ZAM_DEFAULT_HOMESERVER`        | `default_homeserver`                                                 |
     | `ZAM_DISABLE_CUSTOM_HOMESERVER` | `disable_custom_homeserver` (`true`/`false`)                         |
+    | `ZAM_DISABLE_REGISTRATION`      | `disable_registration` (`true`/`false`)                              |
     | `ZAM_PUSH_GATEWAY_URL`          | `push_gateway_url`                                                   |
     | `ZAM_WEBPUSH_VAPID_PUBLIC_KEY`  | `webpush_vapid_public_key` (set it empty to turn off)                |
     | `ZAM_WEBPUSH_APP_ID`            | `webpush_app_id`                                                     |
@@ -144,6 +145,7 @@ stricter than the meta tag (or leave the header off).
 {
     "default_homeserver": "https://matrix.example.org",
     "disable_custom_homeserver": false,
+    "disable_registration": false,
     "push_gateway_url": "https://push.example.org/_matrix/push/v1/notify",
     "webpush_vapid_public_key": "BPx...your-public-key",
     "webpush_app_id": "org.example.zam.webpush",
@@ -158,7 +160,8 @@ stricter than the meta tag (or leave the header off).
 | Key                         | Type           | Default                                                                   | What it does                                                                                                                                                                                               |
 | --------------------------- | -------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `default_homeserver`        | URL            | `https://matrix.org`                                                      | Homeserver pre-filled on the sign-in screen. A server name with `.well-known` delegation works.                                                                                                            |
-| `disable_custom_homeserver` | boolean        | `false`                                                                   | Makes the homeserver field read-only, fixed to `default_homeserver`. A convenience for your users, not a security control: anyone can still use any Matrix client.                                         |
+| `disable_custom_homeserver` | boolean        | `false`                                                                   | Removes the homeserver field from sign-in, which then always uses `default_homeserver`. A convenience for your users, not a security control: anyone can still use any Matrix client.                      |
+| `disable_registration`      | boolean        | `false`                                                                   | Removes the "Register" link from sign-in, for a server where you create the accounts. It only hides the link: turn registration off on the homeserver itself.                                              |
 | `push_gateway_url`          | URL            | `https://sygnal.crafty.moe/_matrix/push/v1/notify`                        | Notify endpoint of the Sygnal gateway that browser (web push) pushers are registered against. See [Push](#push-notifications).                                                                             |
 | `webpush_vapid_public_key`  | string         | the official deployment's key                                             | VAPID public key matching your Sygnal `webpush` app. `""` or `null` turns web push off. Changing it makes browsers resubscribe on their next start.                                                        |
 | `webpush_app_id`            | string         | `moe.crafty.matrix.webpush`                                               | `app_id` of the Sygnal `webpush` app.                                                                                                                                                                      |

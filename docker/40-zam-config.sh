@@ -40,6 +40,7 @@ add() {
 
 [ -n "${ZAM_DEFAULT_HOMESERVER:-}" ] && add default_homeserver "$(json_string "$ZAM_DEFAULT_HOMESERVER")"
 [ -n "${ZAM_DISABLE_CUSTOM_HOMESERVER:-}" ] && add disable_custom_homeserver "$(json_bool "$ZAM_DISABLE_CUSTOM_HOMESERVER")"
+[ -n "${ZAM_DISABLE_REGISTRATION:-}" ] && add disable_registration "$(json_bool "$ZAM_DISABLE_REGISTRATION")"
 [ -n "${ZAM_PUSH_GATEWAY_URL:-}" ] && add push_gateway_url "$(json_string "$ZAM_PUSH_GATEWAY_URL")"
 # Set but empty turns web push off.
 [ -n "${ZAM_WEBPUSH_VAPID_PUBLIC_KEY+x}" ] && add webpush_vapid_public_key "$(json_string "$ZAM_WEBPUSH_VAPID_PUBLIC_KEY")"

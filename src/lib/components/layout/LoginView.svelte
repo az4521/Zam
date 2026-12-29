@@ -57,6 +57,7 @@
     import {
         getDefaultHomeserver,
         homeserverLocked,
+        registrationOffered,
         INSTALLED_APP_DEFAULT_HOMESERVER as PUBLIC_HOMESERVER,
     } from "$lib/config";
     import { parseLoginUsername } from "$lib/utils/loginIdentity";
@@ -1023,55 +1024,56 @@
                     }}
                     class="space-y-3 md:space-y-4"
                 >
-                    <!-- Homeserver -->
-                    <div>
-                        <label
-                            for="server"
-                            class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1.5"
-                        >
-                            {t("loginView.homeserver")}
-                        </label>
-                        <!-- The lookup spinner sits inside the field so it never
+                    <!-- Homeserver: nothing to choose when it is pinned -->
+                    {#if !lockedHomeserver}
+                        <div>
+                            <label
+                                for="server"
+                                class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1.5"
+                            >
+                                {t("loginView.homeserver")}
+                            </label>
+                            <!-- The lookup spinner sits inside the field so it never
                          shifts the form below. -->
-                        <div class="relative">
-                            <input
-                                enterkeyhint="next"
-                                id="server"
-                                type="text"
-                                bind:value={homeserverUrl}
-                                onblur={() => void refreshLoginOptions()}
-                                placeholder={defaultHomeserver}
-                                disabled={isLoading}
-                                readonly={lockedHomeserver}
-                                class="field w-full disabled:opacity-60"
-                                required
-                            />
-                            {#if optionsLoading}
-                                <!-- Centred by the flex wrapper, not a translate:
+                            <div class="relative">
+                                <input
+                                    enterkeyhint="next"
+                                    id="server"
+                                    type="text"
+                                    bind:value={homeserverUrl}
+                                    onblur={() => void refreshLoginOptions()}
+                                    placeholder={defaultHomeserver}
+                                    disabled={isLoading}
+                                    class="field w-full disabled:opacity-60"
+                                    required
+                                />
+                                {#if optionsLoading}
+                                    <!-- Centred by the flex wrapper, not a translate:
                                  animate-spin owns `transform` and would
                                  override it. -->
-                                <span
-                                    class="absolute inset-y-0 end-3 flex items-center pointer-events-none"
-                                    title={t("loginView.checkingServer")}
-                                    aria-hidden="true"
-                                >
                                     <span
-                                        class="w-4 h-4 border-2 border-zam-textMuted/40 border-t-zam-textMuted rounded-full animate-spin"
-                                    ></span>
-                                </span>
-                            {/if}
-                            <span class="sr-only" role="status"
-                                >{optionsLoading
-                                    ? t("loginView.checkingServer")
-                                    : ""}</span
-                            >
+                                        class="absolute inset-y-0 end-3 flex items-center pointer-events-none"
+                                        title={t("loginView.checkingServer")}
+                                        aria-hidden="true"
+                                    >
+                                        <span
+                                            class="w-4 h-4 border-2 border-zam-textMuted/40 border-t-zam-textMuted rounded-full animate-spin"
+                                        ></span>
+                                    </span>
+                                {/if}
+                                <span class="sr-only" role="status"
+                                    >{optionsLoading
+                                        ? t("loginView.checkingServer")
+                                        : ""}</span
+                                >
+                            </div>
+                            <p class="mt-1 text-xs text-zam-textMuted">
+                                {mode === "register"
+                                    ? t("loginView.homeserverHintRegister")
+                                    : t("loginView.homeserverHint")}
+                            </p>
                         </div>
-                        <p class="mt-1 text-xs text-zam-textMuted">
-                            {mode === "register"
-                                ? t("loginView.homeserverHintRegister")
-                                : t("loginView.homeserverHint")}
-                        </p>
-                    </div>
+                    {/if}
 
                     {#if registrationClosed}
                         <div
@@ -1111,7 +1113,8 @@
                                 type="text"
                                 bind:value={username}
                                 onblur={applyFullUserId}
-                                placeholder={mode === "login"
+                                placeholder={mode === "login" &&
+                                !lockedHomeserver
                                     ? `@you:${new URL(defaultHomeserver).hostname}`
                                     : "yourusername"}
                                 disabled={isLoading}
@@ -1437,31 +1440,33 @@
                 {/if}
 
                 <!-- Toggle mode -->
-                <div class="mt-3.5 text-center md:mt-5">
-                    {#if mode === "login"}
-                        <p class="text-sm text-zam-textMuted">
-                            {t("loginView.donTHaveAnAccount")}
-                            <button
-                                onclick={() => setMode("register")}
-                                disabled={!!stage}
-                                class="text-zam-accent hover:underline font-medium"
-                            >
-                                {t("loginView.register")}
-                            </button>
-                        </p>
-                    {:else}
-                        <p class="text-sm text-zam-textMuted">
-                            {t("loginView.alreadyHaveAnAccount")}
-                            <button
-                                onclick={() => setMode("login")}
-                                disabled={!!stage}
-                                class="text-zam-accent hover:underline font-medium"
-                            >
-                                {t("loginView.signIn2")}
-                            </button>
-                        </p>
-                    {/if}
-                </div>
+                {#if registrationOffered()}
+                    <div class="mt-3.5 text-center md:mt-5">
+                        {#if mode === "login"}
+                            <p class="text-sm text-zam-textMuted">
+                                {t("loginView.donTHaveAnAccount")}
+                                <button
+                                    onclick={() => setMode("register")}
+                                    disabled={!!stage}
+                                    class="text-zam-accent hover:underline font-medium"
+                                >
+                                    {t("loginView.register")}
+                                </button>
+                            </p>
+                        {:else}
+                            <p class="text-sm text-zam-textMuted">
+                                {t("loginView.alreadyHaveAnAccount")}
+                                <button
+                                    onclick={() => setMode("login")}
+                                    disabled={!!stage}
+                                    class="text-zam-accent hover:underline font-medium"
+                                >
+                                    {t("loginView.signIn2")}
+                                </button>
+                            </p>
+                        {/if}
+                    </div>
+                {/if}
 
                 <!-- Advanced: sliding sync and the proxy. Rarely needed, so they
                  stay out of a first-time user's way. -->

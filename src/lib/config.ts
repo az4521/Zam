@@ -34,8 +34,14 @@ export function getDefaultHomeserver(): string {
 
 /**
  * Whether the deployment pins sign-in to its own homeserver (config.json
- * `disable_custom_homeserver`), so the server field cannot be changed.
+ * `disable_custom_homeserver`), so sign-in has no server field.
  */
 export function homeserverLocked(): boolean {
     return runtimeConfig().disableCustomHomeserver === true;
+}
+
+/** Whether the login screen offers to create an account (config.json
+ *  `disable_registration`). */
+export function registrationOffered(): boolean {
+    return runtimeConfig().disableRegistration !== true;
 }
