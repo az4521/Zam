@@ -2319,6 +2319,8 @@
     // untrusted `info.w`/`info.h`. Rendered as the `<img>`'s width/height
     // attributes so the browser holds the exact space before the image loads —
     // otherwise it pops in from zero height and shoves the timeline on scroll.
+    // The ratio is set as a style too: WebKit ignores the attributes while the
+    // image has no src (waiting for its download, or cancelled off screen).
     // Fall back to `info.thumbnail_info.w/h`: bridges (e.g. OOYE) frequently omit
     // top-level dims but still populate the thumbnail's, and the thumbnail shares
     // the original's aspect ratio. Bounds mirror the CSS caps: images
@@ -4321,6 +4323,7 @@
                                         alt={content?.body ?? "sticker"}
                                         width={stickerBox.width}
                                         height={stickerBox.height}
+                                        style:aspect-ratio="{stickerBox.width} / {stickerBox.height}"
                                         class="max-w-full h-auto object-contain mt-1"
                                         loading="lazy"
                                         data-own-retry
@@ -4516,6 +4519,8 @@
                                                             undefined}
                                                         width={imageBox.width}
                                                         height={imageBox.height}
+                                                        style:aspect-ratio="{imageBox.width}
+                                                        / {imageBox.height}"
                                                         class="max-w-full h-auto rounded-lg object-contain block"
                                                         loading="lazy"
                                                         use:fullImage={imageOriginal}
