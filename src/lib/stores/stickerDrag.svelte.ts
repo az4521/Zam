@@ -12,12 +12,12 @@ import { getMessageAnchorRect } from "$lib/utils/stickerAnchor";
 import { createPinchTracker } from "$lib/utils/stickerGesture";
 import {
     MAX_OVERHANG_Y,
-    MAX_STICKER_ROTATION,
     MAX_STICKER_SCALE,
     MIN_STICKER_SCALE,
     computeStickerPlacement,
     resolveStickerLayout,
     stickerDisplaySize,
+    wrapStickerRotation,
 } from "$lib/utils/stickerAttachment";
 
 export interface StickerDragSession {
@@ -257,10 +257,6 @@ function tickAutoScroll(): void {
     autoScrollRaf = requestAnimationFrame(tickAutoScroll);
 }
 
-function clampRotation(deg: number): number {
-    return Math.max(-MAX_STICKER_ROTATION, Math.min(MAX_STICKER_ROTATION, deg));
-}
-
 function clampScale(s: number): number {
     return (
         Math.round(
@@ -447,7 +443,7 @@ export function startStickerDrag(input: {
     cancelStickerDrag();
 
     const mode = input.mode ?? "drag";
-    const initialRotation = clampRotation(input.initialRotation ?? 0);
+    const initialRotation = wrapStickerRotation(input.initialRotation ?? 0);
     const initialScale = clampScale(input.initialScale ?? 1);
     const replacingEventId = input.replacingEventId ?? null;
     let pickPressed = false;
@@ -563,7 +559,7 @@ export function startStickerDrag(input: {
         );
         if (!next) return;
         active.scale = clampScale(next.scale);
-        active.rotation = clampRotation(next.rotation);
+        active.rotation = wrapStickerRotation(next.rotation);
         updateHoveredTarget();
     };
 
@@ -579,7 +575,7 @@ export function startStickerDrag(input: {
         if (e.shiftKey) {
             active.scale = stepScale(active.scale, e.deltaY > 0 ? -1 : 1);
         } else {
-            active.rotation = clampRotation(active.rotation + dir * 10);
+            active.rotation = wrapStickerRotation(active.rotation + dir * 10);
         }
         updateHoveredTarget();
     };
@@ -593,11 +589,11 @@ export function startStickerDrag(input: {
             cancelStickerDrag();
         } else if (e.key === "[") {
             e.preventDefault();
-            active.rotation = clampRotation(active.rotation - 10);
+            active.rotation = wrapStickerRotation(active.rotation - 10);
             updateHoveredTarget();
         } else if (e.key === "]") {
             e.preventDefault();
-            active.rotation = clampRotation(active.rotation + 10);
+            active.rotation = wrapStickerRotation(active.rotation + 10);
             updateHoveredTarget();
         } else if (e.key === "-" || e.key === "_") {
             e.preventDefault();

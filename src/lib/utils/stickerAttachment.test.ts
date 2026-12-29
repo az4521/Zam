@@ -3,7 +3,6 @@ import {
     MAX_OVERHANG_X,
     MAX_OVERHANG_Y,
     MAX_STICKERS_PER_MESSAGE,
-    MAX_STICKER_ROTATION,
     MAX_STICKER_SCALE,
     MIN_STICKER_SCALE,
     STICKER_ATTACHMENT_EVENT_TYPE,
@@ -17,6 +16,7 @@ import {
     resolveStickerLayout,
     stickerAttachmentTarget,
     stickerDisplaySize,
+    wrapStickerRotation,
     type StickerAttachment,
     type StickerPlacement,
 } from "./stickerAttachment";
@@ -273,7 +273,7 @@ describe("buildStickerAttachmentContent & parseStickerAttachment", () => {
                     ox: 999,
                     oy: -999,
                     scale: 99,
-                    rotation: -180,
+                    rotation: -540,
                     align: "weird",
                 },
             },
@@ -285,7 +285,7 @@ describe("buildStickerAttachmentContent & parseStickerAttachment", () => {
             ox: MAX_OVERHANG_X,
             oy: -MAX_OVERHANG_Y,
             scale: MAX_STICKER_SCALE,
-            rotation: -MAX_STICKER_ROTATION,
+            rotation: 180,
             align: "start",
         });
 
@@ -473,6 +473,15 @@ describe("resolveStickerLayout", () => {
         expect(wide.top).toBe(44);
         expect(narrow.left).toBe(250);
         expect(narrow.top).toBe(88);
+    });
+
+    it("wraps rotation so a sticker can turn a full circle", () => {
+        expect(wrapStickerRotation(90)).toBe(90);
+        expect(wrapStickerRotation(180)).toBe(180);
+        expect(wrapStickerRotation(190)).toBe(-170);
+        expect(wrapStickerRotation(-190)).toBe(170);
+        expect(wrapStickerRotation(-360)).toBe(0);
+        expect(wrapStickerRotation(12.7)).toBe(13);
     });
 
     it("mirrors free-side overhang between left and right alignment modes", () => {
