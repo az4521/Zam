@@ -8,22 +8,25 @@ import {
     refreshInactiveAccount,
     withUsableToken,
 } from "$lib/inactiveAccountTokens";
-import { accountsState, ensurePushTag } from "$lib/stores/accounts.svelte";
-import { pushTagPayload } from "$lib/utils/pushTag";
+import { accountsState } from "$lib/stores/accounts.svelte";
+import type { PusherSpec } from "$lib/utils/pushRoute";
 
-export interface AccountPushAddress {
+export interface AccountPusher {
     userId: string;
-    /** The pushkey. */
-    endpoint: string;
-    gateway: string;
+    pusher: PusherSpec;
+    /** The server sends to it only once it is confirmed (MSC4174): the pushers it
+     *  replaces stay until then. False when it never was. */
+    confirmed?: () => Promise<boolean>;
 }
 
 export interface PusherApp {
-    appId: string;
-    /** Start of the pusher's device_display_name. */
-    label: string;
+    /** The app ids this device's pushers can have. */
+    appIds: string[];
+    /** The pusher's device_display_name, which has the device id in it. */
+    deviceName: (deviceId: string) => string;
 }
 
+const PUSHERS = "/_matrix/client/v3/pushers";
 const REQUEST_TIMEOUT_MS = 20_000;
 const RETRY_DELAYS_MS = [30_000, 120_000];
 
@@ -35,7 +38,8 @@ const queues = new Map<string, Promise<void>>();
 const stored = (userId: string) =>
     accountsState.registry.accounts.find((a) => a.userId === userId);
 
-async function request(
+/** A request to the account's homeserver, as that account. */
+export async function accountRequest(
     userId: string,
     path: string,
     body?: object,
@@ -45,7 +49,7 @@ async function request(
     let { accessToken } = await withUsableToken(found);
     const send = () =>
         accountFetch(userId)(
-            `${found.homeserverUrl.replace(/\/+$/, "")}/_matrix/client/v3${path}`,
+            `${found.homeserverUrl.replace(/\/+$/, "")}${path}`,
             {
                 method: body ? "POST" : "GET",
                 headers: {
@@ -75,18 +79,18 @@ async function removePushers(
     app: PusherApp,
     keep: string | null,
 ): Promise<void> {
-    const { pushers } = await request(userId, "/pushers");
+    const { pushers } = await accountRequest(userId, PUSHERS);
     for (const p of Array.isArray(pushers) ? pushers : []) {
         if (
-            p?.app_id !== app.appId ||
+            !app.appIds.includes(p?.app_id) ||
             p.device_display_name !== deviceName ||
             typeof p.pushkey !== "string" ||
             p.pushkey === keep
         )
             continue;
-        await request(userId, "/pushers/set", {
+        await accountRequest(userId, `${PUSHERS}/set`, {
             kind: null,
-            app_id: app.appId,
+            app_id: p.app_id,
             pushkey: p.pushkey,
             app_display_name: "",
             device_display_name: "",
@@ -98,36 +102,35 @@ async function removePushers(
 
 async function apply(
     userId: string,
-    address: AccountPushAddress | null,
+    wanted: AccountPusher | null,
     app: PusherApp,
 ): Promise<void> {
     const account = stored(userId);
     if (!account?.deviceId) return;
-    const state = address ? `${address.endpoint}\n${address.gateway}` : null;
+    const state = wanted ? JSON.stringify(wanted.pusher) : null;
     if (applied.has(userId) && applied.get(userId) === state) return;
-    const deviceName = `${app.label} (${account.deviceId})`;
-    if (address)
-        await request(userId, "/pushers/set", {
-            kind: "http",
-            app_id: app.appId,
+    const deviceName = app.deviceName(account.deviceId);
+    if (wanted)
+        await accountRequest(userId, `${PUSHERS}/set`, {
+            ...wanted.pusher,
             app_display_name: "Zam",
             device_display_name: deviceName,
-            pushkey: address.endpoint,
             lang: navigator.language || "en",
-            data: {
-                url: address.gateway,
-                format: "event_id_only",
-                ...pushTagPayload(ensurePushTag(userId)),
-            },
             append: true,
         });
-    await removePushers(userId, deviceName, app, address?.endpoint ?? null);
     applied.set(userId, state);
+    if (wanted?.confirmed && !(await wanted.confirmed())) return;
+    await removePushers(
+        userId,
+        deviceName,
+        app,
+        wanted?.pusher.pushkey ?? null,
+    );
 }
 
 async function enqueue(
     userId: string,
-    address: AccountPushAddress | null,
+    wanted: AccountPusher | null,
     app: PusherApp,
     isCurrent: () => boolean,
 ): Promise<void> {
@@ -136,9 +139,10 @@ async function enqueue(
         const run = (queues.get(userId) ?? Promise.resolve()).then(async () => {
             if (!isCurrent()) return;
             try {
-                await apply(userId, address, app);
+                await apply(userId, wanted, app);
             } catch (err) {
                 failed = true;
+                applied.delete(userId);
                 // No account name: logs get shared.
                 console.warn("[push] another account's pusher:", err);
             }
@@ -153,21 +157,27 @@ async function enqueue(
 
 let generation = 0;
 
-/** Point the other accounts' pushers at their addresses. `openUserId`, whose
- *  client sets its own, is left out. */
+/** Set the other accounts' pushers. `openUserId`, whose client sets its own, is
+ *  left out. */
 export async function syncOtherPushers(
     openUserId: string,
-    addresses: AccountPushAddress[],
+    pushers: AccountPusher[],
     app: PusherApp,
+    /** Accounts that can get no pushes the chosen way: theirs are removed. */
+    without: string[] = [],
 ): Promise<void> {
     const mine = ++generation;
     // The open account's pusher changes without this module.
     applied.delete(openUserId);
-    await Promise.all(
-        addresses
+    const isCurrent = () => mine === generation;
+    await Promise.all([
+        ...pushers
             .filter((a) => a.userId !== openUserId)
-            .map((a) => enqueue(a.userId, a, app, () => mine === generation)),
-    );
+            .map((a) => enqueue(a.userId, a, app, isCurrent)),
+        ...without
+            .filter((id) => id !== openUserId)
+            .map((id) => enqueue(id, null, app, isCurrent)),
+    ]);
 }
 
 /** Push is off on this device: remove the other accounts' pushers. */

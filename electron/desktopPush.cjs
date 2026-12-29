@@ -10,12 +10,17 @@
 // shared one, two accounts on a homeserver have the same pushkey and it can
 // tell that they are one person's. The page sets each account's pusher
 // (src/lib/otherAccountPushers.ts for those that are not open).
+//
+// Every registration also has keys of its own, so that whoever sends can
+// encrypt for it. Who that is, and so the server key (`vapid`) it is registered
+// for, the page decides (src/lib/pushRoutes.ts).
 
 const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { createUnifiedPush } = require("./unifiedPush.cjs");
+const { createPushKeys, decryptPush } = require("./webPushCrypto.cjs");
 
 const PUSH_WAKE_FLAG = "--push-wake";
 // Under the app id, so a Flatpak may own it and export its service file
@@ -66,6 +71,20 @@ async function discoverGateway(endpoint, fetchFn) {
     return FALLBACK_GATEWAY;
 }
 
+/** The homeserver's test push of a new pusher (MSC4174), or null. */
+function parseAck(message) {
+    try {
+        const { app_id: appId, ack_token: token } = JSON.parse(
+            message.toString("utf8"),
+        );
+        return typeof appId === "string" && typeof token === "string" && token
+            ? { appId, token }
+            : null;
+    } catch {
+        return null;
+    }
+}
+
 /**
  * @param {object} deps
  * @param {import("electron").App} deps.app
@@ -74,6 +93,8 @@ async function discoverGateway(endpoint, fetchFn) {
  *   makes the request as that account
  * @param {(status: object) => void} deps.onStatus the registration changed
  * @param {(message: Buffer) => void} deps.onMessage
+ * @param {(ack: { userId: string, appId: string, token: string }) => void} [deps.onAck]
+ *   the homeserver asks whether pushes for this account arrive
  * @param {NodeJS.ProcessEnv} [deps.env]
  * @param {NodeJS.Platform} [deps.platform]
  * @param {typeof createUnifiedPush} [deps.createConnector]
@@ -84,6 +105,7 @@ function createDesktopPush({
     fetch: fetchFn,
     onStatus,
     onMessage,
+    onAck = () => {},
     env = process.env,
     platform = process.platform,
     createConnector = createUnifiedPush,
@@ -91,7 +113,7 @@ function createDesktopPush({
     const supported = platform === "linux";
     const statePath = () => path.join(app.getPath("userData"), STATE_FILE);
     // { enabled, distributor, accounts: { [userId]: { token, endpoint,
-    // gateway } } }, plus `token`: the registration all accounts shared before
+    // gateway, keys, vapid } } }, plus `token`: the registration all accounts shared before
     // each had its own. That one stays until every account has moved off it.
     let state = {};
     try {
@@ -105,6 +127,8 @@ function createDesktopPush({
     // The account that is open, and all that are signed in, as the page says.
     let current = null;
     let signedIn = null;
+    // The server key each account's registration should be for.
+    let vapids = {};
     let error = null;
     let distributors = [];
     // Everything that registers or unregisters runs one at a time.
@@ -127,10 +151,20 @@ function createDesktopPush({
                 [userId]: { ...state.accounts[userId], ...changes },
             },
         });
-    const newRegistration = () => ({
+    const newRegistration = (userId) => ({
         token: crypto.randomUUID(),
         endpoint: null,
         gateway: null,
+        keys: createPushKeys(),
+        vapid: vapids[userId] ?? null,
+    });
+    /** What a page may know: not the secret key. */
+    const addressOf = (a) => ({
+        endpoint: a.endpoint ?? null,
+        gateway: a.gateway ?? null,
+        p256dh: a.keys?.p256dh ?? null,
+        auth: a.keys?.auth ?? null,
+        vapid: a.vapid ?? null,
     });
 
     /** The endpoint and gateway are those of the account that is open. */
@@ -141,16 +175,11 @@ function createDesktopPush({
             userId: current,
             distributor: state.distributor ?? null,
             distributors,
-            endpoint: own.endpoint ?? null,
-            gateway: own.gateway ?? null,
+            ...addressOf(own),
             accounts: state.enabled
                 ? Object.entries(state.accounts)
                       .filter(([, a]) => a.endpoint && a.gateway)
-                      .map(([userId, a]) => ({
-                          userId,
-                          endpoint: a.endpoint,
-                          gateway: a.gateway,
-                      }))
+                      .map(([userId, a]) => ({ userId, ...addressOf(a) }))
                 : [],
             error,
         };
@@ -163,8 +192,14 @@ function createDesktopPush({
               // Whose it is, the push says itself (its push tag).
               onMessage: (token, message) => {
                   if (!state.enabled || !token) return;
-                  if (token === state.token || accountOf(token))
-                      onMessage(message);
+                  const userId = accountOf(token);
+                  if (!userId && token !== state.token) return;
+                  const { keys } = state.accounts[userId] ?? {};
+                  // Through a plain gateway it comes unencrypted.
+                  const text = (keys && decryptPush(keys, message)) || message;
+                  const ack = userId && parseAck(text);
+                  if (ack) onAck({ userId, ...ack });
+                  else onMessage(text);
               },
               onEndpoint: (token, endpoint) => {
                   const userId = accountOf(token);
@@ -270,22 +305,34 @@ function createDesktopPush({
                     accounts: Object.fromEntries(
                         Object.keys(state.accounts).map((id) => [
                             id,
-                            newRegistration(),
+                            newRegistration(id),
                         ]),
                     ),
                 });
-            for (const id of signedIn ?? [])
-                if (!state.accounts[id]) saveAccount(id, newRegistration());
-            const own = state.accounts[current]?.token;
+            const replaced = [];
+            for (const id of signedIn ?? []) {
+                const old = state.accounts[id];
+                // For another sender's key it is another registration: the push
+                // server may hold on to the key a token came with.
+                if (!old || (old.vapid ?? null) !== (vapids[id] ?? null)) {
+                    saveAccount(id, newRegistration(id));
+                    if (old) replaced.push(old.token);
+                } else if (!old.keys)
+                    // From before pushes were encrypted.
+                    saveAccount(id, { keys: createPushKeys() });
+            }
+            const own = state.accounts[current];
             const others = Object.values(state.accounts)
-                .map((a) => a.token)
-                .concat(state.token || [])
-                .filter((token) => token !== own);
+                .filter((a) => a !== own)
+                .concat(state.token ? { token: state.token } : []);
             // The distributor shows this name, so it says nothing of whose.
-            if (own) await connector.register(wanted, own, "Zam");
-            for (const token of others)
+            const ask = ({ token, vapid }) =>
+                connector.register(wanted, token, "Zam", vapid ?? null);
+            for (const token of replaced) await drop(token);
+            if (own) await ask(own);
+            for (const other of others)
                 try {
-                    await connector.register(wanted, token, "Zam");
+                    await ask(other);
                 } catch (err) {
                     // At a start no account is open yet, and Settings should
                     // still say why.
@@ -333,16 +380,32 @@ function createDesktopPush({
                 changed();
             });
         },
-        /** `userId` is open, and `accounts` are all that are signed in. */
-        account(userId, accounts) {
+        /** `userId` is open, and `accounts` are all that are signed in.
+         *  `keys` are the server keys to register them for, by account; one
+         *  that is not in it keeps what it has. */
+        account(userId, accounts, keys = {}) {
             if (!supported) return Promise.resolve(status());
             return serial(async () => {
                 current = userId;
                 signedIn = [...new Set([userId, ...accounts])];
+                vapids = Object.fromEntries(
+                    signedIn.map((id) => [
+                        id,
+                        keys[id] !== undefined
+                            ? keys[id]
+                            : (state.accounts[id]?.vapid ?? null),
+                    ]),
+                );
                 for (const id of Object.keys(state.accounts))
                     if (!signedIn.includes(id)) await dropAccount(id);
                 if (state.enabled) {
-                    if (signedIn.some((id) => !state.accounts[id]?.endpoint))
+                    const settled = (a, id) =>
+                        a?.endpoint &&
+                        a.keys &&
+                        (a.vapid ?? null) === vapids[id];
+                    if (
+                        !signedIn.every((id) => settled(state.accounts[id], id))
+                    )
                         await register();
                     await dropShared();
                 }

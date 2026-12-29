@@ -1807,6 +1807,48 @@ const messages: Partial<Record<MessageKey, string>> = {
     "midiSoundBank.couldNotSave":
         "サウンドバンクをこの端末に保存できませんでした（ストレージが満杯かもしれません）。",
     "modalDialog.fixture.fixtureDialog": "フィクスチャダイアログ",
+    "pushRoute.title": "プッシュの経路",
+    "pushRoute.intro":
+        "プッシュにメッセージの本文は含まれません。含まれるのは、ルームとメッセージの ID、未読数、アカウントを示すランダムなタグです。本文はその後 Zam がホームサーバーから取得します。経路によって、これらを読める相手が変わります。",
+    "pushRoute.auto": "自動",
+    "pushRoute.autoHint":
+        "ホームサーバーが対応していて正常に動作すれば直接送信します。それ以外は、プッシュサーバー自身の Matrix ゲートウェイがあればそれを、なければ中継を使います。",
+    "pushRoute.autoHintBrowser":
+        "ホームサーバーが対応していて正常に動作すれば直接送信します。それ以外は中継を使います。",
+    "pushRoute.direct": "直接（暗号化）",
+    "pushRoute.directHint":
+        "ホームサーバー → プッシュサーバー → この端末。途中では誰も読めません。プッシュサーバーにわかるのは、送信時刻とサイズだけです。",
+    "pushRoute.directUnsupported":
+        "ホームサーバーが対応していません（MSC4174）。",
+    "pushRoute.directMixed":
+        "ここでは使えません。アカウントが別々のホームサーバーにあり、ブラウザーは 1 つの送信元からしかプッシュを受け取れません。",
+    "pushRoute.relay": "中継（暗号化）",
+    "pushRoute.relayHint":
+        "ホームサーバー → 中継 → プッシュサーバー → この端末。中継（{host}）は読むことができます。プッシュサーバーにわかるのは、送信時刻とサイズだけです。",
+    "pushRoute.gateway": "Matrix ゲートウェイ（暗号化なし）",
+    "pushRoute.gatewayHint":
+        "ホームサーバー → ゲートウェイ → プッシュサーバー → この端末。ゲートウェイとプッシュサーバーの両方が読めます。自身がゲートウェイを兼ねるプッシュサーバーもあり、それ以外は公開の {host} を使います。",
+    "pushRoute.inUse": "使用中の経路",
+    "pushRoute.hopServer": "ホームサーバー",
+    "pushRoute.hopRelay": "中継",
+    "pushRoute.hopGateway": "Matrix ゲートウェイ",
+    "pushRoute.hopPush": "プッシュサーバー",
+    "pushRoute.hopDevice": "この端末",
+    "pushRoute.seesServer": "プッシュの送信元で、内容を知っています",
+    "pushRoute.seesDevice": "プッシュを開きます",
+    "pushRoute.seesIds": "ID、未読数、タグを読めます",
+    "pushRoute.seesSealed": "送信時刻とサイズだけがわかります",
+    "pushRoute.confirming":
+        "ホームサーバーからのテストプッシュを待っています。最大 1 分かかります。",
+    "pushRoute.unconfirmed":
+        "ホームサーバーのテストプッシュが届きませんでした。この経路では通知が届かない可能性があります。別の経路を選んでください。",
+    "pushRoute.unconfirmedAuto":
+        "ホームサーバーは直接送信に対応していますが、テストプッシュが届きませんでした。別の経路を使い、1 日後に再試行します。",
+    "pushRoute.unsupported":
+        "この端末にはプッシュが届きません。この経路では送信できないため、別の経路を選んでください。",
+    "pushRoute.shell":
+        "この端末にはプッシュが届きません。インストール済みのアプリが古く、復号できません。更新するか、別の経路を選んでください。",
+    "pushRoute.switchFailed": "プッシュの経路を変更できませんでした",
     "notificationSettings.thisDevice": "この端末",
     "notificationSettings.systemPermission": "システムの権限",
     "notificationSettings.pushNotifications": "プッシュ通知",
@@ -4587,6 +4629,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.stickyCallMembership": "スティッキー通話メンバーシップ",
     "settingsSearch.pushDiagnostics": "プッシュの診断",
     "settingsSearch.desktopPush": "Zam を閉じているときの通知",
+    "settingsSearch.pushRoute": "プッシュの経路（誰が見られるか）",
     "settingsSearch.pushService": "プッシュサービス(UnifiedPush / Firebase)",
     "settingsSearch.language": "言語",
     "slashCommands.createAPoll": "投票を作成",

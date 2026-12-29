@@ -27,8 +27,9 @@ decision must check which account the notification belongs to.
 
 Three paths — foreground (in-app Notification API), background web/PWA (VAPID web push →
 `static/sw.js`), and background native: Android (FCM → `MatrixMessagingService.java`) or iOS
-(sideloaded, so no APNs of its own: Bark, ntfy or the push PWA, see [iOS](platforms.md#ios-ios)). The web and
-Android paths need a Sygnal gateway, and **both have live fallbacks compiled in**; the iOS Bark and
+(sideloaded, so no APNs of its own: Bark, ntfy or the push PWA, see [iOS](platforms.md#ios-ios)). FCM needs
+a Sygnal gateway, and so does web push unless the homeserver sends it itself ([Push routes](#push-routes)).
+**Both have live fallbacks compiled in**; the iOS Bark and
 ntfy pushes go through Sygnal's relay pushkin (`sygnal/zam_relay_pushkin.py`). See
 [ANDROID_PUSH_SETUP.md](../../ANDROID_PUSH_SETUP.md), which carries the wire shapes and the effective defaults.
 
@@ -90,6 +91,41 @@ logs its reason (`[notifications] not shown`, `notShown` in `AppShell.svelte`).
 Pop-ups (`desktopAlertMode`) and the taskbar flash (`taskbarFlashMode`) are separate settings, for the
 whole device. They apply while Zam runs; a push that starts a quit Zam does not look at them.
 
+## Push routes
+
+UnifiedPush (Android, Linux) and browsers take pushes by one of these routes. The user picks one under
+Settings > Notifications (`PushRouteSettings.svelte`), which also lists the servers in use and what each
+can read. The choice is per device. `utils/pushRoute.ts` has the rules, `pushRoutes.svelte.ts` the state.
+
+| Route     | Chain                                              | Who reads the ids, unread count and tag |
+| --------- | -------------------------------------------------- | --------------------------------------- |
+| `direct`  | homeserver → push server → device                  | nobody (MSC4174)                        |
+| `relay`   | homeserver → our Sygnal → push server → device     | Sygnal                                  |
+| `gateway` | homeserver → Matrix gateway → push server → device | both; UnifiedPush only                  |
+
+- **Automatic** takes `direct` if the homeserver offers it and it works, else the push server's own
+  gateway, else `relay`, else the public gateway. Any other choice is **never swapped** for another
+  route: if it is not possible, the device gets no pusher and Settings says so.
+- **Whoever sends has its own key (VAPID)**, and a registration is made for one. So another route means
+  another registration: a new token on Linux, a new instance registration on Android, a new subscription
+  in a browser. `hasWrongVapid` finds those to replace.
+- **Confirming a direct pusher.** The homeserver sends nothing to it until the token of a test push comes
+  back (`/pushers/ack`). That is answered where the push arrives: `ackPusher` in
+  `MatrixMessagingService.java`, `confirmPusher` in `static/sw.js`, or the page for the desktop app. The
+  page watches `activated` in `GET /pushers` for a minute and removes the old pushers only then. If it
+  never comes, Automatic uses another route and tries again after a day.
+- **Servers know a pusher by its pushkey**, not its app id: deleting a stale one with the same key under
+  another app id deletes the new one. `direct` and `relay` have the same pushkey, so they share an app id.
+- **A browser has one subscription for all accounts**, so `direct` needs all of them on one homeserver.
+- Who decrypts: the connector library on Android, the browser, and `electron/webPushCrypto.cjs` on Linux,
+  where each account's keys are in `desktop-push.json`. The page never gets the secret one.
+- Encrypted pushes have their fields at the top level, without `devices` or `counts`. continuwuity puts
+  `unread: 0` on some that name an event, so that does not count as "read".
+- What homeservers can do is asked at every start (`m.webpush` or `org.matrix.msc4174.webpush` in
+  `/capabilities`). tuwunel has it on; in continuwuity it is `msc4174` under `[global.experiments]`, off by
+  default. To test against a local one, set `ip_range_denylist = []` and give the push server a
+  certificate from a CA in `SSL_CERT_FILE`.
+
 ## Push on Windows
 
 The same setting and the same `--push-wake` process as on Linux, with another carrier: the Windows
@@ -141,7 +177,7 @@ worker has four jobs:
    `/_matrix/client/v1/media/`, only element-initiated requests, and only when no `Authorization`
    header is already present, so the token can't leak onto other homeserver APIs.
 3. **A no-referrer proxy** for `video.twimg.com`.
-4. **Web push** — receives Sygnal's `event_id_only` payloads, re-fetches the event to build a real
+4. **Web push** — receives `event_id_only` payloads, re-fetches the event to build a real
    notification, honours the mirrored "hide message text" privacy flag, and clears a room's
    notification when the unread count reaches zero.
 

@@ -32,11 +32,8 @@
         readNativeSession,
         type NativeSessionState,
     } from "$lib/nativeSession";
-    import {
-        readWebPushState,
-        webPushAppId,
-        type WebPushDebug,
-    } from "$lib/webPush";
+    import { readWebPushState, type WebPushDebug } from "$lib/webPush";
+    import { webPushAppId } from "$lib/webPushConfig";
     import {
         setDfAttenuationDb,
         setIgnoreCodecSupport,

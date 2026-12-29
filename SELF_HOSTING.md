@@ -307,7 +307,10 @@ Browser and installed-PWA notifications use the Web Push API through a
 [Sygnal](https://github.com/matrix-org/sygnal) push gateway. By default a
 self-hosted client registers its pushers with the official gateway
 (`sygnal.crafty.moe`), which works, but routes your users' push through a third
-party (it sees event and room ids, not message content). To run your own:
+party (it sees event and room ids, not message content). If your homeserver can send
+Web Push itself (MSC4174, in tuwunel and as an experiment in continuwuity),
+clients with all their accounts on it use that instead and the gateway sees
+nothing. To run your own gateway:
 
 1. Generate a VAPID key pair:
 

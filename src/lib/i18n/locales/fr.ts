@@ -1912,6 +1912,47 @@ const messages: Partial<Record<MessageKey, string>> = {
     "modalDialog.fixture.fixtureDialog": "Boîte de dialogue de test",
 
     // src/lib/components/settings/NotificationSettings.svelte
+    "pushRoute.title": "Trajet des pushs",
+    "pushRoute.intro":
+        "Les pushs ne contiennent jamais le texte des messages. Ils contiennent les identifiants du salon et du message, le nombre de non-lus et une étiquette aléatoire de votre compte. Zam récupère ensuite le message auprès de votre serveur. Le trajet détermine qui d’autre peut les lire.",
+    "pushRoute.auto": "Automatique",
+    "pushRoute.autoHint":
+        "Direct si votre serveur le propose et que cela fonctionne. Sinon, la passerelle Matrix du serveur push s’il en a une, ou le relais.",
+    "pushRoute.autoHintBrowser":
+        "Direct si votre serveur le propose et que cela fonctionne. Sinon, le relais.",
+    "pushRoute.direct": "Direct, chiffré",
+    "pushRoute.directHint":
+        "Votre serveur → serveur push → cet appareil. Personne entre les deux ne peut les lire. Le serveur push voit seulement quand un push est envoyé et sa taille.",
+    "pushRoute.directUnsupported": "Votre serveur ne le propose pas (MSC4174).",
+    "pushRoute.directMixed":
+        "Impossible ici : vos comptes sont sur des serveurs différents, et un navigateur n’accepte les pushs que d’un seul expéditeur.",
+    "pushRoute.relay": "Relais, chiffré",
+    "pushRoute.relayHint":
+        "Votre serveur → relais → serveur push → cet appareil. Le relais ({host}) peut les lire. Le serveur push voit seulement quand un push est envoyé et sa taille.",
+    "pushRoute.gateway": "Passerelle Matrix, non chiffré",
+    "pushRoute.gatewayHint":
+        "Votre serveur → passerelle → serveur push → cet appareil. La passerelle et le serveur push peuvent tous deux les lire. Certains serveurs push sont leur propre passerelle ; pour les autres, c’est la passerelle publique {host}.",
+    "pushRoute.inUse": "Trajet utilisé",
+    "pushRoute.hopServer": "Votre serveur",
+    "pushRoute.hopRelay": "Relais",
+    "pushRoute.hopGateway": "Passerelle Matrix",
+    "pushRoute.hopPush": "Serveur push",
+    "pushRoute.hopDevice": "Cet appareil",
+    "pushRoute.seesServer": "Envoie le push et connaît son contenu",
+    "pushRoute.seesDevice": "Ouvre le push",
+    "pushRoute.seesIds": "Peut lire les identifiants, le nombre et l’étiquette",
+    "pushRoute.seesSealed": "Voit seulement quand il est envoyé et sa taille",
+    "pushRoute.confirming":
+        "En attente d’un push de test de votre serveur. Cela prend jusqu’à une minute.",
+    "pushRoute.unconfirmed":
+        "Le push de test de votre serveur n’est pas arrivé, vous risquez donc de ne rien recevoir par ce trajet. Choisissez-en un autre.",
+    "pushRoute.unconfirmedAuto":
+        "Votre serveur propose les pushs directs, mais son push de test n’est pas arrivé. Zam utilise un autre trajet et réessaiera dans un jour.",
+    "pushRoute.unsupported":
+        "Cet appareil ne reçoit aucun push : ils ne peuvent pas être envoyés par ce trajet. Choisissez-en un autre.",
+    "pushRoute.shell":
+        "Cet appareil ne reçoit aucun push : l’app installée est trop ancienne pour les déchiffrer. Mettez-la à jour ou choisissez un autre trajet.",
+    "pushRoute.switchFailed": "Impossible de changer le trajet des pushs",
     "notificationSettings.thisDevice": "Cet appareil",
     "notificationSettings.systemPermission": "Autorisation système",
     "notificationSettings.pushNotifications": "Notifications push",
@@ -5199,6 +5240,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.stickyCallMembership": "Appartenance aux appels en sticky",
     "settingsSearch.pushDiagnostics": "Diagnostic des notifications push",
     "settingsSearch.desktopPush": "Notifications quand Zam est fermé",
+    "settingsSearch.pushRoute": "Trajet des pushs (qui peut les voir)",
     "settingsSearch.pushService": "Service push (UnifiedPush / Firebase)",
     "settingsSearch.language": "Langue",
 

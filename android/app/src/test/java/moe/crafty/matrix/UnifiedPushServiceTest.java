@@ -3,8 +3,10 @@ package moe.crafty.matrix;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import org.json.JSONObject;
 import org.junit.Test;
 
 import java.util.Collections;
@@ -23,6 +25,25 @@ public class UnifiedPushServiceTest {
     public void accountsAreStoredApart() {
         assertEquals("endpoint", UnifiedPushService.key("endpoint", UnifiedPushService.SHARED_INSTANCE));
         assertNotEquals(UnifiedPushService.key("endpoint", ME), UnifiedPushService.key("endpoint", ALT));
+    }
+
+    @Test
+    public void readsTheAccountAndCountOfAFlatPush() throws Exception {
+        JSONObject flat = new JSONObject(
+            "{\"room_id\":\"!r\",\"event_id\":\"$e\",\"unread\":2,\"zam_tag\":\"0123456789abcdef\"}");
+        assertEquals("tag:0123456789abcdef", UnifiedPushService.accountOf(flat));
+        assertEquals("2", UnifiedPushService.unreadOf(flat, true));
+        JSONObject nested = new JSONObject("{\"counts\":{\"unread\":0},\"devices\":[{\"data\":"
+            + "{\"default_payload\":{\"zam_tag\":\"0123456789abcdef\"}}}]}");
+        assertEquals("tag:0123456789abcdef", UnifiedPushService.accountOf(nested));
+        assertEquals("0", UnifiedPushService.unreadOf(nested, false));
+    }
+
+    @Test
+    public void aFlatCountOfZeroDoesNotHideAMessage() throws Exception {
+        JSONObject n = new JSONObject("{\"unread\":0}");
+        assertNull(UnifiedPushService.unreadOf(n, true));
+        assertEquals("0", UnifiedPushService.unreadOf(n, false));
     }
 
     @Test

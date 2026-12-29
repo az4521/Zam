@@ -231,8 +231,9 @@ function createUnifiedPush(opts) {
         },
 
         /** Ask for an endpoint; it arrives through onEndpoint. Repeating it
-         *  with the same token is how the spec wants every start to go. */
-        async register(distributor, token, description) {
+         *  with the same token is how the spec wants every start to go. With
+         *  `vapid`, only the holder of that key may send to it. */
+        async register(distributor, token, description, vapid = null) {
             await this.connect();
             const msg = {
                 destination: distributor,
@@ -251,6 +252,7 @@ function createUnifiedPush(opts) {
                             service: opts.serviceName,
                             token,
                             description,
+                            ...(vapid ? { vapid } : {}),
                         }),
                     ],
                 });

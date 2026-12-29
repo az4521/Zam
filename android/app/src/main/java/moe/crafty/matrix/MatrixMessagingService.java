@@ -2516,6 +2516,28 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         return unsigned != null && unsigned.has("redacted_because");
     }
 
+    /**
+     * Tell the homeserver that its test push for a new pusher arrived (MSC4174);
+     * it sends nothing to the pusher before. Blocking.
+     */
+    static void ackPusher(Context ctx, String userId, String appId, String token) {
+        SessionRecord session = withUsableToken(ctx, "ack: ", sessionForAccount(ctx, userId));
+        if (session == null || appId == null) return;
+        String body;
+        try {
+            body = new JSONObject().put("app_id", appId).put("ack_token", token).toString();
+        } catch (org.json.JSONException e) {
+            return;
+        }
+        for (String path : new String[] {
+                "unstable/org.matrix.msc4174/pushers/ack", "v3/pushers/ack" }) {
+            String done = httpPostJson(session.homeserverUrl + "/_matrix/client/" + path,
+                new Login(session.accessToken, session.userId), body);
+            PushLog.log(ctx, "test push confirmed: " + lastRequestOutcome());
+            if (done != null) return;
+        }
+    }
+
     /** The session of the account a push names, or null when it has none here. */
     private static SessionRecord sessionForAccount(Context ctx, String accountId) {
         SessionRecord session = null;

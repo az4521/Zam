@@ -569,8 +569,18 @@ declare global {
                 account?: (
                     userId: string,
                     accounts: string[],
+                    /** The server key to register each one for. */
+                    vapids?: Record<string, string | null>,
                 ) => Promise<import("$lib/desktopPush").DesktopPushStatus>;
                 forget?: (userId: string) => void;
+                /** The homeserver's test push of a new pusher arrived. */
+                onAck?: (
+                    cb: (ack: {
+                        userId: string;
+                        appId: string;
+                        token: string;
+                    }) => void,
+                ) => () => void;
                 info: () => Promise<
                     import("$lib/desktopPush").DesktopPushStatus
                 >;

@@ -14,8 +14,11 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import org.unifiedpush.android.connector.UnifiedPush;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -70,14 +73,8 @@ public class UnifiedPushPlugin extends Plugin {
         ret.put("gateway", userId == null ? null : UnifiedPushService.gatewayOf(ctx, userId));
         JSArray accounts = new JSArray();
         for (String id : UnifiedPushService.registered(ctx)) {
-            String endpoint = UnifiedPushService.endpointOf(ctx, id);
-            String gateway = UnifiedPushService.gatewayOf(ctx, id);
-            if (endpoint == null || gateway == null) continue;
-            JSObject a = new JSObject();
-            a.put("userId", id);
-            a.put("endpoint", endpoint);
-            a.put("gateway", gateway);
-            accounts.put(a);
+            JSObject a = UnifiedPushService.address(ctx, id);
+            if (a != null) accounts.put(a);
         }
         ret.put("accounts", accounts);
         ret.put("fcmAvailable", fcmAvailable(ctx));
@@ -88,7 +85,9 @@ public class UnifiedPushPlugin extends Plugin {
      * Register `userId`, which is open, and `accounts`, all that are signed
      * in, with `distributor` (a package name), or with the previously saved
      * one, or with the only one installed. Resolves once the requests are sent;
-     * each endpoint arrives later as an "endpoint" event.
+     * each endpoint arrives later as an "endpoint" event. `vapids` has the
+     * server key to register an account for, by account; null is none, and one
+     * that is not in it keeps what it has.
      */
     @PluginMethod
     public void register(PluginCall call) {
@@ -119,12 +118,29 @@ public class UnifiedPushPlugin extends Plugin {
             // let the web layer register a pusher for one in the meantime.
             UnifiedPushService.unregisterAll(ctx);
         }
+        JSObject vapids = call.getObject("vapids", new JSObject());
+        Map<String, String> keys = new HashMap<>();
+        for (String account : signedIn) {
+            String has = UnifiedPushService.vapidOf(ctx, account);
+            String wants = !vapids.has(account) ? has
+                : vapids.isNull(account) ? null : vapids.optString(account, null);
+            keys.put(account, wants);
+            // For another sender's key it is another registration: the push
+            // server may hold on to the key a token came with.
+            if (UnifiedPushService.registered(ctx).contains(account)
+                    && !Objects.equals(has, wants)) {
+                UnifiedPushService.unregister(ctx, account);
+            }
+        }
         try {
             // First: the connector forgets the distributor when the last
             // registration goes.
             UnifiedPushService.setAccounts(ctx, signedIn);
             UnifiedPush.saveDistributor(ctx, distributor);
-            for (String account : signedIn) UnifiedPush.register(ctx, account, null, null);
+            for (String account : signedIn) {
+                UnifiedPushService.setVapid(ctx, account, keys.get(account));
+                UnifiedPush.register(ctx, account, null, keys.get(account));
+            }
         } catch (Exception e) {
             call.reject("UnifiedPush registration failed: " + e.getMessage());
             return;

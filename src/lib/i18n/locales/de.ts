@@ -1923,6 +1923,49 @@ const messages: Partial<Record<MessageKey, string>> = {
     "modalDialog.fixture.fixtureDialog": "Testdialog",
 
     // src/lib/components/settings/NotificationSettings.svelte
+    "pushRoute.title": "Push-Weg",
+    "pushRoute.intro":
+        "Pushes enthalten nie Nachrichtentext. Sie enthalten die IDs von Raum und Nachricht, die Zahl der ungelesenen Nachrichten und eine zufällige Kennung für dein Konto. Die Nachricht holt Zam dann von deinem Homeserver. Der Weg entscheidet, wer das sonst noch lesen kann.",
+    "pushRoute.auto": "Automatisch",
+    "pushRoute.autoHint":
+        "Direkt, wenn dein Homeserver es anbietet und es funktioniert. Sonst über das eigene Matrix-Gateway des Push-Servers, falls er eines hat, oder über das Relay.",
+    "pushRoute.autoHintBrowser":
+        "Direkt, wenn dein Homeserver es anbietet und es funktioniert. Sonst über das Relay.",
+    "pushRoute.direct": "Direkt, verschlüsselt",
+    "pushRoute.directHint":
+        "Dein Homeserver → Push-Server → dieses Gerät. Niemand dazwischen kann sie lesen. Der Push-Server sieht nur, wann ein Push gesendet wird und wie groß er ist.",
+    "pushRoute.directUnsupported":
+        "Dein Homeserver bietet das nicht an (MSC4174).",
+    "pushRoute.directMixed":
+        "Hier nicht möglich: Deine Konten sind auf verschiedenen Homeservern, und ein Browser nimmt Pushes nur von einem Absender an.",
+    "pushRoute.relay": "Relay, verschlüsselt",
+    "pushRoute.relayHint":
+        "Dein Homeserver → Relay → Push-Server → dieses Gerät. Das Relay ({host}) kann sie lesen. Der Push-Server sieht nur, wann ein Push gesendet wird und wie groß er ist.",
+    "pushRoute.gateway": "Matrix-Gateway, nicht verschlüsselt",
+    "pushRoute.gatewayHint":
+        "Dein Homeserver → Gateway → Push-Server → dieses Gerät. Gateway und Push-Server können sie beide lesen. Manche Push-Server sind ihr eigenes Gateway, für die anderen ist es das öffentliche {host}.",
+    "pushRoute.inUse": "Verwendeter Weg",
+    "pushRoute.hopServer": "Dein Homeserver",
+    "pushRoute.hopRelay": "Relay",
+    "pushRoute.hopGateway": "Matrix-Gateway",
+    "pushRoute.hopPush": "Push-Server",
+    "pushRoute.hopDevice": "Dieses Gerät",
+    "pushRoute.seesServer": "Sendet den Push und kennt seinen Inhalt",
+    "pushRoute.seesDevice": "Öffnet den Push",
+    "pushRoute.seesIds": "Kann die IDs, die Anzahl und die Kennung lesen",
+    "pushRoute.seesSealed":
+        "Sieht nur, wann er gesendet wird und wie groß er ist",
+    "pushRoute.confirming":
+        "Warten auf einen Test-Push deines Homeservers. Das dauert bis zu einer Minute.",
+    "pushRoute.unconfirmed":
+        "Der Test-Push deines Homeservers ist nicht angekommen. Auf diesem Weg bekommst du vielleicht keine Benachrichtigungen. Wähle einen anderen Weg.",
+    "pushRoute.unconfirmedAuto":
+        "Dein Homeserver bietet direkte Pushes an, aber sein Test-Push ist nicht angekommen. Zam nutzt einen anderen Weg und versucht es in einem Tag erneut.",
+    "pushRoute.unsupported":
+        "Dieses Gerät bekommt keine Pushes: Auf diesem Weg können sie nicht gesendet werden. Wähle einen anderen Weg.",
+    "pushRoute.shell":
+        "Dieses Gerät bekommt keine Pushes: Die installierte App ist zu alt, um sie zu entschlüsseln. Aktualisiere sie oder wähle einen anderen Weg.",
+    "pushRoute.switchFailed": "Der Push-Weg konnte nicht geändert werden",
     "notificationSettings.thisDevice": "Dieses Gerät",
     "notificationSettings.systemPermission": "Systemberechtigung",
     "notificationSettings.pushNotifications": "Push-Benachrichtigungen",
@@ -5222,6 +5265,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.stickyCallMembership": "Sticky-Anrufmitgliedschaft",
     "settingsSearch.pushDiagnostics": "Push-Diagnose",
     "settingsSearch.desktopPush": "Benachrichtigungen bei geschlossenem Zam",
+    "settingsSearch.pushRoute": "Push-Weg (wer deine Pushes sehen kann)",
     "settingsSearch.pushService": "Push-Dienst (UnifiedPush / Firebase)",
     "settingsSearch.language": "Sprache",
 

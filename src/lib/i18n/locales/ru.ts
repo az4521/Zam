@@ -2045,6 +2045,47 @@ const messages: Partial<Record<MessageKey, string>> = {
     "modalDialog.fixture.fixtureDialog": "Тестовый диалог",
 
     // src/lib/components/settings/NotificationSettings.svelte
+    "pushRoute.title": "Маршрут push-уведомлений",
+    "pushRoute.intro":
+        "Push-уведомления никогда не содержат текст сообщений. В них есть ID комнаты и сообщения, число непрочитанных и случайная метка вашего аккаунта. Само сообщение Zam затем получает с вашего сервера. От маршрута зависит, кто ещё может это прочитать.",
+    "pushRoute.auto": "Автоматически",
+    "pushRoute.autoHint":
+        "Напрямую, если ваш сервер это поддерживает и всё работает. Иначе через собственный шлюз Matrix push-сервера, если он есть, или через ретранслятор.",
+    "pushRoute.autoHintBrowser":
+        "Напрямую, если ваш сервер это поддерживает и всё работает. Иначе через ретранслятор.",
+    "pushRoute.direct": "Напрямую, с шифрованием",
+    "pushRoute.directHint":
+        "Ваш сервер → push-сервер → это устройство. Никто по пути не может их прочитать. Push-сервер видит только время отправки и размер.",
+    "pushRoute.directUnsupported": "Ваш сервер это не поддерживает (MSC4174).",
+    "pushRoute.directMixed":
+        "Здесь недоступно: ваши аккаунты на разных серверах, а браузер принимает push-уведомления только от одного отправителя.",
+    "pushRoute.relay": "Ретранслятор, с шифрованием",
+    "pushRoute.relayHint":
+        "Ваш сервер → ретранслятор → push-сервер → это устройство. Ретранслятор ({host}) может их прочитать. Push-сервер видит только время отправки и размер.",
+    "pushRoute.gateway": "Шлюз Matrix, без шифрования",
+    "pushRoute.gatewayHint":
+        "Ваш сервер → шлюз → push-сервер → это устройство. Прочитать их могут и шлюз, и push-сервер. Некоторые push-серверы сами служат шлюзом, для остальных это общедоступный {host}.",
+    "pushRoute.inUse": "Используемый маршрут",
+    "pushRoute.hopServer": "Ваш сервер",
+    "pushRoute.hopRelay": "Ретранслятор",
+    "pushRoute.hopGateway": "Шлюз Matrix",
+    "pushRoute.hopPush": "Push-сервер",
+    "pushRoute.hopDevice": "Это устройство",
+    "pushRoute.seesServer": "Отправляет push и знает, что в нём",
+    "pushRoute.seesDevice": "Открывает push",
+    "pushRoute.seesIds": "Может прочитать ID, число и метку",
+    "pushRoute.seesSealed": "Видит только время отправки и размер",
+    "pushRoute.confirming":
+        "Ожидание проверочного push от вашего сервера. Это занимает до минуты.",
+    "pushRoute.unconfirmed":
+        "Проверочный push от вашего сервера не пришёл, поэтому уведомления этим путём могут не приходить. Выберите другой маршрут.",
+    "pushRoute.unconfirmedAuto":
+        "Ваш сервер поддерживает прямую отправку, но проверочный push не пришёл. Zam использует другой маршрут и повторит попытку через день.",
+    "pushRoute.unsupported":
+        "Это устройство не получает push-уведомления: этим маршрутом их нельзя отправить. Выберите другой.",
+    "pushRoute.shell":
+        "Это устройство не получает push-уведомления: установленное приложение слишком старое, чтобы их расшифровать. Обновите его или выберите другой маршрут.",
+    "pushRoute.switchFailed": "Не удалось изменить маршрут push-уведомлений",
     "notificationSettings.thisDevice": "Это устройство",
     "notificationSettings.systemPermission": "Системное разрешение",
     "notificationSettings.pushNotifications": "Push-уведомления",
@@ -5188,6 +5229,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.stickyCallMembership": "Sticky-участие в звонках",
     "settingsSearch.pushDiagnostics": "Диагностика push-уведомлений",
     "settingsSearch.desktopPush": "Уведомления при закрытом Zam",
+    "settingsSearch.pushRoute": "Маршрут push-уведомлений (кто их видит)",
     "settingsSearch.pushService": "Push-служба (UnifiedPush / Firebase)",
     "settingsSearch.language": "Язык",
 

@@ -1,6 +1,7 @@
 <script lang="ts">
     import Select from "$lib/components/ui/Select.svelte";
     import SettingRow from "$lib/components/settings/SettingRow.svelte";
+    import PushRouteSettings from "$lib/components/settings/PushRouteSettings.svelte";
     import { t } from "$lib/i18n";
     import OptionSelector from "$lib/components/ui/OptionSelector.svelte";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
@@ -48,6 +49,8 @@
         initWebPush,
         requestWebPushPermission,
         teardownWebPush,
+        webPushConfigured,
+        webPushSupported,
     } from "$lib/webPush";
     import {
         checkNativeNotificationPermission,
@@ -94,7 +97,7 @@
         type DesktopPushStatus,
     } from "$lib/desktopPush";
     import { Capacitor } from "@capacitor/core";
-    import { onMount } from "svelte";
+    import { onMount, type ComponentProps } from "svelte";
 
     // Android posts every notification from the native push service, so the
     // in-app pop-up setting does nothing there, and its OS permission comes
@@ -444,6 +447,39 @@
                 )?.label ?? "",
         });
     });
+
+    // Which way pushes come, for the section that explains it. None where this
+    // device gets no pushes. On iOS, not with message text sent along: the
+    // warning beside that switch says who sees it.
+    const pushRoute = $derived.by(
+        (): ComponentProps<typeof PushRouteSettings> | null => {
+            if (!settingsState.deviceNotifications) return null;
+            if (iosNative) {
+                if (iosMode === "off" || iosSendUnencrypted) return null;
+                if (iosMode === "pwa") return { fixed: "applePwa" };
+                return {
+                    fixed: iosMode,
+                    appRelayUrl: iosMode === "bark" ? iosBarkUrl : iosNtfyUrl,
+                };
+            }
+            if (pushServiceSupported)
+                return activeProvider === "unifiedpush"
+                    ? {}
+                    : activeProvider === "fcm"
+                      ? { fixed: "fcm" }
+                      : null;
+            if (desktopPush) {
+                if (!desktopPush.enabled) return null;
+                return isWindowsPush() ? { fixed: "wns" } : {};
+            }
+            return !window.desktop &&
+                permission === "granted" &&
+                webPushSupported() &&
+                webPushConfigured()
+                ? { browser: true }
+                : null;
+        },
+    );
 
     // A chosen distributor that has since been uninstalled has no option;
     // push.ts then behaves as "auto", so show that.
@@ -950,6 +986,10 @@
                 </p>
             {/if}
         </section>
+    {/if}
+
+    {#if pushRoute}
+        <PushRouteSettings {...pushRoute} />
     {/if}
 
     {#if iosNative}

@@ -1882,6 +1882,46 @@ const messages: Partial<Record<MessageKey, string>> = {
     "modalDialog.fixture.fixtureDialog": "Fixture dialog",
 
     // src/lib/components/settings/NotificationSettings.svelte
+    "pushRoute.title": "推送路径",
+    "pushRoute.intro":
+        "推送绝不包含消息内容，只包含房间和消息的 ID、未读数，以及代表你账号的随机标签。随后 Zam 会从你的主服务器获取消息。路径决定还有谁能读到这些信息。",
+    "pushRoute.auto": "自动",
+    "pushRoute.autoHint":
+        "如果你的主服务器支持且运行正常，则直接发送。否则使用推送服务器自带的 Matrix 网关（如果有），或使用中继。",
+    "pushRoute.autoHintBrowser":
+        "如果你的主服务器支持且运行正常，则直接发送。否则使用中继。",
+    "pushRoute.direct": "直接发送，加密",
+    "pushRoute.directHint":
+        "你的主服务器 → 推送服务器 → 此设备。途中没有人能读取。推送服务器只能看到推送的发送时间和大小。",
+    "pushRoute.directUnsupported": "你的主服务器不支持此功能（MSC4174）。",
+    "pushRoute.directMixed":
+        "此处不可用：你的账号在不同的主服务器上，而浏览器只能接收一个发送方的推送。",
+    "pushRoute.relay": "中继，加密",
+    "pushRoute.relayHint":
+        "你的主服务器 → 中继 → 推送服务器 → 此设备。中继（{host}）可以读取。推送服务器只能看到推送的发送时间和大小。",
+    "pushRoute.gateway": "Matrix 网关，不加密",
+    "pushRoute.gatewayHint":
+        "你的主服务器 → 网关 → 推送服务器 → 此设备。网关和推送服务器都可以读取。有些推送服务器自带网关，其他的则使用公共的 {host}。",
+    "pushRoute.inUse": "当前路径",
+    "pushRoute.hopServer": "你的主服务器",
+    "pushRoute.hopRelay": "中继",
+    "pushRoute.hopGateway": "Matrix 网关",
+    "pushRoute.hopPush": "推送服务器",
+    "pushRoute.hopDevice": "此设备",
+    "pushRoute.seesServer": "发送推送，并知道其中的内容",
+    "pushRoute.seesDevice": "打开推送",
+    "pushRoute.seesIds": "可以读取 ID、未读数和标签",
+    "pushRoute.seesSealed": "只能看到发送时间和大小",
+    "pushRoute.confirming": "正在等待主服务器的测试推送，最多需要一分钟。",
+    "pushRoute.unconfirmed":
+        "主服务器的测试推送没有送达，因此通过此路径可能收不到通知。请选择其他路径。",
+    "pushRoute.unconfirmedAuto":
+        "你的主服务器支持直接推送，但测试推送没有送达。Zam 会使用其他路径，并在一天后重试。",
+    "pushRoute.unsupported":
+        "此设备收不到推送：无法通过此路径发送。请选择其他路径。",
+    "pushRoute.shell":
+        "此设备收不到推送：已安装的应用版本过旧，无法解密。请更新应用或选择其他路径。",
+    "pushRoute.switchFailed": "无法更改推送路径",
     "notificationSettings.thisDevice": "此设备",
     "notificationSettings.systemPermission": "系统权限",
     "notificationSettings.pushNotifications": "推送通知",
@@ -4690,6 +4730,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.stickyCallMembership": "粘性通话成员身份",
     "settingsSearch.pushDiagnostics": "推送诊断",
     "settingsSearch.desktopPush": "Zam 关闭时的通知",
+    "settingsSearch.pushRoute": "推送路径（谁能看到你的推送）",
     "settingsSearch.pushService": "推送服务（UnifiedPush / Firebase）",
     "settingsSearch.language": "语言",
 

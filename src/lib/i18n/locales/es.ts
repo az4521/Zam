@@ -1940,6 +1940,48 @@ const messages: Partial<Record<MessageKey, string>> = {
     "modalDialog.fixture.fixtureDialog": "Diálogo de prueba",
 
     // src/lib/components/settings/NotificationSettings.svelte
+    "pushRoute.title": "Ruta de los avisos push",
+    "pushRoute.intro":
+        "Los avisos push nunca llevan el texto de los mensajes. Llevan los identificadores de la sala y del mensaje, el número de no leídos y una etiqueta aleatoria de tu cuenta. Después, Zam pide el mensaje a tu servidor. La ruta decide quién más puede leerlos.",
+    "pushRoute.auto": "Automática",
+    "pushRoute.autoHint":
+        "Directa si tu servidor la ofrece y funciona. Si no, la pasarela Matrix propia del servidor push, si tiene una, o el relay.",
+    "pushRoute.autoHintBrowser":
+        "Directa si tu servidor la ofrece y funciona. Si no, el relay.",
+    "pushRoute.direct": "Directa, cifrada",
+    "pushRoute.directHint":
+        "Tu servidor → servidor push → este dispositivo. Nadie por el camino puede leerlos. El servidor push solo ve cuándo se envía un aviso y su tamaño.",
+    "pushRoute.directUnsupported": "Tu servidor no lo ofrece (MSC4174).",
+    "pushRoute.directMixed":
+        "No es posible aquí: tus cuentas están en servidores distintos y un navegador solo acepta avisos de un remitente.",
+    "pushRoute.relay": "Relay, cifrada",
+    "pushRoute.relayHint":
+        "Tu servidor → relay → servidor push → este dispositivo. El relay ({host}) puede leerlos. El servidor push solo ve cuándo se envía un aviso y su tamaño.",
+    "pushRoute.gateway": "Pasarela Matrix, sin cifrar",
+    "pushRoute.gatewayHint":
+        "Tu servidor → pasarela → servidor push → este dispositivo. Tanto la pasarela como el servidor push pueden leerlos. Algunos servidores push son su propia pasarela; para los demás es la pública {host}.",
+    "pushRoute.inUse": "Ruta en uso",
+    "pushRoute.hopServer": "Tu servidor",
+    "pushRoute.hopRelay": "Relay",
+    "pushRoute.hopGateway": "Pasarela Matrix",
+    "pushRoute.hopPush": "Servidor push",
+    "pushRoute.hopDevice": "Este dispositivo",
+    "pushRoute.seesServer": "Envía el aviso y sabe qué contiene",
+    "pushRoute.seesDevice": "Abre el aviso",
+    "pushRoute.seesIds":
+        "Puede leer los identificadores, el número y la etiqueta",
+    "pushRoute.seesSealed": "Solo ve cuándo se envía y su tamaño",
+    "pushRoute.confirming":
+        "Esperando un aviso de prueba de tu servidor. Tarda hasta un minuto.",
+    "pushRoute.unconfirmed":
+        "El aviso de prueba de tu servidor no llegó, así que quizá no recibas notificaciones por esta ruta. Elige otra.",
+    "pushRoute.unconfirmedAuto":
+        "Tu servidor ofrece avisos directos, pero el de prueba no llegó. Zam usa otra ruta y lo intentará de nuevo en un día.",
+    "pushRoute.unsupported":
+        "Este dispositivo no recibe avisos push: no se pueden enviar por esta ruta. Elige otra.",
+    "pushRoute.shell":
+        "Este dispositivo no recibe avisos push: la app instalada es demasiado antigua para descifrarlos. Actualízala o elige otra ruta.",
+    "pushRoute.switchFailed": "No se pudo cambiar la ruta de los avisos push",
     "notificationSettings.thisDevice": "Este dispositivo",
     "notificationSettings.systemPermission": "Permiso del sistema",
     "notificationSettings.pushNotifications": "Notificaciones push",
@@ -5255,6 +5297,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.stickyCallMembership": "Membresía de llamada sticky",
     "settingsSearch.pushDiagnostics": "Diagnóstico de notificaciones push",
     "settingsSearch.desktopPush": "Notificaciones con Zam cerrado",
+    "settingsSearch.pushRoute": "Ruta de los avisos push (quién puede verlos)",
     "settingsSearch.pushService": "Servicio push (UnifiedPush / Firebase)",
     "settingsSearch.language": "Idioma",
 

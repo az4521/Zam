@@ -1,5 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -31,6 +32,7 @@ async function rig({
     const calls = [];
     const statuses = [];
     const messages = [];
+    const acks = [];
     const asked = [];
     let handlers = null;
     const push = createDesktopPush({
@@ -47,6 +49,7 @@ async function rig({
         env: { XDG_DATA_HOME: dir, APPIMAGE: "/home/me/Zam 1.AppImage" },
         onStatus: (s) => statuses.push(s),
         onMessage: (m) => messages.push(m.toString()),
+        onAck: (a) => acks.push(a),
         createConnector: (opts) => {
             handlers = opts;
             const log =
@@ -84,6 +87,7 @@ async function rig({
         calls,
         statuses,
         messages,
+        acks,
         dir,
         service,
         settled,
@@ -232,13 +236,116 @@ test("accounts that are not open get a registration too", async () => {
     r.handlers().onEndpoint(alts, "https://p.example/alt");
     await r.settled();
     assert.equal(r.statuses.at(-1).endpoint, null);
-    assert.deepEqual(r.statuses.at(-1).accounts, [
-        {
-            userId: ALT,
-            endpoint: "https://p.example/alt",
-            gateway: "https://p.example/_matrix/push/v1/notify",
-        },
+    const [alt, ...rest] = r.statuses.at(-1).accounts;
+    assert.deepEqual(rest, []);
+    assert.equal(alt.userId, ALT);
+    assert.equal(alt.endpoint, "https://p.example/alt");
+    assert.equal(alt.gateway, "https://p.example/_matrix/push/v1/notify");
+    assert.ok(alt.p256dh && alt.auth);
+});
+
+// What a sender does with an account's public keys (RFC 8291).
+function encryptFor({ p256dh, auth }, text) {
+    const ecdh = crypto.createECDH("prime256v1");
+    ecdh.generateKeys();
+    const salt = crypto.randomBytes(16);
+    const hkdf = (key, s, info, n) =>
+        Buffer.from(crypto.hkdfSync("sha256", key, s, info, n));
+    const to = Buffer.from(p256dh, "base64url");
+    const ikm = hkdf(
+        ecdh.computeSecret(to),
+        Buffer.from(auth, "base64url"),
+        Buffer.concat([
+            Buffer.from("WebPush: info\0"),
+            to,
+            ecdh.getPublicKey(),
+        ]),
+        32,
+    );
+    const cipher = crypto.createCipheriv(
+        "aes-128-gcm",
+        hkdf(ikm, salt, "Content-Encoding: aes128gcm\0", 16),
+        hkdf(ikm, salt, "Content-Encoding: nonce\0", 12),
+    );
+    const size = Buffer.alloc(4);
+    size.writeUInt32BE(4096);
+    return Buffer.concat([
+        salt,
+        size,
+        Buffer.from([65]),
+        ecdh.getPublicKey(),
+        cipher.update(Buffer.from(`${text}\u0002`)),
+        cipher.final(),
+        cipher.getAuthTag(),
     ]);
+}
+
+test("encrypted pushes are opened with that account's keys only", async () => {
+    const r = await rig();
+    await r.push.account(ME, [ME, ALT]);
+    await r.push.setEnabled(true);
+    for (const id of [ME, ALT])
+        r.handlers().onEndpoint(
+            tokens(r).accounts[id].token,
+            `https://p.example/${id}`,
+        );
+    await r.settled();
+    const status = r.push.status();
+    assert.doesNotMatch(JSON.stringify(status), /secret/);
+    const alt = status.accounts.find((a) => a.userId === ALT);
+    const sealed = encryptFor(alt, '{"room_id":"!r"}');
+    r.handlers().onMessage(tokens(r).accounts[ALT].token, sealed);
+    assert.deepEqual(r.messages, ['{"room_id":"!r"}']);
+    r.handlers().onMessage(tokens(r).accounts[ME].token, sealed);
+    assert.notEqual(r.messages[1], r.messages[0]);
+
+    // The homeserver's test push names its account by the registration.
+    r.handlers().onMessage(
+        tokens(r).accounts[ALT].token,
+        encryptFor(alt, '{"app_id":"app","ack_token":"T"}'),
+    );
+    assert.deepEqual(r.acks, [{ userId: ALT, appId: "app", token: "T" }]);
+    assert.equal(r.messages.length, 2);
+});
+
+test("another server key takes a new registration, the same one does not", async () => {
+    const r = await rig();
+    await r.push.setEnabled(true);
+    const plain = r.token();
+    r.handlers().onEndpoint(plain, "https://p.example/1");
+    await r.settled();
+    await r.push.account(ME, [ME], { [ME]: "KEY" });
+    const keyed = r.token();
+    assert.notEqual(keyed, plain);
+    assert.ok(r.calls.some((c) => c[0] === "unregister" && c[2] === plain));
+    assert.equal(r.calls.at(-1)[4], "KEY");
+    r.handlers().onEndpoint(keyed, "https://p.example/2");
+    await r.settled();
+    const count = r.calls.length;
+    await r.push.account(ME, [ME], { [ME]: "KEY" });
+    // Not told, it stays as it is.
+    await r.push.account(ME, [ME]);
+    assert.equal(r.calls.length, count);
+    const again = await rig({ dir: r.dir, account: null });
+    await again.push.start();
+    assert.equal(again.token(), keyed);
+    assert.equal(again.calls.at(-1)[4], "KEY");
+});
+
+test("a registration from before encryption gets keys and stays", async () => {
+    const r = await rig();
+    await r.push.setEnabled(true);
+    r.handlers().onEndpoint(r.token(), "https://p.example/1");
+    await r.settled();
+    const file = path.join(r.dir, "desktop-push.json");
+    const old = tokens(r);
+    delete old.accounts[ME].keys;
+    delete old.accounts[ME].vapid;
+    fs.writeFileSync(file, JSON.stringify(old));
+    const again = await rig({ dir: r.dir });
+    assert.equal(again.token(), r.token());
+    assert.ok(again.push.status().p256dh);
+    assert.equal(again.push.status().endpoint, "https://p.example/1");
 });
 
 test("signing out unregisters only that account", async () => {

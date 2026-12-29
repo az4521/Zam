@@ -542,6 +542,23 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "notifications",
+        label: t("settingsSearch.pushRoute"),
+        keywords: [
+            "push",
+            "privacy",
+            "metadata",
+            "gateway",
+            "relay",
+            "sygnal",
+            "encrypted",
+            "msc4174",
+            "unifiedpush",
+        ],
+        anchor: "notif-push-route",
+        available: (p) => p.nativeApp || p.desktopPush || !!p.browser,
+    },
+    {
+        tab: "notifications",
         label: t("settingsSearch.notificationSound"),
         keywords: ["sound", "audio", "mute"],
         anchor: "notif-sound",

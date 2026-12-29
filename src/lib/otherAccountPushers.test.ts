@@ -6,20 +6,26 @@ const store = vi.hoisted(() => ({
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("$lib/stores/accounts.svelte", () => ({
     accountsState: store,
-    ensurePushTag: () => "alts-push-tag-000",
 }));
 vi.mock("$lib/inactiveAccountTokens", () => ({
     withUsableToken: async (a: unknown) => a,
     refreshInactiveAccount: refresh,
 }));
 
-const APP = { appId: "app", label: "Desktop" };
+const APP = {
+    appIds: ["app", "app.webpush"],
+    deviceName: (id: string) => `Desktop (${id})`,
+};
 const ME = "@me:hs";
 const ALT = "@alt:hs";
 const address = (userId: string, n = 1) => ({
     userId,
-    endpoint: `https://p.example/${n}`,
-    gateway: "https://p.example/_matrix/push/v1/notify",
+    pusher: {
+        kind: "http",
+        app_id: "app",
+        pushkey: `https://p.example/${n}`,
+        data: { url: "https://p.example/_matrix/push/v1/notify" },
+    },
 });
 
 let pushers: Record<string, unknown>[] = [];
@@ -83,9 +89,38 @@ describe("other accounts' pushers", () => {
                 [`tok${ALT}`, null, "https://p.example/old"],
             ],
         );
-        expect(JSON.stringify(sent[0].body.data)).toContain(
-            "alts-push-tag-000",
-        );
+    });
+
+    it("keeps the replaced ones until the new one is confirmed", async () => {
+        pushers = [
+            {
+                app_id: "app",
+                device_display_name: `Desktop (DEV${ALT})`,
+                pushkey: "https://p.example/old",
+            },
+        ];
+        const direct = (ok: boolean, n: number) => ({
+            ...address(ALT, n),
+            confirmed: async () => ok,
+        });
+        await mod.syncOtherPushers(ME, [direct(false, 2)], APP);
+        expect(sent.map((s) => s.body.kind)).toEqual(["http"]);
+        await mod.syncOtherPushers(ME, [direct(true, 3)], APP);
+        expect(sent.map((s) => s.body.kind)).toEqual(["http", "http", null]);
+    });
+
+    it("removes those of an account the route is not possible for", async () => {
+        pushers = [
+            {
+                app_id: "app",
+                device_display_name: `Desktop (DEV${ALT})`,
+                pushkey: "https://p.example/1",
+            },
+        ];
+        await mod.syncOtherPushers(ME, [], APP, [ME, ALT]);
+        expect(sent.map((s) => [s.token, s.body.kind])).toEqual([
+            [`tok${ALT}`, null],
+        ]);
     });
 
     it("asks once per address", async () => {

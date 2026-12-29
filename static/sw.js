@@ -1130,6 +1130,12 @@ self.addEventListener("message", (event) => {
 		openFileStream(id, name, size, event.ports[0]);
 		return;
 	}
+	// The page asks before it registers a pusher that needs confirmPusher: an
+	// older worker may still be running.
+	if (event.data?.type === "CONFIRMS_PUSHERS" && event.ports[0]) {
+		event.ports[0].postMessage(true);
+		return;
+	}
 	if (event.data?.type === "DESKTOP_PUSH" && event.ports[0]) {
 		event.waitUntil(
 			handleDesktopPush(event.data.data, event.data.shown, event.ports[0]),
@@ -3427,8 +3433,60 @@ self.addEventListener("push", (event) => {
 	handlePush(data, (work) => event.waitUntil(work));
 });
 
+// The homeserver's test push for a new pusher (MSC4174): it sends nothing else
+// to the pusher until its token comes back. A browser has one push subscription
+// for all accounts, so the token may be any one's; `zam_account` names the
+// account where it is known (desktop).
+async function confirmPusher(data) {
+	await Promise.race([
+		authReady,
+		new Promise((resolve) => setTimeout(resolve, 3000)),
+	]).catch(() => {});
+	const active = activeSessionRecord();
+	const sessions = Object.values(accountSessions).filter(
+		(s) => s.userId !== active?.userId,
+	);
+	if (active) sessions.unshift(active);
+	for (let session of sessions) {
+		if (data.zam_account && session.userId !== data.zam_account) continue;
+		if (sessionNeedsRefresh(session, Date.now())) {
+			session = (await refreshSwSession(session)) || session;
+		}
+		for (const path of [
+			"unstable/org.matrix.msc4174/pushers/ack",
+			"v3/pushers/ack",
+		]) {
+			const res = await sessionFetch(session)(
+				`${session.homeserverUrl.replace(/\/+$/, "")}/_matrix/client/${path}`,
+				{
+					method: "POST",
+					headers: {
+						Authorization: `Bearer ${session.accessToken}`,
+						"Content-Type": "application/json",
+					},
+					body: JSON.stringify({
+						app_id: data.app_id,
+						ack_token: data.ack_token,
+					}),
+				},
+			).catch(() => null);
+			if (res?.ok) return;
+		}
+	}
+}
+
 // Everything a push does, for web push above and for DESKTOP_PUSH below.
 function handlePush(data, waitUntil) {
+	if (typeof data.ack_token === "string") {
+		waitUntil(
+			(async () => {
+				await confirmPusher(data).catch(() => {});
+				// A push must show something, as below.
+				await showAndCloseSilently().catch(() => {});
+			})(),
+		);
+		return;
+	}
 	// No room at all → a badge refresh, never a message. tuwunel sends one
 	// after every read receipt that moves, carrying only the account-wide
 	// unread count, which is rarely 0. It used to fall through to a generic

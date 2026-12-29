@@ -3,6 +3,8 @@
 // (electron/desktopPush.cjs), because a push can start Zam with no page to
 // ask. Every function is safe to call on web and mobile, where it does nothing.
 
+import type { PushAddress } from "$lib/utils/pushRoute";
+
 export interface DesktopPushStatus {
     enabled: boolean;
     /** Whose endpoint this is, where each account has its own. */
@@ -14,7 +16,11 @@ export interface DesktopPushStatus {
      *  through the project's own Sygnal. */
     gateway: string | null;
     /** The addresses of all accounts, where each has its own. */
-    accounts?: { userId: string; endpoint: string; gateway: string }[];
+    accounts?: PushAddress[];
+    /** The open account's keys, as in its PushAddress. */
+    p256dh?: string | null;
+    auth?: string | null;
+    vapid?: string | null;
     /** Why there is no endpoint: "NO_DISTRIBUTOR", "UNREGISTERED", "FAILED" or
      *  the distributor's own reason ("ACTION_REQUIRED", "NETWORK", ...). */
     error: string | null;
@@ -41,14 +47,18 @@ export async function getDesktopPushStatus(): Promise<DesktopPushStatus | null> 
 
 /** `userId` is open: the status with its own endpoint, or for the whole app
  *  where the system gives only one. `accounts` are all that are signed in; the
- *  registrations of others are dropped. */
+ *  registrations of others are dropped. `vapids` has the server key to register
+ *  each one for; one that is not in it keeps what it has. */
 export async function openDesktopPushAccount(
     userId: string,
     accounts: string[],
+    vapids: Record<string, string | null> = {},
 ): Promise<DesktopPushStatus | null> {
     const b = bridge();
     return (
-        (await (b?.account ? b.account(userId, accounts) : b?.info())) ?? null
+        (await (b?.account
+            ? b.account(userId, accounts, vapids)
+            : b?.info())) ?? null
     );
 }
 
@@ -75,6 +85,14 @@ export function onDesktopPushStatus(
     cb: (status: DesktopPushStatus) => void,
 ): () => void {
     return bridge()?.onStatus(cb) ?? (() => {});
+}
+
+/** The homeserver's test push for a new pusher arrived (MSC4174). Returns an
+ *  unsubscribe. */
+export function onDesktopPushAck(
+    cb: (ack: { userId: string; appId: string; token: string }) => void,
+): () => void {
+    return bridge()?.onAck?.(cb) ?? (() => {});
 }
 
 /** A notification shown before the window existed was clicked: its room, as a

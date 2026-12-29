@@ -2041,6 +2041,47 @@ const messages: Partial<Record<MessageKey, string>> = {
     "modalDialog.fixture.fixtureDialog": "Caixa de diálogo de teste",
 
     // src/lib/components/settings/NotificationSettings.svelte
+    "pushRoute.title": "Rota dos pushes",
+    "pushRoute.intro":
+        "Os pushes nunca levam o texto das mensagens. Eles levam os IDs da sala e da mensagem, o número de não lidas e uma etiqueta aleatória da sua conta. Depois, o Zam busca a mensagem no seu servidor. A rota decide quem mais pode lê-los.",
+    "pushRoute.auto": "Automática",
+    "pushRoute.autoHint":
+        "Direta se o seu servidor oferecer e funcionar. Caso contrário, o gateway Matrix do próprio servidor de push, se houver, ou a retransmissão.",
+    "pushRoute.autoHintBrowser":
+        "Direta se o seu servidor oferecer e funcionar. Caso contrário, a retransmissão.",
+    "pushRoute.direct": "Direta, criptografada",
+    "pushRoute.directHint":
+        "Seu servidor → servidor de push → este dispositivo. Ninguém no caminho pode lê-los. O servidor de push só vê quando um push é enviado e o tamanho dele.",
+    "pushRoute.directUnsupported": "Seu servidor não oferece isso (MSC4174).",
+    "pushRoute.directMixed":
+        "Não é possível aqui: suas contas estão em servidores diferentes, e um navegador só aceita pushes de um remetente.",
+    "pushRoute.relay": "Retransmissão, criptografada",
+    "pushRoute.relayHint":
+        "Seu servidor → retransmissão → servidor de push → este dispositivo. A retransmissão ({host}) pode lê-los. O servidor de push só vê quando um push é enviado e o tamanho dele.",
+    "pushRoute.gateway": "Gateway Matrix, sem criptografia",
+    "pushRoute.gatewayHint":
+        "Seu servidor → gateway → servidor de push → este dispositivo. O gateway e o servidor de push podem lê-los. Alguns servidores de push são o próprio gateway; para os outros, é o público {host}.",
+    "pushRoute.inUse": "Rota em uso",
+    "pushRoute.hopServer": "Seu servidor",
+    "pushRoute.hopRelay": "Retransmissão",
+    "pushRoute.hopGateway": "Gateway Matrix",
+    "pushRoute.hopPush": "Servidor de push",
+    "pushRoute.hopDevice": "Este dispositivo",
+    "pushRoute.seesServer": "Envia o push e sabe o que há nele",
+    "pushRoute.seesDevice": "Abre o push",
+    "pushRoute.seesIds": "Pode ler os IDs, o número e a etiqueta",
+    "pushRoute.seesSealed": "Só vê quando é enviado e o tamanho",
+    "pushRoute.confirming":
+        "Aguardando um push de teste do seu servidor. Isso leva até um minuto.",
+    "pushRoute.unconfirmed":
+        "O push de teste do seu servidor não chegou, então talvez você não receba notificações por esta rota. Escolha outra.",
+    "pushRoute.unconfirmedAuto":
+        "Seu servidor oferece pushes diretos, mas o push de teste não chegou. O Zam usa outra rota e tenta de novo em um dia.",
+    "pushRoute.unsupported":
+        "Este dispositivo não recebe pushes: eles não podem ser enviados por esta rota. Escolha outra.",
+    "pushRoute.shell":
+        "Este dispositivo não recebe pushes: o app instalado é antigo demais para descriptografá-los. Atualize-o ou escolha outra rota.",
+    "pushRoute.switchFailed": "Não foi possível mudar a rota dos pushes",
     "notificationSettings.thisDevice": "Este dispositivo",
     "notificationSettings.systemPermission": "Permissão do sistema",
     "notificationSettings.pushNotifications": "Notificações push",
@@ -5222,6 +5263,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.stickyCallMembership": "Participação em chamadas sticky",
     "settingsSearch.pushDiagnostics": "Diagnóstico de push",
     "settingsSearch.desktopPush": "Notificações com o Zam fechado",
+    "settingsSearch.pushRoute": "Rota dos pushes (quem pode vê-los)",
     "settingsSearch.pushService": "Serviço de push (UnifiedPush / Firebase)",
     "settingsSearch.language": "Idioma",
 

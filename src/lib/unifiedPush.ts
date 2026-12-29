@@ -8,6 +8,7 @@
 
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { PluginListenerHandle } from "@capacitor/core";
+import type { PushAddress } from "$lib/utils/pushRoute";
 
 export interface UnifiedPushDistributor {
     packageName: string;
@@ -27,14 +28,12 @@ export interface UnifiedPushStatus {
     /** The Matrix push gateway paired with `endpoint`. */
     gateway: string | null;
     /** The addresses of all accounts. Missing from an older app. */
-    accounts?: { userId: string; endpoint: string; gateway: string }[];
+    accounts?: PushAddress[];
     /** This build has a Firebase config and the device has Play services. */
     fcmAvailable: boolean;
 }
 
-export interface UnifiedPushEndpoint {
-    endpoint: string;
-    gateway: string;
+export interface UnifiedPushEndpoint extends Omit<PushAddress, "userId"> {
     /** Whose. Missing from an app older than per-account registrations. */
     userId?: string;
 }
@@ -45,6 +44,7 @@ interface UnifiedPushPlugin {
         distributor: string;
         userId: string;
         accounts: string[];
+        vapids: Record<string, string | null>;
     }): Promise<{ distributor: string }>;
     /** One account's registration, or every one. */
     unregister(options: { userId?: string }): Promise<void>;
@@ -106,13 +106,15 @@ export async function getUnifiedPushStatus(
 
 /** Ask the distributor for an endpoint for each of `accounts`, all that are
  *  signed in, `userId` being the open one; others' registrations are dropped.
- *  They arrive via onUnifiedPushEvents. */
+ *  They arrive via onUnifiedPushEvents. `vapids` has the server key to register
+ *  each one for; one that is not in it keeps what it has. */
 export async function registerUnifiedPush(
     distributor: string,
     userId: string,
     accounts: string[],
+    vapids: Record<string, string | null> = {},
 ): Promise<void> {
-    await UnifiedPush.register({ distributor, userId, accounts });
+    await UnifiedPush.register({ distributor, userId, accounts, vapids });
 }
 
 /** Drop `userId`'s registration, or without one all of them. */

@@ -4,12 +4,12 @@ Zam has **three** notification paths. Only two of them involve a push gateway;
 mixing them up is the usual source of confusion, so they are listed separately
 here.
 
-| path                                         | when it fires                     | who displays it                                                                                          | needs Sygnal?                                     |
-| -------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| **Foreground**                               | the app is open and syncing       | `new Notification(...)` from the sync handler in `AppShell.svelte` — for messages and for incoming calls | no                                                |
-| **Background web / PWA**                     | the tab is closed or backgrounded | `static/sw.js` `push` handler                                                                            | **yes** (`webpush` app)                           |
-| **Background / killed Android**              | the app is not running            | `MatrixMessagingService.java`                                                                            | **yes** (`gcm`/`fcm_v1` app)                      |
-| **Background / killed Android, UnifiedPush** | the app is not running            | `UnifiedPushService.java` → same display code as above                                                   | no (a Matrix gateway paired with the distributor) |
+| path                                         | when it fires                     | who displays it                                                                                          | needs Sygnal?                    |
+| -------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| **Foreground**                               | the app is open and syncing       | `new Notification(...)` from the sync handler in `AppShell.svelte` — for messages and for incoming calls | no                               |
+| **Background web / PWA**                     | the tab is closed or backgrounded | `static/sw.js` `push` handler                                                                            | **yes** (`webpush` app)          |
+| **Background / killed Android**              | the app is not running            | `MatrixMessagingService.java`                                                                            | **yes** (`gcm`/`fcm_v1` app)     |
+| **Background / killed Android, UnifiedPush** | the app is not running            | `UnifiedPushService.java` → same display code as above                                                   | depends on the route (see below) |
 
 The foreground path is guarded on `typeof Notification === "undefined"`, so it is
 the web/desktop path in practice — it only fires on Android if that WebView
@@ -195,13 +195,19 @@ edits under `android/`.
 
 Android can also receive push through **UnifiedPush**
 (<https://unifiedpush.org>), using a distributor app the user installs (ntfy,
-NextPush, Sunup, ...). It needs no Firebase, no Google Play services and no
-Sygnal, so it works on de-Googled devices and on builds without
-`google-services.json`.
+NextPush, Sunup, ...). It needs no Firebase and no Google Play services, so it
+works on de-Googled devices and on builds without `google-services.json`.
 
 ```
-App (UP endpoint) ─registers pusher─▶ Homeserver ─▶ Matrix gateway (e.g. ntfy) ─▶ distributor ─▶ UnifiedPushService
+direct:   Homeserver ─encrypted─▶ push server ─▶ distributor ─▶ UnifiedPushService
+relay:    Homeserver ─▶ Sygnal (webpush app) ─encrypted─▶ push server ─▶ distributor ─▶ UnifiedPushService
+gateway:  Homeserver ─▶ Matrix gateway (e.g. ntfy) ─▶ push server ─▶ distributor ─▶ UnifiedPushService
 ```
+
+Settings → Notifications → **Push route** picks one and says who can read what.
+[Push routes](docs/architecture/notifications.md#push-routes) has the rules. The
+relay route needs a Sygnal whose `webpush` app accepts any push server
+(no `allowed_endpoints`, or with yours in it).
 
 **Choosing the transport.** Settings → Notifications → **Push service**
 (Android only, stored per device):
@@ -215,8 +221,10 @@ App (UP endpoint) ─registers pusher─▶ Homeserver ─▶ Matrix gateway (e.
 
 Switching removes this device's old pusher and registers a new one.
 
-**Pusher shape.** Same `app_id` (`moe.crafty.matrix`) and `event_id_only`
-format as FCM, but `pushkey` is the **endpoint URL** and `data.url` is the
+**Pusher shape.** On the direct and relay routes, that of a web push pusher:
+`pushkey` is the device's public key (see `pusherSpec` in
+`src/lib/utils/pushRoute.ts`). On the gateway route, the same `app_id`
+(`moe.crafty.matrix`) and `event_id_only` format as FCM, but `pushkey` is the **endpoint URL** and `data.url` is the
 Matrix gateway paired with it. `UnifiedPushService.discoverGateway` finds that
 gateway as the UnifiedPush Matrix spec describes: it uses
 `<endpoint origin>/_matrix/push/v1/notify` if that answers

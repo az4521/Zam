@@ -40,6 +40,10 @@ function parsePush(message) {
     }
 }
 
+/** The homeserver's test push of a new pusher (MSC4174), for the worker to
+ *  confirm. */
+const isAckPush = (body) => typeof body.ack_token === "string";
+
 /** A read receipt moved the unread count; there is no message to show. */
 function isBadgePush(body) {
     const n =
@@ -288,7 +292,13 @@ function createPushWake({
         if (stopped) return;
         const body = parsePush(message);
         // Nothing on screen that a badge push could take down.
-        if (!body || (isBadgePush(body) && !shown.size && !working.size)) {
+        if (
+            !body ||
+            (isBadgePush(body) &&
+                !isAckPush(body) &&
+                !shown.size &&
+                !working.size)
+        ) {
             settle();
             return;
         }

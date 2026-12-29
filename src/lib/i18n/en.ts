@@ -2012,6 +2012,48 @@ export const en = {
     "modalDialog.fixture.fixtureDialog": "Fixture dialog",
 
     // src/lib/components/settings/NotificationSettings.svelte
+    "pushRoute.title": "Push route",
+    "pushRoute.intro":
+        "Pushes never carry message text. They carry the ids of the room and the message, the unread count and a random tag for your account. Zam then gets the message from your homeserver. The route decides who else can read them.",
+    "pushRoute.auto": "Automatic",
+    "pushRoute.autoHint":
+        "Direct if your homeserver offers it and it works. Otherwise the push server's own Matrix gateway if it has one, or else the relay.",
+    "pushRoute.autoHintBrowser":
+        "Direct if your homeserver offers it and it works. Otherwise the relay.",
+    "pushRoute.direct": "Direct, encrypted",
+    "pushRoute.directHint":
+        "Your homeserver → push server → this device. Nobody in between can read them. The push server only sees when a push is sent and how big it is.",
+    "pushRoute.directUnsupported":
+        "Your homeserver doesn't offer this (MSC4174).",
+    "pushRoute.directMixed":
+        "Not possible here: your accounts are on different homeservers, and a browser takes pushes from only one sender.",
+    "pushRoute.relay": "Relay, encrypted",
+    "pushRoute.relayHint":
+        "Your homeserver → relay → push server → this device. The relay ({host}) can read them. The push server only sees when a push is sent and how big it is.",
+    "pushRoute.gateway": "Matrix gateway, not encrypted",
+    "pushRoute.gatewayHint":
+        "Your homeserver → gateway → push server → this device. The gateway and the push server can both read them. Some push servers are their own gateway, for the others it is the public {host}.",
+    "pushRoute.inUse": "Route in use",
+    "pushRoute.hopServer": "Your homeserver",
+    "pushRoute.hopRelay": "Relay",
+    "pushRoute.hopGateway": "Matrix gateway",
+    "pushRoute.hopPush": "Push server",
+    "pushRoute.hopDevice": "This device",
+    "pushRoute.seesServer": "Sends the push and knows what is in it",
+    "pushRoute.seesDevice": "Opens the push",
+    "pushRoute.seesIds": "Can read the ids, the count and the tag",
+    "pushRoute.seesSealed": "Sees only when it is sent and how big it is",
+    "pushRoute.confirming":
+        "Waiting for a test push from your homeserver. This takes up to a minute.",
+    "pushRoute.unconfirmed":
+        "Your homeserver's test push did not arrive, so you may get no notifications this way. Pick another route.",
+    "pushRoute.unconfirmedAuto":
+        "Your homeserver offers direct pushes, but its test push did not arrive. Zam uses another route and tries again in a day.",
+    "pushRoute.unsupported":
+        "This device gets no pushes: they can't be sent this way. Pick another route.",
+    "pushRoute.shell":
+        "This device gets no pushes: the installed app is too old to decrypt them. Update it or pick another route.",
+    "pushRoute.switchFailed": "Could not change the push route",
     "notificationSettings.thisDevice": "This device",
     "notificationSettings.systemPermission": "System Permission",
     "notificationSettings.pushNotifications": "Push notifications",
@@ -5130,6 +5172,7 @@ export const en = {
     "settingsSearch.stickyCallMembership": "Sticky call membership",
     "settingsSearch.pushDiagnostics": "Push diagnostics",
     "settingsSearch.desktopPush": "Notifications while Zam is closed",
+    "settingsSearch.pushRoute": "Push route (who can see your pushes)",
     "settingsSearch.pushService": "Push service (UnifiedPush / Firebase)",
     "settingsSearch.language": "Language",
 

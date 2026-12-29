@@ -283,12 +283,20 @@ contextBridge.exposeInMainWorld("desktop", {
         // A registration for each account: Windows has one for all of Zam.
         ...(process.platform === "linux"
             ? {
-                  account: (userId, accounts) =>
+                  account: (userId, accounts, vapids) =>
                       ipcRenderer.invoke(
                           "desktop-push:account",
                           userId,
                           accounts,
+                          vapids,
                       ),
+                  // The homeserver's test push of a new pusher.
+                  onAck: (cb) => {
+                      const h = (_e, ack) => cb(ack);
+                      ipcRenderer.on("desktop-push:ack", h);
+                      return () =>
+                          ipcRenderer.removeListener("desktop-push:ack", h);
+                  },
                   forget: (userId) =>
                       ipcRenderer.send("desktop-push:forget", userId),
               }

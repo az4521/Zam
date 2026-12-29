@@ -110,6 +110,7 @@
         desktopTray: isDesktopTray(),
         desktopPush: hasDesktopPush(),
         nativeApp: Capacitor.isNativePlatform(),
+        browser: !Capacitor.isNativePlatform() && !window.desktop,
         // Always: the Matrix widgets switch is on the page on every build.
         richPresence: true,
         keyboard: keyboardUsable(),

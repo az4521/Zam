@@ -86,6 +86,15 @@ test("a badge push with nothing on screen opens no page", async () => {
     assert.deepEqual(r.delays(), [5_000]);
 });
 
+test("a homeserver's test push reaches the worker with nothing on screen", async () => {
+    const r = rig();
+    await r.wake.push(
+        Buffer.from('{"app_id":"a","ack_token":"T","zam_account":"@me:hs"}'),
+    );
+    assert.equal(r.sent[0][0], "push-wake:push");
+    assert.match(JSON.stringify(r.sent[0]), /@me:hs/);
+});
+
 test("shows what the worker builds, stays for clicks, then leaves", async () => {
     const r = rig();
     await r.wake.push(message);

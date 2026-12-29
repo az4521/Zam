@@ -1311,6 +1311,25 @@ const desktopPush = createPush({
         if (mainWindow && !mainWindow.isDestroyed())
             mainWindow.webContents.send("desktop-push:status", status);
     },
+    // Confirmed by the page, or without one by the service worker.
+    onAck: ({ userId, appId, token }) => {
+        if (pushWake)
+            void pushWake.push(
+                Buffer.from(
+                    JSON.stringify({
+                        app_id: appId,
+                        ack_token: token,
+                        zam_account: userId,
+                    }),
+                ),
+            );
+        else if (mainWindow && !mainWindow.isDestroyed())
+            mainWindow.webContents.send("desktop-push:ack", {
+                userId,
+                appId,
+                token,
+            });
+    },
 });
 // Kept while no page takes them: at a start, or while accounts are switched.
 const MAX_WAITING_PUSHES = 50;
@@ -1330,12 +1349,20 @@ ipcMain.on("desktop-push:takes-messages", (_e, takes) => {
 });
 ipcMain.handle("desktop-push:info", () => desktopPush.info());
 // Linux only: a registration for each account (desktopPush.cjs).
-ipcMain.handle("desktop-push:account", (_e, userId, accounts) => {
+ipcMain.handle("desktop-push:account", (_e, userId, accounts, vapids) => {
     if (typeof userId !== "string" || !userId || !Array.isArray(accounts))
         return desktopPush.status();
     return desktopPush.account(
         userId,
         accounts.filter((id) => typeof id === "string" && id),
+        Object.fromEntries(
+            Object.entries(vapids || {}).filter(
+                ([, key]) =>
+                    key === null ||
+                    (typeof key === "string" &&
+                        /^[A-Za-z0-9_-]{87}$/.test(key)),
+            ),
+        ),
     );
 });
 ipcMain.on("desktop-push:forget", (_e, userId) => {
