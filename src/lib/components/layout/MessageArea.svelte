@@ -200,6 +200,8 @@
     import {
         DEFAULT_ROW_HEIGHT,
         INITIAL_WINDOW_ROWS,
+        INITIAL_WINDOW_ROWS_MOBILE,
+        tailWindow,
         WINDOW_MARGIN_MIN_PX,
         WINDOW_MARGIN_SCREENS,
         nextWindow,
@@ -1641,6 +1643,13 @@
         rowHeights.set(key, height);
     }
 
+    /** Rows mounted at once when the view lands on the newest message. */
+    const tailRows = $derived(
+        interfaceState.isMobile
+            ? INITIAL_WINDOW_ROWS_MOBILE
+            : INITIAL_WINDOW_ROWS,
+    );
+
     const rowWindow = $derived.by((): RowWindow => {
         const n = messages.length;
         if (!canWindow) return { start: 0, end: n };
@@ -1651,7 +1660,7 @@
             const e = messages.findIndex((e) => rowKey(e) === last);
             if (s >= 0 && e >= s) w = { start: s, end: e + 1 };
         }
-        w ??= { start: Math.max(0, n - INITIAL_WINDOW_ROWS), end: n };
+        w ??= tailWindow(n, tailRows);
         if (isAtBottom && !isContextView) w.end = n;
         return w;
     });
@@ -2890,8 +2899,31 @@
         };
     });
 
+    /** Before the view goes to the bottom from far back in history: move the
+     *  window to the newest rows. Being at the bottom stretches it to the end
+     *  (see rowWindow), which mounted every row in between in one frame, only
+     *  to unmount them again, so sending a message or jumping to the present
+     *  froze the app. False when the window is already near the end. */
+    function moveWindowToTail(): boolean {
+        if (!canWindow || isContextView) return false;
+        const n = messages.length;
+        if (rowWindow.end >= n || rowWindow.start >= n - tailRows) return false;
+        setRowWindow(tailWindow(n, tailRows, pinnedRows()));
+        return true;
+    }
+
     function scrollToBottom(instant: boolean) {
         if (!scrollEl) return;
+        if (moveWindowToTail()) {
+            isAtBottom = true;
+            void tick().then(() => {
+                // Another jump may have taken the view in the meantime.
+                if (!scrollEl || !isAtBottom) return;
+                scrollEl.scrollTop = scrollEl.scrollHeight;
+                markAsReadIfDisplayable();
+            });
+            return;
+        }
         // Set here, not left to onScroll: a scroll that doesn't move (content
         // still shorter than the viewport on entering a room) fires no scroll
         // event, which would leave the previous room's verdict in place and
@@ -3058,7 +3090,10 @@
         if (!scrollEl) return;
         const { scrollTop, clientHeight, scrollHeight } = scrollEl;
         const wasAtBottom = isAtBottom;
-        isAtBottom = isNearBottom(scrollTop, clientHeight, scrollHeight);
+        const nowAtBottom = isNearBottom(scrollTop, clientHeight, scrollHeight);
+        // Scrolled there in one go (scrollbar, End key).
+        if (nowAtBottom && !wasAtBottom) moveWindowToTail();
+        isAtBottom = nowAtBottom;
         // Track the reading position so a late content change can be undone.
         captureScrollAnchor();
         scheduleWindowUpdate();
@@ -4722,6 +4757,7 @@
                     }}
                     {scrollEl}
                     keepScrollOnSend={isContextView}
+                    onSnapToBottom={() => scrollToBottom(true)}
                     onCancelReply={() => {
                         replyToEvent = null;
                     }}
