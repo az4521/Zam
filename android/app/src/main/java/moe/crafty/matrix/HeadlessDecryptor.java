@@ -61,10 +61,12 @@ final class HeadlessDecryptor {
     /**
      * Blocking (up to timeoutMs): must run off the main thread. Null when the
      * event cannot be decrypted here or the page does not answer in time.
+     * `quoted`, the encrypted message it replies to or null, is decrypted with
+     * it when its key is at hand (Result.quoted).
      */
     static PushDecryptPlugin.Result decrypt(Context ctx, String hs, String token,
             String userId, String deviceId, String roomId, JSONObject event,
-            long timeoutMs) {
+            JSONObject quoted, long timeoutMs) {
         if (Looper.myLooper() == Looper.getMainLooper()) return null;
         if (deviceId == null || deviceId.isEmpty()) {
             Log.i(TAG, "no device id in the session record");
@@ -80,6 +82,7 @@ final class HeadlessDecryptor {
             p.put("deviceId", deviceId);
             p.put("roomId", roomId);
             p.put("event", event);
+            if (quoted != null) p.put("quoted", quoted);
             params = p.toString();
         } catch (Throwable t) {
             return null;
@@ -108,7 +111,10 @@ final class HeadlessDecryptor {
                 return null;
             }
             PushLog.log(ctx, "headless decrypt ok in " + elapsed + "ms" + stageSuffix);
-            return new PushDecryptPlugin.Result(type, content);
+            JSONObject q = r.optJSONObject("quoted");
+            JSONObject qContent = q != null ? q.optJSONObject("content") : null;
+            return new PushDecryptPlugin.Result(type, content, qContent == null ? null
+                : new PushDecryptPlugin.Result(q.optString("type", ""), qContent));
         } catch (Throwable t) {
             PushLog.log(ctx, "headless decrypt parse error in " + elapsed + "ms" + stageSuffix);
             return null;

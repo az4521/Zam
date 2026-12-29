@@ -2628,7 +2628,7 @@ const HEADLESS_DECRYPT_TIMEOUT_MS = 12000;
  * Decrypt in this worker when no page could: opens the crypto store itself,
  * and only while no page has it open (the decryptor checks the store lock).
  */
-async function decryptInWorker(roomId, event, session) {
+async function decryptInWorker(roomId, event, session, quoted) {
 	const headless = self.pushDecryptHeadless;
 	if (!headless || !session || !session.deviceId) return null;
 	try {
@@ -2644,6 +2644,7 @@ async function decryptInWorker(roomId, event, session) {
 				deviceId: session.deviceId,
 				roomId,
 				event,
+				quoted,
 				// The app's own hashed copy; build-push-decrypt.mjs stamps the path.
 				wasmUrl: new URL(headless.wasmPath, self.location.href).href,
 				fetchFn: sessionFetch(session),
@@ -2887,6 +2888,15 @@ async function buildNotification(data, session) {
 		// outside the encryption, so it is there before any decryption.
 		// Mirrors isThreadReplyContent in src/lib/utils/threadNotification.ts.
 		const threadReply = isThreadReplyContent(event && event.content);
+		// The message it replies to, read from the wire content likewise.
+		let quoted = null;
+		const replyTo =
+			event &&
+			!hideNotificationBody &&
+			self.pushDecryptHeadless &&
+			self.pushDecryptHeadless.replyTargetId
+				? self.pushDecryptHeadless.replyTargetId(event.content)
+				: null;
 		// The sender sits in the clear on the event envelope, so this check
 		// needs no keys. A message the account sent itself (another device, or
 		// this one) is not something to alert on: the push handler stays silent
@@ -2921,6 +2931,14 @@ async function buildNotification(data, session) {
 				};
 			}
 		}
+		if (replyTo) {
+			quoted = await mxGet(
+				`/_matrix/client/v3/rooms/${rid}/event/${encodeURIComponent(replyTo)}`,
+				session,
+			);
+			if (quoted && quoted.unsigned && quoted.unsigned.redacted_because)
+				quoted = null;
+		}
 		// This worker holds no E2EE keys, so an encrypted message is still
 		// m.room.encrypted here. Ask an open page to decrypt it (see
 		// src/lib/pushDecrypt.ts); with none open, keep the generic text.
@@ -2940,10 +2958,20 @@ async function buildNotification(data, session) {
 						: null;
 				if (pageHoldsLock !== false) {
 					clear = await decryptViaPage(roomId, eventId);
+					if (clear && quoted && quoted.type === "m.room.encrypted") {
+						const q = await decryptViaPage(roomId, replyTo);
+						if (q) quoted = { ...quoted, type: q.type, content: q.content };
+					}
 				}
 			}
 			if (!clear) {
-				clear = await decryptInWorker(roomId, event, session);
+				clear = await decryptInWorker(
+					roomId,
+					event,
+					session,
+					quoted || undefined,
+				);
+				if (clear && clear.quoted) quoted = { ...quoted, ...clear.quoted };
 			}
 			if (clear) event = { ...event, type: clear.type, content: clear.content };
 			// A "mentions only" room: the server pushed this only because it
@@ -3060,6 +3088,22 @@ async function buildNotification(data, session) {
 				if (text) body = name ? `${name}: ${text}` : text;
 				else if (name)
 					body = customEvent ? `${name} sent an update` : `${name} sent a message`;
+				// Under the message: a closed notification shows the first line.
+				if (quoted && typeof quoted.sender === "string") {
+					let quotedName = "You";
+					if (quoted.sender !== session.userId) {
+						const m = await mxGet(
+							`/_matrix/client/v3/rooms/${rid}/state/m.room.member/${encodeURIComponent(quoted.sender)}`,
+							session,
+						);
+						quotedName =
+							m && typeof m.displayname === "string" && m.displayname
+								? m.displayname
+								: quoted.sender;
+					}
+					const { quotedText, replyLine } = self.pushDecryptHeadless;
+					body += `\n${replyLine(quotedName, quotedText(quoted.type, quoted.content))}`;
+				}
 			}
 		}
 

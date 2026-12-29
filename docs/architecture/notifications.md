@@ -13,6 +13,12 @@ A message whose push actions carry the `sound` tweak is "loud".
    unknown, unsupported or errored probe all render the local store.
 5. Receipt events clear entries the user has now read.
 
+A reply's notification also says what it answers ("↩ Bob: ..."), unless message text is hidden:
+`utils/replyQuote.ts`, mirrored in `ReplyQuote.java` and `NotificationService.swift`. The line goes
+under the message, as a closed notification shows the first one. On Android it is a line above,
+because there the last one shows. An encrypted original is decrypted together with the reply
+(`quoted` in `pushDecryptHeadless.ts`); iOS then shows only the name.
+
 Page notifications, service-worker notifications and native notifications (Android, iOS) are **three separate
 domains**. Anything that clears or routes a notification has to address all three, and a routing
 decision must check which account the notification belongs to.
@@ -38,8 +44,9 @@ them by wrapping `OlmMachine`'s methods), releases the lock, and the hidden decr
 push. Coming back restarts crypto in place
 (`restartCrypto` clears the SDK's stopped engine and the client handlers bound to it, then
 `initCrypto` again, waiting for the lock) and sync through the root page's `restartSync`. If that
-fails the app reloads, with drafts carried across in sessionStorage. Logcat tag `PushDecrypt`
-shows each push's path and the page's stage timings.
+fails the app reloads, with drafts carried across in sessionStorage. The hidden WebView is never
+attached to a window, so `View.post` on it never runs: use a main-thread `Handler`. Logcat tag
+`PushDecrypt` shows each push's path and the page's stage timings.
 
 ## Push on the Linux desktop
 
@@ -58,8 +65,9 @@ UnifiedPush distributor (KUnifiedPush on KDE) delivers over D-Bus.
 - **Every account has a registration of its own**, here and with UnifiedPush on Android (a connector
   instance named by the user id): the endpoint is the pushkey, so a shared one tells a homeserver
   that two accounts are one person's. The gateway is looked up over the account's own circuits. The
-  page names the open account and all signed-in ones (`openDesktopPushAccount`); an account is
-  registered when it is opened, as only then can its pusher change, and dropped on sign-out. The
+  page names the open account and all signed-in ones (`openDesktopPushAccount`); all of them are
+  registered, and dropped on sign-out. The open account's client sets its own pusher, and
+  `otherAccountPushers.ts` sets those of the others, for WNS and FCM addresses too. The
   registration all accounts shared up to 1.70.6 stays until each has its own endpoint. WNS and FCM
   give one address per installed app, so accounts share it there. The push server itself still sees
   one device connect for all of them.

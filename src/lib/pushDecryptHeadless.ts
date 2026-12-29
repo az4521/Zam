@@ -52,6 +52,8 @@ import "./polyfills";
 export { replyHeadless } from "./pushReplyHeadless";
 // How the worker and the hidden page reach the native app's requests.
 export { createHostFetch } from "./utils/hostFetch";
+// What a message replies to, for the worker's notifications.
+export { quotedText, replyLine, replyTargetId } from "./utils/replyQuote";
 
 export interface HeadlessDecryptParams {
     homeserverUrl: string;
@@ -61,6 +63,8 @@ export interface HeadlessDecryptParams {
     roomId: string;
     /** The m.room.encrypted event as the homeserver returned it. */
     event: Record<string, unknown>;
+    /** The message it replies to, to decrypt with it when it is encrypted. */
+    quoted?: Record<string, unknown>;
     /** Where the crypto WASM is served from. */
     wasmUrl: string;
     /** Makes the homeserver requests (hostFetch.ts); plain fetch if absent. */
@@ -70,6 +74,8 @@ export interface HeadlessDecryptParams {
 export interface HeadlessDecryptResult {
     type: string;
     content: Record<string, unknown>;
+    /** `quoted` decrypted, when its key was at hand. */
+    quoted?: { type: string; content: Record<string, unknown> };
 }
 
 /**
@@ -156,7 +162,17 @@ async function decryptWithStore(
         params.userId,
         params.deviceId,
         trace,
-        (machine) => decryptWithMachine(machine, params),
+        async (machine) => {
+            const result = await decryptWithMachine(machine, params);
+            if (!result || params.quoted?.type !== "m.room.encrypted")
+                return result;
+            // An older message: its key is in the store or not worth a wait.
+            const quoted = await tryDecrypt(machine, {
+                ...params,
+                event: params.quoted,
+            });
+            return quoted ? { ...result, quoted } : result;
+        },
     );
 }
 

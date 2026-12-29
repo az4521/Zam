@@ -28,6 +28,8 @@ import {
 import type { StoredAccount } from "$lib/utils/accounts";
 import { isCustomNotifyType } from "$lib/utils/customEventNotify";
 import { isMentionOfUser } from "$lib/utils/encryptedMentions";
+import { quotedText, replyTargetId } from "$lib/utils/replyQuote";
+import { quoteLabels } from "$lib/utils/quoteLabels";
 
 export interface AccountNotice {
     /** The account it belongs to: tapping it switches to this account. */
@@ -40,6 +42,8 @@ export interface AccountNotice {
     /** Message text; empty when it could not be read (still encrypted). */
     body: string;
     loud: boolean;
+    /** What it replies to; `sender` is null for the account itself. */
+    quote?: { sender: string | null; text: string };
     /** A custom event type (a widget's update), not a message. */
     custom?: boolean;
 }
@@ -270,6 +274,18 @@ export function startInactiveAccountNotifier(
         const sender = typeof event.sender === "string" ? event.sender : "";
         let type = typeof event.type === "string" ? event.type : "";
         let content = (event.content ?? {}) as Record<string, unknown>;
+        const replyTo = replyTargetId(content);
+        let quoted = replyTo
+            ? await getJson(
+                  account,
+                  `/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/event/${encodeURIComponent(replyTo)}`,
+              )
+            : null;
+        if (
+            (quoted?.unsigned as { redacted_because?: unknown } | undefined)
+                ?.redacted_because
+        )
+            quoted = null;
         if (type === "m.room.encrypted" && account.deviceId) {
             const clear = await decryptHeadless({
                 homeserverUrl: account.homeserverUrl,
@@ -278,6 +294,7 @@ export function startInactiveAccountNotifier(
                 deviceId: account.deviceId,
                 roomId,
                 event: { ...event, room_id: roomId },
+                ...(quoted ? { quoted } : {}),
                 wasmUrl: new URL("/push-decrypt/crypto.wasm", location.href)
                     .href,
                 fetchFn: accountFetch(account.userId),
@@ -285,6 +302,7 @@ export function startInactiveAccountNotifier(
             if (clear) {
                 type = clear.type;
                 content = clear.content;
+                if (clear.quoted) quoted = { ...quoted, ...clear.quoted };
             }
         }
         // A custom type (a widget's update) shows only when it mentions this
@@ -299,9 +317,14 @@ export function startInactiveAccountNotifier(
             })
         )
             return null;
-        const [senderName, roomName] = await Promise.all([
+        const quotedSender =
+            typeof quoted?.sender === "string" ? quoted.sender : "";
+        const [senderName, roomName, quotedName] = await Promise.all([
             displayName(account, roomId, sender),
             roomNameOf(account, roomId),
+            quotedSender === account.userId
+                ? null
+                : displayName(account, roomId, quotedSender),
         ]);
         const body =
             type !== "m.room.encrypted" && typeof content.body === "string"
@@ -315,6 +338,18 @@ export function startInactiveAccountNotifier(
             sender: senderName ?? sender,
             body,
             loud: isLoudNotification(n.actions),
+            ...(quotedSender
+                ? {
+                      quote: {
+                          sender: quotedName,
+                          text: quotedText(
+                              quoted?.type,
+                              quoted?.content,
+                              quoteLabels(),
+                          ),
+                      },
+                  }
+                : {}),
             ...(custom ? { custom } : {}),
         };
     }

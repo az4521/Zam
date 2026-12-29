@@ -325,6 +325,8 @@
         getRoomDisplayName,
         getThreadName,
         getMemberName,
+        fetchSingleEvent,
+        findEventById,
         getDMPartnerId,
         logout,
         onRoomUpdate,
@@ -421,6 +423,9 @@
         isUndecryptedEvent,
         previewForEvent,
     } from "$lib/utils/encryptionState";
+    import { displayContent } from "$lib/utils/displayContent";
+    import { quotedText, replyTargetId } from "$lib/utils/replyQuote";
+    import { quoteLabels } from "$lib/utils/quoteLabels";
     import { notificationBody } from "$lib/utils/notificationPrivacy";
     import { isHiddenHistoryPlaceholder } from "$lib/utils/hiddenHistory";
     import { whenHiddenEditArrives } from "$lib/utils/hiddenHistoryWait";
@@ -1163,11 +1168,40 @@
     // browser and in Electron (which maps it to a native notification) with no
     // push service. Suppressed when the user is already viewing that room in a
     // focused window.
+    /** The message `event` replies to: null when it is no reply, undefined
+     *  when it is not loaded. */
+    function loadedReplyTarget(event: MatrixEvent, room: Room) {
+        const id = replyTargetId(event.getWireContent());
+        return id ? (findEventById(room, id) ?? undefined) : null;
+    }
+
+    const REPLY_TARGET_WAIT_MS = 2000;
+    async function fetchReplyTarget(
+        event: MatrixEvent,
+        room: Room,
+    ): Promise<MatrixEvent | null> {
+        const id = replyTargetId(event.getWireContent());
+        if (!id) return null;
+        const fetched = fetchSingleEvent(room.roomId, id)
+            .then(async (target) => {
+                await target?.getDecryptionPromise();
+                return target;
+            })
+            .catch(() => null);
+        return Promise.race([
+            fetched,
+            new Promise<null>((resolve) =>
+                setTimeout(resolve, REPLY_TARGET_WAIT_MS, null),
+            ),
+        ]);
+    }
+
     function showDesktopNotification(
         event: MatrixEvent,
         room: Room,
         body: string,
         loud: boolean,
+        replyTarget = loadedReplyTarget(event, room),
     ) {
         // This session's notifications have already been taken down; posting
         // another one now would strand it above the next account's session.
@@ -1180,6 +1214,32 @@
         )
             return notShown("its room is open and focused");
         if (!alertAllowed(loud)) return;
+        if (replyTarget === undefined && !notificationBodyHidden()) {
+            // Not in the loaded timeline. Everything above is asked again then.
+            void fetchReplyTarget(event, room).then((target) => {
+                if (!event.isRedacted())
+                    showDesktopNotification(event, room, body, loud, target);
+            });
+            return;
+        }
+        const quotedSender = replyTarget?.getSender();
+        const quote =
+            replyTarget &&
+            quotedSender &&
+            !replyTarget.isRedacted() &&
+            !hiddenSender(quotedSender)
+                ? {
+                      sender:
+                          quotedSender === auth.userId
+                              ? null
+                              : getMemberName(room, quotedSender),
+                      text: quotedText(
+                          replyTarget.getType(),
+                          displayContent(replyTarget),
+                          quoteLabels(),
+                      ),
+                  }
+                : null;
         const sender = getMemberName(room, event.getSender() ?? "");
         const eventId = event.getId();
         // The account this popup belongs to, captured at POST time: the click
@@ -1200,6 +1260,7 @@
             sender,
             body,
             hideBody: notificationBodyHidden(),
+            quote,
             // A custom event (a widget's update) without text says so.
             ...(isCustomNotifyType(event.getType())
                 ? { emptySuffix: customEventSuffix() }
@@ -1321,6 +1382,7 @@
             sender: notice.sender,
             body: notice.body,
             hideBody: notificationBodyHidden(),
+            quote: notice.quote,
             ...(notice.custom ? { emptySuffix: customEventSuffix() } : {}),
         });
         try {

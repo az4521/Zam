@@ -315,4 +315,28 @@ describe("inactive account notifier", () => {
         expect(posted.map((n) => n.eventId)).toEqual(["$new", "$newer"]);
         stop();
     });
+
+    it("says what a pushed reply answers", async () => {
+        const posted: AccountNotice[] = [];
+        const stop = start(posted);
+        await vi.advanceTimersByTimeAsync(1);
+        events.$parent = {
+            type: "m.room.message",
+            sender: "@bob:hs",
+            content: { msgtype: "m.text", body: "a question" },
+        };
+        events.$reply = {
+            ...note("$reply", 1).event,
+            origin_server_ts: Date.now(),
+            content: {
+                msgtype: "m.text",
+                body: "an answer",
+                "m.relates_to": { "m.in_reply_to": { event_id: "$parent" } },
+            },
+        };
+        sendPush(push("$reply"));
+        await vi.advanceTimersByTimeAsync(1);
+        expect(posted[0].quote).toEqual({ sender: null, text: "a question" });
+        stop();
+    });
 });

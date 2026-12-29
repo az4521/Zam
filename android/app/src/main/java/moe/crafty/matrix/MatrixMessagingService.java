@@ -105,6 +105,8 @@ public class MatrixMessagingService extends FirebaseMessagingService {
     private static final int READ_TIMEOUT = 5000;
     // How long to wait for the web layer to decrypt an encrypted message.
     private static final long DECRYPT_TIMEOUT = 4000L;
+    // The message it replies to is only context: not worth a long wait.
+    private static final long QUOTE_DECRYPT_TIMEOUT = 2000L;
     // ...and for the hidden WebView to start, load the crypto WASM and decrypt
     // it when the app is not running.
     private static final long HEADLESS_DECRYPT_TIMEOUT = 12000L;
@@ -287,6 +289,8 @@ public class MatrixMessagingService extends FirebaseMessagingService {
         long msgTs = System.currentTimeMillis();
         String msgBody = null;
         Bitmap msgImage = null;
+        // What the message replies to, as a line of its own.
+        String msgQuote = null;
         long eventOriginTs = 0L;
         boolean eventFetched = false;
         String eventThreadRoot = null;
@@ -455,6 +459,15 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                     // relation stays outside the encryption.
                     eventThreadRoot = PushReadCheck.threadRootOf(event.optJSONObject("content"));
                     threadReply = eventThreadRoot != null;
+                    // The message it replies to; the relation is outside the
+                    // encryption too.
+                    String replyTo = hideBody ? null
+                        : ReplyQuote.targetOf(event.optJSONObject("content"));
+                    JSONObject quoted = replyTo != null
+                        ? fetchEvent(hs, login, roomId, replyTo) : null;
+                    if (quoted != null && isRedacted(quoted)) quoted = null;
+                    boolean quotedEncrypted = quoted != null
+                        && "m.room.encrypted".equals(quoted.optString("type", ""));
                     // This service holds no E2EE keys, so an encrypted
                     // message is still m.room.encrypted here. Ask the web
                     // layer to decrypt it when the app is running (see
@@ -473,7 +486,17 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                         if (clear == null) {
                             clear = HeadlessDecryptor.decrypt(ctx, hs, login.accessToken,
                                 selfUserId, selfDeviceId, roomId, event,
+                                quotedEncrypted ? quoted : null,
                                 HEADLESS_DECRYPT_TIMEOUT);
+                        }
+                        PushDecryptPlugin.Result clearQuoted = clear == null ? null
+                            : !fromPage ? clear.quoted
+                            : quotedEncrypted
+                                ? PushDecryptPlugin.request(roomId, replyTo, QUOTE_DECRYPT_TIMEOUT)
+                                : null;
+                        if (clearQuoted != null) {
+                            quoted.put("type", clearQuoted.type);
+                            quoted.put("content", clearQuoted.content);
                         }
                         if (clear != null) {
                             event.put("type", clear.type);
@@ -590,6 +613,15 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                     } else if (isCallType) {
                         text = name.isEmpty() || dm ? "A call started" : name + " started a call";
                     } else {
+                        if (quoted != null) {
+                            String quotedId = quoted.optString("sender", "");
+                            String quotedName = quotedId.equals(selfUserId) ? "You"
+                                : fetchSenderName(hs, login, roomId, quotedId);
+                            msgQuote = ReplyQuote.line(
+                                quotedName != null ? quotedName : quotedId,
+                                ReplyQuote.textOf(quoted.optString("type", ""),
+                                    quoted.optJSONObject("content")));
+                        }
                         // Same comparisons as notificationBody() in
                         // src/lib/utils/notificationPrivacy.ts (and
                         // buildNotification() in static/sw.js): trim both sides so
@@ -695,7 +727,8 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                 return;
             }
             showNotification(ctx, title, text, roomId, eventId, largeIcon, postedBy,
-                msgSenderId, msgSenderName, senderIcon, msgDm, msgTs, msgBody, msgImage, backfill);
+                msgSenderId, msgSenderName, senderIcon, msgDm, msgTs, msgBody, msgImage, msgQuote,
+                backfill);
             // After posting, the same read and redaction check a badge push
             // runs, over every shown message notification of this account:
             // reads and deletions made elsewhere are picked up on each message
@@ -2555,7 +2588,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
      * extras travel with the line through the notification's own bundle
      * (androidx writes and reads them in Message.toBundle /
      * getMessageFromBundle), so the next push can find this event. A captioned
-     * picture has two lines with the same event.
+     * picture has two lines with the same event, a reply one more for its quote.
      */
     private static NotificationCompat.MessagingStyle.Message messageLine(
             CharSequence text, long ts, Person author, String eventId) {
@@ -2647,7 +2680,7 @@ public class MatrixMessagingService extends FirebaseMessagingService {
     private static void showNotification(Context ctx, String title, String body, String roomId,
             String eventId, Bitmap largeIcon, String postedBy, String senderId,
             String senderName, Bitmap senderIcon, boolean dm, long ts, String msgBody,
-            Bitmap msgImage, boolean quiet) {
+            Bitmap msgImage, String msgQuote, boolean quiet) {
         createChannel(ctx);
         // One channel per conversation (Android 11+): the system lists it under
         // Conversations, where the user sets sound, priority and bubbles for
@@ -2878,6 +2911,12 @@ public class MatrixMessagingService extends FirebaseMessagingService {
                     // The message itself when there is one (the "sent a message"
                     // placeholder when its text is hidden).
                     CharSequence lineText = msgBody != null ? msgBody : body;
+                    // Above the message, on a line of its own: the collapsed
+                    // notification shows the last line, and a picture replaces
+                    // the text of its line.
+                    if (msgQuote != null) {
+                        rebuilt.addMessage(messageLine(msgQuote, ts, authorPerson, eventId));
+                    }
                     Uri imageUri = msgImage != null ? saveNotificationImage(ctx, msgImage) : null;
                     if (imageUri == null) {
                         rebuilt.addMessage(messageLine(lineText, ts, authorPerson, eventId));

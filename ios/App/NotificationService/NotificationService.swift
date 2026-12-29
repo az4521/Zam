@@ -396,6 +396,11 @@ final class NotificationService: UNNotificationServiceExtension {
             msg.body = preview
         }
 
+        // Under the message: a closed notification shows the first line.
+        if !hideBody, let line = await replyLine(s, roomId, content) {
+            msg.body += "\n" + line
+        }
+
         if !encrypted && !body.isEmpty {
             var ownName: String? = nil
             if (content["m.mentions"] as? [String: Any]) == nil {
@@ -1083,6 +1088,46 @@ final class NotificationService: UNNotificationServiceExtension {
             return false
         }
         return (content["membership"] as? String) == "invite"
+    }
+
+    /// What the message replies to ("\u{21A9} Bob: what they said"), or nil.
+    /// Mirrors src/lib/utils/replyQuote.ts.
+    private func replyLine(_ s: MatrixSession.Record, _ roomId: String,
+                           _ content: [String: Any]) async -> String? {
+        guard let relation = content["m.relates_to"] as? [String: Any] else { return nil }
+        if (relation["rel_type"] as? String) == "m.thread",
+           (relation["is_falling_back"] as? Bool) == true { return nil }
+        guard let reply = relation["m.in_reply_to"] as? [String: Any],
+              let id = Self.text(reply["event_id"]),
+              let quoted = await fetchEvent(s, roomId, id),
+              (quoted["unsigned"] as? [String: Any])?["redacted_because"] == nil,
+              let sender = Self.text(quoted["sender"]) else { return nil }
+        var name = "You"
+        if sender != s.userId {
+            name = await userName(s, roomId, sender) ?? sender
+        }
+        let text = Self.quotedText((quoted["type"] as? String) ?? "",
+                                   (quoted["content"] as? [String: Any]) ?? [:])
+        return "\u{21A9} " + name + (text.isEmpty ? "" : ": " + text)
+    }
+
+    private static func quotedText(_ type: String, _ content: [String: Any]) -> String {
+        if type == "m.sticker" { return "Sticker" }
+        if type == "m.room.encrypted"
+            || (content["moe.crafty.hidden_history"] as? Bool) == true { return "" }
+        let body = (content["body"] as? String) ?? ""
+        let media = ["m.image": "Image", "m.video": "Video", "m.audio": "Audio", "m.file": "File"]
+        if let label = media[(content["msgtype"] as? String) ?? ""] {
+            let name = (content["filename"] as? String) ?? ""
+            if name.isEmpty || name == body || body.isEmpty { return label }
+        }
+        var lines = body.components(separatedBy: "\n")
+        while let first = lines.first, first.hasPrefix("> ") { lines.removeFirst() }
+        let words = lines.joined(separator: " ")
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+        let text = words.joined(separator: " ")
+        return text.count > 80 ? String(text.prefix(80)) + "\u{2026}" : text
     }
 
     private static func isThreadReply(_ content: [String: Any]) -> Bool {
