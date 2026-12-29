@@ -32,8 +32,10 @@
     });
 
     function confirm() {
-        onClose();
+        // Before closing: callers clear what they asked about when the question
+        // closes, and the action still has to read it.
         onConfirm();
+        onClose();
     }
 </script>
 
