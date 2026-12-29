@@ -37,8 +37,8 @@ export const CANCEL_MARGIN = "100% 0px";
  * fast scroll for seconds; cancelling the rows that left is what lets the
  * rows in view load.
  *
- * Cancelling removes the `src` attribute, which aborts the request. Layout is
- * left alone: width, height and aspect-ratio are never touched. Removing the
+ * Cancelling removes the `src` attribute, which aborts the request. An image
+ * with width and height attributes keeps its box (holdShape). Removing the
  * attribute does not fire `error` (only an empty `src` does), so the
  * createMediaRetry / media healer error paths do not run. Blob and data URLs
  * are never cancelled.
@@ -60,6 +60,8 @@ export function cancelOffscreenImage(
     let near = true;
     let mutations: MutationObserver | null = null;
     const broken = brokenImageFlag(node);
+    // It may not have a src yet, either.
+    holdShape(node);
 
     // Without IntersectionObserver nothing is ever cancelled, and the element
     // behaves as it did before the action existed.
@@ -136,6 +138,20 @@ export function cancelOffscreenImage(
     };
 }
 
+/**
+ * Keep the box the `width` and `height` attributes reserve. Browsers take the
+ * ratio from them only while the image has something to load: without a `src`
+ * WebKit draws one line of alt text instead, so every image above the view
+ * shrank to that and grew again on the way back in, moving the timeline.
+ * An inline style is always honoured.
+ */
+function holdShape(node: HTMLImageElement) {
+    const width = Number(node.getAttribute("width"));
+    const height = Number(node.getAttribute("height"));
+    if (width > 0 && height > 0)
+        node.style.aspectRatio = `${width} / ${height}`;
+}
+
 /** Set on a timeline `<img>` that has nothing good to paint; see app.css. */
 export const BROKEN_IMAGE_ATTR = "data-img-broken";
 
@@ -156,7 +172,10 @@ export const BROKEN_IMAGE_ATTR = "data-img-broken";
  * anyway, and a progressive one should show as it arrives).
  */
 function brokenImageFlag(node: HTMLImageElement) {
-    const set = () => node.setAttribute(BROKEN_IMAGE_ATTR, "");
+    const set = () => {
+        holdShape(node);
+        node.setAttribute(BROKEN_IMAGE_ATTR, "");
+    };
     const clear = () => node.removeAttribute(BROKEN_IMAGE_ATTR);
     node.addEventListener("error", set);
     node.addEventListener("load", clear);

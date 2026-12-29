@@ -189,6 +189,9 @@
     } from "$lib/utils/historyEdge";
     import {
         BACKFILL_BUFFER_ROWS,
+        BACKFILL_BUFFER_ROWS_SPACER,
+        BACKFILL_ROWS_PER_PAGE,
+        BACKFILL_ROWS_PER_PAGE_SPACER,
         BACKFILL_MIN_EVENTS,
         INITIAL_VISIBLE_RATIO,
         countRowsAbove,
@@ -197,6 +200,7 @@
         shouldTryIndexJump,
         updateVisibleRatio,
     } from "$lib/utils/backfillSizing";
+    import { isWebKitEngine } from "$lib/utils/webmPlayback";
     import {
         DEFAULT_ROW_HEIGHT,
         INITIAL_WINDOW_ROWS,
@@ -488,6 +492,10 @@
     // Stop any in-flight "keep scrolling into view" loop (started by
     // scrollToMessage). Safe to call repeatedly.
     function stopScrollIntoView() {
+        if (scrollTargetId !== null) {
+            if (canWindow && !windowKeys) setRowWindow(rowWindow);
+            scrollTargetId = null;
+        }
         stopScrollListeners?.();
         stopScrollListeners = null;
         if (intervalId !== undefined) {
@@ -941,6 +949,7 @@
                 stopScrollIntoView();
             }
         }
+        scrollTargetId = eventId;
         target.scrollIntoView({
             behavior: far ? "instant" : scrollBehavior(),
             block: "center",
@@ -1643,6 +1652,9 @@
         rowHeights.set(key, height);
     }
 
+    /** The message a jump is holding in view (until stopScrollIntoView). */
+    let scrollTargetId = $state<string | null>(null);
+
     /** Rows mounted at once when the view lands on the newest message. */
     const tailRows = $derived(
         interfaceState.isMobile
@@ -1660,6 +1672,12 @@
             const e = messages.findIndex((e) => rowKey(e) === last);
             if (s >= 0 && e >= s) w = { start: s, end: e + 1 };
         }
+        // Without keys the window is the newest rows and moves on as newer
+        // messages load, which unmounted a jump's target halfway through.
+        if (!w && scrollTargetId) {
+            const i = messages.findIndex((e) => e.getId() === scrollTargetId);
+            if (i >= 0) w = windowAround(i, n);
+        }
         w ??= tailWindow(n, tailRows);
         if (isAtBottom && !isContextView) w.end = n;
         return w;
@@ -1667,10 +1685,15 @@
 
     // Native scroll anchoring (Chromium, Firefox) cancels shifts from rows
     // mounting above the viewport by itself, adjusting a running wheel or
-    // fling animation rather than cutting it off. WebKit has none.
+    // fling animation rather than cutting it off. Older WebKit has none, and
+    // newer versions that list `overflow-anchor` as supported let the timeline
+    // jump all the same (measured in 27.2: 40 jumps of up to 700px in 15
+    // seconds of scrolling back, none in Chromium). So on WebKit it is turned
+    // off (see the timeline element) and shifts are always cancelled here.
     const nativeAnchoring =
         typeof CSS !== "undefined" &&
-        !!CSS.supports?.("overflow-anchor", "auto");
+        !!CSS.supports?.("overflow-anchor", "auto") &&
+        !isWebKitEngine(navigator.userAgent);
 
     // Pixels the top spacer is off from its estimate (WebKit only). Rows
     // mounting above the viewport rarely measure what the spacer assumed (and
@@ -1696,6 +1719,23 @@
     });
     const slackKey = $derived(contextWindow ?? roomId);
 
+    // On touchscreens without native anchoring the slack rests at this height
+    // while there is more history to load: empty space above the oldest
+    // message, which loaded pages then fill instead of pushing everything
+    // down. Slack equal to what was loaded ahead ran out after a few quick
+    // flicks (it is only paid back when scrolling stops), and from then on
+    // every row that mounted took a scroll write, which iOS shows as a jump.
+    const SPACER_RESERVE_PX = 100_000;
+
+    function restingSlack(): number {
+        return !nativeAnchoring &&
+            canWindow &&
+            interfaceState.isTouchscreen &&
+            hasOlderToLoad()
+            ? SPACER_RESERVE_PX
+            : 0;
+    }
+
     const spacerHeights = $derived.by(() => {
         let estTop = 0;
         let bottom = 0;
@@ -1703,10 +1743,7 @@
             estTop += rowHeight(messages[i], i);
         for (let i = rowWindow.end; i < messages.length; i++)
             bottom += rowHeight(messages[i], i);
-        // With the oldest loaded row mounted nothing is above it: any slack
-        // would show as a gap under the room's welcome header.
-        const slack =
-            topSlack.key === slackKey && rowWindow.start > 0 ? topSlack.px : 0;
+        const slack = topSlack.key === slackKey ? topSlack.px : 0;
         return { top: Math.max(0, estTop + slack), estTop, bottom };
     });
 
@@ -1720,7 +1757,9 @@
             topSpacerEl &&
             canWindow &&
             !nativeAnchoring &&
-            rowWindow.start > 0
+            // A jump re-aims when its target moves in the list, which the
+            // spacer would hide. No fling to protect then.
+            intervalId === undefined
         ) {
             const h = topSpacerEl.getBoundingClientRect().height;
             const next = Math.max(0, h - delta);
@@ -1748,18 +1787,23 @@
 
     function settleTopSlack() {
         if (!scrollEl || !topSpacerEl || touching) return;
-        if (topSlack.key !== slackKey || topSlack.px === 0) return;
-        // A load or jump in progress positions the view itself; try later.
-        if (loadingOlder || intervalId !== undefined) {
+        const slack = topSlack.key === slackKey ? topSlack.px : 0;
+        const resting = restingSlack();
+        // Half used up is soon enough: every refill is a scroll write.
+        if (resting ? slack >= resting / 2 && slack <= resting : slack === 0)
+            return;
+        // A load (with native anchoring) or jump in progress positions the
+        // view itself; try later.
+        if ((loadingOlder && nativeAnchoring) || intervalId !== undefined) {
             scheduleSettle();
             return;
         }
         const h = topSpacerEl.getBoundingClientRect().height;
-        const next = Math.max(0, spacerHeights.estTop);
-        topSlack = { key: slackKey, px: 0 };
+        const next = Math.max(0, spacerHeights.estTop + resting);
+        topSlack = { key: slackKey, px: resting };
         topSpacerEl.style.height = `${next}px`;
-        // At the bottom the stick-to-bottom observer keeps the view there.
-        if (!isAtBottom) scrollEl.scrollTop += next - h;
+        if (followsBottom()) scrollEl.scrollTop = scrollEl.scrollHeight;
+        else scrollEl.scrollTop += next - h;
         captureScrollAnchor();
     }
 
@@ -1782,6 +1826,10 @@
                     entry.contentRect.height;
                 if (k) recordRowHeight(k, h);
             }
+            // A row can grow without the list changing (an image taking its
+            // height), which the mutation observer below doesn't see. This
+            // runs before the frame is painted, so the shift never shows.
+            if (!nativeAnchoring) restoreScrollAnchor();
         });
         rowKeyOf.set(node, key);
         rowObserver.observe(node);
@@ -1861,10 +1909,20 @@
         const height = scrollEl.clientHeight;
         if (height === 0) return; // hidden: nothing to fit
         const current = rowWindow;
-        // Slack is ignored while the oldest row is mounted (spacerHeights);
-        // drop it so it can't reappear as a jump once that row unmounts.
-        if (current.start === 0 && topSlack.px !== 0)
+        // With the oldest row mounted the spacer is already as short as it can
+        // be; drop negative slack so it can't reappear as a jump once that row
+        // unmounts.
+        if (current.start === 0 && topSlack.px < 0)
             topSlack = { key: slackKey, px: 0 };
+        // Images that just loaded have already changed their rows, but the
+        // observer only reports it later in the frame. Fitted to the old
+        // heights the window could drop the rows on screen.
+        if (!nativeAnchoring)
+            for (const row of scrollEl.querySelectorAll("[data-row-index]")) {
+                const key = rowKeyOf.get(row);
+                if (key)
+                    recordRowHeight(key, row.getBoundingClientRect().height);
+            }
         const offsets = rowOffsets(messages.map(rowHeight));
         // In list coordinates, measured from the first mounted row: the top
         // spacer carries slack (see topSlack), so its height is not where
@@ -2914,6 +2972,7 @@
 
     function scrollToBottom(instant: boolean) {
         if (!scrollEl) return;
+        userScrolled = false;
         if (moveWindowToTail()) {
             isAtBottom = true;
             void tick().then(() => {
@@ -2946,6 +3005,7 @@
     // bottom-sticking, backfill's own scroll preservation, or a jump animation.
     let anchorEl: HTMLElement | null = null;
     let anchorOffset = 0;
+    let anchorScrollTop = 0;
 
     // scrollTop captured when a touch message-selection appeared; the baseline the
     // scroll-dismiss delta is measured from. Adjusted by restoreScrollAnchor so a
@@ -2955,8 +3015,11 @@
     function anchoringActive(): boolean {
         return (
             !!scrollEl &&
-            !stickToBottom &&
-            !loadingOlder &&
+            !followsBottom() &&
+            // Where shifts are cancelled here, that has to go on while history
+            // loads: scrolling back loads nearly all the time, and rows keep
+            // mounting above the view meanwhile.
+            (!loadingOlder || !nativeAnchoring) &&
             intervalId === undefined &&
             jumpingToEventId === null
         );
@@ -3039,7 +3102,8 @@
         anchorEl = found;
         // Kept in content coordinates (offset + scrollTop), so a user scroll
         // that lands before the next scroll event isn't mistaken for a shift.
-        anchorOffset = foundOffset + scrollEl.scrollTop;
+        anchorScrollTop = scrollEl.scrollTop;
+        anchorOffset = foundOffset + anchorScrollTop;
     }
 
     // If the anchored message moved (content above/within it changed size),
@@ -3074,8 +3138,17 @@
             if (++correctionsThisFrame > MAX_CORRECTIONS_PER_FRAME) return;
             if (correctionsThisFrame === 1)
                 requestAnimationFrame(() => (correctionsThisFrame = 0));
+            // Rows shorter than estimated can leave too little below the view
+            // near the bottom, and the browser moves the position up to fit.
+            const at = scrollEl!.scrollTop;
+            const pulledUp =
+                delta < 0 &&
+                at < anchorScrollTop &&
+                scrollEl!.scrollHeight - at - scrollEl!.clientHeight < 1;
             // Usually absorbed by the top spacer without scrolling at all.
             const scrolled = cancelShift(delta);
+            if (pulledUp)
+                scrollEl!.scrollTop = Math.min(anchorScrollTop, at - delta);
             // What scrolling covered is still off in content coordinates:
             // move the baseline so it isn't corrected again.
             anchorOffset += scrolled;
@@ -3086,11 +3159,45 @@
         }
     }
 
+    let lastScrollHeight = 0;
+    // Touch, wheel or keys since the view was last flush with the bottom.
+    let userScrolled = false;
+    let lastBottomGap = 0;
+
+    /** Whether content that changes size should keep the view at the bottom.
+     *  "At the bottom" includes the last 100px: someone who just started to
+     *  scroll up from there was pulled back whenever an image loaded. */
+    function followsBottom(): boolean {
+        if (nativeAnchoring) return stickToBottom;
+        return stickToBottom && !(userScrolled && lastBottomGap >= 2);
+    }
+
     function onScroll() {
         if (!scrollEl) return;
         const { scrollTop, clientHeight, scrollHeight } = scrollEl;
         const wasAtBottom = isAtBottom;
-        const nowAtBottom = isNearBottom(scrollTop, clientHeight, scrollHeight);
+        let nowAtBottom = isNearBottom(scrollTop, clientHeight, scrollHeight);
+        // At the bottom, content that changes size moves the position too, and
+        // the event can arrive when more has been added below (images loading
+        // one after another). That looks like having scrolled up, and without
+        // native anchoring the view was left there. Leave the bottom only if
+        // the user scrolled, or if nothing changed size.
+        if (
+            !nativeAnchoring &&
+            stickToBottom &&
+            !nowAtBottom &&
+            !userScrolled &&
+            scrollHeight !== lastScrollHeight &&
+            intervalId === undefined &&
+            jumpingToEventId === null
+        ) {
+            nowAtBottom = true;
+            scrollEl.scrollTop = scrollHeight;
+        }
+        lastScrollHeight = scrollHeight;
+        lastBottomGap =
+            scrollEl.scrollHeight - scrollEl.scrollTop - clientHeight;
+        if (!touching && lastBottomGap < 2) userScrolled = false;
         // Scrolled there in one go (scrollbar, End key).
         if (nowAtBottom && !wasAtBottom) moveWindowToTail();
         isAtBottom = nowAtBottom;
@@ -3269,9 +3376,10 @@
         try {
             if (isContextView && contextWindow) {
                 const limit = nextBackfillLimit(
-                    BACKFILL_BUFFER_ROWS - rowsAboveViewport(),
+                    olderBufferRows - rowsAboveViewport(),
                     contextBackRatio,
                     contextBackEmptyStreak,
+                    olderPageRows,
                 );
                 const prevCount = contextMessages?.length ?? 0;
                 await paginateContextWindow(contextWindow, false, limit);
@@ -3311,9 +3419,10 @@
                         eventsRequested = 30;
                     } else {
                         eventsRequested = nextBackfillLimit(
-                            BACKFILL_BUFFER_ROWS - rowsAboveViewport(),
+                            olderBufferRows - rowsAboveViewport(),
                             visibleRatio,
                             emptyStreak,
+                            olderPageRows,
                         );
                         hasMore = await loadPreviousMessages(
                             room,
@@ -3323,9 +3432,10 @@
                     }
                 } else {
                     eventsRequested = nextBackfillLimit(
-                        BACKFILL_BUFFER_ROWS - rowsAboveViewport(),
+                        olderBufferRows - rowsAboveViewport(),
                         visibleRatio,
                         emptyStreak,
+                        olderPageRows,
                     );
                     hasMore = await loadPreviousMessages(room, eventsRequested);
                     if (room.roomId !== rid) return;
@@ -3375,17 +3485,28 @@
                 prevTop !== undefined
             ) {
                 const el = scrollEl.querySelector(`[data-event-id="${refId}"]`);
-                // Native anchoring usually leaves nothing to fix; skip the
-                // no-op write, since any programmatic scroll can cut off a
-                // running wheel or fling animation.
+                // Native anchoring, or restoreScrollAnchor without it, usually
+                // leaves nothing to fix; skip the no-op write, since any
+                // programmatic scroll can cut off a running wheel or fling
+                // animation. cancelShift avoids one where it can.
                 const shift = el ? el.getBoundingClientRect().top - prevTop : 0;
-                if (shift >= 1 || shift <= -1) scrollEl.scrollTop += shift;
+                if (!nativeAnchoring && followsBottom()) {
+                    scrollEl.scrollTop = scrollEl.scrollHeight;
+                } else if (shift >= 1 || shift <= -1) {
+                    cancelShift(shift);
+                    captureScrollAnchor();
+                }
             }
         } finally {
             // Only release the lock for our own room. On a mid-load switch the
             // room-switch effect already reset it for the new room; clearing it
             // unconditionally here would corrupt that room's in-flight load (F2).
-            if (room.roomId === rid) loadingOlder = false;
+            if (room.roomId === rid) {
+                loadingOlder = false;
+                // The reserve may have to go (that was the room's start) or
+                // be set up, and no scroll event need follow.
+                if (!nativeAnchoring) scheduleSettle();
+            }
         }
     }
 
@@ -3665,6 +3786,13 @@
             : canLoadMore(roomId);
     }
 
+    const olderBufferRows = nativeAnchoring
+        ? BACKFILL_BUFFER_ROWS
+        : BACKFILL_BUFFER_ROWS_SPACER;
+    const olderPageRows = nativeAnchoring
+        ? BACKFILL_ROWS_PER_PAGE
+        : BACKFILL_ROWS_PER_PAGE_SPACER;
+
     // Messages loaded above the viewport, i.e. what the user can scroll up
     // into without waiting.
     function rowsAboveViewport(): number {
@@ -3706,8 +3834,7 @@
     // joins the old rule stopped after a single visible message.
     function needsOlderMessages(): boolean {
         return (
-            isTopSentinelNearViewport() ||
-            rowsAboveViewport() < BACKFILL_BUFFER_ROWS
+            isTopSentinelNearViewport() || rowsAboveViewport() < olderBufferRows
         );
     }
 
@@ -3839,6 +3966,7 @@
         // scrolling: settling then would yank the view under it.
         const onTouchStart = () => {
             touching = true;
+            userScrolled = true;
             clearTimeout(settleTimer);
         };
         const onTouchEnd = (e: TouchEvent) => {
@@ -3851,6 +3979,10 @@
         // Chromium wait for the main thread before scrolling each notch, so
         // scrolling stuttered whenever history or rows were loading.
         root.addEventListener("wheel", stopScrollIntoView, { passive: true });
+        const onScrollInput = () => (userScrolled = true);
+        const scrollInputs = ["wheel", "pointerdown", "keydown"];
+        for (const type of scrollInputs)
+            root.addEventListener(type, onScrollInput, { passive: true });
         root.addEventListener("touchstart", onTouchStart, { passive: true });
         root.addEventListener("touchend", onTouchEnd, { passive: true });
         root.addEventListener("touchcancel", onTouchEnd, { passive: true });
@@ -3858,6 +3990,8 @@
             mo.disconnect();
             root.removeEventListener("load", onMediaLoad, true);
             root.removeEventListener("wheel", stopScrollIntoView);
+            for (const type of scrollInputs)
+                root.removeEventListener(type, onScrollInput);
             root.removeEventListener("touchstart", onTouchStart);
             root.removeEventListener("touchend", onTouchEnd);
             root.removeEventListener("touchcancel", onTouchEnd);
@@ -3901,9 +4035,7 @@
         if (!root || typeof ResizeObserver === "undefined") return;
         const stick = () => {
             fillToWholePixel();
-            if (!isAtBottom || isContextView || jumpingToEventId !== null) {
-                return;
-            }
+            if (!followsBottom() || jumpingToEventId !== null) return;
             const gap = root.scrollHeight - root.scrollTop - root.clientHeight;
             if (gap >= 1) root.scrollTop = root.scrollHeight;
         };
@@ -4388,6 +4520,7 @@
             aria-label={t("messageArea.messageTimeline")}
             aria-live="off"
             class="overflow-y-auto overflow-x-hidden flex flex-1 flex-col *:[overflow-anchor:none]"
+            style:overflow-anchor={nativeAnchoring ? undefined : "none"}
         >
             <!-- Pushes a short timeline down so it hugs the composer, like
                  flex-col-reverse used to. -->
@@ -4471,7 +4604,16 @@
                 bind:this={topSpacerEl}
                 class="flex-shrink-0"
                 style:height="{spacerHeights.top}px"
-            ></div>
+            >
+                {#if !nativeAnchoring && rowWindow.start === 0 && historyEdgeState === "loading" && messages.length > 0}
+                    <!-- Scrolled past what has loaded, into the reserve. -->
+                    <div class="sticky top-1/2 flex justify-center">
+                        <div
+                            class="w-6 h-6 border-2 border-zam-accent border-t-transparent rounded-full animate-spin"
+                        ></div>
+                    </div>
+                {/if}
+            </div>
             {#each messages.slice(rowWindow.start, rowWindow.end) as event, j (timelineKey(event))}
                 {@const i = rowWindow.start + j}
                 {@const sepTs = dateSeparatorLabel(messages, i)}
