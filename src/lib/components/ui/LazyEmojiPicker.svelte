@@ -14,7 +14,7 @@
     {#if interfaceState.isTouchscreen}
         <!-- The picker's own size, so the sheet does not grow once it loads. -->
         <div
-            class="w-full flex flex-col rounded-t-xl bg-zam-backgroundSecondary border border-zam-divider"
+            class="w-full flex flex-col rounded-t-2xl bg-zam-backgroundSecondary border border-zam-divider"
             style="height: 50vh; height: 50dvh;"
         >
             <div class="px-3 pt-3 pb-2">

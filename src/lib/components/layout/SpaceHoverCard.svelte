@@ -68,7 +68,7 @@
 <div
     bind:this={cardEl}
     aria-hidden="true"
-    class="fixed z-[60] pointer-events-none min-w-44 max-w-64 max-h-[calc(100vh-16px)] overflow-hidden bg-[#18191c] text-white rounded-md shadow-2xl px-3 py-2"
+    class="fixed z-[60] pointer-events-none min-w-44 max-w-64 max-h-[calc(100vh-16px)] overflow-hidden bg-[#18191c] text-white rounded-lg shadow-2xl px-3 py-2"
 >
     <div data-notch class="absolute w-2.5 h-2.5 rotate-45 bg-[#18191c]"></div>
 
@@ -127,7 +127,7 @@
                                 {/if}
                                 {#if p.live}
                                     <span
-                                        class="ms-auto flex-shrink-0 h-3.5 px-1 rounded-sm bg-zam-danger text-white text-[9px] font-bold leading-[14px] tracking-wide"
+                                        class="ms-auto flex-shrink-0 h-3.5 px-1 rounded bg-zam-danger text-white text-[9px] font-bold leading-[14px] tracking-wide"
                                     >
                                         {t("spaceSidebar.liveBadge")}
                                     </span>

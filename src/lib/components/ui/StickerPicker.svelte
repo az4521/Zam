@@ -327,8 +327,8 @@
         ? 'flex-1 min-h-0'
         : `bg-zam-backgroundSecondary border border-zam-divider shadow-2xl ${
               interfaceState.isTouchscreen
-                  ? 'w-full rounded-t-xl'
-                  : 'rounded-xl'
+                  ? 'w-full rounded-t-2xl'
+                  : 'rounded-lg'
           }`}"
     style={interfaceState.isTouchscreen && !embedded
         ? "height: 50vh; height: 50dvh;"
@@ -390,7 +390,7 @@
             <button
                 type="button"
                 onclick={openEmoteSettings}
-                class="bg-zam-accent text-white text-sm font-medium px-3 py-1.5 rounded-lg hover:bg-zam-accentHover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zam-accent"
+                class="bg-zam-accent text-white text-sm font-medium px-3 py-1.5 rounded hover:bg-zam-accentHover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zam-accent"
             >
                 {t("stickerPicker.openEmoteSettings")}
             </button>

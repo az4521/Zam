@@ -41,7 +41,7 @@
         viewBox="0 0 {symbol.box} {symbol.box}"
         role="img"
         aria-label={label}
-        class="h-48 w-48 rounded bg-white p-2"
+        class="h-48 w-48 rounded-lg bg-white p-2"
         shape-rendering="crispEdges"
     >
         <path d={symbol.path} fill="#000000" />

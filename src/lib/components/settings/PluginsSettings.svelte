@@ -702,7 +702,7 @@
         {/if}
         {#if pullSummary}
             <div
-                class="p-3 rounded bg-zam-backgroundTertiary space-y-2 text-sm"
+                class="p-3 rounded-lg bg-zam-backgroundTertiary space-y-2 text-sm"
             >
                 <p class="font-semibold text-zam-textPrimary">
                     {t("pluginsSettings.thisPullWill")}

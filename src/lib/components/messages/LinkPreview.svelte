@@ -1054,7 +1054,7 @@
              the fixed image box. -->
         <div class="skeleton-delay mt-2" aria-hidden="true">
             <div
-                class="flex max-w-lg rounded overflow-hidden border border-zam-divider bg-zam-backgroundSecondary"
+                class="flex max-w-lg rounded-lg overflow-hidden border border-zam-divider bg-zam-backgroundSecondary"
             >
                 <div class="w-1 flex-shrink-0 bg-zam-divider"></div>
                 <div class="flex flex-1 min-w-0 flex-col p-3 gap-3">
@@ -1093,7 +1093,7 @@
              (e.g. an fxtwitter/fixvx preview that carries og:video + og:title). -->
         <div class="mt-2">
             <div
-                class="flex max-w-lg rounded overflow-hidden border border-zam-divider bg-zam-backgroundSecondary"
+                class="flex max-w-lg rounded-lg overflow-hidden border border-zam-divider bg-zam-backgroundSecondary"
             >
                 <!-- Left accent bar -->
                 <div class="w-1 flex-shrink-0 bg-zam-accent"></div>

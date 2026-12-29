@@ -412,7 +412,7 @@
 
 {#snippet approvalPrompt()}
     {#if approval}
-        <div class="space-y-2 rounded border border-zam-divider p-3">
+        <div class="space-y-2 rounded-lg border border-zam-divider p-3">
             <p class="text-sm font-medium text-zam-textPrimary">
                 {t("securitySettings.approveOnAccountPage")}
             </p>

@@ -3963,7 +3963,7 @@
             class="absolute inset-0 z-50 pointer-events-none flex items-center justify-center"
         >
             <div
-                class="absolute inset-2 rounded-xl border-2 border-dashed border-zam-accent bg-zam-accent/10"
+                class="absolute inset-2 rounded-lg border-2 border-dashed border-zam-accent bg-zam-accent/10"
             ></div>
             <div
                 class="relative flex flex-col items-center gap-2 text-zam-accent"

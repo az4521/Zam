@@ -149,7 +149,7 @@
                 aria-selected={isSel}
                 title={labelFor(group.key)}
                 onclick={() => (chosenKey = group.key)}
-                class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg flex-shrink-0 text-sm {vertical
+                class="flex items-center gap-2 px-2.5 py-1.5 rounded flex-shrink-0 text-sm {vertical
                     ? 'w-full'
                     : ''} {isSel
                     ? 'bg-zam-messageHover text-zam-textPrimary'
@@ -212,7 +212,7 @@
                             aria-label={t("reactionsViewer.removeYours")}
                             title={t("reactionsViewer.removeYours")}
                             onclick={() => remove(id)}
-                            class="flex-shrink-0 w-8 h-8 md:w-6 md:h-6 inline-flex items-center justify-center rounded-md bg-zam-backgroundTertiary text-zam-textMuted hover:bg-hover disabled:opacity-50"
+                            class="flex-shrink-0 w-8 h-8 md:w-6 md:h-6 inline-flex items-center justify-center rounded bg-zam-backgroundTertiary text-zam-textMuted hover:bg-hover disabled:opacity-50"
                         >
                             <X size={14} />
                         </button>
@@ -243,7 +243,7 @@
             {onClose}
             label={t("reactionsViewer.title")}
             layerClass="z-[90] flex items-center justify-center p-4"
-            panelClass="relative flex w-full max-w-2xl h-[min(520px,85dvh)] overflow-hidden rounded-xl border border-zam-divider bg-zam-backgroundSecondary shadow-2xl"
+            panelClass="relative flex w-full max-w-2xl h-[min(520px,85dvh)] overflow-hidden rounded-lg border border-zam-divider bg-zam-backgroundSecondary shadow-2xl"
         >
             {#if groups.length > 0}
                 {@render tabs(true)}
@@ -253,7 +253,7 @@
                     type="button"
                     onclick={onClose}
                     aria-label={t("common.close")}
-                    class="absolute top-2 end-2 z-10 w-7 h-7 inline-flex items-center justify-center rounded-md bg-zam-backgroundTertiary text-zam-textMuted hover:text-zam-textPrimary"
+                    class="absolute top-2 end-2 z-10 w-7 h-7 inline-flex items-center justify-center rounded bg-zam-backgroundTertiary text-zam-textMuted hover:text-zam-textPrimary"
                 >
                     <X size={14} />
                 </button>

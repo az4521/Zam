@@ -41,12 +41,12 @@
     .whats-new-prose :global(code) {
         background: rgba(0, 0, 0, 0.25);
         padding: 0.1em 0.3em;
-        border-radius: 3px;
+        border-radius: var(--zam-radius-inline);
     }
     .whats-new-prose :global(pre) {
         background: rgba(0, 0, 0, 0.25);
         padding: 0.6em;
-        border-radius: 6px;
+        border-radius: var(--zam-radius-lg);
         overflow-x: auto;
     }
 </style>

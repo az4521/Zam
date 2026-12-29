@@ -629,7 +629,7 @@
 {/snippet}
 
 {#snippet stream(s: RtpStreamSummary)}
-    <div class="min-w-0 rounded bg-zam-backgroundSecondary px-3 py-2">
+    <div class="min-w-0 rounded-lg bg-zam-backgroundSecondary px-3 py-2">
         <h4 class="flex flex-wrap items-baseline gap-x-2 mb-1">
             <span class="font-medium text-zam-textPrimary"
                 >{streamTitle(s)}</span
@@ -714,7 +714,7 @@
 {#snippet video(v: VideoView)}
     {@const tr = v.track}
     {@const s = v.stream}
-    <div class="min-w-0 rounded bg-zam-backgroundSecondary px-3 py-2">
+    <div class="min-w-0 rounded-lg bg-zam-backgroundSecondary px-3 py-2">
         <h4 class="font-medium text-zam-textPrimary mb-1">
             {videoTitle(v)}
         </h4>
@@ -867,14 +867,14 @@
                 {#if serverSwitchedTcp}
                     <p
                         role="status"
-                        class="rounded px-3 py-2 bg-zam-danger/15 text-zam-textPrimary"
+                        class="rounded-lg px-3 py-2 bg-zam-danger/15 text-zam-textPrimary"
                     >
                         {t("callStats.serverSwitchedTcp")}
                     </p>
                 {:else if anyTcp}
                     <p
                         role="status"
-                        class="rounded px-3 py-2 bg-zam-danger/15 text-zam-textPrimary"
+                        class="rounded-lg px-3 py-2 bg-zam-danger/15 text-zam-textPrimary"
                     >
                         {t("callStats.tcpWarning")}
                     </p>
@@ -882,7 +882,7 @@
                 {#if cpuLimited}
                     <p
                         role="status"
-                        class="rounded px-3 py-2 bg-zam-danger/15 text-zam-textPrimary"
+                        class="rounded-lg px-3 py-2 bg-zam-danger/15 text-zam-textPrimary"
                     >
                         {t("callStats.cpuLimitHint")}
                     </p>
@@ -890,7 +890,7 @@
                 {#if softwareEncode}
                     <p
                         role="status"
-                        class="rounded px-3 py-2 bg-zam-warning/15 text-zam-textPrimary"
+                        class="rounded-lg px-3 py-2 bg-zam-warning/15 text-zam-textPrimary"
                     >
                         {t("callStats.softwareEncodeHint")}
                     </p>

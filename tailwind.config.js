@@ -49,6 +49,18 @@ export default {
     future: { hoverOnlyWhenSupported: true },
     content: ["./src/**/*.{html,js,svelte,ts}"],
     theme: {
+        // Set in app.css. `rounded-none` and `rounded-full` stay fixed.
+        // Not under `extend`, so that no other size exists (`rounded-md`).
+        borderRadius: {
+            none: "0px",
+            full: "9999px",
+            sm: "var(--zam-radius-sm)",
+            DEFAULT: "var(--zam-radius)",
+            lg: "var(--zam-radius-lg)",
+            xl: "var(--zam-radius-xl)",
+            "2xl": "var(--zam-radius-2xl)",
+            "3xl": "var(--zam-radius-3xl)",
+        },
         extend: {
             colors: {
                 zam: zamBrand,

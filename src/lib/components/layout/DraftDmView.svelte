@@ -196,7 +196,7 @@
 >
     {#if dragOver}
         <div
-            class="absolute inset-2 z-30 rounded-xl border-2 border-dashed border-zam-accent bg-zam-backgroundPrimary/80 pointer-events-none"
+            class="absolute inset-2 z-30 rounded-lg border-2 border-dashed border-zam-accent bg-zam-backgroundPrimary/80 pointer-events-none"
         ></div>
     {/if}
 

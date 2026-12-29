@@ -96,7 +96,7 @@
                 <ol class="space-y-3">
                     {#each newestFirst as version, i (version.eventId)}
                         <li
-                            class="rounded-md border border-zam-divider bg-zam-backgroundTertiary p-3"
+                            class="rounded-lg border border-zam-divider bg-zam-backgroundTertiary p-3"
                         >
                             <div class="mb-2 flex flex-wrap items-center gap-2">
                                 <time

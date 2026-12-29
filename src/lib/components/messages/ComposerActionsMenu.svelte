@@ -371,7 +371,7 @@
             {/if}
         {/if}
         <div
-            class="absolute bottom-2 inset-x-4 h-12 flex overflow-hidden rounded bg-zam-background border border-zam-divider shadow-xl"
+            class="absolute bottom-2 inset-x-4 h-12 flex overflow-hidden rounded-lg bg-zam-background border border-zam-divider shadow-xl"
         >
             {#each barButtons as button (button.label)}
                 <button

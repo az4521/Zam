@@ -61,9 +61,14 @@ features rarely branch on them:
   its flat rows, and its fields and secondary buttons (`zam-backgroundSecondary`), sit on that. In the
   AMOLED theme the page and the sheet are both `#000000`, so the divider borders carry the fields,
   buttons and switches there. A panel, preview, code block or warning inside a page keeps its own fill.
-- **Corners.** Rows, buttons, fields and badges use 4px (`rounded`), floating panels 8px
-  (`rounded-lg`). `rounded-full` is for avatars, dots, switches, round icon buttons and the floating
-  Done button in the photo sheet.
+- **Corners.** Rows, buttons, fields, badges, thumbnails and progress bars use 4px (`rounded`). Boxes
+  that hold content use 8px (`rounded-lg`): floating panels, dialogs, cards, embeds, warnings, code
+  blocks, media, call tiles and the composer. Bottom sheets and bubbles use 16px (`rounded-2xl`).
+  Exceptions: inline code and mentions (3px), tiny marks (`rounded-sm`), space icons (16px, 12px when
+  selected or hovered), the status bubble (16px) and the call control bar (`rounded-3xl`). `rounded-full` is for avatars, dots, switches, round icon buttons and the floating
+  Done button in the photo sheet. The sizes are the `--zam-radius*` variables in `app.css`, which the
+  `rounded-*` classes read. Hand-written CSS uses the variables too, never a fixed radius, so a
+  theme's CSS can change them. Only `rounded-none` and `rounded-full` are fixed.
 - **Hover.** Controls use `hover:bg-hover`, which paints the theme's hover colour over the element's
   own background. Leave it off elements filled with an accent or danger colour.
   A button that is only an icon uses `.icon-button`. `app.css` gives everything that reacts

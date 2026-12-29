@@ -19,7 +19,7 @@ const PREFIX_V2 = "zam-theme:2.";
 /** Class on the chip button; the delegated click handler keys on the
  *  `data-zam-theme-code` attribute, not this class. */
 export const THEME_CODE_CHIP_CLASS =
-    "zam-theme-code inline-flex items-center gap-1 align-baseline rounded-md border border-zam-divider bg-zam-backgroundTertiary px-1.5 py-0.5 text-xs text-zam-textPrimary cursor-pointer hover:border-zam-accent transition-colors";
+    "zam-theme-code inline-flex items-center gap-1 align-baseline rounded border border-zam-divider bg-zam-backgroundTertiary px-1.5 py-0.5 text-xs text-zam-textPrimary cursor-pointer hover:border-zam-accent transition-colors";
 
 export interface ThemeCodeSpan {
     /** Index of the code's first character (the "z" of the prefix). */

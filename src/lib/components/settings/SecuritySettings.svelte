@@ -606,7 +606,7 @@
 {#snippet approvalPrompt()}
     {#if approval}
         <div
-            class="space-y-2 rounded border border-zam-divider p-3"
+            class="space-y-2 rounded-lg border border-zam-divider p-3"
             role="group"
             aria-label={t("securitySettings.approveOnAccountPage")}
         >

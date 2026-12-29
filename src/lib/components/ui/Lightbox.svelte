@@ -1884,7 +1884,7 @@
                             ? '6em'
                             : '2em'}); max-height: calc(100{vu}vh - {interfaceState.isMobile
                             ? '6em'
-                            : '2em'}); object-fit: contain; border-radius: 0.5em; touch-action: none; transform: translate({tx +
+                            : '2em'}); object-fit: contain; border-radius: var(--zam-radius-lg); touch-action: none; transform: translate({tx +
                             swipeDx}px, {ty}px) scale({scale /
                             renderScale}); transition: {pointers.size === 0 &&
                         !rebasing
@@ -1910,7 +1910,7 @@
                             ? "absolute inset-0 w-full h-full pointer-events-none"
                             : "block"}
                         class:hidden={!previewShown}
-                        style="max-width: calc(100{vu}vw - {viewGutter}); max-height: calc(100{vu}vh - {viewGutter}); object-fit: contain; border-radius: 0.5em; transform: translate({tx +
+                        style="max-width: calc(100{vu}vw - {viewGutter}); max-height: calc(100{vu}vh - {viewGutter}); object-fit: contain; border-radius: var(--zam-radius-lg); transform: translate({tx +
                             swipeDx}px, {ty}px) scale({scale}); transition: {pointers.size ===
                             0 && !rebasing
                             ? 'transform 0.2s ease'
@@ -1929,7 +1929,7 @@
                 >
                     <div
                         class="relative"
-                        style="{overlayBox} {overlayPlaceholder} border-radius: 0.5em; transform: translateX({overlayX}px); transition: {overlayTransition};"
+                        style="{overlayBox} {overlayPlaceholder} border-radius: var(--zam-radius-lg); transform: translateX({overlayX}px); transition: {overlayTransition};"
                         ontransitionend={onSwipeEnd}
                     >
                         <!-- Keyed for the same reason as the viewer's <img>: a
@@ -1942,7 +1942,7 @@
                                 src={overlay.item.src || undefined}
                                 alt=""
                                 class="block w-full h-full"
-                                style="object-fit: contain; border-radius: 0.5em;"
+                                style="object-fit: contain; border-radius: var(--zam-radius-lg);"
                             />
                         {/key}
                     </div>

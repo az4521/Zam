@@ -203,6 +203,21 @@ html,
     --avatar-color-7: #23a559;
 }
 
+/* Corner radii, the same in every theme. Tailwind's `rounded-*` classes read
+   these (tailwind.config.js), so changing one here, or in a theme's own CSS,
+   changes every corner of that size. `rounded-full` stays fixed: it is what
+   makes circles and pills. Kept out of the block above because the light
+   theme must repeat every token there. */
+:root {
+    --zam-radius-inline: 3px; /* inline code, mentions and spoilers */
+    --zam-radius-sm: 0.125rem;
+    --zam-radius: 0.25rem; /* rows, buttons, fields, badges */
+    --zam-radius-lg: 0.5rem; /* panels, cards, boxes, media */
+    --zam-radius-xl: 0.75rem; /* the selected space icon */
+    --zam-radius-2xl: 1rem; /* bubbles, sheets, space icons */
+    --zam-radius-3xl: 1.5rem; /* the call control bar */
+}
+
 :root[data-theme="light"] {
     color-scheme: light;
 
@@ -364,7 +379,7 @@ body {
 
 ::-webkit-scrollbar-thumb {
     background-color: var(--zam-bg-tertiary);
-    border-radius: 4px;
+    border-radius: var(--zam-radius);
     border: 2px solid transparent;
     background-clip: content-box;
 }
@@ -523,7 +538,7 @@ body {
     width: fit-content;
     margin-inline-start: auto; /* end-align within the content column */
     padding: 0.5rem 0.75rem;
-    border-radius: 1rem;
+    border-radius: var(--zam-radius-2xl);
     background: var(--zam-own-bubble, var(--zam-accent-fill));
     color: #fff;
 }
@@ -544,7 +559,7 @@ body {
 .own-bubble .reply-quote,
 .other-bubble .reply-quote {
     padding: 0.375rem 0.5rem;
-    border-radius: 0.5rem;
+    border-radius: var(--zam-radius-lg);
 }
 .own-bubble .reply-quote {
     border: 1px solid rgb(255 255 255 / 0.3);
@@ -618,7 +633,7 @@ body {
     max-width: min(80%, 42rem);
     width: fit-content;
     padding: 0.5rem 0.75rem;
-    border-radius: 1rem;
+    border-radius: var(--zam-radius-2xl);
     background: var(--zam-other-bubble, var(--zam-bg-tertiary));
 }
 .own-bubble.own-bubble-start {
@@ -807,7 +822,7 @@ details[open] > summary > .disclosure-arrow {
        hovered. Size and padding come from utilities. Touchscreens keep `:hover`
        on the last thing tapped, so there it shows while the finger is down. */
     .icon-button {
-        border-radius: 4px;
+        border-radius: var(--zam-radius);
         color: var(--zam-text-muted);
     }
 
@@ -961,7 +976,7 @@ details[open] > summary > .disclosure-arrow {
     .field,
     .button {
         height: 36px;
-        border-radius: 4px;
+        border-radius: var(--zam-radius);
         font-size: 14px;
         line-height: 20px;
     }
@@ -982,7 +997,7 @@ details[open] > summary > .disclosure-arrow {
         height: 32px;
         padding-inline: 10px;
         border: 1px solid var(--zam-divider);
-        border-radius: 4px;
+        border-radius: var(--zam-radius);
         background-color: var(--zam-bg-tertiary);
         color: var(--zam-text-primary);
         font-size: 14px;
@@ -1024,7 +1039,7 @@ details[open] > summary > .disclosure-arrow {
         align-items: center;
         height: 20px;
         padding-inline: 6px;
-        border-radius: 4px;
+        border-radius: var(--zam-radius);
         background-color: var(--zam-bg-tertiary);
         font-size: 11px;
         font-weight: 600;
@@ -1051,7 +1066,7 @@ details[open] > summary > .disclosure-arrow {
         height: 24px;
         padding: 0;
         border: 1px solid var(--zam-divider);
-        border-radius: 4px;
+        border-radius: var(--zam-radius);
         background: none;
         overflow: hidden;
     }
@@ -1307,7 +1322,7 @@ details[open] > summary > .disclosure-arrow {
 
 .composer-editor .composer-mention {
     padding: 0 0.2rem;
-    border-radius: 3px;
+    border-radius: var(--zam-radius-inline);
     color: rgb(var(--zam-accent-rgb));
     background-color: rgb(var(--zam-accent-rgb) / 0.18);
     font-weight: 500;
@@ -1334,7 +1349,7 @@ details[open] > summary > .disclosure-arrow {
 
 .composer-editor .composer-spoiler {
     padding: 0 3px;
-    border-radius: 3px;
+    border-radius: var(--zam-radius-inline);
     color: transparent;
     background-color: var(--zam-spoiler-bg);
     text-shadow: none;
@@ -1342,7 +1357,7 @@ details[open] > summary > .disclosure-arrow {
 
 .composer-editor code {
     padding: 0.05rem 0.25rem;
-    border-radius: 3px;
+    border-radius: var(--zam-radius-inline);
     background-color: var(--zam-bg-tertiary);
     font-family:
         ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;

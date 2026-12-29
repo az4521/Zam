@@ -611,7 +611,7 @@
                     {/if}
                     {#if notice}
                         <div
-                            class="rounded bg-zam-warning/10 border border-zam-warning/30 px-3 py-2 space-y-2"
+                            class="rounded-lg bg-zam-warning/10 border border-zam-warning/30 px-3 py-2 space-y-2"
                         >
                             <p class="text-xs text-zam-warning">
                                 {notice}
@@ -657,14 +657,14 @@
                             </p>
                         {:else if previewRoom}
                             <div
-                                class="flex items-start gap-3 rounded border border-zam-divider bg-zam-backgroundSecondary p-3"
+                                class="flex items-start gap-3 rounded-lg border border-zam-divider bg-zam-backgroundSecondary p-3"
                             >
                                 <Avatar
                                     src={mxcToHttp(previewRoom.avatarMxc, 64)}
                                     name={previewName}
                                     id={previewRoom.roomId}
                                     size={40}
-                                    rounded="xl"
+                                    rounded="lg"
                                 />
                                 <div class="flex-1 min-w-0">
                                     <div class="flex items-center gap-2">

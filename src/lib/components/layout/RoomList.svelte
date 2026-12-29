@@ -2785,7 +2785,7 @@
                 </div>
                 {#if knockPromptId === room.roomId && !room.isKnocked}
                     <div
-                        class="mx-2 mb-1.5 p-2 rounded bg-zam-backgroundTertiary flex flex-col gap-1.5"
+                        class="mx-2 mb-1.5 p-2 rounded-lg bg-zam-backgroundTertiary flex flex-col gap-1.5"
                     >
                         <p class="text-xs text-zam-textMuted">
                             {t("roomList.youCanTJoinThisRoom")}

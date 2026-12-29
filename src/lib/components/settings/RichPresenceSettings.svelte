@@ -359,7 +359,7 @@
                                     {t("richPresence.hostNeedsPermission")}
                                 </p>
                                 <code
-                                    class="mt-1 block select-all break-all rounded bg-zam-backgroundTertiary p-2 text-xs text-zam-textPrimary"
+                                    class="mt-1 block select-all break-all rounded-lg bg-zam-backgroundTertiary p-2 text-xs text-zam-textPrimary"
                                 >
                                     {t("richPresence.scanGrantCommand")}
                                 </code>
@@ -413,7 +413,7 @@
                                     {t("richPresence.hostNeedsPermission")}
                                 </p>
                                 <code
-                                    class="mt-1 block select-all break-all rounded bg-zam-backgroundTertiary p-2 text-xs text-zam-textPrimary"
+                                    class="mt-1 block select-all break-all rounded-lg bg-zam-backgroundTertiary p-2 text-xs text-zam-textPrimary"
                                 >
                                     {t("richPresence.scanGrantCommand")}
                                 </code>
@@ -444,7 +444,7 @@
                                 {t("richPresence.scanNeedsPermission")}
                             </p>
                             <code
-                                class="mt-1 block select-all break-all rounded bg-zam-backgroundTertiary p-2 text-xs text-zam-textPrimary"
+                                class="mt-1 block select-all break-all rounded-lg bg-zam-backgroundTertiary p-2 text-xs text-zam-textPrimary"
                             >
                                 {t("richPresence.scanGrantCommand")}
                             </code>
@@ -515,7 +515,7 @@
                                     {t("richPresence.hostNeedsPermission")}
                                 </p>
                                 <code
-                                    class="mt-1 block select-all break-all rounded bg-zam-backgroundTertiary p-2 text-xs text-zam-textPrimary"
+                                    class="mt-1 block select-all break-all rounded-lg bg-zam-backgroundTertiary p-2 text-xs text-zam-textPrimary"
                                 >
                                     {t("richPresence.scanGrantCommand")}
                                 </code>
@@ -674,7 +674,7 @@
             {/if}
             {#if picking}
                 <div
-                    class="mt-2 rounded bg-zam-backgroundTertiary p-3 space-y-2"
+                    class="mt-2 rounded-lg bg-zam-backgroundTertiary p-3 space-y-2"
                 >
                     {#if chosen}
                         <p class="text-xs text-zam-textMuted break-all">

@@ -306,7 +306,7 @@
                      accessibility tree between the listbox and its options. -->
                 <div
                     role="presentation"
-                    class="max-h-56 overflow-y-auto rounded bg-zam-backgroundSecondary divide-y divide-zam-divider"
+                    class="max-h-56 overflow-y-auto rounded-lg bg-zam-backgroundSecondary divide-y divide-zam-divider"
                 >
                     {#each visibleResults as user, i (user.userId)}
                         {@const flatIndex = i + resultOffset}

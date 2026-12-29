@@ -714,7 +714,7 @@
                         animate:flip={tileFlip()}
                         in:scale={tileIn()}
                         out:scale={tileOut()}
-                        class="relative h-20 aspect-video flex-shrink-0 rounded-md overflow-hidden bg-black cursor-pointer border-2 {tile.key ===
+                        class="relative h-20 aspect-video flex-shrink-0 rounded-lg overflow-hidden bg-black cursor-pointer border-2 {tile.key ===
                         voiceCallState.focusedTileKey
                             ? 'border-zam-accent'
                             : 'border-transparent'}"
@@ -773,7 +773,7 @@
                         animate:flip={tileFlip()}
                         in:scale={tileIn()}
                         out:scale={tileOut()}
-                        class="relative h-20 aspect-video flex-shrink-0 rounded-md overflow-hidden bg-black border-2 border-transparent flex items-center justify-center"
+                        class="relative h-20 aspect-video flex-shrink-0 rounded-lg overflow-hidden bg-black border-2 border-transparent flex items-center justify-center"
                     >
                         {@render widgetSlotNote()}
                     </div>
@@ -792,7 +792,7 @@
                         animate:flip={tileFlip()}
                         in:scale={tileIn()}
                         out:scale={tileOut()}
-                        class="relative h-20 aspect-video flex-shrink-0 rounded-md overflow-hidden bg-zam-backgroundSecondary flex items-center justify-center cursor-pointer border-2 {speaking.has(
+                        class="relative h-20 aspect-video flex-shrink-0 rounded-lg overflow-hidden bg-zam-backgroundSecondary flex items-center justify-center cursor-pointer border-2 {speaking.has(
                             p.userId,
                         ) ||
                         (cam && cam.key === voiceCallState.focusedTileKey)

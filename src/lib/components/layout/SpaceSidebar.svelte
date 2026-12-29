@@ -2034,7 +2034,7 @@
         <ModalDialog
             onClose={closeModal}
             label={t("spaceSidebar.folderColor")}
-            panelClass="relative w-[240px] bg-zam-backgroundSecondary rounded-xl shadow-2xl p-4 flex flex-col gap-3"
+            panelClass="relative w-[240px] bg-zam-backgroundSecondary rounded-lg shadow-2xl p-4 flex flex-col gap-3"
             backdropClass="bg-black/50"
         >
             <p class="text-sm font-semibold text-zam-textPrimary">

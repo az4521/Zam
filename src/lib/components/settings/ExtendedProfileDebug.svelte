@@ -79,7 +79,7 @@
         </p>
     {:else if profile}
         <pre
-            class="text-xs font-mono text-zam-textSecondary bg-zam-backgroundTertiary rounded p-3 overflow-auto max-h-96 whitespace-pre-wrap break-all">{profileJson}</pre>
+            class="text-xs font-mono text-zam-textSecondary bg-zam-backgroundTertiary rounded-lg p-3 overflow-auto max-h-96 whitespace-pre-wrap break-all">{profileJson}</pre>
         <p class="mt-2 text-xs text-zam-textMuted">
             {t("extendedProfileDebug.presenceGetPresenceStraightFromThe", {
                 value: presence

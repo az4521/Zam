@@ -478,7 +478,7 @@
 
     {#if tweet.quote && isQuoteTombstone(tweet.quote)}
         <p
-            class="rounded border border-zam-divider px-3 py-2 text-xs italic text-zam-textMuted"
+            class="rounded-lg border border-zam-divider px-3 py-2 text-xs italic text-zam-textMuted"
         >
             {tweet.quote.tombstone || t("linkPreview.quoteUnavailable")}
         </p>
@@ -488,7 +488,7 @@
 
     {#if tweet.communityNote}
         <div
-            class="rounded border border-zam-divider bg-zam-backgroundTertiary px-3 py-2"
+            class="rounded-lg border border-zam-divider bg-zam-backgroundTertiary px-3 py-2"
         >
             <p class="text-xs font-semibold text-zam-textPrimary mb-0.5">
                 {t("linkPreview.communityNote")}
@@ -567,13 +567,13 @@
 
 {#if nested}
     <div
-        class="flex flex-col gap-2 rounded border border-zam-divider p-2.5 min-w-0"
+        class="flex flex-col gap-2 rounded-lg border border-zam-divider p-2.5 min-w-0"
     >
         {@render body()}
     </div>
 {:else}
     <div
-        class="mt-2 flex max-w-lg rounded overflow-hidden border border-zam-divider bg-zam-backgroundSecondary"
+        class="mt-2 flex max-w-lg rounded-lg overflow-hidden border border-zam-divider bg-zam-backgroundSecondary"
     >
         <!-- Left accent bar -->
         <div class="w-1 flex-shrink-0 bg-zam-accent"></div>

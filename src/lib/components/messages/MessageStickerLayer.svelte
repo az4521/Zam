@@ -479,7 +479,7 @@
                     type="button"
                     disabled={sticker.isPending}
                     onclick={(e) => handleMove(e, sticker)}
-                    class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap bg-zam-accent/15 text-zam-accent hover:bg-zam-accent/25 transition-colors disabled:opacity-50"
+                    class="flex-1 px-2.5 py-1.5 rounded text-xs font-medium whitespace-nowrap bg-zam-accent/15 text-zam-accent hover:bg-zam-accent/25 transition-colors disabled:opacity-50"
                 >
                     {t("stickerAttachment.move")}
                 </button>
@@ -489,7 +489,7 @@
                     type="button"
                     disabled={sticker.isPending}
                     onclick={() => void handleRemove(sticker)}
-                    class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap bg-zam-danger/15 text-zam-danger hover:bg-zam-danger/25 transition-colors disabled:opacity-50"
+                    class="flex-1 px-2.5 py-1.5 rounded text-xs font-medium whitespace-nowrap bg-zam-danger/15 text-zam-danger hover:bg-zam-danger/25 transition-colors disabled:opacity-50"
                 >
                     {t("stickerAttachment.remove")}
                 </button>
@@ -497,7 +497,7 @@
             <button
                 type="button"
                 onclick={handleHide}
-                class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap bg-zam-backgroundTertiary text-zam-textPrimary hover:bg-hover transition-colors"
+                class="flex-1 px-2.5 py-1.5 rounded text-xs font-medium whitespace-nowrap bg-zam-backgroundTertiary text-zam-textPrimary hover:bg-hover transition-colors"
             >
                 {t("stickerAttachment.hideOnMessage")}
             </button>
@@ -505,7 +505,7 @@
                 <button
                     type="button"
                     onclick={() => handleHideSender(sticker)}
-                    class="w-full px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zam-backgroundTertiary text-zam-textPrimary hover:bg-hover transition-colors"
+                    class="w-full px-2.5 py-1.5 rounded text-xs font-medium bg-zam-backgroundTertiary text-zam-textPrimary hover:bg-hover transition-colors"
                 >
                     {t("stickerAttachment.hideSender", {
                         name: activeSenderName,
@@ -540,7 +540,7 @@
                 }}
                 role="dialog"
                 aria-label={activeSticker.body}
-                class="fixed z-50 w-64 rounded-xl bg-zam-backgroundSecondary border border-zam-divider shadow-2xl overflow-hidden"
+                class="fixed z-50 w-64 rounded-lg bg-zam-backgroundSecondary border border-zam-divider shadow-2xl overflow-hidden"
             >
                 {@render infoBody(activeSticker)}
             </div>

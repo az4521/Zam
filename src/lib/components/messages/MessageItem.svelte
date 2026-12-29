@@ -3636,7 +3636,7 @@
         ></div>{/if}
     {#if interfaceState.isTouchscreen}
         <div
-            class="fixed start-0 end-0 z-50 rounded-t-xl bg-zam-backgroundSecondary {keyboardOffset
+            class="fixed start-0 end-0 z-50 rounded-t-2xl bg-zam-backgroundSecondary {keyboardOffset
                 ? ''
                 : 'pb-safe'}"
             style="bottom: {keyboardOffset}px;"
@@ -5817,7 +5817,7 @@
     :global([data-mx-spoiler]) {
         background-color: var(--zam-spoiler-bg);
         color: transparent;
-        border-radius: 3px;
+        border-radius: var(--zam-radius-inline);
         padding: 0 3px;
         cursor: pointer;
         user-select: none;
@@ -5898,7 +5898,7 @@
         max-width: 100%;
         margin: 0.35rem 0;
         border: 1px solid var(--zam-divider);
-        border-radius: 6px;
+        border-radius: var(--zam-radius-lg);
         background: var(--zam-bg-tertiary);
         padding: 0.75rem;
     }

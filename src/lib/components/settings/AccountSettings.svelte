@@ -732,7 +732,7 @@
 
     {#if lastDeviceWarning}
         <div
-            class="p-3 rounded border border-zam-danger bg-zam-backgroundSecondary space-y-3"
+            class="p-3 rounded-lg border border-zam-danger bg-zam-backgroundSecondary space-y-3"
             role="alert"
         >
             <p class="text-sm font-semibold text-zam-textPrimary">

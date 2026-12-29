@@ -459,7 +459,7 @@
                 name={activeWidget.name}
                 id={activeWidget.id}
                 size={20}
-                rounded="md"
+                rounded="sm"
                 person={false}
             />
             <div
@@ -737,9 +737,7 @@
                     <ul class="space-y-1">
                         {#each liveGames as { game, widget } (game.gameId)}
                             {@const mine = isGamePlayer(game.players)}
-                            <li
-                                class="flex items-center gap-2.5 p-2 rounded-lg"
-                            >
+                            <li class="flex items-center gap-2.5 p-2 rounded">
                                 <Avatar
                                     src={mxcToHttp(widget.avatarUrl)}
                                     name={widget.name}
@@ -811,7 +809,7 @@
                         <button
                             type="button"
                             onclick={() => setActiveWidget(room.roomId, w.id)}
-                            class="flex-1 min-w-0 flex items-center gap-2.5 text-start p-2 rounded-lg hover:bg-hover transition-colors"
+                            class="flex-1 min-w-0 flex items-center gap-2.5 text-start p-2 rounded hover:bg-hover transition-colors"
                         >
                             <Avatar
                                 src={mxcToHttp(w.avatarUrl)}
@@ -858,7 +856,7 @@
                             <button
                                 type="button"
                                 onclick={() => openInCall(w.id)}
-                                class="icon-button p-2 rounded-lg"
+                                class="icon-button p-2"
                                 title={t("callView.openInCall")}
                                 aria-label={t("callView.openInCall")}
                             >
@@ -886,7 +884,7 @@
                                 <button
                                     type="button"
                                     onclick={() => (confirmingRemoveId = w.id)}
-                                    class="icon-button p-2 rounded-lg"
+                                    class="icon-button p-2"
                                     title={t("widgets.remove")}
                                     aria-label={t("widgets.remove")}
                                 >

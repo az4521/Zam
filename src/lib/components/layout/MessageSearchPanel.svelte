@@ -977,7 +977,7 @@
                         eventRoomId !== room?.roomId}
                     <button
                         onclick={() => void jumpTo(eventRoomId, row.jumpId)}
-                        class="w-full text-start p-2 rounded-lg hover:bg-hover transition-colors"
+                        class="w-full text-start p-2 rounded hover:bg-hover transition-colors"
                     >
                         <div class="flex items-center gap-2 mb-1">
                             <Avatar

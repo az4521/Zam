@@ -156,7 +156,7 @@
                             void openBridgedThread(thread.roomId);
                             onClose();
                         }}
-                        class="w-full text-start p-2 rounded-lg hover:bg-hover transition-colors flex items-center gap-2"
+                        class="w-full text-start p-2 rounded hover:bg-hover transition-colors flex items-center gap-2"
                         title={thread.joined
                             ? t("messageItem.openThread")
                             : t("bridgedThreads.joinThread")}
@@ -234,7 +234,7 @@
                             onOpenThread(item.rootId);
                             onClose();
                         }}
-                        class="w-full text-start p-2 rounded-lg hover:bg-hover transition-colors"
+                        class="w-full text-start p-2 rounded hover:bg-hover transition-colors"
                     >
                         <div class="flex items-center gap-2 mb-1">
                             <Avatar

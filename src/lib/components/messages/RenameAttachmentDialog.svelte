@@ -98,13 +98,13 @@
                     controls
                     playsinline
                     preload="metadata"
-                    class="max-h-[50vh] w-full rounded bg-black"
+                    class="max-h-[50vh] w-full rounded-lg bg-black"
                 ></video>
             {:else if previewUrl}
                 <img
                     src={previewUrl}
                     alt=""
-                    class="max-h-[50vh] w-full object-contain rounded bg-zam-backgroundTertiary"
+                    class="max-h-[50vh] w-full object-contain rounded-lg bg-zam-backgroundTertiary"
                 />
             {/if}
             <h2

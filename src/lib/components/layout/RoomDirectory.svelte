@@ -222,7 +222,7 @@
                         name={entry.name}
                         id={entry.roomId}
                         size={40}
-                        rounded="xl"
+                        rounded="lg"
                     />
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center gap-2">

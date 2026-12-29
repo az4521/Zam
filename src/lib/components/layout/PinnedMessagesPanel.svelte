@@ -151,7 +151,7 @@
                     {@const avatarUrl = getMemberAvatar(room, sender)}
                     {@const name = getMemberName(room, sender)}
                     <div
-                        class="p-2 rounded-lg hover:bg-hover transition-colors group"
+                        class="p-2 rounded hover:bg-hover transition-colors group"
                     >
                         <div class="flex items-center gap-2 mb-1">
                             <Avatar

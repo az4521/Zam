@@ -889,7 +889,7 @@
             <div class="p-2 space-y-1">
                 {#each split.files as file (mediaItemKey(file))}
                     <div
-                        class="flex items-center rounded-lg hover:bg-hover transition-colors group"
+                        class="flex items-center rounded hover:bg-hover transition-colors group"
                     >
                         <button
                             onclick={(e) => download(file, e.shiftKey)}

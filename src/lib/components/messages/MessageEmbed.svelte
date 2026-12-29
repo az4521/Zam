@@ -121,7 +121,7 @@
 
 {#if target && text}
     <div
-        class="mt-2 flex w-full max-w-lg rounded overflow-hidden border border-zam-divider bg-zam-backgroundSecondary"
+        class="mt-2 flex w-full max-w-lg rounded-lg overflow-hidden border border-zam-divider bg-zam-backgroundSecondary"
     >
         <div class="w-1 flex-shrink-0 bg-zam-accent"></div>
         <div class="flex flex-1 min-w-0 flex-col">

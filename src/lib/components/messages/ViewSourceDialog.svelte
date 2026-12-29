@@ -87,7 +87,7 @@
                     </button>
                 </div>
                 <pre
-                    class="max-h-[40vh] overflow-auto rounded bg-zam-backgroundTertiary p-3 font-mono text-xs leading-relaxed text-zam-textPrimary whitespace-pre">{decryptedJson}</pre>
+                    class="max-h-[40vh] overflow-auto rounded-lg bg-zam-backgroundTertiary p-3 font-mono text-xs leading-relaxed text-zam-textPrimary whitespace-pre">{decryptedJson}</pre>
             </section>
 
             {#if encrypted}
@@ -113,7 +113,7 @@
                         </button>
                     </div>
                     <pre
-                        class="max-h-[40vh] overflow-auto rounded bg-zam-backgroundTertiary p-3 font-mono text-xs leading-relaxed text-zam-textPrimary whitespace-pre">{encryptedJson}</pre>
+                        class="max-h-[40vh] overflow-auto rounded-lg bg-zam-backgroundTertiary p-3 font-mono text-xs leading-relaxed text-zam-textPrimary whitespace-pre">{encryptedJson}</pre>
                 </section>
             {/if}
         </div>

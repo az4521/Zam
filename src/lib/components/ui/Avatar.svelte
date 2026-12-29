@@ -24,7 +24,7 @@
         name?: string;
         id?: string | null;
         size?: number;
-        rounded?: "full" | "lg" | "md" | "xl" | "2xl" | "none";
+        rounded?: "full" | "lg" | "sm" | "none";
         class?: string;
         /** Streamer mode: true blurs this avatar as a person's (a DM row
          *  without an id), false keeps it sharp. Unset: decided from `id`. */
@@ -71,10 +71,8 @@
     const roundedClass = $derived(() => {
         if (rounded === "none") return "";
         if (rounded === "full") return "rounded-full";
-        if (rounded === "2xl") return "rounded-2xl";
-        if (rounded === "xl") return "rounded-xl";
         if (rounded === "lg") return "rounded-lg";
-        return "rounded-md";
+        return "rounded";
     });
 
     // Avatars load over authenticated media (/_matrix/client/v1/media), whose

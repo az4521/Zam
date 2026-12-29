@@ -1801,7 +1801,7 @@
 {#snippet tabContent()}
     {#if stateTrust.unverified}
         <div
-            class="mb-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-zam-textPrimary"
+            class="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-zam-textPrimary"
             role="note"
             title={stateTrust.tooltip}
         >
@@ -1980,7 +1980,7 @@
                                 </p>
                                 {#if roomVersionHasImmutableCreators(upgradeState.recommendedVersion)}
                                     <details
-                                        class="rounded border border-zam-divider px-3 py-2"
+                                        class="rounded-lg border border-zam-divider px-3 py-2"
                                     >
                                         <summary
                                             class=" select-none text-sm text-zam-textPrimary"
@@ -3759,7 +3759,7 @@
         role="dialog"
         aria-modal="true"
         aria-labelledby="room-settings-title"
-        class="settings-dialog relative z-10 bg-zam-backgroundSecondary rounded-none md:rounded-xl shadow-2xl w-full max-w-4xl flex flex-col overflow-hidden h-[100dvh] md:h-[85dvh] pt-safe md:pt-0"
+        class="settings-dialog relative z-10 bg-zam-backgroundSecondary rounded-none md:rounded-lg shadow-2xl w-full max-w-4xl flex flex-col overflow-hidden h-[100dvh] md:h-[85dvh] pt-safe md:pt-0"
         use:focusTrap
         transition:pageSlide|global={{ enabled: interfaceState.isMobile }}
     >

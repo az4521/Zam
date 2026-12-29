@@ -867,8 +867,8 @@
         ? 'flex-1 min-h-0'
         : `bg-zam-backgroundSecondary border border-zam-divider shadow-2xl ${
               interfaceState.isTouchscreen
-                  ? 'w-full rounded-t-xl'
-                  : 'rounded-xl'
+                  ? 'w-full rounded-t-2xl'
+                  : 'rounded-lg'
           }`}"
     style={interfaceState.isTouchscreen && !embedded
         ? "height: 50vh; height: 50dvh;"
