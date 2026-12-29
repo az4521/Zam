@@ -420,7 +420,6 @@ export const en = {
     "callPopout.returnToMain": "Return to main window",
     "callPopout.windowTitle": "{room} (call)",
     "callView.ringing": "Ringing…",
-    "callView.chat": "Chat",
     "callView.openChat": "Open chat",
     "callView.noOneIsInThisCall": "No one is in this call",
     "callView.backToGrid": "Back to grid",

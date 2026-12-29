@@ -408,7 +408,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callPopout.returnToMain": "Повернути в головне вікно",
     "callPopout.windowTitle": "{room} (дзвінок)",
     "callView.ringing": "Дзвінок…",
-    "callView.chat": "Чат",
     "callView.openChat": "Відкрити чат",
     "callView.noOneIsInThisCall": "У цьому виклику нікого немає",
     "callView.backToGrid": "Назад до сітки",

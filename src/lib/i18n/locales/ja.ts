@@ -393,7 +393,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callPopout.returnToMain": "メインウィンドウに戻す",
     "callPopout.windowTitle": "{room}（通話）",
     "callView.ringing": "呼び出し中…",
-    "callView.chat": "チャット",
     "callView.openChat": "チャットを開く",
     "callView.noOneIsInThisCall": "この通話には誰もいません",
     "callView.backToGrid": "グリッドに戻る",

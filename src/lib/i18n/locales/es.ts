@@ -407,7 +407,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callPopout.returnToMain": "Volver a la ventana principal",
     "callPopout.windowTitle": "{room} (llamada)",
     "callView.ringing": "Llamando…",
-    "callView.chat": "Chat",
     "callView.openChat": "Abrir chat",
     "callView.noOneIsInThisCall": "No hay nadie en esta llamada",
     "callView.backToGrid": "Volver a la cuadrícula",
