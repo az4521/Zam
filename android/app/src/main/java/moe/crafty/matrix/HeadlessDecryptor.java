@@ -326,7 +326,9 @@ final class HeadlessDecryptor {
                 AccountRequest.start(request, result -> {
                     String js = "zamHostAnswer(" + JSONObject.quote(request.optString("id"))
                         + "," + result + ")";
-                    w.post(() -> {
+                    // Not w.post(): this view is never attached to a window,
+                    // and until then View.post only queues.
+                    new Handler(Looper.getMainLooper()).post(() -> {
                         try {
                             w.evaluateJavascript(js, null);
                         } catch (Throwable ignored) {
