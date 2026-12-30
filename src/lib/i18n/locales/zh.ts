@@ -1937,6 +1937,19 @@ const messages: Partial<Record<MessageKey, string>> = {
         "此设备收不到推送：无法通过此路径发送。请选择其他路径。",
     "pushRoute.shell":
         "此设备收不到推送：已安装的应用版本过旧，无法解密。请更新应用或选择其他路径。",
+    "pushRoute.autoHintFcm":
+        "如果你的主服务器支持且运行正常，则直接发送。否则使用中继。如果加密推送无法及时送达此设备，则使用 Google 的普通推送。",
+    "pushRoute.fcm": "Google（Firebase），不加密",
+    "pushRoute.fcmHint":
+        "你的主服务器 → 中继 → Google → 此设备。中继（{host}）和 Google 都可以读取。",
+    "pushRoute.slow":
+        "中继没有将加密推送标记为紧急，因此此设备休眠时推送可能会延迟。如果出现这种情况，请选择其他路径。",
+    "pushRoute.lost":
+        "中继的加密测试推送没有送达，因此通过此路径你可能收不到通知。请选择其他路径。",
+    "pushRoute.noAddress":
+        "Google 没有为此设备提供加密推送的地址，因此通过此路径收不到推送。请选择其他路径。",
+    "pushRoute.plain":
+        "加密推送无法及时送达此设备，因此 Zam 使用 Google 的普通推送（不加密），稍后会重试。",
     "pushRoute.switchFailed": "无法更改推送路径",
     "notificationSettings.thisDevice": "此设备",
     "notificationSettings.systemPermission": "系统权限",

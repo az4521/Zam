@@ -58,4 +58,25 @@ public class UnifiedPushServiceTest {
         stored.put(UnifiedPushService.key("endpoint", ALT), "https://p.example/alt");
         assertTrue(UnifiedPushService.allMoved(signedIn, stored));
     }
+
+    @Test
+    public void asksGoogleForNoGateway() {
+        assertEquals(UnifiedPushService.FALLBACK_GATEWAY,
+            UnifiedPushService.discoverGateway("https://fcm.googleapis.com/fcm/send/a:b", ME));
+        assertFalse(UnifiedPushService.isFcm("https://fcm.googleapis.com.example.org/x"));
+    }
+
+    @Test
+    public void onlyAnUrgentTestPushIsGoodEnough() {
+        assertEquals("ok", WebPushTest.verdict(1));
+        assertEquals("slow", WebPushTest.verdict(2));
+        // Firebase never said.
+        assertEquals("slow", WebPushTest.verdict(-1));
+    }
+
+    @Test
+    public void testPushesAreToldFromMessages() {
+        assertFalse(WebPushTest.arrived(null));
+        assertTrue(WebPushTest.arrived("nobody waits for this one"));
+    }
 }

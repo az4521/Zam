@@ -142,6 +142,15 @@ public class MatrixMessagingService extends FirebaseMessagingService {
     public void onMessageReceived(@NonNull RemoteMessage remoteMessage) {
         super.onMessageReceived(remoteMessage);
 
+        // An encrypted Web Push: UnifiedPushService gets it as well, decrypted.
+        if (remoteMessage.getRawData() != null) {
+            WebPushTest.sawPriority(remoteMessage.getOriginalPriority());
+            PushLog.log(this, "fcm web push: priority " + priorityName(remoteMessage.getPriority())
+                + " (sent as " + priorityName(remoteMessage.getOriginalPriority()) + "), ttl "
+                + remoteMessage.getTtl() + "s");
+            return;
+        }
+
         try {
             PushNotificationsPlugin.sendRemoteMessage(remoteMessage);
         } catch (Throwable ignored) {}

@@ -9,7 +9,10 @@
  *   gateway  the homeserver posts it to the Matrix gateway paired with the push
  *            server, which passes it on as it is. UnifiedPush only.
  *
- * FCM, WNS and the iOS relays have one route each and are not chosen here.
+ * On Android, Google (FCM) takes Web Push too, and has the first two. Its third,
+ * under the same name, is a plain FCM message by way of our Sygnal.
+ *
+ * WNS and the iOS relays have one route each and are not chosen here.
  */
 export type PushRoute = "direct" | "relay" | "gateway";
 export type PushRoutePref = "auto" | PushRoute;
@@ -65,6 +68,9 @@ export interface PushAddress {
     /** No pushes that only carry a new unread count: every push to it has to
      *  show something. Only our relay can leave them out. */
     eventsOnly?: boolean;
+    /** Only for addresses from Google: the token plain FCM messages go to,
+     *  null until it is known. */
+    fcmToken?: string | null;
 }
 
 export interface RouteFacts {
@@ -139,13 +145,14 @@ export function pusherSpec(
     },
 ): PusherSpec | null {
     const data = { format: "event_id_only", ...ids.tagPayload };
-    const { endpoint, gateway, p256dh, auth } = address;
+    const { endpoint, gateway, p256dh, auth, fcmToken } = address;
+    const plainKey = fcmToken === undefined ? endpoint : fcmToken;
     if (route === "gateway")
-        return gateway
+        return gateway && plainKey
             ? {
                   kind: "http",
                   app_id: ids.appId,
-                  pushkey: endpoint,
+                  pushkey: plainKey,
                   data: { url: gateway, ...data },
               }
             : null;
@@ -178,6 +185,60 @@ export function ackPath(kind: ServerWebPush["kind"]): string {
     return kind === "webpush"
         ? "/_matrix/client/v3/pushers/ack"
         : "/_matrix/client/unstable/org.matrix.msc4174/pushers/ack";
+}
+
+/** How a push this device sent itself through the relay came (WebPushTest.java).
+ *  `slow`: not as an urgent one, so a sleeping phone would get it late. */
+export type RelayTestResult = "ok" | "slow" | "lost";
+
+export interface RelayTest {
+    /** The relay it was for (relayTestKey). */
+    relay: string;
+    result: RelayTestResult;
+    at: number;
+}
+
+const RELAY_OK_MS = 7 * 24 * 60 * 60_000;
+const RELAY_RETRY_MS = 24 * 60 * 60_000;
+
+/** Whether to send another test push: never tried with this relay, or long ago. */
+export function relayTestDue(
+    last: RelayTest | null,
+    relay: string,
+    now: number,
+): boolean {
+    if (last?.relay !== relay) return true;
+    const age = now - last.at;
+    return (
+        age < 0 || age > (last.result === "ok" ? RELAY_OK_MS : RELAY_RETRY_MS)
+    );
+}
+
+/** The request that has the relay send this device a test push. */
+export function relayTestRequest(
+    address: PushAddress,
+    appId: string,
+    nonce: string,
+): object {
+    return {
+        notification: {
+            // Relays send only pushes about an event as urgent.
+            event_id: "$zam-push-test",
+            prio: "high",
+            devices: [
+                {
+                    app_id: appId,
+                    pushkey: address.p256dh,
+                    data: {
+                        format: "event_id_only",
+                        endpoint: address.endpoint,
+                        auth: address.auth,
+                        default_payload: { zam_push_test: nonce },
+                    },
+                },
+            ],
+        },
+    };
 }
 
 // ── What each route shows to whom ──────────────────────────────────────────

@@ -2073,6 +2073,19 @@ export const en = {
         "This device gets no pushes: they can't be sent this way. Pick another route.",
     "pushRoute.shell":
         "This device gets no pushes: the installed app is too old to decrypt them. Update it or pick another route.",
+    "pushRoute.autoHintFcm":
+        "Direct if your homeserver offers it and it works. Otherwise the relay. If encrypted pushes don't arrive in time on this device, Google's own.",
+    "pushRoute.fcm": "Google (Firebase), not encrypted",
+    "pushRoute.fcmHint":
+        "Your homeserver → relay → Google → this device. The relay ({host}) and Google can both read them.",
+    "pushRoute.slow":
+        "The relay doesn't mark its encrypted pushes as urgent, so they may come late while this device sleeps. Pick another route if they do.",
+    "pushRoute.lost":
+        "The relay's encrypted test push did not arrive, so you may get no notifications this way. Pick another route.",
+    "pushRoute.noAddress":
+        "Google gave this device no address for encrypted pushes, so it gets none this way. Pick another route.",
+    "pushRoute.plain":
+        "Encrypted pushes don't arrive in time on this device, so Zam uses Google's own, which are not encrypted. It tries again later.",
     "pushRoute.switchFailed": "Could not change the push route",
     "notificationSettings.thisDevice": "This device",
     "notificationSettings.systemPermission": "System Permission",

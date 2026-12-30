@@ -1868,6 +1868,19 @@ const messages: Partial<Record<MessageKey, string>> = {
         "この端末にはプッシュが届きません。この経路では送信できないため、別の経路を選んでください。",
     "pushRoute.shell":
         "この端末にはプッシュが届きません。インストール済みのアプリが古く、復号できません。更新するか、別の経路を選んでください。",
+    "pushRoute.autoHintFcm":
+        "ホームサーバーが対応していて正常に動作すれば直接送信します。それ以外は中継を使います。暗号化されたプッシュがこの端末に遅れずに届かない場合は、Google の通常のプッシュを使います。",
+    "pushRoute.fcm": "Google（Firebase、暗号化なし）",
+    "pushRoute.fcmHint":
+        "ホームサーバー → 中継 → Google → この端末。中継（{host}）と Google の両方が読めます。",
+    "pushRoute.slow":
+        "中継は暗号化されたプッシュを緊急として送信しないため、端末のスリープ中は遅れて届くことがあります。その場合は別の経路を選んでください。",
+    "pushRoute.lost":
+        "中継からの暗号化されたテストプッシュが届きませんでした。この経路では通知が届かない可能性があります。別の経路を選んでください。",
+    "pushRoute.noAddress":
+        "Google から暗号化プッシュ用のアドレスを取得できなかったため、この経路ではプッシュが届きません。別の経路を選んでください。",
+    "pushRoute.plain":
+        "暗号化されたプッシュがこの端末に遅れずに届かないため、暗号化されない Google の通常のプッシュを使います。後で再試行します。",
     "pushRoute.switchFailed": "プッシュの経路を変更できませんでした",
     "notificationSettings.thisDevice": "この端末",
     "notificationSettings.systemPermission": "システムの権限",

@@ -251,6 +251,7 @@ public class UnifiedPushService extends PushService {
     private static void handleMessage(Context ctx, byte[] content, String instance)
             throws Exception {
         JSONObject body = new JSONObject(new String(content, StandardCharsets.UTF_8));
+        if (WebPushTest.arrived(optNonEmpty(body, WebPushTest.KEY))) return;
         String ackToken = optNonEmpty(body, "ack_token");
         if (ackToken != null) {
             // The homeserver asks whether pushes to a new pusher arrive.
@@ -316,6 +317,10 @@ public class UnifiedPushService extends PushService {
         return s.isEmpty() ? null : s;
     }
 
+    static boolean isFcm(String endpoint) {
+        return endpoint.startsWith("https://fcm.googleapis.com/");
+    }
+
     /**
      * The Matrix gateway to pair with a UnifiedPush endpoint, per the
      * UnifiedPush Matrix spec: if the push server itself answers
@@ -325,6 +330,8 @@ public class UnifiedPushService extends PushService {
      * Blocking.
      */
     static String discoverGateway(String endpoint, String account) {
+        // Google has none, and need not hear of it.
+        if (isFcm(endpoint)) return FALLBACK_GATEWAY;
         HttpURLConnection conn = null;
         try {
             URL ep = new URL(endpoint);

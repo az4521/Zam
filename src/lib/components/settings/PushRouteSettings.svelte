@@ -22,11 +22,14 @@
     let {
         fixed = null,
         browser = false,
+        google = false,
         appRelayUrl = null,
     }: {
         /** The one route of a push service that has no choice. */
         fixed?: FixedPushRoute | null;
         browser?: boolean;
+        /** Android with Play services: its third route is plain FCM. */
+        google?: boolean;
         /** iOS: the Bark or ntfy server. */
         appRelayUrl?: string | null;
     } = $props();
@@ -56,7 +59,9 @@
                 label: t("pushRoute.auto"),
                 hint: browser
                     ? t("pushRoute.autoHintBrowser")
-                    : t("pushRoute.autoHint"),
+                    : google
+                      ? t("pushRoute.autoHintFcm")
+                      : t("pushRoute.autoHint"),
             },
             {
                 value: "direct",
@@ -72,7 +77,13 @@
                 hint: t("pushRoute.relayHint", { host: hostOf(relayUrl) }),
             },
         ];
-        if (!browser)
+        if (google)
+            list.push({
+                value: "gateway",
+                label: t("pushRoute.fcm"),
+                hint: t("pushRoute.fcmHint", { host: hostOf(relayUrl) }),
+            });
+        else if (!browser)
             list.push({
                 value: "gateway",
                 label: t("pushRoute.gateway"),
@@ -88,6 +99,8 @@
         if (fixed)
             return fixedHops(fixed, { homeserver, relayUrl, appRelayUrl });
         const { route, address } = pushRouteState;
+        if (google && route === "gateway")
+            return fixedHops("fcm", { homeserver, relayUrl });
         return route
             ? routeHops(route, { homeserver, relayUrl, ...address })
             : [];
@@ -103,6 +116,10 @@
             return route === "direct"
                 ? t("pushRoute.unconfirmed")
                 : t("pushRoute.unconfirmedAuto");
+        if (problem === "slow") return t("pushRoute.slow");
+        if (problem === "lost") return t("pushRoute.lost");
+        if (problem === "noAddress") return t("pushRoute.noAddress");
+        if (problem === "plain") return t("pushRoute.plain");
         if (route || !problem) return "";
         return problem === "shell"
             ? t("pushRoute.shell")

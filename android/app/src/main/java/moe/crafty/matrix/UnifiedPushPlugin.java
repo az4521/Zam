@@ -78,6 +78,7 @@ public class UnifiedPushPlugin extends Plugin {
         }
         ret.put("accounts", accounts);
         ret.put("fcmAvailable", fcmAvailable(ctx));
+        ret.put("fcmDistributor", hasPlayServices(ctx) ? ctx.getPackageName() : null);
         call.resolve(ret);
     }
 
@@ -108,7 +109,9 @@ public class UnifiedPushPlugin extends Plugin {
         String distributor = call.getString("distributor");
         if (distributor == null) distributor = UnifiedPush.getSavedDistributor(ctx);
         if (distributor == null && available.size() == 1) distributor = available.get(0);
-        if (distributor == null || !available.contains(distributor)) {
+        // This app is its own distributor for Web Push through FCM.
+        boolean ownFcm = ctx.getPackageName().equals(distributor) && hasPlayServices(ctx);
+        if (distributor == null || !(ownFcm || available.contains(distributor))) {
             call.reject("No UnifiedPush distributor available", "NO_DISTRIBUTOR");
             return;
         }
@@ -161,6 +164,33 @@ public class UnifiedPushPlugin extends Plugin {
         call.resolve();
     }
 
+    /**
+     * Send this device a push through the relay at `url` and see how it comes:
+     * resolves {result}, one of "ok", "slow" (it came, but would not wake a
+     * sleeping phone), "lost" and "unsent" (the relay could not be asked).
+     * `body` is a push gateway request whose payload has `nonce` as
+     * WebPushTest.KEY.
+     */
+    @PluginMethod
+    public void testPush(PluginCall call) {
+        Context ctx = getContext();
+        String userId = call.getString("userId");
+        String url = call.getString("url");
+        String nonce = call.getString("nonce");
+        JSObject body = call.getObject("body");
+        if (userId == null || url == null || nonce == null || body == null) {
+            call.reject("userId, url, nonce and body are required");
+            return;
+        }
+        new Thread(() -> {
+            String result = WebPushTest.run(ctx, userId, url, nonce, body.toString());
+            PushLog.log(ctx, "relay test push: " + result);
+            JSObject ret = new JSObject();
+            ret.put("result", result);
+            call.resolve(ret);
+        }, "zam-push-test").start();
+    }
+
     /** Installed distributors, excluding this app itself. */
     private static List<String> externalDistributors(Context ctx) {
         List<String> out = new ArrayList<>();
@@ -189,7 +219,10 @@ public class UnifiedPushPlugin extends Plugin {
      */
     static boolean fcmAvailable(Context ctx) {
         int id = ctx.getResources().getIdentifier("google_app_id", "string", ctx.getPackageName());
-        if (id == 0) return false;
+        return id != 0 && hasPlayServices(ctx);
+    }
+
+    private static boolean hasPlayServices(Context ctx) {
         try {
             ctx.getPackageManager().getPackageInfo("com.google.android.gms", 0);
             return true;

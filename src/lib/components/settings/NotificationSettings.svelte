@@ -466,7 +466,9 @@
                 return activeProvider === "unifiedpush"
                     ? {}
                     : activeProvider === "fcm"
-                      ? { fixed: "fcm" }
+                      ? upStatus?.fcmDistributor
+                          ? { google: true }
+                          : { fixed: "fcm" }
                       : null;
             if (desktopPush) {
                 if (!desktopPush.enabled) return null;

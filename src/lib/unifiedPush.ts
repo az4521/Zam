@@ -8,7 +8,7 @@
 
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { PluginListenerHandle } from "@capacitor/core";
-import type { PushAddress } from "$lib/utils/pushRoute";
+import type { PushAddress, RelayTestResult } from "$lib/utils/pushRoute";
 
 export interface UnifiedPushDistributor {
     packageName: string;
@@ -31,6 +31,9 @@ export interface UnifiedPushStatus {
     accounts?: PushAddress[];
     /** This build has a Firebase config and the device has Play services. */
     fcmAvailable: boolean;
+    /** The distributor to name for Web Push through Google: this app itself.
+     *  Null without Play services, missing from an older app. */
+    fcmDistributor?: string | null;
 }
 
 export interface UnifiedPushEndpoint extends Omit<PushAddress, "userId"> {
@@ -48,6 +51,12 @@ interface UnifiedPushPlugin {
     }): Promise<{ distributor: string }>;
     /** One account's registration, or every one. */
     unregister(options: { userId?: string }): Promise<void>;
+    testPush(options: {
+        userId: string;
+        url: string;
+        nonce: string;
+        body: object;
+    }): Promise<{ result: RelayTestResult | "unsent" }>;
     addListener(
         eventName: "endpoint",
         listenerFunc: (e: UnifiedPushEndpoint) => void,
@@ -121,6 +130,17 @@ export async function registerUnifiedPush(
 export async function unregisterUnifiedPush(userId?: string): Promise<void> {
     if (!unifiedPushSupported()) return;
     await UnifiedPush.unregister(userId ? { userId } : {}).catch(() => {});
+}
+
+/** Send this device a push with `body`, which has `nonce` in it, through the
+ *  relay at `url`. "unsent": the relay could not be asked. Takes up to a minute. */
+export async function testRelayPush(options: {
+    userId: string;
+    url: string;
+    nonce: string;
+    body: object;
+}): Promise<RelayTestResult | "unsent"> {
+    return (await UnifiedPush.testPush(options)).result;
 }
 
 export interface UnifiedPushHandlers {

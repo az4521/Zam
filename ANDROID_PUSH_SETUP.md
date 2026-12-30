@@ -217,6 +217,11 @@ relay route needs a Sygnal whose `webpush` app accepts any push server
   services; otherwise the only installed distributor. With several
   distributors and no FCM, nothing is picked until the user chooses.
 - **Google (Firebase)**: always FCM.
+
+With Google, pushes are encrypted Web Pushes where the homeserver or the relay can send them
+in a way that wakes a sleeping phone, and plain FCM messages otherwise. For the relay, run
+`sygnal/zam_webpush_pushkin.py` as the `webpush` app (see [its README](sygnal/README.md)).
+
 - **UnifiedPush: <distributor>**: always that distributor.
 
 Switching removes this device's old pusher and registers a new one.

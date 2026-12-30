@@ -90,3 +90,25 @@ apps:
 
 Mount `zam_wns_pushkin.py` beside `zam_relay_pushkin.py` on `PYTHONPATH`. When the client secret
 expires, pushes fail with `Entra refused a token` in the log until it is replaced and Sygnal restarted.
+
+---
+
+# Web Push Pushkin
+
+`zam_webpush_pushkin.ZamWebpushPushkin` is Sygnal's own `webpush` app with two changes: pushes about a message go
+out with `Urgency: high`, and the push service keeps them for two days instead of 15 minutes (`ttl` in
+seconds changes that). Without the first, Google holds a push back while the phone sleeps, so the
+Android app tests for it and stays with plain FCM messages.
+
+Mount the file as above and change only the `type` of the existing app. The key has to stay the same:
+browsers are registered for it.
+
+```yaml
+apps:
+    moe.crafty.matrix.webpush:
+        type: zam_webpush_pushkin.ZamWebpushPushkin
+        vapid_private_key: /path/to/vapid_private_key.pem
+        vapid_contact_email: you@example.com
+```
+
+An `allowed_endpoints` list must have `fcm.googleapis.com` in it.

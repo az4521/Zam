@@ -1985,6 +1985,19 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Dieses Gerät bekommt keine Pushes: Auf diesem Weg können sie nicht gesendet werden. Wähle einen anderen Weg.",
     "pushRoute.shell":
         "Dieses Gerät bekommt keine Pushes: Die installierte App ist zu alt, um sie zu entschlüsseln. Aktualisiere sie oder wähle einen anderen Weg.",
+    "pushRoute.autoHintFcm":
+        "Direkt, wenn dein Homeserver es anbietet und es funktioniert. Sonst über das Relay. Kommen verschlüsselte Pushes auf diesem Gerät nicht rechtzeitig an, die von Google.",
+    "pushRoute.fcm": "Google (Firebase), nicht verschlüsselt",
+    "pushRoute.fcmHint":
+        "Dein Homeserver → Relay → Google → dieses Gerät. Das Relay ({host}) und Google können sie beide lesen.",
+    "pushRoute.slow":
+        "Das Relay kennzeichnet seine verschlüsselten Pushes nicht als dringend. Sie können daher verspätet ankommen, während dieses Gerät schläft. Wähle in dem Fall einen anderen Weg.",
+    "pushRoute.lost":
+        "Der verschlüsselte Test-Push des Relays ist nicht angekommen. Auf diesem Weg bekommst du womöglich keine Benachrichtigungen. Wähle einen anderen Weg.",
+    "pushRoute.noAddress":
+        "Google hat diesem Gerät keine Adresse für verschlüsselte Pushes gegeben, auf diesem Weg kommen also keine an. Wähle einen anderen Weg.",
+    "pushRoute.plain":
+        "Verschlüsselte Pushes kommen auf diesem Gerät nicht rechtzeitig an. Zam nutzt daher die von Google, die nicht verschlüsselt sind, und versucht es später erneut.",
     "pushRoute.switchFailed": "Der Push-Weg konnte nicht geändert werden",
     "notificationSettings.thisDevice": "Dieses Gerät",
     "notificationSettings.systemPermission": "Systemberechtigung",

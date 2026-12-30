@@ -80,6 +80,9 @@ dependencies {
     // UnifiedPush: FCM-free push through the user's own distributor
     // (UnifiedPushService / UnifiedPushPlugin).
     implementation "org.unifiedpush.android:connector:3.3.5"
+    // The same through Google Play services: Web Push over FCM, which Google
+    // can't read. Listens beside firebase-messaging, which skips its messages.
+    implementation "org.unifiedpush.android:embedded-fcm-distributor:3.1.0"
     // Background history prefetch (HistoryPrefetchWorker): periodic and one-time
     // WorkManager jobs that fetch encrypted /messages pages while the app is closed.
     implementation "androidx.work:work-runtime:$androidxWorkVersion"

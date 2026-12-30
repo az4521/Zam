@@ -26,7 +26,7 @@ decision must check which account the notification belongs to.
 ## Push
 
 Three paths — foreground (in-app Notification API), background web/PWA (VAPID web push →
-`static/sw.js`), and background native: Android (FCM → `MatrixMessagingService.java`) or iOS
+`static/sw.js`), and background native: Android (FCM → `MatrixMessagingService.java`, or encrypted → `UnifiedPushService.java`) or iOS
 (sideloaded, so no APNs of its own: Bark, ntfy or the push PWA, see [iOS](platforms.md#ios-ios)). FCM needs
 a Sygnal gateway, and so does web push unless the homeserver sends it itself ([Push routes](#push-routes)).
 **Both have live fallbacks compiled in**; the iOS Bark and
@@ -93,7 +93,7 @@ whole device. They apply while Zam runs; a push that starts a quit Zam does not 
 
 ## Push routes
 
-UnifiedPush (Android, Linux) and browsers take pushes by one of these routes. The user picks one under
+UnifiedPush (Android, Linux), browsers and Google on Android take pushes by one of these routes. The user picks one under
 Settings > Notifications (`PushRouteSettings.svelte`), which also says whether pushes are encrypted
 (`pushProtection`) and lists the servers in use and what each can read. The choice is per device. `utils/pushRoute.ts` has the rules, `pushRoutes.svelte.ts` the state.
 
@@ -106,6 +106,18 @@ Settings > Notifications (`PushRouteSettings.svelte`), which also says whether p
 - **Automatic** takes `direct` if the homeserver offers it and it works, else the push server's own
   gateway, else `relay`, else the public gateway. Any other choice is **never swapped** for another
   route: if it is not possible, the device gets no pusher and Settings says so.
+- **Google (`initFcmWebPush` in `push.ts`)** takes Web Push for apps too. `embedded-fcm-distributor` makes
+  the app its own UnifiedPush distributor: it registers with Play services for the sender's key, as Chrome
+  does, which Firebase's own library can't. So the code after that is UnifiedPush's, each account has its own
+  address, and no Firebase project is involved. For Google, `gateway` means **plain FCM** through our Sygnal
+  (`fcmToken` in `PushAddress`), the fallback of Automatic: an account keeps that pusher until the encrypted one is
+  known to work.
+- **Google holds a push back while the phone sleeps unless it has `Urgency: high`.** Homeservers set that;
+  Sygnal's own `webpush` app never does, and drops pushes after 15 minutes. So before Automatic uses the relay
+  with Google, the app sends itself a push through it (`testRelayIfDue`, `WebPushTest.java`) and looks at the
+  priority Firebase reports. Our Sygnal needs `sygnal/zam_webpush_pushkin.py` to pass. The result is kept for a
+  week, a failure for a day.
+- Firebase's service sees the Web Pushes as well (`getRawData()`), still encrypted, and only logs them.
 - **Whoever sends has its own key (VAPID)**, and a registration is made for one. So another route means
   another registration: a new token on Linux, a new instance registration on Android, a new subscription
   in a browser. `hasWrongVapid` finds those to replace.
