@@ -46,6 +46,7 @@ window's bottom-right corner. A removed, hidden or wholly off-window view gets n
 would freeze while its audio ran on, and `capturePage` on a removed view never settles. A surface
 lives while a slot claims it, plus a short grace for the move between slots.
 
-**Leaving full screen.** `WidgetFrame` draws the exit button itself (`exitFullscreen` prop), because a
+**Leaving full screen.** `WidgetFrame` draws the exit button itself (`exitFullscreen` prop), in a bar
+above the widget so it never covers the widget's own controls, because a
 surface's view covers anything the panel draws. Escape pressed in the widget's iframe reaches neither
 the page nor the surface's document, so `widgetSurfaces.cjs` catches it with `before-input-event`.

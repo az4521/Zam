@@ -389,6 +389,26 @@
 </script>
 
 <div bind:this={frameEl} class="relative h-full w-full min-h-0 flex flex-col">
+    {#if exitFullscreen}
+        <!-- A row of its own, not a button floating over the widget: that
+             covered whatever the widget keeps in its corner. -->
+        <div
+            class="shrink-0 flex items-center gap-2 bg-zam-backgroundTertiary pt-[env(safe-area-inset-top,0px)] ps-[calc(env(safe-area-inset-left,0px)+0.75rem)] pe-[calc(env(safe-area-inset-right,0px)+0.25rem)]"
+        >
+            <span class="min-w-0 flex-1 truncate text-sm text-zam-textMuted"
+                >{widget.name}</span
+            >
+            <button
+                type="button"
+                onclick={exitFullscreen}
+                title={t("widgets.exitFullscreen")}
+                aria-label={t("widgets.exitFullscreen")}
+                class="shrink-0 p-2 rounded text-zam-textSecondary transition-colors hover:text-zam-textPrimary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zam-accent"
+            >
+                <Minimize size={18} />
+            </button>
+        </div>
+    {/if}
     {#if unsafe}
         <p class="p-4 text-sm text-zam-danger" role="alert">
             {t("widgets.unsafeUrl")}
@@ -499,20 +519,6 @@
                     : 'bg-zam-background'}"
             ></iframe>
         {/key}
-    {/if}
-    {#if exitFullscreen}
-        <!-- Never fades out fully: a widget keeps the pointer's movements to
-             itself, so nothing could bring the button back. z-40 is below the
-             widget's dialogs (ModalDialog, z-50). -->
-        <button
-            type="button"
-            onclick={exitFullscreen}
-            title={t("widgets.exitFullscreen")}
-            aria-label={t("widgets.exitFullscreen")}
-            class="absolute z-40 top-[calc(env(safe-area-inset-top,0px)+0.5rem)] end-[calc(env(safe-area-inset-right,0px)+0.5rem)] p-2 rounded-full bg-black/70 text-white shadow-lg opacity-60 transition-opacity hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
-        >
-            <Minimize size={18} />
-        </button>
     {/if}
 </div>
 

@@ -305,10 +305,12 @@
                     <X size={16} />
                 </button>
             </div>
-            <span
-                class="absolute bottom-2 start-2 z-10 max-w-[calc(100%-1rem)] truncate px-1.5 py-0.5 rounded bg-black/60 text-xs text-white pointer-events-none"
-                >{w.name}</span
-            >
+            {#if fullscreenId !== w.id}
+                <span
+                    class="absolute bottom-2 start-2 z-10 max-w-[calc(100%-1rem)] truncate px-1.5 py-0.5 rounded bg-black/60 text-xs text-white pointer-events-none"
+                    >{w.name}</span
+                >
+            {/if}
         </div>
     {/each}
 </div>
