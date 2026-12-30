@@ -57,6 +57,7 @@
         setRestrictedJoinRule,
         getRoom,
         getHistoryVisibility,
+        sharesEncryptedHistory,
         setHistoryVisibility,
         getGuestAccess,
         setGuestAccess,
@@ -2123,6 +2124,11 @@
                         onChange={(visibility) =>
                             (historyVisibility = visibility)}
                     />
+                    {#if sharesEncryptedHistory(room, historyVisibility)}
+                        <p class="mt-2 text-xs text-zam-textMuted">
+                            {t("invitePanel.sharesHistory")}
+                        </p>
+                    {/if}
                 </div>
 
                 <div>

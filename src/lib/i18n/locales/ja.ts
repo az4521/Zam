@@ -1158,6 +1158,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "invitePanel.couldNotSendTheEmailInvite":
         "メール招待を送信できませんでした",
     "invitePanel.couldNotSendTheInvite": "招待を送信できませんでした",
+    "invitePanel.sharesHistory":
+        "招待した人は、暗号化されたものを含む以前のメッセージを読める場合があります。",
     "invitePanel.thisRoom": "このルーム",
     "invitePanel.thisSpace": "このスペース",
     "joinConsentDialog.joinThisRoom": "このルームに参加しますか？",
@@ -4201,6 +4203,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "この暗号化メッセージの真正性はこのデバイスでは保証できません。",
     "eventShield.theSenderWasPreviouslyVerifiedBut":
         "送信者は以前に検証されましたが、識別情報が変更されました。",
+    "eventShield.keySharedBy":
+        "このメッセージの鍵は{user}から共有されたため、送信者を確認できません。",
     "eventShield.theSenderDoesnTMatchThe":
         "送信者が、このメッセージを送ったデバイスのオーナーと一致しません。",
     "extendedProfile.aStatusNeedsBothAnEmoji":

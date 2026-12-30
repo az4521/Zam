@@ -44,6 +44,14 @@ message is encrypted (from `installEncryptGuard`, read before the key is shared)
 and at most 500 keys per account. A recipient's device must have been known then, or be signed by its owner.
 Without a record only our own verified sessions get an answer.
 
+**History for new members** (spec v1.19, `matrix/keyBundleGuard.ts`). When the history setting is `shared` or
+`world_readable`, matrix-js-sdk's `invite()` sends the invitee's signed sessions the keys to earlier messages,
+and `joinRoom()` imports them. It only does so for an invite the client knows, from a session that is verified,
+and only with keys whose sender marked them shareable. The guard keeps a slow or failed transfer from holding up
+or failing the invite or the join, and retries a failed import. We have only the inviter's word for who wrote
+those messages, so their shield names the inviter (`utils/eventShield.ts`). The invite panel and the room's
+history setting say that earlier messages are shared.
+
 **Rooms that have not loaded** (`matrix/unknownRoomGuard.ts`). matrix-js-sdk sends an event for a room it
 does not know in plain text, without an error, and for a moment after a start that is every room. The
 guard wraps the client's `encryptEventIfNeeded`, which every event passes through: it waits for the room,

@@ -1321,6 +1321,8 @@ export const en = {
     "invitePanel.enterAValidEmailAddress": "Enter a valid email address.",
     "invitePanel.couldNotSendTheEmailInvite": "Could not send the email invite",
     "invitePanel.couldNotSendTheInvite": "Could not send the invite",
+    "invitePanel.sharesHistory":
+        "People you invite may be able to read earlier messages, including encrypted ones.",
     "invitePanel.thisRoom": "this room",
     "invitePanel.thisSpace": "this space",
 
@@ -4640,6 +4642,8 @@ export const en = {
         "The authenticity of this encrypted message can't be guaranteed on this device.",
     "eventShield.theSenderWasPreviouslyVerifiedBut":
         "The sender was previously verified but changed their identity.",
+    "eventShield.keySharedBy":
+        "{user} shared the key to this message with you, so its sender can't be confirmed.",
     "eventShield.theSenderDoesnTMatchThe":
         "The sender doesn't match the owner of the device that sent this message.",
 

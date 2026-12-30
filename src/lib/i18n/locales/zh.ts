@@ -1244,6 +1244,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "invitePanel.enterAValidEmailAddress": "请输入有效的邮箱地址。",
     "invitePanel.couldNotSendTheEmailInvite": "无法发送邮件邀请",
     "invitePanel.couldNotSendTheInvite": "无法发送邀请",
+    "invitePanel.sharesHistory":
+        "你邀请的人可能可以阅读之前的消息，包括加密消息。",
     "invitePanel.thisRoom": "此房间",
     "invitePanel.thisSpace": "此空间",
 
@@ -4258,6 +4260,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "无法在这台设备上保证这条加密消息的真实性。",
     "eventShield.theSenderWasPreviouslyVerifiedBut":
         "发送者此前已通过验证，但更改了其身份。",
+    "eventShield.keySharedBy":
+        "此消息的密钥由 {user} 分享给你，因此无法确认其发送者。",
     "eventShield.theSenderDoesnTMatchThe":
         "发送者与发送这条消息的设备的所有者不一致。",
 

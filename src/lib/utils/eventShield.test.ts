@@ -212,3 +212,33 @@ describe("shieldRefreshKey", () => {
         );
     });
 });
+
+describe("a key shared by the inviter", () => {
+    const view = (colour: number, reason: number | null) =>
+        shieldViewForEvent({
+            roomEncrypted: true,
+            info: { colour, reason, sharedBy: "@a:x" },
+            nameOf: (id) => `Alice (${id})`,
+        });
+    const shared =
+        "Alice (@a:x) shared the key to this message with you, so its sender can't be confirmed.";
+
+    it("names them, also when nothing else is wrong", () => {
+        expect(view(EventShieldColourValue.NONE, null)?.label).toBe(shared);
+        expect(
+            view(
+                EventShieldColourValue.GREY,
+                EventShieldReasonValue.AUTHENTICITY_NOT_GUARANTEED,
+            )?.label,
+        ).toBe(shared);
+    });
+
+    it("keeps any other warning", () => {
+        const red = view(
+            EventShieldColourValue.RED,
+            EventShieldReasonValue.MISMATCHED_SENDER,
+        );
+        expect(red?.tone).toBe("danger");
+        expect(red?.label).toMatch(/^The sender doesn't match .* Alice/);
+    });
+});

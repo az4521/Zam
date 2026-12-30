@@ -8,6 +8,7 @@
         getRoom,
         inviteEmailToRoom,
         getIdentityServer,
+        sharesEncryptedHistory,
     } from "$lib/matrix/client";
     import { matrixErrorMessage } from "$lib/utils/knock";
     import { isInviteBlockedError } from "$lib/utils/inviteBlocking";
@@ -118,6 +119,11 @@
                     : t("invitePanel.thisRoom"))}</span
         >.
     </p>
+    {#if room && sharesEncryptedHistory(room)}
+        <p class="text-xs text-zam-textMuted">
+            {t("invitePanel.sharesHistory")}
+        </p>
+    {/if}
 
     <UserPicker mode="multi" bind:selected {excludeUserIds} autofocus />
 

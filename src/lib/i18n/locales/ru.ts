@@ -1341,6 +1341,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "invitePanel.couldNotSendTheEmailInvite":
         "Не удалось отправить приглашение по электронной почте",
     "invitePanel.couldNotSendTheInvite": "Не удалось отправить приглашение",
+    "invitePanel.sharesHistory":
+        "Приглашённые вами люди, возможно, смогут читать более ранние сообщения, в том числе зашифрованные.",
     "invitePanel.thisRoom": "эту комнату",
     "invitePanel.thisSpace": "это пространство",
 
@@ -4702,6 +4704,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Подлинность этого зашифрованного сообщения нельзя гарантировать на этом устройстве.",
     "eventShield.theSenderWasPreviouslyVerifiedBut":
         "Отправитель ранее был подтверждён, но сменил свою идентичность.",
+    "eventShield.keySharedBy":
+        "Ключ к этому сообщению вам передал(а) {user}, поэтому отправителя нельзя подтвердить.",
     "eventShield.theSenderDoesnTMatchThe":
         "Отправитель не совпадает с владельцем устройства, отправившего это сообщение.",
 

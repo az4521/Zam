@@ -1487,6 +1487,12 @@
                     const next = shieldViewForEvent({
                         roomEncrypted: true,
                         info,
+                        nameOf: (userId) => {
+                            const name = room?.getMember(userId)?.name;
+                            return name && name !== userId
+                                ? `${name} (${userId})`
+                                : userId;
+                        },
                     });
                     // shieldViewForEvent mints a fresh object every call, so an
                     // unconditional assign would dirty this row on EVERY

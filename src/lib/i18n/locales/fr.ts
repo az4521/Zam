@@ -1199,6 +1199,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "invitePanel.couldNotSendTheEmailInvite":
         "Impossible d'envoyer l'invitation par e-mail",
     "invitePanel.couldNotSendTheInvite": "Impossible d'envoyer l'invitation",
+    "invitePanel.sharesHistory":
+        "Les personnes que vous invitez pourront peut-être lire les messages précédents, y compris les messages chiffrés.",
     "invitePanel.thisRoom": "ce salon",
     "invitePanel.thisSpace": "cet espace",
 
@@ -4702,6 +4704,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "L'authenticité de ce message chiffré ne peut pas être garantie sur cet appareil.",
     "eventShield.theSenderWasPreviouslyVerifiedBut":
         "L'expéditeur était vérifié, mais a changé d'identité.",
+    "eventShield.keySharedBy":
+        "{user} a partagé avec vous la clé de ce message, son expéditeur ne peut donc pas être confirmé.",
     "eventShield.theSenderDoesnTMatchThe":
         "L'expéditeur ne correspond pas au propriétaire de l'appareil qui a envoyé ce message.",
 

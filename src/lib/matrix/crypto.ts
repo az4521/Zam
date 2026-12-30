@@ -71,6 +71,10 @@ import {
     keyRecipients,
     recordKeyRecipients,
 } from "$lib/matrix/keyBackfill";
+import {
+    installKeyBundleGuard,
+    type KeyBundleBackend,
+} from "$lib/matrix/keyBundleGuard";
 import { attachFileTransfer } from "$lib/matrix/fileTransfer";
 import { attachInvitePreviews } from "$lib/matrix/invitePreview";
 import { installRekeyRepair } from "$lib/matrix/rekeyRepair";
@@ -564,6 +568,10 @@ export async function initCrypto(
         // Every send goes through the backend's encryptEvent, which throws when
         // the room has no in-memory encryptor. Configure the room first.
         installEncryptGuard(cryptoApi as CryptoSyncHooks | null, userId);
+        installKeyBundleGuard(
+            cryptoApi as KeyBundleBackend | null,
+            () => getClient() === client,
+        );
         if (!(await installRekeyRepair(cryptoApi, { userId, deviceId })))
             console.warn("[matrix] can't watch for re-keyed sessions");
         bootMark("rekey-repair-done");
@@ -2365,6 +2373,8 @@ export async function getKnownDevices(
 export interface EventShieldInfo {
     colour: number;
     reason: number | null;
+    /** Who shared the message's key, if not its sender (keyBundleGuard.ts). */
+    sharedBy: string | null;
 }
 
 // Memo of shield verdicts by event id. Computing one is a rust-crypto round
@@ -2473,6 +2483,7 @@ async function fetchEventShield(
         const reduced: EventShieldInfo = {
             colour: info.shieldColour,
             reason: info.shieldReason ?? null,
+            sharedBy: event.getKeyForwardingUser() ?? null,
         };
         // Local echo (`status !== null`) is skipped: the SDK short-circuits
         // outgoing events to a NONE shield without consulting the crypto store,

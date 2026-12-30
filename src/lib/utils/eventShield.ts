@@ -112,11 +112,28 @@ export function shieldView(
  */
 export function shieldViewForEvent(input: {
     roomEncrypted: boolean;
-    info: { colour: number; reason: number | null } | null;
+    info: {
+        colour: number;
+        reason: number | null;
+        sharedBy?: string | null;
+    } | null;
+    /** How to show the user who shared the key. Default: their id. */
+    nameOf?: (userId: string) => string;
 }): ShieldView | null {
     if (!input.roomEncrypted) return null;
     if (!input.info) return null;
-    return shieldView(input.info.colour, input.info.reason);
+    const { colour, reason, sharedBy } = input.info;
+    const view = shieldView(colour, reason);
+    if (!sharedBy) return view;
+    // The key came from whoever invited us, so we only have their word for who
+    // wrote the message. The spec requires saying whose.
+    const shared = t("eventShield.keySharedBy", {
+        user: input.nameOf?.(sharedBy) ?? sharedBy,
+    });
+    if (!view) return { icon: "shield-alert", tone: "warning", label: shared };
+    if (reason === EventShieldReasonValue.AUTHENTICITY_NOT_GUARANTEED)
+        return { ...view, label: shared };
+    return { ...view, label: `${view.label} ${shared}` };
 }
 
 /**

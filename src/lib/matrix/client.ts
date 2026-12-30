@@ -11277,8 +11277,17 @@ export async function joinRoomByAlias(
     opts: { via?: string[]; onPhase?: (phase: JoinPhase) => void } = {},
 ): Promise<string> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    // By id if we are invited: the SDK only finds the invite, and with it the
+    // history keys the inviter shared, by that.
+    const invited = matrixClient
+        .getRooms()
+        .find(
+            (r) =>
+                r.getMyMembership() === "invite" &&
+                r.getCanonicalAlias() === alias,
+        );
     const result = await matrixClient.joinRoom(
-        alias,
+        invited?.roomId ?? alias,
         opts.via?.length ? { viaServers: opts.via } : undefined,
     );
     opts.onPhase?.("loading");
@@ -15165,6 +15174,18 @@ export function getHistoryVisibility(room: Room): string {
     return (
         state?.getStateEvents("m.room.history_visibility", "")?.getContent()
             ?.history_visibility ?? "shared"
+    );
+}
+
+/** Whether an invite to this room also shares the keys to its earlier
+ *  messages (see keyBundleGuard.ts). */
+export function sharesEncryptedHistory(
+    room: Room,
+    visibility = getHistoryVisibility(room),
+): boolean {
+    return (
+        room.hasEncryptionStateEvent() &&
+        (visibility === "shared" || visibility === "world_readable")
     );
 }
 
