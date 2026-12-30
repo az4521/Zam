@@ -199,6 +199,10 @@ export async function initWebPush(
         p256dh: json.keys?.p256dh ?? bufToBase64Url(sub.getKey("p256dh")),
         auth: json.keys?.auth ?? bufToBase64Url(sub.getKey("auth")),
         vapid: key,
+        // Servers push after every message sent and chat read, to update the
+        // count. iOS shows the placeholder that static/sw.js closes at once as
+        // "New message".
+        eventsOnly: isIosHomeScreenApp(),
     });
     const pusherOf = (id: string) =>
         accountPusher(matrixClient, route, address(id), webPushAppId(), () => {

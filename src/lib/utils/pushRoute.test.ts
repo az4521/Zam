@@ -122,6 +122,16 @@ describe("pusherSpec", () => {
         });
     });
 
+    it("asks the relay to leave out count pushes when told to", () => {
+        const eventsOnly = { ...address, eventsOnly: true };
+        expect(pusherSpec("relay", eventsOnly, ids)?.data.events_only).toBe(
+            true,
+        );
+        expect(pusherSpec("relay", address, ids)?.data).not.toHaveProperty(
+            "events_only",
+        );
+    });
+
     it("needs the keys to encrypt", () => {
         const bare = { ...address, p256dh: null };
         expect(pusherSpec("direct", bare, ids)).toBeNull();

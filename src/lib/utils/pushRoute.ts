@@ -62,6 +62,9 @@ export interface PushAddress {
     auth?: string | null;
     /** The server key it was registered for. */
     vapid?: string | null;
+    /** No pushes that only carry a new unread count: every push to it has to
+     *  show something. Only our relay can leave them out. */
+    eventsOnly?: boolean;
 }
 
 export interface RouteFacts {
@@ -153,7 +156,13 @@ export function pusherSpec(
             kind: "http",
             ...keyed,
             // Sygnal's webpush app reads endpoint and auth from here.
-            data: { url: ids.relayUrl, endpoint, auth, ...data },
+            data: {
+                url: ids.relayUrl,
+                endpoint,
+                auth,
+                ...data,
+                ...(address.eventsOnly ? { events_only: true } : {}),
+            },
         };
     return ids.server
         ? {
