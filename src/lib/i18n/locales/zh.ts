@@ -491,6 +491,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "packUpload.chooseImage": "选择图片",
     "packUpload.chooseSound": "选择声音",
     "packUpload.stop": "停止",
+    "packUpload.notAnImage":
+        "该文件不是图片。请使用图片，或不超过 20 秒、8 MB 的视频。",
+    "packUpload.imageHint":
+        "为保证清晰，表情符号至少应为 128×128 像素，贴纸至少 512×512 像素。即使在加密房间中，表情符号和贴纸也不会加密，因此你的主服务器可以看到它们。",
     "packUpload.failed": "无法添加该文件。",
     "packUpload.volume": "音量",
     "packUpload.normalize": "归一化",

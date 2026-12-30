@@ -1,5 +1,6 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
+    import { readImageInfo } from "$lib/utils/emotePacks";
     import {
         addUserEmoji,
         addUserEmote,
@@ -90,13 +91,16 @@
     async function addFile(file: File, typed: string) {
         const shortcode = normalizeImageShortcodeName(typed);
         const selectedUsage = usage(asEmoji, asSticker);
-        const mxcUrl = await uploadContent(file);
+        const [mxcUrl, info] = await Promise.all([
+            uploadContent(file),
+            readImageInfo(file),
+        ]);
         const normalized =
             kind === "emotes"
-                ? await addUserEmote(shortcode, mxcUrl, selectedUsage)
+                ? await addUserEmote(shortcode, mxcUrl, selectedUsage, { info })
                 : kind === "emojis"
-                  ? await addUserEmoji(shortcode, mxcUrl)
-                  : await addUserSticker(shortcode, mxcUrl);
+                  ? await addUserEmoji(shortcode, mxcUrl, { info })
+                  : await addUserSticker(shortcode, mxcUrl, { info });
         const url = mxcToHttp(mxcUrl);
         if (url) {
             items = sort([

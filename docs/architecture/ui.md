@@ -182,7 +182,8 @@ for all rooms, the room's, and those of the joined spaces above it. New names mu
 (`utils/imageShortcode.ts`); others are still shown and can be renamed. When two listed packs have different images
 under one shortcode, the first keeps `:cat:` and the others are typed `:cat/my_pack:`. Edits write
 `m.room.image_pack`, and the old `im.ponies` event too while it holds content (`packWriteTypes`). Per-image `usage` is
-an extension, so the pack-level list is kept wide enough to cover it (`coverImageUsage`).
+an extension, so the pack-level list is kept wide enough to cover it (`coverImageUsage`). Packs hold images only: the
+upload form turns a short video into an animated image (`packImageFile`).
 
 Emoji of every other joined room's packs are not in the pickers, but the composer's `:name` suggestions and a typed
 `:shortcode:` find them (`getCustomEmojis`). As a shortcode is resolved by name, they never take one that a

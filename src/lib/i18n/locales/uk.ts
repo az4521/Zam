@@ -537,6 +537,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "packUpload.chooseImage": "Вибрати зображення",
     "packUpload.chooseSound": "Вибрати звук",
     "packUpload.stop": "Зупинити",
+    "packUpload.notAnImage":
+        "Цей файл не є зображенням. Виберіть зображення або відео до 20 секунд і 8 МБ.",
+    "packUpload.imageHint":
+        "Для чіткої картинки беріть щонайменше 128×128 пікселів для емодзі та 512×512 для стікерів. Емодзі та стікери не шифруються навіть у зашифрованих кімнатах, тож ваш сервер їх бачить.",
     "packUpload.failed": "Не вдалося додати файл.",
     "packUpload.volume": "Гучність",
     "packUpload.normalize": "Нормалізувати",

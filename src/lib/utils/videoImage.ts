@@ -15,6 +15,8 @@ const MAX_VIDEO_IMAGE_SECONDS = 20;
 /** Stickers are shown up to 192 CSS px wide, so this stays sharp at 2x. */
 const MAX_SIDE = 384;
 const MAX_FRAMES = 120;
+/** The size the spec asks of stickers, for a video added to a pack. */
+const PACK_MAX_SIDE = 512;
 
 const EBML = [0x1a, 0x45, 0xdf, 0xa3];
 // Major brands of still and animated images, which share MP4's container.
@@ -36,7 +38,10 @@ export function videoMimeOf(bytes: Uint8Array): string | null {
  * If `blob` is a short video, an animated image of it (no sound); otherwise
  * null. Never throws.
  */
-export async function maybeDecodeVideoImage(blob: Blob): Promise<Blob | null> {
+export async function maybeDecodeVideoImage(
+    blob: Blob,
+    maxSide = MAX_SIDE,
+): Promise<Blob | null> {
     if (blob.size > MAX_VIDEO_IMAGE_BYTES) return null;
     try {
         const head = new Uint8Array(await blob.slice(0, 64).arrayBuffer());
@@ -44,7 +49,7 @@ export async function maybeDecodeVideoImage(blob: Blob): Promise<Blob | null> {
         if (!type) return null;
         const { convertVideo } = await import("./animationEncode");
         const image = await convertVideo(blob.slice(0, blob.size, type), {
-            maxSide: MAX_SIDE,
+            maxSide,
             maxFrames: MAX_FRAMES,
             maxDuration: MAX_VIDEO_IMAGE_SECONDS,
         });
@@ -53,4 +58,26 @@ export async function maybeDecodeVideoImage(blob: Blob): Promise<Blob | null> {
         console.warn("Video image decode failed", err);
         return null;
     }
+}
+
+/**
+ * A picked file as an image pack may hold it, or null when it can't be. The
+ * spec accepts what `m.image` does: any image, but no video, so a short video
+ * is made into an animated image. The bytes decide, since a renamed video
+ * claims to be an image.
+ */
+export async function packImageFile(file: File): Promise<File | null> {
+    const head = new Uint8Array(await file.slice(0, 64).arrayBuffer());
+    if (videoMimeOf(head)) {
+        const image = await maybeDecodeVideoImage(file, PACK_MAX_SIDE);
+        if (!image) return null;
+        const name = file.name.replace(/\.[^.]*$/, "");
+        const ext = image.type.split("/")[1] || "webp";
+        return new File([image], `${name}.${ext}`, { type: image.type });
+    }
+    // Some systems give no type for newer formats such as JXL.
+    if (file.type.startsWith("image/")) return file;
+    return !file.type && /\.(jxl|avif|heic|heif|apng|webp)$/i.test(file.name)
+        ? file
+        : null;
 }

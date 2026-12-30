@@ -540,6 +540,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "packUpload.chooseImage": "Elegir imagen",
     "packUpload.chooseSound": "Elegir sonido",
     "packUpload.stop": "Detener",
+    "packUpload.notAnImage":
+        "Ese archivo no es una imagen. Usa una imagen o un vídeo de hasta 20 segundos y 8 MB.",
+    "packUpload.imageHint":
+        "Para que se vea nítido, usa al menos 128×128 píxeles para emojis y 512×512 para stickers. Los emojis y stickers no se cifran, ni siquiera en salas cifradas, así que tu servidor puede verlos.",
     "packUpload.failed": "No se pudo añadir ese archivo.",
     "packUpload.volume": "Volumen",
     "packUpload.normalize": "Normalizar",

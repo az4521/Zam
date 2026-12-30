@@ -17,6 +17,7 @@
         gainToPercent,
         percentToGain,
     } from "$lib/utils/soundVolume";
+    import { packImageFile } from "$lib/utils/videoImage";
     import {
         nameFromFileName,
         packNameProblem,
@@ -211,7 +212,14 @@
         decoded = null;
         loudness = null;
         volumePercent = VOLUME_DEFAULT_PERCENT;
-        const problem = (await checkFile?.(picked)) ?? null;
+        // Packs hold images only (spec): a short video becomes an animated one.
+        const usable = kind === "image" ? await packImageFile(picked) : picked;
+        if (token !== pickToken) return;
+        if (!usable) {
+            fileError = t("packUpload.notAnImage");
+            return;
+        }
+        const problem = (await checkFile?.(usable)) ?? null;
         if (token !== pickToken) return;
         if (problem) {
             fileError = problem;
@@ -220,8 +228,8 @@
         const suggested = nameFromFileName(kind, picked.name);
         if (shouldAutofill(name, autoName)) name = suggested;
         autoName = suggested;
-        file = picked;
-        previewUrl = URL.createObjectURL(picked);
+        file = usable;
+        previewUrl = URL.createObjectURL(usable);
         if (kind === "sound") void measurePick(picked, token);
     }
 
@@ -319,7 +327,9 @@
         <input
             bind:this={fileInput}
             type="file"
-            accept={kind === "image" ? "image/*" : "audio/*"}
+            accept={kind === "image"
+                ? "image/*,video/mp4,video/webm"
+                : "audio/*"}
             class="hidden"
             onchange={onPick}
             disabled={disabled || uploading}
@@ -330,6 +340,10 @@
             </span>
         {/if}
     </div>
+
+    {#if kind === "image"}
+        <p class="text-xs text-zam-textMuted">{t("packUpload.imageHint")}</p>
+    {/if}
 
     {#if file && previewUrl}
         {#if kind === "image"}

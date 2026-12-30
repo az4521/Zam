@@ -550,6 +550,10 @@ export const en = {
     "packUpload.chooseImage": "Choose image",
     "packUpload.chooseSound": "Choose sound",
     "packUpload.stop": "Stop",
+    "packUpload.notAnImage":
+        "That file isn't an image. Use an image, or a video of up to 20 seconds and 8 MB.",
+    "packUpload.imageHint":
+        "For a sharp picture, use at least 128×128 pixels for emoji and 512×512 for stickers. Emoji and stickers aren't encrypted, even in encrypted rooms, so your homeserver can see them.",
     "packUpload.failed": "Couldn't add that file.",
     // Sound volume: PackUploadForm and SoundPackEditor
     "packUpload.volume": "Volume",

@@ -541,6 +541,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "packUpload.chooseImage": "Выбрать изображение",
     "packUpload.chooseSound": "Выбрать звук",
     "packUpload.stop": "Остановить",
+    "packUpload.notAnImage":
+        "Этот файл не изображение. Выберите изображение или видео не длиннее 20 секунд и не больше 8 МБ.",
+    "packUpload.imageHint":
+        "Для чёткой картинки берите не меньше 128×128 пикселей для эмодзи и 512×512 для стикеров. Эмодзи и стикеры не шифруются даже в зашифрованных комнатах, поэтому ваш сервер их видит.",
     "packUpload.failed": "Не удалось добавить файл.",
     "packUpload.volume": "Громкость",
     "packUpload.normalize": "Нормализовать",

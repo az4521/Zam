@@ -544,6 +544,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "packUpload.chooseImage": "Choisir une image",
     "packUpload.chooseSound": "Choisir un son",
     "packUpload.stop": "Arrêter",
+    "packUpload.notAnImage":
+        "Ce fichier n'est pas une image. Utilisez une image, ou une vidéo de 20 secondes et 8 Mo au plus.",
+    "packUpload.imageHint":
+        "Pour une image nette, utilisez au moins 128×128 pixels pour les émojis et 512×512 pour les stickers. Les émojis et stickers ne sont pas chiffrés, même dans les salons chiffrés : votre serveur peut donc les voir.",
     "packUpload.failed": "Impossible d'ajouter ce fichier.",
     "packUpload.volume": "Volume",
     "packUpload.normalize": "Normaliser",

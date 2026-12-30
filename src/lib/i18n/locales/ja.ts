@@ -511,6 +511,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "packUpload.chooseImage": "画像を選択",
     "packUpload.chooseSound": "サウンドを選択",
     "packUpload.stop": "停止",
+    "packUpload.notAnImage":
+        "このファイルは画像ではありません。画像か、20秒・8 MB以内の動画を使用してください。",
+    "packUpload.imageHint":
+        "きれいに表示するには、絵文字は128×128ピクセル以上、ステッカーは512×512ピクセル以上の画像を使用してください。絵文字とステッカーは暗号化されたルームでも暗号化されないため、ホームサーバーから見えます。",
     "packUpload.failed": "ファイルを追加できませんでした。",
     "packUpload.volume": "音量",
     "packUpload.normalize": "正規化",
