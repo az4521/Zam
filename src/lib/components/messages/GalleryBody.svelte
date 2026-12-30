@@ -40,6 +40,7 @@
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import LazyLightbox from "$lib/components/ui/LazyLightbox.svelte";
     import { fullImage, type FullImageSource } from "$lib/actions/fullImage";
+    import { keepParsedSvg } from "$lib/utils/parsedSvgCache";
     import {
         imageMimeHint,
         isSvg,
@@ -551,11 +552,18 @@
                                     data-own-retry
                                     use:fullImage={() => tileOriginal(entry)}
                                     class="w-full h-full object-contain bg-zam-backgroundTertiary"
-                                    onload={(e) =>
-                                        learnAspect(
-                                            entry.key,
-                                            e.currentTarget as HTMLImageElement,
-                                        )}
+                                    onload={(e) => {
+                                        const img =
+                                            e.currentTarget as HTMLImageElement;
+                                        if (
+                                            isSvg(
+                                                entry.media.mimetype,
+                                                entry.media.name,
+                                            )
+                                        )
+                                            keepParsedSvg(img);
+                                        learnAspect(entry.key, img);
+                                    }}
                                     onerror={() => {
                                         if (
                                             !media.encrypted &&

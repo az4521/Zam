@@ -26,6 +26,42 @@ const PNG = b64(0x89, "PNG\r\n\x1a\n");
 const JXL = b64(0xff, 0x0a, 8);
 const HEIC = b64(0, 0, 0, 24, "ftypheic", 0, 0, 0, 0, "mif1heic");
 
+describe("large embedded pictures", () => {
+    // 9 KB of data after a GIF header, all of it base64 letters.
+    const GIF = b64("GIF89a", "\x01\x02\x03".repeat(3000));
+    const uri = `data:image/gif;base64,${GIF}`;
+
+    it("come out whole, wherever they are", async () => {
+        const inner = `<svg ${NS}><image href="${uri}"/></svg>`;
+        const out = await clean(
+            `<style>rect{fill:url('${uri}')}</style>` +
+                `<image href="${uri}"/><image xlink:href='${uri}='/>` +
+                `<image href="data:image/svg+xml;base64,${btoa(inner)}"/>` +
+                `<image href="data:image/svg+xml,${encodeURIComponent(inner)}"/>` +
+                `<image href="data:image/svg+xml,${inner.replace(/[<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}"/>`,
+        );
+        expect(out.split(uri)).toHaveLength(4);
+        const inside = nested(out);
+        expect(inside).toHaveLength(3);
+        for (const svg of inside) expect(svg).toContain(uri);
+        expect(out + inside.join("")).not.toContain("zamHeld");
+    });
+
+    it("never hide a link that follows the data", async () => {
+        const tail = `${uri}/url`;
+        for (const body of [
+            `<style>rect{fill:x;base64,${GIF}/url(${EVIL})}</style>`,
+            `<style>rect{fill:x;base64,${GIF}/url&#40;${EVIL})}</style>`,
+            `<style>rect{fill:x;base64,${GIF}/url<![CDATA[(]]>${EVIL})}</style>`,
+            `<rect style="fill:${tail}(${EVIL})"/>`,
+            `<rect style="fill:${tail}&#x28;${EVIL})"/>`,
+            `<rect style="fill:url(${uri}) /url(${EVIL})"/>`,
+            `<image href="${uri}"/><image href="${EVIL}"/>`,
+        ])
+            expect(await clean(body)).not.toContain("evil.example");
+    });
+});
+
 describe("links in an SVG", () => {
     // Each of these made a browser fetch EVIL when opened as a document, or
     // would in one that supports the syntax.

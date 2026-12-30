@@ -69,6 +69,7 @@
         cacheDecryptedImage,
         cachedDecryptedImage,
     } from "$lib/utils/decryptedImageCache";
+    import { keepParsedSvg } from "$lib/utils/parsedSvgCache";
     import {
         decryptedBlobs,
         type HeldBlob,
@@ -2349,10 +2350,20 @@
             ? (mediaPreviewUrl(learnedMediaPreview(mediaSizeKey)) ?? undefined)
             : undefined,
     );
-    /** onload for an image tile: keep a preview of it for next time. */
+    /** onload for an image tile: keep a preview of it for next time, or an SVG
+     *  itself, which is slow to load again (utils/parsedSvgCache). */
     function keepImagePreview(e: Event): void {
-        if (isSvgImage) return;
+        if (isSvgImage) {
+            keepParsedSvg(e.currentTarget as HTMLImageElement);
+            return;
+        }
         rememberImagePreview(mediaSizeKey, e.currentTarget as HTMLImageElement);
+    }
+    /** onload for a sticker that is an SVG: as keepImagePreview. */
+    function keepSvgSticker(e: Event): void {
+        const info = content?.info as { mimetype?: string } | undefined;
+        if (isSvg(info?.mimetype, content?.body as string | undefined))
+            keepParsedSvg(e.currentTarget as HTMLImageElement);
     }
     const imgInfoW = $derived(
         (content?.info as any)?.w ??
@@ -4337,6 +4348,7 @@
                                         loading="lazy"
                                         data-own-retry
                                         onerror={mediaImgRetry.onError}
+                                        onload={keepSvgSticker}
                                     />
                                 {:else}
                                     <img
@@ -4347,7 +4359,10 @@
                                         loading="lazy"
                                         data-own-retry
                                         onerror={mediaImgRetry.onError}
-                                        onload={learnImageSize(mediaSizeKey)}
+                                        onload={(e) => {
+                                            keepSvgSticker(e);
+                                            learnImageSize(mediaSizeKey)(e);
+                                        }}
                                     />
                                 {/if}
                             {:else if mediaImgRetry.failed}

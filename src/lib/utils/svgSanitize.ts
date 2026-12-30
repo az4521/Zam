@@ -24,6 +24,74 @@ interface CleanContext {
     convertible: Set<string>;
     /** What to write in place of those already converted. */
     converted: ReadonlyMap<string, string>;
+    /** Picture data held out of the text being read (see holdPictureData). */
+    held: Map<string, string>;
+}
+
+// ── Large pictures ──────────────────────────────────────────────────────────
+
+/** Embedded pictures with less data than this stay in the text. */
+const HOLD_MIN_CHARS = 4096;
+/** How much of a held picture stays, to tell its type (see cleanDataUrl). */
+const HOLD_HEAD_CHARS = 88;
+/** How base64 of a GIF, PNG, JPEG or WebP starts. */
+const HELD_PICTURE =
+    /^(?:R0lGOD[dl]|iVBORw0KGgo|\/9j\/|UklGR[A-Za-z0-9+/]{6}XRUJQ)/;
+
+/** Index just past the base64 characters (without `=`) from `at` on. */
+function base64End(text: string, at: number): number {
+    let i = at;
+    for (; i < text.length; i++) {
+        const c = text.charCodeAt(i);
+        const inSet =
+            (c >= 97 && c <= 122) || // a-z
+            (c >= 65 && c <= 90) || // A-Z
+            (c >= 47 && c <= 57) || // / 0-9
+            c === 43; // +
+        if (!inSet) break;
+    }
+    return i;
+}
+
+/**
+ * `text` with the bulk of each large embedded picture replaced by a short
+ * random name, added to `held`. The XML parser spends 17 ms or more per MB on
+ * such data, on the main thread, and nothing in it needs checking.
+ *
+ * Only an unbroken run of base64 characters that a quote or `)` ends is taken,
+ * and its name is made of the same characters, so the text reads the same with
+ * either. In particular the run can't end in the name of a CSS function
+ * (`…/url` before a `(`, however that is written) that cleanCss would miss.
+ */
+function holdPictureData(text: string, held: Map<string, string>): string {
+    const MARK = ";base64,";
+    let out = "";
+    let copied = 0;
+    for (
+        let at = text.indexOf(MARK);
+        at >= 0;
+        at = text.indexOf(MARK, at + MARK.length)
+    ) {
+        const start = at + MARK.length;
+        if (!HELD_PICTURE.test(text.slice(start, start + 24))) continue;
+        const end = base64End(text, start);
+        if (end - start < HOLD_MIN_CHARS) continue;
+        if (!/^={0,2}["')]/.test(text.slice(end, end + 3))) continue;
+        const name = `zamHeld${crypto.getRandomValues(new Uint32Array(4)).join("x")}z`;
+        held.set(name, text.slice(start + HOLD_HEAD_CHARS, end));
+        out += text.slice(copied, start + HOLD_HEAD_CHARS) + name;
+        copied = end;
+    }
+    return copied ? out + text.slice(copied) : text;
+}
+
+/** `text` with the data taken out by holdPictureData put back. */
+function restorePictureData(
+    text: string,
+    held: ReadonlyMap<string, string>,
+): string {
+    if (!held.size) return text;
+    return text.replace(/zamHeld[0-9x]+z/g, (name) => held.get(name) ?? name);
 }
 
 // ── Embedded data ───────────────────────────────────────────────────────────
@@ -425,7 +493,7 @@ function svgRoot(text: string): Element | null {
 
 /** The SVG in `text` cleaned, or null when it holds none. */
 function cleanSvg(text: string, ctx: CleanContext): string | null {
-    const root = svgRoot(text);
+    const root = svgRoot(holdPictureData(text, ctx.held));
     if (!root) return null;
     const outer = current;
     current = ctx;
@@ -446,7 +514,12 @@ function cleanSvg(text: string, ctx: CleanContext): string | null {
         !root.hasAttributeNS(XMLNS_NS, "xlink")
     )
         root.setAttributeNS(XMLNS_NS, "xmlns:xlink", XLINK_NS);
-    return new XMLSerializer().serializeToString(root);
+    // Here for an embedded SVG too: its text is about to become base64, where
+    // the names could no longer be found.
+    return restorePictureData(
+        new XMLSerializer().serializeToString(root),
+        ctx.held,
+    );
 }
 
 /**
@@ -468,6 +541,7 @@ export function sanitizedSvgBlob(
         depth: 0,
         convertible,
         converted,
+        held: new Map(),
     });
     return svg === null ? null : new Blob([svg], { type: SVG });
 }

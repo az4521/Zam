@@ -724,6 +724,14 @@ function logHeal(): void {
 const avatarBlobsCache = new SessionBlobUrlCache(400);
 export const avatarBlobs: BlobUrlCache = avatarBlobsCache;
 
+/**
+ * SVG attachments, cleaned (safeMediaBlob). Cleaning a large one blocks the
+ * page, and a new URL makes the browser parse it again as well, so a timeline
+ * row that scrolls back into view reuses the last one. Few are kept, as an SVG
+ * with an animation in it can be many MB.
+ */
+const svgBlobsCache = new SessionBlobUrlCache(12);
+
 /** Inactive-account switcher avatars, keyed by `${userId} ${src}`. */
 const accountAvatarBlobsCache = new SessionBlobUrlCache(64);
 const accountAvatarKey = (src: string, userId: string) => `${userId} ${src}`;
@@ -1017,8 +1025,9 @@ export function createMediaRetry(
     // Where blobs are kept for reuse. With it, authed media always goes through
     // the token fetch, and a URL fetched before is shown on the first frame
     // (no placeholder), e.g. an avatar whose row is rebuilt when the saved room
-    // is swapped for the live one. Without it each instance owns its blob.
-    shared?: BlobUrlCache,
+    // is swapped for the live one. Without it each instance owns its blob,
+    // except that SVGs are always shared (svgBlobsCache).
+    sharedBlobs?: BlobUrlCache,
 ): MediaRetry {
     let effective = $state<string | null | undefined>(undefined);
     let failed = $state(false);
@@ -1026,6 +1035,10 @@ export function createMediaRetry(
     let blobUrl: string | null = null;
     // The hold on a shared blob while this instance shows it.
     let releaseShared: (() => void) | null = null;
+    /** Where the current src's blob is shared, if anywhere. */
+    const sharedCache = (): BlobUrlCache | undefined =>
+        sharedBlobs ??
+        (isSvgMimeType(getMimeHint?.()) ? svgBlobsCache : undefined);
     let tried = false;
     // Bumped when the src changes or the component goes away, so a fetch or
     // timer started for an older state does nothing when it lands.
@@ -1051,6 +1064,7 @@ export function createMediaRetry(
         pending = true;
         waitingSrc = null;
         const hint = getMimeHint?.();
+        const shared = sharedCache();
         // A failure rejects inside the cache so it is not remembered: the next
         // attempt fetches again.
         const result: Promise<MediaBlobResult> = shared
@@ -1123,6 +1137,10 @@ export function createMediaRetry(
             failed = false;
             pending = false;
             tried = false;
+            const shared = sharedCache();
+            // An SVG always goes this way: it is cleaned there, and pictures
+            // inside it that this browser can't show are converted. An <img>
+            // would leave those blank without any error (see safeMediaBlob).
             if (s && shared && isAuthedMediaUrl(s)) {
                 const hit = shared.peek(s);
                 if (hit) {
@@ -1138,14 +1156,7 @@ export function createMediaRetry(
             }
             // No worker adding the token yet: an <img> would only 401 and
             // land in onError anyway, so go straight to the authed fetch.
-            // An SVG always goes that way: it is cleaned there, and pictures
-            // inside it that this browser can't show are converted. An <img>
-            // would leave those blank without any error (see safeMediaBlob).
-            if (
-                s &&
-                (!swMediaAuth.ready || isSvgMimeType(getMimeHint?.())) &&
-                isAuthedMediaUrl(s)
-            ) {
+            if (s && !swMediaAuth.ready && isAuthedMediaUrl(s)) {
                 effective = undefined;
                 tried = true;
                 startAuthed(s, gen);
@@ -1275,6 +1286,7 @@ const healCache = new SessionBlobUrlCache(200, isHealUrlInUse);
 onSessionTeardown(() => {
     shrunk.clear();
     avatarBlobsCache.clear();
+    svgBlobsCache.clear();
     accountAvatarBlobsCache.clear();
     frames.clear();
     healCache.clear();

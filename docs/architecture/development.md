@@ -9,6 +9,10 @@
 - An SVG from anyone else (or from the user's disk) must never cause a network request. Wrap it with
   `safeMediaBlob()` / `previewBlobOf()` before `createObjectURL`; `utils/svgSanitize.ts` writes back only
   `#id` links and embedded data. Extend it by allowing a form it can prove safe, never by blocking one.
+- **Large SVGs** (an animation embedded as base64) block the main thread both when cleaned and when the
+  browser parses them, which it does again for every new URL. A remounted row must reuse the URL
+  (`svgBlobsCache` in `mediaAuth.svelte.ts`, `decryptedBlobs`), and `utils/parsedSvgCache.ts` keeps the
+  last few parsed.
 - **A production-only CSP** (`svelte.config.js`) is the backstop. The load-bearing directive is
   `script-src` without `unsafe-inline`. It is applied at build time only, so a dev-server test
   proves nothing about it.

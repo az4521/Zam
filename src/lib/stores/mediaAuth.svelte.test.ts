@@ -944,6 +944,31 @@ describe("transient media failures", () => {
         expect(avatarBlobs.peek(MEDIA + "teardown-avatar")).toBeUndefined();
         expect(revokeSpy).toHaveBeenCalledWith(url);
     });
+
+    it("reuses an SVG's blob when its row is mounted again", async () => {
+        const mount = () => {
+            let r!: MediaRetry;
+            const stop = $effect.root(() => {
+                r = createMediaRetry(
+                    () => MEDIA + "remounted-svg",
+                    () => "image/svg+xml",
+                );
+            });
+            flushSync();
+            return { retry: r, stop };
+        };
+        fetchMock.mockClear();
+        const first = mount();
+        await vi.waitFor(() => expect(first.retry.src).toMatch(/^blob:/));
+        const url = first.retry.src;
+        first.stop();
+
+        // At once, with no second download.
+        const second = mount();
+        expect(second.retry.src).toBe(url);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        second.stop();
+    });
 });
 
 describe("accountMediaBlobUrl", () => {
