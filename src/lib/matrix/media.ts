@@ -23,7 +23,8 @@ import { stripLocationMetadata } from "$lib/utils/stripMetadata";
 import type { ReusableMedia } from "$lib/matrix/favouriteFile";
 import { withRandomFileName } from "$lib/utils/randomFileName";
 import { gifToGifv } from "$lib/utils/gifToGifv";
-import { isMidiAttachment, midiSendMimetype } from "$lib/utils/midi";
+import { isMidiAttachment } from "$lib/utils/midi";
+import { audioSendMimetype, isMatroskaAudio } from "$lib/utils/matroskaAudio";
 import { createImageThumbnail } from "$lib/utils/imageThumbnail";
 import { runOffThread } from "$lib/utils/uploadPrep";
 import { buildGalleryContent, toGalleryItem } from "$lib/utils/gallery";
@@ -436,9 +437,12 @@ export async function prepareMediaUpload(
     const inferredImageMime = imageMimeHint(file.type, file.name);
     const isImage =
         file.type.startsWith("image/") || inferredImageMime !== undefined;
-    const isVideo = file.type.startsWith("video/");
-    // A .mid the browser typed as nothing (or octet-stream) still goes as audio.
+    // A .mid or .mka the browser typed as nothing (or octet-stream) still goes
+    // as audio, and so does a .mka it took for a video.
+    const isMka = isMatroskaAudio(file.type, file.name);
+    const isVideo = file.type.startsWith("video/") && !isMka;
     const isAudio =
+        isMka ||
         file.type.startsWith("audio/") ||
         isMidiAttachment(file.type, file.name);
     const msgtype = isImage
@@ -492,7 +496,7 @@ export async function prepareMediaUpload(
     });
 
     const info: Record<string, unknown> = {
-        mimetype: midiSendMimetype(
+        mimetype: audioSendMimetype(
             uploadType || toUpload.type || file.type,
             file.name,
         ),

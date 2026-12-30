@@ -92,6 +92,8 @@ const EXT_BY_MIME: Record<string, string> = {
     "video/quicktime": "mov",
     "audio/mpeg": "mp3",
     "audio/ogg": "ogg",
+    "audio/x-matroska": "mka",
+    "audio/matroska": "mka",
     "application/pdf": "pdf",
 };
 

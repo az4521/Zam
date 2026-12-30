@@ -250,6 +250,7 @@
     import { parseVoiceContent } from "$lib/utils/voiceMessage";
     import { parseSoundMessage } from "$lib/utils/soundMessage";
     import { isMidiAttachment } from "$lib/utils/midi";
+    import { isMatroskaAudio } from "$lib/utils/matroskaAudio";
     import {
         isTrackerAttachment,
         trackerUrlToWavUrl,
@@ -2925,10 +2926,19 @@
             mediaFilename,
         ),
     );
-    const audioPlayable = $derived(
-        msgtype === "m.audio" ||
-            (msgtype === "m.file" && (audioIsTracker || audioIsMidi)),
+    // So is a .mka, which many systems don't know. Its codec may be one the
+    // browser can't play, so the download card stays too.
+    const fileHasAudioPlayer = $derived(
+        msgtype === "m.file" &&
+            (audioIsTracker ||
+                audioIsMidi ||
+                isMatroskaAudio(
+                    (content?.info as { mimetype?: string } | undefined)
+                        ?.mimetype,
+                    mediaFilename,
+                )),
     );
+    const audioPlayable = $derived(msgtype === "m.audio" || fileHasAudioPlayer);
 
     /**
      * Save the attachment as it was sent, decrypted if need be. The audio
@@ -4026,6 +4036,11 @@
                                 autoplay
                                 use:rememberVolume
                                 src={audioBlobUrl}
+                                onerror={() => {
+                                    // A codec this browser can't play.
+                                    audioBlobUrl = null;
+                                    audioFailed = true;
+                                }}
                                 class="w-full h-8"
                             ></audio>
                         {:else}
@@ -4814,7 +4829,7 @@
                                     />
                                 {/await}
                             {/if}
-                            {#if audioIsTracker || audioIsMidi}
+                            {#if fileHasAudioPlayer}
                                 {@render audioCard()}
                             {/if}
                             <!-- svelte-ignore a11y_no_static_element_interactions -->
