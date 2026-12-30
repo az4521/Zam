@@ -10,6 +10,10 @@ import {
 } from "$lib/utils/jxl";
 import { heifFallbackUrl, maybeDecodeHeif } from "$lib/utils/heif";
 import { logSync } from "$lib/matrix/syncLog";
+import {
+    MAX_VIDEO_IMAGE_BYTES,
+    maybeDecodeVideoImage,
+} from "$lib/utils/videoImage";
 import { isSvgMimeType, safeMediaBlob } from "$lib/utils/attachmentMime";
 import { downscaleImage } from "$lib/utils/tileImage";
 import { BlobUrlCache } from "$lib/utils/blobUrlCache";
@@ -194,8 +198,10 @@ export interface MediaFailure {
     retryAfterMs?: number;
 }
 
+// `original`: `raw` is the original file, fetched because its thumbnail failed.
 type FetchedMediaBlob =
-    { ok: true; raw: Blob } | ({ ok: false } & MediaFailure);
+    | { ok: true; raw: Blob; original?: boolean }
+    | ({ ok: false } & MediaFailure);
 
 /**
  * How long a 429 or 503 asked us to wait: the Retry-After header, else a
@@ -277,10 +283,15 @@ async function fetchAuthedOrDownloadFallback(
                     .split(";")[0]
                     .trim()
                     .toLowerCase();
-                if (ct.startsWith("video/") || ct.startsWith("audio/")) {
+                // A small video may be an emoji or sticker (utils/videoImage).
+                if (
+                    ct.startsWith("audio/") ||
+                    (ct.startsWith("video/") &&
+                        second.raw.size > MAX_VIDEO_IMAGE_BYTES)
+                ) {
                     return { ok: false, transient: false };
                 }
-                return { ok: true, raw: second.raw };
+                return { ok: true, raw: second.raw, original: true };
             }
             return failedFetch(second.res);
         }
@@ -290,31 +301,69 @@ async function fetchAuthedOrDownloadFallback(
 
 async function maybeDecodeFallbackImage(blob: Blob): Promise<Blob> {
     return (
-        (await maybeDecodeJxl(blob)) ?? (await maybeDecodeHeif(blob)) ?? blob
+        (await maybeDecodeJxl(blob)) ??
+        (await maybeDecodeHeif(blob)) ??
+        (await shrinkSlot(() => maybeDecodeVideoImage(blob))) ??
+        blob
     );
+}
+
+/** An object URL an `<img>` can show for a fetched file, or a permanent
+ *  failure when it turns out to be a video that isn't an emoji or sticker. */
+async function fetchedImageResult(
+    fetched: { raw: Blob; original?: boolean },
+    mimetype = fetched.raw.type,
+): Promise<MediaBlobResult> {
+    const image = await maybeDecodeFallbackImage(
+        await safeMediaBlob(fetched.raw, mimetype),
+    );
+    if (fetched.original && image.type.startsWith("video/"))
+        return { url: null, transient: false };
+    return { url: URL.createObjectURL(image) };
+}
+
+/** As fallbackDecodedUrl, for a short video. */
+async function videoFallbackUrl(
+    src: string,
+    init?: RequestInit,
+): Promise<string | null> {
+    try {
+        const res = await fetch(src, init);
+        if (!res.ok) return null;
+        const blob = await res.blob();
+        const image = await shrinkSlot(() => maybeDecodeVideoImage(blob));
+        return image ? URL.createObjectURL(image) : null;
+    } catch {
+        return null;
+    }
 }
 
 /**
  * Re-fetch a local or plain image URL that `<img>` failed to decode and
- * transcode it if it is JXL or HEIF/HEIC. The caller owns the returned URL.
+ * transcode it if it is JXL, HEIF/HEIC or a short video. The caller owns the
+ * returned URL.
  */
 export async function fallbackDecodedUrl(
     src: string,
     init?: RequestInit,
 ): Promise<string | null> {
     return (
-        (await jxlFallbackUrl(src, init)) ?? (await heifFallbackUrl(src, init))
+        (await jxlFallbackUrl(src, init)) ??
+        (await heifFallbackUrl(src, init)) ??
+        (await videoFallbackUrl(src, init))
     );
 }
 
 /**
  * Fetch authed media with the token → object URL, or why it isn't available.
  * JXL and HEIF/HEIC bytes are transcoded where the engine can't decode them,
- * since that is also why such an `<img>` errors in the first place.
+ * since that is also why such an `<img>` errors in the first place. So are
+ * short videos, unless the URL is for a `<video>` or `<audio>` (`player`).
  */
 export async function authedMediaBlobResult(
     src: string,
     mimeHint?: string,
+    player = false,
 ): Promise<MediaBlobResult> {
     const c = mediaCreds();
     if (!c || !isAuthedMediaUrl(src)) return { url: null, transient: false };
@@ -330,13 +379,12 @@ export async function authedMediaBlobResult(
         // Servers often send SVG as octet-stream; the event's declared type
         // then decides, still through the same sanitizer.
         const untyped = !raw.type || raw.type === "application/octet-stream";
-        const blob = await safeMediaBlob(
-            raw,
-            untyped && mimeHint ? mimeHint : raw.type,
-        );
-        return {
-            url: URL.createObjectURL(await maybeDecodeFallbackImage(blob)),
-        };
+        const mimetype = untyped && mimeHint ? mimeHint : raw.type;
+        if (player) {
+            const blob = await safeMediaBlob(raw, mimetype);
+            return { url: URL.createObjectURL(blob) };
+        }
+        return await fetchedImageResult(fetched, mimetype);
     } catch {
         return { url: null, transient: false };
     }
@@ -442,10 +490,7 @@ export async function accountMediaBlobResult(
     }
 
     try {
-        const blob = await safeMediaBlob(fetched.raw);
-        return {
-            url: URL.createObjectURL(await maybeDecodeFallbackImage(blob)),
-        };
+        return await fetchedImageResult(fetched);
     } catch {
         return { url: null, transient: false };
     }
@@ -1245,10 +1290,18 @@ onSessionTeardown(() => {
 // Set inside the cache loader, which can only throw.
 const healFailures = new Map<string, MediaFailure>();
 
-async function healedBlobResult(src: string): Promise<MediaBlobResult> {
+/** Cache key of a healed URL. A short video is turned into an image for an
+ *  `<img>` but not for a player, so the two are kept apart. */
+const healKey = (src: string, player: boolean) =>
+    player ? `player ${src}` : src;
+
+async function healedBlobResult(
+    src: string,
+    player = false,
+): Promise<MediaBlobResult> {
     healFailures.delete(src);
     const url = await healCache
-        .get(src, async () => {
+        .get(healKey(src, player), async () => {
             if (isLocalUrl(src)) {
                 const local = await fallbackDecodedUrl(src);
                 if (!local) {
@@ -1257,7 +1310,7 @@ async function healedBlobResult(src: string): Promise<MediaBlobResult> {
                 }
                 return local;
             }
-            const res = await authedMediaBlobResult(src);
+            const res = await authedMediaBlobResult(src, undefined, player);
             if (res.url !== null) return res.url;
             const { url: _url, ...failure } = res;
             healFailures.set(src, failure);
@@ -1398,6 +1451,11 @@ function guardedAttr(el: Element, name: string): string | null {
     return null;
 }
 
+/** Whether the attribute is a player's own media, not an image. */
+function isPlayerSrc(el: Element, attr: string): boolean {
+    return attr === "src" && el instanceof HTMLMediaElement;
+}
+
 /** Whether the element must not request this URL itself. */
 function needsTokenFetch(value: unknown): value is string {
     if (typeof value !== "string" || !value) return false;
@@ -1441,7 +1499,7 @@ function guardAssign(el: Element, attr: string, value: unknown): boolean {
     const map = state ?? new Map<string, GuardEntry>();
     if (!state) guardState.set(el, map);
     if (el instanceof HTMLImageElement) el.dataset.mediaHealed = url;
-    const ready = healCache.peek(url);
+    const ready = healCache.peek(healKey(url, isPlayerSrc(el, attr)));
     if (ready) {
         map.set(attr, { url, raw: ready, pending: false });
         setRaw(el, attr, ready);
@@ -1480,7 +1538,7 @@ function fetchForGuard(el: Element, attr: string, entry: GuardEntry): void {
         stopOnline?.();
         stopOnline = null;
         if (!stillWanted()) return;
-        healedBlobResult(entry.url).then((res) => {
+        healedBlobResult(entry.url, isPlayerSrc(el, attr)).then((res) => {
             if (!stillWanted()) return;
             if (res.url !== null) {
                 settle(res.url);
