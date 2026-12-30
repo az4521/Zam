@@ -7,6 +7,7 @@ import {
 import { openModal, clearModalIfOwner } from "$lib/stores/interface.svelte";
 import { navigateToRoom } from "$lib/stores/rooms.svelte";
 import { getDraft, setDraft } from "$lib/stores/composerDrafts.svelte";
+import { isSvg } from "$lib/utils/attachmentMime";
 import { composerInsertText } from "$lib/utils/composerInsert";
 import { addQueuedFile } from "$lib/stores/composerFileQueue.svelte";
 import { hostBridge } from "$lib/plugins/hostBridge";
@@ -81,7 +82,9 @@ function stageShare(roomId: string, text: string, files: File[]): void {
             roomId,
             f,
             f.name || "file",
-            f.type.startsWith("image/") ? URL.createObjectURL(f) : null,
+            f.type.startsWith("image/") && !isSvg(f.type, f.name)
+                ? URL.createObjectURL(f)
+                : null,
         );
     }
 }

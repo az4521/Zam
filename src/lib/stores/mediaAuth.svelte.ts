@@ -2,12 +2,7 @@ import { untrack } from "svelte";
 import { getActiveAccount } from "$lib/stores/accounts.svelte";
 import { accountFetch, accountsAreIsolated } from "$lib/accountFetch";
 import { withUsableToken } from "$lib/inactiveAccountTokens";
-import {
-    hasNativeJxl,
-    jxlFallbackUrl,
-    lacksNativeJxl,
-    maybeDecodeJxl,
-} from "$lib/utils/jxl";
+import { hasNativeJxl, jxlFallbackUrl, maybeDecodeJxl } from "$lib/utils/jxl";
 import { heifFallbackUrl, maybeDecodeHeif } from "$lib/utils/heif";
 import { logSync } from "$lib/matrix/syncLog";
 import {
@@ -1143,12 +1138,12 @@ export function createMediaRetry(
             }
             // No worker adding the token yet: an <img> would only 401 and
             // land in onError anyway, so go straight to the authed fetch.
-            // An SVG goes that way too where JXL needs decoding: a JXL inside
-            // it would be left blank without any error (see safeMediaBlob).
+            // An SVG always goes that way: it is cleaned there, and pictures
+            // inside it that this browser can't show are converted. An <img>
+            // would leave those blank without any error (see safeMediaBlob).
             if (
                 s &&
-                (!swMediaAuth.ready ||
-                    (lacksNativeJxl() && isSvgMimeType(getMimeHint?.()))) &&
+                (!swMediaAuth.ready || isSvgMimeType(getMimeHint?.())) &&
                 isAuthedMediaUrl(s)
             ) {
                 effective = undefined;

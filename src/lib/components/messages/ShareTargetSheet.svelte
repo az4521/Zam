@@ -4,6 +4,7 @@
     import { X, ArrowLeft, Image as ImageIcon, FileText } from "lucide-svelte";
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
     import Portal from "$lib/components/ui/Portal.svelte";
+    import { previewBlobOf } from "$lib/utils/attachmentMime";
     import { shareFileRows } from "$lib/utils/shareFileRows";
     import {
         SHARE_MAX_FILES,
@@ -54,16 +55,24 @@
         const files =
             p && p.kind === "files" ? (p.files as File[]) : ([] as File[]);
         const rows = shareFileRows(files);
-        const built: PreviewRow[] = rows.map((r, i) => ({
-            ...r,
-            url:
-                r.isImage && files[i] instanceof File
-                    ? URL.createObjectURL(files[i])
-                    : null,
-        }));
-        previews = built;
+        previews = rows.map((r) => ({ ...r, url: null }));
+        const urls: string[] = [];
+        let gone = false;
+        rows.forEach((r, i) => {
+            const file = files[i];
+            if (!r.isImage || !(file instanceof File)) return;
+            void previewBlobOf(file)
+                .then((blob) => {
+                    if (gone) return;
+                    const url = URL.createObjectURL(blob);
+                    urls.push(url);
+                    previews[i].url = url;
+                })
+                .catch((err) => console.warn("Share preview failed:", err));
+        });
         return () => {
-            for (const b of built) if (b.url) URL.revokeObjectURL(b.url);
+            gone = true;
+            for (const url of urls) URL.revokeObjectURL(url);
         };
     });
 

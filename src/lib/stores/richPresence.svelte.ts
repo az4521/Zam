@@ -7,6 +7,7 @@ import {
     uploadContent,
 } from "$lib/matrix/client";
 import { auth } from "$lib/stores/auth.svelte";
+import { safeMediaBlob } from "$lib/utils/attachmentMime";
 import { requestProfile } from "$lib/stores/profileFields.svelte";
 import { forgetGames, noteGame } from "$lib/stores/runningGames";
 import {
@@ -1118,7 +1119,7 @@ async function prepareImage(type: string, data: Uint8Array): Promise<File> {
         const source = new Blob([data as BlobPart], { type });
         const bitmap =
             type === "image/svg+xml"
-                ? await rasterizeSvg(source)
+                ? await rasterizeSvg(await safeMediaBlob(source))
                 : await createImageBitmap(source);
         const scale = Math.min(
             1,

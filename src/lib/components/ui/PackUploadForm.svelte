@@ -17,6 +17,7 @@
         gainToPercent,
         percentToGain,
     } from "$lib/utils/soundVolume";
+    import { previewBlobOf } from "$lib/utils/attachmentMime";
     import { packImageFile } from "$lib/utils/videoImage";
     import {
         nameFromFileName,
@@ -220,6 +221,7 @@
             return;
         }
         const problem = (await checkFile?.(usable)) ?? null;
+        const preview = await previewBlobOf(usable);
         if (token !== pickToken) return;
         if (problem) {
             fileError = problem;
@@ -229,7 +231,7 @@
         if (shouldAutofill(name, autoName)) name = suggested;
         autoName = suggested;
         file = usable;
-        previewUrl = URL.createObjectURL(usable);
+        previewUrl = URL.createObjectURL(preview);
         if (kind === "sound") void measurePick(picked, token);
     }
 

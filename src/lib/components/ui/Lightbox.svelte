@@ -369,7 +369,9 @@
                 err instanceof StorageFullError ||
                 encryptedFile ||
                 !/^https?:/i.test(src) ||
-                isAuthedMediaUrl(src)
+                isAuthedMediaUrl(src) ||
+                // Opened as a page, an SVG loads whatever it links to.
+                isSvg(mimetype, name)
             ) {
                 showErrorToast(
                     saveErrorText(

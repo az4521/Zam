@@ -263,7 +263,7 @@ describe("sanitizedSvgBlob embedded data", () => {
                 const out = await clean(
                     `<style>@font-face{font-family:a;src:${src} format("woff2")}</style><text font-family="a">x</text>`,
                 );
-                expect(out).toContain(src);
+                expect(out).toContain(`url("data:${type};base64,d09GMgAB")`);
             }
         }
     });

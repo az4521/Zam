@@ -85,6 +85,27 @@ describe("previews", () => {
         expect(of("")).toBeNull();
     });
 
+    it("show a cleaned copy of an SVG, and send the file as it is", async () => {
+        const create = vi.fn((_: Blob) => "blob:svg");
+        URL.createObjectURL = create as typeof URL.createObjectURL;
+        const file = new File(
+            [
+                '<svg xmlns="http://www.w3.org/2000/svg"><image href="https://evil.example/x"/><rect/></svg>',
+            ],
+            "a.svg",
+            { type: "image/svg+xml" },
+        );
+        expect(previewUrlFor(file)).toBeNull();
+        addQueuedFile(A, file, "a.svg", null);
+        await vi.waitFor(() =>
+            expect(getFileQueue(A)[0].previewUrl).toBe("blob:svg"),
+        );
+        const shown = await create.mock.calls[0][0].text();
+        expect(shown).toContain("<rect");
+        expect(shown).not.toContain("evil");
+        expect(getFileQueue(A)[0].file).toBe(file);
+    });
+
     it("can be dropped once, revoking the URL", () => {
         const item = addQueuedFile(A, makeFile(), "a", "blob:a");
         dropQueuedFilePreview(A, item.id);

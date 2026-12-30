@@ -12,7 +12,7 @@
 // through here, so a preview URL can't be leaked by a caller that forgets.
 
 import type { ReusableMedia } from "$lib/matrix/favouriteFile";
-import { imageMimeHint } from "$lib/utils/attachmentMime";
+import { imageMimeHint, isSvg, previewBlobOf } from "$lib/utils/attachmentMime";
 import {
     attachmentStill,
     THUMBNAIL_MIN_SOURCE_BYTES,
@@ -54,8 +54,10 @@ Object.freeze(EMPTY);
 
 let nextId = 0;
 
-/** A preview URL for `addQueuedFile`, which then owns revoking it. */
+/** A preview URL for `addQueuedFile`, which then owns revoking it. Null for an
+ *  SVG: addQueuedFile makes that one itself, as it has to be cleaned first. */
 export function previewUrlFor(file: File): string | null {
+    if (isSvg(file.type, file.name)) return null;
     return /^(image|video)\//.test(file.type) ||
         imageMimeHint(file.type, file.name) !== undefined
         ? URL.createObjectURL(file)
@@ -98,7 +100,24 @@ export function addQueuedFile(
         [roomId]: [...(queueState.queues[roomId] ?? []), item],
     };
     if (item.thumbnailPending) void addThumbnail(roomId, item);
+    if (!previewUrl && isSvg(file.type, file.name))
+        void addSvgPreview(roomId, item);
     return item;
+}
+
+async function addSvgPreview(
+    roomId: string,
+    { id, file }: QueuedFile,
+): Promise<void> {
+    const blob = await previewBlobOf(file).catch(() => null);
+    if (!blob || !isSvg(blob.type)) return;
+    const queue = queueState.queues[roomId];
+    if (!queue?.some((q) => q.id === id)) return;
+    const previewUrl = URL.createObjectURL(blob);
+    queueState.queues = {
+        ...queueState.queues,
+        [roomId]: queue.map((q) => (q.id === id ? { ...q, previewUrl } : q)),
+    };
 }
 
 async function addThumbnail(

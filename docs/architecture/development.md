@@ -6,6 +6,9 @@
   rendered with `{@html}`; route everything through `sanitizeMatrixHtml()` (DOMPurify with a Matrix
   allowlist) and never `{@html}` a raw reaction key. The plain-text path is safe only because it
   escapes before converting — keep that invariant.
+- An SVG from anyone else (or from the user's disk) must never cause a network request. Wrap it with
+  `safeMediaBlob()` / `previewBlobOf()` before `createObjectURL`; `utils/svgSanitize.ts` writes back only
+  `#id` links and embedded data. Extend it by allowing a form it can prove safe, never by blocking one.
 - **A production-only CSP** (`svelte.config.js`) is the backstop. The load-bearing directive is
   `script-src` without `unsafe-inline`. It is applied at build time only, so a dev-server test
   proves nothing about it.
