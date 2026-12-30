@@ -4,6 +4,38 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.70.10
+
+🔒 **Security and privacy**
+
+- **Choose the route your pushes take**, in the notification settings, for UnifiedPush and browser notifications. Zam shows the servers in use and what each of them can read. If your homeserver supports it, pushes can come from it directly and encrypted, so nobody in between can read them. Automatic picks that route where it works.
+- **UnifiedPush messages can be encrypted on Linux too.** Before, they always went through a Matrix gateway unencrypted. They never contain message text.
+- **See who shared the key to an earlier message.** An inviter can share the keys to a room's earlier encrypted messages with you. The shield on such a message now names them, and you can press it to read its text on a touchscreen. The invite panel and the history setting also say that earlier messages may be shared.
+
+✨ **New**
+
+- **Turn short videos into emoji and stickers.** An MP4 or WebM of up to 20 seconds and 8 MB becomes an animated image when you add it to a pack.
+- **Recently used emoji sync with other Matrix apps** that support the standard list. Your current list is moved over.
+- **Emoji with the same name in two packs can both be used.** The second one gets the pack's name added, like `:cat/my_pack:`.
+- **Rotate placed stickers all the way around.**
+
+🔄 **Changed**
+
+- **Emoji and sticker packs follow the Matrix standard**, so they work better with other apps. New names can only have letters, numbers, underscores and hyphens. Old names still work.
+- **Corners are rounded the same way everywhere**, and a theme's CSS can change them.
+- **The chat button in a call is an icon again**, like the buttons next to it.
+- **Calls ask your homeserver for its call servers first**, the way newer Matrix versions do it. The older way still works.
+
+🐛 **Fixed**
+
+- **The chat no longer jumps while you scroll back on iPhones**, and images keep their space while they load there and in other WebKit browsers. Thanks to geoffder for fixing it.
+- **You can leave a full screen widget again on desktop**, with the exit button or Escape.
+- **Emoji and stickers that are MP4 or WebM videos are shown** instead of a broken image.
+- **SVG pictures keep the fonts and the JXL and AVIF pictures inside them.**
+- **A slow or failed transfer of message keys no longer stops an invite** or makes joining a room look failed. A failed download is tried again.
+- **Joining an encrypted room by its address after an invite gets the shared keys too**, so you can read its earlier messages.
+- **The settings recognise invite blocking on servers with Matrix 1.18** and no longer say that only Zam hides the invites.
+
 ## v1.70.9
 
 ✨ **New**
