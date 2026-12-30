@@ -250,7 +250,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.keepRoomListOpen": "ルーム一覧を開いたままにする",
     "appearanceSettings.roomListStyle": "ルーム一覧のスタイル",
     "appearanceSettings.roomListStyleHint":
-        "スペース順のチャンネル、または最新の活動順の一覧",
+        "アイコンまたはルームの画像で表示します。並び順はルーム一覧のメニューで設定します。",
     "appearanceSettings.roomListChannels": "チャンネル",
     "appearanceSettings.roomListClassic": "クラシック",
     "appearanceSettings.roomListClassicNames": "クラシック（メッセージなし）",

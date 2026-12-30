@@ -248,7 +248,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.keepRoomListOpen": "Тримати список кімнат відкритим",
     "appearanceSettings.roomListStyle": "Вигляд списку кімнат",
     "appearanceSettings.roomListStyleHint":
-        "Канали в порядку простору або спільний список за активністю",
+        "Зі значками або зображеннями кімнат. Порядок задається в меню списку кімнат.",
     "appearanceSettings.roomListChannels": "Канали",
     "appearanceSettings.roomListClassic": "Класичний",
     "appearanceSettings.roomListClassicNames": "Класичний, без повідомлень",

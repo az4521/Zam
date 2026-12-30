@@ -250,7 +250,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.keepRoomListOpen": "Не закрывать список комнат",
     "appearanceSettings.roomListStyle": "Вид списка комнат",
     "appearanceSettings.roomListStyleHint":
-        "Каналы в порядке пространства или общий список по активности",
+        "Со значками или картинками комнат. Порядок задаётся в меню списка комнат.",
     "appearanceSettings.roomListChannels": "Каналы",
     "appearanceSettings.roomListClassic": "Классический",
     "appearanceSettings.roomListClassicNames": "Классический, без сообщений",

@@ -227,7 +227,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.keepRoomListOpen": "保持房间列表打开",
     "appearanceSettings.roomListStyle": "房间列表样式",
     "appearanceSettings.roomListStyleHint":
-        "按空间顺序显示频道，或按最近活动显示单一列表",
+        "显示图标或房间图片。排序方式在房间列表的菜单中设置。",
     "appearanceSettings.roomListChannels": "频道",
     "appearanceSettings.roomListClassic": "经典",
     "appearanceSettings.roomListClassicNames": "经典（不显示消息）",
