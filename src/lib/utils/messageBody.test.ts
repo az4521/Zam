@@ -26,6 +26,24 @@ describe("buildFormattedBody", () => {
         expect(r.mentionedUserIds).toEqual([]);
     });
 
+    it("sends custom emoji whose name has a dash", () => {
+        const customEmojis = [{ shortcode: "my-cat", mxcUrl: "mxc://hs/cat" }];
+        const { html } = buildFormattedBody("hi :my-cat:", {
+            ...empty,
+            customEmojis,
+        });
+        expect(html).toContain('src="mxc://hs/cat" alt="my-cat"');
+        expect(emoticonsFromHtml(html)).toEqual(customEmojis);
+    });
+
+    it("sends a custom emoji right after an unfinished name", () => {
+        const { html } = buildFormattedBody(":sm:cat:", {
+            ...empty,
+            customEmojis: [{ shortcode: "cat", mxcUrl: "mxc://hs/cat" }],
+        });
+        expect(html).toMatch(/^:sm<img [^>]*alt="cat"[^>]*>$/);
+    });
+
     it("substitutes a mention token present in the text", () => {
         const r = buildFormattedBody("hi @alice", {
             mentions: new Map([["@alice", "@alice:hs"]]),
