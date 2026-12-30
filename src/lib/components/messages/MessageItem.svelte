@@ -4410,7 +4410,7 @@
                                 {#if spoilerHidden}
                                     <button
                                         type="button"
-                                        class="absolute inset-x-0 bottom-0 top-1 z-10 flex items-center justify-center rounded-lg bg-zam-backgroundDark text-sm font-bold uppercase tracking-wide text-zam-textPrimary hover:bg-hover"
+                                        class="absolute inset-x-0 bottom-0 top-1 z-10 flex items-center justify-center rounded-lg bg-[var(--zam-spoiler-bg)] text-sm font-bold uppercase tracking-wide text-zam-textPrimary hover:brightness-110"
                                         aria-label={t(
                                             "messageItem.revealSpoiler",
                                         )}

@@ -217,7 +217,7 @@ describe("18-token expansion", () => {
         expect(DEFAULT_THEME_COLORS.amoled.backgroundSecondary).toBe("#000000");
         expect(DEFAULT_THEME_COLORS.amoled.backgroundTertiary).toBe("#000000");
         expect(DEFAULT_THEME_COLORS.amoled.divider).toBe("#23262c");
-        expect(DEFAULT_THEME_COLORS.amoled.spoilerBackground).toBe("#000000");
+        expect(DEFAULT_THEME_COLORS.amoled.spoilerBackground).toBe("#363a43");
         expect(DEFAULT_THEME_COLORS.amoled.link).toBe("#8fa1e2");
         expect(DEFAULT_THEME_COLORS.amoled.warning).toBe("#faa61a");
     });

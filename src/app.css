@@ -310,8 +310,9 @@ html,
     /* Divider visible against pure black */
     --zam-divider: #23262c;
 
-    /* Spoiler cover on true black */
-    --zam-spoiler-bg: #000000;
+    /* Spoiler cover: lighter than the hover and selected shades and the
+       neutral bubble, so it shows on all of them */
+    --zam-spoiler-bg: #363a43;
 
     --zam-own-bubble: var(--zam-accent-fill);
     /* The tertiary surface is #000 too, so the neutral bubble would vanish
@@ -1409,12 +1410,11 @@ details[open] > summary > .disclosure-arrow {
     object-fit: contain;
 }
 
+/* See-through: the writer must be able to read what they are editing. */
 .composer-editor .composer-spoiler {
     padding: 0 3px;
     border-radius: var(--zam-radius-inline);
-    color: transparent;
-    background-color: var(--zam-spoiler-bg);
-    text-shadow: none;
+    background-color: var(--zam-spoiler-revealed-bg);
 }
 
 .composer-editor code {

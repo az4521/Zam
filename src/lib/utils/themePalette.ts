@@ -257,7 +257,7 @@ export const DEFAULT_THEME_COLORS = {
         dnd: "#ed4245",
         offline: "#747f8d",
         divider: "#23262c",
-        spoilerBackground: "#000000",
+        spoilerBackground: "#363a43",
         ownBubbleBackground: "#5c6fb1",
     },
 } as const;
