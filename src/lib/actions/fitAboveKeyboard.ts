@@ -17,7 +17,6 @@ const TEXT_FIELD =
  * keyboard has at that moment. Keyboards from the App Store (Gboard, SwiftKey) can
  * get their height later, and the composer stayed behind them.
  *
- * Scrollers marked `data-keep-bottom` keep what is at their bottom edge in view.
  * `data-keyboard-open` is set while fitted: the home indicator's space is behind
  * the keyboard then, see `--safe-bottom` in app.css. `--fitted-height` is the height
  * that is left, for lists above the composer.
@@ -41,10 +40,6 @@ export function fitAboveKeyboard(node: HTMLElement) {
         const next = area ? `${area.top}/${area.height}` : "";
         if (next === fitted) return;
         fitted = next;
-        const scrollers = [
-            ...node.querySelectorAll<HTMLElement>("[data-keep-bottom]"),
-        ].map((el) => ({ el, bottom: el.scrollTop + el.clientHeight }));
-
         node.style.top = area ? `${area.top}px` : "0px";
         node.style.bottom = area ? "auto" : "0px";
         node.style.height = area ? `${area.height}px` : "";
@@ -53,11 +48,6 @@ export function fitAboveKeyboard(node: HTMLElement) {
             area ? `${area.height}px` : null,
         );
         node.toggleAttribute("data-keyboard-open", !!area);
-
-        for (const { el, bottom } of scrollers) {
-            const top = bottom - el.clientHeight;
-            if (Math.abs(el.scrollTop - top) >= 1) el.scrollTop = top;
-        }
     }
 
     function fit() {

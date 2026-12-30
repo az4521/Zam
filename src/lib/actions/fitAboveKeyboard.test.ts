@@ -113,22 +113,6 @@ describe("fitAboveKeyboard", () => {
         expect(isFitted()).toBe(false);
     });
 
-    it("keeps the bottom edge of a marked scroller in view", () => {
-        const scroller = document.createElement("div");
-        scroller.dataset.keepBottom = "";
-        Object.defineProperty(scroller, "clientHeight", {
-            get: () => (app.style.height ? 350 : 700),
-        });
-        app.append(scroller);
-        scroller.scrollTop = 1000;
-
-        field.focus();
-        resizeTo(450);
-        expect(scroller.scrollTop).toBe(1350);
-        resizeTo(SCREEN_HEIGHT);
-        expect(scroller.scrollTop).toBe(1000);
-    });
-
     it("stops following the keyboard after the app is gone", () => {
         field.focus();
         action?.destroy();

@@ -26,12 +26,17 @@ describe("fitAboveKeyboard wiring", () => {
         expect(app).toContain("use:fitAboveKeyboard");
     });
 
-    it("keeps the bottom of the timeline in view", () => {
+    it("keeps the bottom of the timeline and threads in view", () => {
         const timeline = openingTag(
             read("lib/components/layout/MessageArea.svelte"),
             'data-zam-region="timeline"',
         );
-        expect(timeline).toContain("data-keep-bottom");
+        expect(timeline).toContain("use:holdBottomEdge");
+        const thread = openingTag(
+            read("lib/components/layout/ThreadPanel.svelte"),
+            'data-thread-scroll="true"',
+        );
+        expect(thread).toContain("use:holdBottomEdge");
     });
 
     it("drops the home indicator's space above the keyboard", () => {
