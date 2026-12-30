@@ -14,6 +14,7 @@ import {
     type AppearanceDefaults,
 } from "./appearanceDefaults";
 import { parseHomeLinks, type HomeLink } from "./homeLinks";
+import { parseSettingDefaults, type SettingDefaults } from "./settingDefaults";
 
 export interface RuntimeConfig {
     /** Homeserver pre-filled on the login screen. */
@@ -42,6 +43,8 @@ export interface RuntimeConfig {
     serviceKey?: string;
     /** Appearance for users who have not chosen their own. */
     appearance?: AppearanceDefaults;
+    /** Other settings, likewise. */
+    settings?: SettingDefaults;
     /** Links shown on the home page. */
     homeLinks?: HomeLink[];
 }
@@ -124,6 +127,8 @@ export function parseRuntimeConfig(raw: unknown): RuntimeConfig {
 
     const appearance = parseAppearanceDefaults(r.appearance);
     if (Object.keys(appearance).length > 0) out.appearance = appearance;
+    const settings = parseSettingDefaults(r.default_settings);
+    if (Object.keys(settings).length > 0) out.settings = settings;
 
     const homeLinks = parseHomeLinks(r.home_links);
     if (homeLinks.length > 0) out.homeLinks = homeLinks;
