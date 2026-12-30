@@ -2365,8 +2365,8 @@
             learnedSize?.height,
     );
     // An SVG's declared size is only a hint, so it is fitted up as well as down
-    // (a 16×16 icon fills the tile). With no usable size it gets no box here and
-    // the tile falls back to a 384px-wide image that takes its ratio from the file.
+    // (a 16×16 icon fills the tile). With no declared size, the tile is a
+    // 384px-wide image until the file loads and its ratio is learned.
     const imageBox = $derived(
         isSvgImage
             ? vectorMediaBox(imgInfoW, imgInfoH, 512, 384)
@@ -4551,7 +4551,7 @@
                                                         title={mediaFilename ||
                                                             undefined}
                                                         class={isSvgImage
-                                                            ? "w-96 max-w-full max-h-96 h-auto rounded-lg object-contain block"
+                                                            ? "w-96 max-w-full max-h-96 h-auto rounded-lg object-contain object-left block"
                                                             : "max-w-lg w-full max-h-96 rounded-lg object-contain block"}
                                                         loading="lazy"
                                                         use:fullImage={imageOriginal}
@@ -4561,12 +4561,12 @@
                                                         onload={(e) => {
                                                             imageTileLoaded = true;
                                                             keepImagePreview(e);
-                                                            // A vector's size is its declared hint, not
-                                                            // its rendered size, so it is never learned.
-                                                            if (!isSvgImage)
-                                                                learnImageSize(
-                                                                    mediaSizeKey,
-                                                                )(e);
+                                                            // For a vector only the ratio matters: imageBox
+                                                            // fits it, so a tall one isn't centred in a
+                                                            // box wider than itself.
+                                                            learnImageSize(
+                                                                mediaSizeKey,
+                                                            )(e);
                                                         }}
                                                     />
                                                 {/if}
