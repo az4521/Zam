@@ -182,6 +182,15 @@ describe("routeHops", () => {
         expect(pushProtection(fixedHops("applePwa", {}))).toBe("partial");
     });
 
+    it("calls Google by its name", () => {
+        const endpoint = "https://fcm.googleapis.com/fcm/send/abc";
+        expect(routeHops("relay", { endpoint })[2]).toEqual({
+            role: "Google",
+            host: "fcm.googleapis.com",
+            sees: "sealed",
+        });
+    });
+
     it("knows the services without a choice", () => {
         const roles = (route: Parameters<typeof fixedHops>[0]) =>
             fixedHops(route, {}).map((h) => `${h.role}:${h.sees}`);

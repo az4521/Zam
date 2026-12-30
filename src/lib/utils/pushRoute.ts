@@ -336,7 +336,8 @@ export function routeHops(
         hops.push({ role: "gateway", host: gateway, sees: "ids" });
     hops.push(
         {
-            role: "push",
+            // Android with Play services, and Chrome.
+            role: push === "fcm.googleapis.com" ? "Google" : "push",
             host: push,
             sees: route === "gateway" ? "ids" : "sealed",
         },
