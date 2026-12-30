@@ -210,6 +210,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "我的消息靠右对齐（气泡布局）",
     "appearanceSettings.bubbleAllMessages": "所有消息使用气泡",
     "appearanceSettings.bubbleAllMessagesDesc": "所有人的消息，不只是你自己的",
+    "appearanceSettings.floatingComposer": "悬浮输入框",
+    "appearanceSettings.floatingComposerDesc": "消息会显示在输入框后方和周围",
     "appearanceSettings.highlightMentions": "高亮提及",
     "appearanceSettings.highlightMentionsDesc":
         "以黄色显示提及、回复和高亮规则",
@@ -4654,6 +4656,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.rightAlignMyMessages": "我的消息靠右对齐",
     "settingsSearch.showWhenIAmInA": "通话时显示",
     "settingsSearch.showNameColours": "显示名称颜色",
+    "settingsSearch.floatingComposer": "悬浮输入框",
     "settingsSearch.highlightMentions": "高亮提及",
     "settingsSearch.textSize": "文字大小",
     "settingsSearch.font": "字体",

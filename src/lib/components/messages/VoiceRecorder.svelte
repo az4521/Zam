@@ -320,7 +320,7 @@
 </script>
 
 <div
-    class="input-box relative flex items-center gap-3 bg-zam-backgroundSecondary rounded-2xl md:rounded-lg px-3 py-2.5 border border-zam-divider"
+    class="input-box relative flex items-center gap-3 bg-zam-backgroundSecondary rounded-lg px-3 py-2.5 border border-transparent floating:border-zam-divider"
 >
     {#if phase === "recording"}
         <!-- Cancel -->

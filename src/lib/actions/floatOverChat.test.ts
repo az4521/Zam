@@ -10,6 +10,7 @@ let boxHeight: number;
 let position: number;
 let resized: () => void;
 let paused: boolean;
+let floats: boolean;
 let action: ReturnType<typeof floatOverChat>;
 
 const space = () =>
@@ -44,6 +45,7 @@ beforeEach(() => {
     boxHeight = 80;
     position = 0;
     paused = false;
+    floats = true;
     vi.stubGlobal(
         "ResizeObserver",
         class {
@@ -68,7 +70,11 @@ beforeEach(() => {
     });
     box = document.createElement("div");
     Object.defineProperty(box, "offsetHeight", { get: () => boxHeight });
-    action = floatOverChat(box, { chat: () => chat, isPaused: () => paused });
+    action = floatOverChat(box, {
+        chat: () => chat,
+        floats: () => floats,
+        isPaused: () => paused,
+    });
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -103,6 +109,30 @@ describe("floatOverChat", () => {
                 expect(lineAboveBox()).toBe(line);
             }
         });
+    });
+
+    it("keeps the last lines above a box that is below the chat", () => {
+        floats = false;
+        resizeBox(80);
+        expect(space()).toBe(0);
+        scrollTo(700);
+        const bottom = 700 + size.height;
+        for (const height of [474, 400, 580]) {
+            resizeChat(height);
+            expect(chat.scrollTop + size.height).toBe(bottom);
+        }
+    });
+
+    it("keeps the last lines when the setting is switched", () => {
+        scrollTo(700);
+        const line = lineAboveBox();
+        floats = false;
+        resizeChat(500);
+        expect(space()).toBe(0);
+        expect(chat.scrollTop + size.height).toBe(line);
+        floats = true;
+        resizeChat(580);
+        expect(lineAboveBox()).toBe(line);
     });
 
     it("leaves the view to a jump, but makes space", () => {

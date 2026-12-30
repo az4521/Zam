@@ -1,13 +1,16 @@
 interface Options {
     /** The chat's scroller, which reaches behind the box. Has `chat-behind-box`. */
     chat: () => HTMLElement | undefined;
+    /** Whether the box is over the chat now; otherwise it is below it. */
+    floats: () => boolean;
     /** Something else is moving the view, such as a jump to a message. */
     isPaused?: () => boolean;
 }
 
 /**
- * Svelte action for what floats over the end of a chat (the message box). Leaves
- * that much space after the newest message, so it can be scrolled clear of the box.
+ * Svelte action for the message box of a chat, which is below the chat or floats
+ * over its end. Floating, it leaves that much space after the newest message, so
+ * that can be scrolled clear of the box.
  *
  * When the box or the chat gets shorter or taller (a longer draft, the on-screen
  * keyboard), what is right above the box stays there. The browser keeps the top
@@ -15,7 +18,7 @@ interface Options {
  */
 export function floatOverChat(
     box: HTMLElement,
-    { chat: getChat, isPaused }: Options,
+    { chat: getChat, floats, isPaused }: Options,
 ) {
     const chat = getChat();
     if (!chat || typeof ResizeObserver === "undefined") return;
@@ -27,7 +30,8 @@ export function floatOverChat(
 
     function onResize() {
         if (!chat) return;
-        const visible = chat.clientHeight - box.offsetHeight;
+        const covered = floats() ? box.offsetHeight : 0;
+        const visible = chat.clientHeight - covered;
         const shorterBy = visibleHeight - visible;
         // Text wraps differently at another width, and a hidden chat has no
         // height: neither says what was right above the box.
@@ -38,7 +42,7 @@ export function floatOverChat(
         if (chat.clientHeight > 0) {
             // Not its padding: that resizes its content box, which others
             // observe, and the browser reports a loop.
-            chat.style.setProperty("--covered-end", `${box.offsetHeight}px`);
+            chat.style.setProperty("--covered-end", `${covered}px`);
         }
         if (shorterBy !== 0 && isComparable && !isPaused?.()) {
             const gap = chat.scrollHeight - chat.scrollTop - chat.clientHeight;

@@ -227,6 +227,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.bubbleAllMessages": "Пузыри для всех сообщений",
     "appearanceSettings.bubbleAllMessagesDesc":
         "Сообщения всех, а не только ваши",
+    "appearanceSettings.floatingComposer": "Плавающее поле ввода",
+    "appearanceSettings.floatingComposerDesc":
+        "Сообщения видны за ним и вокруг него",
     "appearanceSettings.highlightMentions": "Выделять упоминания",
     "appearanceSettings.highlightMentionsDesc":
         "Упоминания, ответы и правила выделения жёлтым",
@@ -5142,6 +5145,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Выравнивать мои сообщения по правому краю",
     "settingsSearch.showWhenIAmInA": "Показывать, когда я в звонке",
     "settingsSearch.showNameColours": "Показывать цвета имён",
+    "settingsSearch.floatingComposer": "Плавающее поле ввода",
     "settingsSearch.highlightMentions": "Выделять упоминания",
     "settingsSearch.textSize": "Размер текста",
     "settingsSearch.font": "Шрифт",

@@ -3788,6 +3788,7 @@
     <div
         dir="ltr"
         data-zam-region="app"
+        data-floating-composer={settingsState.floatingComposer || undefined}
         class="flex overflow-hidden bg-zam-background animate-fade-in"
         style="position: fixed; inset: 0; padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);"
         ontouchstart={drawerDragStart}

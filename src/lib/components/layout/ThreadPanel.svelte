@@ -1,5 +1,6 @@
 <script lang="ts">
     import { floatOverChat } from "$lib/actions/floatOverChat";
+    import { settingsState } from "$lib/stores/settings.svelte";
     import { toastDock } from "$lib/actions/toastDock.svelte";
     import HiddenMessagesHeader from "$lib/components/messages/HiddenMessagesHeader.svelte";
     import { hiddenSender } from "$lib/stores/softIgnore.svelte";
@@ -460,7 +461,7 @@
         bind:this={scrollEl}
         data-thread-scroll="true"
         onscroll={onScroll}
-        class="chat-behind-box flex-1 overflow-y-auto pt-2"
+        class="chat-behind-box flex-1 overflow-y-auto py-2 floating:pb-0"
     >
         {#if messages.length === 0}
             <p class="text-xs text-zam-textMuted text-center mt-4 px-4">
@@ -514,11 +515,15 @@
         {/each}
     </div>
 
-    <!-- Reply input, floating over the end of the replies -->
+    <!-- Reply input; the "Floating message box" setting puts it over the
+         end of the replies -->
     <div
         use:toastDock
-        use:floatOverChat={{ chat: () => scrollEl }}
-        class="absolute bottom-0 start-0 end-0 z-20 pointer-events-none"
+        use:floatOverChat={{
+            chat: () => scrollEl,
+            floats: () => settingsState.floatingComposer,
+        }}
+        class="flex-shrink-0 floating:absolute floating:bottom-0 floating:start-0 floating:end-0 floating:z-20 floating:pointer-events-none"
     >
         <MessageInput
             bind:this={messageInputEl}

@@ -143,6 +143,8 @@ export default {
                 "@media (hover: none) { &:active }",
             ]);
             addVariant("touch", "@media (hover: none)");
+            // The "Floating message box" setting, on the app's element.
+            addVariant("floating", "[data-floating-composer] &");
         }),
     ],
 };

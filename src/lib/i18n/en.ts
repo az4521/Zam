@@ -244,6 +244,9 @@ export const en = {
     "appearanceSettings.bubbleAllMessages": "Bubbles for all messages",
     "appearanceSettings.bubbleAllMessagesDesc":
         "Everyone's messages, not just your own",
+    "appearanceSettings.floatingComposer": "Floating message box",
+    "appearanceSettings.floatingComposerDesc":
+        "Messages show behind and around it",
     "appearanceSettings.highlightMentions": "Highlight mentions",
     "appearanceSettings.highlightMentionsDesc":
         "Mentions, replies and highlight rules in yellow",
@@ -5089,6 +5092,7 @@ export const en = {
     "settingsSearch.rightAlignMyMessages": "Right-align my messages",
     "settingsSearch.showWhenIAmInA": "Show when I am in a call",
     "settingsSearch.showNameColours": "Show name colours",
+    "settingsSearch.floatingComposer": "Floating message box",
     "settingsSearch.highlightMentions": "Highlight mentions",
     "settingsSearch.textSize": "Text size",
     "settingsSearch.font": "Font",

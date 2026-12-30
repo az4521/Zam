@@ -8,6 +8,7 @@
     import {
         setRightAlignOwnBubbles,
         setBubbleAllMessages,
+        setFloatingComposer,
         setHighlightMentions,
         setShowNameColours,
         setTimeClock,
@@ -115,6 +116,17 @@
                 checked={settingsState.bubbleAllMessages}
                 onChange={setBubbleAllMessages}
                 label={t("appearanceSettings.bubbleAllMessages")}
+            />
+        </SettingRow>
+        <SettingRow
+            anchor="appearance-floatingcomposer"
+            title={t("appearanceSettings.floatingComposer")}
+            hint={t("appearanceSettings.floatingComposerDesc")}
+        >
+            <ToggleSwitch
+                checked={settingsState.floatingComposer}
+                onChange={setFloatingComposer}
+                label={t("appearanceSettings.floatingComposer")}
             />
         </SettingRow>
         <SettingRow

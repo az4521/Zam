@@ -332,7 +332,7 @@ html,
     --safe-bottom: 0px;
 }
 
-/* A chat with the message box floating over its end, see floatOverChat. The space
+/* A chat whose message box can float over its end, see floatOverChat. The space
    after the newest message lets it be scrolled clear of the box, and jumps and the
    page keys go by what is not covered. */
 .chat-behind-box {
@@ -1223,24 +1223,37 @@ details[open] > summary > .disclosure-arrow {
         padding-bottom: var(--safe-bottom);
     }
 
-    /* Below the message box, which floats over the chat. */
+    /* Below the message box. */
     .pb-composer {
+        padding-bottom: calc(1rem + var(--safe-bottom));
+    }
+    @media (min-width: 768px) {
+        .pb-composer {
+            padding-bottom: calc(0.5rem + var(--safe-bottom));
+        }
+    }
+    /* With the "Floating message box" setting. */
+    [data-floating-composer] .pb-composer {
         --composer-gap: max(0.5rem, var(--safe-bottom));
         padding-bottom: var(--composer-gap);
     }
-    [data-keyboard-open] .pb-composer {
-        --composer-gap: 0.625rem;
-    }
-    /* iOS 26 (the first with anchor-name) floats a bar with arrows and a check mark
-       above the keyboard, which a web page can't remove. It has that gap already. */
-    @supports (-webkit-touch-callout: none) and (anchor-name: --a) {
-        [data-keyboard-open] .pb-composer {
-            --composer-gap: 0px;
+    /* Only on touchscreens: a desktop window made shorter looks like a keyboard. */
+    @media (pointer: coarse) {
+        [data-floating-composer][data-keyboard-open] .pb-composer {
+            --composer-gap: 0.625rem;
+        }
+        /* iOS 26 (the first with anchor-name) floats a bar with arrows and a check
+           mark above the keyboard, which a web page can't remove. It has that gap
+           already. */
+        @supports (-webkit-touch-callout: none) and (anchor-name: --a) {
+            [data-floating-composer][data-keyboard-open] .pb-composer {
+                --composer-gap: 0px;
+            }
         }
     }
     /* Only a cut-off strip of text would show there, so it is solid, up to where
        the box's corners start. */
-    .pb-composer::before {
+    [data-floating-composer] .pb-composer::before {
         content: "";
         position: absolute;
         inset-inline: 0;

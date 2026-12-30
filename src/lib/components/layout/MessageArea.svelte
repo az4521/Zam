@@ -4878,21 +4878,23 @@
             </div>
         {/if}
 
-        <!-- Message input, floating over the end of the timeline: only what it
-             draws covers messages, and taps beside it reach them. Wrapped so
-             its rendered height can be measured and the floating pills above
-             can be offset to clear it. A room sync has not delivered yet
-             still gets the real composer: plain text sent there waits in the
-             outbox until the room arrives. -->
+        <!-- Message input. With the "Floating message box" setting it is over
+             the end of the timeline: only what it draws covers messages, and
+             taps beside it reach them. Wrapped so its rendered height can be
+             measured and the floating pills above can be offset to clear it.
+             A room sync has not delivered yet still gets the real composer:
+             plain text sent there waits in the outbox until the room
+             arrives. -->
         <div
             bind:clientHeight={composerHeight}
             use:toastDock
             use:floatOverChat={{
                 chat: () => scrollEl,
+                floats: () => settingsState.floatingComposer,
                 isPaused: () =>
                     jumpingToEventId !== null || intervalId !== undefined,
             }}
-            class="absolute bottom-0 start-0 end-0 z-20 pointer-events-none"
+            class="flex-shrink-0 floating:absolute floating:bottom-0 floating:start-0 floating:end-0 floating:z-20 floating:pointer-events-none"
         >
             {#if selectionOn}
                 <MessageSelectionBar {room} />
