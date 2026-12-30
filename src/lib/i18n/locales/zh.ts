@@ -1810,6 +1810,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "GPS 位置、相机信息和其他隐藏数据",
     "messagesMediaSettings.stripMetadataWarning":
         "警告：关闭后，你发送的文件可能泄露你的个人信息，包括拍摄地点。",
+    "messagesMediaSettings.hideEmojiCodes": "隐藏表情代码",
+    "messagesMediaSettings.hideEmojiCodesDesc":
+        "输入框中只显示自定义表情的图片，不显示其 :代码:",
     "messagesMediaSettings.hideRecentEmoji": "隐藏最近使用的表情区域",
     "messagesMediaSettings.hideRecentEmojiDescription": "位于表情选择器顶部",
     "messagesMediaSettings.recentEmojiCount": "显示的最近使用表情数量",

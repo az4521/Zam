@@ -356,6 +356,12 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         ],
         anchor: "cust-writing",
     },
+    {
+        tab: "messages-media",
+        label: t("messagesMediaSettings.hideEmojiCodes"),
+        keywords: ["emoji", "emote", "shortcode", "composer", "input"],
+        anchor: "cust-writing",
+    },
     // messages-media (gifs)
     {
         tab: "messages-media",

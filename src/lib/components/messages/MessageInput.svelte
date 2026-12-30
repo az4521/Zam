@@ -1434,10 +1434,11 @@
             },
             isMention: isMentionToken,
             mentionTokens: pendingMentions.keys(),
+            hideEmojiCodes: settingsState.hideEmojiCodes,
         });
     }
 
-    function renderComposer(caretOffset = getCaretOffset()): void {
+    function drawComposer(): void {
         if (!textareaEl) return;
         renderingComposer = true;
         replaceKeepingImages(
@@ -1446,8 +1447,22 @@
             guardInertImages,
         );
         renderingComposer = false;
+    }
+
+    function renderComposer(caretOffset = getCaretOffset()): void {
+        if (!textareaEl) return;
+        drawComposer();
         setCaretOffset(caretOffset);
     }
+
+    // Redraw a draft when "Hide emoji codes" changes. The caret is left alone:
+    // focus is in the settings then.
+    $effect(() => {
+        void settingsState.hideEmojiCodes;
+        untrack(() => {
+            if (text.includes(":")) drawComposer();
+        });
+    });
 
     function setComposerText(next: string, caretOffset = next.length): void {
         text = next;
@@ -3308,6 +3323,21 @@
         setComposerText(next, start + pastedText.length);
     }
 
+    // The browser would copy an emoji image as an image; copy its shortcode.
+    function onCopy(e: ClipboardEvent) {
+        if (!settingsState.hideEmojiCodes) return;
+        const sel = textareaEl && selectionOffsets(textareaEl);
+        if (!sel || sel.start === sel.end || !e.clipboardData) return;
+        e.preventDefault();
+        e.clipboardData.setData("text/plain", text.slice(sel.start, sel.end));
+        if (e.type !== "cut") return;
+        pendingInputKind = undoKind("deleteByCut");
+        setComposerText(
+            text.slice(0, sel.start) + text.slice(sel.end),
+            sel.start,
+        );
+    }
+
     function onDirectFileSelected(e: Event) {
         const files = (e.target as HTMLInputElement).files;
         if (!files) return;
@@ -4206,6 +4236,8 @@
                 oncompositionend={onCompositionEnd}
                 onbeforeinput={onBeforeInput}
                 onpaste={onPaste}
+                oncopy={onCopy}
+                oncut={onCopy}
                 onfocus={() => setKeyboardImageTarget(true)}
                 onkeyup={() => rememberSelection()}
                 onpointerup={() => rememberSelection()}

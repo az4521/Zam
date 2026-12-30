@@ -26,6 +26,38 @@ describe("buildFormattedBody", () => {
         expect(r.mentionedUserIds).toEqual([]);
     });
 
+    it("sends custom emoji whose name has a dash", () => {
+        const customEmojis = [{ shortcode: "my-cat", mxcUrl: "mxc://hs/cat" }];
+        const { html } = buildFormattedBody("hi :my-cat:", {
+            ...empty,
+            customEmojis,
+        });
+        expect(html).toContain('src="mxc://hs/cat" alt="my-cat"');
+        expect(emoticonsFromHtml(html)).toEqual(customEmojis);
+    });
+
+    it("sends a custom emoji right after an unfinished name", () => {
+        const { html } = buildFormattedBody(":sm:cat:", {
+            ...empty,
+            customEmojis: [{ shortcode: "cat", mxcUrl: "mxc://hs/cat" }],
+        });
+        expect(html).toMatch(/^:sm<img [^>]*alt="cat"[^>]*>$/);
+    });
+
+    it("sends the emoji the message box shows when two share a colon", () => {
+        const { html } = buildFormattedBody(":cat:cat: :sm:cat/pack:", {
+            ...empty,
+            customEmojis: [
+                { shortcode: "cat", mxcUrl: "mxc://hs/cat" },
+                { shortcode: "sm", mxcUrl: "mxc://hs/sm" },
+                { shortcode: "cat", token: "cat/pack", mxcUrl: "mxc://hs/c2" },
+            ],
+        });
+        expect(html?.replace(/<img [^>]*src="([^"]*)"[^>]*>/g, "[$1]")).toBe(
+            ":cat[mxc://hs/cat] :sm[mxc://hs/c2]",
+        );
+    });
+
     it("substitutes a mention token present in the text", () => {
         const r = buildFormattedBody("hi @alice", {
             mentions: new Map([["@alice", "@alice:hs"]]),

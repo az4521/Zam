@@ -5,7 +5,7 @@
 import type { CustomEmoji } from "$lib/matrix/client";
 import type { EmojiEntry } from "$lib/data/emojis";
 import { shortcodesFor } from "$lib/data/emojiShortcodes";
-import { emojiToken } from "$lib/utils/imageShortcode";
+import { EMOJI_TOKEN_SOURCE, emojiToken } from "$lib/utils/imageShortcode";
 import { textSymbolPresentation } from "$lib/utils/twemoji";
 
 export type EmojiCandidate =
@@ -97,6 +97,8 @@ export function rankEmojiCandidates(
     return [...custom, ...unicode];
 }
 
+const REST_OF_WORD_RE = new RegExp(`^\\S*?(?=\\s|$|:${EMOJI_TOKEN_SOURCE}:)`);
+
 /**
  * `text` with the `:query` at `q` replaced by `candidate` plus a space (any
  * rest of the word after the caret goes too), and the caret after it. Unicode
@@ -109,7 +111,10 @@ export function applyEmojiCandidate(
     candidate: EmojiCandidate,
 ): { text: string; caret: number } {
     const before = text.slice(0, q.start);
-    const after = text.slice(q.start + 1 + q.query.length).replace(/^\S*/, "");
+    // The rest of the word goes, but not an emote right after the caret.
+    const after = text
+        .slice(q.start + 1 + q.query.length)
+        .replace(REST_OF_WORD_RE, "");
     const insertion =
         candidate.kind === "unicode"
             ? textSymbolPresentation(candidate.emoji) + " "

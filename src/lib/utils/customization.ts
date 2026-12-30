@@ -24,6 +24,7 @@ export interface ClientCustomization {
     rightAlignOwnBubbles?: boolean;
     bubbleAllMessages?: boolean;
     floatingComposer?: boolean;
+    hideEmojiCodes?: boolean;
     highlightMentions?: boolean;
     showNameColours?: boolean;
     showJoinEvents?: boolean;
@@ -51,6 +52,7 @@ export const OWNED_CUSTOMIZATION_KEYS: readonly (keyof ClientCustomization)[] =
         "rightAlignOwnBubbles",
         "bubbleAllMessages",
         "floatingComposer",
+        "hideEmojiCodes",
         "highlightMentions",
         "showNameColours",
         "showJoinEvents",
@@ -131,6 +133,7 @@ export function sanitizeCustomization(raw: unknown): ClientCustomization {
         rightAlignOwnBubbles: bool(r.rightAlignOwnBubbles),
         bubbleAllMessages: bool(r.bubbleAllMessages),
         floatingComposer: bool(r.floatingComposer),
+        hideEmojiCodes: bool(r.hideEmojiCodes),
         highlightMentions: bool(r.highlightMentions),
         showNameColours: bool(r.showNameColours),
         showJoinEvents: bool(r.showJoinEvents),

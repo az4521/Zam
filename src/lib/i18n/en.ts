@@ -1933,6 +1933,9 @@ export const en = {
         "GPS location, camera details and other hidden data",
     "messagesMediaSettings.stripMetadataWarning":
         "Warning: with this off, files you send can leak your personal information, including the location where they were taken.",
+    "messagesMediaSettings.hideEmojiCodes": "Hide emoji codes",
+    "messagesMediaSettings.hideEmojiCodesDesc":
+        "The message box shows only the picture of a custom emoji, not its :code:",
     "messagesMediaSettings.hideRecentEmoji": "Hide recently used emoji section",
     "messagesMediaSettings.hideRecentEmojiDescription":
         "At the top of the emoji picker",

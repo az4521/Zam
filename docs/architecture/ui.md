@@ -203,3 +203,7 @@ pack for all rooms, with a toast that can undo it (`stores/packAutoEnable.ts`).
 Recently used emoji are the spec's `m.recent_emoji` (`stores/recentEmoji.svelte.ts`), shared with other clients:
 custom emoji are entries with their mxc URL, and entries we don't understand are kept. Zam's older
 `moe.crafty.matrix.recent_emoji` list is moved over and emptied.
+
+The composer draws a custom emoji next to its `:shortcode:`. With the "Hide emoji codes" setting
+(`settingsState.hideEmojiCodes`, off by default) it is one image that stands for the shortcode: the model text still
+has the shortcode, read from the image's `alt` (`utils/composerDom.ts`).

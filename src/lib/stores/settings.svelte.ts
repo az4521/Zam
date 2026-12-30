@@ -514,6 +514,9 @@ export const settingsState = $state({
         "floatingComposer",
         appearance.floatingComposer ?? false,
     ),
+    /** Draw a custom emoji in the message box without its `:shortcode:`.
+     *  Default OFF. Rides customization sync. */
+    hideEmojiCodes: readBool("hideEmojiCodes", false),
     /** Yellow highlight on mentions, replies and highlight-rule matches in the
      *  timeline. Default ON. Rides customization sync. */
     highlightMentions: readBool(
@@ -1145,6 +1148,7 @@ export function customizationSnapshot(): ClientCustomization {
         rightAlignOwnBubbles: settingsState.rightAlignOwnBubbles,
         bubbleAllMessages: settingsState.bubbleAllMessages,
         floatingComposer: settingsState.floatingComposer,
+        hideEmojiCodes: settingsState.hideEmojiCodes,
         highlightMentions: settingsState.highlightMentions,
         showNameColours: settingsState.showNameColours,
         showJoinEvents: settingsState.showJoinEvents,
@@ -1494,6 +1498,10 @@ export function applyCustomization(c: ClientCustomization): void {
         settingsState.floatingComposer = c.floatingComposer;
         writeBool("floatingComposer", c.floatingComposer);
     }
+    if (c.hideEmojiCodes !== undefined) {
+        settingsState.hideEmojiCodes = c.hideEmojiCodes;
+        writeBool("hideEmojiCodes", c.hideEmojiCodes);
+    }
     if (c.highlightMentions !== undefined) {
         settingsState.highlightMentions = c.highlightMentions;
         writeBool("highlightMentions", c.highlightMentions);
@@ -1722,6 +1730,12 @@ export function setBubbleAllMessages(value: boolean): void {
 export function setFloatingComposer(value: boolean): void {
     settingsState.floatingComposer = value;
     writeBool("floatingComposer", value);
+    customizationChanged();
+}
+
+export function setHideEmojiCodes(value: boolean): void {
+    settingsState.hideEmojiCodes = value;
+    writeBool("hideEmojiCodes", value);
     customizationChanged();
 }
 

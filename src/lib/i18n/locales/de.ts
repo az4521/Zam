@@ -1841,6 +1841,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "GPS-Standort, Kameradaten und andere versteckte Daten",
     "messagesMediaSettings.stripMetadataWarning":
         "Warnung: Wenn dies deaktiviert ist, können gesendete Dateien persönliche Informationen preisgeben, einschließlich des Aufnahmeorts.",
+    "messagesMediaSettings.hideEmojiCodes": "Emoji-Kürzel ausblenden",
+    "messagesMediaSettings.hideEmojiCodesDesc":
+        "Das Eingabefeld zeigt von eigenen Emojis nur das Bild, nicht das :kürzel:",
     "messagesMediaSettings.hideRecentEmoji":
         "Zuletzt verwendete Emoji ausblenden",
     "messagesMediaSettings.hideRecentEmojiDescription":

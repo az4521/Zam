@@ -1829,6 +1829,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Position GPS, infos de l’appareil photo et autres données",
     "messagesMediaSettings.stripMetadataWarning":
         "Avertissement : si cette option est désactivée, les fichiers que vous envoyez peuvent divulguer vos informations personnelles, y compris le lieu où ils ont été pris.",
+    "messagesMediaSettings.hideEmojiCodes": "Masquer les codes des émojis",
+    "messagesMediaSettings.hideEmojiCodesDesc":
+        "La zone de saisie n’affiche que l’image d’un émoji personnalisé, sans son :code:",
     "messagesMediaSettings.hideRecentEmoji":
         "Masquer la section des émojis récemment utilisés",
     "messagesMediaSettings.hideRecentEmojiDescription":

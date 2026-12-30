@@ -1966,6 +1966,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "GPS-координаты, данные камеры и другие скрытые сведения",
     "messagesMediaSettings.stripMetadataWarning":
         "Внимание: если это выключено, отправляемые файлы могут раскрыть ваши личные данные, в том числе место съёмки.",
+    "messagesMediaSettings.hideEmojiCodes": "Скрывать коды эмодзи",
+    "messagesMediaSettings.hideEmojiCodesDesc":
+        "В поле ввода видна только картинка своего эмодзи, без :кода:",
     "messagesMediaSettings.hideRecentEmoji":
         "Скрыть раздел недавно использованных эмодзи",
     "messagesMediaSettings.hideRecentEmojiDescription": "Вверху панели эмодзи",

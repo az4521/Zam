@@ -1,6 +1,7 @@
 import { escapeHtml, parseMarkdown } from "./markdown";
-import { EMOJI_TOKEN_SOURCE, emojiToken } from "./imageShortcode";
+import { emojiToken } from "./imageShortcode";
 import { matrixToUrl, parseMatrixLink } from "./matrixLinks";
+import { shortcodesIn } from "./shortcodes";
 
 /**
  * A composer map entry for a room link: a "#Room" token whose value is a
@@ -175,23 +176,22 @@ export function buildFormattedBody(
     let changed = hasFormatting;
 
     // Apply custom emoji shortcode substitution
-    const tokens = new Set(
-        [
-            ...plain.matchAll(new RegExp(`:(${EMOJI_TOKEN_SOURCE})(?=:)`, "g")),
-        ].map((m) => m[1]),
-    );
-    if (tokens.size > 0) {
+    if (plain.includes(":")) {
         const lookup = new Map(
             input.customEmojis.map((e) => [emojiToken(e), e]),
         );
-        for (const token of tokens) {
-            const emoji = lookup.get(token);
-            if (!emoji) continue;
-            const { shortcode, mxcUrl, body } = emoji;
-            const tag = `<img data-mx-emoticon src="${escapeHtml(mxcUrl)}" alt="${altText(body || shortcode)}" title="${escapeHtml(shortcode)}" height="32" />`;
-            const next = html.replaceAll(`:${token}:`, () => tag);
-            if (next === html) continue;
-            html = next;
+        let out = "";
+        let pos = 0;
+        for (const { shortcode: token, index } of shortcodesIn(html, (code) =>
+            lookup.has(code),
+        )) {
+            const { shortcode, mxcUrl, body } = lookup.get(token)!;
+            out += html.slice(pos, index);
+            out += `<img data-mx-emoticon src="${escapeHtml(mxcUrl)}" alt="${altText(body || shortcode)}" title="${escapeHtml(shortcode)}" height="32" />`;
+            pos = index + token.length + 2;
+        }
+        if (pos > 0) {
+            html = out + html.slice(pos);
             changed = true;
         }
     }

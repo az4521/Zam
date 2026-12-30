@@ -1993,6 +1993,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "GPS-координати, дані камери та інші приховані відомості",
     "messagesMediaSettings.stripMetadataWarning":
         "Попередження: коли це вимкнено, файли, які ви надсилаєте, можуть розкрити вашу особисту інформацію, зокрема місце, де їх було зроблено.",
+    "messagesMediaSettings.hideEmojiCodes": "Ховати коди емодзі",
+    "messagesMediaSettings.hideEmojiCodesDesc":
+        "У полі введення видно лише зображення власного емодзі, без :коду:",
     "messagesMediaSettings.hideRecentEmoji":
         "Приховати розділ нещодавно використаних емодзі",
     "messagesMediaSettings.hideRecentEmojiDescription": "Угорі панелі емодзі",

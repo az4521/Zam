@@ -30,6 +30,7 @@
         setStripMetadata,
         setRandomizeFileNames,
         setGifsAsGifv,
+        setHideEmojiCodes,
         setHideRecentEmoji,
         setRecentEmojiCount,
         setQuickReactionCount,
@@ -623,6 +624,16 @@
                 checked={settingsState.spellCheckEnabled}
                 onChange={setSpellCheckEnabled}
                 label={t("messagesMediaSettings.checkSpelling")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.hideEmojiCodes")}
+            hint={t("messagesMediaSettings.hideEmojiCodesDesc")}
+        >
+            <ToggleSwitch
+                checked={settingsState.hideEmojiCodes}
+                onChange={setHideEmojiCodes}
+                label={t("messagesMediaSettings.hideEmojiCodes")}
             />
         </SettingRow>
     </section>

@@ -1961,6 +1961,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Localização GPS, dados da câmera e outros dados ocultos",
     "messagesMediaSettings.stripMetadataWarning":
         "Aviso: com isto desativado, os arquivos que você envia podem vazar suas informações pessoais, inclusive o local onde foram feitos.",
+    "messagesMediaSettings.hideEmojiCodes": "Ocultar códigos de emojis",
+    "messagesMediaSettings.hideEmojiCodesDesc":
+        "A caixa de mensagem mostra só a imagem de um emoji personalizado, sem o :código:",
     "messagesMediaSettings.hideRecentEmoji":
         "Ocultar a seção de emojis usados recentemente",
     "messagesMediaSettings.hideRecentEmojiDescription":

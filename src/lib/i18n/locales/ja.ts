@@ -1730,6 +1730,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "GPS の位置情報、カメラ情報などの隠れたデータ",
     "messagesMediaSettings.stripMetadataWarning":
         "警告: これをオフにすると、送信するファイルから撮影場所などの個人情報が漏れる可能性があります。",
+    "messagesMediaSettings.hideEmojiCodes": "絵文字のコードを隠す",
+    "messagesMediaSettings.hideEmojiCodesDesc":
+        "入力欄でカスタム絵文字の画像だけを表示し、:コード: は表示しません",
     "messagesMediaSettings.hideRecentEmoji":
         "最近使った絵文字のセクションを非表示",
     "messagesMediaSettings.hideRecentEmojiDescription":
