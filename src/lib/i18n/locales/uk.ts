@@ -251,6 +251,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Канали в порядку простору або спільний список за активністю",
     "appearanceSettings.roomListChannels": "Канали",
     "appearanceSettings.roomListClassic": "Класичний",
+    "appearanceSettings.roomListClassicNames": "Класичний, без повідомлень",
     "appearanceSettings.donTAutoCloseTheRoom":
         "Під час зміни простору. Відкриття кімнати закриє його.",
     "appearanceSettings.timestamps": "Позначки часу",

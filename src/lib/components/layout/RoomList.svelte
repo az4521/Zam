@@ -103,6 +103,7 @@
     import { matchScore } from "$lib/keybinds/quickSwitcherMatch";
     import { presenceFor } from "$lib/stores/presence.svelte";
     import {
+        isClassicRoomList,
         settingsState,
         setDmSortOrder,
         setRoomSortOrder,
@@ -544,8 +545,10 @@
     // Reordering is a channel-layout thing, so it shows the channel layout
     // while on.
     let reorderMode = $state(false);
-    const classicList = $derived(
-        settingsState.roomListStyle === "classic" && !reorderMode,
+    const classicList = $derived(isClassicRoomList() && !reorderMode);
+    // Its other form has no newest messages, for the DMs either.
+    const showPreviews = $derived(
+        settingsState.roomListStyle !== "classic-names",
     );
     const classicHome = $derived(
         classicList && roomsState.activeSpaceId === null && !splitHome,
@@ -2145,7 +2148,7 @@
             {@const isThread =
                 (void roomsState.roomsTick,
                 bridgedThreadParent(room.roomId)) !== null}
-            <!-- Classic rows carry the room's picture and newest message;
+            <!-- Classic rows carry the room's picture and newest message, if shown;
                  a thread under its channel stays a plain line. -->
             {@const classicRow = classicList && depth === 0}
             {@const activity = classicRow ? activityOf(room) : null}
@@ -2254,7 +2257,7 @@
                                     roomName,
                                 )}</span
                             >
-                            {#if activity?.preview}
+                            {#if showPreviews && activity?.preview}
                                 <span
                                     class="text-xs truncate font-normal {unread &&
                                     !isActive
@@ -2383,7 +2386,7 @@
                 (void roomsState.roomsTick, getRoomAvatar(room))}
             {@const dmName =
                 (void roomsState.roomsTick, getRoomDisplayName(room))}
-            {@const preview = dmPreview.get(room.roomId)}
+            {@const preview = showPreviews ? dmPreview.get(room.roomId) : null}
             {@const dmPresenceView = dmPresenceViewFor(room)}
             {@const dmKind =
                 (void roomsState.roomsTick,

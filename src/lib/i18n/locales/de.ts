@@ -258,6 +258,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Kanäle in Space-Reihenfolge oder eine Liste nach Aktivität",
     "appearanceSettings.roomListChannels": "Kanäle",
     "appearanceSettings.roomListClassic": "Klassisch",
+    "appearanceSettings.roomListClassicNames": "Klassisch, ohne Nachrichten",
     "appearanceSettings.donTAutoCloseTheRoom":
         "Beim Wechsel von Spaces. Öffnen eines Raums schließt sie.",
     "appearanceSettings.timestamps": "Zeitstempel",

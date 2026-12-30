@@ -250,6 +250,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Canais na ordem do espaço ou uma lista por atividade",
     "appearanceSettings.roomListChannels": "Canais",
     "appearanceSettings.roomListClassic": "Clássico",
+    "appearanceSettings.roomListClassicNames": "Clássico, sem mensagens",
     "appearanceSettings.donTAutoCloseTheRoom":
         "Ao trocar de espaço. Abrir uma sala a fecha.",
     "appearanceSettings.timestamps": "Data e hora",

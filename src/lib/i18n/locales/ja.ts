@@ -253,6 +253,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "スペース順のチャンネル、または最新の活動順の一覧",
     "appearanceSettings.roomListChannels": "チャンネル",
     "appearanceSettings.roomListClassic": "クラシック",
+    "appearanceSettings.roomListClassicNames": "クラシック（メッセージなし）",
     "appearanceSettings.donTAutoCloseTheRoom":
         "スペースの切り替え時。ルームを開くと閉じます。",
     "appearanceSettings.timestamps": "タイムスタンプ",

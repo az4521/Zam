@@ -49,7 +49,10 @@
     const loadWidgetsPanel = lazy(
         () => import("$lib/components/layout/WidgetsPanel.svelte"),
     );
-    import { settingsState } from "$lib/stores/settings.svelte";
+    import {
+        isClassicRoomList,
+        settingsState,
+    } from "$lib/stores/settings.svelte";
     import {
         getTimelineMessages,
         postingRulesKey,
@@ -4215,7 +4218,7 @@
                     ></span>
                 </button>
             {:else}
-                <!-- The Classic room list shows room pictures, so its header
+                <!-- The Classic room lists show room pictures, so the header
                      does too. -->
                 <button
                     type="button"
@@ -4224,7 +4227,7 @@
                     onclick={openRoomInfo}
                     class="icon-button flex-shrink-0 p-1 -m-1"
                 >
-                    {#if settingsState.roomListStyle === "classic"}
+                    {#if isClassicRoomList()}
                         <Avatar
                             src={headerAvatar}
                             name={roomName}

@@ -268,6 +268,7 @@ export const en = {
         "Channels in space order, or one list by latest activity",
     "appearanceSettings.roomListChannels": "Channels",
     "appearanceSettings.roomListClassic": "Classic",
+    "appearanceSettings.roomListClassicNames": "Classic, no messages",
     "appearanceSettings.donTAutoCloseTheRoom":
         "When switching spaces. Opening a room closes it.",
     "appearanceSettings.timestamps": "Timestamps",

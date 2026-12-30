@@ -230,6 +230,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "按空间顺序显示频道，或按最近活动显示单一列表",
     "appearanceSettings.roomListChannels": "频道",
     "appearanceSettings.roomListClassic": "经典",
+    "appearanceSettings.roomListClassicNames": "经典（不显示消息）",
     "appearanceSettings.donTAutoCloseTheRoom":
         "切换空间时保持打开，打开房间后关闭",
     "appearanceSettings.timestamps": "时间戳",

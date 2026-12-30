@@ -303,9 +303,15 @@ function readSoundInterval(): number {
 }
 
 /** How the room list draws rooms: "channels" (Discord-style channel rows,
- *  in the order the space or tags give) or "classic" (one list ordered by
- *  latest activity, each row with its avatar and newest message). */
-export type RoomListStyle = "channels" | "classic";
+ *  in the order the space or tags give), "classic" (one list ordered by
+ *  latest activity, each row with its avatar and newest message) or
+ *  "classic-names" (the same without the message). */
+export type RoomListStyle = "channels" | "classic" | "classic-names";
+
+/** Whether the room list is one of the classic ones, with room pictures. */
+export function isClassicRoomList(): boolean {
+    return settingsState.roomListStyle !== "channels";
+}
 
 /** A pattern date-fns rejects would blank every timestamp in the app. */
 function defaultDatePattern(): string {
@@ -316,7 +322,9 @@ function defaultDatePattern(): string {
 function readRoomListStyle(): RoomListStyle {
     const style =
         readAccountString("roomListStyle") ?? appearance.roomListStyle;
-    return style === "classic" ? "classic" : "channels";
+    return style === "classic" || style === "classic-names"
+        ? style
+        : "channels";
 }
 
 function readDmSortOrder(): DmSortOrder {

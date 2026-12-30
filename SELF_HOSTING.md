@@ -207,7 +207,7 @@ setting.
 | `highlight_mentions`       | `true`/`false`                                         | `true`                 |
 | `show_name_colors`         | `true`/`false`                                         | `true`                 |
 | `keep_room_list_open`      | `true`/`false`                                         | `false`                |
-| `room_list_style`          | `"channels"` or `"classic"`                            | `"channels"`           |
+| `room_list_style`          | `"channels"`, `"classic"` or `"classic-names"`         | `"channels"`           |
 | `split_home_dms`           | `true`/`false`                                         | `false`                |
 | `open_overview_on_click`   | `true`/`false`                                         | `false`                |
 | `interface_scale`          | percent, 75 to 150                                     | `100`                  |

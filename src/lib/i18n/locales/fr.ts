@@ -257,6 +257,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Salons dans l’ordre de l’espace, ou une liste par activité",
     "appearanceSettings.roomListChannels": "Salons",
     "appearanceSettings.roomListClassic": "Classique",
+    "appearanceSettings.roomListClassicNames": "Classique, sans messages",
     "appearanceSettings.donTAutoCloseTheRoom":
         "En changeant d’espace. Ouvrir un salon la ferme.",
     "appearanceSettings.timestamps": "Horodatage",

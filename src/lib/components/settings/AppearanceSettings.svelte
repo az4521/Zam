@@ -45,6 +45,10 @@
     const roomListOptions: Array<{ value: RoomListStyle; label: string }> = [
         { value: "channels", label: t("appearanceSettings.roomListChannels") },
         { value: "classic", label: t("appearanceSettings.roomListClassic") },
+        {
+            value: "classic-names",
+            label: t("appearanceSettings.roomListClassicNames"),
+        },
     ];
 
     let customDraft = $state(settingsState.customDatePattern);

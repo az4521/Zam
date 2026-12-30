@@ -33,6 +33,18 @@ describe("deployment appearance defaults", { timeout: 30_000 }, () => {
         expect(settingsState.customDatePattern).toBe("yyyy-MM-dd");
     });
 
+    it("take each room list style, and only those", async () => {
+        for (const style of ["channels", "classic", "classic-names"] as const) {
+            localStorage.setItem("settings:roomListStyle", style);
+            const store = await loadStore({});
+            expect(store.settingsState.roomListStyle).toBe(style);
+            expect(store.isClassicRoomList()).toBe(style !== "channels");
+        }
+        localStorage.setItem("settings:roomListStyle", "other");
+        const { settingsState } = await loadStore({});
+        expect(settingsState.roomListStyle).toBe("channels");
+    });
+
     it("lose to what the user chose", async () => {
         localStorage.setItem("settings:bubbleAllMessages", "false");
         localStorage.setItem("settings:roomListStyle", "channels");
