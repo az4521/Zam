@@ -207,7 +207,8 @@ gateway:  Homeserver ─▶ Matrix gateway (e.g. ntfy) ─▶ push server ─▶
 Settings → Notifications → **Push route** picks one and says who can read what.
 [Push routes](docs/architecture/notifications.md#push-routes) has the rules. The
 relay route needs a Sygnal whose `webpush` app accepts any push server
-(no `allowed_endpoints`, or with yours in it).
+(yours in its `allowed_endpoints`, or `other_endpoints`, see
+[its README](sygnal/README.md#web-push-pushkin)).
 
 **Choosing the transport.** Settings → Notifications → **Push service**
 (Android only, stored per device):

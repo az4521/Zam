@@ -112,3 +112,9 @@ apps:
 ```
 
 An `allowed_endpoints` list must have `fcm.googleapis.com` in it.
+
+UnifiedPush servers can be anyone's, which such a list can't have. Don't leave it out: requests come from
+anyone, and could then name addresses inside your network. Add `other_endpoints: true` beside it instead.
+Servers not in the list are then reached over https only, at public addresses only (checked on the
+address that is connected to), with a 10 second limit and few at a time, so that they can't hold up pushes
+to those in the list. It does not work together with Sygnal's `proxy`.
