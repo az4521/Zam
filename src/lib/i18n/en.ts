@@ -158,6 +158,7 @@ export const en = {
     "aboutSettings.installFailed": "Install failed",
     "aboutSettings.failedToCheckForUpdates": "Failed to check for updates.",
     "aboutSettings.sourceCodeOnGitHub": "Source code on GitHub",
+    "aboutSettings.pushGatewaySource": "Push gateway source (Zygnal)",
     "links.website": "Website",
     "links.github": "GitHub",
     "links.downloadApps": "Download the apps",

@@ -134,6 +134,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "aboutSettings.installFailed": "Falha na instalação",
     "aboutSettings.failedToCheckForUpdates": "Falha ao verificar atualizações.",
     "aboutSettings.sourceCodeOnGitHub": "Código-fonte no GitHub",
+    "aboutSettings.pushGatewaySource":
+        "Código-fonte do gateway de push (Zygnal)",
     "links.website": "Site",
     "links.github": "GitHub",
     "links.downloadApps": "Baixar os aplicativos",

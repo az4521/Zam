@@ -129,6 +129,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "aboutSettings.failedToCheckForUpdates":
         "アップデートの確認に失敗しました。",
     "aboutSettings.sourceCodeOnGitHub": "GitHub のソースコード",
+    "aboutSettings.pushGatewaySource":
+        "プッシュゲートウェイのソースコード (Zygnal)",
     "links.website": "ウェブサイト",
     "links.github": "GitHub",
     "links.downloadApps": "アプリをダウンロード",

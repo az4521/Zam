@@ -126,6 +126,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "aboutSettings.installFailed": "安装失败",
     "aboutSettings.failedToCheckForUpdates": "检查更新失败。",
     "aboutSettings.sourceCodeOnGitHub": "GitHub 上的源代码",
+    "aboutSettings.pushGatewaySource": "推送网关源代码 (Zygnal)",
     "links.website": "网站",
     "links.github": "GitHub",
     "links.downloadApps": "下载应用",

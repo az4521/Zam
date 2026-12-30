@@ -11,7 +11,12 @@
         reloadToLatest,
         type UpdateInfo,
     } from "$lib/update";
-    import { DOWNLOAD_URL, GITHUB_URL, WEBSITE_URL } from "$lib/links";
+    import {
+        DOWNLOAD_URL,
+        GITHUB_URL,
+        PUSH_GATEWAY_SOURCE_URL,
+        WEBSITE_URL,
+    } from "$lib/links";
     import { clearCacheAndReload } from "$lib/matrix/client";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import WhatsNew from "./WhatsNew.svelte";
@@ -433,6 +438,13 @@
                         rel="noopener noreferrer"
                         class="text-xs text-zam-accent hover:underline"
                         >{t("aboutSettings.sourceCodeOnGitHub")}</a
+                    >
+                    <a
+                        href={PUSH_GATEWAY_SOURCE_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="text-xs text-zam-accent hover:underline"
+                        >{t("aboutSettings.pushGatewaySource")}</a
                     >
                     {#if !CAN_INSTALL_UPDATE && !isMobileNative()}
                         <a

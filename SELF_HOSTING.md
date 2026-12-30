@@ -311,7 +311,8 @@ How it behaves:
 ## Push notifications
 
 Browser and installed-PWA notifications use the Web Push API through a
-[Sygnal](https://github.com/matrix-org/sygnal) push gateway. By default a
+[Sygnal](https://github.com/element-hq/sygnal) push gateway. Ours is
+[Zygnal](https://github.com/az4521/Zygnal), Sygnal plus what Zam adds to it. By default a
 self-hosted client registers its pushers with the official gateway
 (`sygnal.crafty.moe`), which works, but routes your users' push through a third
 party (it sees event and room ids, not message content). If your homeserver can send
@@ -336,6 +337,11 @@ nothing. To run your own gateway:
             vapid_private_key: /etc/sygnal/vapid_private_key.pem
             vapid_contact_email: admin@example.org
     ```
+
+    Stock Sygnal is enough for browsers. With the `type` from
+    [Zygnal's `zam/` folder](https://github.com/az4521/Zygnal/tree/main/zam#web-push-pushkin),
+    messages also wake sleeping Android phones, and any UnifiedPush server can be
+    allowed safely.
 
 3. Expose Sygnal over HTTPS and set `push_gateway_url` to
    `https://<sygnal host>/_matrix/push/v1/notify`, `webpush_vapid_public_key` to

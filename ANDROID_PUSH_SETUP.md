@@ -21,7 +21,7 @@ actually sees while the app is open comes from the web layer's sync path, not
 from `push.ts`.
 
 The two background paths register a Matrix pusher with the homeserver pointing at
-**Sygnal** (<https://github.com/matrix-org/sygnal>), which fans out to the right
+**Sygnal** (<https://github.com/element-hq/sygnal>; ours is [Zygnal](https://github.com/az4521/Zygnal), with Zam's pushkins), which fans out to the right
 transport. They use two different `app_id`s and can be served by the same Sygnal:
 
 - **Android app** (`moe.crafty.matrix`) → Sygnal **`gcm`/`fcm_v1`** app → FCM.
@@ -61,7 +61,8 @@ disables it.
 
 ## 2. Deploy Sygnal
 
-Follow the Sygnal docs. A minimal `sygnal.yaml` app entry for this client:
+Use [Zygnal](https://github.com/az4521/Zygnal), which has the pushkins this page mentions in its `zam/` folder, or stock
+Sygnal, and follow the Sygnal docs. A minimal `sygnal.yaml` app entry for this client:
 
 ```yaml
 apps:

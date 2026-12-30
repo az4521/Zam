@@ -137,6 +137,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "aboutSettings.failedToCheckForUpdates":
         "Не вдалося перевірити наявність оновлень.",
     "aboutSettings.sourceCodeOnGitHub": "Вихідний код на GitHub",
+    "aboutSettings.pushGatewaySource": "Вихідний код push-шлюзу (Zygnal)",
     "links.website": "Вебсайт",
     "links.github": "GitHub",
     "links.downloadApps": "Завантажити застосунки",
