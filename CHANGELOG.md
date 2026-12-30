@@ -4,6 +4,28 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.70.12
+
+🔒 **Security and privacy**
+
+- **Notifications on Android are now encrypted on their way through Google.** Google then only sees when a push is sent and how big it is. If your homeserver supports it, nobody in between can read your pushes. Otherwise they go through a relay, which can see the room and message ids. Pushes never contain message text. If encrypted pushes don't arrive in time on your phone, Zam goes back to the old kind. You can see and change the route in the notification settings.
+- **The push route list is clearer.** Each server now says whether it can read your pushes, Google is called by its name, and a route that is only partly encrypted has its own amber icon instead of a green lock.
+
+✨ **New**
+
+- **Edit photos before you send them.** Crop, rotate or flip a photo while it waits in the message box. You can change or undo it until you send.
+- **Make emoji and stickers right from the pickers.** Choose a picture, crop it, name it, and add it to your own pack or to a room's pack you can edit.
+- **Hide emoji codes**, a new option in the Messages & Media settings under Writing. Custom emoji in the message box are then shown as just the picture, without the code. It is off by default. Thanks to geoffder for building it.
+- **More kinds of pictures are shown**: AVCS, HEICS and AVCI files, and HEIC pictures that were sent as plain files.
+- **MKA audio files play in the chat.** Audio that can't be played now says so.
+- **Any UnifiedPush server works with the encrypted relay**, also one you host yourself.
+- **The push gateway's source code is linked** in the About settings and the self-hosting guide.
+
+🐛 **Fixed**
+
+- **Custom emoji with a dash in their name are sent as emoji**, not as their code. Thanks to geoffder.
+- **Turning notifications off while the push route is changing** no longer leaves some of them coming.
+
 ## v1.70.11
 
 🔒 **Security and privacy**
