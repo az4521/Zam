@@ -18,6 +18,7 @@
         Users,
         AppWindow,
         LayoutGrid,
+        Settings,
     } from "lucide-svelte";
 
     interface Props {
@@ -33,6 +34,8 @@
         pluginRows?: PluginHeaderMenuRow[];
         onChoose: (key: RoomHeaderMenuKey) => void;
         onChoosePlugin?: (key: string) => void;
+        /** Adds a "Room settings" row below the panels. */
+        onOpenSettings?: () => void;
         onClose: () => void;
         /**
          * Desktop: the "⋯" button. The menu drops down from it instead of
@@ -52,6 +55,7 @@
         pluginRows = [],
         onChoose,
         onChoosePlugin,
+        onOpenSettings,
         onClose,
         anchor = null,
         keys,
@@ -129,11 +133,10 @@
     };
 
     function choose(key: RoomHeaderMenuKey) {
-        // Close this sheet FIRST, mirroring ComposerActionsMenu. Today every
-        // key opens a *sidebar*, which `closeModal` never touches, so the
-        // order is not load-bearing — it is kept as a defensive invariant for
-        // any future row that opens something in the single modal slot, which
-        // closing afterwards would immediately tear back down.
+        // Close this sheet FIRST, mirroring ComposerActionsMenu. These keys
+        // open a *sidebar*, which `closeModal` never touches, but openSettings
+        // below claims the single modal slot, which closing afterwards would
+        // immediately tear back down.
         onClose();
         onChoose(key);
     }
@@ -141,6 +144,11 @@
     function choosePlugin(key: string) {
         onClose();
         onChoosePlugin?.(key);
+    }
+
+    function openSettings() {
+        onClose();
+        onOpenSettings?.();
     }
 </script>
 
@@ -223,6 +231,22 @@
                 <span class="flex-1 truncate">{row.label}</span>
             </button>
         {/each}
+        {#if onOpenSettings}
+            <!-- Opens a dialog instead of toggling a panel, so it is a plain
+                 menuitem, set apart from the rows above. -->
+            <div role="separator" class="my-1 h-px bg-zam-divider"></div>
+            <button
+                role="menuitem"
+                onclick={openSettings}
+                class="w-full flex items-center gap-3 px-4 {anchor
+                    ? 'py-2'
+                    : 'py-3'} text-start text-sm text-zam-textPrimary transition-colors hover:bg-hover"
+            >
+                <Settings size={20} class="flex-shrink-0 text-zam-textMuted" />
+                <span class="flex-1 truncate">{t("roomList.roomSettings")}</span
+                >
+            </button>
+        {/if}
     </div>
 {/snippet}
 
