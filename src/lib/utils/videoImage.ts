@@ -77,7 +77,8 @@ export async function packImageFile(file: File): Promise<File | null> {
     }
     // Some systems give no type for newer formats such as JXL.
     if (file.type.startsWith("image/")) return file;
-    return !file.type && /\.(jxl|avif|heic|heif|apng|webp)$/i.test(file.name)
+    return !file.type &&
+        /\.(jxl|avif|heic|heif|avci|avcs|apng|webp)$/i.test(file.name)
         ? file
         : null;
 }

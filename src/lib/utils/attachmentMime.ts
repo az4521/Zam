@@ -82,7 +82,9 @@ export function isSvg(
 /**
  * The msgtype to render a media event as. Clients that can't thumbnail an SVG
  * (Element among them) send it as `m.file`, which left it a download card; an
- * SVG `m.file` shows as an image. Everything else keeps its own msgtype.
+ * SVG `m.file` shows as an image, and so does a HEIF one, whose type many
+ * systems don't know. A HEIF image sequence is played as a video
+ * (utils/heifSequence). Everything else keeps its own msgtype.
  */
 export function displayMsgtype(
     msgtype: unknown,
@@ -90,15 +92,11 @@ export function displayMsgtype(
     filename: unknown,
 ): string {
     const type = typeof msgtype === "string" ? msgtype : "";
-    if (
-        type === "m.file" &&
-        isSvg(
-            typeof mimetype === "string" ? mimetype : null,
-            typeof filename === "string" ? filename : null,
-        )
-    )
-        return "m.image";
-    return type;
+    if (type !== "m.file" && type !== "m.image") return type;
+    const mime = typeof mimetype === "string" ? mimetype : null;
+    const name = typeof filename === "string" ? filename : null;
+    if (isPlayableHeifSequence(mime, name)) return "m.video";
+    return isSvg(mime, name) || isHeif(mime, name) ? "m.image" : type;
 }
 
 /** True when an attachment is AVIF by its mimetype or `.avif` filename. */
@@ -122,16 +120,63 @@ const HEIF_MIMES = new Set([
     "image/heif",
     "image/heic-sequence",
     "image/heif-sequence",
+    "image/avci",
+    "image/avcs",
 ]);
 
-/** True when an attachment is HEIF/HEIC by its mimetype or `.heic`/`.heif`/`.hif` filename. */
+/** The type of a HEIF file by its extension, for the ones a mimetype misses. */
+const HEIF_MIME_BY_EXT: Record<string, string> = {
+    heic: "image/heic",
+    heif: "image/heif",
+    hif: "image/heif",
+    heics: "image/heic-sequence",
+    heifs: "image/heif-sequence",
+    avci: "image/avci",
+    avcs: "image/avcs",
+};
+
+function heifMimeByName(filename: string | null | undefined): string | null {
+    const ext = /\.([a-z]+)$/i.exec((filename ?? "").trim())?.[1];
+    const key = ext?.toLowerCase() ?? "";
+    return Object.hasOwn(HEIF_MIME_BY_EXT, key) ? HEIF_MIME_BY_EXT[key] : null;
+}
+
+/** True when an attachment is HEIF by its mimetype or filename: HEIC, or its
+ *  H.264 sibling AVCI, still or sequence. */
 export function isHeif(
     mimetype: string | null | undefined,
     filename?: string | null,
 ): boolean {
     return (
-        HEIF_MIMES.has(bareMime(mimetype)) ||
-        /\.(heic|heif|hif)$/i.test((filename ?? "").trim())
+        HEIF_MIMES.has(bareMime(mimetype)) || heifMimeByName(filename) !== null
+    );
+}
+
+let playsHevc: boolean | null = null;
+
+function canPlayHevc(): boolean {
+    playsHevc ??=
+        typeof document !== "undefined" &&
+        document
+            .createElement("video")
+            .canPlayType('video/mp4; codecs="hvc1.1.6.L93.B0"') !== "";
+    return playsHevc;
+}
+
+/**
+ * True when an attachment is a HEIF image sequence (.avcs, .heics) this
+ * browser can play as a video. One it can't play is shown as a still image.
+ */
+export function isPlayableHeifSequence(
+    mimetype: string | null | undefined,
+    filename?: string | null,
+): boolean {
+    const bare = bareMime(mimetype);
+    const mime = HEIF_MIMES.has(bare) ? bare : heifMimeByName(filename);
+    if (mime === "image/avcs") return true;
+    return (
+        (mime === "image/heic-sequence" || mime === "image/heif-sequence") &&
+        canPlayHevc()
     );
 }
 
@@ -166,12 +211,7 @@ export function imageMimeHint(
     if (trimmed && bareMime(trimmed).startsWith("image/")) return trimmed;
     if (isAvif(mimetype, filename)) return "image/avif";
     if (isJxl(mimetype, filename)) return "image/jxl";
-    if (isHeif(mimetype, filename)) {
-        return /\.heic$/i.test((filename ?? "").trim())
-            ? "image/heic"
-            : "image/heif";
-    }
-    return undefined;
+    return heifMimeByName(filename) ?? undefined;
 }
 
 /**

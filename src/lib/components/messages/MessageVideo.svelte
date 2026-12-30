@@ -33,7 +33,7 @@
     import { rimFraction } from "$lib/utils/mediaRim";
     import type { DownloadProgress } from "$lib/utils/downloadProgress";
     import { safeAttachmentMimeType } from "$lib/utils/attachmentMime";
-    import { isGifVideoInfo } from "$lib/utils/gifVideo";
+    import { isGifVideoInfo, isSequenceContent } from "$lib/utils/gifVideo";
     import { reducedMotionActive } from "$lib/utils/motionPreference";
     import { playWhenVisible, whenNear } from "$lib/actions/playWhenVisible";
     import { STREAM_KEEP_MAX_BYTES } from "$lib/utils/streamThresholds";
@@ -251,7 +251,8 @@
             videoAttempt += 1;
             return;
         }
-        if (videoNeedsAuthedStream()) videoUseStream = true;
+        // The stream route is also what relabels a sequence as a video.
+        if (videoNeedsAuthedStream() || isSequence) videoUseStream = true;
         videoAttempt += 1;
         if (
             videoSrc?.kind === "encrypted" &&
@@ -261,7 +262,9 @@
             videoStreamEncrypted = true;
             videoStreamReady = false;
             videoProgress = null;
-            streamedChunks = [];
+            // The kept copy is what Download saves and the Lightbox plays, and
+            // a sequence's own bytes don't play.
+            streamedChunks = isSequence ? null : [];
             streamedBytes = 0;
             return;
         }
@@ -447,7 +450,9 @@
     // with the "Autoplay GIF videos" setting off, where a click starts them as
     // for every video. The setting is read when the tile comes near, so a
     // change applies to tiles that have not started yet.
-    const gifCandidate = $derived(isGifVideoInfo(content?.info));
+    // A HEIF image sequence (.avcs, .heics) plays the same way.
+    const isSequence = $derived(isSequenceContent(content));
+    const gifCandidate = $derived(isGifVideoInfo(content?.info) || isSequence);
     function startGifNearViewport() {
         if (settingsState.autoplayGifVideos && !reducedMotionActive())
             playVideo();

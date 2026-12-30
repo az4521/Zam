@@ -1,3 +1,5 @@
+import { isHeifBytes } from "$lib/utils/heif";
+import { heifSequenceVideo } from "$lib/utils/heifSequence";
 import { safeAttachmentMimeType } from "$lib/utils/attachmentMime";
 import type { EncryptedFileInfo } from "$lib/utils/decryptAttachment";
 import { isWebm, probeWebm } from "$lib/utils/webmProbe";
@@ -417,11 +419,17 @@ export function attachAuthedVideo(
     async function playAsBlob(reader: ChunkReader | null, parts: BlobPart[]) {
         if (reader) await readAll(reader, parts);
         if (disposed) return;
+        // A HEIF image sequence only plays once relabelled as a video.
+        const sequence = await heifSequenceVideo(parts);
+        if (disposed) return;
         setSrc(
             URL.createObjectURL(
-                new Blob(parts, {
-                    type: safeAttachmentMimeType(opts.mimetype ?? undefined),
-                }),
+                sequence ??
+                    new Blob(parts, {
+                        type: safeAttachmentMimeType(
+                            opts.mimetype ?? undefined,
+                        ),
+                    }),
             ),
         );
     }
@@ -751,6 +759,7 @@ export function attachAuthedVideo(
         let first = await reader.read();
         if (first.done) return playAsBlob(null, held);
         held.push(ownBuffer(first.value));
+        if (isHeifBytes(first.value)) return playAsBlob(reader, held);
         if (!isMp4(first.value)) {
             if (isWebm(first.value)) return streamWebm(reader, held);
             if (looksLikeFlac(first.value, opts.mimetype))

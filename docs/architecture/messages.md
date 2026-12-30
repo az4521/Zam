@@ -55,3 +55,16 @@ sync, start, `visibilitychange` and `focus`. The sweep writes only when somethin
 the entry and the push rule, so a second device that already did so is a no-op. Limitation: if Zam is
 closed when an ignore ends, its push rule stays until the next start (the app's own checks still hide
 the messages). Ignored users settings shows the end time.
+
+## HEIF pictures and sequences
+
+Only Safari shows HEIF in an `<img>`. `utils/heif.ts` turns a still into a WebP: HEVC (`.heic`)
+through libheif in a worker, H.264 (`.avci`) through WebCodecs (`utils/heifAvc.ts`), as our libheif
+build has no H.264 decoder.
+
+An image sequence (`.avcs`, `.heics`) is an MP4 whose track is marked `pict` instead of `vide`, so it
+is not re-encoded. `displayMsgtype` shows it as `m.video`, also when it was sent as `m.file` with a
+generic type; `MessageVideo` plays it like a GIF video, and `attachAuthedVideo` relabels the
+downloaded bytes (`utils/heifSequence.ts`). Saving still gives the original file. A `.heics` in a
+browser without HEVC video falls back to the still path. Sequences can't be starred, since the event
+the picker would send is not a playable video for other clients.

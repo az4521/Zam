@@ -592,6 +592,17 @@ describe("displayMsgtype", () => {
         );
         expect(displayMsgtype(undefined, 5, null)).toBe("");
     });
+
+    it("shows a HEIF file as an image and an AVC sequence as a video", () => {
+        const generic = "application/octet-stream";
+        expect(displayMsgtype("m.file", generic, "a.avci")).toBe("m.image");
+        expect(displayMsgtype("m.file", generic, "a.HEIC")).toBe("m.image");
+        expect(displayMsgtype("m.file", generic, "clip.avcs")).toBe("m.video");
+        expect(displayMsgtype("m.image", "image/avcs", "x")).toBe("m.video");
+        // jsdom plays no HEVC: the sequence stays a still image.
+        expect(displayMsgtype("m.file", generic, "a.heics")).toBe("m.image");
+        expect(displayMsgtype("m.audio", generic, "a.avcs")).toBe("m.audio");
+    });
 });
 
 describe("sanitizedSvgBlob <use>", () => {

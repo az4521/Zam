@@ -272,7 +272,7 @@
     import { rememberImagePreview } from "$lib/utils/mediaPreview";
     import { isOversizedImage } from "$lib/utils/oversizedImage";
     import { mediaPreviewUrl } from "$lib/utils/mediaPreviewFormat";
-    import { isGifVideoInfo } from "$lib/utils/gifVideo";
+    import { isGifVideoInfo, isSequenceContent } from "$lib/utils/gifVideo";
     import { formatMediaSize, videoPoster } from "$lib/utils/roomMedia";
     import { placeholderStyle } from "$lib/utils/imagePlaceholder";
     import {
@@ -3113,10 +3113,16 @@
         msgtype === "m.video" && isGifVideoInfo(content?.info),
     );
 
+    // A HEIF image sequence gets no star: the picker and other clients can't
+    // play the file it would send again.
+    const canFavouriteVideo = $derived(
+        msgtype === "m.video" && !isSequenceContent(content),
+    );
+
     // The same favourite as the star on the video, for the Lightbox a GIF
     // video opens in (see toggleMediaFavourite).
     const videoLightboxFavourite = $derived.by(() => {
-        if (msgtype !== "m.video") return undefined;
+        if (!canFavouriteVideo) return undefined;
         const size = favouriteSize(imgInfoW, imgInfoH);
         if (!videoFullUrl) {
             const key = eventFavouriteKey(encryptedFavouriteSource);
@@ -4723,11 +4729,13 @@
                                 favourite={videoLightboxFavourite}
                             >
                                 {#snippet overlay(where: "poster" | "player")}
-                                    {@render favouriteStar(
-                                        mediaIsFavourited,
-                                        toggleMediaFavourite,
-                                        "top-1.5 end-1.5 opacity-0 group-hover/vid:opacity-100 group-data-[touched]/vid:opacity-100 focus-visible:opacity-100",
-                                    )}
+                                    {#if canFavouriteVideo}
+                                        {@render favouriteStar(
+                                            mediaIsFavourited,
+                                            toggleMediaFavourite,
+                                            "top-1.5 end-1.5 opacity-0 group-hover/vid:opacity-100 group-data-[touched]/vid:opacity-100 focus-visible:opacity-100",
+                                        )}
+                                    {/if}
                                 {/snippet}
                             </MessageVideo>
                         {:else if msgtype === "m.audio"}
