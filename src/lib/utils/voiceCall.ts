@@ -284,6 +284,29 @@ export function withSfuUrls(foci: unknown[], transports: unknown[]): unknown[] {
     });
 }
 
+/**
+ * The homeserver's call transports, best first: its own list (`listed`, the
+ * spec's `/rtc/transports`), then the older .well-known foci it doesn't
+ * already have. A list that names its SFU by `url` alone goes after the
+ * .well-known: clients that need an lk-jwt-service couldn't follow us there.
+ */
+export function homeserverFoci(
+    listed: unknown[],
+    wellKnown: unknown[],
+): unknown[] {
+    if (!wellKnown.length) return listed;
+    const older = withSfuUrls(wellKnown, listed);
+    if (!listed.some((t) => asLivekit(t)) || urlOnlySfu(listed)) return older;
+    const key = (t: unknown) => {
+        const lk = asLivekit(t);
+        return lk
+            ? `${(t as { type: string }).type} ${trimUrl(lk.livekit_service_url)}`
+            : null;
+    };
+    const have = new Set(listed.map(key));
+    return [...listed, ...older.filter((t) => !have.has(key(t)))];
+}
+
 const trimUrl = (url: string) => url.replace(/\/+$/, "").toLowerCase();
 
 /** The WebSocket `url` of a LiveKit transport, if it names one. */

@@ -2,8 +2,9 @@
 
 Real MSC4143 MatrixRTC, not legacy 1:1 WebRTC and not an Element Call widget. Membership is
 published as room state through the SDK's `matrixRTC` room session; media rides a
-**LiveKit SFU** discovered from an existing member's advertised service URL or the homeserver's
-`.well-known` (`org.matrix.msc4143.rtc_foci`), with a JWT obtained from an **lk-jwt-service** via
+**LiveKit SFU** discovered from an existing member's advertised service URL or the homeserver: its
+`/_matrix/client/v1/rtc/transports` list first, then the older `.well-known` key
+(`org.matrix.msc4143.rtc_foci`) (`configuredRtcFoci`), with a JWT obtained from an **lk-jwt-service** via
 an OpenID exchange. With no focus configured, we publish on the full mesh instead (see Transports).
 
 UI: `CallView`, `VoiceCallPanel`, `VideoTile`, `ActiveCallBanner`, `IncomingCallCard`,

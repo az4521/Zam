@@ -7229,9 +7229,9 @@ export async function getRoomVersionCapability(): Promise<{
  * MatrixRTC never consults it, and its 404 is ambiguous (a conforming server
  * returns 200 with empty `uris` when TURN is simply unconfigured).
  *
- * - `rtcFoci`: the homeserver advertises at least one SFU focus via the
- *   `org.matrix.msc4143.rtc_foci` key in `.well-known/matrix/client` (reuses
- *   the same well-known fetch the voice-join path uses).
+ * - `rtcFoci`: the homeserver advertises at least one SFU, through
+ *   `/rtc/transports` or the older `org.matrix.msc4143.rtc_foci` key in
+ *   `.well-known/matrix/client` (the lookup the voice-join path uses).
  * - `delayedEvents`: delayed events, which let a crashed call's membership
  *   self-expire in ~8s instead of lingering up to ~4h. True when
  *   delayedEventsMode() finds a delayed-events API (stable `m.delayed_events`

@@ -124,7 +124,7 @@ import {
     isWsSfuUrl,
     getTokenUnsupported,
     screenShareCaptureResolution,
-    withSfuUrls,
+    homeserverFoci,
     urlOnlySfu,
     sameSfuUrl,
     ownLivekitMembership,
@@ -1735,30 +1735,27 @@ export function getActiveVoiceRoomId(): string | null {
     return activeVoice?.roomId ?? null;
 }
 
-/** The homeserver's advertised MatrixRTC foci (MSC4143 .well-known). */
+/** The homeserver's call transports: `/rtc/transports` (spec v1.20), then the
+ *  older .well-known key, which many servers still only have. */
 export async function configuredRtcFoci(): Promise<unknown[]> {
     if (!matrixClient) return [];
-    let wk = matrixClient.getClientWellKnown() as
-        Record<string, unknown> | undefined;
-    if (!wk) {
-        // startClient() doesn't pass clientWellKnownPollPeriod, so the SDK
-        // never fetches .well-known on its own and getClientWellKnown()
-        // stays undefined — fetch it once on demand (the SDK caches it). A
-        // failed fetch just means no advertised foci, not a failed call.
-        wk = (await matrixClient.waitForClientWellKnown().catch(() => {
-            return undefined;
-        })) as Record<string, unknown> | undefined;
-    }
-    const foci = wk?.["org.matrix.msc4143.rtc_foci"];
-    // The homeserver's own list adds the SFU's URL (withSfuUrls); one that is
-    // slow to answer doesn't hold up the call.
+    const client = matrixClient;
+    // startClient() doesn't pass clientWellKnownPollPeriod, so the SDK never
+    // fetches .well-known on its own: do it once on demand (the SDK caches
+    // it). A failed fetch just means no foci there, not a failed call.
+    const wellKnown =
+        client.getClientWellKnown() ??
+        client.waitForClientWellKnown().catch(() => undefined);
+    // A list that is slow to answer doesn't hold up the call...
+    const [listed, wk] = await Promise.all([promptRtcTransports(), wellKnown]);
+    const foci = (wk as Record<string, unknown> | undefined)?.[
+        "org.matrix.msc4143.rtc_foci"
+    ];
     if (Array.isArray(foci) && foci.length > 0)
-        return withSfuUrls(foci, await promptRtcTransports());
-    // No well-known (the fetch failed, or the delegation lives elsewhere):
-    // ask the homeserver itself (MSC4143, stable on matrix.org). Treating
-    // "couldn't find out" as "no SFU" would put a call on the full mesh
-    // although the homeserver has one.
-    return homeserverRtcTransports();
+        return homeserverFoci(listed, foci);
+    // ...unless it is all there is. Treating "couldn't find out" as "no SFU"
+    // would put a call on the full mesh although the homeserver has one.
+    return listed.length ? listed : homeserverRtcTransports();
 }
 
 const RTC_TRANSPORTS_WAIT_MS = 3000;
@@ -1784,9 +1781,9 @@ function homeserverRtcTransports(): Promise<unknown[]> {
             }>(Method.Get, "/rtc/transports", undefined, undefined, {
                 prefix: ClientPrefix.V1,
             });
-            // MSC4143 names the list `rtc_transports`; tuwunel and matrix.org
-            // answer with `transports`.
-            const found = res.rtc_transports ?? res.transports;
+            // The spec names the list `transports`; drafts of MSC4143 had
+            // `rtc_transports`.
+            const found = res.transports ?? res.rtc_transports;
             return Array.isArray(found) ? found : [];
         } catch (err) {
             const status = (err as { httpStatus?: number }).httpStatus;

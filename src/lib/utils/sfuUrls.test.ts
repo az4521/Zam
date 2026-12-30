@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+    homeserverFoci,
     ownLivekitMembership,
     pickOwnLivekitTransport,
     sameSfuUrl,
@@ -64,5 +65,36 @@ describe("the SFU's own URL beside its lk-jwt-service", () => {
         expect(urlOnlySfu([])).toBeNull();
         expect(sameSfuUrl(url, "https://sfu.example.org/")).toBe(true);
         expect(sameSfuUrl(url, "wss://b.example.org")).toBe(false);
+    });
+});
+
+describe("homeserverFoci", () => {
+    const other = "https://new.example.org";
+
+    it("prefers the homeserver's own list to .well-known", () => {
+        const listed = [
+            { type: "m.livekit", livekit_service_url: other },
+            { type: "livekit", livekit_service_url: `${service}/` },
+        ];
+        expect(homeserverFoci(listed, wellKnown)).toEqual(listed);
+        expect(homeserverFoci([listed[0]], wellKnown)).toEqual([
+            listed[0],
+            ...wellKnown,
+        ]);
+    });
+
+    it("keeps to .well-known when the list has nothing everyone can use", () => {
+        expect(homeserverFoci([], wellKnown)).toEqual(wellKnown);
+        expect(homeserverFoci([{ type: "other" }], wellKnown)).toEqual(
+            wellKnown,
+        );
+        expect(homeserverFoci([{ type: "livekit", url }], wellKnown)).toEqual(
+            wellKnown,
+        );
+    });
+
+    it("uses the list alone without .well-known", () => {
+        const listed = [{ type: "livekit", url }];
+        expect(homeserverFoci(listed, [])).toEqual(listed);
     });
 });
