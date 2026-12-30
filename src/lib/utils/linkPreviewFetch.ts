@@ -30,7 +30,8 @@ function usablePreview(data: UrlPreview | null): UrlPreview | null {
  * KLIPY) loads its media straight from the site when the policy allows
  * third-party embeds, so a slow or broken homeserver media repo cannot hold
  * it up; the homeserver's preview is the fallback when the site gives
- * nothing. Otherwise it is the homeserver's preview, and a GIF-site link it
+ * nothing. When a plugin points the link's preview elsewhere, that comes
+ * first and the site is the fallback. Otherwise it is the homeserver's preview, and a GIF-site link it
  * comes back without media for is marked held. Shared by LinkPreview.svelte,
  * the GIF picker and the Discord favourites import, so all see the same media
  * for a link.
@@ -41,12 +42,24 @@ export async function fetchLinkPreview(
     signal?: AbortSignal,
 ): Promise<LinkPreviewFetch> {
     const gifHost = isGifHostLink(url);
-    if (gifHost && allowEmbeds) {
+    const previewUrl = homeserverPreviewUrl(url);
+    const replaced = previewUrl !== url;
+    const fromSite = async (): Promise<LinkPreviewFetch | null> => {
+        if (!gifHost || !allowEmbeds) return null;
         const embed = await fetchGifEmbed(url).catch(() => null);
-        if (embed?.imageUrl || embed?.videoUrl)
-            return { preview: embed, gifHostHeld: false };
+        return embed?.imageUrl || embed?.videoUrl
+            ? { preview: embed, gifHostHeld: false }
+            : null;
+    };
+    if (!replaced) {
+        const site = await fromSite();
+        if (site) return site;
     }
-    const data = await getUrlPreview(homeserverPreviewUrl(url), signal);
+    const data = await getUrlPreview(previewUrl, signal);
+    if (replaced && !data?.imageUrl && !data?.videoUrl) {
+        const site = await fromSite();
+        if (site) return site;
+    }
     const held = gifHost && !allowEmbeds && !data?.imageUrl && !data?.videoUrl;
     return { preview: usablePreview(data), gifHostHeld: held };
 }

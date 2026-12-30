@@ -6,8 +6,9 @@ vi.mock("$lib/matrix/client", () => ({ getUrlPreview }));
 vi.mock("$lib/stores/plugins.svelte", () => ({
     pluginRegistry: { previewUrlTransforms: [] },
 }));
+let replace = (url: string) => url;
 vi.mock("$lib/plugins/outgoingTransforms", () => ({
-    applyPreviewUrlTransforms: (url: string) => url,
+    applyPreviewUrlTransforms: (url: string) => replace(url),
 }));
 vi.mock("$lib/utils/gifEmbed", async (orig) => ({
     ...(await orig<typeof import("$lib/utils/gifEmbed")>()),
@@ -24,6 +25,26 @@ describe("fetchLinkPreview", () => {
     beforeEach(() => {
         getUrlPreview.mockReset();
         fetchGifEmbed.mockReset();
+        replace = (url) => url;
+    });
+
+    it("asks for a plugin's replacement of a GIF-site link first", async () => {
+        replace = (url) => url.replace("tenor.com", "mirror.example");
+        getUrlPreview.mockResolvedValue({ title: "Cat", imageUrl: HS_IMAGE });
+        const r = await fetchLinkPreview(TENOR, true);
+        expect(getUrlPreview.mock.calls[0][0]).toBe(
+            TENOR.replace("tenor.com", "mirror.example"),
+        );
+        expect(r.preview?.imageUrl).toBe(HS_IMAGE);
+        expect(fetchGifEmbed).not.toHaveBeenCalled();
+    });
+
+    it("falls back to the GIF site when the replacement has no media", async () => {
+        replace = (url) => url.replace("tenor.com", "mirror.example");
+        getUrlPreview.mockResolvedValue({ title: "Cat" });
+        fetchGifEmbed.mockResolvedValue({ imageUrl: SITE_IMAGE });
+        const r = await fetchLinkPreview(TENOR, true);
+        expect(r.preview?.imageUrl).toBe(SITE_IMAGE);
     });
 
     it("loads a GIF-site link from the site without asking the homeserver", async () => {
