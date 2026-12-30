@@ -317,6 +317,19 @@ html,
     --safe-bottom: 0px;
 }
 
+/* A chat with the message box floating over its end, see floatOverChat. The space
+   after the newest message lets it be scrolled clear of the box, and jumps and the
+   page keys go by what is not covered. */
+.chat-behind-box {
+    scroll-padding-bottom: var(--covered-end, 0px);
+}
+.chat-behind-box::after {
+    content: "";
+    display: block;
+    flex-shrink: 0;
+    height: var(--covered-end, 0px);
+}
+
 html,
 body {
     height: 100%;
@@ -1193,6 +1206,33 @@ details[open] > summary > .disclosure-arrow {
        Define it once here. */
     .pb-safe {
         padding-bottom: var(--safe-bottom);
+    }
+
+    /* Below the message box, which floats over the chat. */
+    .pb-composer {
+        --composer-gap: max(0.5rem, var(--safe-bottom));
+        padding-bottom: var(--composer-gap);
+    }
+    [data-keyboard-open] .pb-composer {
+        --composer-gap: 0.625rem;
+    }
+    /* iOS 26 (the first with anchor-name) floats a bar with arrows and a check mark
+       above the keyboard, which a web page can't remove. It has that gap already. */
+    @supports (-webkit-touch-callout: none) and (anchor-name: --a) {
+        [data-keyboard-open] .pb-composer {
+            --composer-gap: 0px;
+        }
+    }
+    /* Only a cut-off strip of text would show there, so it is solid, up to where
+       the box's corners start. */
+    .pb-composer::before {
+        content: "";
+        position: absolute;
+        inset-inline: 0;
+        bottom: 0;
+        height: calc(var(--composer-gap) + 1rem);
+        background-color: var(--zam-bg);
+        pointer-events: auto;
     }
 
     .pt-safe {

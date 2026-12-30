@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { holdBottomEdge } from "$lib/actions/holdBottomEdge";
+    import { floatOverChat } from "$lib/actions/floatOverChat";
     import { toastDock } from "$lib/actions/toastDock.svelte";
     import HiddenMessagesHeader from "$lib/components/messages/HiddenMessagesHeader.svelte";
     import { hiddenSender } from "$lib/stores/softIgnore.svelte";
@@ -324,7 +324,7 @@
     data-thread-panel
     class="{fullscreen
         ? 'w-full'
-        : 'w-80 border-l'} h-full flex-shrink-0 flex flex-col border-zam-divider bg-zam-background overflow-hidden"
+        : 'w-80 border-l'} h-full flex-shrink-0 relative flex flex-col border-zam-divider bg-zam-background overflow-hidden"
 >
     {#if interfaceState.isMobile}
         {#snippet renameButton()}
@@ -458,10 +458,9 @@
     <!-- Replies -->
     <div
         bind:this={scrollEl}
-        use:holdBottomEdge
         data-thread-scroll="true"
         onscroll={onScroll}
-        class="flex-1 overflow-y-auto py-2"
+        class="chat-behind-box flex-1 overflow-y-auto pt-2"
     >
         {#if messages.length === 0}
             <p class="text-xs text-zam-textMuted text-center mt-4 px-4">
@@ -515,8 +514,12 @@
         {/each}
     </div>
 
-    <!-- Reply input -->
-    <div use:toastDock class="flex-shrink-0">
+    <!-- Reply input, floating over the end of the replies -->
+    <div
+        use:toastDock
+        use:floatOverChat={{ chat: () => scrollEl }}
+        class="absolute bottom-0 start-0 end-0 z-20 pointer-events-none"
+    >
         <MessageInput
             bind:this={messageInputEl}
             roomId={room.roomId}

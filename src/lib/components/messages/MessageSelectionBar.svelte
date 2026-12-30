@@ -142,7 +142,7 @@
 <div
     role="toolbar"
     aria-label={t("messageSelection.toolbar")}
-    class="flex items-center gap-2 px-3 py-2 border-t border-zam-divider bg-zam-backgroundSecondary min-w-0"
+    class="pointer-events-auto flex items-center gap-2 px-3 py-2 border-t border-zam-divider bg-zam-backgroundSecondary min-w-0"
 >
     {#if pendingDelete}
         <p class="flex-1 min-w-0 text-sm text-zam-textPrimary">
