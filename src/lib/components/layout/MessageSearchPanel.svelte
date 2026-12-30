@@ -64,6 +64,7 @@
     import { navigateToRoom, roomsState } from "$lib/stores/rooms.svelte";
     import { interfaceState } from "$lib/stores/interface.svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
+    import SearchResultMenu from "$lib/components/messages/SearchResultMenu.svelte";
     import RoomlessTools from "$lib/components/layout/RoomlessTools.svelte";
     import { compactDateTime } from "$lib/utils/timeFormat";
 
@@ -629,6 +630,8 @@
         if (!room || interfaceState.isMobile) onClose();
     }
 
+    let resultMenu: ReturnType<typeof SearchResultMenu> | undefined = $state();
+
     // Autocomplete suggestions for operators and values.
     const suggestions = $derived.by(
         (): {
@@ -977,6 +980,13 @@
                         eventRoomId !== room?.roomId}
                     <button
                         onclick={() => void jumpTo(eventRoomId, row.jumpId)}
+                        oncontextmenu={(e) =>
+                            resultMenu?.open(e, {
+                                event,
+                                roomId: eventRoomId,
+                                eventId: row.jumpId,
+                                text: row.body,
+                            })}
                         class="w-full text-start p-2 rounded hover:bg-hover transition-colors"
                     >
                         <div class="flex items-center gap-2 mb-1">
@@ -1029,3 +1039,5 @@
         {/if}
     </div>
 </div>
+
+<SearchResultMenu bind:this={resultMenu} />
