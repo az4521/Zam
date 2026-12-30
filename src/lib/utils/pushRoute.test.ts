@@ -3,6 +3,7 @@ import {
     chooseRoute,
     fixedHops,
     parsePushRoutePref,
+    pushProtection,
     pusherSpec,
     routeHops,
     routeVapid,
@@ -168,6 +169,16 @@ describe("routeHops", () => {
             ["public.example", "ids"],
             ["push.example", "ids"],
         ]);
+    });
+
+    it("sums up whether it is encrypted", () => {
+        const of = (route: "direct" | "relay" | "gateway") =>
+            pushProtection(routeHops(route, { endpoint: address.endpoint }));
+        expect(of("direct")).toBe("full");
+        expect(of("relay")).toBe("partial");
+        expect(of("gateway")).toBe("none");
+        expect(pushProtection(fixedHops("fcm", {}))).toBe("none");
+        expect(pushProtection(fixedHops("applePwa", {}))).toBe("partial");
     });
 
     it("knows the services without a choice", () => {

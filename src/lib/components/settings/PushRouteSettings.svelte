@@ -5,10 +5,12 @@
     import { switchPushRoute } from "$lib/push";
     import { pushRouteState } from "$lib/pushRoutes.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
+    import { Lock, LockOpen } from "lucide-svelte";
     import { t } from "$lib/i18n";
     import {
         fixedHops,
         PUBLIC_PUSH_GATEWAY,
+        pushProtection,
         routeHops,
         type FixedPushRoute,
         type PushHop,
@@ -91,6 +93,8 @@
             : [];
     });
 
+    const protection = $derived(pushProtection(hops));
+
     const note = $derived.by(() => {
         if (fixed) return "";
         const { confirming, problem, route } = pushRouteState;
@@ -143,6 +147,22 @@
     }
 </script>
 
+{#snippet lock(closed: boolean, size: number)}
+    {#if closed}
+        <Lock
+            {size}
+            class="mt-0.5 flex-shrink-0 text-zam-textPositive"
+            aria-hidden="true"
+        />
+    {:else}
+        <LockOpen
+            {size}
+            class="mt-0.5 flex-shrink-0 text-zam-warning"
+            aria-hidden="true"
+        />
+    {/if}
+{/snippet}
+
 <section data-setting-anchor="notif-push-route">
     <p class="section-heading mb-2">{t("pushRoute.title")}</p>
     <p class="text-xs text-zam-textMuted mb-2">{t("pushRoute.intro")}</p>
@@ -164,6 +184,18 @@
         <p class="text-sm text-zam-textPrimary mt-3 mb-1">
             {t("pushRoute.inUse")}
         </p>
+        <p class="flex items-start gap-1.5 text-sm mb-2">
+            {@render lock(protection !== "none", 16)}
+            <span class="text-zam-textPrimary">
+                {#if protection === "full"}
+                    {t("pushRoute.encryptedFull")}
+                {:else if protection === "partial"}
+                    {t("pushRoute.encryptedPartial")}
+                {:else}
+                    {t("pushRoute.encryptedNone")}
+                {/if}
+            </span>
+        </p>
         <ol class="space-y-1.5">
             {#each hops as hop, i (i)}
                 <li class="flex gap-2 text-xs">
@@ -176,6 +208,16 @@
                             <span class="font-mono break-all text-zam-textMuted"
                                 >{hop.host}</span
                             >
+                        {/if}
+                        {#if hop.sees !== "full"}
+                            <span
+                                class="flex items-start gap-1 text-zam-textPrimary"
+                            >
+                                {@render lock(hop.sees === "sealed", 12)}
+                                {hop.sees === "sealed"
+                                    ? t("pushRoute.hopEncrypted")
+                                    : t("pushRoute.hopNotEncrypted")}
+                            </span>
                         {/if}
                         <span class="block text-zam-textMuted"
                             >{hopSees(hop)}</span

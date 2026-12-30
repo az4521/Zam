@@ -283,3 +283,13 @@ export function routeHops(
     );
     return hops;
 }
+
+/** Whether pushes on a route are encrypted, in one word. `full`: no server
+ *  between the homeserver and this device can read them. `partial`: encrypted
+ *  for the push server, but one before it can. `none`: never encrypted. */
+export type PushProtection = "full" | "partial" | "none";
+
+export function pushProtection(hops: readonly PushHop[]): PushProtection {
+    if (!hops.some((h) => h.sees === "sealed")) return "none";
+    return hops.some((h) => h.sees === "ids") ? "partial" : "full";
+}

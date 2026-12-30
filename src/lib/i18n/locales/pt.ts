@@ -2071,6 +2071,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pushRoute.gatewayHint":
         "Seu servidor → gateway → servidor de push → este dispositivo. O gateway e o servidor de push podem lê-los. Alguns servidores de push são o próprio gateway; para os outros, é o público {host}.",
     "pushRoute.inUse": "Rota em uso",
+    "pushRoute.encryptedFull":
+        "Criptografada. Nenhum servidor no caminho pode ler seus pushes.",
+    "pushRoute.encryptedPartial":
+        "Criptografada, mas a retransmissão pode ler seus pushes.",
+    "pushRoute.encryptedNone":
+        "Sem criptografia. Todos os servidores no caminho podem ler seus pushes.",
+    "pushRoute.hopEncrypted": "Criptografado aqui",
+    "pushRoute.hopNotEncrypted": "Sem criptografia aqui",
     "pushRoute.hopServer": "Seu servidor",
     "pushRoute.hopRelay": "Retransmissão",
     "pushRoute.hopGateway": "Gateway Matrix",

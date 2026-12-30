@@ -1911,6 +1911,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pushRoute.gatewayHint":
         "你的主服务器 → 网关 → 推送服务器 → 此设备。网关和推送服务器都可以读取。有些推送服务器自带网关，其他的则使用公共的 {host}。",
     "pushRoute.inUse": "当前路径",
+    "pushRoute.encryptedFull": "已加密。途中没有服务器能读取你的推送。",
+    "pushRoute.encryptedPartial": "已加密，但中继可以读取你的推送。",
+    "pushRoute.encryptedNone": "未加密。途中的所有服务器都可以读取你的推送。",
+    "pushRoute.hopEncrypted": "在此处已加密",
+    "pushRoute.hopNotEncrypted": "在此处未加密",
     "pushRoute.hopServer": "你的主服务器",
     "pushRoute.hopRelay": "中继",
     "pushRoute.hopGateway": "Matrix 网关",

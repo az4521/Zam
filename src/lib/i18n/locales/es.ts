@@ -1970,6 +1970,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pushRoute.gatewayHint":
         "Tu servidor → pasarela → servidor push → este dispositivo. Tanto la pasarela como el servidor push pueden leerlos. Algunos servidores push son su propia pasarela; para los demás es la pública {host}.",
     "pushRoute.inUse": "Ruta en uso",
+    "pushRoute.encryptedFull":
+        "Cifrada. Ningún servidor intermedio puede leer tus avisos.",
+    "pushRoute.encryptedPartial":
+        "Cifrada, pero el relay puede leer tus avisos.",
+    "pushRoute.encryptedNone":
+        "Sin cifrar. Todos los servidores intermedios pueden leer tus avisos.",
+    "pushRoute.hopEncrypted": "Cifrado aquí",
+    "pushRoute.hopNotEncrypted": "Sin cifrar aquí",
     "pushRoute.hopServer": "Tu servidor",
     "pushRoute.hopRelay": "Relay",
     "pushRoute.hopGateway": "Pasarela Matrix",

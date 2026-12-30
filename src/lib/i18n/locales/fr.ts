@@ -1942,6 +1942,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pushRoute.gatewayHint":
         "Votre serveur → passerelle → serveur push → cet appareil. La passerelle et le serveur push peuvent tous deux les lire. Certains serveurs push sont leur propre passerelle ; pour les autres, c’est la passerelle publique {host}.",
     "pushRoute.inUse": "Trajet utilisé",
+    "pushRoute.encryptedFull":
+        "Chiffré. Aucun serveur intermédiaire ne peut lire vos push.",
+    "pushRoute.encryptedPartial": "Chiffré, mais le relais peut lire vos push.",
+    "pushRoute.encryptedNone":
+        "Non chiffré. Tous les serveurs intermédiaires peuvent lire vos push.",
+    "pushRoute.hopEncrypted": "Chiffré ici",
+    "pushRoute.hopNotEncrypted": "Non chiffré ici",
     "pushRoute.hopServer": "Votre serveur",
     "pushRoute.hopRelay": "Relais",
     "pushRoute.hopGateway": "Passerelle Matrix",

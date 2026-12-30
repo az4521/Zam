@@ -2043,6 +2043,14 @@ export const en = {
     "pushRoute.gatewayHint":
         "Your homeserver → gateway → push server → this device. The gateway and the push server can both read them. Some push servers are their own gateway, for the others it is the public {host}.",
     "pushRoute.inUse": "Route in use",
+    "pushRoute.encryptedFull":
+        "Encrypted. No server in between can read your pushes.",
+    "pushRoute.encryptedPartial":
+        "Encrypted, but the relay can read your pushes.",
+    "pushRoute.encryptedNone":
+        "Not encrypted. Every server in between can read your pushes.",
+    "pushRoute.hopEncrypted": "Encrypted here",
+    "pushRoute.hopNotEncrypted": "Not encrypted here",
     "pushRoute.hopServer": "Your homeserver",
     "pushRoute.hopRelay": "Relay",
     "pushRoute.hopGateway": "Matrix gateway",

@@ -94,8 +94,8 @@ whole device. They apply while Zam runs; a push that starts a quit Zam does not 
 ## Push routes
 
 UnifiedPush (Android, Linux) and browsers take pushes by one of these routes. The user picks one under
-Settings > Notifications (`PushRouteSettings.svelte`), which also lists the servers in use and what each
-can read. The choice is per device. `utils/pushRoute.ts` has the rules, `pushRoutes.svelte.ts` the state.
+Settings > Notifications (`PushRouteSettings.svelte`), which also says whether pushes are encrypted
+(`pushProtection`) and lists the servers in use and what each can read. The choice is per device. `utils/pushRoute.ts` has the rules, `pushRoutes.svelte.ts` the state.
 
 | Route     | Chain                                              | Who reads the ids, unread count and tag |
 | --------- | -------------------------------------------------- | --------------------------------------- |

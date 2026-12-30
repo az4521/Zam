@@ -1838,6 +1838,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pushRoute.gatewayHint":
         "ホームサーバー → ゲートウェイ → プッシュサーバー → この端末。ゲートウェイとプッシュサーバーの両方が読めます。自身がゲートウェイを兼ねるプッシュサーバーもあり、それ以外は公開の {host} を使います。",
     "pushRoute.inUse": "使用中の経路",
+    "pushRoute.encryptedFull":
+        "暗号化されています。途中のサーバーはプッシュを読めません。",
+    "pushRoute.encryptedPartial":
+        "暗号化されていますが、中継はプッシュを読めます。",
+    "pushRoute.encryptedNone":
+        "暗号化されていません。途中のすべてのサーバーがプッシュを読めます。",
+    "pushRoute.hopEncrypted": "ここでは暗号化されています",
+    "pushRoute.hopNotEncrypted": "ここでは暗号化されていません",
     "pushRoute.hopServer": "ホームサーバー",
     "pushRoute.hopRelay": "中継",
     "pushRoute.hopGateway": "Matrix ゲートウェイ",

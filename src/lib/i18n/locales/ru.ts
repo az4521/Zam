@@ -2075,6 +2075,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pushRoute.gatewayHint":
         "Ваш сервер → шлюз → push-сервер → это устройство. Прочитать их могут и шлюз, и push-сервер. Некоторые push-серверы сами служат шлюзом, для остальных это общедоступный {host}.",
     "pushRoute.inUse": "Используемый маршрут",
+    "pushRoute.encryptedFull":
+        "Зашифровано. Ни один сервер по пути не может прочитать ваши push.",
+    "pushRoute.encryptedPartial":
+        "Зашифровано, но ретранслятор может прочитать ваши push.",
+    "pushRoute.encryptedNone":
+        "Не зашифровано. Все серверы по пути могут прочитать ваши push.",
+    "pushRoute.hopEncrypted": "Здесь зашифровано",
+    "pushRoute.hopNotEncrypted": "Здесь не зашифровано",
     "pushRoute.hopServer": "Ваш сервер",
     "pushRoute.hopRelay": "Ретранслятор",
     "pushRoute.hopGateway": "Шлюз Matrix",

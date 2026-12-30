@@ -1954,6 +1954,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pushRoute.gatewayHint":
         "Dein Homeserver → Gateway → Push-Server → dieses Gerät. Gateway und Push-Server können sie beide lesen. Manche Push-Server sind ihr eigenes Gateway, für die anderen ist es das öffentliche {host}.",
     "pushRoute.inUse": "Verwendeter Weg",
+    "pushRoute.encryptedFull":
+        "Verschlüsselt. Kein Server dazwischen kann deine Pushes lesen.",
+    "pushRoute.encryptedPartial":
+        "Verschlüsselt, aber das Relay kann deine Pushes lesen.",
+    "pushRoute.encryptedNone":
+        "Nicht verschlüsselt. Jeder Server dazwischen kann deine Pushes lesen.",
+    "pushRoute.hopEncrypted": "Hier verschlüsselt",
+    "pushRoute.hopNotEncrypted": "Hier nicht verschlüsselt",
     "pushRoute.hopServer": "Dein Homeserver",
     "pushRoute.hopRelay": "Relay",
     "pushRoute.hopGateway": "Matrix-Gateway",
