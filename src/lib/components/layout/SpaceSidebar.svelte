@@ -43,7 +43,7 @@
         type SpaceLayout,
     } from "$lib/matrix/client";
     import {
-        isHomeEmpty,
+        isHomeHidden,
         roomsState,
         setActiveSpace,
         selectHome,
@@ -1413,7 +1413,7 @@
         </button>
     {/snippet}
 
-    {#if homeActive || !isHomeEmpty()}
+    {#if homeActive || !isHomeHidden()}
         {@render homeRailButton(
             t("spaceSidebar.home"),
             homeActive,

@@ -495,7 +495,15 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     {
         tab: "appearance",
         label: t("settingsSearch.splitHomeDms"),
-        keywords: ["dm", "direct", "messages", "home", "space bar", "split"],
+        keywords: [
+            "dm",
+            "direct",
+            "messages",
+            "home",
+            "space bar",
+            "split",
+            "hide empty home",
+        ],
         anchor: "appearance-splithomedms",
     },
     {

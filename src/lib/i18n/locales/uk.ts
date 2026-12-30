@@ -244,8 +244,11 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Згадки та позначені вами кімнати лишаться видимими",
     "appearanceSettings.splitHomeDms":
         "Відокремити особисті повідомлення від головної",
-    "appearanceSettings.splitHomeDmsDesc":
-        "Окрема кнопка на панелі просторів. «Домівка» прихована, доки в ній немає кімнат.",
+    "appearanceSettings.splitHomeDmsDesc": "Окрема кнопка на панелі просторів",
+    "appearanceSettings.hideEmptyHome":
+        "Приховувати головну, коли вона порожня",
+    "appearanceSettings.hideEmptyHomeDesc":
+        "Поки всі ваші кімнати перебувають у просторах",
     "appearanceSettings.keepRoomListOpen": "Тримати список кімнат відкритим",
     "appearanceSettings.roomListStyle": "Вигляд списку кімнат",
     "appearanceSettings.roomListStyleHint":

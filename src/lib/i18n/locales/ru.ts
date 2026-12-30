@@ -246,7 +246,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Упоминания и отмеченные вами комнаты останутся видны",
     "appearanceSettings.splitHomeDms": "Отделить личные сообщения от главной",
     "appearanceSettings.splitHomeDmsDesc":
-        "Отдельная кнопка на панели пространств. «Дом» скрыт, пока в нём нет комнат.",
+        "Отдельная кнопка на панели пространств",
+    "appearanceSettings.hideEmptyHome": "Скрывать главную, когда она пуста",
+    "appearanceSettings.hideEmptyHomeDesc":
+        "Пока все ваши комнаты находятся в пространствах",
     "appearanceSettings.keepRoomListOpen": "Не закрывать список комнат",
     "appearanceSettings.roomListStyle": "Вид списка комнат",
     "appearanceSettings.roomListStyleHint":

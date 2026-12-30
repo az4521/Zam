@@ -358,13 +358,14 @@ function homeLandingIds(): string[] {
 }
 
 /**
- * Whether Home has nothing to show next to its Direct messages: no room outside
- * the spaces and no invite to one. False while nothing at all is loaded, and for
- * a new account.
+ * Whether the setting hides Home now: it has nothing to show next to its Direct
+ * messages, so no room outside the spaces and no invite to one. False while
+ * nothing at all is loaded, and for a new account.
  */
-export function isHomeEmpty(): boolean {
+export function isHomeHidden(): boolean {
     return (
         settingsState.splitHomeDms &&
+        settingsState.hideEmptyHome &&
         roomsState.orphanRooms.length === 0 &&
         roomsState.invitedRooms.every(isDirectInvite) &&
         roomsState.spaces.length + roomsState.directRooms.length > 0
@@ -505,7 +506,7 @@ export function setActiveSpace(
     options?: { overview?: boolean },
 ): void {
     if (spaceId === roomsState.activeSpaceId) return;
-    if (spaceId === null && isHomeEmpty()) setHomeSection("dms");
+    if (spaceId === null && isHomeHidden()) setHomeSection("dms");
     const overview = options?.overview === true;
     roomsState.draftDm = null;
     roomsState.showSpaceHome = overview;

@@ -19,6 +19,7 @@
         setKeepSidebarOpen,
         setRoomListStyle,
         setSplitHomeDms,
+        setHideEmptyHome,
         setHideMutedUnread,
         setSpaceClickOverview,
         type RoomListStyle,
@@ -186,6 +187,19 @@
                 label={t("appearanceSettings.splitHomeDms")}
             />
         </SettingRow>
+        {#if settingsState.splitHomeDms}
+            <SettingRow
+                nested
+                title={t("appearanceSettings.hideEmptyHome")}
+                hint={t("appearanceSettings.hideEmptyHomeDesc")}
+            >
+                <ToggleSwitch
+                    checked={settingsState.hideEmptyHome}
+                    onChange={setHideEmptyHome}
+                    label={t("appearanceSettings.hideEmptyHome")}
+                />
+            </SettingRow>
+        {/if}
         <SettingRow
             anchor="appearance-hidemutedunread"
             title={t("appearanceSettings.hideMutedUnread")}

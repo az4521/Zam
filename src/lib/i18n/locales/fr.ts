@@ -250,7 +250,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.splitHomeDms":
         "Séparer les messages privés de l'accueil",
     "appearanceSettings.splitHomeDmsDesc":
-        "Leur propre bouton dans la barre des espaces. Accueil est masqué tant qu'il ne contient aucun salon.",
+        "Leur propre bouton dans la barre des espaces",
+    "appearanceSettings.hideEmptyHome": "Masquer l'accueil lorsqu'il est vide",
+    "appearanceSettings.hideEmptyHomeDesc":
+        "Tant que tous vos salons sont dans des espaces",
     "appearanceSettings.keepRoomListOpen": "Garder la liste des salons ouverte",
     "appearanceSettings.roomListStyle": "Style de la liste des salons",
     "appearanceSettings.roomListStyleHint":

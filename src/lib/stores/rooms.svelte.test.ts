@@ -39,7 +39,11 @@ vi.mock("$lib/matrix/client", () => ({
 }));
 
 vi.mock("$lib/stores/settings.svelte", () => ({
-    settingsState: { keepSidebarOpen: false, splitHomeDms: false },
+    settingsState: {
+        keepSidebarOpen: false,
+        splitHomeDms: false,
+        hideEmptyHome: false,
+    },
     readSplitHomeDmsFor: () => false,
 }));
 
@@ -53,7 +57,7 @@ import {
     roomsState,
     setActiveRoom,
     resolvePendingSurface,
-    isHomeEmpty,
+    isHomeHidden,
     setActiveSpace,
     reloadLastLocationFromStorage,
     getLastOpenedRoomId,
@@ -261,6 +265,7 @@ describe("Home next to Direct messages", () => {
 
     beforeEach(() => {
         settingsState.splitHomeDms = true;
+        settingsState.hideEmptyHome = true;
         roomsState.spaces = some();
         roomsState.orphanRooms = [];
         roomsState.directRooms = [];
@@ -269,6 +274,7 @@ describe("Home next to Direct messages", () => {
         roomsState.homeSection = "rooms";
         return () => {
             settingsState.splitHomeDms = false;
+            settingsState.hideEmptyHome = false;
             roomsState.spaces = [];
             roomsState.orphanRooms = [];
             roomsState.invitedRooms = [];
@@ -277,26 +283,29 @@ describe("Home next to Direct messages", () => {
         };
     });
 
-    it("is empty without rooms and invites to them", () => {
-        expect(isHomeEmpty()).toBe(true);
+    it("is hidden without rooms and invites to them", () => {
+        expect(isHomeHidden()).toBe(true);
         roomsState.invitedRooms = some({ direct: true });
-        expect(isHomeEmpty()).toBe(true);
+        expect(isHomeHidden()).toBe(true);
         roomsState.invitedRooms = some();
-        expect(isHomeEmpty()).toBe(false);
+        expect(isHomeHidden()).toBe(false);
         roomsState.invitedRooms = [];
         roomsState.orphanRooms = some();
-        expect(isHomeEmpty()).toBe(false);
+        expect(isHomeHidden()).toBe(false);
     });
 
-    it("is not called empty while nothing is loaded, or with the DMs in it", () => {
+    it("is there while nothing is loaded, with the DMs in it, or without the setting", () => {
         roomsState.spaces = [];
-        expect(isHomeEmpty()).toBe(false);
+        expect(isHomeHidden()).toBe(false);
         roomsState.spaces = some();
         settingsState.splitHomeDms = false;
-        expect(isHomeEmpty()).toBe(false);
+        expect(isHomeHidden()).toBe(false);
+        settingsState.splitHomeDms = true;
+        settingsState.hideEmptyHome = false;
+        expect(isHomeHidden()).toBe(false);
     });
 
-    it("gives way to the DMs only when empty", () => {
+    it("gives way to the DMs only when hidden", () => {
         setActiveSpace(null);
         expect(roomsState.homeSection).toBe("dms");
 
