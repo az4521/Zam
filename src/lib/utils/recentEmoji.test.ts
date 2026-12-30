@@ -6,11 +6,16 @@ import {
     DEFAULT_QUICK_REACTIONS,
     normalizeRecentEmojiCount,
     normalizeQuickReactionCount,
-    parseRecentEmoji,
     quickReactionMenuRows,
     quickReactionFromKey,
-    pushRecentEmoji,
+    cleanRecentEntries,
+    parseLegacyRecent,
+    shownRecentEmoji,
+    withLegacyRecent,
+    withRecentUses,
+    RECENT_SHORTCODE_KEY,
     type RecentEmoji,
+    type RecentEntry,
 } from "./recentEmoji";
 
 const u = (emoji: string): RecentEmoji => ({ kind: "unicode", emoji });
@@ -20,162 +25,121 @@ const c = (shortcode: string, n = shortcode): RecentEmoji => ({
     url: `mxc://example.org/${n}`,
 });
 
-describe("pushRecentEmoji", () => {
-    it("puts a new item first and keeps the rest in order", () => {
-        const out = pushRecentEmoji([u("a"), u("b")], u("c"));
-        expect(out).toEqual([u("c"), u("a"), u("b")]);
+const e = (emoji: string, total = 1, extra = {}): RecentEntry => ({
+    emoji,
+    total,
+    ...extra,
+});
+
+describe("withRecentUses", () => {
+    it("moves a used emoji to the front and counts it", () => {
+        expect(
+            withRecentUses([e("👍", 7), e("😅", 84)], [u("😅"), u("🎉")]),
+        ).toEqual([e("🎉"), e("😅", 85), e("👍", 7)]);
     });
 
-    it("moves an existing unicode emoji to the front without duplicating it", () => {
-        const out = pushRecentEmoji([u("a"), u("b"), u("c")], u("c"));
-        expect(out).toEqual([u("c"), u("a"), u("b")]);
+    it("keeps entries and fields it does not know", () => {
+        const list = [e("future:thing", 3), e("👍", 1, { "x.y": 2 })];
+        expect(withRecentUses(list, [u("👍")])).toEqual([
+            e("👍", 2, { "x.y": 2 }),
+            e("future:thing", 3),
+        ]);
+        expect(list).toHaveLength(2);
     });
 
-    it("moves an existing custom emoji to the front by its mxc url", () => {
-        const list = [c("x", "1"), c("y", "2")];
-        const out = pushRecentEmoji(list, c("y", "2"));
-        expect(out).toEqual([c("y", "2"), c("x", "1")]);
+    it("stores a custom emoji by its mxc url, with its name", () => {
+        expect(withRecentUses([], [c("blob")])).toEqual([
+            e("mxc://example.org/blob", 1, { [RECENT_SHORTCODE_KEY]: "blob" }),
+        ]);
     });
 
-    it("treats a unicode and a custom entry as different even with similar text", () => {
-        const out = pushRecentEmoji([c("smile", "1")], u("smile"));
-        expect(out).toHaveLength(2);
+    it("counts both spellings of an emoji as one", () => {
+        expect(withRecentUses([e("❤", 2), e("❤️", 3)], [u("❤️")])).toEqual([
+            e("❤️", 6),
+        ]);
     });
 
-    it("keeps a custom emoji whose shortcode is re-used for a different image", () => {
-        const out = pushRecentEmoji([c("blob", "old")], c("blob", "new"));
-        expect(out).toEqual([c("blob", "new"), c("blob", "old")]);
-    });
-
-    it("caps the list at the limit, dropping the oldest", () => {
-        let list: RecentEmoji[] = [];
-        for (let i = 0; i < RECENT_EMOJI_LIMIT + 3; i++) {
-            list = pushRecentEmoji(list, u(`e${i}`));
-        }
-        expect(list).toHaveLength(RECENT_EMOJI_LIMIT);
-        expect(list[0]).toEqual(u(`e${RECENT_EMOJI_LIMIT + 2}`));
-        expect(list.at(-1)).toEqual(u("e3"));
-    });
-
-    it("does not mutate the list it was given", () => {
-        const list = [u("a")];
-        pushRecentEmoji(list, u("b"));
-        expect(list).toEqual([u("a")]);
-    });
-
-    it("keeps 50, the largest picker choice", () => {
-        expect(RECENT_EMOJI_LIMIT).toBe(50);
-        expect(Math.max(...RECENT_EMOJI_COUNT_OPTIONS)).toBe(
-            RECENT_EMOJI_LIMIT,
+    it("drops the oldest over the limit and keeps totals in range", () => {
+        const full = Array.from({ length: RECENT_EMOJI_LIMIT }, (_, i) =>
+            e(`x${i}`),
         );
+        const out = withRecentUses(full, [u("👍")]);
+        expect(out).toHaveLength(RECENT_EMOJI_LIMIT);
+        expect(out.at(-1)?.emoji).toBe(`x${RECENT_EMOJI_LIMIT - 2}`);
+        const max = Number.MAX_SAFE_INTEGER;
+        expect(withRecentUses([e("👍", max)], [u("👍")])[0].total).toBe(max);
     });
 });
 
-describe("parseRecentEmoji", () => {
-    it("returns an empty list for anything that is not an array", () => {
-        for (const raw of [null, undefined, "x", 3, {}, { 0: u("a") }]) {
-            expect(parseRecentEmoji(raw)).toEqual([]);
-        }
-    });
-
-    it("keeps well-formed unicode and custom entries in order", () => {
-        const raw = [
-            { kind: "unicode", emoji: "😀" },
-            { kind: "custom", shortcode: "blob", url: "mxc://h.org/abc_-1" },
-        ];
-        expect(parseRecentEmoji(raw)).toEqual([
-            u("😀"),
-            { kind: "custom", shortcode: "blob", url: "mxc://h.org/abc_-1" },
-        ]);
-    });
-
-    it("drops entries that are not objects or have an unknown kind", () => {
-        const raw = [null, "😀", 1, [], { kind: "sticker", emoji: "😀" }];
-        expect(parseRecentEmoji(raw)).toEqual([]);
-    });
-
-    it("drops unicode entries with a non-string, empty, oversized or unsafe value", () => {
-        const raw = [
-            { kind: "unicode", emoji: 5 },
-            { kind: "unicode", emoji: "" },
-            { kind: "unicode", emoji: "x".repeat(33) },
-            { kind: "unicode", emoji: "<img src=x>" },
-            { kind: "unicode", emoji: "a\u0000b" },
-            { kind: "unicode", emoji: "a b" },
-        ];
-        expect(parseRecentEmoji(raw)).toEqual([]);
-    });
-
-    it("drops custom entries whose url is not a strict mxc uri", () => {
-        const raw = [
-            { kind: "custom", shortcode: "a", url: "https://h.org/x" },
-            { kind: "custom", shortcode: "a", url: "mxc://h.org/a/b" },
-            { kind: "custom", shortcode: "a", url: "mxc://h.org/../x" },
-            { kind: "custom", shortcode: "a", url: "mxc://h.org/x?y" },
-            {
-                kind: "custom",
-                shortcode: "a",
-                url: "mxc://h.org/" + "x".repeat(300),
-            },
-            { kind: "custom", shortcode: "a", url: 7 },
-        ];
-        expect(parseRecentEmoji(raw)).toEqual([]);
-    });
-
-    it("drops custom entries with a bad shortcode", () => {
-        const raw = [
-            { kind: "custom", shortcode: "", url: "mxc://h.org/x" },
-            {
-                kind: "custom",
-                shortcode: "x".repeat(129),
-                url: "mxc://h.org/x",
-            },
-            { kind: "custom", shortcode: "a:b\n", url: "mxc://h.org/x" },
-            { kind: "custom", url: "mxc://h.org/x" },
-        ];
-        expect(parseRecentEmoji(raw)).toEqual([]);
-    });
-
-    it("de-duplicates, keeping the first position", () => {
-        const raw = [
-            { kind: "unicode", emoji: "a" },
-            { kind: "unicode", emoji: "b" },
-            { kind: "unicode", emoji: "a" },
-            { kind: "custom", shortcode: "x", url: "mxc://h.org/1" },
-            { kind: "custom", shortcode: "y", url: "mxc://h.org/1" },
-        ];
-        expect(parseRecentEmoji(raw)).toEqual([
-            u("a"),
-            u("b"),
-            { kind: "custom", shortcode: "x", url: "mxc://h.org/1" },
-        ]);
-    });
-
-    it("caps the result at the limit even when more valid entries arrive", () => {
-        const raw = Array.from({ length: 50 }, (_, i) => ({
-            kind: "unicode",
-            emoji: `e${i}`,
-        }));
-        const out = parseRecentEmoji(raw);
-        expect(out).toHaveLength(RECENT_EMOJI_LIMIT);
-        expect(out[0]).toEqual(u("e0"));
-    });
-
-    it("skips bad entries without dropping the good ones around them", () => {
-        const raw = [
+describe("cleanRecentEntries", () => {
+    it("drops only what breaks the schema", () => {
+        const good = [e("👍", 0), e("whatever", 2)];
+        const bad = [
             null,
-            { kind: "unicode", emoji: "👍" },
-            { kind: "unicode", emoji: 9 },
-            { kind: "unicode", emoji: "🎉" },
+            "👍",
+            { emoji: "👍" },
+            { emoji: 1, total: 1 },
+            e(""),
+            e("👍", -1),
+            e("👍", 2 ** 53),
+            e("👍", NaN),
         ];
-        expect(parseRecentEmoji(raw)).toEqual([u("👍"), u("🎉")]);
+        expect(cleanRecentEntries({ recent_emoji: [...bad, ...good] })).toEqual(
+            good,
+        );
+        for (const raw of [null, [], {}, { recent_emoji: {} }])
+            expect(cleanRecentEntries(raw)).toEqual([]);
+    });
+});
+
+describe("shownRecentEmoji", () => {
+    it("shows known emoji once and skips the rest", () => {
+        expect(
+            shownRecentEmoji([
+                e("👍"),
+                e("text"),
+                e("12"),
+                e("<img src=x>"),
+                e("1️⃣"),
+                e("🇯🇵"),
+                e("👍"),
+                e("mxc://h.org/../x", 1, { [RECENT_SHORTCODE_KEY]: "a" }),
+                e("mxc://h.org/x", 1, { [RECENT_SHORTCODE_KEY]: "blob" }),
+            ]),
+        ).toEqual([
+            u("👍"),
+            u("1️⃣"),
+            u("🇯🇵"),
+            { kind: "custom", shortcode: "blob", url: "mxc://h.org/x" },
+        ]);
     });
 
-    it("does not carry unknown fields through", () => {
-        const raw = [{ kind: "unicode", emoji: "a", extra: "<script>" }];
-        const out = parseRecentEmoji(raw);
-        expect(out).toEqual([u("a")]);
-        expect(Object.keys(out[0])).toEqual(["kind", "emoji"]);
+    it("names another client's custom emoji from the packs", () => {
+        const list = [e("mxc://h.org/x"), e("mxc://h.org/y")];
+        const nameOf = (mxc: string) => (mxc.endsWith("x") ? "cat" : undefined);
+        expect(shownRecentEmoji(list, nameOf)).toEqual([
+            { kind: "custom", shortcode: "cat", url: "mxc://h.org/x" },
+        ]);
+    });
+});
+
+describe("Zam's old list", () => {
+    it("is read without its malformed entries", () => {
+        const items = [
+            u("👍"),
+            { kind: "unicode", emoji: "a b" },
+            { kind: "custom", shortcode: "a", url: "https://h.org/x" },
+            { kind: "custom", shortcode: "a:\n", url: "mxc://h.org/x" },
+            null,
+            c("blob"),
+        ];
+        expect(parseLegacyRecent({ items })).toEqual([u("👍"), c("blob")]);
+        expect(parseLegacyRecent(null)).toEqual([]);
+    });
+
+    it("goes in front, without what is already there", () => {
+        const out = withLegacyRecent([e("👍", 7)], [u("🎉"), u("👍"), u("😅")]);
+        expect(out).toEqual([e("🎉"), e("😅"), e("👍", 7)]);
     });
 });
 

@@ -21,7 +21,7 @@ import { placeGameRelation } from "$lib/utils/liveGames";
 import { soundMessageContent } from "$lib/utils/soundMessage";
 import { AUDIT_EVENT_TYPES, type RawAuditEvent } from "$lib/utils/auditLog";
 import type { DelayedEventItem } from "$lib/utils/scheduledMessages";
-import type { RecentEmoji } from "$lib/utils/recentEmoji";
+import type { RecentEmojiContent } from "$lib/utils/recentEmoji";
 import {
     createClient,
     ClientEvent,
@@ -686,7 +686,7 @@ declare module "matrix-js-sdk" {
     interface AccountDataEvents {
         "moe.crafty.matrix.favourite_gifs": { gifs: FavouriteGif[] };
         "m.favourite_gifs": { gifs: FavouriteGif[] };
-        "moe.crafty.matrix.recent_emoji": { items: RecentEmoji[] };
+        "moe.crafty.matrix.recent_emoji": { items: [] };
         "moe.crafty.matrix.customization": ClientCustomization;
         "im.client.space_layout": SpaceLayout;
         "im.client.space_order": { order?: string[] };
@@ -2791,19 +2791,30 @@ export async function persistCustomization(
 }
 
 // Recently used emoji (utils/recentEmoji.ts). Raw on read: the store validates
-// it with parseRecentEmoji, since account data is untrusted.
-const RECENT_EMOJI_KEY = "moe.crafty.matrix.recent_emoji";
+// it, since account data is untrusted.
+export const RECENT_EMOJI_TYPE = "m.recent_emoji";
+/** Zam's own list from before the spec had one; emptied once moved over. */
+export const LEGACY_RECENT_EMOJI_TYPE = "moe.crafty.matrix.recent_emoji";
 
-/** The synced recent-emoji items as stored, unvalidated, or null when absent. */
-export function loadRecentEmoji(): unknown {
-    if (!matrixClient) return null;
-    const event = matrixClient.getAccountData(RECENT_EMOJI_KEY);
-    return event?.getContent()?.items ?? null;
+/** Recent emoji account data as sync last delivered it. */
+export function loadRecentEmoji(type: string): unknown {
+    return matrixClient?.getAccountData(type as never)?.getContent() ?? null;
 }
 
-export async function persistRecentEmoji(items: RecentEmoji[]): Promise<void> {
-    if (!matrixClient) return;
-    await matrixClient.setAccountData(RECENT_EMOJI_KEY, { items });
+// The raw request, as setAccountData waits without a timeout for the write to
+// come back over sync, and the store writes one after another.
+export async function persistRecentEmoji(
+    content: RecentEmojiContent,
+): Promise<void> {
+    if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    await matrixClient.setAccountDataRaw(RECENT_EMOJI_TYPE, content);
+}
+
+export async function clearLegacyRecentEmoji(): Promise<void> {
+    if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    await matrixClient.setAccountDataRaw(LEGACY_RECENT_EMOJI_TYPE, {
+        items: [],
+    });
 }
 
 export function onAccountData(callback: (type: string) => void): () => void {

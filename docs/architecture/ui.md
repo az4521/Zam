@@ -182,3 +182,7 @@ Emoji of every other joined room's packs are not listed there, but the composer'
 `:shortcode:` find them (`getCustomEmojis`). As a shortcode is resolved by name, they never take one that a
 listed pack or a standard emoji has (`utils/otherPacks.ts`). Sending one, or adding it in an edit, enables its
 pack for all rooms, with a toast that can undo it (`stores/packAutoEnable.ts`).
+
+Recently used emoji are the spec's `m.recent_emoji` (`stores/recentEmoji.svelte.ts`), shared with other clients:
+custom emoji are entries with their mxc URL, and entries we don't understand are kept. Zam's older
+`moe.crafty.matrix.recent_emoji` list is moved over and emptied.
