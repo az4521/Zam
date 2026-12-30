@@ -19,10 +19,14 @@ vi.mock("$lib/matrix/client", async (importOriginal) => ({
     getRoomMembers: () => [],
     getBannedMembers: () => [],
     getKnockingMembers: () => [],
+    getDirectRoomIds: () => new Set(),
+    getRoomPolicyServer: () => ({ via: "policy.example" }),
+    getServerAclContent: () => ({ allow: ["*"], deny: ["evil.example"] }),
 }));
 
 import { interfaceState } from "$lib/stores/interface.svelte";
 import RoomDirectory from "./RoomDirectory.svelte";
+import RoomInfoBody from "./RoomInfoBody.svelte";
 import RoomSettings from "./RoomSettings.svelte";
 
 // jsdom has none, and the phone page slides in with it.
@@ -74,6 +78,20 @@ describe.each([
         await show(RoomDirectory);
         expect(getPublicRooms).toHaveBeenCalledOnce();
         expect(button("Change server") !== undefined).toBe(offered);
+    });
+
+    it("in the room info popup", async () => {
+        config.value = settings;
+        await show(RoomInfoBody, {
+            room: { roomId: "!r:x" },
+            roomName: "Room",
+            topic: null,
+            iconKind: "text",
+        });
+        const text = document.body.textContent!;
+        expect(text).toContain("Room");
+        expect(text.includes("policy.example")).toBe(offered);
+        expect(text.includes("evil.example")).toBe(offered);
     });
 
     it("in room settings", async () => {

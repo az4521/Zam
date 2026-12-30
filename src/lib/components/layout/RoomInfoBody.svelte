@@ -12,6 +12,7 @@
         getDirectRoomIds,
     } from "$lib/matrix/client";
     import { summarizeServerAcl } from "$lib/utils/roomPolicy";
+    import { otherServersOffered } from "$lib/config";
 
     interface Props {
         room: Room;
@@ -52,7 +53,10 @@
         void roomsState.roomsTick;
         return summarizeServerAcl(getServerAclContent(room));
     });
-    const hasPolicies = $derived(policy !== null || acl !== null);
+    // Both are about other homeservers.
+    const hasPolicies = $derived(
+        otherServersOffered() && (policy !== null || acl !== null),
+    );
 </script>
 
 <div class="flex flex-col gap-3">
