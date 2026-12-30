@@ -22,7 +22,10 @@ export function isHlsUrl(url: string): boolean {
     }
 }
 
-function bestMp4(item: Pick<TweetMedia, "url" | "formats">): string | null {
+/** The progressive mp4 for an item, never an HLS playlist; null when there is none. */
+export function bestMp4(
+    item: Pick<TweetMedia, "url" | "formats">,
+): string | null {
     if (!isHlsUrl(item.url)) return item.url;
     const mp4 = (item.formats ?? [])
         .filter((f) => f.container === "mp4")

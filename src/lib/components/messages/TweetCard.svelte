@@ -11,6 +11,7 @@
     import { cancelOffscreenImage } from "$lib/actions/cancelOffscreenImage";
     import { gifTileVideo } from "$lib/actions/gifTileVideo";
     import { hlsSource } from "$lib/actions/hlsSource";
+    import { touchReveal } from "$lib/actions/touchReveal";
     import { reservedMediaBox } from "$lib/utils/mediaDimensions";
     import { videoBoxAspect } from "$lib/utils/videoBox";
     import { galleryNav, galleryPositionLabel } from "$lib/utils/mediaGallery";
@@ -24,9 +25,18 @@
         isQuoteTombstone,
         tweetPhotoThumb,
         type TweetEmbed,
+        type TweetMedia,
         type TweetSegment,
     } from "$lib/utils/tweetEmbed";
     import { pickVideoSource } from "$lib/utils/tweetVideo";
+    import {
+        tweetMediaDownloadUrl,
+        tweetMediaFileName,
+        tweetStatusId,
+    } from "$lib/utils/tweetDownload";
+    import { saveRemoteMedia } from "$lib/utils/saveRemoteMedia";
+    import { saveErrorText } from "$lib/utils/saveFile";
+    import { showErrorToast } from "$lib/stores/toasts.svelte";
 
     interface Props {
         tweet: TweetEmbed;
@@ -84,6 +94,41 @@
     });
 
     const photos = $derived(tweet.media.filter((m) => m.kind === "photo"));
+
+    // The media item being saved; the rest of the overlays wait until it is done.
+    let savingMedia = $state<string | null>(null);
+
+    /** Save one photo, GIF or video of this post as `<handle>_<id>_<n>`. A
+     *  failed fetch (CORS) opens the file instead, as the lightbox does. */
+    async function saveMedia(e: MouseEvent, item: TweetMedia, index: number) {
+        e.preventDefault();
+        e.stopPropagation();
+        const src = tweetMediaDownloadUrl(item);
+        if (!src || savingMedia !== null) return;
+        savingMedia = item.url;
+        const name = tweetMediaFileName({
+            handle: tweet.authorHandle,
+            statusId: tweetStatusId(tweet.url),
+            index: index + 1,
+            kind: item.kind,
+            url: src,
+        });
+        try {
+            if (!(await saveRemoteMedia(src, name, { quiet: e.shiftKey }))) {
+                window.open(src, "_blank", "noopener,noreferrer");
+            }
+        } catch (err) {
+            console.error("Failed to download tweet media", err);
+            showErrorToast(
+                saveErrorText(
+                    err,
+                    t("roomMediaPanel.failedToDownloadAttachment"),
+                ),
+            );
+        } finally {
+            savingMedia = null;
+        }
+    }
 
     // One item fills the row; two to four share two columns; five or more
     // (X allows up to twenty) take three, with square photo tiles so a big
@@ -145,6 +190,49 @@
                 rel="noopener noreferrer"
                 class="text-zam-accent hover:underline">{seg.text}</a
             >{:else}{seg.text}{/if}{/each}
+{/snippet}
+
+{#snippet saveButton(item: TweetMedia, index: number)}
+    {@const busy = savingMedia === item.url}
+    <!-- Top corner: the native video controls sit at the bottom. Shown on
+         hover, on a tap (touchReveal on the tile) and when focused. -->
+    <button
+        type="button"
+        title={t("messageItem.download")}
+        aria-label={t("messageItem.download")}
+        aria-busy={busy}
+        disabled={savingMedia !== null}
+        onclick={(e) => saveMedia(e, item, index)}
+        class="absolute top-1.5 end-1.5 z-10 p-1 rounded-full bg-black/50 text-white hover:bg-black/70 disabled:cursor-wait transition-opacity duration-200 focus-visible:opacity-100 {busy
+            ? 'opacity-100'
+            : 'opacity-0 group-hover/tile:opacity-100 group-data-[touched]/tile:opacity-100'}"
+    >
+        {#if busy}
+            <svg
+                class="w-4 h-4 animate-spin"
+                fill="none"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                ><circle
+                    cx="12"
+                    cy="12"
+                    r="9"
+                    stroke="currentColor"
+                    stroke-width="3"
+                    class="opacity-25"
+                /><path
+                    d="M21 12a9 9 0 00-9-9"
+                    stroke="currentColor"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                /></svg
+            >
+        {:else}
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"
+                ><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z" /></svg
+            >
+        {/if}
+    </button>
 {/snippet}
 
 {#snippet body()}
@@ -278,7 +366,7 @@
             class="grid gap-1 rounded overflow-hidden"
             style="grid-template-columns: repeat({mediaColumns}, minmax(0, 1fr))"
         >
-            {#each tweet.media as item}
+            {#each tweet.media as item, i}
                 <!-- width/height reserve the box before load (from the
                      FxTwitter media dims); w-full/h-auto keep it
                      responsive within the grid cell. -->
@@ -289,125 +377,136 @@
                     512,
                 )}
                 {@const source = pickVideoSource(item)}
-                {#if item.kind === "gif"}
-                    <!-- Played like a GIF: muted, looped, no controls. Its
+                <!-- The save button is a sibling of the tile, not inside it:
+                     a button cannot hold a button. -->
+                <div class="group/tile relative min-w-0" use:touchReveal>
+                    {#if item.kind === "gif"}
+                        <!-- Played like a GIF: muted, looped, no controls. Its
                          src is owned by gifTileVideo, which only gives it one
                          while it is near the viewport: a post can carry four
                          GIFs plus four in its quote, and holding a hardware
                          decoder for each corrupts frames (green/purple bands)
                          once the pool runs out. width/height keep the box. -->
-                    <button
-                        type="button"
-                        class="block w-full min-w-0 p-0 border-0 bg-transparent"
-                        aria-label={item.alt || t("linkPreview.playVideo")}
-                        onclick={() => (gifViewer = item)}
-                    >
+                        <button
+                            type="button"
+                            class="block w-full min-w-0 p-0 border-0 bg-transparent"
+                            aria-label={item.alt || t("linkPreview.playVideo")}
+                            onclick={() => (gifViewer = item)}
+                        >
+                            <!-- svelte-ignore a11y_media_has_caption -->
+                            <video
+                                use:gifTileVideo={item.url}
+                                poster={item.thumbnail}
+                                width={box?.width}
+                                height={box?.height}
+                                aria-label={item.alt}
+                                class="w-full h-auto max-h-72 min-w-0 max-w-full object-contain rounded bg-black/10"
+                                autoplay
+                                muted
+                                loop
+                                playsinline
+                                disablepictureinpicture
+                                preload="metadata"
+                            ></video>
+                        </button>
+                    {:else if item.kind === "video" && !playing.has(item.url)}
+                        <button
+                            type="button"
+                            aria-label={t("linkPreview.playVideo")}
+                            class="group/media relative w-full max-h-72 min-w-0 rounded overflow-hidden bg-black block p-0 border-0"
+                            style={`aspect-ratio: ${videoBoxAspect(null, item.width, item.height)}`}
+                            onclick={() => {
+                                playing = new Set(playing).add(item.url);
+                            }}
+                        >
+                            {#if item.thumbnail}
+                                <img
+                                    src={item.thumbnail}
+                                    use:cancelOffscreenImage={item.thumbnail}
+                                    alt=""
+                                    class="w-full h-full object-contain"
+                                    loading="lazy"
+                                    referrerpolicy="no-referrer"
+                                />
+                            {/if}
+                            <div
+                                class="absolute inset-0 flex items-center justify-center bg-black/30 group-hover/media:bg-black/40 transition-colors"
+                            >
+                                <div
+                                    class="w-14 h-14 rounded-full bg-black/60 flex items-center justify-center"
+                                >
+                                    <svg
+                                        class="w-7 h-7 text-white ms-1"
+                                        fill="currentColor"
+                                        viewBox="0 0 24 24"
+                                        ><path d="M8 5v14l11-7z" /></svg
+                                    >
+                                </div>
+                            </div>
+                        </button>
+                    {:else if item.kind === "video"}
                         <!-- svelte-ignore a11y_media_has_caption -->
                         <video
-                            use:gifTileVideo={item.url}
+                            src={source.kind === "mp4" ? source.url : undefined}
+                            use:hlsSource={source.kind === "hls"
+                                ? source
+                                : null}
                             poster={item.thumbnail}
                             width={box?.width}
                             height={box?.height}
-                            aria-label={item.alt}
-                            class="w-full h-auto max-h-72 min-w-0 max-w-full object-contain rounded bg-black/10"
+                            class="w-full h-auto max-h-72 min-w-0 max-w-full object-contain rounded bg-black"
+                            use:rememberVolume
+                            controls
                             autoplay
-                            muted
-                            loop
                             playsinline
-                            disablepictureinpicture
-                            preload="metadata"
+                            preload="auto"
+                            use:pauseOffscreen={{
+                                enabled: settingsState.pauseVideoOnScrollOff,
+                            }}
+                            use:parkOffscreen={(at) => {
+                                resumeAt.set(item.url, at);
+                                const next = new Set(playing);
+                                next.delete(item.url);
+                                playing = next;
+                            }}
+                            onloadedmetadata={(e) => {
+                                const at = resumeAt.get(item.url);
+                                if (at) {
+                                    e.currentTarget.currentTime = at;
+                                    resumeAt.delete(item.url);
+                                }
+                            }}
                         ></video>
-                    </button>
-                {:else if item.kind === "video" && !playing.has(item.url)}
-                    <button
-                        type="button"
-                        aria-label={t("linkPreview.playVideo")}
-                        class="group/media relative w-full max-h-72 min-w-0 rounded overflow-hidden bg-black block p-0 border-0"
-                        style={`aspect-ratio: ${videoBoxAspect(null, item.width, item.height)}`}
-                        onclick={() => {
-                            playing = new Set(playing).add(item.url);
-                        }}
-                    >
-                        {#if item.thumbnail}
+                    {:else}
+                        <button
+                            type="button"
+                            class="block w-full min-w-0 p-0 border-0 bg-transparent"
+                            aria-label={item.alt}
+                            onclick={() => {
+                                lightboxIndex = photos.indexOf(item);
+                            }}
+                        >
                             <img
-                                src={item.thumbnail}
-                                use:cancelOffscreenImage={item.thumbnail}
-                                alt=""
-                                class="w-full h-full object-contain"
+                                src={tweetPhotoThumb(item.url)}
+                                use:cancelOffscreenImage={tweetPhotoThumb(
+                                    item.url,
+                                )}
+                                alt={item.alt ?? ""}
+                                title={item.alt}
+                                width={denseMedia ? undefined : box?.width}
+                                height={denseMedia ? undefined : box?.height}
+                                class={denseMedia
+                                    ? "w-full aspect-square object-cover rounded bg-black/10"
+                                    : "w-full h-auto max-h-72 min-w-0 max-w-full object-contain rounded bg-black/10"}
                                 loading="lazy"
                                 referrerpolicy="no-referrer"
                             />
-                        {/if}
-                        <div
-                            class="absolute inset-0 flex items-center justify-center bg-black/30 group-hover/media:bg-black/40 transition-colors"
-                        >
-                            <div
-                                class="w-14 h-14 rounded-full bg-black/60 flex items-center justify-center"
-                            >
-                                <svg
-                                    class="w-7 h-7 text-white ms-1"
-                                    fill="currentColor"
-                                    viewBox="0 0 24 24"
-                                    ><path d="M8 5v14l11-7z" /></svg
-                                >
-                            </div>
-                        </div>
-                    </button>
-                {:else if item.kind === "video"}
-                    <!-- svelte-ignore a11y_media_has_caption -->
-                    <video
-                        src={source.kind === "mp4" ? source.url : undefined}
-                        use:hlsSource={source.kind === "hls" ? source : null}
-                        poster={item.thumbnail}
-                        width={box?.width}
-                        height={box?.height}
-                        class="w-full h-auto max-h-72 min-w-0 max-w-full object-contain rounded bg-black"
-                        use:rememberVolume
-                        controls
-                        autoplay
-                        playsinline
-                        preload="auto"
-                        use:pauseOffscreen={{
-                            enabled: settingsState.pauseVideoOnScrollOff,
-                        }}
-                        use:parkOffscreen={(at) => {
-                            resumeAt.set(item.url, at);
-                            const next = new Set(playing);
-                            next.delete(item.url);
-                            playing = next;
-                        }}
-                        onloadedmetadata={(e) => {
-                            const at = resumeAt.get(item.url);
-                            if (at) {
-                                e.currentTarget.currentTime = at;
-                                resumeAt.delete(item.url);
-                            }
-                        }}
-                    ></video>
-                {:else}
-                    <button
-                        type="button"
-                        class="block w-full min-w-0 p-0 border-0 bg-transparent"
-                        aria-label={item.alt}
-                        onclick={() => {
-                            lightboxIndex = photos.indexOf(item);
-                        }}
-                    >
-                        <img
-                            src={tweetPhotoThumb(item.url)}
-                            use:cancelOffscreenImage={tweetPhotoThumb(item.url)}
-                            alt={item.alt ?? ""}
-                            title={item.alt}
-                            width={denseMedia ? undefined : box?.width}
-                            height={denseMedia ? undefined : box?.height}
-                            class={denseMedia
-                                ? "w-full aspect-square object-cover rounded bg-black/10"
-                                : "w-full h-auto max-h-72 min-w-0 max-w-full object-contain rounded bg-black/10"}
-                            loading="lazy"
-                            referrerpolicy="no-referrer"
-                        />
-                    </button>
-                {/if}
+                        </button>
+                    {/if}
+                    {#if tweetMediaDownloadUrl(item)}
+                        {@render saveButton(item, i)}
+                    {/if}
+                </div>
             {/each}
         </div>
     {/if}
