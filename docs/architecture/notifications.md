@@ -143,7 +143,8 @@ worker has four jobs:
 3. **A no-referrer proxy** for `video.twimg.com`.
 4. **Web push** — receives Sygnal's `event_id_only` payloads, re-fetches the event to build a real
    notification, honours the mirrored "hide message text" privacy flag, and clears a room's
-   notification when the unread count reaches zero.
+   notification when the unread count reaches zero. iOS Home Screen apps ask the gateway for event pushes only
+   (`events_only` in `webPush.ts`), as iOS shows the placeholder of a push that has nothing to show.
 
 It also mirrors, **by hand**, `src/lib/utils/activeSession.ts` (the account-data heartbeat that
 suppresses notifications on idle devices). `MAX_FUTURE_SKEW_MS` and `MAX_GRACE_MS` are copied into

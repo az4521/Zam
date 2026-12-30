@@ -204,6 +204,11 @@ async function registerWebPusher(
             data: {
                 url: webPushGatewayUrl(),
                 format: "event_id_only",
+                // No pushes that only carry a new unread count, like the one
+                // after every message sent. Each push has to show something,
+                // and iOS shows the placeholder that static/sw.js closes at
+                // once as "New message".
+                ...(isIosHomeScreenApp() ? { events_only: true } : {}),
                 // Sygnal's webpush pushkin reads endpoint/auth from data and
                 // the p256dh key from the Matrix pusher pushkey.
                 endpoint,
