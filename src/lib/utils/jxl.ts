@@ -38,6 +38,7 @@ export function isJxlBytes(bytes: Uint8Array): boolean {
 const PROBE = "data:image/jxl;base64,/woIAAAMABKIAgC4AF3lEgA=";
 
 let nativeSupport: Promise<boolean> | null = null;
+let probed: boolean | null = null;
 
 /** Whether this engine decodes JXL in `<img>` itself (probed once). */
 export function hasNativeJxl(): Promise<boolean> {
@@ -49,7 +50,13 @@ export function hasNativeJxl(): Promise<boolean> {
         img.onerror = () => resolve(false);
         img.src = PROBE;
     });
+    void nativeSupport.then((native) => (probed = native));
     return nativeSupport;
+}
+
+/** True once hasNativeJxl has found that this engine can't decode JXL. */
+export function lacksNativeJxl(): boolean {
+    return probed === false;
 }
 
 /**

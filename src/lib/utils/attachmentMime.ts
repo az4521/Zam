@@ -12,6 +12,7 @@
  */
 
 import DOMPurify from "dompurify";
+import { maybeDecodeJxl } from "./jxl";
 
 const OCTET_STREAM = "application/octet-stream";
 const SVG = "image/svg+xml";
@@ -218,8 +219,16 @@ function hasUnsafeAnimationTarget(el: Element): boolean {
     return false;
 }
 
-/** A CSS `url(...)` that points anywhere but the same document (`url(#id)`). */
-const EXTERNAL_URL_SRC = String.raw`url\(\s*['"]?\s*(?!#)[^)]`;
+/** Embedded pictures and fonts, by the start of their `data:` URL. They fetch
+ *  nothing and can't run script. */
+const DATA_IMAGE_SRC = "data:image/(?:png|jpe?g|gif|webp|avif|jxl)[;,]";
+const DATA_FONT_SRC =
+    "data:(?:font/|application/(?:x-)?font-|application/(?:x-font-|vnd\\.ms-(?:opentype|fontobject)|octet-stream))";
+const SAFE_IMAGE_HREF = new RegExp(`^\\s*(?:#|${DATA_IMAGE_SRC})`, "i");
+
+/** A CSS `url(...)` that points anywhere but the same document (`url(#id)`) or
+ *  an embedded picture or font. */
+const EXTERNAL_URL_SRC = String.raw`url\((?!\s*['"]?\s*(?:#|${DATA_IMAGE_SRC}|${DATA_FONT_SRC}))\s*[^\s)]`;
 const EXTERNAL_URL = new RegExp(EXTERNAL_URL_SRC, "i");
 const EXTERNAL_URL_GLOBAL = new RegExp(EXTERNAL_URL_SRC + "[^)]*\\)?", "gi");
 
@@ -252,7 +261,7 @@ function svgPurifier(): ReturnType<typeof DOMPurify> {
             !(
                 node.nodeName.toLowerCase() === "use"
                     ? /^\s*#/
-                    : /^\s*(?:#|data:image\/(?:png|jpe?g|gif|webp);)/i
+                    : SAFE_IMAGE_HREF
             ).test(data.attrValue)
         ) {
             data.keepAttr = false;
@@ -276,7 +285,7 @@ function svgPurifier(): ReturnType<typeof DOMPurify> {
             data.keepAttr = false;
         }
     });
-    // <style> text isn't an attribute: strip imports and non-fragment url()s.
+    // <style> text isn't an attribute: strip imports and external url()s.
     purifier.addHook("afterSanitizeElements", (node) => {
         if (node.nodeName.toLowerCase() !== "style") return;
         node.textContent = (node.textContent ?? "")
@@ -344,6 +353,49 @@ export function sanitizedSvgBlob(bytes: ArrayBuffer | Uint8Array): Blob | null {
 }
 
 /**
+ * `svg` with the JPEG XL pictures embedded in it turned into PNG, where the
+ * browser can't decode JPEG XL itself. An SVG shown in an `<img>` leaves such a
+ * picture blank and reports no error, so this can't wait for one.
+ */
+async function decodeSvgJxl(svg: Blob): Promise<Blob> {
+    const text = await svg.text();
+    if (!/data:image\/jxl/i.test(text)) return svg;
+    const doc = new DOMParser().parseFromString(text, SVG);
+    let changed = false;
+    for (const el of doc.querySelectorAll("image, feImage")) {
+        for (const attr of [...el.attributes]) {
+            if (
+                attr.localName !== "href" ||
+                !/^\s*data:image\/jxl/i.test(attr.value)
+            )
+                continue;
+            try {
+                const jxl = await (await fetch(attr.value.trim())).blob();
+                const png = await maybeDecodeJxl(jxl);
+                if (!png) continue;
+                attr.value = await dataUrlOf(png);
+                changed = true;
+            } catch {
+                // That picture stays blank; the rest still shows.
+            }
+        }
+    }
+    if (!changed) return svg;
+    return new Blob([new XMLSerializer().serializeToString(doc)], {
+        type: SVG,
+    });
+}
+
+function dataUrlOf(blob: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+    });
+}
+
+/**
  * `blob` retyped by the rules above, for any media we wrap in an object URL
  * ourselves. Unencrypted homeserver media is just as sender-controlled as an
  * encrypted attachment: the server's response carries a sandbox CSP that keeps
@@ -357,7 +409,7 @@ export async function safeMediaBlob(
 ): Promise<Blob> {
     if (isSvgMimeType(mimetype)) {
         const svg = sanitizedSvgBlob(await blob.arrayBuffer());
-        if (svg) return svg;
+        if (svg) return decodeSvgJxl(svg);
     }
     const type = safeAttachmentMimeType(mimetype);
     // slice() re-types without copying the bytes.

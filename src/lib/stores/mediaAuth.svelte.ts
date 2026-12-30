@@ -2,10 +2,15 @@ import { untrack } from "svelte";
 import { getActiveAccount } from "$lib/stores/accounts.svelte";
 import { accountFetch, accountsAreIsolated } from "$lib/accountFetch";
 import { withUsableToken } from "$lib/inactiveAccountTokens";
-import { jxlFallbackUrl, maybeDecodeJxl } from "$lib/utils/jxl";
+import {
+    hasNativeJxl,
+    jxlFallbackUrl,
+    lacksNativeJxl,
+    maybeDecodeJxl,
+} from "$lib/utils/jxl";
 import { heifFallbackUrl, maybeDecodeHeif } from "$lib/utils/heif";
 import { logSync } from "$lib/matrix/syncLog";
-import { safeMediaBlob } from "$lib/utils/attachmentMime";
+import { isSvgMimeType, safeMediaBlob } from "$lib/utils/attachmentMime";
 import { downscaleImage } from "$lib/utils/tileImage";
 import { BlobUrlCache } from "$lib/utils/blobUrlCache";
 import { fetchLaneBlob } from "$lib/matrix/mediaLane";
@@ -1093,7 +1098,14 @@ export function createMediaRetry(
             }
             // No worker adding the token yet: an <img> would only 401 and
             // land in onError anyway, so go straight to the authed fetch.
-            if (s && !swMediaAuth.ready && isAuthedMediaUrl(s)) {
+            // An SVG goes that way too where JXL needs decoding: a JXL inside
+            // it would be left blank without any error (see safeMediaBlob).
+            if (
+                s &&
+                (!swMediaAuth.ready ||
+                    (lacksNativeJxl() && isSvgMimeType(getMimeHint?.()))) &&
+                isAuthedMediaUrl(s)
+            ) {
                 effective = undefined;
                 tried = true;
                 startAuthed(s, gen);
@@ -1273,6 +1285,7 @@ let healerInstalled = false;
 export function installMediaHealer(): void {
     if (healerInstalled || typeof document === "undefined") return;
     healerInstalled = true;
+    void hasNativeJxl();
     document.addEventListener(
         "error",
         (e) => {
