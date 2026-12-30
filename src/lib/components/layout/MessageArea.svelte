@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { holdBottomEdge } from "$lib/actions/holdBottomEdge";
+    import { floatOverChat } from "$lib/actions/floatOverChat";
     import { toastDock } from "$lib/actions/toastDock.svelte";
     import MenuAttentionDot from "$lib/components/layout/MenuAttentionDot.svelte";
     import PingBadge from "$lib/components/ui/PingBadge.svelte";
@@ -4521,14 +4521,12 @@
         <div
             bind:this={scrollEl}
             data-zam-region="timeline"
-            use:holdBottomEdge={() =>
-                jumpingToEventId !== null || intervalId !== undefined}
             onscroll={onScroll}
             ontouchstart={stopScrollIntoView}
             role="log"
             aria-label={t("messageArea.messageTimeline")}
             aria-live="off"
-            class="overflow-y-auto overflow-x-hidden flex flex-1 flex-col *:[overflow-anchor:none]"
+            class="chat-behind-box overflow-y-auto overflow-x-hidden flex flex-1 flex-col *:[overflow-anchor:none]"
             style:overflow-anchor={nativeAnchoring ? undefined : "none"}
         >
             <!-- Pushes a short timeline down so it hugs the composer, like
@@ -4880,14 +4878,23 @@
             </div>
         {/if}
 
-        <!-- Message input. Wrapped so its rendered height can be measured and
-             the floating pills above can be offset to clear it. A room sync
-             has not delivered yet still gets the real composer: plain text
-             sent there waits in the outbox until the room arrives. -->
+        <!-- Message input. With the "Floating message box" setting it is over
+             the end of the timeline: only what it draws covers messages, and
+             taps beside it reach them. Wrapped so its rendered height can be
+             measured and the floating pills above can be offset to clear it.
+             A room sync has not delivered yet still gets the real composer:
+             plain text sent there waits in the outbox until the room
+             arrives. -->
         <div
             bind:clientHeight={composerHeight}
             use:toastDock
-            class="flex-shrink-0"
+            use:floatOverChat={{
+                chat: () => scrollEl,
+                floats: () => settingsState.floatingComposer,
+                isPaused: () =>
+                    jumpingToEventId !== null || intervalId !== undefined,
+            }}
+            class="flex-shrink-0 floating:absolute floating:bottom-0 floating:start-0 floating:end-0 floating:z-20 floating:pointer-events-none"
         >
             {#if selectionOn}
                 <MessageSelectionBar {room} />

@@ -2821,11 +2821,13 @@
             scrollEl.isConnected
         ) {
             e.preventDefault();
+            // The composer covers the end of the view.
+            const covered =
+                parseFloat(scrollEl.style.getPropertyValue("--covered-end")) ||
+                0;
+            const page = (scrollEl.clientHeight - covered) * 0.85;
             scrollEl.scrollBy({
-                top:
-                    e.key === "PageUp"
-                        ? -scrollEl.clientHeight * 0.85
-                        : scrollEl.clientHeight * 0.85,
+                top: e.key === "PageUp" ? -page : page,
                 behavior: scrollBehavior(),
             });
         }
@@ -3410,14 +3412,18 @@
 
 <div
     data-zam-region={isThread ? undefined : "composer"}
-    class="px-4 pt-2 pb-[calc(1rem_+_var(--safe-bottom))] md:pb-[calc(0.5rem_+_var(--safe-bottom))] flex-shrink-0 relative"
+    class="px-4 pt-2 floating:pt-0 pb-composer flex-shrink-0 relative floating:*:pointer-events-auto"
 >
     <!-- Typing indicator: a reserved (fixed-height) row ABOVE the input, in
          flow within the composer's own space, so it never overlays the last
-         message and never shifts the timeline when it appears or clears. -->
-    <div class="h-4 mb-1 px-1">
+         message and never shifts the timeline when it appears or clears.
+         While the box floats, older messages show through the row, so the
+         text has a background. -->
+    <div class="h-4 mb-1 flex floating:!pointer-events-none">
         {#if typingUsers.length > 0}
-            <p class="truncate text-xs leading-4 text-zam-textMuted">
+            <p
+                class="truncate rounded px-1 text-xs leading-4 text-zam-textMuted floating:bg-zam-background"
+            >
                 {typingText()}
             </p>
         {/if}
@@ -3426,7 +3432,7 @@
          reply target itself is kept and returns when the edit ends. -->
     {#if activeEdit}
         <div
-            class="flex items-center gap-2 mb-1 px-3 py-1.5 bg-zam-backgroundTertiary rounded-t-lg border-s-2 border-zam-accent"
+            class="flex items-center gap-2 mb-1 floating:mb-0 px-3 py-1.5 bg-zam-backgroundTertiary rounded-t-lg border-s-2 border-zam-accent"
         >
             <Pencil class="w-4 h-4 text-zam-accent flex-shrink-0" />
             <div class="flex-1 min-w-0 text-xs flex items-baseline gap-2">
@@ -3454,7 +3460,7 @@
     {:else if replyToEvent}
         <!-- Reply preview bar -->
         <div
-            class="flex items-center gap-2 mb-1 px-3 py-1.5 bg-zam-backgroundTertiary rounded-t-lg border-s-2 border-zam-accent"
+            class="flex items-center gap-2 mb-1 floating:mb-0 px-3 py-1.5 bg-zam-backgroundTertiary rounded-t-lg border-s-2 border-zam-accent"
         >
             <svg
                 class="w-4 h-4 text-zam-accent flex-shrink-0"
@@ -3549,7 +3555,9 @@
 
     <!-- In-flight attachment send indicator (drawer was cleared optimistically) -->
     {#if sendingRoomId === effComposerKey && sendingFileCount > 0}
-        <div class="flex items-center gap-2 mb-2 text-xs text-zam-textMuted">
+        <div
+            class="flex items-center gap-2 mb-2 text-xs text-zam-textMuted floating:mb-1 floating:px-2 floating:py-1 floating:rounded-lg floating:bg-zam-backgroundSecondary"
+        >
             <Loader2 class="w-3.5 h-3.5 animate-spin" />
             <span
                 >{t("messageInput.sendingAttachments", {
@@ -3576,7 +3584,9 @@
     {/if}
     <!-- File queue preview -->
     {#if fileQueue.length > 0}
-        <div class="flex gap-2 mb-2 overflow-x-auto pb-1">
+        <div
+            class="flex gap-2 mb-2 overflow-x-auto pb-1 floating:mb-0 floating:px-1 floating:rounded-t-lg floating:bg-zam-backgroundSecondary"
+        >
             {#each fileQueue as item (item.id)}
                 <div
                     class="relative flex-shrink-0 flex flex-col items-center gap-1 w-20 p-2"
@@ -3881,7 +3891,7 @@
         {/if}
         {#if scheduleAt !== null}
             <div
-                class="flex items-center gap-2 mb-1 px-3 py-1.5 bg-zam-backgroundTertiary rounded-t-lg border-s-2 border-zam-accent text-xs"
+                class="flex items-center gap-2 mb-1 floating:mb-0 px-3 py-1.5 bg-zam-backgroundTertiary rounded-t-lg border-s-2 border-zam-accent text-xs"
             >
                 <svg
                     class="w-4 h-4 text-zam-accent flex-shrink-0"
@@ -3915,12 +3925,18 @@
             </div>
         {/if}
         <div
-            class="input-box relative flex items-end bg-zam-backgroundSecondary rounded-lg border border-transparent transition-colors {interfaceState.isMobile
-                ? 'p-1'
+            class="input-box relative flex items-end bg-zam-backgroundSecondary rounded-lg border border-transparent floating:border-zam-divider transition-colors {interfaceState.isMobile
+                ? 'p-1 floating:p-1.5'
                 : 'gap-2 p-2.5'}"
             class:rounded-ss-none={!!replyToEvent ||
                 !!activeEdit ||
                 scheduleAt !== null}
+            class:floating:!rounded-t-none={!!replyToEvent ||
+                !!activeEdit ||
+                scheduleAt !== null ||
+                scheduledCount > 0 ||
+                fileQueue.length > 0 ||
+                (createThreadArmed && !isThread)}
         >
             <!-- "+" actions menu -->
             <div class="flex-shrink-0 relative">

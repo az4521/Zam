@@ -27,16 +27,12 @@ describe("fitAboveKeyboard wiring", () => {
     });
 
     it("keeps the bottom of the timeline and threads in view", () => {
-        const timeline = openingTag(
-            read("lib/components/layout/MessageArea.svelte"),
-            'data-zam-region="timeline"',
-        );
-        expect(timeline).toContain("use:holdBottomEdge");
-        const thread = openingTag(
-            read("lib/components/layout/ThreadPanel.svelte"),
-            'data-thread-scroll="true"',
-        );
-        expect(thread).toContain("use:holdBottomEdge");
+        for (const path of ["MessageArea", "ThreadPanel"]) {
+            const source = read(`lib/components/layout/${path}.svelte`);
+            const dock = openingTag(source, "use:toastDock");
+            expect(dock).toContain("use:floatOverChat");
+            expect(source).toContain('class="chat-behind-box ');
+        }
     });
 
     it("drops the home indicator's space above the keyboard", () => {
@@ -47,8 +43,7 @@ describe("fitAboveKeyboard wiring", () => {
             read("lib/components/messages/MessageInput.svelte"),
             '"composer"}',
         );
-        // phones, then wide screens
-        expect(composer.match(/var\(--safe-bottom\)/g)).toHaveLength(2);
+        expect(composer).toContain("pb-composer");
         expect(composer).not.toContain("safe-area-inset-bottom");
     });
 

@@ -84,7 +84,12 @@ features rarely branch on them:
   `pb-safe`. `applyPreset` colours the bars.
 - **Keyboard.** Every text field sets `enterkeyhint`, and `followEnterKeyHint` makes Enter do that.
   `aboveKeyboard` keeps sheets above the on-screen keyboard, and `fitAboveKeyboard` the app itself.
-  `holdBottomEdge` keeps the last lines in view when the keyboard or a growing message box takes room from a chat.
+- **Message box.** `floatOverChat`, on the element around it, keeps the last lines in view when the keyboard or a
+  growing box takes room. With the "Floating message box" setting (`settingsState.floatingComposer`, off by default)
+  it floats over the end of the chat, which then reaches the bottom of the screen behind it, and `floatOverChat`
+  leaves that much space after the newest message. Style that state with the `floating:` variant. The strip below the
+  box is solid (`pb-composer`), the element around it lets taps through, and whatever is shown above the box needs
+  its own background then.
 
 ## Keyboard and back-button handling
 

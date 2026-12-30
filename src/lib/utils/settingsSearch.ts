@@ -112,6 +112,12 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "appearance",
+        label: t("settingsSearch.floatingComposer"),
+        keywords: ["composer", "input", "text box", "layout"],
+        anchor: "appearance-floatingcomposer",
+    },
+    {
+        tab: "appearance",
         label: t("settingsSearch.highlightMentions"),
         keywords: ["mention", "highlight", "yellow", "ping", "notification"],
         anchor: "appearance-mentionhighlights",

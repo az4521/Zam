@@ -228,6 +228,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "すべてのメッセージを吹き出しで表示",
     "appearanceSettings.bubbleAllMessagesDesc":
         "自分だけでなく全員のメッセージ",
+    "appearanceSettings.floatingComposer": "入力欄を浮かせて表示",
+    "appearanceSettings.floatingComposerDesc":
+        "メッセージが入力欄の後ろや周りにも表示されます",
     "appearanceSettings.highlightMentions": "メンションをハイライト",
     "appearanceSettings.highlightMentionsDesc":
         "メンション、返信、ハイライトルールを黄色で表示",
@@ -4551,6 +4554,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.rightAlignMyMessages": "自分のメッセージを右寄せ",
     "settingsSearch.showWhenIAmInA": "通話中であることを表示",
     "settingsSearch.showNameColours": "名前の色を表示",
+    "settingsSearch.floatingComposer": "入力欄を浮かせて表示",
     "settingsSearch.highlightMentions": "メンションをハイライト",
     "settingsSearch.textSize": "文字サイズ",
     "settingsSearch.font": "フォント",

@@ -232,6 +232,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.bubbleAllMessages": "Blasen für alle Nachrichten",
     "appearanceSettings.bubbleAllMessagesDesc":
         "Nachrichten von allen, nicht nur deine",
+    "appearanceSettings.floatingComposer": "Schwebendes Eingabefeld",
+    "appearanceSettings.floatingComposerDesc":
+        "Nachrichten sind dahinter und daneben zu sehen",
     "appearanceSettings.highlightMentions": "Erwähnungen hervorheben",
     "appearanceSettings.highlightMentionsDesc":
         "Erwähnungen, Antworten und Hervorhebungsregeln in Gelb",
@@ -5179,6 +5182,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.rightAlignMyMessages": "Meine Nachrichten rechtsbündig",
     "settingsSearch.showWhenIAmInA": "Anzeigen, wenn ich in einem Anruf bin",
     "settingsSearch.showNameColours": "Namensfarben anzeigen",
+    "settingsSearch.floatingComposer": "Schwebendes Eingabefeld",
     "settingsSearch.highlightMentions": "Erwähnungen hervorheben",
     "settingsSearch.textSize": "Textgröße",
     "settingsSearch.font": "Schriftart",

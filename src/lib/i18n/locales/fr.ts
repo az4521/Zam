@@ -229,6 +229,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.bubbleAllMessages": "Bulles pour tous les messages",
     "appearanceSettings.bubbleAllMessagesDesc":
         "Les messages de tout le monde, pas seulement les vôtres",
+    "appearanceSettings.floatingComposer": "Zone de saisie flottante",
+    "appearanceSettings.floatingComposerDesc":
+        "Les messages s’affichent derrière et autour",
     "appearanceSettings.highlightMentions": "Surligner les mentions",
     "appearanceSettings.highlightMentionsDesc":
         "Mentions, réponses et règles de surbrillance en jaune",
@@ -5150,6 +5153,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.rightAlignMyMessages": "Aligner mes messages à droite",
     "settingsSearch.showWhenIAmInA": "Indiquer quand je suis en appel",
     "settingsSearch.showNameColours": "Afficher les couleurs des noms",
+    "settingsSearch.floatingComposer": "Zone de saisie flottante",
     "settingsSearch.highlightMentions": "Surligner les mentions",
     "settingsSearch.textSize": "Taille du texte",
     "settingsSearch.font": "Police",

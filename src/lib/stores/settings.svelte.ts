@@ -508,6 +508,12 @@ export const settingsState = $state({
         "bubbleAllMessages",
         appearance.bubbleAllMessages ?? false,
     ),
+    /** Float the message box over the end of the chat instead of below it.
+     *  Default OFF. Rides customization sync. */
+    floatingComposer: readBool(
+        "floatingComposer",
+        appearance.floatingComposer ?? false,
+    ),
     /** Yellow highlight on mentions, replies and highlight-rule matches in the
      *  timeline. Default ON. Rides customization sync. */
     highlightMentions: readBool(
@@ -1138,6 +1144,7 @@ export function customizationSnapshot(): ClientCustomization {
         showMatrixIds: settingsState.showMatrixIds,
         rightAlignOwnBubbles: settingsState.rightAlignOwnBubbles,
         bubbleAllMessages: settingsState.bubbleAllMessages,
+        floatingComposer: settingsState.floatingComposer,
         highlightMentions: settingsState.highlightMentions,
         showNameColours: settingsState.showNameColours,
         showJoinEvents: settingsState.showJoinEvents,
@@ -1483,6 +1490,10 @@ export function applyCustomization(c: ClientCustomization): void {
         settingsState.bubbleAllMessages = c.bubbleAllMessages;
         writeBool("bubbleAllMessages", c.bubbleAllMessages);
     }
+    if (c.floatingComposer !== undefined) {
+        settingsState.floatingComposer = c.floatingComposer;
+        writeBool("floatingComposer", c.floatingComposer);
+    }
     if (c.highlightMentions !== undefined) {
         settingsState.highlightMentions = c.highlightMentions;
         writeBool("highlightMentions", c.highlightMentions);
@@ -1705,6 +1716,12 @@ export function setShowNameColours(value: boolean): void {
 export function setBubbleAllMessages(value: boolean): void {
     settingsState.bubbleAllMessages = value;
     writeBool("bubbleAllMessages", value);
+    customizationChanged();
+}
+
+export function setFloatingComposer(value: boolean): void {
+    settingsState.floatingComposer = value;
+    writeBool("floatingComposer", value);
     customizationChanged();
 }
 

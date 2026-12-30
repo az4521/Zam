@@ -228,6 +228,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.bubbleAllMessages": "Burbujas para todos los mensajes",
     "appearanceSettings.bubbleAllMessagesDesc":
         "Los mensajes de todos, no solo los tuyos",
+    "appearanceSettings.floatingComposer": "Cuadro de mensaje flotante",
+    "appearanceSettings.floatingComposerDesc":
+        "Los mensajes se ven detrás y alrededor",
     "appearanceSettings.highlightMentions": "Resaltar menciones",
     "appearanceSettings.highlightMentionsDesc":
         "Menciones, respuestas y reglas de resaltado en amarillo",
@@ -5206,6 +5209,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.rightAlignMyMessages": "Alinear mis mensajes a la derecha",
     "settingsSearch.showWhenIAmInA": "Mostrar cuando estoy en una llamada",
     "settingsSearch.showNameColours": "Mostrar los colores de los nombres",
+    "settingsSearch.floatingComposer": "Cuadro de mensaje flotante",
     "settingsSearch.highlightMentions": "Resaltar menciones",
     "settingsSearch.textSize": "Tamaño del texto",
     "settingsSearch.font": "Fuente",
