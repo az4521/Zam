@@ -313,6 +313,10 @@ export function isClassicRoomList(): boolean {
     return settingsState.roomListStyle !== "channels";
 }
 
+/** Size of the pictures in the classic room lists, in px. */
+export const ROOM_PICTURE_SIZES = { large: 32, medium: 24, small: 20 };
+export type RoomPictureSize = keyof typeof ROOM_PICTURE_SIZES;
+
 /** A pattern date-fns rejects would blank every timestamp in the app. */
 function defaultDatePattern(): string {
     const p = appearance.customDatePattern;
@@ -325,6 +329,12 @@ function readRoomListStyle(): RoomListStyle {
     return style === "classic" || style === "classic-names"
         ? style
         : "channels";
+}
+
+function readRoomPictureSize(): RoomPictureSize {
+    const size =
+        readAccountString("roomPictureSize") ?? appearance.roomPictureSize;
+    return size === "medium" || size === "small" ? size : "large";
 }
 
 function readDmSortOrder(): DmSortOrder {
@@ -877,6 +887,8 @@ export const settingsState = $state({
     roomSortOrders: readRoomSortOrders(),
     /** Room list layout (Appearance); per account. */
     roomListStyle: readRoomListStyle(),
+    /** Per-account: see ROOM_PICTURE_SIZES. */
+    roomPictureSize: readRoomPictureSize(),
     /** Home's DMs get their own space-bar button (Appearance); per account. */
     splitHomeDms: readAccountBool(
         "splitHomeDms",
@@ -1572,6 +1584,7 @@ export function reloadAccountSettings(): void {
     settingsState.dmSortOrder = readDmSortOrder();
     settingsState.roomSortOrders = readRoomSortOrders();
     settingsState.roomListStyle = readRoomListStyle();
+    settingsState.roomPictureSize = readRoomPictureSize();
     settingsState.splitHomeDms = readAccountBool(
         "splitHomeDms",
         appearance.splitHomeDms ?? false,
@@ -2317,6 +2330,11 @@ export function setSpaceClickOverview(value: boolean): void {
 export function setRoomListStyle(value: RoomListStyle): void {
     settingsState.roomListStyle = value;
     writeAccountString("roomListStyle", value);
+}
+
+export function setRoomPictureSize(value: RoomPictureSize): void {
+    settingsState.roomPictureSize = value;
+    writeAccountString("roomPictureSize", value);
 }
 
 export function setOwnPresenceSetting(value: PresenceState): void {

@@ -17,6 +17,7 @@ export interface AppearanceDefaults {
     showNameColours?: boolean;
     keepSidebarOpen?: boolean;
     roomListStyle?: "channels" | "classic" | "classic-names";
+    roomPictureSize?: "large" | "medium" | "small";
     splitHomeDms?: boolean;
     spaceClickOverview?: boolean;
     interfaceScale?: number;
@@ -76,6 +77,11 @@ export function parseAppearanceDefaults(raw: unknown): AppearanceDefaults {
             "channels",
             "classic",
             "classic-names",
+        ]),
+        roomPictureSize: oneOf(r.room_picture_size, [
+            "large",
+            "medium",
+            "small",
         ]),
         interfaceScale: percent(r.interface_scale),
         messageTextScale: percent(r.message_text_scale),

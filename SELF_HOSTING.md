@@ -197,27 +197,28 @@ setting.
 }
 ```
 
-| Key                        | Values                                                 | Without it             |
-| -------------------------- | ------------------------------------------------------ | ---------------------- |
-| `theme`                    | `"dark"`, `"light"`, `"amoled"` or a `zam-theme:` code | `"dark"`               |
-| `language`                 | a language code such as `"de"`                         | the browser's language |
-| `right_align_own_messages` | `true`/`false`                                         | `false`                |
-| `bubble_all_messages`      | `true`/`false`                                         | `false`                |
-| `floating_message_box`     | `true`/`false`                                         | `false`                |
-| `highlight_mentions`       | `true`/`false`                                         | `true`                 |
-| `show_name_colors`         | `true`/`false`                                         | `true`                 |
-| `keep_room_list_open`      | `true`/`false`                                         | `false`                |
-| `room_list_style`          | `"channels"`, `"classic"` or `"classic-names"`         | `"channels"`           |
-| `split_home_dms`           | `true`/`false`                                         | `false`                |
-| `open_overview_on_click`   | `true`/`false`                                         | `false`                |
-| `interface_scale`          | percent, 75 to 150                                     | `100`                  |
-| `message_text_scale`       | percent, 80 to 200                                     | `100`                  |
-| `message_font`             | `"system"`, `"inter"` or `"atkinson"`                  | `"system"`             |
-| `time_format`              | `"12h"` or `"24h"`                                     | `"12h"`                |
-| `date_format`              | `"default"`, `"iso"`, `"dmy"`, `"mdy"` or `"custom"`   | `"default"`            |
-| `custom_date_pattern`      | a pattern such as `"d MMM yyyy"`, for `"custom"`       | `"yyyy-MM-dd"`         |
-| `always_absolute_dates`    | `true`/`false`                                         | `false`                |
-| `reduce_motion`            | `true`/`false`                                         | `false`                |
+| Key                        | Values                                                     | Without it             |
+| -------------------------- | ---------------------------------------------------------- | ---------------------- |
+| `theme`                    | `"dark"`, `"light"`, `"amoled"` or a `zam-theme:` code     | `"dark"`               |
+| `language`                 | a language code such as `"de"`                             | the browser's language |
+| `right_align_own_messages` | `true`/`false`                                             | `false`                |
+| `bubble_all_messages`      | `true`/`false`                                             | `false`                |
+| `floating_message_box`     | `true`/`false`                                             | `false`                |
+| `highlight_mentions`       | `true`/`false`                                             | `true`                 |
+| `show_name_colors`         | `true`/`false`                                             | `true`                 |
+| `keep_room_list_open`      | `true`/`false`                                             | `false`                |
+| `room_list_style`          | `"channels"`, `"classic"` or `"classic-names"`             | `"channels"`           |
+| `room_picture_size`        | `"large"`, `"medium"` or `"small"`, for the classic styles | `"large"`              |
+| `split_home_dms`           | `true`/`false`                                             | `false`                |
+| `open_overview_on_click`   | `true`/`false`                                             | `false`                |
+| `interface_scale`          | percent, 75 to 150                                         | `100`                  |
+| `message_text_scale`       | percent, 80 to 200                                         | `100`                  |
+| `message_font`             | `"system"`, `"inter"` or `"atkinson"`                      | `"system"`             |
+| `time_format`              | `"12h"` or `"24h"`                                         | `"12h"`                |
+| `date_format`              | `"default"`, `"iso"`, `"dmy"`, `"mdy"` or `"custom"`       | `"default"`            |
+| `custom_date_pattern`      | a pattern such as `"d MMM yyyy"`, for `"custom"`           | `"yyyy-MM-dd"`         |
+| `always_absolute_dates`    | `true`/`false`                                             | `false`                |
+| `reduce_motion`            | `true`/`false`                                             | `false`                |
 
 To use your own theme, make it in Settings > Appearance, press Copy next to the
 theme code and paste the code as `theme`. It is listed first in the theme list,

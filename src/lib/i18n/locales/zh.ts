@@ -231,6 +231,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.roomListChannels": "频道",
     "appearanceSettings.roomListClassic": "经典",
     "appearanceSettings.roomListClassicNames": "经典（不显示消息）",
+    "appearanceSettings.roomPictureSize": "图片大小",
+    "appearanceSettings.roomPictureLarge": "大",
+    "appearanceSettings.roomPictureMedium": "中",
+    "appearanceSettings.roomPictureSmall": "小",
     "appearanceSettings.donTAutoCloseTheRoom":
         "切换空间时保持打开，打开房间后关闭",
     "appearanceSettings.timestamps": "时间戳",

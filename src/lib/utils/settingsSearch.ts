@@ -487,6 +487,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
             "sort",
             "recent",
             "avatars",
+            "picture size",
             "preview",
             "lightning",
         ],

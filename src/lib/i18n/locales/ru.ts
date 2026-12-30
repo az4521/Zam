@@ -254,6 +254,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.roomListChannels": "Каналы",
     "appearanceSettings.roomListClassic": "Классический",
     "appearanceSettings.roomListClassicNames": "Классический, без сообщений",
+    "appearanceSettings.roomPictureSize": "Размер картинок",
+    "appearanceSettings.roomPictureLarge": "Большой",
+    "appearanceSettings.roomPictureMedium": "Средний",
+    "appearanceSettings.roomPictureSmall": "Маленький",
     "appearanceSettings.donTAutoCloseTheRoom":
         "При смене пространства. Открытие комнаты закроет его.",
     "appearanceSettings.timestamps": "Метки времени",

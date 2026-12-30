@@ -269,6 +269,10 @@ export const en = {
     "appearanceSettings.roomListChannels": "Channels",
     "appearanceSettings.roomListClassic": "Classic",
     "appearanceSettings.roomListClassicNames": "Classic, no messages",
+    "appearanceSettings.roomPictureSize": "Picture size",
+    "appearanceSettings.roomPictureLarge": "Large",
+    "appearanceSettings.roomPictureMedium": "Medium",
+    "appearanceSettings.roomPictureSmall": "Small",
     "appearanceSettings.donTAutoCloseTheRoom":
         "When switching spaces. Opening a room closes it.",
     "appearanceSettings.timestamps": "Timestamps",

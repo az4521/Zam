@@ -258,6 +258,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.roomListChannels": "Salons",
     "appearanceSettings.roomListClassic": "Classique",
     "appearanceSettings.roomListClassicNames": "Classique, sans messages",
+    "appearanceSettings.roomPictureSize": "Taille des images",
+    "appearanceSettings.roomPictureLarge": "Grande",
+    "appearanceSettings.roomPictureMedium": "Moyenne",
+    "appearanceSettings.roomPictureSmall": "Petite",
     "appearanceSettings.donTAutoCloseTheRoom":
         "En changeant d’espace. Ouvrir un salon la ferme.",
     "appearanceSettings.timestamps": "Horodatage",

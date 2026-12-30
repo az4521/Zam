@@ -18,10 +18,13 @@
         setReduceMotion,
         setKeepSidebarOpen,
         setRoomListStyle,
+        setRoomPictureSize,
+        isClassicRoomList,
         setSplitHomeDms,
         setHideMutedUnread,
         setSpaceClickOverview,
         type RoomListStyle,
+        type RoomPictureSize,
         settingsState,
     } from "$lib/stores/settings.svelte";
     import {
@@ -50,6 +53,15 @@
             label: t("appearanceSettings.roomListClassicNames"),
         },
     ];
+    const pictureSizeOptions: Array<{ value: RoomPictureSize; label: string }> =
+        [
+            { value: "large", label: t("appearanceSettings.roomPictureLarge") },
+            {
+                value: "medium",
+                label: t("appearanceSettings.roomPictureMedium"),
+            },
+            { value: "small", label: t("appearanceSettings.roomPictureSmall") },
+        ];
 
     let customDraft = $state(settingsState.customDatePattern);
     const customPreview = $derived(previewDatePattern(customDraft));
@@ -179,6 +191,17 @@
                 ariaLabel={t("appearanceSettings.roomListStyle")}
             />
         </SettingRow>
+        {#if isClassicRoomList()}
+            <SettingRow nested title={t("appearanceSettings.roomPictureSize")}>
+                <OptionSelector
+                    collapse
+                    value={settingsState.roomPictureSize}
+                    options={pictureSizeOptions}
+                    onChange={setRoomPictureSize}
+                    ariaLabel={t("appearanceSettings.roomPictureSize")}
+                />
+            </SettingRow>
+        {/if}
         <SettingRow
             anchor="appearance-splithomedms"
             title={t("appearanceSettings.splitHomeDms")}
