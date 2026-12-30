@@ -5634,6 +5634,31 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.iosPushPwaStep3Unverified":
         "メッセージプレビューを復号するには、この Zam Push デバイスを検証してください。",
     "notificationSettings.iosPushPwaVerifyButton": "デバイスを検証",
+    // Image editor and pack image creator
+    "imageEditor.title": "写真を編集",
+    "imageEditor.cropArea": "切り抜き範囲",
+    "imageEditor.rotateLeft": "左に回転",
+    "imageEditor.rotateRight": "右に回転",
+    "imageEditor.flip": "反転",
+    "imageEditor.free": "自由",
+    "imageEditor.original": "原寸",
+    "imageEditor.square": "正方形",
+    "imageEditor.reset": "リセット",
+    "imageEditor.openFailed": "この画像を開けませんでした。",
+    "imageEditor.saveFailed": "編集した画像を保存できませんでした。",
+    "imageEditor.edit": "切り抜いて回転",
+    "imageEditor.editNamed": "{name} を切り抜いて回転",
+    "packImageCreator.createEmoji": "絵文字を作成",
+    "packImageCreator.createSticker": "スタンプを作成",
+    "packImageCreator.changeImage": "画像を変更",
+    "packImageCreator.addTo": "追加先",
+    "packImageCreator.myEmojis": "マイ絵文字",
+    "packImageCreator.myStickers": "マイスタンプ",
+    "packImageCreator.name": "名前",
+    "packImageCreator.animatedHint":
+        "アニメーション画像は切り抜かず、そのまま追加されます。",
+    "packImageCreator.created": ":{name}: を追加しました。",
+    "packImageCreator.create": "作成",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ja };

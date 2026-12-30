@@ -6243,6 +6243,31 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.iosPushPwaStep3Unverified":
         "Vérifiez cet appareil Zam Push pour déchiffrer les aperçus de messages.",
     "notificationSettings.iosPushPwaVerifyButton": "Vérifier l'appareil",
+    // Image editor and pack image creator
+    "imageEditor.title": "Modifier la photo",
+    "imageEditor.cropArea": "Zone de recadrage",
+    "imageEditor.rotateLeft": "Pivoter à gauche",
+    "imageEditor.rotateRight": "Pivoter à droite",
+    "imageEditor.flip": "Retourner",
+    "imageEditor.free": "Libre",
+    "imageEditor.original": "Original",
+    "imageEditor.square": "Carré",
+    "imageEditor.reset": "Réinitialiser",
+    "imageEditor.openFailed": "Impossible d'ouvrir cette image.",
+    "imageEditor.saveFailed": "Impossible d'enregistrer l'image modifiée.",
+    "imageEditor.edit": "Recadrer et pivoter",
+    "imageEditor.editNamed": "Recadrer et pivoter {name}",
+    "packImageCreator.createEmoji": "Créer un emoji",
+    "packImageCreator.createSticker": "Créer un autocollant",
+    "packImageCreator.changeImage": "Changer l'image",
+    "packImageCreator.addTo": "Ajouter à",
+    "packImageCreator.myEmojis": "Mes emojis",
+    "packImageCreator.myStickers": "Mes autocollants",
+    "packImageCreator.name": "Nom",
+    "packImageCreator.animatedHint":
+        "Les images animées sont ajoutées telles quelles, sans recadrage.",
+    "packImageCreator.created": ":{name} : a été ajouté.",
+    "packImageCreator.create": "Créer",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: fr };

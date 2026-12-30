@@ -5516,6 +5516,30 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.iosPushPwaStep3Unverified":
         "请验证此 Zam Push 设备以解密消息预览。",
     "notificationSettings.iosPushPwaVerifyButton": "验证设备",
+    // Image editor and pack image creator
+    "imageEditor.title": "编辑照片",
+    "imageEditor.cropArea": "裁剪区域",
+    "imageEditor.rotateLeft": "向左旋转",
+    "imageEditor.rotateRight": "向右旋转",
+    "imageEditor.flip": "翻转",
+    "imageEditor.free": "自由",
+    "imageEditor.original": "原始比例",
+    "imageEditor.square": "正方形",
+    "imageEditor.reset": "重置",
+    "imageEditor.openFailed": "无法打开此图片。",
+    "imageEditor.saveFailed": "无法保存编辑后的图片。",
+    "imageEditor.edit": "裁剪并旋转",
+    "imageEditor.editNamed": "裁剪并旋转 {name}",
+    "packImageCreator.createEmoji": "创建表情",
+    "packImageCreator.createSticker": "创建贴纸",
+    "packImageCreator.changeImage": "更换图片",
+    "packImageCreator.addTo": "添加到",
+    "packImageCreator.myEmojis": "我的表情",
+    "packImageCreator.myStickers": "我的贴纸",
+    "packImageCreator.name": "名称",
+    "packImageCreator.animatedHint": "动图将原样添加，不会裁剪。",
+    "packImageCreator.created": ":{name} 已添加。",
+    "packImageCreator.create": "创建",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: zhCN };

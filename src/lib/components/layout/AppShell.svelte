@@ -47,6 +47,9 @@
     const loadCreatePollDialog = lazy(
         () => import("$lib/components/messages/CreatePollDialog.svelte"),
     );
+    const loadCreatePackImageDialog = lazy(
+        () => import("$lib/components/layout/CreatePackImageDialog.svelte"),
+    );
     const loadGameInviteDialog = lazy(
         () => import("$lib/components/messages/GameInviteDialog.svelte"),
     );
@@ -183,6 +186,7 @@
     import { messageSelection } from "$lib/stores/messageSelection.svelte";
     import { inviteDialogState } from "$lib/stores/inviteDialog.svelte";
     import { pollDialogState } from "$lib/stores/pollDialog.svelte";
+    import { packImageCreatorState } from "$lib/stores/packImageCreator.svelte";
     import { gameInviteDialogState } from "$lib/stores/gameInviteDialog.svelte";
     import { locationDialogState } from "$lib/stores/locationDialog.svelte";
     import {
@@ -4014,6 +4018,19 @@
 {#if interfaceState.modal === "create-poll" && pollDialogState.roomId}
     {#await loadCreatePollDialog() then { default: CreatePollDialog }}
         <CreatePollDialog />
+    {/await}
+{/if}
+
+{#if interfaceState.modal === "create-pack-image" && packImageCreatorState.request}
+    {#await loadCreatePackImageDialog() then { default: CreatePackImageDialog }}
+        {#key packImageCreatorState.request}
+            <CreatePackImageDialog
+                kind={packImageCreatorState.request.kind}
+                roomId={packImageCreatorState.request.roomId}
+                onDone={packImageCreatorState.request.onDone}
+                onClose={closeModal}
+            />
+        {/key}
     {/await}
 {/if}
 

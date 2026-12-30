@@ -6220,6 +6220,31 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.iosPushPwaStep3Unverified":
         "Verifica este dispositivo Zam Push para descifrar las vistas previas.",
     "notificationSettings.iosPushPwaVerifyButton": "Verificar dispositivo",
+    // Image editor and pack image creator
+    "imageEditor.title": "Editar foto",
+    "imageEditor.cropArea": "Área de recorte",
+    "imageEditor.rotateLeft": "Girar a la izquierda",
+    "imageEditor.rotateRight": "Girar a la derecha",
+    "imageEditor.flip": "Voltear",
+    "imageEditor.free": "Libre",
+    "imageEditor.original": "Original",
+    "imageEditor.square": "Cuadrado",
+    "imageEditor.reset": "Restablecer",
+    "imageEditor.openFailed": "No se pudo abrir esta imagen.",
+    "imageEditor.saveFailed": "No se pudo guardar la imagen editada.",
+    "imageEditor.edit": "Recortar y girar",
+    "imageEditor.editNamed": "Recortar y girar {name}",
+    "packImageCreator.createEmoji": "Crear emoji",
+    "packImageCreator.createSticker": "Crear sticker",
+    "packImageCreator.changeImage": "Cambiar imagen",
+    "packImageCreator.addTo": "Añadir a",
+    "packImageCreator.myEmojis": "Mis emojis",
+    "packImageCreator.myStickers": "Mis stickers",
+    "packImageCreator.name": "Nombre",
+    "packImageCreator.animatedHint":
+        "Las imágenes animadas se añaden tal cual, sin recortar.",
+    "packImageCreator.created": ":{name}: se ha añadido.",
+    "packImageCreator.create": "Crear",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: es };

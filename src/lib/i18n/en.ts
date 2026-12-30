@@ -5938,6 +5938,31 @@ export const en = {
     "quickActions.mySubspace": "My Sub-space",
     "spaceSidebar.createSubspace": "Create Sub-space",
     "roomList.createRoomInSubspace": "Create room in sub-space",
+    // Image editor and pack image creator
+    "imageEditor.title": "Edit photo",
+    "imageEditor.cropArea": "Crop area",
+    "imageEditor.rotateLeft": "Rotate left",
+    "imageEditor.rotateRight": "Rotate right",
+    "imageEditor.flip": "Flip",
+    "imageEditor.free": "Free",
+    "imageEditor.original": "Original",
+    "imageEditor.square": "Square",
+    "imageEditor.reset": "Reset",
+    "imageEditor.openFailed": "Couldn't open this picture.",
+    "imageEditor.saveFailed": "Couldn't save the edited picture.",
+    "imageEditor.edit": "Crop and rotate",
+    "imageEditor.editNamed": "Crop and rotate {name}",
+    "packImageCreator.createEmoji": "Create emoji",
+    "packImageCreator.createSticker": "Create sticker",
+    "packImageCreator.changeImage": "Change image",
+    "packImageCreator.addTo": "Add to",
+    "packImageCreator.myEmojis": "My emojis",
+    "packImageCreator.myStickers": "My stickers",
+    "packImageCreator.name": "Name",
+    "packImageCreator.animatedHint":
+        "Animated pictures are added as they are, without cropping.",
+    "packImageCreator.created": ":{name}: was added.",
+    "packImageCreator.create": "Create",
 };
 
 export type MessageKey = keyof typeof en;

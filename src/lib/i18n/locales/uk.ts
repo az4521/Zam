@@ -6130,6 +6130,31 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.iosPushPwaStep3Unverified":
         "Підтвердьте цей пристрій Zam Push для розшифрування попереднього перегляду повідомлень.",
     "notificationSettings.iosPushPwaVerifyButton": "Підтвердити пристрій",
+    // Image editor and pack image creator
+    "imageEditor.title": "Редагувати фото",
+    "imageEditor.cropArea": "Область обрізання",
+    "imageEditor.rotateLeft": "Повернути ліворуч",
+    "imageEditor.rotateRight": "Повернути праворуч",
+    "imageEditor.flip": "Відобразити",
+    "imageEditor.free": "Вільно",
+    "imageEditor.original": "Оригінал",
+    "imageEditor.square": "Квадрат",
+    "imageEditor.reset": "Скинути",
+    "imageEditor.openFailed": "Не вдалося відкрити це зображення.",
+    "imageEditor.saveFailed": "Не вдалося зберегти відредаговане зображення.",
+    "imageEditor.edit": "Обрізати і повернути",
+    "imageEditor.editNamed": "Обрізати і повернути: {name}",
+    "packImageCreator.createEmoji": "Створити емодзі",
+    "packImageCreator.createSticker": "Створити стікер",
+    "packImageCreator.changeImage": "Змінити зображення",
+    "packImageCreator.addTo": "Додати до",
+    "packImageCreator.myEmojis": "Мої емодзі",
+    "packImageCreator.myStickers": "Мої стікери",
+    "packImageCreator.name": "Назва",
+    "packImageCreator.animatedHint":
+        "Анімовані зображення додаються без обрізання.",
+    "packImageCreator.created": ":{name}: додано.",
+    "packImageCreator.create": "Створити",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: uk };

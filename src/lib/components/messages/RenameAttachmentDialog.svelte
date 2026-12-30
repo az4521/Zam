@@ -23,6 +23,9 @@
         onDirectChange?: (direct: boolean) => void;
         /** Omitted where the GIF flag can't apply, hiding its toggle. */
         onGifChange?: (gif: boolean) => void;
+        /** Shown for a photo: the caller opens the crop and rotate editor. The
+         *  pending name and options are saved first, then this is called. */
+        onEditImage?: () => void;
         onClose: () => void;
     }
 
@@ -35,6 +38,7 @@
         onSave,
         onDirectChange,
         onGifChange,
+        onEditImage,
         onClose,
     }: Props = $props();
 
@@ -60,12 +64,22 @@
         inputEl.setSelectionRange(0, dot > 0 ? dot : name.length);
     });
 
-    function save() {
-        if (!cleaned) return;
+    /** Apply the pending name and options. False when the name is empty. */
+    function applyChanges(): boolean {
+        if (!cleaned) return false;
         if (cleaned !== name) onSave(cleaned);
         if (sendDirectly !== direct) onDirectChange?.(sendDirectly);
         if (gifToggle && gifOn !== gif) onGifChange?.(gifOn);
+        return true;
+    }
+
+    function save() {
+        if (!applyChanges()) return;
         onClose();
+    }
+
+    function editImage() {
+        if (applyChanges()) onEditImage?.();
     }
 </script>
 
@@ -106,6 +120,14 @@
                     alt=""
                     class="max-h-[50vh] w-full object-contain rounded-lg bg-zam-backgroundTertiary"
                 />
+            {/if}
+            {#if onEditImage}
+                <button
+                    type="button"
+                    onclick={editImage}
+                    class="button button-secondary self-start"
+                    >{t("imageEditor.edit")}</button
+                >
             {/if}
             <h2
                 id="rename-attachment-title"

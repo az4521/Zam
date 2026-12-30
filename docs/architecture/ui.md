@@ -52,6 +52,10 @@ features rarely branch on them:
   photos (`GalleryGrid`, `nativeGallery.ts`, `GalleryPlugin` on both platforms). A tapped
   photo is attached at once; the Done button only closes the sheet. Browsers cannot
   list photos, so they get the desktop options menu, as does an older app without the plugin.
+- **Editing a queued photo.** `EditImageDialog` crops, rotates and flips a photo in the composer
+  queue (`canEditImage` gates the tile button). The queue keeps the untouched original in
+  `QueuedFile.edit.source`, so a second edit starts again from it; `replaceQueuedFile` swaps the
+  file in place, and an unedited save gives back the original.
 - **Colours.** Use only the colours in the theme editor (`THEME_TOKENS`), so that shared themes cover
   everything. A settings page is `zam-backgroundSecondary` on phones and desktop alike. Its rows
   (`.row-group`, `.value-group`, `.setting-row`) are flat: no fill, no box, and a 1px

@@ -221,8 +221,14 @@
         dropQueuedFilePreview,
         previewUrlFor,
         clearFileQueue,
+        replaceQueuedFile,
         type QueuedFile,
     } from "$lib/stores/composerFileQueue.svelte";
+    import { openPackImageCreator } from "$lib/stores/packImageCreator.svelte";
+    import EditImageDialog from "$lib/components/messages/EditImageDialog.svelte";
+    import { canEditImage } from "$lib/utils/imageEditRender";
+    import type { ImageEdit } from "$lib/utils/imageEdit";
+    import { SvelteMap } from "svelte/reactivity";
     import { composerVideoPreview } from "$lib/actions/composerVideoPreview";
     import { isAbortError, sendQueuedFiles } from "$lib/utils/queuedFileSend";
     import { filesToRestoreAfterSend } from "$lib/utils/composerFileRestore";
@@ -288,6 +294,7 @@
         SendHorizontal,
         Users,
         Hash,
+        Crop,
     } from "lucide-svelte";
     import { parentSpaceMap, spacePathIds } from "$lib/utils/spaceTree";
     import {
@@ -3120,19 +3127,26 @@
             gif,
             thumbnailUrl,
         );
-        // Upload now, so Send only posts the event (see startPreUpload). A direct
-        // offer and reused media never upload, so they start nothing.
-        if (!direct && !queued.reuse && roomId) {
-            const composerKey = effComposerKey;
-            startPreUpload(queued.id, roomId, file, name, () =>
-                getFileQueue(composerKey).some((q) => q.id === queued.id),
-            );
-        }
+        startUploadOf(queued);
         // Look up the upload size limit now, while the user is still writing,
         // so its round trip isn't added to the send (slow links: Tor).
         void getMediaUploadSizeLimit();
         if (focus) textareaEl?.focus();
         return queued;
+    }
+
+    /** Upload a queued file now, so Send only posts the event (see
+     *  startPreUpload). A direct offer and reused media never upload. The upload
+     *  is abandoned once the item is gone or its file has been replaced. */
+    function startUploadOf(item: QueuedFile): void {
+        if (item.direct || item.reuse || !roomId) return;
+        const composerKey = effComposerKey;
+        const { id, file, name } = item;
+        startPreUpload(id, roomId, file, name, () =>
+            getFileQueue(composerKey).some(
+                (q) => q.id === id && q.file === file,
+            ),
+        );
     }
 
     /** Percent of a queued file's pre-upload sent so far (0 before the first
@@ -3152,6 +3166,81 @@
     function openRename(item: QueuedFile) {
         openModal("rename-attachment", () => (renamingItem = null));
         renamingItem = item;
+    }
+
+    // Crop, rotate or flip a queued photo. The queue key is captured on open,
+    // so a save lands on the room the photo was queued for.
+    let editingItem = $state<QueuedFile | null>(null);
+    let editingKey = "";
+    function editImage(item: QueuedFile) {
+        editingKey = effComposerKey;
+        openModal("edit-image", () => (editingItem = null));
+        editingItem = item;
+    }
+
+    /** Swap a queued photo for its edited file and upload that instead. */
+    function applyImageEdit(
+        id: string,
+        source: File,
+        file: File,
+        state: ImageEdit,
+    ) {
+        const replaced = replaceQueuedFile(editingKey, id, file, {
+            source,
+            state,
+        });
+        closeModal();
+        if (replaced) startUploadOf(replaced);
+    }
+
+    /** Save with no change. An edited photo goes back to its untouched original,
+     *  under the name the user gave it; an unedited one is left alone. */
+    function revertImageEdit(id: string) {
+        const item = getFileQueue(editingKey).find((q) => q.id === id);
+        if (item?.edit) {
+            const { source } = item.edit;
+            const dot = source.name.lastIndexOf(".");
+            const ext = dot > 0 ? source.name.slice(dot) : "";
+            const cut = item.name.lastIndexOf(".");
+            const stem = cut > 0 ? item.name.slice(0, cut) : item.name;
+            const file = new File([source], stem + ext, {
+                type: source.type,
+                lastModified: source.lastModified,
+            });
+            const replaced = replaceQueuedFile(editingKey, id, file);
+            if (replaced) startUploadOf(replaced);
+        }
+        closeModal();
+    }
+
+    // Which queued files can be opened in the editor, keyed by the File the
+    // check ran on. Filled in the background; a miss just hides the button.
+    const editable = new SvelteMap<File, boolean>();
+    const editChecks = new Set<File>();
+    $effect(() => {
+        for (const item of fileQueue) {
+            const source = item.edit?.source ?? item.file;
+            if (editable.has(source) || editChecks.has(source)) continue;
+            editChecks.add(source);
+            canEditImage(source).then(
+                (ok) => editable.set(source, ok),
+                () => editable.set(source, false),
+            );
+        }
+    });
+    function canEditItem(item: QueuedFile): boolean {
+        return editable.get(item.edit?.source ?? item.file) === true;
+    }
+
+    // The create-emoji / create-sticker dialog, opened from a picker. Closing
+    // the picker is the dialog opening (one modal slot), and finishing it
+    // reopens the same picker for this composer.
+    function createPackImage(kind: "emoji" | "sticker") {
+        openPackImageCreator({
+            kind,
+            roomId: roomId ?? null,
+            onDone: () => openPicker(kind),
+        });
     }
 
     /** Model length of the current selection ("" when collapsed). */
@@ -3665,6 +3754,19 @@
                             </span>
                         {/if}
                     </button>
+                    {#if canEditItem(item)}
+                        <button
+                            type="button"
+                            onclick={() => editImage(item)}
+                            class="absolute top-1 start-1 w-8 h-8 rounded-full bg-zam-backgroundSecondary border border-zam-divider text-zam-textPrimary hover:bg-hover flex items-center justify-center transition-colors"
+                            title={t("imageEditor.edit")}
+                            aria-label={t("imageEditor.editNamed", {
+                                name: item.name,
+                            })}
+                        >
+                            <Crop size={16} />
+                        </button>
+                    {/if}
                     <!-- Filename -->
                     <button
                         type="button"
@@ -3720,6 +3822,29 @@
             onGifChange={target.direct
                 ? undefined
                 : (gif) => setQueuedFileGif(effComposerKey, target.id, gif)}
+            onEditImage={canEditItem(target)
+                ? () => {
+                      // The pending name was saved just before this call, so
+                      // open the renamed item, not the one the dialog got.
+                      const fresh = getFileQueue(effComposerKey).find(
+                          (q) => q.id === target.id,
+                      );
+                      if (fresh) editImage(fresh);
+                  }
+                : undefined}
+            onClose={closeModal}
+        />
+    {/if}
+    {#if editingItem && interfaceState.modal === "edit-image"}
+        {@const target = editingItem}
+        {@const source = target.edit?.source ?? target.file}
+        <EditImageDialog
+            file={source}
+            name={target.name}
+            initial={target.edit?.state}
+            onSave={(file, state) =>
+                applyImageEdit(target.id, source, file, state)}
+            onRevert={() => revertImageEdit(target.id)}
             onClose={closeModal}
         />
     {/if}
@@ -4158,6 +4283,7 @@
                                     {roomId}
                                     onSelect={sendStickerMessage}
                                     onClose={() => closePicker("sticker", true)}
+                                    onCreate={() => createPackImage("sticker")}
                                 />
                             {/await}
                         {/snippet}
@@ -4196,6 +4322,7 @@
                                 onGifFile={(f) => addFiles([f])}
                                 onClose={() =>
                                     closePicker(panelTab ?? "emoji", true)}
+                                onCreate={createPackImage}
                             />
                         </PickerDock>
                     {/if}
@@ -4207,6 +4334,7 @@
                             onSelect={insertEmoji}
                             onSelectCustom={insertCustomEmoji}
                             onClose={() => closePicker("emoji", true)}
+                            onCreate={() => createPackImage("emoji")}
                         />
                     {/snippet}
                     {@render pickerPopover(emojiPicker)}

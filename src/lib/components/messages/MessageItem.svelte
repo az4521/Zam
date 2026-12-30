@@ -394,6 +394,7 @@
     } from "$lib/stores/settings.svelte";
     import { EMOJI_TOKEN_SOURCE } from "$lib/utils/imageShortcode";
     import { recentEmojiState } from "$lib/stores/recentEmoji.svelte";
+    import { openPackImageCreator } from "$lib/stores/packImageCreator.svelte";
     import {
         CONTEXT_MENU_RECENT_LIMIT,
         quickReactionFromKey,
@@ -3680,6 +3681,11 @@
                         ),
                     )}
                 onClose={closeModal}
+                onCreate={() =>
+                    openPackImageCreator({
+                        kind: "emoji",
+                        roomId: room.roomId,
+                    })}
             />
         </div>
     {/if}
@@ -5434,6 +5440,11 @@
                                         ),
                                     )}
                                 onClose={closeModal}
+                                onCreate={() =>
+                                    openPackImageCreator({
+                                        kind: "emoji",
+                                        roomId: room.roomId,
+                                    })}
                             />
                         </div>
                     {/if}

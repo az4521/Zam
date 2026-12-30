@@ -101,8 +101,9 @@ function encodeStill(bitmap: ImageBitmap): Promise<StillThumbnail | null> {
     return runInUploadWorker("encodeStillThumbnail", bitmap, [bitmap]);
 }
 
-/** The whole picture, or null when the browser cannot decode it. */
-async function decodeImage(file: Blob): Promise<ImageBitmap | null> {
+/** The whole picture, or null when the browser cannot decode it. Upright:
+ *  the EXIF orientation is applied. The caller closes the bitmap. */
+export async function decodeImage(file: Blob): Promise<ImageBitmap | null> {
     const options = { imageOrientation: "from-image" } as const;
     try {
         return await createImageBitmap(file, options);

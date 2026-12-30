@@ -194,6 +194,7 @@ import {
     type PackMetaUpdate,
 } from "$lib/utils/emotePacks";
 import { renameImagePackEntry } from "$lib/utils/packRename";
+import { offersRoomPack } from "$lib/utils/packDestinations";
 import { isMxcPreviewMedia } from "$lib/utils/linkPreviewPolicy";
 import { safePreviewCanonicalUrl } from "$lib/utils/previewCanonicalUrl";
 import { serializeServerAcl, type ServerAcl } from "$lib/utils/serverAcl";
@@ -12984,16 +12985,27 @@ function roomEmoteContentToImages(
         });
 }
 
-function getRoomEmotePacksBase(room: Room): CustomImagePack[] {
+function getRoomEmotePacksBase(
+    room: Room,
+    includeEmpty = false,
+): CustomImagePack[] {
     const globals = emoteRoomsContent();
     return roomPackStates(room)
         .map((state) => {
             const pack = roomPackFromState(room, state);
+            const keep =
+                pack.images.length > 0 ||
+                (includeEmpty &&
+                    offersRoomPack(
+                        0,
+                        mergePackContent(state.stable, state.legacy),
+                    ));
+            if (!keep) return null;
             return hasEmoteRoom(globals, room.roomId, pack.stateKey ?? "")
                 ? { ...pack, global: true }
                 : pack;
         })
-        .filter((pack) => pack.images.length > 0);
+        .filter((pack): pack is CustomImagePack => pack !== null);
 }
 
 function getRoomImagePacks(room: Room, kind: ImageUsage): CustomEmojiPack[] {
@@ -13015,9 +13027,12 @@ function getRoomImagePacks(room: Room, kind: ImageUsage): CustomEmojiPack[] {
         .filter((pack) => pack.emojis.length > 0);
 }
 
-export function getRoomEmotePacks(room: Room): CustomImagePack[] {
+export function getRoomEmotePacks(
+    room: Room,
+    includeEmpty = false,
+): CustomImagePack[] {
     try {
-        return getRoomEmotePacksBase(room);
+        return getRoomEmotePacksBase(room, includeEmpty);
     } catch {
         return [];
     }
@@ -13124,11 +13139,17 @@ export function getAvailableRoomStickerPacks(room: Room): CustomStickerPack[] {
     return [...current, ...inherited];
 }
 
-export function getAvailableRoomEmotePacks(room: Room): CustomImagePack[] {
+export function getAvailableRoomEmotePacks(
+    room: Room,
+    includeEmpty = false,
+): CustomImagePack[] {
     if (!matrixClient) return [];
-    const current = getRoomEmotePacks(room);
+    const current = getRoomEmotePacks(room, includeEmpty);
     const inherited = packSpaces(room).flatMap((space) =>
-        getRoomEmotePacks(space).map((pack) => ({ ...pack, inherited: true })),
+        getRoomEmotePacks(space, includeEmpty).map((pack) => ({
+            ...pack,
+            inherited: true,
+        })),
     );
     return [...current, ...inherited];
 }

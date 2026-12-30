@@ -19,6 +19,7 @@
         interfaceState,
         openAppSettingsTab,
     } from "$lib/stores/interface.svelte";
+    import { Plus } from "lucide-svelte";
     import { resizeHandle } from "$lib/actions/resizeHandle";
     import type { PickerSearchBinding } from "$lib/utils/pickerSearch";
     import { COMPOSER_PICKER_SIZE } from "$lib/utils/pickerSize";
@@ -46,6 +47,8 @@
         search?: string;
         /** Reported to the panel's search field. */
         searchBinding?: PickerSearchBinding;
+        /** Opens the create-sticker dialog. The button shows only when set. */
+        onCreate?: () => void;
     }
 
     let {
@@ -55,6 +58,7 @@
         embedded = false,
         search = $bindable(""),
         searchBinding = $bindable(),
+        onCreate = undefined,
     }: Props = $props();
 
     // The picker reads the room's own sticker packs; resolve the live Room
@@ -355,21 +359,34 @@
     {#if !embedded}
         <!-- Search -->
         <div class="px-3 pt-3 pb-2 flex-shrink-0">
-            <input
-                bind:this={searchEl}
-                type="text"
-                enterkeyhint="search"
-                bind:value={search}
-                placeholder={t("stickerPicker.searchStickers")}
-                onkeydown={grid.onSearchKeydown}
-                role="combobox"
-                aria-label={t("stickerPicker.searchStickers2")}
-                aria-expanded={hasOptions}
-                aria-controls={hasOptions ? `${listId}-listbox` : undefined}
-                aria-autocomplete="list"
-                aria-activedescendant={grid.activeOptionId}
-                class="search-input w-full bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-1.5 outline-none border border-transparent"
-            />
+            <div class="flex items-center gap-2">
+                <input
+                    bind:this={searchEl}
+                    type="text"
+                    enterkeyhint="search"
+                    bind:value={search}
+                    placeholder={t("stickerPicker.searchStickers")}
+                    onkeydown={grid.onSearchKeydown}
+                    role="combobox"
+                    aria-label={t("stickerPicker.searchStickers2")}
+                    aria-expanded={hasOptions}
+                    aria-controls={hasOptions ? `${listId}-listbox` : undefined}
+                    aria-autocomplete="list"
+                    aria-activedescendant={grid.activeOptionId}
+                    class="search-input min-w-0 flex-1 bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-1.5 outline-none border border-transparent"
+                />
+                {#if onCreate}
+                    <button
+                        type="button"
+                        onclick={onCreate}
+                        title={t("packImageCreator.createSticker")}
+                        aria-label={t("packImageCreator.createSticker")}
+                        class="icon-button flex h-8 w-8 shrink-0 items-center justify-center rounded text-zam-textMuted hover:text-zam-textPrimary touch:h-10 touch:w-10"
+                    >
+                        <Plus size={18} aria-hidden="true" />
+                    </button>
+                {/if}
+            </div>
             {#if canDragStickers && stickerPacks.length > 0}
                 <p class="mt-1 px-0.5 text-[11px] text-zam-textMuted truncate">
                     {dragTip}
@@ -387,13 +404,30 @@
             <p class="text-zam-textMuted text-sm">
                 {t("stickerPicker.noStickerPacksAvailable")}
             </p>
-            <button
-                type="button"
-                onclick={openEmoteSettings}
-                class="bg-zam-accent text-white text-sm font-medium px-3 py-1.5 rounded hover:bg-zam-accentHover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zam-accent"
-            >
-                {t("stickerPicker.openEmoteSettings")}
-            </button>
+            {#if onCreate}
+                <button
+                    type="button"
+                    onclick={onCreate}
+                    class="bg-zam-accent text-white text-sm font-medium px-3 py-1.5 rounded hover:bg-zam-accentHover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zam-accent"
+                >
+                    {t("packImageCreator.createSticker")}
+                </button>
+                <button
+                    type="button"
+                    onclick={openEmoteSettings}
+                    class="button button-small button-secondary"
+                >
+                    {t("stickerPicker.openEmoteSettings")}
+                </button>
+            {:else}
+                <button
+                    type="button"
+                    onclick={openEmoteSettings}
+                    class="bg-zam-accent text-white text-sm font-medium px-3 py-1.5 rounded hover:bg-zam-accentHover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zam-accent"
+                >
+                    {t("stickerPicker.openEmoteSettings")}
+                </button>
+            {/if}
         </div>
     {:else}
         <!-- Tab bar. Stays while searching, so the grid does not move. -->

@@ -19,6 +19,7 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import type { Room } from "matrix-js-sdk";
+    import { Plus } from "lucide-svelte";
     import PickerPlaceholder, {
         type PickerKind,
     } from "$lib/components/ui/PickerPlaceholder.svelte";
@@ -46,6 +47,8 @@
         onGif: (url: string) => void;
         onGifFile: (file: File) => void;
         onClose: () => void;
+        /** Opens the create-emoji / create-sticker dialog for a tab's kind. */
+        onCreate?: (kind: "emoji" | "sticker") => void;
     }
 
     let {
@@ -58,7 +61,14 @@
         onGif,
         onGifFile,
         onClose,
+        onCreate = undefined,
     }: Props = $props();
+
+    const createLabel = $derived(
+        tab === "sticker"
+            ? t("packImageCreator.createSticker")
+            : t("packImageCreator.createEmoji"),
+    );
 
     const TABS: { kind: PickerKind; label: string; placeholder: string }[] = [
         {
@@ -151,7 +161,7 @@
             >
         {/each}
     </div>
-    <div class="h-[54px] flex-shrink-0 px-3 pt-3 pb-2">
+    <div class="h-[54px] flex-shrink-0 px-3 pt-3 pb-2 flex items-center gap-2">
         <input
             type="search"
             enterkeyhint="search"
@@ -164,8 +174,20 @@
             aria-controls={picker?.hasOptions ? picker.listboxId : undefined}
             aria-autocomplete="list"
             aria-activedescendant={picker?.activeOptionId}
-            class="field w-full !h-[34px]"
+            class="field min-w-0 flex-1 !h-[34px]"
         />
+        {#if onCreate && (tab === "emoji" || tab === "sticker")}
+            <button
+                type="button"
+                onclick={() =>
+                    onCreate(tab === "sticker" ? "sticker" : "emoji")}
+                title={createLabel}
+                aria-label={createLabel}
+                class="icon-button flex h-10 w-10 shrink-0 items-center justify-center rounded text-zam-textMuted hover:text-zam-textPrimary"
+            >
+                <Plus size={20} aria-hidden="true" />
+            </button>
+        {/if}
     </div>
 
     {#if !slideStarted}
@@ -183,6 +205,7 @@
                 onSelect={onEmoji}
                 onSelectCustom={onCustomEmoji}
                 {onClose}
+                onCreate={onCreate && (() => onCreate("emoji"))}
             />
         {/await}
     {:else if tab === "sticker"}
@@ -196,6 +219,7 @@
                 roomId={room?.roomId}
                 onSelect={onSticker}
                 {onClose}
+                onCreate={onCreate && (() => onCreate("sticker"))}
             />
         {/await}
     {:else}

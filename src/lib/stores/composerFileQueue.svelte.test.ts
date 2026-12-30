@@ -9,7 +9,9 @@ import {
     dropQueuedFilePreview,
     previewUrlFor,
     clearFileQueue,
+    replaceQueuedFile,
 } from "./composerFileQueue.svelte";
+import { preUploads } from "./preUploads.svelte";
 
 const attachmentStill = vi.hoisted(() => vi.fn());
 vi.mock("$lib/utils/imageThumbnail", () => ({
@@ -294,5 +296,75 @@ describe("attachment thumbnails", () => {
         await Promise.resolve();
         expect(URL.createObjectURL).not.toHaveBeenCalled();
         expect(getFileQueue(A)).toEqual([]);
+    });
+});
+
+describe("replaceQueuedFile", () => {
+    // Opaque to the store, which only stores it.
+    const edit = (source: File) => ({ source, state: {} as never });
+
+    beforeEach(() => {
+        URL.createObjectURL = vi.fn(() => "blob:new");
+    });
+
+    it("keeps the id, position and direct flag, and clears reuse", () => {
+        const discard = vi.spyOn(preUploads, "discard");
+        const first = addQueuedFile(A, makeFile("a.png"), "a.png", null, true);
+        const second = addQueuedFile(A, makeFile("b.png"), "b.png", null);
+        const source = makeFile("orig.png");
+        const next = replaceQueuedFile(
+            A,
+            first.id,
+            makeFile("c.png"),
+            edit(source),
+        );
+        expect(next).toMatchObject({
+            id: first.id,
+            name: "c.png",
+            direct: true,
+            edit: { source },
+        });
+        expect(next?.reuse).toBeUndefined();
+        expect(getFileQueue(A).map((q) => q.id)).toEqual([first.id, second.id]);
+        expect(discard).toHaveBeenCalledWith(first.id);
+        discard.mockRestore();
+    });
+
+    it("revokes the old preview and uses a new one for the new file", () => {
+        const item = addQueuedFile(A, makeFile(), "a.png", "blob:old");
+        const next = replaceQueuedFile(A, item.id, makeFile("b.png"));
+        expect(revoke).toHaveBeenCalledWith("blob:old");
+        expect(next?.previewUrl).toBe("blob:new");
+        expect(getFileQueue(A)[0].previewUrl).toBe("blob:new");
+    });
+
+    it("returns null for an item that is no longer queued", () => {
+        const item = addQueuedFile(A, makeFile(), "a.png", null);
+        removeQueuedFile(A, item.id);
+        expect(replaceQueuedFile(A, item.id, makeFile())).toBeNull();
+        expect(replaceQueuedFile(B, item.id, makeFile())).toBeNull();
+        expect(getFileQueue(A)).toEqual([]);
+    });
+
+    it("ignores the thumbnail of the file it replaced", async () => {
+        const photo = (name: string) =>
+            new File([new Uint8Array(2048)], name, { type: "image/jpeg" });
+        let finishOld: (still: Blob | null) => void = () => {};
+        attachmentStill
+            .mockReturnValueOnce(
+                new Promise((resolve) => (finishOld = resolve)),
+            )
+            .mockReturnValueOnce(new Promise(() => {}));
+        const item = addQueuedFile(A, photo("p1.jpg"), "p1.jpg", "blob:p1");
+        replaceQueuedFile(A, item.id, photo("p2.jpg"));
+        finishOld(new Blob(["still"]));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(getFileQueue(A)[0]).toMatchObject({
+            name: "p2.jpg",
+            thumbnailPending: true,
+        });
+        expect(getFileQueue(A)[0].thumbnailUrl).toBeUndefined();
+        // Only the new file's preview was made; the old still made no URL.
+        expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
     });
 });

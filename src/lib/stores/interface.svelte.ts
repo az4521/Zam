@@ -59,6 +59,10 @@ export type ModalId =
     | "composer-actions"
     // Rename a queued attachment before sending (MessageInput file drawer).
     | "rename-attachment"
+    // Crop, rotate or flip a queued photo before sending (EditImageDialog).
+    | "edit-image"
+    // Create an emoji or sticker pack image from the picker (packImageCreator).
+    | "create-pack-image"
     // Name or rename a thread (ThreadPanel header).
     | "rename-thread"
     // A plugin's custom-UI popover (zam.ui.openPopover) — a plugin renders

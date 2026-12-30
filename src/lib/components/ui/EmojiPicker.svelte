@@ -35,6 +35,7 @@
     } from "$lib/stores/recentEmoji.svelte";
     import type { RecentEmoji } from "$lib/utils/recentEmoji";
     import { settingsState } from "$lib/stores/settings.svelte";
+    import { Plus } from "lucide-svelte";
 
     import { renderEmoji } from "$lib/utils/twemoji";
     import { emojiSpriteStyle } from "$lib/utils/emojiSprites";
@@ -65,6 +66,8 @@
         search?: string;
         /** Reported to the panel's search field. */
         searchBinding?: PickerSearchBinding;
+        /** Opens the create-emoji dialog. The button shows only when set. */
+        onCreate?: () => void;
     }
 
     let {
@@ -77,6 +80,7 @@
         embedded = false,
         search = $bindable(""),
         searchBinding = $bindable(),
+        onCreate = undefined,
     }: Props = $props();
 
     // The standard emoji set loads on demand (emojis.ts). Until it resolves the
@@ -508,7 +512,7 @@
     {/if}
     {#if !embedded}
         <!-- Search -->
-        <div class="px-3 pt-3 pb-2 flex-shrink-0">
+        <div class="px-3 pt-3 pb-2 flex-shrink-0 flex items-center gap-2">
             <input
                 bind:this={searchEl}
                 type="text"
@@ -522,8 +526,19 @@
                 aria-controls={hasOptions ? `${listId}-listbox` : undefined}
                 aria-autocomplete="list"
                 aria-activedescendant={grid.activeOptionId}
-                class="search-input w-full bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-1.5 outline-none border border-transparent"
+                class="search-input min-w-0 flex-1 bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-1.5 outline-none border border-transparent"
             />
+            {#if onCreate && !unicodeOnly}
+                <button
+                    type="button"
+                    onclick={onCreate}
+                    title={t("packImageCreator.createEmoji")}
+                    aria-label={t("packImageCreator.createEmoji")}
+                    class="icon-button flex h-8 w-8 shrink-0 items-center justify-center rounded text-zam-textMuted hover:text-zam-textPrimary touch:h-10 touch:w-10"
+                >
+                    <Plus size={18} aria-hidden="true" />
+                </button>
+            {/if}
         </div>
     {/if}
 
