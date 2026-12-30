@@ -49,4 +49,6 @@ lives while a slot claims it, plus a short grace for the move between slots.
 **Leaving full screen.** `WidgetFrame` draws the exit button itself (`exitFullscreen` prop), in a bar
 above the widget so it never covers the widget's own controls, because a
 surface's view covers anything the panel draws. Escape pressed in the widget's iframe reaches neither
-the page nor the surface's document, so `widgetSurfaces.cjs` catches it with `before-input-event`.
+the page nor the surface's document, so `widgetSurfaces.cjs` catches it with `before-input-event`. F11 or a
+maximise takes only the window out of full screen; `fullscreenSync.cjs` makes the page follow, or the
+widget would go on filling a window with its title bar back.

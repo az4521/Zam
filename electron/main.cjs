@@ -43,6 +43,7 @@ const { createBundleUpdater } = require("./bundleUpdater.cjs");
 const { PACK_PATH, openTwemojiPack } = require("./twemojiPack.cjs");
 const { BUNDLE_PUBLIC_KEY } = require("./bundleKey.cjs");
 const { createWidgetSurfaces } = require("./widgetSurfaces.cjs");
+const { syncPageFullscreen } = require("./fullscreenSync.cjs");
 const {
     installPermissionHandlers,
     displayRequesterOrigin,
@@ -1695,6 +1696,7 @@ ipcMain.on("window:set-capture-protection", (_e, enabled) => {
         applyCaptureProtection(win);
 });
 app.on("browser-window-created", (_e, win) => {
+    syncPageFullscreen(win);
     if (captureProtection) applyCaptureProtection(win);
 });
 
