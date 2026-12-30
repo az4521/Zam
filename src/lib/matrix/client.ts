@@ -23,6 +23,11 @@ import { AUDIT_EVENT_TYPES, type RawAuditEvent } from "$lib/utils/auditLog";
 import type { DelayedEventItem } from "$lib/utils/scheduledMessages";
 import type { RecentEmojiContent } from "$lib/utils/recentEmoji";
 import {
+    isValidImageShortcode,
+    mergePackEmojis,
+    toImageShortcode,
+} from "$lib/utils/imageShortcode";
+import {
     createClient,
     ClientEvent,
     RoomEvent,
@@ -179,6 +184,8 @@ import {
     resolveImageUsage,
     ROOM_PACK_TYPE,
     uniqueShortcode,
+    coverImageUsage,
+    hasPackContent,
     usageWithout,
     withEmoteRoom,
     withKnownUsage,
@@ -12667,6 +12674,9 @@ export interface CustomEmoji {
     // that don't declare them (and unused for emoticon rendering).
     info?: Record<string, unknown>;
     body?: string;
+    /** What to type between colons for exactly this one, when an emoji before
+     *  it has the plain shortcode (`cat/my_pack`). Set by getCustomEmojis. */
+    token?: string;
     /** Where it comes from, for labels: the room or space holding its pack,
      *  or "user" for the account's own emotes. Set by getCustomEmojis. */
     source?: string;
@@ -12904,12 +12914,7 @@ function roomPackFromState(room: Room, state: RoomPackState): CustomImagePack {
         id: `${room.roomId}:${stateKey}`,
         roomId: room.roomId,
         stateKey,
-        name:
-            content.pack?.display_name ||
-            stateKey ||
-            t("client.emotes", {
-                value: room.name || t("client.room"),
-            }),
+        name: content.pack?.display_name || room.name || t("client.room"),
         sourceName: room.name || room.roomId,
         avatarUrl: packAvatarUrl(content, room),
         attribution: content.pack?.attribution || undefined,
@@ -12992,9 +12997,7 @@ function getRoomImagePacks(room: Room, kind: ImageUsage): CustomEmojiPack[] {
                 roomId: room.roomId,
                 stateKey,
                 name:
-                    content.pack?.display_name ||
-                    stateKey ||
-                    `${room.name || t("client.room")} ${kind === "sticker" ? t("common.stickers") : t("client.emojis")}`,
+                    content.pack?.display_name || room.name || t("client.room"),
                 sourceName: room.name || room.roomId,
                 avatarUrl: packAvatarUrl(content, room),
                 emojis,
@@ -13040,82 +13043,84 @@ export function getRoomStickerPacks(room: Room): CustomStickerPack[] {
     }
 }
 
-export function getParentSpaceIds(roomId: string): string[] {
+/** The spaces a room is in, and those they are in, nearest first. */
+export function getParentSpaceIds(
+    roomId: string,
+    maxDepth = Infinity,
+): string[] {
     if (!matrixClient) return [];
-    const result: string[] = [];
     const visited = new Set<string>();
+    const spaces = getSpaces().map((space) => ({
+        id: space.roomId,
+        children: new Set(getSpaceChildIds(space.roomId)),
+    }));
 
-    function add(parentId: string) {
-        if (visited.has(parentId)) return;
-        visited.add(parentId);
-        result.push(parentId);
-        visit(parentId);
-    }
-
-    function visit(childId: string) {
-        const child = matrixClient?.getRoom(childId);
-        const parentEvents =
-            child
+    function parentsOf(childId: string): string[] {
+        const declared =
+            matrixClient
+                ?.getRoom(childId)
                 ?.getLiveTimeline()
                 .getState(EventTimeline.FORWARDS)
                 ?.getStateEvents("m.space.parent") ?? [];
-        const parentArr = Array.isArray(parentEvents)
-            ? parentEvents
-            : [parentEvents];
-        for (const event of parentArr) {
-            const parentId = event.getStateKey();
-            if (parentId) add(parentId);
-        }
-
-        for (const space of getSpaces()) {
-            if (!getSpaceChildIds(space.roomId).includes(childId)) continue;
-            add(space.roomId);
-        }
+        return [
+            ...declared.map((event) => event.getStateKey() ?? ""),
+            ...spaces.filter((s) => s.children.has(childId)).map((s) => s.id),
+        ];
     }
 
-    visit(roomId);
-    return result;
+    let level = [roomId];
+    for (let depth = 0; level.length > 0 && depth < maxDepth; depth++) {
+        const next: string[] = [];
+        for (const parentId of level.flatMap(parentsOf)) {
+            if (!parentId || visited.has(parentId)) continue;
+            visited.add(parentId);
+            next.push(parentId);
+        }
+        level = next;
+    }
+    return [...visited];
+}
+
+/** How far up the spaces above a room are searched for image packs. */
+const MAX_PACK_SPACE_DEPTH = 8;
+
+/** The spaces whose packs a room gets: those above it the user is in. */
+function packSpaces(room: Room): Room[] {
+    return getParentSpaceIds(room.roomId, MAX_PACK_SPACE_DEPTH).flatMap(
+        (spaceId) => {
+            const space = matrixClient?.getRoom(spaceId);
+            return space?.getMyMembership() === "join" ? [space] : [];
+        },
+    );
 }
 
 export function getAvailableRoomEmojiPacks(room: Room): CustomEmojiPack[] {
     if (!matrixClient) return [];
     const current = getRoomEmojiPacks(room);
-    const inherited = getParentSpaceIds(room.roomId).flatMap((spaceId) => {
-        const parent = matrixClient!.getRoom(spaceId);
-        if (!parent) return [];
-        return getRoomEmojiPacks(parent).map((pack) => ({
-            ...pack,
-            inherited: true,
-        }));
-    });
+    const inherited = packSpaces(room).flatMap((space) =>
+        getRoomEmojiPacks(space).map((pack) => ({ ...pack, inherited: true })),
+    );
     return [...current, ...inherited];
 }
 
 export function getAvailableRoomStickerPacks(room: Room): CustomStickerPack[] {
     if (!matrixClient) return [];
     const current = getRoomStickerPacks(room);
-    const inherited = getParentSpaceIds(room.roomId).flatMap((spaceId) => {
-        const parent = matrixClient!.getRoom(spaceId);
-        if (!parent) return [];
-        return getRoomStickerPacks(parent).map((pack) => ({
+    const inherited = packSpaces(room).flatMap((space) =>
+        getRoomStickerPacks(space).map((pack) => ({
             ...pack,
             inherited: true,
-        }));
-    });
+        })),
+    );
     return [...current, ...inherited];
 }
 
 export function getAvailableRoomEmotePacks(room: Room): CustomImagePack[] {
     if (!matrixClient) return [];
     const current = getRoomEmotePacks(room);
-    const inherited = getParentSpaceIds(room.roomId).flatMap((spaceId) => {
-        const parent = matrixClient!.getRoom(spaceId);
-        if (!parent) return [];
-        return getRoomEmotePacks(parent).map((pack) => ({
-            ...pack,
-            inherited: true,
-        }));
-    });
+    const inherited = packSpaces(room).flatMap((space) =>
+        getRoomEmotePacks(space).map((pack) => ({ ...pack, inherited: true })),
+    );
     return [...current, ...inherited];
 }
 
@@ -13123,14 +13128,21 @@ function normalizeEmojiShortcode(shortcode: string): string {
     return shortcode.trim().replace(/^:+|:+$/g, "");
 }
 
-function isValidEmojiShortcode(shortcode: string): boolean {
-    return /^[A-Za-z0-9_.+-]+$/.test(shortcode);
+/** The key an image is stored under. Packs made elsewhere can hold names the
+ *  grammar refuses (even with colons), and those must stay removable. */
+function storedShortcode(
+    images: Record<string, unknown>,
+    shortcode: string,
+): string {
+    return Object.hasOwn(images, shortcode)
+        ? shortcode
+        : normalizeEmojiShortcode(shortcode);
 }
 
 export function validateEmojiShortcode(shortcode: string): string | null {
     const normalized = normalizeEmojiShortcode(shortcode);
     if (!normalized) return t("client.enterAShortcode");
-    if (!isValidEmojiShortcode(normalized)) {
+    if (!isValidImageShortcode(normalized)) {
         return t("client.useOnlyLettersNumbersDotsUnderscores");
     }
     return null;
@@ -13213,19 +13225,19 @@ async function setRoomPackImageUsage(
     usage: ImageUsage[],
 ): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    const normalized = normalizeEmojiShortcode(shortcode);
     const nextUsage = normalizeUsage(usage);
     if (nextUsage.length === 0)
         throw new Error(t("client.chooseAtLeastOneUsage"));
     await updateRoomPack(roomId, stateKey, (current) => {
         const images = { ...(current.images ?? {}) };
-        const existing = images[normalized];
+        const key = storedShortcode(images, shortcode);
+        const existing = images[key];
         if (!existing?.url) throw new Error(t("client.imageNotFound"));
-        images[normalized] = {
+        images[key] = {
             ...existing,
             usage: withKnownUsage(existing.usage, nextUsage),
         };
-        return { ...current, images };
+        return coverImageUsage({ ...current, images });
     });
 }
 
@@ -13259,14 +13271,17 @@ async function addRoomPackImage(
             url: mxcUrl,
             usage: withUsage(existing.usage, kind),
         };
-        return {
-            ...current,
-            pack: {
-                ...(current.pack ?? {}),
-                display_name: current.pack?.display_name ?? packName,
+        return coverImageUsage(
+            {
+                ...current,
+                pack: {
+                    ...(current.pack ?? {}),
+                    display_name: current.pack?.display_name ?? packName,
+                },
+                images,
             },
-            images,
-        };
+            !hasPackContent(current),
+        );
     });
     return normalized;
 }
@@ -13298,14 +13313,17 @@ export async function addRoomEmote(
             ...(meta?.info ? { info: meta.info } : {}),
             ...(meta?.body ? { body: meta.body } : {}),
         };
-        return {
-            ...current,
-            pack: {
-                ...(current.pack ?? {}),
-                display_name: current.pack?.display_name ?? packName,
+        return coverImageUsage(
+            {
+                ...current,
+                pack: {
+                    ...(current.pack ?? {}),
+                    display_name: current.pack?.display_name ?? packName,
+                },
+                images,
             },
-            images,
-        };
+            !hasPackContent(current),
+        );
     });
     return normalized;
 }
@@ -13351,10 +13369,10 @@ async function removeRoomPackImage(
     kind: ImageUsage,
 ): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    const normalized = normalizeEmojiShortcode(shortcode);
     await updateRoomPack(roomId, stateKey, (current) => {
         const images = { ...(current.images ?? {}) };
-        const existing = images[normalized];
+        const key = storedShortcode(images, shortcode);
+        const existing = images[key];
 
         if (existing) {
             const rest = usageWithout(
@@ -13362,8 +13380,8 @@ async function removeRoomPackImage(
                 current.pack?.usage,
                 kind,
             );
-            if (rest) images[normalized] = { ...existing, usage: rest };
-            else delete images[normalized];
+            if (rest) images[key] = { ...existing, usage: rest };
+            else delete images[key];
         }
 
         return { ...current, images };
@@ -13418,10 +13436,10 @@ export async function removeRoomEmoteImage(
     shortcode: string,
 ): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    const normalized = normalizeEmojiShortcode(shortcode);
     await updateRoomPack(roomId, stateKey, (current) => {
         const images = { ...(current.images ?? {}) };
-        delete images[normalized];
+        const key = storedShortcode(images, shortcode);
+        delete images[key];
         return { ...current, images };
     });
 }
@@ -13603,15 +13621,15 @@ export async function setUserEmoteUsage(
     usage: ImageUsage[],
 ): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    const normalized = normalizeEmojiShortcode(shortcode);
     const nextUsage = normalizeUsage(usage);
     if (nextUsage.length === 0)
         throw new Error(t("client.chooseAtLeastOneUsage"));
     const current = await fetchUserEmoteContent();
     const images = { ...(current.images ?? {}) };
-    const existing = images[normalized];
+    const key = storedShortcode(images, shortcode);
+    const existing = images[key];
     if (!existing?.url) throw new Error(t("client.imageNotFound"));
-    images[normalized] = {
+    images[key] = {
         ...existing,
         usage: withKnownUsage(existing.usage, nextUsage),
     };
@@ -13626,15 +13644,15 @@ async function removeUserPackImage(
     kind: ImageUsage,
 ): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    const normalized = normalizeEmojiShortcode(shortcode);
     const current = await fetchUserEmoteContent();
     const images = { ...(current.images ?? {}) };
-    const existing = images[normalized];
+    const key = storedShortcode(images, shortcode);
+    const existing = images[key];
 
     if (existing) {
         const rest = usageWithout(existing.usage, current.pack?.usage, kind);
-        if (rest) images[normalized] = { ...existing, usage: rest };
-        else delete images[normalized];
+        if (rest) images[key] = { ...existing, usage: rest };
+        else delete images[key];
     }
 
     await writeUserEmoteContent({
@@ -13654,8 +13672,9 @@ export function getUserStickerPack(): CustomSticker[] {
 export async function addUserEmoji(
     shortcode: string,
     mxcUrl: string,
+    meta?: PackImageMeta,
 ): Promise<string> {
-    return addUserPackImage(shortcode, mxcUrl, "My Emojis", "emoticon");
+    return addUserPackImage(shortcode, mxcUrl, "My Emojis", "emoticon", meta);
 }
 
 export async function removeUserEmoji(shortcode: string): Promise<void> {
@@ -13693,10 +13712,10 @@ export async function renameUserEmote(
 
 export async function removeUserEmoteImage(shortcode: string): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    const normalized = normalizeEmojiShortcode(shortcode);
     const current = await fetchUserEmoteContent();
     const images = { ...(current.images ?? {}) };
-    delete images[normalized];
+    const key = storedShortcode(images, shortcode);
+    delete images[key];
     await writeUserEmoteContent({
         ...current,
         images,
@@ -13852,8 +13871,7 @@ export async function importImagesToUserPack(
     for (const image of images) {
         if (!image.mxcUrl.startsWith("mxc://") || haveUrls.has(image.mxcUrl))
             continue;
-        const wanted = normalizeEmojiShortcode(image.shortcode);
-        if (validateEmojiShortcode(wanted)) continue;
+        const wanted = toImageShortcode(image.shortcode) || "emoji";
         const shortcode = uniqueShortcode(taken, wanted);
         taken.add(shortcode);
         haveUrls.add(image.mxcUrl);
@@ -13887,7 +13905,9 @@ function uniquePacks<T extends { id: string }>(packs: T[]): T[] {
     });
 }
 
-// Returns custom emoji packs (emoticons only): user pack first, then active space.
+// Custom emoji packs (emoticons only), in the order the spec gives: enabled
+// packs, the room's, its spaces'. The user's own pack, which the spec doesn't
+// have, goes first.
 export function getCustomEmojiPacks(
     activeSpaceId: string | null,
     _spaces: Room[],
@@ -13900,6 +13920,12 @@ export function getCustomEmojiPacks(
     if (userEmojis.length > 0)
         packs.push({ id: "user", name: "My Emojis", emojis: userEmojis });
 
+    packs.push(
+        ...getGlobalEmotePacks()
+            .map((pack) => imagePackToEmojiPack(pack, "emoticon"))
+            .filter((pack) => pack.emojis.length > 0),
+    );
+
     if (room) {
         packs.push(...getAvailableRoomEmojiPacks(room));
     }
@@ -13910,12 +13936,6 @@ export function getCustomEmojiPacks(
             packs.push(...getAvailableRoomEmojiPacks(spaceRoom));
         }
     }
-
-    packs.push(
-        ...getGlobalEmotePacks()
-            .map((pack) => imagePackToEmojiPack(pack, "emoticon"))
-            .filter((pack) => pack.emojis.length > 0),
-    );
 
     return uniquePacks(packs);
 }
@@ -13997,7 +14017,7 @@ export function preloadRoomEmoji(
     }
 }
 
-// Returns custom sticker packs: user pack first, then active space.
+// Custom sticker packs, in the same order as getCustomEmojiPacks.
 export function getCustomStickerPacks(
     activeSpaceId: string | null,
     room?: Room | null,
@@ -14008,6 +14028,11 @@ export function getCustomStickerPacks(
     const userStickers = getUserPackImages("sticker");
     if (userStickers.length > 0)
         packs.push({ id: "user", name: "My Stickers", stickers: userStickers });
+
+    for (const pack of getGlobalEmotePacks()) {
+        const { emojis, ...rest } = imagePackToEmojiPack(pack, "sticker");
+        if (emojis.length > 0) packs.push({ ...rest, stickers: emojis });
+    }
 
     if (room) {
         packs.push(...getAvailableRoomStickerPacks(room));
@@ -14020,11 +14045,6 @@ export function getCustomStickerPacks(
         }
     }
 
-    for (const pack of getGlobalEmotePacks()) {
-        const { emojis, ...rest } = imagePackToEmojiPack(pack, "sticker");
-        if (emojis.length > 0) packs.push({ ...rest, stickers: emojis });
-    }
-
     return uniquePacks(packs);
 }
 
@@ -14032,40 +14052,19 @@ export function getCustomStickerPacks(
 /** CustomEmoji.source for the account's own emotes (im.ponies.user_emotes). */
 export const USER_EMOJI_SOURCE = "user";
 
-/** The emoji of the packs the pickers show here: the user's own, this room's
- *  and its spaces', and the enabled ones. */
+/** The emoji of the packs the pickers show here, in their order. Two packs may
+ *  share a shortcode: see mergePackEmojis. */
 function getOfferedEmojis(
     room?: Room,
     activeSpaceId?: string | null,
 ): CustomEmoji[] {
-    if (!matrixClient) return [];
-    const seen = new Set<string>();
-    const result: CustomEmoji[] = [];
-    const add = (emojis: CustomEmoji[], source: string | undefined) => {
-        for (const e of emojis) {
-            if (!seen.has(e.shortcode)) {
-                seen.add(e.shortcode);
-                result.push(source ? { ...e, source } : e);
-            }
-        }
-    };
-    const addPacks = (packs: CustomEmojiPack[]) => {
-        for (const pack of packs) add(pack.emojis, pack.sourceName);
-    };
-
-    add(getUserPackImages("emoticon"), USER_EMOJI_SOURCE);
-    if (room) addPacks(getAvailableRoomEmojiPacks(room));
-    if (activeSpaceId) {
-        const spaceRoom = matrixClient.getRoom(activeSpaceId);
-        if (spaceRoom) addPacks(getAvailableRoomEmojiPacks(spaceRoom));
-    }
-    addPacks(
-        getGlobalEmotePacks().map((pack) =>
-            imagePackToEmojiPack(pack, "emoticon"),
-        ),
+    return mergePackEmojis(
+        getCustomEmojiPacks(activeSpaceId ?? null, [], room).map((pack) => ({
+            name: pack.name,
+            source: pack.id === "user" ? USER_EMOJI_SOURCE : pack.sourceName,
+            emojis: pack.emojis,
+        })),
     );
-
-    return result;
 }
 
 /** Every custom emoji a typed `:shortcode:` can mean: the offered ones, then

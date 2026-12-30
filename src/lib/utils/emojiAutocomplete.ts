@@ -5,6 +5,7 @@
 import type { CustomEmoji } from "$lib/matrix/client";
 import type { EmojiEntry } from "$lib/data/emojis";
 import { shortcodesFor } from "$lib/data/emojiShortcodes";
+import { emojiToken } from "$lib/utils/imageShortcode";
 import { textSymbolPresentation } from "$lib/utils/twemoji";
 
 export type EmojiCandidate =
@@ -13,6 +14,8 @@ export type EmojiCandidate =
           kind: "custom";
           shortcode: string;
           url: string;
+          /** What picking it inserts, when not the shortcode (CustomEmoji.token). */
+          token?: string;
           /** The emote's mxc URI, for its pack sprite sheet cell. */
           mxcUrl?: string;
           /** The room or space its pack lives in (CustomEmoji.source). */
@@ -28,7 +31,7 @@ export interface EmojiQuery {
 
 /** The open `:word` (no closing colon yet) ending at the caret, if any. */
 export function findEmojiQuery(text: string, caret: number): EmojiQuery | null {
-    const match = text.slice(0, caret).match(/:(\w+)$/);
+    const match = text.slice(0, caret).match(/:(\w[\w-]*(?:\/[\w-]*)?)$/);
     return match ? { query: match[1], start: caret - match[0].length } : null;
 }
 
@@ -48,12 +51,13 @@ export function rankEmojiCandidates(
     if (query.length < 2) return [];
     const q = query.toLowerCase();
     const custom = customEmojis
-        .filter((e) => e.shortcode.toLowerCase().includes(q))
+        .filter((e) => emojiToken(e).toLowerCase().includes(q))
         .slice(0, 5)
         .map((e): EmojiCandidate => ({
             kind: "custom",
             shortcode: e.shortcode,
             url: e.url,
+            ...(e.token ? { token: e.token } : {}),
             mxcUrl: e.mxcUrl,
             source: e.source,
         }));
@@ -96,7 +100,8 @@ export function rankEmojiCandidates(
 /**
  * `text` with the `:query` at `q` replaced by `candidate` plus a space (any
  * rest of the word after the caret goes too), and the caret after it. Unicode
- * picks insert the emoji; custom emotes stay `:shortcode:` tokens.
+ * picks insert the emoji; custom emotes stay `:shortcode:` tokens (with the
+ * pack name when two packs share the shortcode).
  */
 export function applyEmojiCandidate(
     text: string,
@@ -108,7 +113,7 @@ export function applyEmojiCandidate(
     const insertion =
         candidate.kind === "unicode"
             ? textSymbolPresentation(candidate.emoji) + " "
-            : `:${candidate.shortcode}: `;
+            : `:${emojiToken(candidate)}: `;
     return {
         text: before + insertion + after,
         caret: before.length + insertion.length,

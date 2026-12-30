@@ -63,14 +63,25 @@ export async function sendMessageEdit(
     text: string,
     mentions?: Map<string, string>,
 ): Promise<void> {
-    // Custom emotes for this edit: the message's existing ones first so they
-    // survive even if their pack is gone, then the current packs (which win on
-    // a shortcode clash: later entries overwrite).
+    // Custom emotes for this edit: the current packs, then the message's own,
+    // which win on a shortcode clash (later entries overwrite), so an edit
+    // never swaps an image and keeps one whose pack is gone. One the message
+    // names with its pack (`:cat/my_pack:`) is found in the packs by that.
+    const packEmotes = getCustomEmojis(room, roomsState.activeSpaceId);
+    const oldBody = String(event.getContent().body ?? "");
     const editEmotes = [
+        ...packEmotes,
         ...emoticonsFromHtml(
             event.getContent().formatted_body as string | undefined,
+        ).filter(
+            (own) =>
+                !packEmotes.some(
+                    (e) =>
+                        e.token !== undefined &&
+                        e.mxcUrl === own.mxcUrl &&
+                        oldBody.includes(`:${e.token}:`),
+                ),
         ),
-        ...getCustomEmojis(room, roomsState.activeSpaceId),
     ];
     // Unicode `:shortcode:`s become emoji, as in the composer.
     const trimmed = replaceEmojiShortcodes(text.trim(), (code) =>

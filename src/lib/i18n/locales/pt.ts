@@ -4264,12 +4264,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Enquetes iniciadas ou encerradas em salas e mensagens diretas",
     "client.thisRoom": "esta sala",
     "client.keywordCannotStartWith": "A palavra-chave não pode começar com '.'",
-    "client.emotes": "Emotes de {value}",
     "client.room": "Sala",
-    "client.emojis": "Emojis",
     "client.enterAShortcode": "Digite um código curto.",
     "client.useOnlyLettersNumbersDotsUnderscores":
-        "Use apenas letras, números, pontos, sublinhados, sinais de mais e hifens.",
+        "Use apenas letras, números, sublinhados e hifens, até 100 caracteres.",
     "client.chooseAtLeastOneUsage": "Escolha pelo menos um uso.",
     "client.imageNotFound": "Imagem não encontrada.",
     "client.noPermissionToEditPack":

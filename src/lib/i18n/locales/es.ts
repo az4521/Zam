@@ -4299,12 +4299,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "client.thisRoom": "esta sala",
     "client.keywordCannotStartWith":
         "La palabra clave no puede empezar por '.'",
-    "client.emotes": "Emotes de {value}",
     "client.room": "Sala",
-    "client.emojis": "Emojis",
     "client.enterAShortcode": "Escribe un código corto.",
     "client.useOnlyLettersNumbersDotsUnderscores":
-        "Usa solo letras, números, puntos, guiones bajos, signos más y guiones.",
+        "Usa solo letras, números, guiones bajos y guiones, hasta 100 caracteres.",
     "client.chooseAtLeastOneUsage": "Elige al menos un uso.",
     "client.imageNotFound": "No se encontró la imagen.",
     "client.noPermissionToEditPack":

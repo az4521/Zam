@@ -2792,9 +2792,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "client.whenYouAreInvitedToA": "ܐܡܬܝ ܕܙܡܝܢܐ ܝܘܬ ܠܓܘܡܐ",
     "client.thisRoom": "ܗܢܐ ܓܘܡܐ",
     "client.keywordCannotStartWith": "ܡܠܬܐ ܪܫܝܬܐ ܠܐ ܡܨܝܐ ܕܫܪܝܐ ܒ '.'",
-    "client.emotes": "ܐܝܡܘܓܝ ܕ{value}",
     "client.room": "ܓܘܡܐ",
-    "client.emojis": "ܐܝܡܘܓܝ",
     "client.enterAShortcode": "ܡܥܠ ܪܡܙܐ ܟܪܝܐ.",
     "client.useOnlyLettersNumbersDotsUnderscores":
         "ܦܠܚ ܒܣ ܒܐܬ̈ܘܬܐ، ܡܢܝܢ̈ܐ، ܢܘܩܙ̈ܐ، ܣܪ̈ܛܐ ܬܚܬܝ̈ܐ، ܢܝܫ̈ܢܐ ܕ + ܘܣܪ̈ܛܐ.",

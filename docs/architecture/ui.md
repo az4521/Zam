@@ -177,8 +177,14 @@ best match while searching (`utils/chatTargets.ts`). Rooms the user can't post i
 
 ## Custom emoji and sticker packs
 
-The pickers list the user's own pack, the room's and its spaces' packs, and the packs enabled for all rooms.
-Emoji of every other joined room's packs are not listed there, but the composer's `:name` suggestions and a typed
+Packs follow the spec (v1.19 image packs). The pickers list the user's own pack (an extension), then the packs enabled
+for all rooms, the room's, and those of the joined spaces above it. New names must fit the spec's shortcode grammar
+(`utils/imageShortcode.ts`); others are still shown and can be renamed. When two listed packs have different images
+under one shortcode, the first keeps `:cat:` and the others are typed `:cat/my_pack:`. Edits write
+`m.room.image_pack`, and the old `im.ponies` event too while it holds content (`packWriteTypes`). Per-image `usage` is
+an extension, so the pack-level list is kept wide enough to cover it (`coverImageUsage`).
+
+Emoji of every other joined room's packs are not in the pickers, but the composer's `:name` suggestions and a typed
 `:shortcode:` find them (`getCustomEmojis`). As a shortcode is resolved by name, they never take one that a
 listed pack or a standard emoji has (`utils/otherPacks.ts`). Sending one, or adding it in an edit, enables its
 pack for all rooms, with a toast that can undo it (`stores/packAutoEnable.ts`).

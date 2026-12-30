@@ -131,6 +131,7 @@
         selectionOffsets,
         setCaretOffset as setCaretOffsetIn,
     } from "$lib/utils/composerDom";
+    import { emojiToken } from "$lib/utils/imageShortcode";
     import { decorateComposerText } from "$lib/utils/composerDecorate";
     import { TextUndoHistory, diffCaret, undoKind } from "$lib/utils/textUndo";
     import {
@@ -1421,7 +1422,7 @@
         const emojis = getCustomEmojis(room, roomsState.activeSpaceId);
         return decorateComposerText(plain, {
             emojiSrc: (shortcode) => {
-                const emoji = emojis.find((e) => e.shortcode === shortcode);
+                const emoji = emojis.find((e) => emojiToken(e) === shortcode);
                 return emoji ? mxcToHttp(emoji.mxcUrl) : null;
             },
             isMention: isMentionToken,
@@ -2982,7 +2983,11 @@
         emoji: CustomEmoji,
         opts?: { keepOpen: boolean },
     ) {
-        const caret = insertIntoComposer(`:${emoji.shortcode}:`);
+        // The composer's copy knows whether the name needs its pack's too.
+        const live = getCustomEmojis(room, roomsState.activeSpaceId).find(
+            (e) => e.mxcUrl === emoji.mxcUrl && e.shortcode === emoji.shortcode,
+        );
+        const caret = insertIntoComposer(`:${emojiToken(live ?? emoji)}:`);
         finishEmojiInsert(caret, opts);
     }
 

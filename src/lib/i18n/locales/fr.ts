@@ -4237,12 +4237,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "client.thisRoom": "ce salon",
     "client.keywordCannotStartWith":
         "Un mot-clé ne peut pas commencer par « . »",
-    "client.emotes": "Émotes de {value}",
     "client.room": "Salon",
-    "client.emojis": "Émojis",
     "client.enterAShortcode": "Saisissez un code court.",
     "client.useOnlyLettersNumbersDotsUnderscores":
-        "Utilisez uniquement des lettres, chiffres, points, tirets bas, signes plus et tirets.",
+        "Utilisez uniquement des lettres, chiffres, tirets bas et tirets, 100 caractères au plus.",
     "client.chooseAtLeastOneUsage": "Choisissez au moins un usage.",
     "client.imageNotFound": "Image introuvable.",
     "client.noPermissionToEditPack":

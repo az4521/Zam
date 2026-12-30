@@ -13,7 +13,7 @@
 /** MSC4027 field carrying the shortcode on an `m.reaction` event's content. */
 export const REACTION_SHORTCODE_KEY = "com.beeper.reaction.shortcode";
 
-const SHORTCODE_RE = /^[A-Za-z0-9_.+-]{1,64}$/;
+const SHORTCODE_RE = /^[A-Za-z0-9_.+-]{1,100}$/;
 
 /** A shortcode without colons, or null when it is missing or not a valid name. */
 export function normalizeReactionShortcode(raw: unknown): string | null {

@@ -2,6 +2,7 @@
 // visible but styled, custom emote tokens get their image, mentions and links
 // get highlighted. The text content always equals the model (see composerDom).
 
+import { EMOJI_TOKEN_SOURCE } from "./imageShortcode";
 import { bareUrlRegex, trimUrlTail } from "./urlTail";
 
 export function escapeHtml(plain: string): string {
@@ -13,7 +14,7 @@ export function escapeHtml(plain: string): string {
 }
 
 export interface DecorateOptions {
-    /** Image URL for a custom emote's shortcode (without colons), if any. */
+    /** Image URL for a custom emote's token (without colons), if any. */
     emojiSrc: (shortcode: string) => string | null;
     /** Whether an `@token` names someone (or a `#token` is a picked room
      *  link), to highlight it. */
@@ -26,11 +27,12 @@ export interface DecorateOptions {
 // `__u__` and `_em_` must not follow a word character. That used to be a
 // lookbehind, which Safari < 16.4 can't parse (here, at module level, it
 // stopped the whole app loading); `inlineTokens` checks it instead.
+const CUSTOM_EMOJI_RE = new RegExp(`^:${EMOJI_TOKEN_SOURCE}:$`);
 // The URL alternative is urlTail.ts's pattern (case-insensitive, hence "i";
 // nothing else here depends on case), trimmed in inlineTokens.
 const TOKEN_RE = new RegExp(
     String.raw`(${bareUrlRegex().source}|@[^\s<]+|#[^\s<#]+|` +
-        String.raw`\`[^\`\n]+\`|\*\*\*[^*\n][\s\S]*?\*\*\*|\*\*[^*\n][\s\S]*?\*\*|__[^_\n][\s\S]*?__(?![\w])|\*[^*\n]+\*|_[^_\n]+_(?![\w])|~~[^~\n]+~~|\|\|[^|\n]+\|\||:[a-zA-Z0-9_+-]+:)`,
+        String.raw`\`[^\`\n]+\`|\*\*\*[^*\n][\s\S]*?\*\*\*|\*\*[^*\n][\s\S]*?\*\*|__[^_\n][\s\S]*?__(?![\w])|\*[^*\n]+\*|_[^_\n]+_(?![\w])|~~[^~\n]+~~|\|\|[^|\n]+\|\||:${EMOJI_TOKEN_SOURCE}:)`,
     "gi",
 );
 
@@ -88,7 +90,7 @@ function customEmojiHtml(
 ): string | null {
     // Every inline token comes through here, so `*emoji*` or `_emoji_`
     // would otherwise lose its markers and match an emote named "emoji".
-    if (!/^:[a-zA-Z0-9_+-]+:$/.test(token)) return null;
+    if (!CUSTOM_EMOJI_RE.test(token)) return null;
     const src = emojiSrc(token.slice(1, -1));
     if (!src) return null;
     return `<span class="composer-custom-emoji" spellcheck="false"><img src="${escapeHtml(src)}" alt="" draggable="false" contenteditable="false" />${escapeHtml(token)}</span>`;

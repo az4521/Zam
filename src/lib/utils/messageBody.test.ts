@@ -178,6 +178,41 @@ describe("emoticonsFromHtml", () => {
         ]);
     });
 
+    it("sends the description as alt and the shortcode as title", () => {
+        const emote = {
+            shortcode: "cat-wave",
+            mxcUrl: "mxc://h/x",
+            body: 'a "cat": $& :dog: @alice #1',
+        };
+        const dog = { shortcode: "dog", mxcUrl: "mxc://h/d" };
+        const { html } = buildFormattedBody(":cat-wave: :dog: @alice", {
+            mentions: new Map([["@alice", "@alice:hs"]]),
+            customEmojis: [emote, dog],
+        });
+        expect(html?.match(/<img/g)).toHaveLength(2);
+        expect(html?.match(/<a /g)).toHaveLength(1);
+        expect(html).toContain('title="cat-wave" height="32"');
+        expect(emoticonsFromHtml(html)).toEqual([emote, dog]);
+    });
+
+    it("tells emotes with the same shortcode apart by pack", () => {
+        const { html } = buildFormattedBody(":cat_a: :cat_a/my_pack:", {
+            mentions: new Map(),
+            customEmojis: [
+                { shortcode: "cat_a", mxcUrl: "mxc://h/1" },
+                {
+                    shortcode: "cat_a",
+                    mxcUrl: "mxc://h/2",
+                    token: "cat_a/my_pack",
+                },
+            ],
+        });
+        expect(emoticonsFromHtml(html)).toEqual([
+            { shortcode: "cat_a", mxcUrl: "mxc://h/1" },
+            { shortcode: "cat_a", mxcUrl: "mxc://h/2" },
+        ]);
+    });
+
     it("ignores ordinary images, non-mxc sources and empty input", () => {
         expect(emoticonsFromHtml('<img src="mxc://hs/a" alt="pic">')).toEqual(
             [],

@@ -4236,12 +4236,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Опитування, розпочаті або завершені в кімнатах і особистих повідомленнях",
     "client.thisRoom": "ця кімната",
     "client.keywordCannotStartWith": "Ключове слово не може починатися з «.»",
-    "client.emotes": "{value}: емодзі",
     "client.room": "Кімната",
-    "client.emojis": "Емодзі",
     "client.enterAShortcode": "Введіть короткий код.",
     "client.useOnlyLettersNumbersDotsUnderscores":
-        "Використовуйте лише літери, цифри, крапки, підкреслення, плюси та дефіси.",
+        "Використовуйте лише літери, цифри, підкреслення та дефіси, не більше 100 символів.",
     "client.chooseAtLeastOneUsage": "Виберіть принаймні одне призначення.",
     "client.imageNotFound": "Зображення не знайдено.",
     "client.noPermissionToEditPack":

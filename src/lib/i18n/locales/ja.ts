@@ -3808,12 +3808,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "ルームやダイレクトメッセージで開始または終了した投票",
     "client.thisRoom": "このルーム",
     "client.keywordCannotStartWith": "キーワードは「.」で始められません",
-    "client.emotes": "{value} 絵文字",
     "client.room": "ルーム",
-    "client.emojis": "絵文字",
     "client.enterAShortcode": "ショートコードを入力してください。",
     "client.useOnlyLettersNumbersDotsUnderscores":
-        "使用できるのは英数字、ドット、アンダースコア、プラス、ハイフンのみです。",
+        "使用できるのは英数字、アンダースコア、ハイフンのみで、100文字までです。",
     "client.chooseAtLeastOneUsage": "用途を1つ以上選択してください。",
     "client.imageNotFound": "画像が見つかりません。",
     "client.noPermissionToEditPack": "このパックを編集する権限がありません。",

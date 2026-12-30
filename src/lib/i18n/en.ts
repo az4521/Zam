@@ -4197,12 +4197,10 @@ export const en = {
         "Polls started or ended in rooms and direct messages",
     "client.thisRoom": "this room",
     "client.keywordCannotStartWith": "Keyword cannot start with '.'",
-    "client.emotes": "{value} Emotes",
     "client.room": "Room",
-    "client.emojis": "Emojis",
     "client.enterAShortcode": "Enter a shortcode.",
     "client.useOnlyLettersNumbersDotsUnderscores":
-        "Use only letters, numbers, dots, underscores, pluses, and hyphens.",
+        "Use only letters, numbers, underscores, and hyphens, up to 100 characters.",
     "client.chooseAtLeastOneUsage": "Choose at least one usage.",
     "client.imageNotFound": "Image not found.",
     "client.noPermissionToEditPack":

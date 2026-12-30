@@ -4256,12 +4256,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "client.thisRoom": "diesen Raum",
     "client.keywordCannotStartWith":
         "Ein Schlüsselwort darf nicht mit „.“ beginnen",
-    "client.emotes": "Emotes von {value}",
     "client.room": "Raum",
-    "client.emojis": "Emojis",
     "client.enterAShortcode": "Gib ein Kürzel ein.",
     "client.useOnlyLettersNumbersDotsUnderscores":
-        "Verwende nur Buchstaben, Ziffern, Punkte, Unterstriche, Pluszeichen und Bindestriche.",
+        "Verwende nur Buchstaben, Ziffern, Unterstriche und Bindestriche, höchstens 100 Zeichen.",
     "client.chooseAtLeastOneUsage": "Wähle mindestens eine Verwendung.",
     "client.imageNotFound": "Bild nicht gefunden.",
     "client.noPermissionToEditPack":

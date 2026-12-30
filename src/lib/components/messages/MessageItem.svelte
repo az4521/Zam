@@ -391,6 +391,7 @@
         currentImageLimits,
         settingsState,
     } from "$lib/stores/settings.svelte";
+    import { EMOJI_TOKEN_SOURCE } from "$lib/utils/imageShortcode";
     import { recentEmojiState } from "$lib/stores/recentEmoji.svelte";
     import {
         CONTEXT_MENU_RECENT_LIMIT,
@@ -3350,13 +3351,14 @@
         hasCaption() ? previewableUrls(body()) : [],
     );
 
+    const CUSTOM_EMOJI_TOKENS = new RegExp(`:${EMOJI_TOKEN_SOURCE}:`, "g");
     // True if the body text consists entirely of emoji + whitespace (no other characters)
     const emojiOnly = $derived.by(() => {
         const b = body();
         if (!b.trim()) return false;
         // Strip Unicode emoji, variation selectors, ZWJ, whitespace, and :shortcode: patterns
         const stripped = b
-            .replace(/:\w+:/g, "") // custom emoji shortcodes
+            .replace(CUSTOM_EMOJI_TOKENS, "")
             .replace(
                 /[\p{Emoji_Presentation}\p{Extended_Pictographic}\uFE0F\u200D\s]/gu,
                 "",

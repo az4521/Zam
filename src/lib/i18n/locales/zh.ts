@@ -3856,12 +3856,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "client.pollsStartedOrEndedInRooms": "在房间和私信中发起或结束的投票",
     "client.thisRoom": "此房间",
     "client.keywordCannotStartWith": "关键词不能以“.”开头",
-    "client.emotes": "{value} 表情",
     "client.room": "房间",
-    "client.emojis": "表情符号",
     "client.enterAShortcode": "请输入短代码。",
     "client.useOnlyLettersNumbersDotsUnderscores":
-        "只能使用字母、数字、点、下划线、加号和连字符。",
+        "只能使用字母、数字、下划线和连字符，最多 100 个字符。",
     "client.chooseAtLeastOneUsage": "请至少选择一种用途。",
     "client.imageNotFound": "未找到图片。",
     "client.noPermissionToEditPack": "你无权编辑此图片包。",

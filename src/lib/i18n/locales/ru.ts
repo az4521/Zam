@@ -4243,12 +4243,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Опросы, начатые или завершённые в комнатах и личных сообщениях",
     "client.thisRoom": "эта комната",
     "client.keywordCannotStartWith": "Ключевое слово не может начинаться с «.»",
-    "client.emotes": "Эмодзи ({value})",
     "client.room": "Комната",
-    "client.emojis": "Эмодзи",
     "client.enterAShortcode": "Введите короткий код.",
     "client.useOnlyLettersNumbersDotsUnderscores":
-        "Используйте только буквы, цифры, точки, подчёркивания, плюсы и дефисы.",
+        "Используйте только буквы, цифры, подчёркивания и дефисы, не более 100 символов.",
     "client.chooseAtLeastOneUsage": "Выберите хотя бы одно применение.",
     "client.imageNotFound": "Изображение не найдено.",
     "client.noPermissionToEditPack": "У вас нет прав редактировать этот набор.",
