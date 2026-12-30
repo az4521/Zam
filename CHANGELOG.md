@@ -4,6 +4,36 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.70.11
+
+🔒 **Security and privacy**
+
+- **SVG pictures can't load anything from the internet.** Some links got past the check before, which mattered when an SVG was opened on its own. SVGs you pick, share or add to a pack are now checked too.
+- **See whether your pushes are encrypted.** "Route in use" in the notification settings now says so plainly, and marks each server in between with a closed or open lock.
+
+✨ **New**
+
+- **A floating message box**, as an option in the appearance settings. The chat then reaches the bottom of the screen behind the message box. It is off by default. Thanks to geoffder for building it.
+- **Open room settings from the room header**: in the "⋯" menu on phones, and in the room info popup. Thanks to geoffder.
+- **Right-click a search result** to open the message menu.
+- **Download photos and videos from tweets** with a button on them.
+- **More options for people who host Zam themselves.** `disable_registration` hides the Register link, `disable_federation` hides options about other servers, and `floating_message_box` turns the floating message box on. `disable_custom_homeserver` now removes the server field from sign-in. Thanks to geoffder for most of these.
+
+🔄 **Changed**
+
+- **Widgets you opened recently open faster again**, because Zam keeps them in memory.
+
+🐛 **Fixed**
+
+- **The message box stays above the on-screen keyboard on iPhones**, also with keyboards from the App Store. Thanks to geoffder.
+- **The last messages stay in view when the message box grows**, in threads too. Thanks to geoffder.
+- **No more "New message" notifications on iPhones when only the unread count changed.** Thanks to geoffder for finding the fix.
+- **Spoilers are visible on the AMOLED theme**, and you can read them while you edit a message.
+- **Scrolling back to an SVG with animations inside it no longer freezes the app.**
+- **Tall SVGs no longer have an empty gap beside them.**
+- **SVGs keep more kinds of embedded pictures**, such as HEIC, BMP and TIFF.
+- **Plugins that replace links now work for GIF sites** such as Tenor.
+
 ## v1.70.10
 
 🔒 **Security and privacy**
