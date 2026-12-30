@@ -15047,11 +15047,11 @@ export function getInvitesBlocked(): boolean {
     );
 }
 
-/** What the homeserver does with the setting, from the `/versions` flags. */
+/** What the homeserver does with the setting, from `/versions`. */
 export async function getInviteBlockingSupport(): Promise<InviteBlockingSupport> {
     if (!matrixClient) return "none";
-    const { unstableFeatures } = await getServerVersions();
-    return inviteBlockingSupport(unstableFeatures);
+    const { versions, unstableFeatures } = await getServerVersions();
+    return inviteBlockingSupport(unstableFeatures, versions);
 }
 
 /** Write the invite block. Uses the stable type unless the server only knows
