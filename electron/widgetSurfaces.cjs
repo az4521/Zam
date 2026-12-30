@@ -130,6 +130,20 @@ function createWidgetSurfaces(deps) {
                     if (/^https?:\/\//i.test(url)) deps.openExternal(url);
                     return { action: "deny" };
                 });
+                // Full screen belongs to the page the surface lies over, but the
+                // keyboard is the widget's, and its iframe keeps Escape from
+                // both that page and the surface's document.
+                wc.on("before-input-event", (_e, input) => {
+                    if (input.type !== "keyDown" || input.key !== "Escape")
+                        return;
+                    const host = entry.host;
+                    if (!host || host.isDestroyed()) return;
+                    host.webContents
+                        .executeJavaScript(
+                            "if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});",
+                        )
+                        .catch(() => {});
+                });
                 wc.on("context-menu", (_e, params) =>
                     showContextMenu(wc, params, entry.host),
                 );

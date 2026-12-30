@@ -195,6 +195,24 @@
         untrack(() => burst());
     });
 
+    // The widget whose box is full screen; its frame then shows the way out.
+    let fullscreenId = $state<string | null>(null);
+    $effect(() => {
+        const update = () => {
+            const el = document.fullscreenElement;
+            fullscreenId =
+                el instanceof HTMLElement
+                    ? (el.dataset.callWidgetBox ?? null)
+                    : null;
+        };
+        update();
+        document.addEventListener("fullscreenchange", update);
+        return () => document.removeEventListener("fullscreenchange", update);
+    });
+    function exitFullscreen(): void {
+        void document.exitFullscreen().catch(() => {});
+    }
+
     function toggleFullscreen(e: MouseEvent): void {
         e.stopPropagation();
         const box = (e.currentTarget as HTMLElement).closest<HTMLElement>(
@@ -228,7 +246,11 @@
                 : 'border-transparent'}"
             style="visibility: hidden;"
         >
-            <WidgetFrame {room} widget={w} />
+            <WidgetFrame
+                {room}
+                widget={w}
+                exitFullscreen={fullscreenId === w.id ? exitFullscreen : null}
+            />
             {#if inStrip}
                 <!-- Filmstrip: the frame is not interactive, so a click here
                      brings the widget to the stage. -->
@@ -239,7 +261,12 @@
                     onclick={() => focusTile(key)}
                 ></button>
             {/if}
-            <div class="absolute top-1 end-1 z-20 flex items-center gap-1">
+            <div
+                class="absolute top-1 end-1 z-20 flex items-center gap-1 {fullscreenId ===
+                w.id
+                    ? 'hidden'
+                    : ''}"
+            >
                 <button
                     type="button"
                     class="{CHROME_BTN} {focused ? 'text-zam-accent' : ''}"

@@ -61,7 +61,7 @@
     import WidgetModalDialog from "$lib/components/layout/WidgetModalDialog.svelte";
     import { provideWidgetPortal } from "$lib/components/layout/widgetPortalContext";
     import { pickPortalTarget } from "$lib/utils/widgetPortalTarget";
-    import { LayoutGrid } from "lucide-svelte";
+    import { LayoutGrid, Minimize } from "lucide-svelte";
 
     // One widget, sandboxed in an iframe. Owns the load consent card, the
     // capability/OpenID prompts it raises, and the postMessage bridge (via
@@ -71,9 +71,13 @@
     interface Props {
         room: Room;
         widget: RoomWidget;
+        /** Set while the frame is shown full screen: leaves it. The button is
+         *  drawn here, not by the page around the frame, because the desktop
+         *  app lays the frame's view over that page. */
+        exitFullscreen?: (() => void) | null;
     }
 
-    let { room, widget }: Props = $props();
+    let { room, widget, exitFullscreen = null }: Props = $props();
 
     const roomId = $derived(room.roomId);
     // The permission prompts this frame's widget raises belong to it alone.
@@ -384,7 +388,7 @@
     );
 </script>
 
-<div bind:this={frameEl} class="h-full w-full min-h-0 flex flex-col">
+<div bind:this={frameEl} class="relative h-full w-full min-h-0 flex flex-col">
     {#if unsafe}
         <p class="p-4 text-sm text-zam-danger" role="alert">
             {t("widgets.unsafeUrl")}
@@ -495,6 +499,20 @@
                     : 'bg-zam-background'}"
             ></iframe>
         {/key}
+    {/if}
+    {#if exitFullscreen}
+        <!-- Never fades out fully: a widget keeps the pointer's movements to
+             itself, so nothing could bring the button back. z-40 is below the
+             widget's dialogs (ModalDialog, z-50). -->
+        <button
+            type="button"
+            onclick={exitFullscreen}
+            title={t("widgets.exitFullscreen")}
+            aria-label={t("widgets.exitFullscreen")}
+            class="absolute z-40 top-[calc(env(safe-area-inset-top,0px)+0.5rem)] end-[calc(env(safe-area-inset-right,0px)+0.5rem)] p-2 rounded-full bg-black/70 text-white shadow-lg opacity-60 transition-opacity hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+        >
+            <Minimize size={18} />
+        </button>
     {/if}
 </div>
 
