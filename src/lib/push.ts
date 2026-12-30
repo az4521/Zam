@@ -62,6 +62,7 @@ import {
 } from "$lib/utils/iosSideloadPush";
 import {
     removeOtherPushers,
+    resetOtherPushers,
     stopOtherPushers,
     syncOtherPushers,
     type AccountPusher,
@@ -360,8 +361,8 @@ function followAddresses(
                 String(pusher.pusher.data.url),
                 pusher.pusher.kind,
                 pusher.confirmed &&
-                    (async () => {
-                        const ok = await pusher.confirmed!();
+                    (async (again) => {
+                        const ok = await pusher.confirmed!(again);
                         if (
                             !stopped &&
                             registeredPushkey === pusher.pusher.pushkey
@@ -369,7 +370,7 @@ function followAddresses(
                             showRoute(
                                 route,
                                 address,
-                                ok ? null : "unconfirmed",
+                                ok ? problem : "unconfirmed",
                             );
                         return ok;
                     }),
@@ -752,6 +753,17 @@ async function initFcm(
     await PushNotifications.register();
 }
 
+/** For seconds after Google gave out an address, some of its servers answer
+ *  "410 Gone" for it (seen for up to 9), and homeservers and relays then drop
+ *  the pusher for good. */
+const SETTLE_MS = 20_000;
+
+/** Have the pushers set again, though they are the same. */
+function forgetAppliedPushers(): void {
+    registeredPushkey = null;
+    resetOtherPushers();
+}
+
 /** Web Push through Google. Returns what to do with the token for plain FCM
  *  messages, or null when the account was left meanwhile. */
 async function initFcmWebPush(
@@ -783,7 +795,7 @@ async function initFcmWebPush(
         register,
         plain,
     ));
-    await loadServers(matrixClient);
+    await loadServers(matrixClient, true);
     if (addressFollower !== follower) return null;
 
     const noAddress = (reason: string) => {
@@ -802,14 +814,32 @@ async function initFcmWebPush(
                     showRoute("gateway", pushRouteState.address, "plain");
             });
     };
+    const held = new Map(
+        (status.savedDistributor === own ? (status.accounts ?? []) : []).map(
+            (a) => [a.userId, viaGoogle(a)],
+        ),
+    );
+    const settled = new Set([...held.values()].map((a) => a.endpoint));
+    const newest = new Map<string, string>();
+    const take = async (address: PushAddress) => {
+        const { userId: id, endpoint } = address;
+        newest.set(id, endpoint);
+        if (settled.has(endpoint)) return follower.update(viaGoogle(address));
+        // Plain FCM meanwhile. Another choice has nothing to stand in.
+        await follower.update(fallsBack ? plain(id) : viaGoogle(address));
+        await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+        if (addressFollower !== follower || newest.get(id) !== endpoint) return;
+        settled.add(endpoint);
+        if (!fallsBack) forgetAppliedPushers();
+        await follower.update(viaGoogle(address));
+    };
     stopUnifiedPushEvents = await onUnifiedPushEvents(userId, {
         onEndpoint: (address) => {
             console.log("[push] Web Push address received from Google");
-            void follower.update(viaGoogle({ ...address, userId }));
+            void take({ ...address, userId });
         },
         onOtherEndpoint: ({ userId: other, ...address }) => {
-            if (other)
-                void follower.update(viaGoogle({ ...address, userId: other }));
+            if (other) void take({ ...address, userId: other });
         },
         onUnregistered: () => {
             if (fallsBack) void follower.update(plain(userId));
@@ -819,14 +849,16 @@ async function initFcmWebPush(
     });
     if (addressFollower !== follower) return null;
 
-    const held = new Map(
-        (status.savedDistributor === own ? (status.accounts ?? []) : []).map(
-            (a) => [a.userId, viaGoogle(a)],
-        ),
-    );
     follower.set(
         everyone.flatMap((id) => {
-            const address = held.get(id) ?? (fallsBack ? plain(id) : null);
+            const last = held.get(id);
+            // Made for another sender, it is given up below.
+            const address =
+                last && !(fallsBack && hasWrongVapid(last))
+                    ? last
+                    : fallsBack
+                      ? plain(id)
+                      : null;
             return address ? [address] : [];
         }),
     );
@@ -988,7 +1020,7 @@ async function registerPusherCustom(
     gatewayUrl: string,
     kind = "http",
     /** Resolves once the server sends to it: older pushers stay until then. */
-    confirmed?: () => Promise<boolean>,
+    confirmed?: AccountPusher["confirmed"],
 ): Promise<void> {
     const deviceId = matrixClient.getDeviceId();
     const userId = matrixClient.getUserId();
@@ -1004,8 +1036,8 @@ async function registerPusherCustom(
         return;
     }
 
-    try {
-        await (matrixClient as any).setPusher({
+    const set = () =>
+        (matrixClient as any).setPusher({
             kind,
             app_id: appId,
             app_display_name: "Zam",
@@ -1015,6 +1047,8 @@ async function registerPusherCustom(
             data,
             append: true,
         });
+    try {
+        await set();
         registeredPushkey = pushkey;
         registeredGateway = gatewayUrl;
         registeredAppId = appId;
@@ -1035,7 +1069,10 @@ async function registerPusherCustom(
             );
         if (confirmed)
             // Not waited for: it takes up to a minute.
-            void confirmed().then((ok) => {
+            void confirmed(async () => {
+                // Not one that was replaced meanwhile.
+                if (registeredPushkey === pushkey) await set();
+            }).then((ok) => {
                 if (ok && registeredPushkey === pushkey)
                     return removeReplaced();
             });
@@ -1286,7 +1323,8 @@ export async function unregisterPush(
         forgetDesktopPushAccount(userId);
         if (hasOwnRegistrations()) void unregisterUnifiedPush(userId);
     }
-    await deleteRegisteredPusher(matrixClient);
+    // With those it was about to replace.
+    await removeOwnPushers(matrixClient);
     await stopTransport();
 }
 

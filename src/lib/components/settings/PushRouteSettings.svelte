@@ -117,6 +117,7 @@
                 ? t("pushRoute.unconfirmed")
                 : t("pushRoute.unconfirmedAuto");
         if (problem === "slow") return t("pushRoute.slow");
+        if (problem === "slowDirect") return t("pushRoute.slowDirect");
         if (problem === "lost") return t("pushRoute.lost");
         if (problem === "noAddress") return t("pushRoute.noAddress");
         if (problem === "plain") return t("pushRoute.plain");

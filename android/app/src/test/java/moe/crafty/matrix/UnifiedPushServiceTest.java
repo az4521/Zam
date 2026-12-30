@@ -79,4 +79,11 @@ public class UnifiedPushServiceTest {
         assertFalse(WebPushTest.arrived(null));
         assertTrue(WebPushTest.arrived("nobody waits for this one"));
     }
+
+    @Test
+    public void testPushRefusedByGoogle() {
+        assertTrue(WebPushTest.refused("{\"rejected\": [\"KEY\"]}"));
+        assertFalse(WebPushTest.refused("{\"rejected\": []}"));
+        assertFalse(WebPushTest.refused("not json"));
+    }
 }

@@ -2009,6 +2009,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Tu servidor → relay → Google → este dispositivo. Tanto el relay ({host}) como Google pueden leerlos.",
     "pushRoute.slow":
         "El relay no marca sus avisos cifrados como urgentes, así que pueden llegar tarde mientras este dispositivo está en reposo. Si ocurre, elige otra ruta.",
+    "pushRoute.slowDirect":
+        "Tu servidor no marca los push directos como urgentes, así que pueden llegar tarde mientras este dispositivo está en reposo. La ruta automática usa el relay en su lugar.",
     "pushRoute.lost":
         "El aviso de prueba cifrado del relay no llegó, así que puede que no recibas notificaciones por esta ruta. Elige otra.",
     "pushRoute.noAddress":

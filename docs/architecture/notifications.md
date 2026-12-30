@@ -112,6 +112,10 @@ Settings > Notifications (`PushRouteSettings.svelte`), which also says whether p
   address, and no Firebase project is involved. For Google, `gateway` means **plain FCM** through our Sygnal
   (`fcmToken` in `PushAddress`), the fallback of Automatic: an account keeps that pusher until the encrypted one is
   known to work.
+  A new address is left alone for 20 seconds (`SETTLE_MS`), with plain FCM meanwhile: some of Google's
+  servers answer 410 for it at first, and homeservers and relays then drop the pusher for good. A direct
+  pusher the homeserver dropped is set again while its confirmation is awaited (`isConfirmed`). Continuwuity
+  sends pushes that carry only ids as not urgent, so Automatic passes over its direct route (`slow`).
 - **Google holds a push back while the phone sleeps unless it has `Urgency: high`.** Homeservers set that;
   Sygnal's own `webpush` app never does, and drops pushes after 15 minutes. So before Automatic uses the relay
   with Google, the app sends itself a push through it (`testRelayIfDue`, `WebPushTest.java`) and looks at the

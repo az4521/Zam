@@ -37,6 +37,9 @@ export interface ServerWebPush {
     kind: "webpush" | "org.matrix.msc4174.webpush";
     /** Its public key, which a registration is made for. */
     vapid: string;
+    /** It sends our pushes, which carry only ids, as not urgent: Google then
+     *  holds them back while the phone sleeps. Continuwuity does (26.11). */
+    slow?: boolean;
 }
 
 /** Read MSC4174 support from `/capabilities`. */

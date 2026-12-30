@@ -1945,6 +1945,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "你的主服务器 → 中继 → Google → 此设备。中继（{host}）和 Google 都可以读取。",
     "pushRoute.slow":
         "中继没有将加密推送标记为紧急，因此此设备休眠时推送可能会延迟。如果出现这种情况，请选择其他路径。",
+    "pushRoute.slowDirect":
+        "你的主服务器没有把直接推送标记为紧急，因此设备休眠时推送可能会延迟。“自动”会改用中继。",
     "pushRoute.lost":
         "中继的加密测试推送没有送达，因此通过此路径你可能收不到通知。请选择其他路径。",
     "pushRoute.noAddress":

@@ -2110,6 +2110,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Seu servidor → retransmissão → Google → este dispositivo. A retransmissão ({host}) e o Google podem lê-los.",
     "pushRoute.slow":
         "A retransmissão não marca os pushes criptografados como urgentes, então eles podem atrasar enquanto este dispositivo está em repouso. Se isso acontecer, escolha outra rota.",
+    "pushRoute.slowDirect":
+        "Seu servidor não marca os pushes diretos como urgentes, então eles podem chegar atrasados enquanto este dispositivo está em repouso. O modo automático usa a retransmissão no lugar.",
     "pushRoute.lost":
         "O push de teste criptografado da retransmissão não chegou, então talvez você não receba notificações por esta rota. Escolha outra.",
     "pushRoute.noAddress":

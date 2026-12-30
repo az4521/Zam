@@ -1980,6 +1980,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Votre serveur → relais → Google → cet appareil. Le relais ({host}) et Google peuvent tous deux les lire.",
     "pushRoute.slow":
         "Le relais ne marque pas ses pushs chiffrés comme urgents : ils peuvent arriver en retard quand cet appareil est en veille. Si c’est le cas, choisissez un autre trajet.",
+    "pushRoute.slowDirect":
+        "Votre serveur ne marque pas les push directs comme urgents ; ils peuvent donc arriver en retard quand cet appareil est en veille. Le mode automatique utilise le relais à la place.",
     "pushRoute.lost":
         "Le push de test chiffré du relais n’est pas arrivé : vous risquez de ne recevoir aucune notification par ce trajet. Choisissez-en un autre.",
     "pushRoute.noAddress":

@@ -293,6 +293,8 @@ function workerConfirms(reg: ServiceWorkerRegistration): Promise<boolean> {
     });
 }
 
+let lastPushkey: string | null = null;
+
 async function registerWebPusher(
     matrixClient: import("matrix-js-sdk").MatrixClient,
     { pusher, confirmed }: AccountPusher,
@@ -300,8 +302,8 @@ async function registerWebPusher(
     onConfirmed: (ok: boolean) => void,
 ): Promise<void> {
     const url = String(pusher.data.url);
-    try {
-        await (matrixClient as any).setPusher({
+    const set = () =>
+        (matrixClient as any).setPusher({
             ...pusher,
             app_display_name: "Zam (Web)",
             // Carries the Matrix device id so a later registration can find
@@ -313,6 +315,9 @@ async function registerWebPusher(
             // multi-account: false would delete other users' pushers for this token
             append: true,
         });
+    try {
+        await set();
+        lastPushkey = pusher.pushkey;
         console.log("[webpush] Pusher registered");
         pusherRegistered = true;
         // A rotated subscription leaves the previous p256dh registered, and
@@ -321,7 +326,11 @@ async function registerWebPusher(
             removeStaleWebPushers(matrixClient, deviceId, pusher.pushkey);
         if (confirmed)
             // Not waited for: it takes up to a minute.
-            void confirmed().then((ok) => {
+            void confirmed(async () => {
+                // Not once pushes were turned off, or go another way.
+                if (pusherRegistered && lastPushkey === pusher.pushkey)
+                    await set();
+            }).then((ok) => {
                 onConfirmed(ok);
                 if (ok) return removeReplaced();
             });

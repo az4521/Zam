@@ -1993,6 +1993,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Dein Homeserver → Relay → Google → dieses Gerät. Das Relay ({host}) und Google können sie beide lesen.",
     "pushRoute.slow":
         "Das Relay kennzeichnet seine verschlüsselten Pushes nicht als dringend. Sie können daher verspätet ankommen, während dieses Gerät schläft. Wähle in dem Fall einen anderen Weg.",
+    "pushRoute.slowDirect":
+        "Dein Homeserver kennzeichnet direkte Pushes nicht als dringend, daher können sie verspätet ankommen, während dieses Gerät schläft. „Automatisch“ nutzt stattdessen das Relay.",
     "pushRoute.lost":
         "Der verschlüsselte Test-Push des Relays ist nicht angekommen. Auf diesem Weg bekommst du womöglich keine Benachrichtigungen. Wähle einen anderen Weg.",
     "pushRoute.noAddress":

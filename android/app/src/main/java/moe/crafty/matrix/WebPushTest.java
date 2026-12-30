@@ -4,6 +4,12 @@ import android.content.Context;
 
 import com.google.firebase.messaging.RemoteMessage;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -26,6 +32,11 @@ final class WebPushTest {
     // The two arrivals are moments apart.
     private static final long PRIORITY_WAIT_MS = 3_000L;
     private static final int HTTP_TIMEOUT_MS = 10_000;
+    // Google does not know a new address at once: refused for up to 9 seconds
+    // so far.
+    private static final int TRIES = 8;
+    private static final long RETRY_MS = 3_000L;
+    private static final int MAX_ANSWER_BYTES = 16 * 1024;
 
     private static final Object LOCK = new Object();
     private static String expected;
@@ -44,7 +55,13 @@ final class WebPushTest {
             priority = -1;
         }
         try {
-            if (!send(url, userId, body)) return "unsent";
+            for (int i = 1; ; i++) {
+                String answer = send(url, userId, body);
+                if (answer == null) return "unsent";
+                if (!refused(answer)) break;
+                if (i == TRIES) return "lost";
+                Thread.sleep(RETRY_MS);
+            }
             synchronized (LOCK) {
                 waitUntil(WAIT_MS, () -> arrived);
                 if (!arrived) return "lost";
@@ -57,6 +74,16 @@ final class WebPushTest {
             synchronized (LOCK) {
                 expected = null;
             }
+        }
+    }
+
+    /** Whether a push gateway's answer says the address is not good. */
+    static boolean refused(String answer) {
+        try {
+            JSONArray rejected = new JSONObject(answer).optJSONArray("rejected");
+            return rejected != null && rejected.length() > 0;
+        } catch (JSONException e) {
+            return false;
         }
     }
 
@@ -96,7 +123,8 @@ final class WebPushTest {
         }
     }
 
-    private static boolean send(String url, String userId, String body) throws Exception {
+    /** The relay's answer, or null when it did not take the request. */
+    private static String send(String url, String userId, String body) throws Exception {
         HttpURLConnection conn = ZamProxy.open(new URL(url), userId);
         try {
             conn.setConnectTimeout(HTTP_TIMEOUT_MS);
@@ -108,7 +136,16 @@ final class WebPushTest {
             try (OutputStream out = conn.getOutputStream()) {
                 out.write(body.getBytes(StandardCharsets.UTF_8));
             }
-            return conn.getResponseCode() == 200;
+            if (conn.getResponseCode() != 200) return null;
+            ByteArrayOutputStream answer = new ByteArrayOutputStream();
+            try (InputStream in = conn.getInputStream()) {
+                byte[] buffer = new byte[1024];
+                int n;
+                while (answer.size() < MAX_ANSWER_BYTES && (n = in.read(buffer)) > 0) {
+                    answer.write(buffer, 0, n);
+                }
+            }
+            return answer.toString("UTF-8");
         } finally {
             conn.disconnect();
         }

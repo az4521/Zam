@@ -15,8 +15,10 @@ export interface AccountPusher {
     userId: string;
     pusher: PusherSpec;
     /** The server sends to it only once it is confirmed (MSC4174): the pushers it
-     *  replaces stay until then. False when it never was. */
-    confirmed?: () => Promise<boolean>;
+     *  replaces stay until then. False when it never was. `again` sets it once
+     *  more: a server drops one whose address the push server does not know,
+     *  which for a new address can be a matter of seconds. */
+    confirmed?: (again: () => Promise<unknown>) => Promise<boolean>;
 }
 
 export interface PusherApp {
@@ -110,22 +112,31 @@ async function apply(
     const state = wanted ? JSON.stringify(wanted.pusher) : null;
     if (applied.has(userId) && applied.get(userId) === state) return;
     const deviceName = app.deviceName(account.deviceId);
-    if (wanted)
-        await accountRequest(userId, `${PUSHERS}/set`, {
+    const set = async () =>
+        wanted &&
+        accountRequest(userId, `${PUSHERS}/set`, {
             ...wanted.pusher,
             app_display_name: "Zam",
             device_display_name: deviceName,
             lang: navigator.language || "en",
             append: true,
         });
+    await set();
     applied.set(userId, state);
-    if (wanted?.confirmed && !(await wanted.confirmed())) return;
+    // Not once pushes were turned off.
+    const again = async () => applied.get(userId) === state && set();
+    if (wanted?.confirmed && !(await wanted.confirmed(again))) return;
     await removePushers(
         userId,
         deviceName,
         app,
         wanted?.pusher.pushkey ?? null,
     );
+}
+
+/** Set every account's pusher again at the next sync, though it is the same. */
+export function resetOtherPushers(): void {
+    applied.clear();
 }
 
 async function enqueue(

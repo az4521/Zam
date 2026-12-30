@@ -2081,6 +2081,8 @@ export const en = {
         "Your homeserver → relay → Google → this device. The relay ({host}) and Google can both read them.",
     "pushRoute.slow":
         "The relay doesn't mark its encrypted pushes as urgent, so they may come late while this device sleeps. Pick another route if they do.",
+    "pushRoute.slowDirect":
+        "Your homeserver doesn't mark direct pushes as urgent, so they may come late while this device sleeps. Automatic uses the relay instead.",
     "pushRoute.lost":
         "The relay's encrypted test push did not arrive, so you may get no notifications this way. Pick another route.",
     "pushRoute.noAddress":
