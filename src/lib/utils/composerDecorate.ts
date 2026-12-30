@@ -1,7 +1,10 @@
 // The rich editors' DOM for their plain-text model: markdown markers stay
-// visible but styled, custom emote tokens get their image, mentions and links
-// get highlighted. The text content always equals the model (see composerDom).
+// visible but styled, custom emote tokens become their image, mentions and links
+// get highlighted. composerDom reads the model back from it, taking an emote's
+// token from its image.
 
+import { EMOJI_IMAGE_CLASS } from "./composerDom";
+import { isEmoteAt, shortcodesIn } from "./shortcodes";
 import { bareUrlRegex, trimUrlTail } from "./urlTail";
 
 export function escapeHtml(plain: string): string {
@@ -36,10 +39,12 @@ const TOKEN_RE = new RegExp(
 
 /** TOKEN_RE's matches, minus `_`/`__` tokens glued to a word, and expanding
  *  known multi-word `@mention` / `#room` tokens to their full text. A rejected
- *  `_`/`__` rescans from the next character, as the lookbehind's failed match did. */
+ *  `_`/`__` rescans from the next character, as the lookbehind's failed match did.
+ *  A `:name:` that is no emote gives its last colon back, like shortcodesIn. */
 function* inlineTokens(
     plain: string,
     sortedMentions: readonly string[],
+    isEmote: (shortcode: string) => boolean,
 ): Generator<RegExpExecArray> {
     const re = new RegExp(TOKEN_RE.source, "gi");
     let match: RegExpExecArray | null;
@@ -78,20 +83,45 @@ function* inlineTokens(
                 re.lastIndex = match.index + url.length;
             }
         }
+        if (
+            match[0].startsWith(":") &&
+            !isEmoteAt(plain, match.index, match[0].slice(1, -1), isEmote)
+        ) {
+            re.lastIndex = match.index + match[0].length - 1;
+            continue;
+        }
         yield match;
     }
 }
 
-function customEmojiHtml(
-    token: string,
+// Firefox selects an image that is clicked in an editor, and the next key then
+// replaces it, unless the image is marked like this. In Safari, Backspace and
+// the arrow keys don't get past an image that is.
+const EMOTE_ATTRIBUTES = navigator.userAgent.includes("Firefox/")
+    ? ' contenteditable="false"'
+    : "";
+
+function emoteHtml(token: string, src: string): string {
+    return `<img class="${EMOJI_IMAGE_CLASS}" src="${escapeHtml(src)}" alt="${escapeHtml(token)}" draggable="false"${EMOTE_ATTRIBUTES} />`;
+}
+
+/** Escaped `text` with its emotes as images, for the inside of `**bold**` etc. */
+function escapeWithEmotes(
+    text: string,
     emojiSrc: DecorateOptions["emojiSrc"],
-): string | null {
-    // Every inline token comes through here, so `*emoji*` or `_emoji_`
-    // would otherwise lose its markers and match an emote named "emoji".
-    if (!/^:[a-zA-Z0-9_+-]+:$/.test(token)) return null;
-    const src = emojiSrc(token.slice(1, -1));
-    if (!src) return null;
-    return `<span class="composer-custom-emoji" spellcheck="false"><img src="${escapeHtml(src)}" alt="" draggable="false" contenteditable="false" />${escapeHtml(token)}</span>`;
+): string {
+    let html = "";
+    let pos = 0;
+    for (const { shortcode, index } of shortcodesIn(
+        text,
+        (code) => emojiSrc(code) !== null,
+    )) {
+        const token = `:${shortcode}:`;
+        html += escapeHtml(text.slice(pos, index));
+        html += emoteHtml(token, emojiSrc(shortcode)!);
+        pos = index + token.length;
+    }
+    return html + escapeHtml(text.slice(pos));
 }
 
 export function decorateComposerText(
@@ -105,14 +135,15 @@ export function decorateComposerText(
         : [];
     let html = "";
     let pos = 0;
-    for (const match of inlineTokens(plain, sortedMentions)) {
+    const isEmote = (shortcode: string) => emojiSrc(shortcode) !== null;
+    const styled = (token: string) => escapeWithEmotes(token, emojiSrc);
+    for (const match of inlineTokens(plain, sortedMentions, isEmote)) {
         const token = match[0];
         const index = match.index ?? 0;
         html += escapeHtml(plain.slice(pos, index));
 
-        const customEmoji = customEmojiHtml(token, emojiSrc);
-        if (customEmoji) {
-            html += customEmoji;
+        if (token.startsWith(":")) {
+            html += styled(token);
         } else if (
             (token.startsWith("@") || token.startsWith("#")) &&
             isMention(token)
@@ -129,15 +160,15 @@ export function decorateComposerText(
         } else if (token.startsWith("||")) {
             html += `<span class="composer-spoiler">${escapeHtml(token)}</span>`;
         } else if (token.startsWith("~~")) {
-            html += `<del>${escapeHtml(token)}</del>`;
+            html += `<del>${styled(token)}</del>`;
         } else if (token.startsWith("***")) {
-            html += `<strong><em>${escapeHtml(token)}</em></strong>`;
+            html += `<strong><em>${styled(token)}</em></strong>`;
         } else if (token.startsWith("**")) {
-            html += `<strong>${escapeHtml(token)}</strong>`;
+            html += `<strong>${styled(token)}</strong>`;
         } else if (token.startsWith("__")) {
-            html += `<u>${escapeHtml(token)}</u>`;
+            html += `<u>${styled(token)}</u>`;
         } else if (token.startsWith("*") || token.startsWith("_")) {
-            html += `<em>${escapeHtml(token)}</em>`;
+            html += `<em>${styled(token)}</em>`;
         } else {
             html += escapeHtml(token);
         }

@@ -177,3 +177,6 @@ Emoji of every other joined room's packs are not listed there, but the composer'
 `:shortcode:` find them (`getCustomEmojis`). As a shortcode is resolved by name, they never take one that a
 listed pack or a standard emoji has (`utils/otherPacks.ts`). Sending one, or adding it in an edit, enables its
 pack for all rooms, with a toast that can undo it (`stores/packAutoEnable.ts`).
+
+In the composer an emoji is an image that stands for its `:shortcode:`: the model text has the shortcode, read from
+the image's `alt` (`utils/composerDom.ts`).

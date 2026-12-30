@@ -104,7 +104,10 @@ export function applyEmojiCandidate(
     candidate: EmojiCandidate,
 ): { text: string; caret: number } {
     const before = text.slice(0, q.start);
-    const after = text.slice(q.start + 1 + q.query.length).replace(/^\S*/, "");
+    // The rest of the word goes, but not an emote right after the caret.
+    const after = text
+        .slice(q.start + 1 + q.query.length)
+        .replace(/^\S*?(?=\s|$|:[\w+-]+:)/, "");
     const insertion =
         candidate.kind === "unicode"
             ? textSymbolPresentation(candidate.emoji) + " "

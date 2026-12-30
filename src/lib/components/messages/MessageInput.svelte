@@ -3212,6 +3212,20 @@
         setComposerText(next, start + pastedText.length);
     }
 
+    // The browser would copy an emoji image as an image; copy its shortcode.
+    function onCopy(e: ClipboardEvent) {
+        const sel = textareaEl && selectionOffsets(textareaEl);
+        if (!sel || sel.start === sel.end || !e.clipboardData) return;
+        e.preventDefault();
+        e.clipboardData.setData("text/plain", text.slice(sel.start, sel.end));
+        if (e.type !== "cut") return;
+        pendingInputKind = undoKind("deleteByCut");
+        setComposerText(
+            text.slice(0, sel.start) + text.slice(sel.end),
+            sel.start,
+        );
+    }
+
     function onDirectFileSelected(e: Event) {
         const files = (e.target as HTMLInputElement).files;
         if (!files) return;
@@ -4060,6 +4074,8 @@
                 oncompositionend={onCompositionEnd}
                 onbeforeinput={onBeforeInput}
                 onpaste={onPaste}
+                oncopy={onCopy}
+                oncut={onCopy}
                 onfocus={() => setKeyboardImageTarget(true)}
                 onkeyup={() => rememberSelection()}
                 onpointerup={() => rememberSelection()}

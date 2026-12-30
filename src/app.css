@@ -1313,21 +1313,21 @@ details[open] > summary > .disclosure-arrow {
     font-weight: 500;
 }
 
-.composer-editor .composer-custom-emoji {
-    color: var(--zam-text-primary);
-}
-
 .composer-editor .composer-link {
     color: rgb(var(--zam-accent-rgb));
     text-decoration: underline;
     text-underline-offset: 2px;
 }
 
-.composer-editor .composer-custom-emoji img {
+.composer-editor .composer-custom-emoji {
     display: inline-block;
     width: auto;
+    /* Keeps its place until the image has loaded. */
+    min-width: 1.25em;
     height: 1.25em;
-    margin-inline-end: 0.15rem;
+    margin-inline: 0.05em;
+    /* A click goes to the text, which puts the caret before or after it. */
+    pointer-events: none;
     vertical-align: -0.25em;
     object-fit: contain;
 }

@@ -6,7 +6,10 @@ import {
     pastedPlainText,
     replaceKeepingImages,
     selectedLength,
+    selectionOffsets,
+    setCaretOffset,
 } from "./composerDom";
+import { decorateComposerText } from "./composerDecorate";
 
 function clipboard(plain: string): DataTransfer {
     return {
@@ -45,7 +48,7 @@ describe("replaceKeepingImages", () => {
     });
 
     const emote = (src: string, token: string) =>
-        `<span class="composer-custom-emoji"><img src="${src}" alt="">${token}</span>`;
+        `<img class="composer-custom-emoji" src="${src}" alt="${token}">`;
 
     it("keeps the same <img> element for an emote across re-renders", () => {
         const root = document.createElement("div");
@@ -53,7 +56,7 @@ describe("replaceKeepingImages", () => {
         const before = root.querySelector("img");
         replaceKeepingImages(root, `${emote("a.png", ":a:")} hi!`);
         expect(root.querySelector("img")).toBe(before);
-        expect(root.textContent).toBe(":a: hi!");
+        expect(editorText(root)).toBe(":a: hi!");
     });
 
     it("matches repeated emotes one to one and makes new ones fresh", () => {
@@ -155,6 +158,7 @@ describe("live walker matches the clone-based model length", () => {
         '<span class="pill" contenteditable="false">@alice</span> hi <span class="pill">@bob</span>',
         "<div>one</div><div>two<br></div><div><br></div>",
         "α😀 multi-unit<span>✓</span>end",
+        'hi <img class="composer-custom-emoji" alt=":x:"><b><img class="composer-custom-emoji" alt=":yy:"></b><br>z',
     ];
 
     // The composer sits between text outside it, so selections can start
@@ -228,5 +232,60 @@ describe("live walker matches the clone-based model length", () => {
         selectRange([outside, 2], [outside, 4]);
         expect(caretOffset(root, 7)).toBe(7);
         expect(selectedLength(root)).toBe(0);
+    });
+});
+
+describe("custom emoji", () => {
+    let root: HTMLElement;
+
+    function show(text: string): void {
+        root = document.createElement("div");
+        root.innerHTML = decorateComposerText(text, {
+            emojiSrc: (code) => (code.startsWith("e") ? `${code}.png` : null),
+        });
+        document.body.append(root);
+    }
+
+    afterEach(() => {
+        root.remove();
+        window.getSelection()?.removeAllRanges();
+    });
+
+    it.each([
+        ":e1:",
+        "hi :e1: there",
+        ":e1::e2:",
+        "a\n:e1:\nb",
+        ":e1:\n",
+        "**bold :e-1:** :e1:\n\n:nope:",
+    ])("reads %j back from the images", (text) => {
+        show(text);
+        expect(root.textContent).not.toContain(":e");
+        expect(editorText(root)).toBe(text);
+        expect(modelLength(root)).toBe(text.length + +text.endsWith("\n"));
+    });
+
+    it("puts the caret back where it was, never inside a shortcode", () => {
+        const text = "a :e1::e2:\n:e1: b";
+        show(text);
+        const inside = (at: number) =>
+            [...text.matchAll(/:e\d:/g)].find(
+                (m) => at > m.index && at < m.index + m[0].length,
+            );
+        for (let at = 0; at <= text.length; at++) {
+            setCaretOffset(root, at);
+            const token = inside(at);
+            expect(caretOffset(root, -1)).toBe(
+                token ? token.index + token[0].length : at,
+            );
+        }
+    });
+
+    it("selects an emoji as its whole shortcode", () => {
+        show("a :e1: b");
+        const at = [...root.childNodes].findIndex((n) => n.nodeName === "IMG");
+        selectRange([root, at], [root, at + 1]);
+        expect(selectionOffsets(root)).toEqual({ start: 2, end: 6 });
+        expect(selectedLength(root)).toBe(4);
     });
 });

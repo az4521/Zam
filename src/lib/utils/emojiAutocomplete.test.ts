@@ -78,5 +78,13 @@ describe("emoji autocomplete", () => {
                 url: "",
             }),
         ).toEqual({ text: "hi :blob:  there", caret: 10 });
+        // An emote right after the caret is not part of the word.
+        expect(
+            applyEmojiCandidate("hi :smi:cat: there", q, {
+                kind: "custom",
+                shortcode: "blob",
+                url: "",
+            }),
+        ).toEqual({ text: "hi :blob: :cat: there", caret: 10 });
     });
 });

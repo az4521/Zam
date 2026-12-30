@@ -1,10 +1,27 @@
 // Caret and text plumbing for the rich contenteditable editors (the composer
 // and the inline message editor). Their model is a plain string where line
 // breaks are "\n"; the DOM is that string decorated by decorateComposerText.
+// A custom emoji is one <img> that stands for its whole `:shortcode:`.
+
+/** Marks the <img> of a custom emoji; its alt is the `:shortcode:`. */
+export const EMOJI_IMAGE_CLASS = "composer-custom-emoji";
+
+/** The model text an emoji image stands for, or null for any other node. */
+function emojiImageToken(node: Node): string | null {
+    if (node.nodeName !== "IMG") return null;
+    const img = node as HTMLImageElement;
+    return img.classList.contains(EMOJI_IMAGE_CLASS) ? img.alt : null;
+}
+
+/** Model length of a node that isn't text: a <br> or an emoji image. */
+function elementLength(node: Node): number {
+    if (node.nodeName === "BR") return 1;
+    return emojiImageToken(node)?.length ?? 0;
+}
 
 /**
  * Length of a node's content in model characters: text length plus one per
- * <br>. Range.toString() and text-node walks don't see <br> elements at all,
+ * <br> and the shortcode of each emoji image. Range.toString() and text-node walks don't see <br> elements at all,
  * so using them uncorrected desyncs every caret offset by one per line break
  * above it, scrambling edits and pastes in multiline messages.
  */
@@ -18,17 +35,39 @@ export function modelLength(root: Node): number {
     while (node) {
         if (node.nodeType === Node.TEXT_NODE) {
             length += node.textContent?.length ?? 0;
-        } else if ((node as Element).tagName === "BR") {
-            length += 1;
+        } else {
+            length += elementLength(node);
         }
         node = walker.nextNode();
     }
     return length;
 }
 
+/** `root.innerText`, with the shortcode of each emoji image, which it skips. */
+function innerTextWithEmoji(root: HTMLElement): string {
+    let out = "";
+    const visit = (node: Node) => {
+        if (node.nodeType === Node.TEXT_NODE) out += node.textContent ?? "";
+        else if (node.nodeName === "BR") out += "\n";
+        else {
+            // Not in our own markup, but dropped text can bring blocks.
+            const isBlock = node.nodeName === "DIV" || node.nodeName === "P";
+            if (isBlock && node !== root && out && !out.endsWith("\n"))
+                out += "\n";
+            out += emojiImageToken(node) ?? "";
+            node.childNodes.forEach(visit);
+        }
+    };
+    visit(root);
+    return out;
+}
+
 /** The editor's model text. */
 export function editorText(root: HTMLElement): string {
-    const raw = root.innerText.replace(/ /g, " ");
+    const text = root.querySelector(`img.${EMOJI_IMAGE_CLASS}`)
+        ? innerTextWithEmoji(root)
+        : root.innerText;
+    const raw = text.replace(/ /g, " ");
     // The canonical DOM keeps a placeholder <br> after a trailing line break
     // (and browsers keep one in an emptied contenteditable), which innerText
     // reports as one extra newline: drop exactly one.
@@ -45,6 +84,7 @@ export function editorText(root: HTMLElement): string {
  *    range starts or ends inside it);
  *  - a <br> the range touches counts 1 (cloneContents keeps a partially
  *    selected element as an empty copy, so a boundary inside a <br> counts it);
+ *  - an emoji image counts its whole shortcode, the same way;
  *  - other elements add nothing themselves, only what they contain.
  * `Range.intersectsNode` gives the touched test, so the walk skips subtrees
  * outside the range without visiting them.
@@ -63,8 +103,7 @@ function touchedLength(node: Node, range: Range): number {
                 : (node.textContent?.length ?? 0);
         return Math.max(0, to - from);
     }
-    if ((node as Element).tagName === "BR") return 1;
-    let length = 0;
+    let length = elementLength(node);
     for (let child = node.firstChild; child; child = child.nextSibling) {
         if (range.intersectsNode(child)) length += touchedLength(child, range);
     }
@@ -114,7 +153,10 @@ export function selectedLength(root: HTMLElement): number {
     return rangeModelLength(range);
 }
 
-/** Put a collapsed caret at model `offset` in `root` (clamped to its text). */
+/**
+ * Put a collapsed caret at model `offset` in `root` (clamped to its text).
+ * An offset inside an emoji's shortcode goes after its image.
+ */
 export function setCaretOffset(root: HTMLElement, offset: number): void {
     const target = Math.max(0, Math.min(offset, editorText(root).length));
     const place = (setup: (range: Range) => void) => {
@@ -147,6 +189,17 @@ export function setCaretOffset(root: HTMLElement, offset: number): void {
                 return;
             }
             remaining -= 1;
+        } else if (emojiImageToken(node) !== null) {
+            const img = node;
+            if (remaining === 0) {
+                place((r) => r.setStartBefore(img));
+                return;
+            }
+            remaining -= elementLength(img);
+            if (remaining <= 0) {
+                place((r) => r.setStartAfter(img));
+                return;
+            }
         }
         node = walker.nextNode();
     }
@@ -183,9 +236,8 @@ export function pastedPlainText(data: DataTransfer | null): string {
  * to authenticate media, that fresh one fails, and the media healer has to
  * fetch it again and swap in a blob URL; until then it has no width, so the
  * emote blinks and the text after it jumps. The same happens wherever the
- * browser has let go of the decoded image. The old element keeps its image.
- * Images carry no model text, so the text content (and the caret math) is
- * unchanged.
+ * browser has let go of the decoded image. The old element keeps its image and
+ * takes the new one's shortcode, so the model text is unchanged.
  */
 export function replaceKeepingImages(
     root: HTMLElement,
