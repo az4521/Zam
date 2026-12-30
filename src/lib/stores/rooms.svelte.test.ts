@@ -31,10 +31,15 @@ vi.mock("$lib/matrix/client", () => ({
     isVideoRoom: h.isVideoRoom,
     roomTypeIsKnown: h.roomTypeIsKnown,
     markRoomPendingArrival: h.markRoomPendingArrival,
+    isDirectInvite: (room: { direct?: boolean }) => !!room.direct,
+    getCachedHierarchy: () => null,
+    getDirectRoomIds: () => new Set(),
+    getRoomTags: () => ({}),
+    isRoomLandable: () => true,
 }));
 
 vi.mock("$lib/stores/settings.svelte", () => ({
-    settingsState: { keepSidebarOpen: false },
+    settingsState: { keepSidebarOpen: false, splitHomeDms: false },
     readSplitHomeDmsFor: () => false,
 }));
 
@@ -43,10 +48,13 @@ vi.mock("$lib/stores/auth.svelte", () => ({
 }));
 
 import { interfaceState } from "./interface.svelte";
+import { settingsState } from "./settings.svelte";
 import {
     roomsState,
     setActiveRoom,
     resolvePendingSurface,
+    isHomeEmpty,
+    setActiveSpace,
     reloadLastLocationFromStorage,
     getLastOpenedRoomId,
 } from "./rooms.svelte";
@@ -245,5 +253,57 @@ describe("rooms store: deferred surface choice", () => {
         healStub(VIDEO); // …then seedRoomStateIfMissing fills the state in
         resolvePendingSurface();
         expect(interfaceState.callViewRoomId).toBe(VIDEO);
+    });
+});
+
+describe("Home next to Direct messages", () => {
+    const some = (room = {}) => [room] as typeof roomsState.spaces;
+
+    beforeEach(() => {
+        settingsState.splitHomeDms = true;
+        roomsState.spaces = some();
+        roomsState.orphanRooms = [];
+        roomsState.directRooms = [];
+        roomsState.invitedRooms = [];
+        roomsState.activeSpaceId = "!space:server";
+        roomsState.homeSection = "rooms";
+        return () => {
+            settingsState.splitHomeDms = false;
+            roomsState.spaces = [];
+            roomsState.orphanRooms = [];
+            roomsState.invitedRooms = [];
+            roomsState.activeSpaceId = null;
+            roomsState.homeSection = "rooms";
+        };
+    });
+
+    it("is empty without rooms and invites to them", () => {
+        expect(isHomeEmpty()).toBe(true);
+        roomsState.invitedRooms = some({ direct: true });
+        expect(isHomeEmpty()).toBe(true);
+        roomsState.invitedRooms = some();
+        expect(isHomeEmpty()).toBe(false);
+        roomsState.invitedRooms = [];
+        roomsState.orphanRooms = some();
+        expect(isHomeEmpty()).toBe(false);
+    });
+
+    it("is not called empty while nothing is loaded, or with the DMs in it", () => {
+        roomsState.spaces = [];
+        expect(isHomeEmpty()).toBe(false);
+        roomsState.spaces = some();
+        settingsState.splitHomeDms = false;
+        expect(isHomeEmpty()).toBe(false);
+    });
+
+    it("gives way to the DMs only when empty", () => {
+        setActiveSpace(null);
+        expect(roomsState.homeSection).toBe("dms");
+
+        roomsState.homeSection = "rooms";
+        roomsState.activeSpaceId = "!space:server";
+        roomsState.orphanRooms = some();
+        setActiveSpace(null);
+        expect(roomsState.homeSection).toBe("rooms");
     });
 });

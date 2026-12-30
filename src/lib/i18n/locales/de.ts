@@ -251,7 +251,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Erwähnungen und als ungelesen markierte Räume bleiben sichtbar",
     "appearanceSettings.splitHomeDms": "Direktnachrichten von Start trennen",
     "appearanceSettings.splitHomeDmsDesc":
-        "Eigene Schaltfläche in der Space-Leiste",
+        "Eigene Schaltfläche in der Space-Leiste. Die Startseite ist ausgeblendet, solange sie keine Räume enthält.",
     "appearanceSettings.keepRoomListOpen": "Raumliste geöffnet lassen",
     "appearanceSettings.roomListStyle": "Stil der Raumliste",
     "appearanceSettings.roomListStyleHint":

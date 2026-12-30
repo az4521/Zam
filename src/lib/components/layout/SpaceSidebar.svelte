@@ -43,6 +43,7 @@
         type SpaceLayout,
     } from "$lib/matrix/client";
     import {
+        isHomeEmpty,
         roomsState,
         setActiveSpace,
         selectHome,
@@ -1412,14 +1413,16 @@
         </button>
     {/snippet}
 
-    {@render homeRailButton(
-        t("spaceSidebar.home"),
-        homeActive,
-        () => selectHome("rooms"),
-        getHomeNotifs,
-        getHomeVoice,
-        HOME_ICON_PATH,
-    )}
+    {#if homeActive || !isHomeEmpty()}
+        {@render homeRailButton(
+            t("spaceSidebar.home"),
+            homeActive,
+            () => selectHome("rooms"),
+            getHomeNotifs,
+            getHomeVoice,
+            HOME_ICON_PATH,
+        )}
+    {/if}
     {#if settingsState.splitHomeDms}
         {@render homeRailButton(
             t("spaceSidebar.directMessages"),

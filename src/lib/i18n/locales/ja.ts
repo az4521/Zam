@@ -246,7 +246,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.hideMutedUnreadDesc":
         "メンションと未読にしたルームは表示されます",
     "appearanceSettings.splitHomeDms": "ホームからダイレクトメッセージを分ける",
-    "appearanceSettings.splitHomeDmsDesc": "スペースバーに専用ボタンを表示",
+    "appearanceSettings.splitHomeDmsDesc":
+        "スペースバーに専用ボタンを表示。ルームがない間、ホームは表示されません。",
     "appearanceSettings.keepRoomListOpen": "ルーム一覧を開いたままにする",
     "appearanceSettings.roomListStyle": "ルーム一覧のスタイル",
     "appearanceSettings.roomListStyleHint":
