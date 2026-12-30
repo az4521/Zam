@@ -17,6 +17,11 @@ export default defineConfig({
         conditions: ["browser"],
         alias: {
             $lib: resolve(__dirname, "./src/lib"),
+            // Only so that tests can mock these: they need the running app.
+            $app: resolve(
+                __dirname,
+                "./node_modules/@sveltejs/kit/src/runtime/app",
+            ),
         },
     },
 });

@@ -1,5 +1,6 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
+    import { otherServersOffered } from "$lib/config";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import FullPage from "$lib/components/ui/FullPage.svelte";
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
@@ -327,13 +328,15 @@
                 <span class="flex-1 min-w-0 truncate"
                     >{@render publicRoomsLabel()}</span
                 >
-                <button
-                    type="button"
-                    onclick={() => (editingServer = !editingServer)}
-                    aria-expanded={editingServer}
-                    class="relative flex-shrink-0 text-zam-accent after:absolute after:-inset-3"
-                    >{t("roomDirectory.changeServer")}</button
-                >
+                {#if otherServersOffered()}
+                    <button
+                        type="button"
+                        onclick={() => (editingServer = !editingServer)}
+                        aria-expanded={editingServer}
+                        class="relative flex-shrink-0 text-zam-accent after:absolute after:-inset-3"
+                        >{t("roomDirectory.changeServer")}</button
+                    >
+                {/if}
             </div>
             {#if editingServer}
                 <!-- svelte-ignore a11y_autofocus -->
@@ -408,12 +411,14 @@
                 placeholder={t("roomDirectory.searchRooms")}
                 class="flex-1 min-w-0 px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
             />
-            <input
-                enterkeyhint="search"
-                bind:value={serverInput}
-                placeholder={t("roomDirectory.serverOptional")}
-                class="w-44 min-w-0 px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
-            />
+            {#if otherServersOffered()}
+                <input
+                    enterkeyhint="search"
+                    bind:value={serverInput}
+                    placeholder={t("roomDirectory.serverOptional")}
+                    class="w-44 min-w-0 px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
+                />
+            {/if}
             <button
                 onclick={search}
                 disabled={loading}

@@ -20,6 +20,10 @@ export interface RuntimeConfig {
     defaultHomeserver?: string;
     /** Pin sign-in and registration to `defaultHomeserver`. */
     disableCustomHomeserver?: boolean;
+    /** Leave registration off the login screen. */
+    disableRegistration?: boolean;
+    /** Leave out everything about other homeservers. */
+    disableFederation?: boolean;
     /** Sygnal notify endpoint web push pushers are registered against. */
     pushGatewayUrl?: string;
     /** VAPID public key; null turns web push off. */
@@ -89,6 +93,8 @@ export function parseRuntimeConfig(raw: unknown): RuntimeConfig {
     // Locking needs a server to lock to.
     if (r.disable_custom_homeserver === true && homeserver)
         out.disableCustomHomeserver = true;
+    if (r.disable_registration === true) out.disableRegistration = true;
+    if (r.disable_federation === true) out.disableFederation = true;
 
     const gateway = httpUrl(r.push_gateway_url);
     if (gateway) out.pushGatewayUrl = gateway;

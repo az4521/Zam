@@ -31,6 +31,8 @@ export interface PermEntry {
     combine?: "min" | "max";
     /** undefined = shown for both rooms and spaces. */
     scope?: "room" | "space";
+    /** Only means something in rooms shared with other homeservers. */
+    federation?: boolean;
 }
 
 export const PERMISSION_CATALOG: readonly PermEntry[] = [
@@ -220,6 +222,7 @@ export const PERMISSION_CATALOG: readonly PermEntry[] = [
         group: "room",
         labelKey: "roomSettings.perm.serverAcl",
         types: [["m.room.server_acl", "state"]],
+        federation: true,
     },
     {
         id: "pins",
@@ -301,8 +304,12 @@ const hasOwn = (o: object, k: string): boolean =>
     Object.prototype.hasOwnProperty.call(o, k);
 
 /** Visible catalog entries for a room or a space. */
-export function visibleEntries(isSpace: boolean): PermEntry[] {
+export function visibleEntries(
+    isSpace: boolean,
+    { federation = true } = {},
+): PermEntry[] {
     return PERMISSION_CATALOG.filter((e) => {
+        if (e.federation && !federation) return false;
         if (e.scope === "room" && isSpace) return false;
         if (e.scope === "space" && !isSpace) return false;
         return true;
