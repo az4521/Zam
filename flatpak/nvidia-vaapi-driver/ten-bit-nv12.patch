@@ -1,0 +1,103 @@
+Decode 10-bit video to 8-bit NV12 surfaces in NVD_LINEAR mode, for
+nvidia-vaapi-driver v0.0.18 (applied after sync-resolve.patch).
+
+Upstream decodes 10-bit 4:2:0 video (HEVC Main 10, VP9 profile 2, AV1) into P010
+surfaces. Under X11 Chromium shows a decoded frame only if NVIDIA's GBM library
+says it supports the frame's format and NVIDIA's Vulkan driver then imports it
+as a pitch-linear image. That is known to work for NV12 only, and Chromium has
+no software HEVC decoder to fall back to, so a 10-bit HEVC video ended in
+"Playback failed" (reported 2026-12-30, GTX 1650, 4K HDR HEVC in MP4).
+
+NVDEC can write a 10-bit stream out as NV12 itself. With NVD_LINEAR set, and if
+cuvidGetDecoderCaps lists that output for every 10-bit codec the GPU decodes,
+10-bit surfaces are NV12 and exported as such. Chromium takes the format from
+the exported descriptor, so these frames go the same way as 8-bit video, at half
+the video memory. The cost is the lowest two bits: slight banding is possible.
+NVD_NATIVE_10BIT=1 keeps P010. NVD_LOG=1 prints which one is used.
+
+diff -ruN --text a/src/vabackend.c b/src/vabackend.c
+--- a/src/vabackend.c
++++ b/src/vabackend.c
+@@ -644,6 +644,38 @@
+     return (videoDecodeCaps.bIsSupported == 1);
+ }
+ 
++// Whether NVDEC can write 10-bit `codec` out as 8-bit NV12. A codec the GPU
++// can't decode at 10 bits doesn't count against it.
++static bool decodesTenBitToNv12(cudaVideoCodec codec) {
++    CUVIDDECODECAPS caps = {
++        .eCodecType      = codec,
++        .eChromaFormat   = cudaVideoChromaFormat_420,
++        .nBitDepthMinus8 = 2
++    };
++    CHECK_CUDA_RESULT_RETURN(cv->cuvidGetDecoderCaps(&caps), false);
++    if (caps.bIsSupported != 1) {
++        return true;
++    }
++    LOG("10-bit codec %d: output format mask 0x%x", codec, caps.nOutputFormatMask);
++    return (caps.nOutputFormatMask & (1 << cudaVideoSurfaceFormat_NV12)) != 0;
++}
++
++// Must be called with the CUDA context current.
++static bool useNv12ForTenBit(void) {
++    if (!nvdLinearForced()) {
++        return false;
++    }
++    const char *native = getenv("NVD_NATIVE_10BIT");
++    if (native != NULL && strcmp(native, "0") != 0) {
++        return false;
++    }
++    const bool use = decodesTenBitToNv12(cudaVideoCodec_HEVC) &&
++                     decodesTenBitToNv12(cudaVideoCodec_VP9) &&
++                     decodesTenBitToNv12(cudaVideoCodec_AV1);
++    LOG("NVD_LINEAR: 10-bit video decodes to %s", use ? "NV12" : "P010");
++    return use;
++}
++
+ static void* resolveSurfaces(void *param) {
+     NVContext *ctx = (NVContext*) param;
+     NVDriver *drv = ctx->drv;
+@@ -734,6 +766,8 @@
+     NVDriver *drv = (NVDriver*) ctx->pDriverData;
+     CHECK_CUDA_RESULT_RETURN(cu->cuCtxPushCurrent(drv->cudaContext), VA_STATUS_ERROR_OPERATION_FAILED);
+ 
++    drv->tenBitAsNv12 = useNv12ForTenBit();
++
+     int profiles = 0;
+     if (doesGPUSupportCodec(cudaVideoCodec_MPEG2, 8, cudaVideoChromaFormat_420, NULL, NULL)) {
+         profile_list[profiles++] = VAProfileMPEG2Simple;
+@@ -1046,6 +1080,11 @@
+         default:
+             break;
+         }
++        // Match the surfaces nvCreateSurfaces2 makes. bitDepth stays 10: that is
++        // what the stream is, only NVDEC's output is 8-bit.
++        if (drv->tenBitAsNv12 && cfg->bitDepth == 10 && cfg->surfaceFormat == cudaVideoSurfaceFormat_P016) {
++            cfg->surfaceFormat = cudaVideoSurfaceFormat_NV12;
++        }
+     }
+ 
+     if (drv->supports444Surface) {
+@@ -1599,7 +1638,9 @@
+         bitdepth = 8;
+         break;
+     case VA_RT_FORMAT_YUV420_10:
+-        nvFormat = cudaVideoSurfaceFormat_P016;
++        // An imported surface keeps the layout its owner gave it.
++        nvFormat = drv->tenBitAsNv12 && !importSurface ? cudaVideoSurfaceFormat_NV12
++                                                       : cudaVideoSurfaceFormat_P016;
+         chromaFormat = cudaVideoChromaFormat_420;
+         bitdepth = 10;
+         break;
+diff -ruN --text a/src/vabackend.h b/src/vabackend.h
+--- a/src/vabackend.h
++++ b/src/vabackend.h
+@@ -194,6 +194,8 @@
+     bool                    useCorrectNV12Format;
+     bool                    supports16BitSurface;
+     bool                    supports444Surface;
++    // NVD_LINEAR: decode 10-bit 4:2:0 video into NV12 surfaces instead of P010.
++    bool                    tenBitAsNv12;
+     int                     cudaGpuId;
+     int                     drmFd;
+     pthread_mutex_t         exportMutex;
