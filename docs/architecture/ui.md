@@ -83,7 +83,8 @@ features rarely branch on them:
   (`viewport-fit=cover`). Every full-height surface keeps its content clear with `pt-safe` and
   `pb-safe`. `applyPreset` colours the bars.
 - **Keyboard.** Every text field sets `enterkeyhint`, and `followEnterKeyHint` makes Enter do that.
-  `aboveKeyboard` keeps sheets above the on-screen keyboard.
+  `aboveKeyboard` keeps sheets above the on-screen keyboard, and `fitAboveKeyboard` the app itself.
+  `holdBottomEdge` keeps the last lines in view when the keyboard or a growing message box takes room from a chat.
 
 ## Keyboard and back-button handling
 

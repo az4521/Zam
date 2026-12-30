@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { holdBottomEdge } from "$lib/actions/holdBottomEdge";
     import { toastDock } from "$lib/actions/toastDock.svelte";
     import HiddenMessagesHeader from "$lib/components/messages/HiddenMessagesHeader.svelte";
     import { hiddenSender } from "$lib/stores/softIgnore.svelte";
@@ -457,6 +458,7 @@
     <!-- Replies -->
     <div
         bind:this={scrollEl}
+        use:holdBottomEdge
         data-thread-scroll="true"
         onscroll={onScroll}
         class="flex-1 overflow-y-auto py-2"

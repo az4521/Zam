@@ -10,6 +10,7 @@
 <script lang="ts">
     import { policyErrorText } from "$lib/utils/policyRejection";
     import { localeInfo, t } from "$lib/i18n";
+    import { fitAboveKeyboard } from "$lib/actions/fitAboveKeyboard";
     import { onMount, untrack } from "svelte";
     import { motionOK } from "$lib/utils/motionPreference";
     import { startGameQuiet } from "$lib/gameQuiet";
@@ -3790,6 +3791,7 @@
         class="flex overflow-hidden bg-zam-background animate-fade-in"
         style="position: fixed; inset: 0; padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);"
         ontouchstart={drawerDragStart}
+        use:fitAboveKeyboard
     >
         <!-- Sync-state indicator: an unobtrusive, non-blocking floating pill (see
              ReconnectPill) instead of a full-width bar that overlaid the header

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { holdBottomEdge } from "$lib/actions/holdBottomEdge";
     import { toastDock } from "$lib/actions/toastDock.svelte";
     import MenuAttentionDot from "$lib/components/layout/MenuAttentionDot.svelte";
     import PingBadge from "$lib/components/ui/PingBadge.svelte";
@@ -4520,6 +4521,8 @@
         <div
             bind:this={scrollEl}
             data-zam-region="timeline"
+            use:holdBottomEdge={() =>
+                jumpingToEventId !== null || intervalId !== undefined}
             onscroll={onScroll}
             ontouchstart={stopScrollIntoView}
             role="log"
