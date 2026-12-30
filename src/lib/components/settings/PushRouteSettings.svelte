@@ -5,7 +5,7 @@
     import { switchPushRoute } from "$lib/push";
     import { pushRouteState } from "$lib/pushRoutes.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
-    import { Lock, LockOpen } from "lucide-svelte";
+    import { Lock, LockOpen, ShieldHalf } from "lucide-svelte";
     import { t } from "$lib/i18n";
     import {
         fixedHops,
@@ -185,7 +185,16 @@
             {t("pushRoute.inUse")}
         </p>
         <p class="flex items-start gap-1.5 text-sm mb-2">
-            {@render lock(protection !== "none", 16)}
+            {#if protection === "partial"}
+                <!-- Not the closed lock: one server can read the pushes. -->
+                <ShieldHalf
+                    size={16}
+                    class="mt-0.5 flex-shrink-0 text-zam-warning"
+                    aria-hidden="true"
+                />
+            {:else}
+                {@render lock(protection === "full", 16)}
+            {/if}
             <span class="text-zam-textPrimary">
                 {#if protection === "full"}
                     {t("pushRoute.encryptedFull")}
