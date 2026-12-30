@@ -274,17 +274,38 @@ export async function prepareBundleFromBytes(
     return { name, file };
 }
 
-/** Downloads and decrypts a bundle's HTML. Throws if the integrity hash fails. */
+// The last few bundles' HTML, so reopening a widget does not download it again.
+// Keyed by the ciphertext's hash with its key: a changed file is a new entry.
+const BUNDLE_CACHE_MAX = 4;
+const bundleHtmlCache = new Map<string, string>();
+
+/** Downloads and decrypts a bundle's HTML, or gives the copy kept from an
+ *  earlier open. Throws if the integrity hash fails. */
 export async function loadWidgetBundleHtml(
     bundle: WidgetBundleRef,
     signal?: AbortSignal,
 ): Promise<string> {
+    const { url, hashes, key, iv } = bundle.file;
+    const cacheKey = [url, hashes.sha256, key.k, iv].join("|");
+    const cached = bundleHtmlCache.get(cacheKey);
+    if (cached !== undefined) {
+        bundleHtmlCache.delete(cacheKey);
+        bundleHtmlCache.set(cacheKey, cached);
+        return cached;
+    }
     const bytes = await fetchDecryptedBytes(
         bundle.file,
         BUNDLE_MAX_BYTES,
         signal,
     );
-    return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+    const html = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+    bundleHtmlCache.set(cacheKey, html);
+    while (bundleHtmlCache.size > BUNDLE_CACHE_MAX) {
+        const oldest = bundleHtmlCache.keys().next().value;
+        if (oldest === undefined) break;
+        bundleHtmlCache.delete(oldest);
+    }
+    return html;
 }
 
 /**

@@ -9,6 +9,9 @@ native MatrixRTC calls, and de-duplicates the two state types (`m.widget` wins).
 The iframe URL is built by `buildWidgetUrl`, which fills the `$matrix_*` and `$org.matrix.msc*`
 template variables and the widget's own data keys, then sets `widgetId` and `parentUrl`.
 
+The HTML of the last few bundle widgets opened is kept in memory (`loadWidgetBundleHtml`), so opening one
+again needs no download.
+
 Consent and capabilities: opening a widget asks the user to load it. The widget then asks for
 capabilities, and the driver in `matrix/widgetHost.ts` offers only those it supports (unsupported
 capabilities, if any, are filtered out before the prompt; delayed and sticky events, RTC
