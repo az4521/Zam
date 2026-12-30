@@ -2077,8 +2077,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Criptografada, mas a retransmissão pode ler seus pushes.",
     "pushRoute.encryptedNone":
         "Sem criptografia. Todos os servidores no caminho podem ler seus pushes.",
-    "pushRoute.hopEncrypted": "Criptografado aqui",
-    "pushRoute.hopNotEncrypted": "Sem criptografia aqui",
+    "pushRoute.hopEncrypted": "Não pode ler seus pushes",
+    "pushRoute.hopNotEncrypted": "Pode ler seus pushes",
     "pushRoute.hopServer": "Seu servidor",
     "pushRoute.hopRelay": "Retransmissão",
     "pushRoute.hopGateway": "Gateway Matrix",
@@ -2086,7 +2086,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pushRoute.hopDevice": "Este dispositivo",
     "pushRoute.seesServer": "Envia o push e sabe o que há nele",
     "pushRoute.seesDevice": "Abre o push",
-    "pushRoute.seesIds": "Pode ler os IDs, o número e a etiqueta",
+    "pushRoute.seesIds": "Vê os IDs, o número e a etiqueta",
     "pushRoute.seesSealed": "Só vê quando é enviado e o tamanho",
     "pushRoute.confirming":
         "Aguardando um push de teste do seu servidor. Isso leva até um minuto.",

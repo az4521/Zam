@@ -1960,8 +1960,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Verschlüsselt, aber das Relay kann deine Pushes lesen.",
     "pushRoute.encryptedNone":
         "Nicht verschlüsselt. Jeder Server dazwischen kann deine Pushes lesen.",
-    "pushRoute.hopEncrypted": "Hier verschlüsselt",
-    "pushRoute.hopNotEncrypted": "Hier nicht verschlüsselt",
+    "pushRoute.hopEncrypted": "Kann deine Pushes nicht lesen",
+    "pushRoute.hopNotEncrypted": "Kann deine Pushes lesen",
     "pushRoute.hopServer": "Dein Homeserver",
     "pushRoute.hopRelay": "Relay",
     "pushRoute.hopGateway": "Matrix-Gateway",
@@ -1969,7 +1969,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pushRoute.hopDevice": "Dieses Gerät",
     "pushRoute.seesServer": "Sendet den Push und kennt seinen Inhalt",
     "pushRoute.seesDevice": "Öffnet den Push",
-    "pushRoute.seesIds": "Kann die IDs, die Anzahl und die Kennung lesen",
+    "pushRoute.seesIds": "Sieht die IDs, die Anzahl und die Kennung",
     "pushRoute.seesSealed":
         "Sieht nur, wann er gesendet wird und wie groß er ist",
     "pushRoute.confirming":

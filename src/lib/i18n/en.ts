@@ -2049,8 +2049,8 @@ export const en = {
         "Encrypted, but the relay can read your pushes.",
     "pushRoute.encryptedNone":
         "Not encrypted. Every server in between can read your pushes.",
-    "pushRoute.hopEncrypted": "Encrypted here",
-    "pushRoute.hopNotEncrypted": "Not encrypted here",
+    "pushRoute.hopEncrypted": "Can't read your pushes",
+    "pushRoute.hopNotEncrypted": "Can read your pushes",
     "pushRoute.hopServer": "Your homeserver",
     "pushRoute.hopRelay": "Relay",
     "pushRoute.hopGateway": "Matrix gateway",
@@ -2058,7 +2058,7 @@ export const en = {
     "pushRoute.hopDevice": "This device",
     "pushRoute.seesServer": "Sends the push and knows what is in it",
     "pushRoute.seesDevice": "Opens the push",
-    "pushRoute.seesIds": "Can read the ids, the count and the tag",
+    "pushRoute.seesIds": "Sees the ids, the count and the tag",
     "pushRoute.seesSealed": "Sees only when it is sent and how big it is",
     "pushRoute.confirming":
         "Waiting for a test push from your homeserver. This takes up to a minute.",

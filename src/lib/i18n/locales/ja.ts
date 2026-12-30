@@ -1844,8 +1844,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "暗号化されていますが、中継はプッシュを読めます。",
     "pushRoute.encryptedNone":
         "暗号化されていません。途中のすべてのサーバーがプッシュを読めます。",
-    "pushRoute.hopEncrypted": "ここでは暗号化されています",
-    "pushRoute.hopNotEncrypted": "ここでは暗号化されていません",
+    "pushRoute.hopEncrypted": "プッシュを読めません",
+    "pushRoute.hopNotEncrypted": "プッシュを読めます",
     "pushRoute.hopServer": "ホームサーバー",
     "pushRoute.hopRelay": "中継",
     "pushRoute.hopGateway": "Matrix ゲートウェイ",
@@ -1853,7 +1853,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pushRoute.hopDevice": "この端末",
     "pushRoute.seesServer": "プッシュの送信元で、内容を知っています",
     "pushRoute.seesDevice": "プッシュを開きます",
-    "pushRoute.seesIds": "ID、未読数、タグを読めます",
+    "pushRoute.seesIds": "ID、未読数、タグがわかります",
     "pushRoute.seesSealed": "送信時刻とサイズだけがわかります",
     "pushRoute.confirming":
         "ホームサーバーからのテストプッシュを待っています。最大 1 分かかります。",

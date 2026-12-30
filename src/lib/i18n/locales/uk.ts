@@ -2107,8 +2107,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Зашифровано, але ретранслятор може прочитати ваші push.",
     "pushRoute.encryptedNone":
         "Не зашифровано. Усі сервери дорогою можуть прочитати ваші push.",
-    "pushRoute.hopEncrypted": "Тут зашифровано",
-    "pushRoute.hopNotEncrypted": "Тут не зашифровано",
+    "pushRoute.hopEncrypted": "Не може прочитати ваші push",
+    "pushRoute.hopNotEncrypted": "Може прочитати ваші push",
     "pushRoute.hopServer": "Ваш сервер",
     "pushRoute.hopRelay": "Ретранслятор",
     "pushRoute.hopGateway": "Шлюз Matrix",
@@ -2116,7 +2116,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pushRoute.hopDevice": "Цей пристрій",
     "pushRoute.seesServer": "Надсилає push і знає, що в ньому",
     "pushRoute.seesDevice": "Відкриває push",
-    "pushRoute.seesIds": "Може прочитати ID, кількість і мітку",
+    "pushRoute.seesIds": "Бачить ID, кількість і мітку",
     "pushRoute.seesSealed": "Бачить лише час надсилання та розмір",
     "pushRoute.confirming":
         "Очікування перевірного push від вашого сервера. Це триває до хвилини.",

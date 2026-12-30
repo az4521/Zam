@@ -1976,8 +1976,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Cifrada, pero el relay puede leer tus avisos.",
     "pushRoute.encryptedNone":
         "Sin cifrar. Todos los servidores intermedios pueden leer tus avisos.",
-    "pushRoute.hopEncrypted": "Cifrado aquí",
-    "pushRoute.hopNotEncrypted": "Sin cifrar aquí",
+    "pushRoute.hopEncrypted": "No puede leer tus avisos",
+    "pushRoute.hopNotEncrypted": "Puede leer tus avisos",
     "pushRoute.hopServer": "Tu servidor",
     "pushRoute.hopRelay": "Relay",
     "pushRoute.hopGateway": "Pasarela Matrix",
@@ -1985,8 +1985,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pushRoute.hopDevice": "Este dispositivo",
     "pushRoute.seesServer": "Envía el aviso y sabe qué contiene",
     "pushRoute.seesDevice": "Abre el aviso",
-    "pushRoute.seesIds":
-        "Puede leer los identificadores, el número y la etiqueta",
+    "pushRoute.seesIds": "Ve los identificadores, el número y la etiqueta",
     "pushRoute.seesSealed": "Solo ve cuándo se envía y su tamaño",
     "pushRoute.confirming":
         "Esperando un aviso de prueba de tu servidor. Tarda hasta un minuto.",

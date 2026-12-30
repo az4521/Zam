@@ -1947,8 +1947,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pushRoute.encryptedPartial": "Chiffré, mais le relais peut lire vos push.",
     "pushRoute.encryptedNone":
         "Non chiffré. Tous les serveurs intermédiaires peuvent lire vos push.",
-    "pushRoute.hopEncrypted": "Chiffré ici",
-    "pushRoute.hopNotEncrypted": "Non chiffré ici",
+    "pushRoute.hopEncrypted": "Ne peut pas lire vos push",
+    "pushRoute.hopNotEncrypted": "Peut lire vos push",
     "pushRoute.hopServer": "Votre serveur",
     "pushRoute.hopRelay": "Relais",
     "pushRoute.hopGateway": "Passerelle Matrix",
@@ -1956,7 +1956,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pushRoute.hopDevice": "Cet appareil",
     "pushRoute.seesServer": "Envoie le push et connaît son contenu",
     "pushRoute.seesDevice": "Ouvre le push",
-    "pushRoute.seesIds": "Peut lire les identifiants, le nombre et l’étiquette",
+    "pushRoute.seesIds": "Voit les identifiants, le nombre et l’étiquette",
     "pushRoute.seesSealed": "Voit seulement quand il est envoyé et sa taille",
     "pushRoute.confirming":
         "En attente d’un push de test de votre serveur. Cela prend jusqu’à une minute.",
