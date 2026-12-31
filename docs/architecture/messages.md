@@ -65,6 +65,7 @@ build has no H.264 decoder.
 An image sequence (`.avcs`, `.heics`) is an MP4 whose track is marked `pict` instead of `vide`, so it
 is not re-encoded. `displayMsgtype` shows it as `m.video`, also when it was sent as `m.file` with a
 generic type; `MessageVideo` plays it like a GIF video, and `attachAuthedVideo` relabels the
-downloaded bytes (`utils/heifSequence.ts`). Saving still gives the original file. A `.heics` in a
+downloaded bytes (`utils/heifSequence.ts`). The file says how often it plays
+(its repeating edit list), and `attachAuthedVideo` follows that. Saving still gives the original file. A `.heics` in a
 browser without HEVC video falls back to the still path. Sequences can't be starred, since the event
 the picker would send is not a playable video for other clients.

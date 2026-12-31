@@ -68,26 +68,75 @@ function writeDuration(
     } else view.setUint32(at, Math.min(value, 0xffffffff));
 }
 
+/** The edit list of a sequence that is to be repeated, or null. */
+function repeatingEdits(bytes: Uint8Array, trak: IsoBox): IsoBox | null {
+    const elst = findBox(bytes, trak, "edts", "elst");
+    if (!elst || elst.body + 4 > elst.end) return null;
+    return (bytes[elst.body + 3] & 1) === 1 ? elst : null;
+}
+
+/** How long the edit list is, in the movie's timescale. */
+function editsDuration(bytes: Uint8Array, elst: IsoBox): number {
+    if (elst.body + 8 > elst.end) return 0;
+    const view = viewOf(bytes);
+    const wide = bytes[elst.body] === 1;
+    const size = wide ? 20 : 12;
+    const count = view.getUint32(elst.body + 4);
+    let total = 0;
+    for (let i = 0, at = elst.body + 8; i < count; i++, at += size) {
+        if (at + size > elst.end) break;
+        total += readDuration(view, at, wide);
+    }
+    return total;
+}
+
 /**
- * A sequence may say how often to repeat with a repeating edit list, and then
- * its duration counts every repeat, or is endless. The player loops by itself
- * and needs the length of one round.
+ * How many times a sequence is meant to play. Without a repeating edit list it
+ * plays once. With one, the track's duration covers all the rounds, and all
+ * ones stands for no end.
  */
-function dropRepeats(bytes: Uint8Array, moov: IsoBox, trak: IsoBox): void {
-    const edts = findBox(bytes, trak, "edts");
-    const elst = edts && findBox(bytes, edts, "elst");
-    if (!edts || !elst || elst.body + 4 > elst.end) return;
-    if ((bytes[elst.body + 3] & 1) === 0) return;
+function sequencePlays(bytes: Uint8Array, moov: IsoBox, trak: IsoBox): number {
+    const elst = repeatingEdits(bytes, trak);
+    if (!elst) return 1;
+    const view = viewOf(bytes);
+    const track = timing(bytes, findBox(bytes, trak, "tkhd"), true);
+    if (!track) return Infinity;
+    const total = readDuration(view, track.durationAt, track.wide);
+    const endless = track.wide ? 2 ** 64 : 0xffffffff;
+    if (total === 0 || total >= endless) return Infinity;
+    const round =
+        editsDuration(bytes, elst) || roundDuration(bytes, moov, trak);
+    return round ? Math.max(1, Math.round(total / round)) : Infinity;
+}
+
+/** The length of the pictures themselves, in the movie's timescale. */
+function roundDuration(
+    bytes: Uint8Array,
+    moov: IsoBox,
+    trak: IsoBox,
+): number | null {
     const view = viewOf(bytes);
     const media = timing(bytes, findBox(bytes, trak, "mdia", "mdhd"));
     const movie = timing(bytes, findBox(bytes, moov, "mvhd"));
-    const track = timing(bytes, findBox(bytes, trak, "tkhd"), true);
-    if (!media || !movie || !track) return;
-    const mediaScale = view.getUint32(media.scaleAt);
-    if (!mediaScale) return;
+    const mediaScale = media && view.getUint32(media.scaleAt);
+    if (!media || !movie || !mediaScale) return null;
     const seconds =
         readDuration(view, media.durationAt, media.wide) / mediaScale;
-    const duration = Math.round(seconds * view.getUint32(movie.scaleAt));
+    return Math.round(seconds * view.getUint32(movie.scaleAt));
+}
+
+/**
+ * With a repeating edit list, the duration counts every repeat, or is endless.
+ * The player repeats by itself and needs the length of one round.
+ */
+function dropRepeats(bytes: Uint8Array, moov: IsoBox, trak: IsoBox): void {
+    const edts = findBox(bytes, trak, "edts");
+    if (!edts || !repeatingEdits(bytes, trak)) return;
+    const view = viewOf(bytes);
+    const movie = timing(bytes, findBox(bytes, moov, "mvhd"));
+    const track = timing(bytes, findBox(bytes, trak, "tkhd"), true);
+    const duration = roundDuration(bytes, moov, trak);
+    if (!movie || !track || duration === null) return;
     writeDuration(view, movie.durationAt, movie.wide, duration);
     writeDuration(view, track.durationAt, track.wide, duration);
     writeFourcc(bytes, edts.start + 4, "free");
@@ -95,14 +144,16 @@ function dropRepeats(bytes: Uint8Array, moov: IsoBox, trak: IsoBox): void {
 
 /**
  * Relabel a HEIF image sequence as an MP4 video, changing `bytes` in place.
- * Box sizes stay as they are, so no offset moves. False, with nothing
- * changed, when `bytes` are not a sequence.
+ * Box sizes stay as they are, so no offset moves. Returns how many times to
+ * play it (Infinity: loop), or 0, with nothing changed, when `bytes` are not a
+ * sequence.
  */
-export function heifSequenceToMp4(bytes: Uint8Array): boolean {
-    if (!isHeifBytes(bytes)) return false;
+export function heifSequenceToMp4(bytes: Uint8Array): number {
+    if (!isHeifBytes(bytes)) return 0;
     const found = pictureTrack(bytes);
-    if (!found) return false;
+    if (!found) return 0;
     const { moov, trak, hdlr } = found;
+    const plays = sequencePlays(bytes, moov, trak);
     dropRepeats(bytes, moov, trak);
     writeFourcc(bytes, hdlr.body + 8, "vide");
     const tkhd = findBox(bytes, trak, "tkhd");
@@ -117,19 +168,20 @@ export function heifSequenceToMp4(bytes: Uint8Array): boolean {
             writeFourcc(bytes, box.start + 4, "free");
         }
     }
-    return true;
+    return plays;
 }
 
-/** The parts of a downloaded sequence as a playable MP4, or null when they
- *  are something else. */
+/** The parts of a downloaded sequence as a playable MP4 and how many times to
+ *  play it, or null when they are something else. */
 export async function heifSequenceVideo(
     parts: BlobPart[],
-): Promise<Blob | null> {
+): Promise<{ video: Blob; plays: number } | null> {
     const whole = new Blob(parts);
     const head = new Uint8Array(await whole.slice(0, 64).arrayBuffer());
     if (!isHeifBytes(head)) return null;
     const bytes = new Uint8Array(await whole.arrayBuffer());
-    return heifSequenceToMp4(bytes)
-        ? new Blob([bytes], { type: "video/mp4" })
+    const plays = heifSequenceToMp4(bytes);
+    return plays
+        ? { video: new Blob([bytes], { type: "video/mp4" }), plays }
         : null;
 }

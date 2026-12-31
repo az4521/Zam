@@ -416,15 +416,29 @@ export function attachAuthedVideo(
         }
     }
 
+    /** Play as many times as the file says, whatever the element's `loop`. */
+    function repeatPlayback(plays: number) {
+        video.loop = plays === Infinity;
+        let left = plays - 1;
+        const onEnded = () => {
+            if (left-- <= 0) return;
+            video.currentTime = 0;
+            void video.play()?.catch(() => {});
+        };
+        video.addEventListener("ended", onEnded);
+        cleanups.push(() => video.removeEventListener("ended", onEnded));
+    }
+
     async function playAsBlob(reader: ChunkReader | null, parts: BlobPart[]) {
         if (reader) await readAll(reader, parts);
         if (disposed) return;
         // A HEIF image sequence only plays once relabelled as a video.
         const sequence = await heifSequenceVideo(parts);
         if (disposed) return;
+        if (sequence) repeatPlayback(sequence.plays);
         setSrc(
             URL.createObjectURL(
-                sequence ??
+                sequence?.video ??
                     new Blob(parts, {
                         type: safeAttachmentMimeType(
                             opts.mimetype ?? undefined,
