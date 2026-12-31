@@ -9,7 +9,11 @@ import {
     type MatrixClient,
 } from "matrix-js-sdk";
 import { installSharedReEmitter } from "./sharedReEmitter";
-import { installEditSelection, patchEventMapper } from "./editDelivery";
+import {
+    installEditSelection,
+    loadNewestEdit,
+    patchEventMapper,
+} from "./editDelivery";
 import { editToApply } from "$lib/utils/bundledEdit";
 
 const ROOM_ID = "!room:example.org";
@@ -148,5 +152,95 @@ describe("which edit is applied", () => {
         copy.makeReplaced(newest!);
         expect(copy.getContent().body).toBe("new");
         expect(editToApply(room.relations, copy)).toBeNull();
+    });
+});
+
+describe("edits with the same time", () => {
+    it.each([
+        [["$e1", "$e2", "$e3"]],
+        [["$e3", "$e2", "$e1"]],
+        [["$e2", "$e3", "$e1"]],
+    ])("shows the largest event id when they arrive as %j", async (order) => {
+        const { client, room } = setup();
+        const map = client.getEventMapper();
+        const target = map(message("$target", 1));
+        await live(room, target);
+        for (const id of order) await live(room, map(edit(id, 5, id)));
+        await settle();
+        expect(target.getContent().body).toBe("$e3");
+    });
+});
+
+describe("loading the newest edit", () => {
+    function serving(client: MatrixClient, ...edits: Partial<IEvent>[]) {
+        const fetchRelations = vi.fn(async () => ({ chunk: edits }));
+        (client as unknown as Record<string, unknown>).fetchRelations =
+            fetchRelations;
+        return fetchRelations;
+    }
+
+    it("shows the newest edit, not the older one that was loaded", async () => {
+        const { client, room } = setup();
+        const map = client.getEventMapper();
+        const target = map(message("$target", 1));
+        await live(room, target, map(edit("$e1", 3, "first")));
+        await settle();
+        expect(target.getContent().body).toBe("first");
+        serving(client, edit("$e2", 9, "newest"), edit("$e1", 3, "first"));
+        const replaced = vi.fn();
+        client.on(MatrixEventEvent.Replaced as never, replaced as never);
+        await loadNewestEdit(client, room, target, () => true);
+        expect(target.getContent().body).toBe("newest");
+        expect(replaced).toHaveBeenCalled();
+    });
+
+    it("also for a copy the room does not hold, such as a reply target", async () => {
+        const { client, room } = setup();
+        const copy = client.getEventMapper()(message("$target", 1));
+        serving(client, edit("$e2", 9, "newest"));
+        await loadNewestEdit(client, room, copy, () => true);
+        expect(copy.getContent().body).toBe("newest");
+    });
+
+    it("applies nothing once the account has changed", async () => {
+        const { client, room } = setup();
+        const copy = client.getEventMapper()(message("$target", 1));
+        serving(client, edit("$e2", 9, "newest"));
+        await loadNewestEdit(client, room, copy, () => false);
+        expect(copy.getContent().body).toBe("original");
+    });
+});
+
+describe("our own edit whose copy from sync was missed", () => {
+    /** Send an edit that the server acknowledges `ago` ms before now. */
+    async function sentEdit(ago: number) {
+        const { client, room } = setup();
+        const map = client.getEventMapper();
+        const now = Date.now();
+        const target = map(message("$target", now - 1e6));
+        await live(room, target);
+        const echo = new MatrixEvent(edit("~r:tx", now - ago, "first"));
+        echo.setStatus(EventStatus.SENDING);
+        echo.setTxnId("tx");
+        room.addPendingEvent(echo, "tx");
+        room.updatePendingEvent(echo, EventStatus.SENT, "$e1");
+        await settle();
+        expect(target.getContent().body).toBe("first");
+        return { room, map, target, now };
+    }
+
+    it("does not win over a later edit for good", async () => {
+        const { room, map, target, now } = await sentEdit(120_000);
+        await live(room, map(edit("$e2", now, "second")));
+        await settle();
+        expect(target.getContent().body).toBe("second");
+    });
+
+    it("gives way at once when its copy came without a transaction id", async () => {
+        const { room, map, target, now } = await sentEdit(10);
+        room.relations.aggregateChildEvent(map(edit("$e1", now - 10, "first")));
+        await live(room, map(edit("$e2", now, "second")));
+        await settle();
+        expect(target.getContent().body).toBe("second");
     });
 });

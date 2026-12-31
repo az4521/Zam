@@ -20,26 +20,42 @@ export interface EditRelations {
     getAllChildEventsForEvent(eventId: string): MatrixEvent[];
 }
 
+/** How long an acknowledged edit of ours waits for its copy from sync. */
+const SENT_ECHO_MS = 60_000;
+
 /**
  * Whether an edit of ours is still on its way. Its timestamp is this device's
  * clock, which cannot be compared with the server's, so it counts as newer
- * than every edit the server has. A failed one ("not_sent") does not.
+ * than every edit the server has. A failed one ("not_sent") does not. Nor does
+ * one the server acknowledged a while ago: its copy from sync was missed (a
+ * gap, no transaction id), and it would win over every later edit for good.
  */
 function isOnItsWay(edit: MatrixEvent): boolean {
+    if (edit.status === "sent")
+        return Math.abs(Date.now() - edit.getTs()) < SENT_ECHO_MS;
     return !!edit.status && edit.status !== "not_sent";
 }
 
 /**
  * The edit of `target` to show: the newest one by its sender, and of two with
- * the same time the one that came last. Null when there is none.
+ * the same time the one with the larger event id, as the spec and servers have
+ * it. The order edits arrive in says nothing: history comes newest first. Two
+ * of our own that are still being sent keep the order they were made in. Null
+ * when there is none.
  */
 export function newestEdit(
     target: MatrixEvent,
     edits: readonly MatrixEvent[],
 ): MatrixEvent | null {
     let newest: MatrixEvent | null = null;
+    // Ours can be here twice, when the server's copy could not be matched to
+    // it. The server's has the right time.
+    const fromServer = new Set(
+        edits.filter((e) => !e.status).map((e) => e.getId()),
+    );
     for (const edit of edits) {
         if (
+            (edit.status && fromServer.has(edit.getId())) ||
             edit.getSender() !== target.getSender() ||
             edit.isRedacted() ||
             edit.status === "cancelled"
@@ -50,6 +66,12 @@ export function newestEdit(
             if (onItsWay !== isOnItsWay(newest)) {
                 if (!onItsWay) continue;
             } else if (edit.getTs() < newest.getTs()) continue;
+            else if (
+                !onItsWay &&
+                edit.getTs() === newest.getTs() &&
+                (edit.getId() ?? "") < (newest.getId() ?? "")
+            )
+                continue;
         }
         newest = edit;
     }

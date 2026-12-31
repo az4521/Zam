@@ -184,6 +184,7 @@
         getShownUnreadInfo,
         getThreadName,
         getStickerAttachments,
+        hydrateNewestEdit,
         hydrateStickerAttachments,
         getHomeserverBaseUrl,
         getRoomDisplayName,
@@ -1381,6 +1382,12 @@
         if (!canReceiveStickers) return;
         return untrack(() => hydrateStickerAttachments(currentRoom, currentId));
     });
+    $effect(() => {
+        const currentRoom = room;
+        const currentEvent = event;
+        if (isPending || isFailed) return;
+        return untrack(() => hydrateNewestEdit(currentRoom, currentEvent));
+    });
     const isStickerDropTarget = $derived(
         stickerDragState.active?.hoveredEventId === eventId,
     );
@@ -2162,6 +2169,8 @@
         // timelineTick (crypto.ts), so reading it here re-derives the body then —
         // without it the row stays on the "unavailable" fallback until a reload.
         void messagesState.timelineTick;
+        // An edit of the target bumps only this one.
+        void reactionTick;
         if (!replyTarget) return null;
         // Parents with no text of their own get a type placeholder instead of
         // falling through to "Original message unavailable".

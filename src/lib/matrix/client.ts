@@ -84,6 +84,7 @@ import { DecryptionFailureCode } from "matrix-js-sdk/lib/crypto-api";
 import { installSharedReEmitter } from "$lib/matrix/sharedReEmitter";
 import {
     installEditSelection,
+    loadNewestEdit,
     patchEventMapper,
 } from "$lib/matrix/editDelivery";
 import {
@@ -2158,7 +2159,12 @@ export async function startSync(
         owner,
         readOwner,
         (room: Room | undefined) => {
-            if (room) gappyStickerRooms.add(room.roomId);
+            if (!room) return;
+            gappyStickerRooms.add(room.roomId);
+            timelineResets.set(
+                room.roomId,
+                (timelineResets.get(room.roomId) ?? 0) + 1,
+            );
         },
     );
     client.on(
@@ -2483,6 +2489,16 @@ function applyEditsInJumpViews(): void {
         timelineSet?: EventTimelineSet,
         targetEvent?: MatrixEvent,
     ): Promise<void> | void {
+        // Here and not on RoomEvent.Timeline: an edit whose message is not
+        // loaded is put in no timeline.
+        void editFetchedCopy(event);
+        // Nor is anything else sure to decrypt it then (or in a thread), and
+        // the SDK holds an edit back until it is decrypted.
+        if (
+            event.getRelation()?.rel_type === "m.replace" &&
+            event.shouldAttemptDecryption()
+        )
+            void matrixClient?.decryptEventIfNeeded(event).catch(() => {});
         if (!targetEvent) {
             const target = jumpViewOnlyTarget(
                 this.room ?? timelineSet?.room,
@@ -9848,6 +9864,7 @@ export async function jumpBackwardViaIndex(
             room.relations.aggregateChildEvent(rel);
         }
         gappyStickerRooms.add(room.roomId);
+        skippedHistoryRooms.add(room.roomId);
         await awaitBatchDecryption(liveClient, timelineEvents);
         return {
             jumped: true,
@@ -9893,9 +9910,49 @@ const MAX_SINGLE_EVENT_CACHE = 500;
 const singleEventCache = new Map<string, Promise<MatrixEvent | null>>();
 onSessionTeardown(() => singleEventCache.clear());
 
+/** Longest a fetched message waits for its newest edit. */
+const SINGLE_EVENT_EDIT_MS = 2000;
+
+/** Whether an edit of this event would change what is shown. */
+function canHaveEdits(event: MatrixEvent): boolean {
+    return (
+        !!event.getId()?.startsWith("$") &&
+        !event.isState() &&
+        !event.isRedacted() &&
+        event.getType() !== "m.sticker"
+    );
+}
+
+/** Give a message fetched on its own its newest edit. Never rejects. */
+async function applyNewestEdit(event: MatrixEvent): Promise<void> {
+    const owner = captureClient();
+    const room = owner.client.getRoom(event.getRoomId());
+    if (!room || !canHaveEdits(event)) return;
+    await loadNewestEdit(
+        owner.client,
+        room,
+        event,
+        () => !!ownedClient(owner),
+    ).catch((err) => console.warn("Could not load a message's edits:", err));
+}
+
+/** Apply an edit from sync to the fetched copy of its message, if any. */
+async function editFetchedCopy(edit: MatrixEvent): Promise<void> {
+    const client = matrixClient;
+    const rel = edit.getRelation();
+    if (!client || rel?.rel_type !== "m.replace" || !rel.event_id) return;
+    const cached = singleEventCache.get(`${edit.getRoomId()}|${rel.event_id}`);
+    if (!cached) return;
+    await client.decryptEventIfNeeded(edit).catch(() => {});
+    const copy = await cached;
+    if (copy) applyKnownEdits([copy]);
+}
+
 export function fetchSingleEvent(
     roomId: string,
     eventId: string,
+    // Off where the message has only just been sent (a push).
+    opts: { newestEdit?: boolean } = {},
 ): Promise<MatrixEvent | null> {
     if (!matrixClient) return Promise.resolve(null);
     const key = `${roomId}|${eventId}`;
@@ -9922,6 +9979,14 @@ export function fetchSingleEvent(
                 singleEventCache.get(key) === promise
             ) {
                 singleEventCache.delete(key);
+            }
+            if (opts.newestEdit !== false) {
+                // A slow answer must not hold up the message; the edit is
+                // applied to it when it comes.
+                await Promise.race([
+                    applyNewestEdit(ev),
+                    new Promise((r) => setTimeout(r, SINGLE_EVENT_EDIT_MS)),
+                ]);
             }
             return ev;
         })
@@ -15764,6 +15829,11 @@ function decryptStickerRelationsOnMap(client: MatrixClient): void {
 }
 
 const gappyStickerRooms = new Set<string>();
+/** Timeline resets per room: edits may have been missed at each. */
+const timelineResets = new Map<string, number>();
+/** Rooms whose live chain has a hole, left by jumpBackwardViaIndex. */
+const skippedHistoryRooms = new Set<string>();
+const editHydrator = createStickerRelationHydrator();
 const stickerHydrator = createStickerRelationHydrator();
 const MAX_HYDRATED_STICKER_EVENTS = 1000;
 const hydratedStickerEvents = new Map<string, MatrixEvent>();
@@ -15791,9 +15861,51 @@ function notifyStickerHydrationListeners(event: MatrixEvent, room: Room): void {
 
 onSessionTeardown(() => {
     gappyStickerRooms.clear();
+    timelineResets.clear();
+    skippedHistoryRooms.clear();
+    editHydrator.clear();
     stickerHydrator.clear();
     hydratedStickerEvents.clear();
 });
+
+/**
+ * Fetch the newest edit of a message on screen when the loaded history may
+ * lack it (a jump view, unread messages, a thread, skipped history), whether or
+ * not the server bundles edits. Without it such a message can show an older
+ * edit, or none.
+ * Returns a cleanup callback that cancels a still-queued request.
+ */
+export function hydrateNewestEdit(room: Room, event: MatrixEvent): () => void {
+    const client = matrixClient;
+    const eventId = event.getId();
+    if (!client || !eventId || !canHaveEdits(event)) return () => {};
+    if (isRoomCachedOnly(room.roomId)) return () => {};
+    // Without a jump over history, the live chain holds everything after the
+    // message, so also its edits.
+    if (
+        isInLiveTimeline(room, eventId) &&
+        !skippedHistoryRooms.has(room.roomId)
+    )
+        return () => {};
+
+    const owner = captureClient();
+    const key = `${room.roomId}\0${eventId}\0${timelineResets.get(room.roomId) ?? 0}`;
+    return editHydrator.schedule(key, async () => {
+        if (!ownedClient(owner)) return "retry";
+        try {
+            await loadNewestEdit(
+                owner.client,
+                room,
+                event,
+                () => !!ownedClient(owner),
+            );
+            return "done";
+        } catch (err) {
+            console.warn("Could not load a message's edits:", err);
+            return "retry";
+        }
+    });
+}
 
 /**
  * Fetch and aggregate `moe.crafty.matrix.sticker_attachment` relations for

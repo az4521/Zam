@@ -69,3 +69,11 @@ downloaded bytes (`utils/heifSequence.ts`). The file says how often it plays
 (its repeating edit list), and `attachAuthedVideo` follows that. Saving still gives the original file. A `.heics` in a
 browser without HEVC video falls back to the still path. Sequences can't be starred, since the event
 the picker would send is not a playable video for other clients.
+
+**Edits.** The edit to show is the one with the latest server time, and of two with the same time the one with the
+larger event id (`newestEdit`), never the one that arrived last. An edit of ours that is still being sent wins over
+those, but only for a minute after the server has it: its copy from sync can be missed. Don't rely on the server to
+say that a message has a newer edit than those loaded (tuwunel doesn't bundle edits by default). Where the loaded
+history may lack some (a jump view, unread messages, a thread, skipped history, a fetched reply target)
+`loadNewestEdit` asks for them. An edit whose message is not loaded is in no timeline and fires no
+`RoomEvent.Timeline`; it does pass through `RelationsContainer.aggregateChildEvent`.

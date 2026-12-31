@@ -11,6 +11,7 @@
 //    edit older than the bundled one, even once that one is deleted.
 
 import {
+    Direction,
     MatrixEventEvent,
     type IEvent,
     type MatrixClient,
@@ -18,7 +19,11 @@ import {
     type Room,
 } from "matrix-js-sdk";
 import { Relations } from "matrix-js-sdk/lib/models/relations";
-import { aggregateBundledEdit, newestEdit } from "$lib/utils/bundledEdit";
+import {
+    aggregateBundledEdit,
+    editToApply,
+    newestEdit,
+} from "$lib/utils/bundledEdit";
 
 let selectionInstalled = false;
 
@@ -45,6 +50,42 @@ interface ReEmits {
 }
 
 const patchedClients = new WeakSet<MatrixClient>();
+
+/** Edits asked for at once: servers list the last received first. */
+const NEWEST_EDITS_LIMIT = 5;
+
+/**
+ * Ask the server for the newest edits of `target` and apply the right one.
+ * `isCurrent` is checked after each await. Throws when the request fails.
+ */
+export async function loadNewestEdit(
+    client: MatrixClient,
+    room: Room,
+    target: MatrixEvent,
+    isCurrent: () => boolean,
+): Promise<void> {
+    const id = target.getId();
+    if (!id) return;
+    // No event type: encrypted edits are m.room.encrypted to the server.
+    const { chunk } = await client.fetchRelations(
+        room.roomId,
+        id,
+        "m.replace",
+        null,
+        { dir: Direction.Backward, limit: NEWEST_EDITS_LIMIT },
+    );
+    if (!isCurrent()) return;
+    const mapper = client.getEventMapper();
+    for (const raw of chunk) {
+        const edit = mapper(raw);
+        // One that can't be read yet is added by the SDK once it can.
+        room.relations.aggregateChildEvent(edit);
+        await client.decryptEventIfNeeded(edit).catch(() => {});
+        if (!isCurrent()) return;
+    }
+    const newest = editToApply(room.relations, target);
+    if (newest) target.makeReplaced(newest);
+}
 
 /**
  * Make every mapped event forward its updates, and feed each bundled edit
