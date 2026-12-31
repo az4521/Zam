@@ -448,6 +448,11 @@ export function keepBarsInView(onChange: () => void): void {
             : vv.scale === 1 && window.innerHeight - vv.height > 120;
         const left = native ? native.top : vv.height;
         document.documentElement.toggleAttribute("data-keyboard", open);
+        // For overlays outside the app (full-screen settings, see app.css).
+        document.documentElement.style.setProperty(
+            "--keyboard-top",
+            open ? `${left}px` : null,
+        );
         if (app) {
             app.style.height = open ? `${left}px` : "";
             app.style.bottom = open ? "auto" : "0px";
