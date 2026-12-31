@@ -59,3 +59,28 @@ describe("isInstalledApp", () => {
         expect(isInstalledApp()).toBe(true);
     });
 });
+
+describe("INSTALLED_APP_DEFAULT_HOMESERVER", () => {
+    afterEach(() => {
+        vi.unstubAllEnvs();
+        vi.resetModules();
+    });
+
+    it("is matrix.org when the build sets nothing", async () => {
+        vi.stubEnv("VITE_DEFAULT_HOMESERVER", "");
+        vi.resetModules();
+        const config = await import("./config");
+        expect(config.INSTALLED_APP_DEFAULT_HOMESERVER).toBe(
+            "https://matrix.org",
+        );
+    });
+
+    it("takes VITE_DEFAULT_HOMESERVER from the build", async () => {
+        vi.stubEnv("VITE_DEFAULT_HOMESERVER", "https://matrix.example.org");
+        vi.resetModules();
+        const config = await import("./config");
+        expect(config.INSTALLED_APP_DEFAULT_HOMESERVER).toBe(
+            "https://matrix.example.org",
+        );
+    });
+});

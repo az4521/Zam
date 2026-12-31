@@ -4,7 +4,8 @@ Zam's web client is a folder of static files. Serve it from your own domain (for
 example `chat.example.org`, next to your homeserver) and point it at your own
 homeserver and push gateway with a `config.json`, without rebuilding. The
 desktop, Android and iOS apps are not affected by any of this: they ship their
-own copy of the client and keep the official settings.
+own copy of the client and keep the official settings. (If you build an app
+yourself, `VITE_DEFAULT_HOMESERVER` at build time sets its sign-in default.)
 
 There are two ways to run it:
 
