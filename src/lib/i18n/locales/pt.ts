@@ -244,6 +244,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.splitHomeDms": "Separar as mensagens diretas do Início",
     "appearanceSettings.splitHomeDmsDesc":
         "Um botão próprio na barra de espaços",
+    "appearanceSettings.hideEmptyHome": "Ocultar o Início quando estiver vazio",
+    "appearanceSettings.hideEmptyHomeDesc":
+        "Enquanto todas as suas salas estiverem em espaços",
     "appearanceSettings.keepRoomListOpen": "Manter a lista de salas aberta",
     "appearanceSettings.roomListStyle": "Estilo da lista de salas",
     "appearanceSettings.roomListStyleHint":

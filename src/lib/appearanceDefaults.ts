@@ -18,6 +18,7 @@ export interface AppearanceDefaults {
     keepSidebarOpen?: boolean;
     roomListStyle?: "channels" | "classic";
     splitHomeDms?: boolean;
+    hideEmptyHome?: boolean;
     spaceClickOverview?: boolean;
     interfaceScale?: number;
     messageTextScale?: number;
@@ -38,6 +39,7 @@ const BOOLEAN_KEYS = {
     show_name_colors: "showNameColours",
     keep_room_list_open: "keepSidebarOpen",
     split_home_dms: "splitHomeDms",
+    hide_empty_home: "hideEmptyHome",
     open_overview_on_click: "spaceClickOverview",
     always_absolute_dates: "alwaysAbsolute",
     reduce_motion: "reduceMotion",

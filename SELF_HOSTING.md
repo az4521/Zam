@@ -211,6 +211,7 @@ setting.
 | `keep_room_list_open`      | `true`/`false`                                         | `false`                |
 | `room_list_style`          | `"channels"` or `"classic"`                            | `"channels"`           |
 | `split_home_dms`           | `true`/`false`                                         | `false`                |
+| `hide_empty_home`          | `true`/`false`                                         | `false`                |
 | `open_overview_on_click`   | `true`/`false`                                         | `false`                |
 | `interface_scale`          | percent, 75 to 150                                     | `100`                  |
 | `message_text_scale`       | percent, 80 to 200                                     | `100`                  |

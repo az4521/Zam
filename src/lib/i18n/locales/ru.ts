@@ -247,6 +247,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.splitHomeDms": "Отделить личные сообщения от главной",
     "appearanceSettings.splitHomeDmsDesc":
         "Отдельная кнопка на панели пространств",
+    "appearanceSettings.hideEmptyHome": "Скрывать главную, когда она пуста",
+    "appearanceSettings.hideEmptyHomeDesc":
+        "Пока все ваши комнаты находятся в пространствах",
     "appearanceSettings.keepRoomListOpen": "Не закрывать список комнат",
     "appearanceSettings.roomListStyle": "Вид списка комнат",
     "appearanceSettings.roomListStyleHint":

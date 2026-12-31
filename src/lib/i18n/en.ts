@@ -259,6 +259,9 @@ export const en = {
         "Mentions and rooms you mark unread still show",
     "appearanceSettings.splitHomeDms": "Separate Direct Messages from Home",
     "appearanceSettings.splitHomeDmsDesc": "Their own button in the space bar",
+    "appearanceSettings.hideEmptyHome": "Hide Home when it is empty",
+    "appearanceSettings.hideEmptyHomeDesc":
+        "While all your rooms are in spaces",
     "appearanceSettings.spaceClickOverview": "Show space overview",
     "appearanceSettings.spaceClickOverviewDesc":
         "Instead of opening the last room",

@@ -224,6 +224,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.hideMutedUnreadDesc": "提及和你标为未读的房间仍会显示",
     "appearanceSettings.splitHomeDms": "将私信与主页分开",
     "appearanceSettings.splitHomeDmsDesc": "在空间栏中使用单独的按钮",
+    "appearanceSettings.hideEmptyHome": "主页为空时隐藏",
+    "appearanceSettings.hideEmptyHomeDesc": "当你的所有房间都在空间中时",
     "appearanceSettings.keepRoomListOpen": "保持房间列表打开",
     "appearanceSettings.roomListStyle": "房间列表样式",
     "appearanceSettings.roomListStyleHint":

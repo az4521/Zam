@@ -252,6 +252,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.splitHomeDms": "Direktnachrichten von Start trennen",
     "appearanceSettings.splitHomeDmsDesc":
         "Eigene Schaltfläche in der Space-Leiste",
+    "appearanceSettings.hideEmptyHome": "Start ausblenden, wenn leer",
+    "appearanceSettings.hideEmptyHomeDesc":
+        "Solange alle deine Räume in Spaces sind",
     "appearanceSettings.keepRoomListOpen": "Raumliste geöffnet lassen",
     "appearanceSettings.roomListStyle": "Stil der Raumliste",
     "appearanceSettings.roomListStyleHint":

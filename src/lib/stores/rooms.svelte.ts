@@ -7,6 +7,7 @@ import {
     getRoomsInSpace,
     getRoomTags,
     isAcceptingInvite,
+    isDirectInvite,
     isRoomLandable,
     isVideoRoom,
     markRoomPendingArrival,
@@ -356,6 +357,21 @@ function homeLandingIds(): string[] {
     return roomsState.homeSection === "dms" ? dms : rooms;
 }
 
+/**
+ * Whether the setting hides Home now: it has nothing to show next to its Direct
+ * messages, so no room outside the spaces and no invite to one. False while
+ * nothing at all is loaded, and for a new account.
+ */
+export function isHomeHidden(): boolean {
+    return (
+        settingsState.splitHomeDms &&
+        settingsState.hideEmptyHome &&
+        roomsState.orphanRooms.length === 0 &&
+        roomsState.invitedRooms.every(isDirectInvite) &&
+        roomsState.spaces.length + roomsState.directRooms.length > 0
+    );
+}
+
 /** Set Home's section and persist it. Returns whether it changed. */
 function setHomeSection(section: HomeSection): boolean {
     if (roomsState.homeSection === section) return false;
@@ -490,6 +506,7 @@ export function setActiveSpace(
     options?: { overview?: boolean },
 ): void {
     if (spaceId === roomsState.activeSpaceId) return;
+    if (spaceId === null && isHomeHidden()) setHomeSection("dms");
     const overview = options?.overview === true;
     roomsState.draftDm = null;
     roomsState.showSpaceHome = overview;

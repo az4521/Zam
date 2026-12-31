@@ -31,10 +31,19 @@ vi.mock("$lib/matrix/client", () => ({
     isVideoRoom: h.isVideoRoom,
     roomTypeIsKnown: h.roomTypeIsKnown,
     markRoomPendingArrival: h.markRoomPendingArrival,
+    isDirectInvite: (room: { direct?: boolean }) => !!room.direct,
+    getCachedHierarchy: () => null,
+    getDirectRoomIds: () => new Set(),
+    getRoomTags: () => ({}),
+    isRoomLandable: () => true,
 }));
 
 vi.mock("$lib/stores/settings.svelte", () => ({
-    settingsState: { keepSidebarOpen: false },
+    settingsState: {
+        keepSidebarOpen: false,
+        splitHomeDms: false,
+        hideEmptyHome: false,
+    },
     readSplitHomeDmsFor: () => false,
 }));
 
@@ -43,10 +52,13 @@ vi.mock("$lib/stores/auth.svelte", () => ({
 }));
 
 import { interfaceState } from "./interface.svelte";
+import { settingsState } from "./settings.svelte";
 import {
     roomsState,
     setActiveRoom,
     resolvePendingSurface,
+    isHomeHidden,
+    setActiveSpace,
     reloadLastLocationFromStorage,
     getLastOpenedRoomId,
 } from "./rooms.svelte";
@@ -245,5 +257,62 @@ describe("rooms store: deferred surface choice", () => {
         healStub(VIDEO); // …then seedRoomStateIfMissing fills the state in
         resolvePendingSurface();
         expect(interfaceState.callViewRoomId).toBe(VIDEO);
+    });
+});
+
+describe("Home next to Direct messages", () => {
+    const some = (room = {}) => [room] as typeof roomsState.spaces;
+
+    beforeEach(() => {
+        settingsState.splitHomeDms = true;
+        settingsState.hideEmptyHome = true;
+        roomsState.spaces = some();
+        roomsState.orphanRooms = [];
+        roomsState.directRooms = [];
+        roomsState.invitedRooms = [];
+        roomsState.activeSpaceId = "!space:server";
+        roomsState.homeSection = "rooms";
+        return () => {
+            settingsState.splitHomeDms = false;
+            settingsState.hideEmptyHome = false;
+            roomsState.spaces = [];
+            roomsState.orphanRooms = [];
+            roomsState.invitedRooms = [];
+            roomsState.activeSpaceId = null;
+            roomsState.homeSection = "rooms";
+        };
+    });
+
+    it("is hidden without rooms and invites to them", () => {
+        expect(isHomeHidden()).toBe(true);
+        roomsState.invitedRooms = some({ direct: true });
+        expect(isHomeHidden()).toBe(true);
+        roomsState.invitedRooms = some();
+        expect(isHomeHidden()).toBe(false);
+        roomsState.invitedRooms = [];
+        roomsState.orphanRooms = some();
+        expect(isHomeHidden()).toBe(false);
+    });
+
+    it("is there while nothing is loaded, with the DMs in it, or without the setting", () => {
+        roomsState.spaces = [];
+        expect(isHomeHidden()).toBe(false);
+        roomsState.spaces = some();
+        settingsState.splitHomeDms = false;
+        expect(isHomeHidden()).toBe(false);
+        settingsState.splitHomeDms = true;
+        settingsState.hideEmptyHome = false;
+        expect(isHomeHidden()).toBe(false);
+    });
+
+    it("gives way to the DMs only when hidden", () => {
+        setActiveSpace(null);
+        expect(roomsState.homeSection).toBe("dms");
+
+        roomsState.homeSection = "rooms";
+        roomsState.activeSpaceId = "!space:server";
+        roomsState.orphanRooms = some();
+        setActiveSpace(null);
+        expect(roomsState.homeSection).toBe("rooms");
     });
 });

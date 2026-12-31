@@ -163,6 +163,12 @@ A panel that waits for the server starts from what it showed last time (`utils/p
 account in localStorage), so its sections do not move while it loads. A snapshot may be out of date:
 buttons that act on it stay disabled until the fresh answer arrives.
 
+## Home and Direct messages
+
+Home lists the rooms outside the spaces, and the DMs. With "Separate Direct Messages from Home" the DMs get a button of
+their own. "Hide Home when it is empty" (`settingsState.hideEmptyHome`, off by default) then hides Home's while it has
+nothing in it (`isHomeHidden`), unless it is on screen, and going to Home opens the DMs.
+
 ## Unread DMs and invites
 
 Every unread message of a DM counts, as a mention does in a room (`utils/dmAttention.ts`, applied in
