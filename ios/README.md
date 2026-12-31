@@ -39,7 +39,7 @@ Notes:
 - New Swift files are not picked up automatically. Add each one to its target in Xcode (the App
   target for `App/App/*.swift` and `Plugins/`, both extensions for their own folders, and all three
   for `Shared/`).
-- `App.entitlements` omits `aps-environment` for free-account sideloading. If you ever sign for App Store or TestFlight, add `aps-environment` back in the Xcode target / profile.
+- `App.entitlements` omits `aps-environment` for free-account sideloading. A build signed with your own team uses `Signed/App.entitlements`, which has it (see "Apple push").
 
 ## Entitlements and App Group
 
@@ -150,14 +150,22 @@ and call (Join, Dismiss) categories. They apply only to notifications Zam posts 
 sideloaded build means none from push: Bark, ntfy and PWA notifications belong to those apps.
 Taps on Zam's own notifications reach `src/lib/utils/iosNotificationAction.ts`.
 
-### Store build (APNs, not shipped)
+### Apple push (builds signed with your own team)
 
-For an App Store / TestFlight build signed with the project's team: add `aps-environment` back, keep
-`NotificationService.appex` in the IPA, and register an APNs pusher (app id `moe.crafty.matrix.ios`,
-`apnsPayload` in `push.ts`). The extension fetches the event with the account named by `zam_tag`,
-applies the suppression rules of `MatrixMessagingService.java`, logs to `push-log.txt` in the App
-Group, and mirrors `MAX_FUTURE_SKEW_MS` / `MAX_GRACE_MS` (checked by
-`scripts/check-active-session-sync.mjs`). That path is not wired up in `push.ts` today.
+A build signed with `App/Signed/App.entitlements` (see "Signing with your own team") has
+`aps-environment` and the communication and time-sensitive notification entitlements, keeps
+`NotificationService.appex`, and gets APNs pushes. Nothing at build time tells the web layer which
+build it is in, so `initPush` registers for APNs first (`src/lib/iosApns.ts`): a token means APNs,
+and an error (no `aps-environment`) means the sideloaded relays above. Settings -> Notifications then
+asks for the system permission instead of offering Bark, ntfy or the PWA.
+
+The pusher goes to `VITE_PUSH_GATEWAY_URL` with app id `VITE_IOS_APNS_APP_ID` (default
+`moe.crafty.matrix.ios`), which must be a Sygnal `apns` app for your bundle id and APNs key
+(`apnsPayload` in `push.ts`). Xcode signs a development build with `aps-environment` `development`,
+so that app needs `platform: sandbox`; an App Store or TestFlight export switches to production.
+The extension fetches the event with the account named by `zam_tag`, applies the suppression rules of
+`MatrixMessagingService.java`, logs to `push-log.txt` in the App Group, and mirrors
+`MAX_FUTURE_SKEW_MS` / `MAX_GRACE_MS` (checked by `scripts/check-active-session-sync.mjs`).
 
 ## Share
 

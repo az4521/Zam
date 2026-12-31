@@ -42,6 +42,7 @@ import { accountsState, ensurePushTag } from "$lib/stores/accounts.svelte";
 import { pushTagPayload } from "$lib/utils/pushTag";
 import { navigateToRoom } from "$lib/stores/rooms.svelte";
 import { isIos } from "$lib/utils/mobileNative";
+import { forgetIosApns, probeIosApns } from "$lib/iosApns";
 import { notificationBodyHidden } from "$lib/stores/settings.svelte";
 import { iosNotificationHookCall } from "$lib/utils/iosNotificationAction";
 import { t } from "$lib/i18n";
@@ -108,9 +109,11 @@ const PUSH_GATEWAY_URL =
 // use it too: Matrix gateways for UnifiedPush ignore the app_id. The iOS app
 // pushes through APNs, a separate Sygnal `apns` app entry (bundle id
 // moe.crafty.matrix, with the APNs key), so it needs its own app_id, and so does
-// Windows (sygnal/zam_wns_pushkin.py).
+// Windows (sygnal/zam_wns_pushkin.py). A build signed with your own team has
+// its own bundle id and APNs key, so its own Sygnal app: VITE_IOS_APNS_APP_ID.
 const APP_ID = isIos()
-    ? "moe.crafty.matrix.ios"
+    ? (import.meta.env as Record<string, string | undefined>)
+          .VITE_IOS_APNS_APP_ID || "moe.crafty.matrix.ios"
     : isWindowsPush()
       ? "moe.crafty.matrix.windows"
       : "moe.crafty.matrix";
@@ -220,7 +223,9 @@ export async function initPush(
     pushInitialised = true;
 
     try {
-        if (isIos()) {
+        // Only a build signed with the aps-environment entitlement gets APNs
+        // pushes (iosApns.ts); the sideloaded one picks a relay instead.
+        if (isIos() && !(await probeIosApns())) {
             await initIosSideloadPush(matrixClient);
             return;
         }
@@ -241,7 +246,13 @@ export async function initPush(
         }
 
         // iOS has one transport: APNs through @capacitor/push-notifications
-        // (the "fcm" path below; the plugin hands back an APNs token there).
+        // (initFcm; the plugin hands back an APNs token there).
+        if (isIos()) {
+            pushDebug.provider = "apns";
+            await initFcm(matrixClient, await getUnifiedPushStatus());
+            return;
+        }
+
         const status = await getUnifiedPushStatus(
             matrixClient.getUserId() ?? undefined,
         );
@@ -708,11 +719,14 @@ async function initFcm(
         // remote debugging and crash reporters. Settings → Debug Info shows
         // a truncated form when a human actually needs to compare it.
         console.log("[push] FCM registration received");
-        pushDebug.fcmToken = token.value;
-        await onToken(token.value);
+        // APNs tokens are hex; the plugin formats them in upper case.
+        const pushkey = isIos() ? token.value.toLowerCase() : token.value;
+        pushDebug.fcmToken = pushkey;
+        await onToken(pushkey);
     });
 
     PushNotifications.addListener("registrationError", (err) => {
+        if (isIos()) forgetIosApns();
         pushDebug.lastError = "FCM registration error: " + JSON.stringify(err);
         console.error("[push] Registration error:", err);
     });

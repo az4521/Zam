@@ -27,7 +27,8 @@ decision must check which account the notification belongs to.
 
 Three paths — foreground (in-app Notification API), background web/PWA (VAPID web push →
 `static/sw.js`), and background native: Android (FCM → `MatrixMessagingService.java`, or encrypted → `UnifiedPushService.java`) or iOS
-(sideloaded, so no APNs of its own: Bark, ntfy or the push PWA, see [iOS](platforms.md#ios-ios)). FCM needs
+(sideloaded, so no APNs of its own: Bark, ntfy or the push PWA; a build signed with your own team gets
+APNs, see [iOS](platforms.md#ios-ios)). FCM needs
 a Sygnal gateway, and so does web push unless the homeserver sends it itself ([Push routes](#push-routes)).
 **Both have live fallbacks compiled in**; the iOS Bark and
 ntfy pushes go through Sygnal's relay pushkin (`sygnal/zam_relay_pushkin.py`). See
