@@ -27,12 +27,18 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
 
     // Strong: the router lives as long as the bridge anyway.
     private var next: UNUserNotificationCenterDelegate?
+    // A tap that arrived before Capacitor's router existed (cold start).
+    private var pending: (response: UNNotificationResponse, done: () -> Void)?
 
     static func install() {
         let center = UNUserNotificationCenter.current()
         if center.delegate !== shared {
             shared.next = center.delegate
             center.delegate = shared
+        }
+        if let next = shared.next, let tap = shared.pending {
+            shared.pending = nil
+            next.userNotificationCenter?(center, didReceive: tap.response, withCompletionHandler: tap.done)
         }
         center.setNotificationCategories([
             UNNotificationCategory(
@@ -129,6 +135,8 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
         if let next = next,
            next.responds(to: #selector(UNUserNotificationCenterDelegate.userNotificationCenter(_:didReceive:withCompletionHandler:))) {
             next.userNotificationCenter?(center, didReceive: response, withCompletionHandler: completionHandler)
+        } else if next == nil {
+            pending = (response, completionHandler)
         } else {
             completionHandler()
         }

@@ -42,7 +42,11 @@ A Capacitor 8 project built with Swift Package Manager (no CocoaPods). It has th
 `ios.yml` strips `NotificationService.appex` from it; the extension only matters for a future store
 build. `ios/App/Shared/`
 (`AppGroup.swift`, `MatrixSession.swift`) compiles into all three. `ZamViewController.swift` registers
-the app's plugins, the iOS counterpart of `MainActivity.java`. Layout, build and signing are in
+the app's plugins, the iOS counterpart of `MainActivity.java`. The app uses the scene life cycle, which
+apps built with the iOS 27 SDK must: Info.plist's scene manifest names `SceneDelegate` (in
+`AppDelegate.swift`), which hands opened links to Capacitor's `SceneDelegateProxy`. The view
+controller loads with the scene, so `AppDelegate` installs `NotificationActions` at launch, and a
+notification tap that arrives before Capacitor's router exists is held until it does. Layout, build and signing are in
 [ios/README.md](../../ios/README.md).
 
 - **Storage.** The web layer writes the session, account and notification settings through
