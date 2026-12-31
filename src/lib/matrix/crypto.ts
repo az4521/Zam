@@ -75,6 +75,7 @@ import {
     installKeyBundleGuard,
     type KeyBundleBackend,
 } from "$lib/matrix/keyBundleGuard";
+import { attachPushKeys } from "$lib/pushKeys";
 import { attachFileTransfer } from "$lib/matrix/fileTransfer";
 import { attachInvitePreviews } from "$lib/matrix/invitePreview";
 import { installRekeyRepair } from "$lib/matrix/rekeyRepair";
@@ -202,6 +203,7 @@ export async function waitForCryptoEngineIdle(
 
 // Teardown for the key backfill attached to the running engine's client.
 let detachKeyBackfill: (() => void) | null = null;
+let detachPushKeys: (() => void) | null = null;
 let detachFileTransfer: (() => void) | null = null;
 let detachInvitePreviews: (() => void) | null = null;
 
@@ -465,6 +467,8 @@ export async function initCrypto(
     bootMark("crypto-start");
     detachKeyBackfill?.();
     detachKeyBackfill = null;
+    detachPushKeys?.();
+    detachPushKeys = null;
     detachFileTransfer?.();
     detachFileTransfer = null;
     detachInvitePreviews?.();
@@ -563,6 +567,11 @@ export async function initCrypto(
         attachDecryptionListener(client);
         attachSecurityListeners(client);
         detachKeyBackfill = attachKeyBackfill(client);
+        try {
+            detachPushKeys = attachPushKeys(client);
+        } catch (e) {
+            console.warn("[push-keys] not started", e);
+        }
         detachFileTransfer = attachFileTransfer(client);
         detachInvitePreviews = attachInvitePreviews(client);
         // Every send goes through the backend's encryptEvent, which throws when

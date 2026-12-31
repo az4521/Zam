@@ -112,6 +112,7 @@ class ZamViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(GalleryPlugin())
         bridge?.registerPluginInstance(WebBundlePlugin())
         bridge?.registerPluginInstance(ScreenSharePlugin())
+        bridge?.registerPluginInstance(PushKeysPlugin())
 
         if let webView = webView { lowPower = LowPowerMode(webView: webView) }
         DebugToolsPlugin.applySaved(to: webView)
