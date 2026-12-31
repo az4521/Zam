@@ -22,6 +22,7 @@
         isClassicRoomList,
         setSplitHomeDms,
         setHideEmptyHome,
+        setHomeShowsAllRooms,
         setHideMutedUnread,
         setSpaceClickOverview,
         type RoomListStyle,
@@ -227,6 +228,17 @@
                 />
             </SettingRow>
         {/if}
+        <SettingRow
+            anchor="appearance-homeallrooms"
+            title={t("appearanceSettings.homeAllRooms")}
+            hint={t("appearanceSettings.homeAllRoomsDesc")}
+        >
+            <ToggleSwitch
+                checked={settingsState.homeShowsAllRooms}
+                onChange={setHomeShowsAllRooms}
+                label={t("appearanceSettings.homeAllRooms")}
+            />
+        </SettingRow>
         <SettingRow
             anchor="appearance-hidemutedunread"
             title={t("appearanceSettings.hideMutedUnread")}

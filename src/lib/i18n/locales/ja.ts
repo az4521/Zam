@@ -250,6 +250,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.hideEmptyHome": "空のときはホームを隠す",
     "appearanceSettings.hideEmptyHomeDesc":
         "すべてのルームがスペースに入っている間",
+    "appearanceSettings.homeAllRooms": "ホームにすべてのチャットを表示",
+    "appearanceSettings.homeAllRoomsDesc":
+        "スペースに属さないルーム用の # ボタンを追加します",
     "appearanceSettings.keepRoomListOpen": "ルーム一覧を開いたままにする",
     "appearanceSettings.roomListStyle": "ルーム一覧のスタイル",
     "appearanceSettings.roomListStyleHint":
@@ -3102,6 +3105,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "{value} に参加できませんでした。ルーム一覧の「ルームを探す」から試してください。",
     "spaceLandingPanel.thatRoom": "そのルーム",
     "spaceSidebar.directMessages": "ダイレクトメッセージ",
+    "spaceSidebar.outsideSpaces": "スペース外のルーム",
     "spaceSidebar.home": "ホーム",
     "spaceSidebar.addASpace": "スペースを追加",
     "spaceSidebar.exploreRooms": "ルームを探す",
@@ -4629,6 +4633,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.reduceMotion": "モーションを減らす",
     "settingsSearch.hideMutedUnread": "ミュートしたルームの未読マークを隠す",
     "settingsSearch.splitHomeDms": "ホームからダイレクトメッセージを分ける",
+    "settingsSearch.homeAllRooms": "ホームにすべてのチャットを表示",
     "settingsSearch.keepRoomListOpen": "ルームリストを開いたままにする",
     "settingsSearch.roomListStyle": "ルーム一覧のスタイル",
     "settingsSearch.customEmotes": "カスタム絵文字",

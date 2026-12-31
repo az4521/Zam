@@ -2041,6 +2041,7 @@
     type RoomBucket =
         | "spaces"
         | "orphanRooms"
+        | "groupRooms"
         | "directRooms"
         | "invitedRooms"
         | "knockedRooms"
@@ -2095,6 +2096,7 @@
         }
         publishBucket("spaces", spaces);
         publishBucket("orphanRooms", classification.orphanRooms);
+        publishBucket("groupRooms", classification.groupRooms);
         publishBucket("directRooms", classification.directRooms);
         publishBucket("invitedRooms", classification.invitedRooms);
         // A notification's deep link can name an invite before sync has

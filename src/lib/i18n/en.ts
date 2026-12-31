@@ -262,6 +262,9 @@ export const en = {
     "appearanceSettings.hideEmptyHome": "Hide Home when it is empty",
     "appearanceSettings.hideEmptyHomeDesc":
         "While all your rooms are in spaces",
+    "appearanceSettings.homeAllRooms": "Show all chats in Home",
+    "appearanceSettings.homeAllRoomsDesc":
+        "Adds a # button for rooms that are not in a space",
     "appearanceSettings.spaceClickOverview": "Show space overview",
     "appearanceSettings.spaceClickOverviewDesc":
         "Instead of opening the last room",
@@ -3431,6 +3434,7 @@ export const en = {
 
     // src/lib/components/layout/SpaceSidebar.svelte
     "spaceSidebar.directMessages": "Direct messages",
+    "spaceSidebar.outsideSpaces": "Rooms outside spaces",
     "spaceSidebar.home": "Home",
     "spaceSidebar.addASpace": "Add a space",
     "spaceSidebar.exploreRooms": "Explore rooms",
@@ -5168,6 +5172,7 @@ export const en = {
     "settingsSearch.reduceMotion": "Reduce motion",
     "settingsSearch.hideMutedUnread": "Hide unread dots for muted rooms",
     "settingsSearch.splitHomeDms": "Separate Direct Messages from Home",
+    "settingsSearch.homeAllRooms": "Show all chats in Home",
     "settingsSearch.spaceClickOverview":
         "Show space overview instead of opening a room",
     "settingsSearch.keepRoomListOpen": "Keep room list open",

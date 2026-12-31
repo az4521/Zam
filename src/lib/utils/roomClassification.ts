@@ -42,6 +42,8 @@ export interface ClassificationInput<T> {
 export interface RoomClassification<T> {
     spaces: T[];
     orphanRooms: T[];
+    /** Every joined room that is neither a space nor a DM. */
+    groupRooms: T[];
     directRooms: T[];
     invitedRooms: T[];
     knockedRooms: T[];
@@ -60,6 +62,7 @@ export function classifyRooms<T>(
 
     const spaces: T[] = [];
     const orphanRooms: T[] = [];
+    const groupRooms: T[] = [];
     const directRooms: T[] = [];
     const invitedRooms: T[] = [];
     const knockedRooms: T[] = [];
@@ -78,6 +81,7 @@ export function classifyRooms<T>(
             directRooms.push(d.room);
             continue;
         }
+        groupRooms.push(d.room);
         if (!childOfSomeSpace.has(d.roomId)) orphanRooms.push(d.room);
     }
 
@@ -93,6 +97,7 @@ export function classifyRooms<T>(
     return {
         spaces,
         orphanRooms,
+        groupRooms,
         directRooms,
         invitedRooms,
         knockedRooms,

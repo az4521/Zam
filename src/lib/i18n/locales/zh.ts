@@ -226,6 +226,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.splitHomeDmsDesc": "在空间栏中使用单独的按钮",
     "appearanceSettings.hideEmptyHome": "主页为空时隐藏",
     "appearanceSettings.hideEmptyHomeDesc": "当你的所有房间都在空间中时",
+    "appearanceSettings.homeAllRooms": "在主页显示所有聊天",
+    "appearanceSettings.homeAllRoomsDesc":
+        "添加 # 按钮，用于不在任何空间中的房间",
     "appearanceSettings.keepRoomListOpen": "保持房间列表打开",
     "appearanceSettings.roomListStyle": "房间列表样式",
     "appearanceSettings.roomListStyleHint":
@@ -3167,6 +3170,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/layout/SpaceSidebar.svelte
     "spaceSidebar.directMessages": "私信",
+    "spaceSidebar.outsideSpaces": "空间之外的房间",
     "spaceSidebar.home": "主页",
     "spaceSidebar.addASpace": "添加空间",
     "spaceSidebar.exploreRooms": "探索房间",
@@ -4725,6 +4729,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.reduceMotion": "减少动态效果",
     "settingsSearch.hideMutedUnread": "隐藏已静音房间的未读圆点",
     "settingsSearch.splitHomeDms": "将私信与主页分开",
+    "settingsSearch.homeAllRooms": "在主页显示所有聊天",
     "settingsSearch.keepRoomListOpen": "保持房间列表打开",
     "settingsSearch.roomListStyle": "房间列表样式",
     "settingsSearch.customEmotes": "自定义表情",

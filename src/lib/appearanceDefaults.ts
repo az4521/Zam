@@ -20,6 +20,7 @@ export interface AppearanceDefaults {
     roomPictureSize?: "large" | "medium" | "small";
     splitHomeDms?: boolean;
     hideEmptyHome?: boolean;
+    homeShowsAllRooms?: boolean;
     spaceClickOverview?: boolean;
     interfaceScale?: number;
     messageTextScale?: number;
@@ -41,6 +42,7 @@ const BOOLEAN_KEYS = {
     keep_room_list_open: "keepSidebarOpen",
     split_home_dms: "splitHomeDms",
     hide_empty_home: "hideEmptyHome",
+    home_shows_all_rooms: "homeShowsAllRooms",
     open_overview_on_click: "spaceClickOverview",
     always_absolute_dates: "alwaysAbsolute",
     reduce_motion: "reduceMotion",

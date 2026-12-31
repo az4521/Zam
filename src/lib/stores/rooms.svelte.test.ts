@@ -61,6 +61,7 @@ import {
     setActiveSpace,
     reloadLastLocationFromStorage,
     getLastOpenedRoomId,
+    homeRooms,
 } from "./rooms.svelte";
 
 const VIDEO = "!video:remote";
@@ -314,5 +315,30 @@ describe("Home next to Direct messages", () => {
         roomsState.orphanRooms = some();
         setActiveSpace(null);
         expect(roomsState.homeSection).toBe("rooms");
+    });
+});
+
+describe("rooms store: what Home lists", () => {
+    it("lists every chat on Home and only rooms outside spaces under #", () => {
+        const room = (roomId: string) => ({ roomId }) as never;
+        roomsState.orphanRooms = [room("!alone:s")];
+        roomsState.groupRooms = [room("!alone:s"), room("!inspace:s")];
+        roomsState.directRooms = [room("!dm:s")];
+        const ids = () => {
+            const { rooms, dms } = homeRooms();
+            return [...rooms, ...dms].map((r) => r.roomId);
+        };
+
+        roomsState.homeSection = "rooms";
+        expect(ids()).toEqual(["!alone:s", "!dm:s"]);
+
+        Object.assign(settingsState, { homeShowsAllRooms: true });
+        expect(ids()).toEqual(["!alone:s", "!inspace:s", "!dm:s"]);
+        roomsState.homeSection = "outside";
+        expect(ids()).toEqual(["!alone:s"]);
+
+        // Turned off while on #, the stored section reads as Home.
+        Object.assign(settingsState, { homeShowsAllRooms: false });
+        expect(ids()).toEqual(["!alone:s", "!dm:s"]);
     });
 });

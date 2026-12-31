@@ -22,3 +22,14 @@ describe("homeLastRoomKey", () => {
         expect(HOME_DMS_KEY).not.toBe(HOME_KEY);
     });
 });
+
+describe("the # section", () => {
+    it("remembers its own room, split or not", () => {
+        expect(homeLastRoomKey(null, false, "outside")).not.toBe(
+            homeLastRoomKey(null, false, "rooms"),
+        );
+        expect(homeLastRoomKey(null, true, "outside")).toBe(
+            homeLastRoomKey(null, false, "outside"),
+        );
+    });
+});
