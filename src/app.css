@@ -1493,3 +1493,9 @@ details[open] > summary > .disclosure-arrow {
 :root[data-edge] [data-zam-region="space-sidebar"] {
     padding-top: 0.75rem;
 }
+/* Settings pages only scroll up and down. A line sliding aside for a block
+   (utils/settingsClearance.ts) can stick out past the edge for a moment, and
+   would otherwise let a finger drag the whole page sideways. */
+:root[data-edge] .settings-dialog .overflow-y-auto {
+    overflow-x: hidden;
+}

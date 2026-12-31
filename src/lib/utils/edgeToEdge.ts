@@ -16,6 +16,7 @@
  */
 import { PAGE_SLIDE_MS } from "$lib/utils/pageTransition";
 import { drift, rest, type Box } from "$lib/utils/restingRect";
+import { createSettingsClearance } from "$lib/utils/settingsClearance";
 
 export type { Box };
 export interface Insets {
@@ -224,6 +225,8 @@ export function startEdgeToEdge(): void {
         applied.set(el, { ...s, ...o });
     }
 
+    const settings = createSettingsClearance();
+
     const shifted = new WeakMap<HTMLElement, { x: number; y: number }>();
     function layoutFloat(el: HTMLElement, blocks: Box[]): void {
         const was = shifted.get(el) ?? { x: 0, y: 0 };
@@ -263,6 +266,7 @@ export function startEdgeToEdge(): void {
                 `${BARS}, ${RAIL}, ${COMPOSER}`,
             ))
                 layoutBar(el, blocks);
+        settings.layout(blocks);
         for (const el of document.querySelectorAll<HTMLElement>(FLOATS))
             layoutFloat(el, blocks);
     }
