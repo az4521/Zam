@@ -11,7 +11,7 @@ notification service extension is kept in the project for a store build but stri
 
 ```
 ios/App/App.xcodeproj          -- targets: App, NotificationService, ShareExtension
-ios/App/App/                   -- the app: AppDelegate, ZamViewController (plugin registration),
+ios/App/App/                   -- the app: AppDelegate (and SceneDelegate), ZamViewController (plugin registration),
                                   NotificationActions, ShareInbox, Plugins/, Info.plist, entitlements
 ios/App/NotificationService/   -- UNNotificationServiceExtension for APNs (store builds only;
                                   stripped from the sideloaded IPA)

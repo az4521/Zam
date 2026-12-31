@@ -11,6 +11,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // BGTaskScheduler handlers must be registered before launch finishes.
         HistoryPrefetchWorker.registerBackgroundTask()
 
+        // The notification delegate must be set before launch finishes. The view
+        // controller, which installs it again, only loads with the scene, and a
+        // background launch for "Mark as read" may never connect one.
+        NotificationActions.install()
+
         mirrorSharedPreferences()
         defaultsObserver = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification,
@@ -56,5 +61,26 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
+    }
+}
+
+/// The scene life cycle, which iOS 27 requires of apps built with its SDK
+/// (they are stopped at launch otherwise). Info.plist's scene manifest names
+/// this class and Main.storyboard, from which UIKit creates the window. Opened
+/// links (sign-in's return to the app included) arrive here instead of in
+/// AppDelegate; Capacitor's proxy passes them on to the page.
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
+    }
+
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
+    }
+
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        SceneDelegateProxy.shared.scene(scene, continue: userActivity)
     }
 }
