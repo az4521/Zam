@@ -54,7 +54,9 @@ the app's plugins, the iOS counterpart of `MainActivity.java`. Layout, build and
   team overrides it in a git-ignored `ios/Local.xcconfig`).
 - **Push.** A build signed with your own team and `aps-environment` (`ios/App/Signed/`) gets APNs
   pushes: `initPush` registers first (`src/lib/iosApns.ts`), and on success takes `initFcm` with app
-  id `VITE_IOS_APNS_APP_ID`. A sideloaded app gets no APNs pushes (registering fails at once), so
+  id `VITE_IOS_APNS_APP_ID`. Its `NotificationService` decrypts encrypted messages with the keys
+  `src/lib/pushKeys.ts` hands over (`PushKeysPlugin`, `Shared/PushDecrypt.swift`; see
+  [ios/README.md](../../ios/README.md)). A sideloaded app gets no APNs pushes (registering fails at once), so
   `initPush` takes `initIosSideloadPush`
   (`push.ts`) and the user picks a provider in Settings -> Notifications
   (`src/lib/utils/iosSideloadPush.ts`, stored under `zam_ios_sideload_push`):

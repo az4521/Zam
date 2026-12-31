@@ -167,6 +167,14 @@ The extension fetches the event with the account named by `zam_tag`, applies the
 `MatrixMessagingService.java`, logs to `push-log.txt` in the App Group, and mirrors
 `MAX_FUTURE_SKEW_MS` / `MAX_GRACE_MS` (checked by `scripts/check-active-session-sync.mjs`).
 
+Encrypted messages are decrypted on the phone. The extension cannot open the page's crypto store, so
+`src/lib/pushKeys.ts` hands it the message keys through `PushKeysPlugin` (`App/Plugins/`): the keys
+of the conversations in the timelines, each new key as it arrives, and the key to the account's
+server-side backup. `Shared/PushDecrypt.swift` keeps them in the App Group, encrypted with a key in
+the keychain, and only reads with them (Megolm, plus the `m.megolm_backup.v1.curve25519-aes-sha2`
+backup for messages whose key reached another device first). It never creates, sends or uses up a key, so the
+page's own encryption state cannot get out of step. Signing out clears them.
+
 ## Share
 
 `ShareExtension` stages the items into `AppGroup.shareInbox/<uuid>/` with a `payload.json`. The app's

@@ -60,6 +60,7 @@ class ZamViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(GalleryPlugin())
         bridge?.registerPluginInstance(WebBundlePlugin())
         bridge?.registerPluginInstance(ScreenSharePlugin())
+        bridge?.registerPluginInstance(PushKeysPlugin())
 
         DebugToolsPlugin.applySaved(to: webView)
         ProxyPlugin.applySaved(to: webView)

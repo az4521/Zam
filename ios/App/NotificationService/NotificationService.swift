@@ -170,12 +170,6 @@ final class NotificationService: UNNotificationServiceExtension {
             PushLog.append(lp + "no signed-in session matches; generic notification")
         }
 
-        if let s = session, await staysQuiet(s) {
-            PushLog.append(lp + "skipped: another device is active")
-            setBest(UNMutableNotificationContent())
-            return
-        }
-
         if let s = session {
             var readState = await isRoomReadElsewhere(s, room: room, eventId: eventId,
                                                       eventTs: 0, threadKnown: false, threadRoot: nil)
@@ -189,7 +183,7 @@ final class NotificationService: UNNotificationServiceExtension {
             }
             if readState == true {
                 PushLog.append(lp + "skipped: room already read")
-                setBest(UNMutableNotificationContent())
+                setBest(Self.quiet("Already read", room: room, eventId: eventId, userId: session?.userId, unread: unread))
                 return
             }
         }
@@ -203,7 +197,7 @@ final class NotificationService: UNNotificationServiceExtension {
         switch outcome {
         case .suppress(let why):
             PushLog.append(lp + "skipped: " + why)
-            setBest(UNMutableNotificationContent())
+            setBest(Self.quiet("New activity", room: room, eventId: eventId, userId: session?.userId, unread: unread))
 
         case .invite(let title, let text):
             let c = UNMutableNotificationContent()
@@ -233,7 +227,7 @@ final class NotificationService: UNNotificationServiceExtension {
                                                       threadRoot: m.threadRoot)
                 if again == true {
                     PushLog.append(lp + "skipped: room read during enrichment")
-                    setBest(UNMutableNotificationContent())
+                    setBest(Self.quiet("Already read", room: room, eventId: eventId, userId: session?.userId, unread: unread))
                     return
                 }
             }
@@ -295,8 +289,13 @@ final class NotificationService: UNNotificationServiceExtension {
         guard let ev = event else { return .message(msg) }
 
         let sender = Self.text(ev["sender"]) ?? ""
-        let type = (ev["type"] as? String) ?? ""
-        let content = (ev["content"] as? [String: Any]) ?? [:]
+        var type = (ev["type"] as? String) ?? ""
+        var content = (ev["content"] as? [String: Any]) ?? [:]
+        let wasEncrypted = type == "m.room.encrypted"
+        if wasEncrypted, let clear = await decrypted(ev, roomId, s, log: lp) {
+            type = clear.type
+            content = clear.content
+        }
         msg.eventFetched = true
         if let ts = Self.int64Number(ev["origin_server_ts"]), ts > 0 {
             msg.originTs = ts
@@ -311,6 +310,18 @@ final class NotificationService: UNNotificationServiceExtension {
         if encrypted, await mentionsRuleEnabled(s, roomId) {
             // Undecryptable here, and the room only notifies for mentions.
             return .suppress("undecryptable message in a mentions-only room")
+        }
+        if wasEncrypted, !encrypted {
+            // The homeserver can't see what is inside, so it pushes for these too.
+            if ((content["m.relates_to"] as? [String: Any])?["rel_type"] as? String) == "m.replace" {
+                return .suppress("edited message")
+            }
+            if await mentionsRuleEnabled(s, roomId) {
+                let own = await ownDisplayName(s, roomId, s.userId)
+                if !Self.isMention(content, userId: s.userId, displayName: own) {
+                    return .suppress("no mention in a mentions-only room")
+                }
+            }
         }
 
         var rawName = sender
@@ -371,7 +382,7 @@ final class NotificationService: UNNotificationServiceExtension {
         // "sent a message" text is used. The marker must stay identical to
         // HIDDEN_HISTORY_PLACEHOLDER_KEY in src/lib/utils/hiddenHistory.ts.
         let hiddenPlaceholder = (content["moe.crafty.hidden_history"] as? Bool) == true
-        let body = hiddenPlaceholder ? "" : ((content["body"] as? String) ?? "")
+        let body = hiddenPlaceholder ? "" : Self.withoutQuote((content["body"] as? String) ?? "", content)
         let msgtype = (content["msgtype"] as? String) ?? ""
         let isImage = !encrypted
             && (type == "m.sticker" || (type == "m.room.message" && msgtype == "m.image"))
@@ -413,6 +424,57 @@ final class NotificationService: UNNotificationServiceExtension {
             msg.senderAvatar = await thumbnail(s, senderMxc, size: 96, method: "crop")
         }
         return .message(msg)
+    }
+
+    // MARK: - Encrypted messages
+
+    /// The clear type and content, from the keys the app handed over
+    /// (PushDecrypt.swift) or else the server-side key backup. A new key can
+    /// arrive a moment after its message, so this looks a few times: the
+    /// account's other devices wait up to 10 s before backing a key up, and
+    /// all of this has to fit in budgetSeconds.
+    private func decrypted(_ event: [String: Any], _ roomId: String, _ s: MatrixSession.Record,
+                           log lp: String) async -> (type: String, content: [String: Any])? {
+        guard let sessionId = (event["content"] as? [String: Any])?["session_id"] as? String else { return nil }
+        var keys = PushKeyStore.load(userId: s.userId)
+        if let clear = keys.decrypt(event: event, room: roomId) {
+            PushLog.append(lp + "decrypted")
+            return clear
+        }
+        guard let backup = keys.backup, let privateKey = PushBase64.decode(backup.privateKey) else {
+            PushLog.append(lp + "no key here (\(keys.sessions.count) keys, no backup key)")
+            return nil
+        }
+        for wait in [0, 1.5, 2.5, 3, 4] {
+            if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
+            let path = "/_matrix/client/v3/room_keys/keys/\(MatrixSession.enc(roomId))/\(MatrixSession.enc(sessionId))"
+                + "?version=" + MatrixSession.enc(backup.version)
+            if let data = (await getJSON(s, path))?["session_data"] as? [String: Any],
+               let ephemeral = data["ephemeral"] as? String,
+               let ciphertext = data["ciphertext"] as? String,
+               let key = KeyBackup.sessionKey(ephemeral: ephemeral, ciphertext: ciphertext, privateKey: privateKey) {
+                keys.add(key, room: roomId, session: sessionId)
+            } else {
+                // Or the app received it meanwhile.
+                keys = PushKeyStore.load(userId: s.userId)
+            }
+            if let clear = keys.decrypt(event: event, room: roomId) {
+                PushLog.append(lp + "decrypted after fetching the key")
+                return clear
+            }
+        }
+        PushLog.append(lp + "no key here (\(keys.sessions.count) keys) or in the backup")
+        return nil
+    }
+
+    /// A reply's text without the copy of the quoted message in front.
+    private static func withoutQuote(_ body: String, _ content: [String: Any]) -> String {
+        guard (content["m.relates_to"] as? [String: Any])?["m.in_reply_to"] != nil, body.hasPrefix("> ") else {
+            return body
+        }
+        let rest = body.components(separatedBy: "\n").drop { $0.hasPrefix(">") }
+        let text = rest.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? body : text
     }
 
     // MARK: - Homeserver queries
@@ -942,6 +1004,22 @@ final class NotificationService: UNNotificationServiceExtension {
     }
 
     // MARK: - Content
+
+    /// A push that should not have been shown. Without Apple's
+    /// usernotifications.filtering entitlement iOS ignores empty content and
+    /// shows the original alert with its sound, so deliver a passive, soundless
+    /// entry instead: Notification Center only, no banner and no screen wake.
+    private static func quiet(_ body: String, room: String, eventId: String?,
+                              userId: String?, unread: Int?) -> UNMutableNotificationContent {
+        let c = UNMutableNotificationContent()
+        c.title = "Zam"
+        c.body = body
+        c.sound = nil
+        decorate(c, category: "zam.message", roomId: room, eventId: eventId,
+                 userId: userId, unread: unread, timeSensitive: false)
+        c.interruptionLevel = .passive
+        return c
+    }
 
     /// Thread id, category, userInfo (room_id, event_id, user_id), badge and
     /// interruption level, shared by every notification this service posts.

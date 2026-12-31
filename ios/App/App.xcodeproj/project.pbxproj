@@ -17,6 +17,7 @@
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		4698995155174952B6D135FB /* CallServicePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55DDFE53459043F899B833C0 /* CallServicePlugin.swift */; };
 		8229C5257BDFAF14ABC508E9 /* AppBadgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16DFE25E26C85F9ECD7882BE /* AppBadgePlugin.swift */; };
+		B3C1D2E3F4A5B6C7D8E9F0A1 /* PushKeysPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3C1D2E3F4A5B6C7D8E9F0A2 /* PushKeysPlugin.swift */; };
 		A1F000010000000000000001 /* FolderPickerPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000020000000000000001 /* FolderPickerPlugin.swift */; };
 		D0FD61AEB9FA4D2399EAC8B4 /* GalleryPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = E082FC44FA9E4129BD8E15B6 /* GalleryPlugin.swift */; };
 		A1F000010000000000000002 /* GitRefsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000020000000000000002 /* GitRefsPlugin.swift */; };
@@ -41,14 +42,17 @@
 		9739165E1F4E427F89F2B08C /* NotificationActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34B34DC101F04ED6B5E9A600 /* NotificationActions.swift */; };
 		EF8398E0D12940B0AE4F4071 /* ShareInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 468BC59139F84E9FA1DC1A6D /* ShareInbox.swift */; };
 		57AAC3E51706476F83669EBF /* AppGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79A0E166776A455C935F6C37 /* AppGroup.swift */; };
+		A2F0000100000000000000D1 /* PushDecrypt.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2F0000200000000000000D0 /* PushDecrypt.swift */; };
 		5DD02B6FED9343B18A39C4A8 /* MatrixSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAB28EDBD59D4BF6A305B25B /* MatrixSession.swift */; };
 		CC05D1CB663E48898B70A8D3 /* NotificationService.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 8DB39297C6E547C4A5E7CE16 /* NotificationService.appex */; };
 		D305B663F2F94169BD713B2A /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65495F8275484A60AABD38AD /* NotificationService.swift */; };
 		F0B4D606C55943419875607D /* AppGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79A0E166776A455C935F6C37 /* AppGroup.swift */; };
+		A2F0000100000000000000D2 /* PushDecrypt.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2F0000200000000000000D0 /* PushDecrypt.swift */; };
 		E367B6F17A3C4614AB4AC58D /* MatrixSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAB28EDBD59D4BF6A305B25B /* MatrixSession.swift */; };
 		9BF2D123B8F54B8694A6673C /* ShareExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 148699AB23274EF6868F7B69 /* ShareExtension.appex */; };
 		3FE7FE13A1284C3CB050B576 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57A677163ADD4B8A9280ABC0 /* ShareViewController.swift */; };
 		FEA62368F6DD44AAAAB20290 /* AppGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79A0E166776A455C935F6C37 /* AppGroup.swift */; };
+		A2F0000100000000000000D3 /* PushDecrypt.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2F0000200000000000000D0 /* PushDecrypt.swift */; };
 		158F833852174766AAD15365 /* MatrixSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAB28EDBD59D4BF6A305B25B /* MatrixSession.swift */; };
 		A2F000010000000000000010 /* ScreenShareExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A2F000020000000000000010 /* ScreenShareExtension.appex */; };
 		A2F000010000000000000011 /* SampleHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2F000020000000000000011 /* SampleHandler.swift */; };
@@ -56,6 +60,7 @@
 		A3F000010000000000000001 /* ZamProxy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3F000020000000000000001 /* ZamProxy.swift */; };
 		A3F000010000000000000002 /* ZamProxy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3F000020000000000000001 /* ZamProxy.swift */; };
 		A3F000010000000000000003 /* ZamProxy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3F000020000000000000001 /* ZamProxy.swift */; };
+		A2F0000100000000000000D4 /* PushDecrypt.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2F0000200000000000000D0 /* PushDecrypt.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -72,6 +77,7 @@
 		7A3E5C1B9D2F4A6E8B0C1D2E /* Zam.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Zam.xcconfig; path = ../Zam.xcconfig; sourceTree = SOURCE_ROOT; };
 		55DDFE53459043F899B833C0 /* CallServicePlugin.swift */ = {isa = PBXFileReference; name = "CallServicePlugin.swift"; path = "CallServicePlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		16DFE25E26C85F9ECD7882BE /* AppBadgePlugin.swift */ = {isa = PBXFileReference; name = "AppBadgePlugin.swift"; path = "AppBadgePlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		B3C1D2E3F4A5B6C7D8E9F0A2 /* PushKeysPlugin.swift */ = {isa = PBXFileReference; name = "PushKeysPlugin.swift"; path = "PushKeysPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		A1F000020000000000000001 /* FolderPickerPlugin.swift */ = {isa = PBXFileReference; name = "FolderPickerPlugin.swift"; path = "FolderPickerPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		E082FC44FA9E4129BD8E15B6 /* GalleryPlugin.swift */ = {isa = PBXFileReference; name = "GalleryPlugin.swift"; path = "GalleryPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		A1F000020000000000000002 /* GitRefsPlugin.swift */ = {isa = PBXFileReference; name = "GitRefsPlugin.swift"; path = "GitRefsPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
@@ -98,6 +104,7 @@
 		EAC7F52E22AF4DFD8206B047 /* App.entitlements */ = {isa = PBXFileReference; name = "App.entitlements"; path = "App.entitlements"; sourceTree = "<group>"; lastKnownFileType = unknown; includeInIndex = 0; };
 		79A0E166776A455C935F6C37 /* AppGroup.swift */ = {isa = PBXFileReference; name = "AppGroup.swift"; path = "AppGroup.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		A3F000020000000000000001 /* ZamProxy.swift */ = {isa = PBXFileReference; name = "ZamProxy.swift"; path = "ZamProxy.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		A2F0000200000000000000D0 /* PushDecrypt.swift */ = {isa = PBXFileReference; name = "PushDecrypt.swift"; path = "PushDecrypt.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		CAB28EDBD59D4BF6A305B25B /* MatrixSession.swift */ = {isa = PBXFileReference; name = "MatrixSession.swift"; path = "MatrixSession.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		8DB39297C6E547C4A5E7CE16 /* NotificationService.appex */ = {isa = PBXFileReference; name = "NotificationService.appex"; path = "NotificationService.appex"; sourceTree = BUILT_PRODUCTS_DIR; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; };
 		65495F8275484A60AABD38AD /* NotificationService.swift */ = {isa = PBXFileReference; name = "NotificationService.swift"; path = "NotificationService.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
@@ -192,6 +199,7 @@
 			isa = "PBXGroup";
 			children = (
 				16DFE25E26C85F9ECD7882BE /* AppBadgePlugin.swift */,
+				B3C1D2E3F4A5B6C7D8E9F0A2 /* PushKeysPlugin.swift */,
 				55DDFE53459043F899B833C0 /* CallServicePlugin.swift */,
 				CB6A159E12884E8AA245E349 /* DebugToolsPlugin.swift */,
 				850B57170C044F81B7830FFF /* FileTransferPlugin.swift */,
@@ -222,6 +230,7 @@
 			isa = "PBXGroup";
 			children = (
 				79A0E166776A455C935F6C37 /* AppGroup.swift */,
+				A2F0000200000000000000D0 /* PushDecrypt.swift */,
 				CAB28EDBD59D4BF6A305B25B /* MatrixSession.swift */,
 				A3F000020000000000000001 /* ZamProxy.swift */,
 			);
@@ -422,6 +431,7 @@
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				4698995155174952B6D135FB /* CallServicePlugin.swift in Sources */,
 				8229C5257BDFAF14ABC508E9 /* AppBadgePlugin.swift in Sources */,
+				B3C1D2E3F4A5B6C7D8E9F0A1 /* PushKeysPlugin.swift in Sources */,
 				C4A69F54E7A5448487D3762B /* DebugToolsPlugin.swift in Sources */,
 				B34F1B9ACC3D4AC395BF0078 /* FileTransferPlugin.swift in Sources */,
 				A1F000010000000000000001 /* FolderPickerPlugin.swift in Sources */,
@@ -446,6 +456,7 @@
 				9739165E1F4E427F89F2B08C /* NotificationActions.swift in Sources */,
 				EF8398E0D12940B0AE4F4071 /* ShareInbox.swift in Sources */,
 				57AAC3E51706476F83669EBF /* AppGroup.swift in Sources */,
+				A2F0000100000000000000D1 /* PushDecrypt.swift in Sources */,
 				5DD02B6FED9343B18A39C4A8 /* MatrixSession.swift in Sources */,
 				A3F000010000000000000001 /* ZamProxy.swift in Sources */,
 			);
@@ -457,6 +468,7 @@
 			files = (
 				D305B663F2F94169BD713B2A /* NotificationService.swift in Sources */,
 				F0B4D606C55943419875607D /* AppGroup.swift in Sources */,
+				A2F0000100000000000000D2 /* PushDecrypt.swift in Sources */,
 				E367B6F17A3C4614AB4AC58D /* MatrixSession.swift in Sources */,
 				A3F000010000000000000002 /* ZamProxy.swift in Sources */,
 			);
@@ -468,6 +480,7 @@
 			files = (
 				3FE7FE13A1284C3CB050B576 /* ShareViewController.swift in Sources */,
 				FEA62368F6DD44AAAAB20290 /* AppGroup.swift in Sources */,
+				A2F0000100000000000000D3 /* PushDecrypt.swift in Sources */,
 				158F833852174766AAD15365 /* MatrixSession.swift in Sources */,
 				A3F000010000000000000003 /* ZamProxy.swift in Sources */,
 			);
@@ -479,6 +492,7 @@
 			files = (
 				A2F000010000000000000011 /* SampleHandler.swift in Sources */,
 				A2F000010000000000000013 /* AppGroup.swift in Sources */,
+				A2F0000100000000000000D4 /* PushDecrypt.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
