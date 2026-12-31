@@ -1,1 +1,3 @@
+#include "Zam.xcconfig"
+
 CAPACITOR_DEBUG = true

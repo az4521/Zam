@@ -129,6 +129,7 @@ const IOS_FILES = [
     "ios/App/App/Info.plist",
     "ios/App/App/App.entitlements",
     "ios/App/App.xcodeproj/project.pbxproj",
+    "ios/Zam.xcconfig",
     "capacitor.config.ts",
 ];
 const IOS_DIRS = [

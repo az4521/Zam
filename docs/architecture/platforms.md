@@ -49,7 +49,9 @@ the app's plugins, the iOS counterpart of `MainActivity.java`. Layout, build and
   `@capacitor/preferences` (`UserDefaults.standard`, `CapacitorStorage.` prefix).
   `AppDelegate.mirrorSharedPreferences` copies `AppGroup.mirroredKeys` into the App Group defaults,
   which the extensions read. The App Group id is read from `ALTAppGroups` in Info.plist, so a
-  re-signed AltStore or SideStore build works.
+  re-signed AltStore or SideStore build works, and otherwise from `ZamAppGroup`, which Info.plist
+  takes from the `ZAM_APP_GROUP` build setting (`ios/Zam.xcconfig`; a build signed with your own
+  team overrides it in a git-ignored `ios/Local.xcconfig`).
 - **Push.** A sideloaded app gets no APNs pushes, so `initPush` takes `initIosSideloadPush`
   (`push.ts`) and the user picks a provider in Settings -> Notifications
   (`src/lib/utils/iosSideloadPush.ts`, stored under `zam_ios_sideload_push`):

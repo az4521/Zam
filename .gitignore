@@ -75,3 +75,6 @@ native/mediaremote-adapter/
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Your own iOS signing settings (ios/README.md)
+ios/Local.xcconfig
