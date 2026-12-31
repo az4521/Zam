@@ -53,6 +53,8 @@ add() {
 [ -n "${ZAM_SERVICE_KEY:-}" ] && add service_key "$(json_string "$ZAM_SERVICE_KEY")"
 # Already JSON: an object of appearance defaults.
 [ -n "${ZAM_APPEARANCE:-}" ] && add appearance "$ZAM_APPEARANCE"
+# Already JSON: an object of other default settings.
+[ -n "${ZAM_DEFAULT_SETTINGS:-}" ] && add default_settings "$ZAM_DEFAULT_SETTINGS"
 # Already JSON: an array of links.
 [ -n "${ZAM_HOME_LINKS:-}" ] && add home_links "$ZAM_HOME_LINKS"
 

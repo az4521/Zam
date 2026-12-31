@@ -40,7 +40,8 @@ file can leave every test green.
   (`src/hooks.client.ts`, `src/lib/runtimeConfig.ts`; cached copy first, refreshed in the
   background), before any route module is imported. Getters in `config.ts`, `webPush.ts`,
   `klipy.ts` and `update.ts` prefer it over the build-time defaults. Its `appearance` object
-  (`appearanceDefaults.ts`) supplies `settings.svelte.ts` with fallbacks for settings nobody has
+  (`appearanceDefaults.ts`), and `default_settings` (`settingDefaults.ts`) for other on/off settings,
+  supply `settings.svelte.ts` with fallbacks for settings nobody has
   stored; `customizationSnapshot()` leaves those out so they never sync as the user's choice. `home_links` (`homeLinks.ts`) are shown by `HomeLandingPanel`. Electron/Capacitor never read it. `Dockerfile` + `docker/` package the build with
   nginx; the release workflow's `docker` job pushes it to GHCR. See [SELF_HOSTING.md](../../SELF_HOSTING.md).
 - `npm run check` — svelte-check. `npm run test` — Vitest, run-once. `npm run format` — Prettier.

@@ -179,6 +179,9 @@ if (appearance.theme && !deploymentTheme) {
     console.warn("config.json: appearance.theme is not a theme, ignoring it");
 }
 setDefaultPreset(deploymentTheme);
+/** Its defaults for on/off settings outside "appearance". */
+const deploymentSettings: Partial<Record<string, boolean>> =
+    runtimeConfig().settings ?? {};
 
 /** A non-negative number setting (local-only), or `fallback`. */
 function readNonNegative(key: string, fallback: number): number {
@@ -192,7 +195,8 @@ function readNonNegative(key: string, fallback: number): number {
     }
 }
 
-function readBool(key: string, fallback: boolean): boolean {
+function readBool(key: string, builtIn: boolean): boolean {
+    const fallback = deploymentSettings[key] ?? builtIn;
     try {
         const v = localStorage.getItem(STORAGE_PREFIX + key);
         return v === null ? fallback : v === "true";
@@ -248,9 +252,11 @@ export function readSplitHomeDmsFor(userId: string | null): boolean {
     return readScoped(STORAGE_PREFIX + "splitHomeDms", userId) === "true";
 }
 
-function readAccountBool(key: string, fallback: boolean): boolean {
+function readAccountBool(key: string, builtIn: boolean): boolean {
     const value = readAccountString(key);
-    return value === null ? fallback : value === "true";
+    return value === null
+        ? (deploymentSettings[key] ?? builtIn)
+        : value === "true";
 }
 
 function writeAccountBool(key: string, value: boolean): void {
@@ -1129,7 +1135,10 @@ function customizationChanged(): void {
 function isDeploymentDefault(key: keyof ClientCustomization): boolean {
     if (key === "theme")
         return !!deploymentTheme && !settingsState.activePreset;
-    return key in appearance && readString(key) === null;
+    return (
+        (key in appearance || key in deploymentSettings) &&
+        readString(key) === null
+    );
 }
 
 /** The Customization panel's settings, in account-data wire form. The

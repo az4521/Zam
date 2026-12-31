@@ -3,10 +3,13 @@ import type { RuntimeConfig } from "$lib/runtimeConfig";
 
 // The settings store reads its defaults when it is imported, so each case
 // loads it afresh.
-async function loadStore(appearance: RuntimeConfig["appearance"]) {
+async function loadStore(
+    appearance: RuntimeConfig["appearance"],
+    settings?: RuntimeConfig["settings"],
+) {
     vi.resetModules();
     const { setRuntimeConfig } = await import("$lib/runtimeConfig");
-    setRuntimeConfig({ appearance });
+    setRuntimeConfig({ appearance, settings });
     return import("./settings.svelte");
 }
 
@@ -63,5 +66,37 @@ describe("deployment appearance defaults", { timeout: 30_000 }, () => {
         snap = store.customizationSnapshot();
         expect(snap.bubbleAllMessages).toBe(true);
         expect(snap.timeClock).toBeUndefined();
+    });
+});
+
+describe("other deployment defaults", { timeout: 30_000 }, () => {
+    it("apply to every setting that has a key", async () => {
+        const { parseSettingDefaults } = await import("$lib/settingDefaults");
+        const everything = new Proxy({}, { get: () => true });
+        const on = parseSettingDefaults(everything);
+        const off = Object.fromEntries(Object.keys(on).map((k) => [k, false]));
+        for (const defaults of [on, off]) {
+            const store = await loadStore(undefined, defaults);
+            expect(store.settingsState).toMatchObject(defaults);
+            // The account's own settings are read again after sign-in.
+            store.reloadAccountSettings();
+            expect(store.settingsState).toMatchObject(defaults);
+        }
+    });
+
+    it("lose to what the user chose, and are not synced as it", async () => {
+        localStorage.setItem("settings:showJoinEvents", "true");
+        const store = await loadStore(undefined, {
+            showJoinEvents: false,
+            hideEmojiCodes: true,
+        });
+        expect(store.settingsState.showJoinEvents).toBe(true);
+        let snap = store.customizationSnapshot();
+        expect(snap.showJoinEvents).toBe(true);
+        expect(snap.hideEmojiCodes).toBeUndefined();
+
+        store.setHideEmojiCodes(false);
+        snap = store.customizationSnapshot();
+        expect(snap.hideEmojiCodes).toBe(false);
     });
 });
