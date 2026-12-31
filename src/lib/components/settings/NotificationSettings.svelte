@@ -4,6 +4,8 @@
     import PushRouteSettings from "$lib/components/settings/PushRouteSettings.svelte";
     import { t } from "$lib/i18n";
     import OptionSelector from "$lib/components/ui/OptionSelector.svelte";
+    import { Trash2 } from "lucide-svelte";
+    import { interfaceState } from "$lib/stores/interface.svelte";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import {
         DEFAULT_PUSH_RULES,
@@ -1460,18 +1462,47 @@
             <div class="space-y-1">
                 {#each keywordRules as rule (rule.ruleId)}
                     <div class="setting-row">
-                        <span
-                            class="flex-1 min-w-0 text-sm text-zam-textPrimary font-mono truncate"
-                            >{rule.pattern}</span
-                        >
-                        <OptionSelector
-                            value={rule.behavior}
-                            options={behaviorOptions}
-                            onChange={(b) => changeBehavior(rule.ruleId, b)}
-                            ariaLabel={t("notificationSettings.behaviorFor", {
-                                pattern: rule.pattern,
-                            })}
-                        />
+                        <div class="flex-1 min-w-0">
+                            <span
+                                class="block text-sm text-zam-textPrimary font-mono {interfaceState.isMobile
+                                    ? 'break-words'
+                                    : 'truncate'}">{rule.pattern}</span
+                            >
+                            {#if interfaceState.isMobile}
+                                <Select
+                                    label={t(
+                                        "notificationSettings.behaviorFor",
+                                        { pattern: rule.pattern },
+                                    )}
+                                    variant="inline"
+                                    class="max-w-full"
+                                    value={rule.behavior}
+                                    onchange={(e) =>
+                                        changeBehavior(
+                                            rule.ruleId,
+                                            e.currentTarget
+                                                .value as KeywordBehavior,
+                                        )}
+                                >
+                                    {#each behaviorOptions as option (option.value)}
+                                        <option value={option.value}
+                                            >{option.label}</option
+                                        >
+                                    {/each}
+                                </Select>
+                            {/if}
+                        </div>
+                        {#if !interfaceState.isMobile}
+                            <OptionSelector
+                                value={rule.behavior}
+                                options={behaviorOptions}
+                                onChange={(b) => changeBehavior(rule.ruleId, b)}
+                                ariaLabel={t(
+                                    "notificationSettings.behaviorFor",
+                                    { pattern: rule.pattern },
+                                )}
+                            />
+                        {/if}
                         <ToggleSwitch
                             checked={rule.enabled}
                             onChange={(v) => toggleEnabled(rule.ruleId, v)}
@@ -1479,12 +1510,27 @@
                                 pattern: rule.pattern,
                             })}
                         />
-                        <button
-                            onclick={() => removeKeyword(rule.ruleId)}
-                            disabled={rowPending === rule.ruleId}
-                            class="button button-small button-secondary"
-                            >{t("common.delete")}</button
-                        >
+                        {#if interfaceState.isMobile}
+                            <button
+                                type="button"
+                                onclick={() => removeKeyword(rule.ruleId)}
+                                disabled={rowPending === rule.ruleId}
+                                aria-label="{t(
+                                    'common.delete',
+                                )}: {rule.pattern}"
+                                class="icon-button -me-3 grid h-11 w-11 flex-shrink-0 place-items-center"
+                            >
+                                <Trash2 size={18} />
+                            </button>
+                        {:else}
+                            <button
+                                type="button"
+                                onclick={() => removeKeyword(rule.ruleId)}
+                                disabled={rowPending === rule.ruleId}
+                                class="button button-small button-secondary"
+                                >{t("common.delete")}</button
+                            >
+                        {/if}
                     </div>
                 {/each}
             </div>

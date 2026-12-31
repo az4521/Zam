@@ -92,7 +92,12 @@ export async function isAnimatedJxl(blob: Blob): Promise<boolean> {
     }
 }
 
+// Wasm memory never shrinks, so a worker that decoded one large photo keeps
+// hundreds of MB until it is terminated (as for HEIF, see heif.ts).
+const IDLE_TERMINATE_MS = 30_000;
+
 let worker: Worker | null = null;
+let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let nextId = 0;
 const waiting = new Map<
     number,
@@ -101,7 +106,17 @@ const waiting = new Map<
 
 // The decode is seconds of synchronous wasm for a multi-MB photo, so it runs
 // in a worker (see $lib/workers/jxlDecode.worker.ts) to keep the UI live.
+function scheduleIdleTerminate(): void {
+    clearTimeout(idleTimer);
+    if (waiting.size > 0) return;
+    idleTimer = setTimeout(() => {
+        worker?.terminate();
+        worker = null;
+    }, IDLE_TERMINATE_MS);
+}
+
 function getWorker(): Worker {
+    clearTimeout(idleTimer);
     if (worker) return worker;
     worker = new Worker(
         new URL("../workers/jxlDecode.worker.ts", import.meta.url),
@@ -111,10 +126,12 @@ function getWorker(): Worker {
         const job = waiting.get(e.data.id);
         if (!job) return;
         waiting.delete(e.data.id);
+        scheduleIdleTerminate();
         if ("png" in e.data) job.resolve(e.data.png);
         else job.reject(new Error(e.data.error));
     };
     worker.onerror = () => {
+        clearTimeout(idleTimer);
         // A failed load (offline, etc.) shouldn't poison every later attempt.
         for (const job of waiting.values()) {
             job.reject(new Error("JXL decode worker failed"));

@@ -16,7 +16,13 @@ const full = (type: string, flags: number, ...body: number[][]) =>
 const AVCC = [1, 0x64, 0, 0x1f, 0xff];
 const FTYP = box("ftyp", text("avcs"), u32(0), text("msf1"), text("avcs"));
 
-function sequence(repeatFlag: number, handler = "pict"): Uint8Array {
+function sequence(
+    repeatFlag: number,
+    handler = "pict",
+    /** In the movie's timescale: 1000 to the second, and a round takes 2 s. */
+    trackDuration = 0xffffffff,
+    edits: number[][] = [u32(0)],
+): Uint8Array {
     const build = (offset: number) => [
         ...FTYP,
         ...full("meta", 0),
@@ -32,9 +38,9 @@ function sequence(repeatFlag: number, handler = "pict"): Uint8Array {
                     u32(0),
                     u32(1),
                     u32(0),
-                    u32(0xffffffff),
+                    u32(trackDuration),
                 ),
-                box("edts", full("elst", repeatFlag, u32(0))),
+                box("edts", full("elst", repeatFlag, ...edits)),
                 box(
                     "mdia",
                     full("mdhd", 0, u32(0), u32(0), u32(600), u32(1200)),
@@ -71,7 +77,7 @@ describe("heifSequenceToMp4", () => {
     it("relabels the picture track without moving anything", () => {
         const bytes = sequence(0);
         const size = bytes.length;
-        expect(heifSequenceToMp4(bytes)).toBe(true);
+        expect(heifSequenceToMp4(bytes)).toBe(1);
         expect(bytes.length).toBe(size);
         expect(boxesIn(bytes, 0, size).map((b) => b.type)).toEqual([
             "ftyp",
@@ -104,12 +110,26 @@ describe("heifSequenceToMp4", () => {
         expect(findBox(bytes, all(bytes), "moov", "trak", "edts")).toBeNull();
     });
 
+    it("tells how many times to play it", () => {
+        const plays = (...args: Parameters<typeof sequence>) =>
+            heifSequenceToMp4(sequence(...args));
+        const edit = [u32(1), u32(2000), u32(0), u32(0x10000)];
+        // Not marked as repeating, whatever its duration says.
+        expect(plays(0)).toBe(1);
+        expect(plays(0, "pict", 6000, edit)).toBe(1);
+        expect(plays(1, "pict", 0xffffffff, edit)).toBe(Infinity);
+        expect(plays(1, "pict", 6000, edit)).toBe(3);
+        expect(plays(1, "pict", 2000, edit)).toBe(1);
+        // No usable edit: a round is as long as the pictures.
+        expect(plays(1, "pict", 4000)).toBe(2);
+    });
+
     it("leaves other files unchanged", async () => {
         const noPictures = sequence(0, "soun");
         const before = noPictures.slice();
-        expect(heifSequenceToMp4(noPictures)).toBe(false);
+        expect(heifSequenceToMp4(noPictures)).toBe(0);
         expect(noPictures).toEqual(before);
-        expect(heifSequenceToMp4(new Uint8Array([1, 2, 3]))).toBe(false);
+        expect(heifSequenceToMp4(new Uint8Array([1, 2, 3]))).toBe(0);
         expect(await heifSequenceVideo([new Uint8Array(40)])).toBeNull();
     });
 
