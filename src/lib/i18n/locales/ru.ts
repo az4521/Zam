@@ -699,6 +699,45 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Звонки и показ экрана H.264 через NVENC. Нужен перезапуск.",
     "gpuDebug.featureStatus": "Состояние функций",
     "gpuDebug.details": "Подробности",
+    "gpuExperiments.title": "Эксперименты с GPU",
+    "gpuExperiments.intro":
+        "Для проверки проблем с видео. Изменения вступают в силу после перезапуска. Если Zam не проработает 15 секунд, при следующем запуске они не применятся.",
+    "gpuExperiments.paused":
+        "Последний запуск с этими параметрами не удался, поэтому они отключены. Измените любой, чтобы попробовать снова.",
+    "gpuExperiments.driver": "Видеодрайвер и слой Vulkan",
+    "gpuExperiments.chromium": "Chromium",
+    "gpuExperiments.logs": "Журналы",
+    "gpuExperiments.on": "Вкл.",
+    "gpuExperiments.test": "Проверить воспроизведение видео",
+    "gpuExperiments.testHint":
+        "Воспроизводит пять коротких роликов и проверяет картинку. В каждом должны быть красная, зелёная и синяя полосы.",
+    "gpuExperiments.run": "Запустить",
+    "gpuExperiments.testing": "Проверка…",
+    "gpuExperiments.report": "Отчёт",
+    "gpuExperiments.reportHint":
+        "Результаты, сведения о GPU, параметры и журнал одним текстом. В нём могут быть имена серверов.",
+    "gpuExperiments.tenBitHint":
+        "nv12: 8-битные кадры (по умолчанию на NVIDIA). p010: полные 10 бит. relabel: 8-битные кадры под видом 10-битных. off: без 10-битного видео на GPU.",
+    "gpuExperiments.sandboxHint":
+        "Менее безопасно. Только для быстрой проверки.",
+    "gpuExperiments.keepAfterCrash": "Оставлять Vulkan после сбоев",
+    "gpuExperiments.keepAfterCrashHint":
+        "Иначе после двух сбоев GPU во время видео Zam вернётся к GL.",
+    "gpuExperiments.log": "Сохранять вывод в журнал",
+    "gpuExperiments.logHint": "Включайте вместе с журналами ниже.",
+    "gpuExperiments.allLogs": "Включить все журналы",
+    "gpuExperiments.showLog": "Показать журнал",
+    "gpuExperiments.clearLog": "Очистить журнал",
+    "gpuExperiments.logEmpty": "Журнал пуст.",
+    "gpuExperiments.extraEnv": "Дополнительные переменные среды",
+    "gpuExperiments.extraEnvHint":
+        "ИМЯ=значение через пробел. Принимаются только NVD_, ZAM_VK_, __GL_ и некоторые другие.",
+    "gpuExperiments.extraFeatures": "Дополнительные функции Chromium",
+    "gpuExperiments.extraDisabledFeatures": "Отключаемые функции Chromium",
+    "gpuExperiments.extraSwitches": "Дополнительные ключи Chromium",
+    "gpuExperiments.extraSwitchesHint":
+        "Через пробел. Принимаются только ключи графики и видео.",
+    "gpuExperiments.reset": "Сбросить всё",
     "settingsNav.keybinds": "Горячие клавиши",
     "settingsSearch.spaceClickOverview":
         "Показывать обзор пространства вместо открытия комнаты",

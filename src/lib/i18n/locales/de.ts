@@ -681,6 +681,46 @@ const messages: Partial<Record<MessageKey, string>> = {
         "H.264-Anrufe und Bildschirmfreigaben mit NVENC. Neustart nötig.",
     "gpuDebug.featureStatus": "Funktionsstatus",
     "gpuDebug.details": "Details",
+    "gpuExperiments.title": "GPU-Experimente",
+    "gpuExperiments.intro":
+        "Zum Testen von Videoproblemen. Änderungen gelten nach einem Neustart. Bleibt Zam keine 15 Sekunden offen, lässt der nächste Start sie weg.",
+    "gpuExperiments.paused":
+        "Der letzte Start mit diesen Optionen ist fehlgeschlagen, daher sind sie aus. Ändere eine, um es erneut zu versuchen.",
+    "gpuExperiments.driver": "Videotreiber und Vulkan-Layer",
+    "gpuExperiments.chromium": "Chromium",
+    "gpuExperiments.logs": "Protokolle",
+    "gpuExperiments.on": "An",
+    "gpuExperiments.test": "Videowiedergabe testen",
+    "gpuExperiments.testHint":
+        "Spielt fünf kurze Clips ab und prüft das Bild. Jeder Clip sollte rote, grüne und blaue Balken zeigen.",
+    "gpuExperiments.run": "Starten",
+    "gpuExperiments.testing": "Test läuft…",
+    "gpuExperiments.report": "Bericht",
+    "gpuExperiments.reportHint":
+        "Testergebnisse, GPU-Details, Optionen und das Protokoll in einem Text. Er kann Servernamen enthalten.",
+    "gpuExperiments.tenBitHint":
+        "nv12: 8-Bit-Bilder (Standard bei NVIDIA). p010: volle 10 Bit. relabel: 8-Bit-Bilder, als 10 Bit ausgegeben. off: kein 10-Bit-Video auf der GPU.",
+    "gpuExperiments.sandboxHint": "Weniger sicher. Nur für einen kurzen Test.",
+    "gpuExperiments.keepAfterCrash": "Vulkan nach Abstürzen behalten",
+    "gpuExperiments.keepAfterCrashHint":
+        "Sonst wechselt Zam nach zwei GPU-Abstürzen während eines Videos zurück zum GL-Pfad.",
+    "gpuExperiments.log": "Ausgabe in ein Protokoll schreiben",
+    "gpuExperiments.logHint":
+        "Zusammen mit den Protokollen darunter einschalten.",
+    "gpuExperiments.allLogs": "Alle Protokolle einschalten",
+    "gpuExperiments.showLog": "Protokoll anzeigen",
+    "gpuExperiments.clearLog": "Protokoll leeren",
+    "gpuExperiments.logEmpty": "Das Protokoll ist leer.",
+    "gpuExperiments.extraEnv": "Zusätzliche Umgebungsvariablen",
+    "gpuExperiments.extraEnvHint":
+        "NAME=Wert, durch Leerzeichen getrennt. Nur NVD_, ZAM_VK_, __GL_ und einige andere werden angenommen.",
+    "gpuExperiments.extraFeatures": "Zusätzliche Chromium-Funktionen",
+    "gpuExperiments.extraDisabledFeatures":
+        "Abzuschaltende Chromium-Funktionen",
+    "gpuExperiments.extraSwitches": "Zusätzliche Chromium-Schalter",
+    "gpuExperiments.extraSwitchesHint":
+        "Durch Leerzeichen getrennt. Nur Grafik- und Videoschalter werden angenommen.",
+    "gpuExperiments.reset": "Alles zurücksetzen",
     "gpuDebug.nvidiaVideo": "NVIDIA-Videodekodierung",
     "gpuDebug.nvidiaVideoHint":
         "Automatisch nutzt Vulkan, außer unter Wayland (dort aus)",

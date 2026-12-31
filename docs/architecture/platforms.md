@@ -21,6 +21,20 @@ port of that account's own (`accountRequests.cjs`, `AccountRequest.java`, `Proxy
 rather than fall back to the shared connection. The push worker does the same over its port to main
 (`sessionFetch` in `sw.js`), and native Android code names the account in `ZamProxy.open(url, account)`.
 
+**GPU experiments** (`gpuDebug.cjs`, bottom of Settings > Debug) are switches a tester can try without a
+new release. They are saved as `debugOptions` in `gpu-prefs.json` and apply on the next start: Chromium
+switches and features in `main.cjs`, environment variables through `gpu-debug.env`, which the Flatpak
+launcher (`flatpak/zam.sh`) reads for our VA-API driver and Vulkan layer. A start that isn't up for 15
+seconds leaves `gpu-debug.pending` behind, and the next one ignores the options; `zam --reset-gpu-debug`
+does that by hand. To add a switch, add it to `DEFINITIONS`. The free-text fields only accept names that
+tune graphics and video. `zam.sh` lists what it exported in `ZAM_LAUNCHER_SET` and drops it when Zam
+restarts itself, so set variables there with `put`. "Test video playback" plays the clips in
+`static/debug-video/` and reads the picture back (`videoPathTest.ts`).
+
+**10-bit video on NVIDIA** (`flatpak/nvidia-vaapi-driver/ten-bit-nv12.patch`, `NVD_10BIT`) decodes to
+8-bit NV12 by default. Chromium's frame pool expects P010 there, so it never reuses such a frame: the
+driver has to take back picture indices and memory itself.
+
 A Linux push service can start Zam while it is quit (`--push-wake`), see
 [Push on the Linux desktop](notifications.md#push-on-the-linux-desktop).
 

@@ -647,6 +647,45 @@ const messages: Partial<Record<MessageKey, string>> = {
         "H.264 の通話と画面共有に NVENC を使用。再起動が必要です。",
     "gpuDebug.featureStatus": "機能の状態",
     "gpuDebug.details": "詳細",
+    "gpuExperiments.title": "GPU の実験",
+    "gpuExperiments.intro":
+        "動画の問題を調べるための設定です。変更は再起動後に反映されます。Zam が 15 秒間開いたままにならなかった場合、次回の起動では無視されます。",
+    "gpuExperiments.paused":
+        "前回、これらの設定での起動に失敗したため、無効になっています。どれかを変更すると再試行します。",
+    "gpuExperiments.driver": "動画ドライバーと Vulkan レイヤー",
+    "gpuExperiments.chromium": "Chromium",
+    "gpuExperiments.logs": "ログ",
+    "gpuExperiments.on": "オン",
+    "gpuExperiments.test": "動画再生をテスト",
+    "gpuExperiments.testHint":
+        "短い動画を 5 本再生して映像を確認します。どれも赤、緑、青の帯が表示されるはずです。",
+    "gpuExperiments.run": "実行",
+    "gpuExperiments.testing": "テスト中…",
+    "gpuExperiments.report": "レポート",
+    "gpuExperiments.reportHint":
+        "テスト結果、GPU の詳細、設定、ログを 1 つのテキストにまとめます。サーバー名が含まれることがあります。",
+    "gpuExperiments.tenBitHint":
+        "nv12: 8 ビットのフレーム (NVIDIA の既定)。p010: 完全な 10 ビット。relabel: 8 ビットのフレームを 10 ビットとして渡す。off: GPU で 10 ビット動画を再生しない。",
+    "gpuExperiments.sandboxHint":
+        "安全性が下がります。短時間のテスト専用です。",
+    "gpuExperiments.keepAfterCrash": "クラッシュ後も Vulkan を使う",
+    "gpuExperiments.keepAfterCrashHint":
+        "オフの場合、動画の再生中に GPU が 2 回クラッシュすると GL に戻ります。",
+    "gpuExperiments.log": "出力をログに保存",
+    "gpuExperiments.logHint": "下のログと一緒にオンにしてください。",
+    "gpuExperiments.allLogs": "すべてのログをオンにする",
+    "gpuExperiments.showLog": "ログを表示",
+    "gpuExperiments.clearLog": "ログを消去",
+    "gpuExperiments.logEmpty": "ログは空です。",
+    "gpuExperiments.extraEnv": "追加の環境変数",
+    "gpuExperiments.extraEnvHint":
+        "NAME=値 をスペースで区切って入力します。NVD_、ZAM_VK_、__GL_ など一部のみ使えます。",
+    "gpuExperiments.extraFeatures": "追加の Chromium 機能",
+    "gpuExperiments.extraDisabledFeatures": "無効にする Chromium 機能",
+    "gpuExperiments.extraSwitches": "追加の Chromium スイッチ",
+    "gpuExperiments.extraSwitchesHint":
+        "スペースで区切って入力します。グラフィックと動画のスイッチのみ使えます。",
+    "gpuExperiments.reset": "すべてリセット",
     "settingsNav.keybinds": "キー割り当て",
     "settingsSearch.spaceClickOverview":
         "ルームを開く代わりにスペースの概要を表示",

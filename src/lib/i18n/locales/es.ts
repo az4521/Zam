@@ -673,6 +673,46 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Llamadas y pantalla en H.264 con NVENC. Requiere reiniciar.",
     "gpuDebug.featureStatus": "Estado de las funciones",
     "gpuDebug.details": "Detalles",
+    "gpuExperiments.title": "Experimentos de GPU",
+    "gpuExperiments.intro":
+        "Para probar problemas de vídeo. Los cambios se aplican tras reiniciar. Si Zam no sigue abierto 15 segundos, el siguiente inicio los omite.",
+    "gpuExperiments.paused":
+        "El último inicio con estas opciones falló, así que están desactivadas. Cambia una para volver a intentarlo.",
+    "gpuExperiments.driver": "Controlador de vídeo y capa de Vulkan",
+    "gpuExperiments.chromium": "Chromium",
+    "gpuExperiments.logs": "Registros",
+    "gpuExperiments.on": "Activado",
+    "gpuExperiments.test": "Probar la reproducción de vídeo",
+    "gpuExperiments.testHint":
+        "Reproduce cinco clips cortos y comprueba la imagen. Todos deberían mostrar barras roja, verde y azul.",
+    "gpuExperiments.run": "Iniciar",
+    "gpuExperiments.testing": "Probando…",
+    "gpuExperiments.report": "Informe",
+    "gpuExperiments.reportHint":
+        "Resultados, detalles de la GPU, opciones y registro en un solo texto. Puede contener nombres de servidores.",
+    "gpuExperiments.tenBitHint":
+        "nv12: fotogramas de 8 bits (predeterminado en NVIDIA). p010: 10 bits completos. relabel: fotogramas de 8 bits presentados como 10 bits. off: sin vídeo de 10 bits en la GPU.",
+    "gpuExperiments.sandboxHint": "Menos seguro. Solo para una prueba rápida.",
+    "gpuExperiments.keepAfterCrash": "Mantener Vulkan tras los fallos",
+    "gpuExperiments.keepAfterCrashHint":
+        "Si no, Zam vuelve a la ruta GL tras dos fallos de la GPU durante un vídeo.",
+    "gpuExperiments.log": "Guardar la salida en un registro",
+    "gpuExperiments.logHint":
+        "Actívalo junto con cualquiera de los registros de abajo.",
+    "gpuExperiments.allLogs": "Activar todos los registros",
+    "gpuExperiments.showLog": "Mostrar registro",
+    "gpuExperiments.clearLog": "Vaciar registro",
+    "gpuExperiments.logEmpty": "El registro está vacío.",
+    "gpuExperiments.extraEnv": "Variables de entorno adicionales",
+    "gpuExperiments.extraEnvHint":
+        "NOMBRE=valor, separadas por espacios. Solo se aceptan NVD_, ZAM_VK_, __GL_ y algunas más.",
+    "gpuExperiments.extraFeatures": "Funciones adicionales de Chromium",
+    "gpuExperiments.extraDisabledFeatures":
+        "Funciones de Chromium que desactivar",
+    "gpuExperiments.extraSwitches": "Parámetros adicionales de Chromium",
+    "gpuExperiments.extraSwitchesHint":
+        "Separados por espacios. Solo se aceptan los de gráficos y vídeo.",
+    "gpuExperiments.reset": "Restablecer todo",
     "gpuDebug.nvidiaVideo": "Decodificación de vídeo NVIDIA",
     "gpuDebug.nvidiaVideoHint":
         "Automático usa Vulkan, salvo en Wayland, donde está apagado",

@@ -3,6 +3,7 @@
     import { t } from "$lib/i18n";
     import ExtendedProfileDebug from "$lib/components/settings/ExtendedProfileDebug.svelte";
     import GpuDebug from "$lib/components/settings/GpuDebug.svelte";
+    import GpuExperiments from "$lib/components/settings/GpuExperiments.svelte";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import { pluginRegistry } from "$lib/stores/plugins.svelte";
     import { pluginMount } from "$lib/plugins/pluginMount";
@@ -1263,4 +1264,6 @@
             />
         </SettingRow>
     </section>
+
+    <GpuExperiments />
 </div>

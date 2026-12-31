@@ -723,6 +723,45 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Дзвінки та показ екрана H.264 через NVENC. Потрібен перезапуск.",
     "gpuDebug.featureStatus": "Стан функцій",
     "gpuDebug.details": "Подробиці",
+    "gpuExperiments.title": "Експерименти з GPU",
+    "gpuExperiments.intro":
+        "Для перевірки проблем із відео. Зміни діють після перезапуску. Якщо Zam не пропрацює 15 секунд, під час наступного запуску їх буде пропущено.",
+    "gpuExperiments.paused":
+        "Останній запуск із цими параметрами не вдався, тому їх вимкнено. Змініть будь-який, щоб спробувати знову.",
+    "gpuExperiments.driver": "Відеодрайвер і шар Vulkan",
+    "gpuExperiments.chromium": "Chromium",
+    "gpuExperiments.logs": "Журнали",
+    "gpuExperiments.on": "Увімк.",
+    "gpuExperiments.test": "Перевірити відтворення відео",
+    "gpuExperiments.testHint":
+        "Відтворює п'ять коротких роликів і перевіряє зображення. У кожному мають бути червона, зелена й синя смуги.",
+    "gpuExperiments.run": "Запустити",
+    "gpuExperiments.testing": "Перевірка…",
+    "gpuExperiments.report": "Звіт",
+    "gpuExperiments.reportHint":
+        "Результати, відомості про GPU, параметри й журнал одним текстом. Він може містити назви серверів.",
+    "gpuExperiments.tenBitHint":
+        "nv12: 8-бітні кадри (типово на NVIDIA). p010: повні 10 біт. relabel: 8-бітні кадри під виглядом 10-бітних. off: без 10-бітного відео на GPU.",
+    "gpuExperiments.sandboxHint": "Менш безпечно. Лише для швидкої перевірки.",
+    "gpuExperiments.keepAfterCrash": "Залишати Vulkan після збоїв",
+    "gpuExperiments.keepAfterCrashHint":
+        "Інакше після двох збоїв GPU під час відео Zam повернеться до GL.",
+    "gpuExperiments.log": "Зберігати вивід у журнал",
+    "gpuExperiments.logHint": "Вмикайте разом із журналами нижче.",
+    "gpuExperiments.allLogs": "Увімкнути всі журнали",
+    "gpuExperiments.showLog": "Показати журнал",
+    "gpuExperiments.clearLog": "Очистити журнал",
+    "gpuExperiments.logEmpty": "Журнал порожній.",
+    "gpuExperiments.extraEnv": "Додаткові змінні середовища",
+    "gpuExperiments.extraEnvHint":
+        "ІМ'Я=значення через пробіл. Приймаються лише NVD_, ZAM_VK_, __GL_ і деякі інші.",
+    "gpuExperiments.extraFeatures": "Додаткові функції Chromium",
+    "gpuExperiments.extraDisabledFeatures":
+        "Функції Chromium, які слід вимкнути",
+    "gpuExperiments.extraSwitches": "Додаткові ключі Chromium",
+    "gpuExperiments.extraSwitchesHint":
+        "Через пробіл. Приймаються лише ключі графіки та відео.",
+    "gpuExperiments.reset": "Скинути все",
     "settingsNav.keybinds": "Гарячі клавіші",
     "settingsSearch.spaceClickOverview":
         "Показувати огляд простору замість відкриття кімнати",

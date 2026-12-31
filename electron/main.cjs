@@ -114,6 +114,7 @@ const {
     createMemoryGuard,
     formatMemoryBreakdown,
 } = require("./gpuMemoryGuard.cjs");
+const { createGpuDebug } = require("./gpuDebug.cjs");
 const {
     idleInSight,
     heapBytes,
@@ -2140,6 +2141,21 @@ function readGpuPrefs() {
     }
 }
 
+// Settings > Debug > GPU experiments (gpuDebug.cjs).
+const gpuDebug = createGpuDebug({
+    dir: app.getPath("userData"),
+    platform: process.platform,
+    flatpak: IN_FLATPAK,
+    env: process.env,
+    home: os.homedir(),
+    readPrefs: readGpuPrefs,
+    writePrefs: writeGpuPrefs,
+});
+ipcMain.handle("gpu:debug-get", () => gpuDebug.get());
+ipcMain.handle("gpu:debug-set", (_e, options) => gpuDebug.set(options));
+ipcMain.handle("gpu:debug-log", () => gpuDebug.readLog());
+ipcMain.handle("gpu:debug-log-clear", () => gpuDebug.clearLog());
+
 const hardwareAccelerationAtLaunch =
     readGpuPrefs().hardwareAcceleration !== false;
 // Set by the crash-loop guard below: this one run goes without the GPU.
@@ -2181,6 +2197,7 @@ ipcMain.handle("gpu:info", async () => {
     const cl = app.commandLine;
     const switches = {};
     for (const name of [
+        ...gpuDebug.switches.map(([name]) => name),
         "enable-features",
         "disable-features",
         "use-gl",
@@ -2209,6 +2226,7 @@ ipcMain.handle("gpu:info", async () => {
         "ZAM_VK_FIXUP",
         "ZAM_NVENC",
         "FLATPAK_ID",
+        ...Object.keys(gpuDebug.env),
     ]) {
         if (process.env[name]) env[name] = process.env[name];
     }
@@ -2900,6 +2918,7 @@ app.on("child-process-gone", (_e, details) => {
 let gpuCrashes = 0;
 app.on("child-process-gone", (_e, details) => {
     if (!nvidiaVulkanVideo || details.type !== "GPU") return;
+    if (gpuDebug.keepAfterCrash) return;
     if (details.reason === "clean-exit" || details.reason === "killed") return;
     if (isRepaintExit()) return;
     if (!videoPlaying && Date.now() - videoStoppedAt > 5000) return;
@@ -3020,6 +3039,7 @@ app.on("child-process-gone", (_e, details) => {
 
 function relaunchApp() {
     recordRestartWindow();
+    gpuDebug.confirm();
     // In Flatpak, start over through the launcher so zypak and the libva
     // setup in zam.sh apply again; process.execPath is the bare Electron.
     app.relaunch(
@@ -4158,6 +4178,9 @@ const features = [
 // decode on Wayland doesn't work yet, so Wayland decodes in software. Outside
 // Flatpak the host's driver may be older, so leave it off. Electron runs on
 // Wayland in a Wayland session (Electron 38+ default) unless told otherwise.
+for (const [name, value] of gpuDebug.switches) {
+    app.commandLine.appendSwitch(name, value);
+}
 const ozone =
     app.commandLine.getSwitchValue("ozone-platform") ||
     app.commandLine.getSwitchValue("ozone-platform-hint");
@@ -4305,9 +4328,10 @@ if (skiaGraphiteAtLaunch) {
         });
     });
 }
+features.push(...gpuDebug.enable);
 app.commandLine.appendSwitch(
     "enable-features",
-    features.filter(Boolean).join(","),
+    features.filter((f) => f && !gpuDebug.disable.includes(f)).join(","),
 );
 // A window hidden for 5 minutes gets its chained timers cut to one wake-up a
 // minute, which delays sync (and so incoming call rings) while Zam sits in the
@@ -4317,6 +4341,7 @@ app.commandLine.appendSwitch(
     [
         app.commandLine.getSwitchValue("disable-features"),
         "IntensiveWakeUpThrottling",
+        ...gpuDebug.disable,
     ]
         .filter(Boolean)
         .join(","),
@@ -4401,7 +4426,11 @@ if (QUIT_FOR_UPDATE) {
         setTimeout(decide, TOAST_START_WAIT_MS);
     });
 } else if (app.requestSingleInstanceLock()) startApp();
-else app.quit();
+else {
+    // zam.sh marked this start as unconfirmed, but it never was one.
+    gpuDebug.confirm();
+    app.quit();
+}
 
 let proxyReady = Promise.resolve();
 
@@ -4423,6 +4452,7 @@ function startFullApp(hash = "") {
 }
 
 function startApp() {
+    gpuDebug.started();
     app.on("second-instance", (_e, argv, _cwd, extra) => {
         if (argv.includes(TOAST_START_FLAG)) {
             if (Array.isArray(extra?.activations))

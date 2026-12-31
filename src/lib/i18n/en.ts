@@ -707,6 +707,44 @@ export const en = {
         "H.264 calls and screen shares with NVENC. Needs a restart.",
     "gpuDebug.featureStatus": "Feature status",
     "gpuDebug.details": "Details",
+    "gpuExperiments.title": "GPU experiments",
+    "gpuExperiments.intro":
+        "For testing video problems. Changes apply after a restart. If Zam doesn't stay open for 15 seconds, the next start leaves them out.",
+    "gpuExperiments.paused":
+        "The last start with these options failed, so they are off. Change one to try again.",
+    "gpuExperiments.driver": "Video driver and Vulkan layer",
+    "gpuExperiments.chromium": "Chromium",
+    "gpuExperiments.logs": "Logs",
+    "gpuExperiments.on": "On",
+    "gpuExperiments.test": "Test video playback",
+    "gpuExperiments.testHint":
+        "Plays five short clips and checks the picture. Every clip should show red, green and blue bars.",
+    "gpuExperiments.run": "Run",
+    "gpuExperiments.testing": "Testing…",
+    "gpuExperiments.report": "Report",
+    "gpuExperiments.reportHint":
+        "Test results, GPU details, options and the log in one text. It can contain server names.",
+    "gpuExperiments.tenBitHint":
+        "nv12: 8-bit frames (default on NVIDIA). p010: full 10-bit. relabel: 8-bit frames passed off as 10-bit. off: no 10-bit video on the GPU.",
+    "gpuExperiments.sandboxHint": "Less secure. Only for a quick test.",
+    "gpuExperiments.keepAfterCrash": "Keep Vulkan after crashes",
+    "gpuExperiments.keepAfterCrashHint":
+        "Otherwise Zam goes back to the GL path after two GPU crashes during video.",
+    "gpuExperiments.log": "Save output to a log",
+    "gpuExperiments.logHint": "Turn this on with any of the logs below.",
+    "gpuExperiments.allLogs": "Turn on all logs",
+    "gpuExperiments.showLog": "Show log",
+    "gpuExperiments.clearLog": "Clear log",
+    "gpuExperiments.logEmpty": "The log is empty.",
+    "gpuExperiments.extraEnv": "Extra environment variables",
+    "gpuExperiments.extraEnvHint":
+        "NAME=value, separated by spaces. Only NVD_, ZAM_VK_, __GL_ and a few others are accepted.",
+    "gpuExperiments.extraFeatures": "Extra Chromium features",
+    "gpuExperiments.extraDisabledFeatures": "Chromium features to turn off",
+    "gpuExperiments.extraSwitches": "Extra Chromium switches",
+    "gpuExperiments.extraSwitchesHint":
+        "Separated by spaces. Only graphics and video switches are accepted.",
+    "gpuExperiments.reset": "Reset all",
     "settingsNav.keybinds": "Keybinds",
     "settingsSearch.keyboardShortcuts": "Keyboard shortcuts",
     "keybinds.intro":

@@ -662,6 +662,44 @@ const messages: Partial<Record<MessageKey, string>> = {
         "使用 NVENC 编码 H.264 通话和屏幕共享，需要重启",
     "gpuDebug.featureStatus": "功能状态",
     "gpuDebug.details": "详情",
+    "gpuExperiments.title": "GPU 实验",
+    "gpuExperiments.intro":
+        "用于排查视频问题。更改在重启后生效。如果 Zam 未能保持打开 15 秒，下次启动将忽略这些选项。",
+    "gpuExperiments.paused":
+        "上次使用这些选项启动失败，因此已停用。更改任意一项即可重试。",
+    "gpuExperiments.driver": "视频驱动和 Vulkan 层",
+    "gpuExperiments.chromium": "Chromium",
+    "gpuExperiments.logs": "日志",
+    "gpuExperiments.on": "开",
+    "gpuExperiments.test": "测试视频播放",
+    "gpuExperiments.testHint":
+        "播放五段短片并检查画面。每段都应显示红、绿、蓝三色条。",
+    "gpuExperiments.run": "运行",
+    "gpuExperiments.testing": "正在测试…",
+    "gpuExperiments.report": "报告",
+    "gpuExperiments.reportHint":
+        "将测试结果、GPU 详情、选项和日志合并为一段文本。其中可能包含服务器名称。",
+    "gpuExperiments.tenBitHint":
+        "nv12：8 位帧（NVIDIA 默认）。p010：完整 10 位。relabel：将 8 位帧标记为 10 位。off：不在 GPU 上播放 10 位视频。",
+    "gpuExperiments.sandboxHint": "安全性较低，仅用于快速测试。",
+    "gpuExperiments.keepAfterCrash": "崩溃后继续使用 Vulkan",
+    "gpuExperiments.keepAfterCrashHint":
+        "否则，视频播放期间 GPU 崩溃两次后，Zam 会退回 GL。",
+    "gpuExperiments.log": "将输出保存到日志",
+    "gpuExperiments.logHint": "请与下方的日志一起开启。",
+    "gpuExperiments.allLogs": "开启所有日志",
+    "gpuExperiments.showLog": "显示日志",
+    "gpuExperiments.clearLog": "清空日志",
+    "gpuExperiments.logEmpty": "日志为空。",
+    "gpuExperiments.extraEnv": "额外的环境变量",
+    "gpuExperiments.extraEnvHint":
+        "NAME=值，以空格分隔。仅接受 NVD_、ZAM_VK_、__GL_ 等少数变量。",
+    "gpuExperiments.extraFeatures": "额外的 Chromium 功能",
+    "gpuExperiments.extraDisabledFeatures": "要关闭的 Chromium 功能",
+    "gpuExperiments.extraSwitches": "额外的 Chromium 开关",
+    "gpuExperiments.extraSwitchesHint":
+        "以空格分隔。仅接受图形和视频相关的开关。",
+    "gpuExperiments.reset": "全部重置",
     "settingsNav.keybinds": "快捷键",
     "settingsSearch.spaceClickOverview": "显示空间概览，而不是打开房间",
     "settingsSearch.keyboardShortcuts": "键盘快捷键",

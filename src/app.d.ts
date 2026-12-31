@@ -415,6 +415,32 @@ declare global {
                 setNvidiaVideo: (
                     mode: "auto" | "vulkan" | "off",
                 ) => Promise<void>;
+                /** GPU experiments (electron/gpuDebug.cjs), on the next
+                 *  start. */
+                debug?: {
+                    get: () => Promise<{
+                        /** `values` is null for a text field. */
+                        definitions: {
+                            id: string;
+                            group: string;
+                            values: string[] | null;
+                        }[];
+                        /** The saved choices. */
+                        options: Record<string, string>;
+                        /** The ones this run started with. */
+                        applied: Record<string, string>;
+                        /** Left out because a start with them failed. */
+                        paused: boolean;
+                        /** Whether this run writes the log. */
+                        logging: boolean;
+                    }>;
+                    /** Returns what was accepted. */
+                    set: (
+                        options: Record<string, string>,
+                    ) => Promise<Record<string, string>>;
+                    readLog: () => Promise<string>;
+                    clearLog: () => Promise<void>;
+                };
                 relaunch: () => void;
                 /** Restart the GPU process so the window is drawn again. */
                 repaint?: () => Promise<void>;

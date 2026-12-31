@@ -473,6 +473,13 @@ contextBridge.exposeInMainWorld("desktop", {
             ipcRenderer.invoke("gpu:set-images-animated", !!animated),
         setNvidiaVideo: (mode) =>
             ipcRenderer.invoke("gpu:set-nvidia-video", String(mode)),
+        // GPU experiments (gpuDebug.cjs), on the next start.
+        debug: {
+            get: () => ipcRenderer.invoke("gpu:debug-get"),
+            set: (options) => ipcRenderer.invoke("gpu:debug-set", options),
+            readLog: () => ipcRenderer.invoke("gpu:debug-log"),
+            clearLog: () => ipcRenderer.invoke("gpu:debug-log-clear"),
+        },
         relaunch: () => ipcRenderer.send("app:relaunch"),
         // Restart the GPU process so the window is drawn again from scratch.
         repaint: () => ipcRenderer.invoke("gpu:repaint"),
