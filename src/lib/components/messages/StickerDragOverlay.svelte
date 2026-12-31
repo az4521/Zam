@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onIosDevice } from "$lib/utils/mobileNative";
     import { t } from "$lib/i18n";
     import { X } from "lucide-svelte";
     import { mxcToHttp } from "$lib/matrix/client";
@@ -20,6 +21,15 @@
         active ? (snapped ? active.previewViewportY : active.clientY) : 0,
     );
     const size = $derived(active ? active.previewSize : 64);
+    // None on iOS: see MessageStickerLayer.
+    const noShadow = onIosDevice();
+    const shadow = $derived(
+        noShadow
+            ? ""
+            : snapped
+              ? "filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.35));"
+              : "filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.5));",
+    );
     const hintText = $derived(
         active?.mode === "pick"
             ? interfaceState.isTouchscreen
@@ -75,11 +85,7 @@
             class="fixed will-change-transform"
             style="left: {x}px; top: {y}px; width: {size}px; height: {size}px; transform: translate(-50%, -50%) rotate({active.rotation}deg) scale({snapped
                 ? 1.04
-                : 1.12}); opacity: {snapped
-                ? 0.98
-                : 0.9}; filter: drop-shadow(0 {snapped ? 4 : 10}px {snapped
-                ? 8
-                : 18}px rgba(0, 0, 0, {snapped ? 0.35 : 0.5}));"
+                : 1.12}); opacity: {snapped ? 0.98 : 0.9}; {shadow}"
         >
             <img
                 src={imgSrc}

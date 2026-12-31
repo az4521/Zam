@@ -40,6 +40,7 @@
     } from "$lib/stores/hiddenStickerSenders.svelte";
     import { filterHiddenStickers } from "$lib/utils/hiddenStickerSenders";
     import { matrixErrorMessage } from "$lib/utils/knock";
+    import { onIosDevice } from "$lib/utils/mobileNative";
     import { motionOK } from "$lib/utils/motionPreference";
     import { mayRedactEvent } from "$lib/utils/redaction";
     import {
@@ -73,6 +74,13 @@
         hidden,
         onHide,
     }: Props = $props();
+
+    // WebKit draws the shadow again for every frame of an animated sticker, in
+    // several buffers of the sticker's full size. At a large scale that is
+    // enough memory for iOS to kill the page.
+    const shadow = onIosDevice()
+        ? ""
+        : "filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));";
 
     let anchorBox = $state<StickerBox>({
         left: 0,
@@ -413,7 +421,7 @@
                     title={sticker.body}
                     class="pointer-events-auto absolute p-0 border-0 bg-transparent select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zam-accent rounded transition-transform duration-150 hover:z-[18] hover:scale-105"
                     class:opacity-60={sticker.isPending}
-                    style="left: {layout.left}px; top: {layout.top}px; width: {layout.size}px; height: {layout.size}px; transform: translate(-50%, -50%) rotate({layout.rotation}deg); filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));"
+                    style="left: {layout.left}px; top: {layout.top}px; width: {layout.size}px; height: {layout.size}px; transform: translate(-50%, -50%) rotate({layout.rotation}deg); {shadow}"
                 >
                     <StickerAttachmentImage
                         {src}
