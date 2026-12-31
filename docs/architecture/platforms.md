@@ -71,7 +71,10 @@ changing the page's height. On older iOS none of this runs.
   re-signed AltStore or SideStore build works, and otherwise from `ZamAppGroup`, which Info.plist
   takes from the `ZAM_APP_GROUP` build setting (`ios/Zam.xcconfig`; a build signed with your own
   team overrides it in a git-ignored `ios/Local.xcconfig`).
-- **Push.** A sideloaded app gets no APNs pushes, so `initPush` takes `initIosSideloadPush`
+- **Push.** A build signed with your own team and `aps-environment` (`ios/App/Signed/`) gets APNs
+  pushes: `initPush` registers first (`src/lib/iosApns.ts`), and on success takes `initFcm` with app
+  id `VITE_IOS_APNS_APP_ID`. A sideloaded app gets no APNs pushes (registering fails at once), so
+  `initPush` takes `initIosSideloadPush`
   (`push.ts`) and the user picks a provider in Settings -> Notifications
   (`src/lib/utils/iosSideloadPush.ts`, stored under `zam_ios_sideload_push`):
     - **Bark** / **ntfy**: an HTTP pusher (app id `moe.crafty.matrix.ios.bark` / `.ios.ntfy`, pushkey =
@@ -124,6 +127,7 @@ changing the page's height. On older iOS none of this runs.
   that IPA on Linux (`scripts/repack-ios-ipa.py`). Neither is a release gate. The macOS DMG is also
   built on Linux (`scripts/build-mac-on-linux.mjs`). The `altstore` job writes
   `altstore/source.json` and the `pages` job publishes it at `<pages>/altstore/source.json`.
-- **APNs needs a store build.** Sideloaded builds are re-signed under the installer's team, so APNs
-  pushes sent by the project's Sygnal cannot reach them, hence Bark / ntfy / the push PWA. The APNs
-  code (`apnsPayload`, the extension) stays for a store or TestFlight build.
+- **APNs needs a signed build.** Sideloaded builds are re-signed under the installer's team, so APNs
+  pushes sent by the project's Sygnal cannot reach them, hence Bark / ntfy / the push PWA. A build
+  signed with your own team (`ios/App/Signed/`) or a store build uses the APNs code (`apnsPayload`,
+  the extension), with its own Sygnal `apns` app.

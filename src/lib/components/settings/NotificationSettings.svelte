@@ -62,6 +62,7 @@
         initPush,
         applyIosSideloadPushConfig,
     } from "$lib/push";
+    import { iosApnsAvailable } from "$lib/iosApns";
     import { isIos } from "$lib/utils/mobileNative";
     import {
         getIosSideloadPushConfig,
@@ -104,6 +105,9 @@
     // from the native plugin (the WebView has no Notification API).
     const nativeApp = Capacitor.isNativePlatform();
     const iosNative = isIos();
+    // A build signed for APNs asks for the system permission and needs no
+    // relay (iosApns.ts).
+    const iosApns = iosApnsAvailable();
 
     const initialIosPush = getIosSideloadPushConfig();
     let iosMode = $state<IosPushMode>(initialIosPush.mode);
@@ -831,7 +835,7 @@
         {t("notificationSettings.thisDevice")}
     </h3>
 
-    {#if !iosNative && permission !== "granted"}
+    {#if (!iosNative || iosApns) && permission !== "granted"}
         <section data-setting-anchor="notif-system">
             <p class="section-heading mb-2">
                 {t("notificationSettings.systemPermission")}
@@ -994,7 +998,7 @@
         <PushRouteSettings {...pushRoute} />
     {/if}
 
-    {#if iosNative}
+    {#if iosNative && !iosApns}
         <section data-setting-anchor="notif-ios-push">
             <p class="section-heading mb-2">
                 {t("notificationSettings.iosPushTitle")}
