@@ -4,8 +4,14 @@ import { runtimeConfig } from "$lib/runtimeConfig";
 /** Default homeserver shown in the login form. */
 export const DEFAULT_HOMESERVER = "https://matrix.org";
 
-/** Default homeserver shown when running as an APK, installed PWA, or Electron app. */
-export const INSTALLED_APP_DEFAULT_HOMESERVER = "https://matrix.org";
+/**
+ * Default homeserver shown when running as an APK, installed PWA, or Electron
+ * app. Someone building the apps for their own server sets
+ * `VITE_DEFAULT_HOMESERVER` at build time, since the apps never read
+ * config.json.
+ */
+export const INSTALLED_APP_DEFAULT_HOMESERVER: string =
+    import.meta.env.VITE_DEFAULT_HOMESERVER || "https://matrix.org";
 
 type StandaloneNavigator = Navigator & { standalone?: boolean };
 
