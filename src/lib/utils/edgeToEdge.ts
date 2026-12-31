@@ -47,6 +47,7 @@ export function blocksFrom(
     reported: readonly (readonly number[])[],
     insets: Insets,
     vw: number,
+    vh = Infinity,
 ): Box[] {
     const boxes = reported
         .filter((r) => r.length === 4 && r.every(Number.isFinite))
@@ -80,12 +81,21 @@ export function blocksFrom(
         const inStrip = boxes.filter(
             (b) => b.left < strip.right && b.right > strip.left,
         );
-        const status = inStrip.some((b) => b.right - b.left >= inset * 0.8);
+        // A block low on that side (the camera of a closed iPhone Duo held
+        // sideways, in the bottom corner) takes the strip only beside itself:
+        // reaching up from it to the top would push in every line on the way.
+        const isLow = (b: Box) => b.top + b.bottom > vh;
+        const low = inStrip.filter(isLow);
+        for (const b of low)
+            boxes.push({ ...strip, top: b.top, bottom: b.bottom });
+        const high = inStrip.filter((b) => !isLow(b));
+        if (low.length > 0 && high.length === 0) continue;
+        const status = high.some((b) => b.right - b.left >= inset * 0.8);
         boxes.push({
             ...strip,
             top: 0,
             bottom: status
-                ? Math.max(...inStrip.map((b) => b.bottom))
+                ? Math.max(...high.map((b) => b.bottom))
                 : SIDE_BLOCK_H,
         });
     }
@@ -257,6 +267,7 @@ export function startEdgeToEdge(): void {
             w.__zamOcclusions ?? [],
             insets,
             window.innerWidth,
+            window.innerHeight,
         );
         for (const el of applied.keys())
             if (!el.isConnected) applied.delete(el);
