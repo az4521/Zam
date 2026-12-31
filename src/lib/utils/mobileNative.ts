@@ -1,4 +1,5 @@
 import { Capacitor } from "@capacitor/core";
+import { isIosDevice } from "./installPrompt";
 
 /**
  * True in the Capacitor Android or iOS shell. Native features with a port on
@@ -16,10 +17,23 @@ export function isMobileNative(): boolean {
     }
 }
 
+/** True in the Capacitor iOS shell only, not in the iOS PWA or Safari. */
 export function isIos(): boolean {
     try {
         return Capacitor.getPlatform() === "ios";
     } catch {
         return false;
     }
+}
+
+/**
+ * True on any iPhone or iPad: the native app, the Home Screen web app and
+ * every browser. For limits of the device itself, such as memory: iOS kills a
+ * page that uses too much, and shows "A problem repeatedly occurred" when the
+ * reloaded page does it again.
+ */
+export function onIosDevice(): boolean {
+    if (isIos()) return true;
+    if (typeof navigator === "undefined") return false;
+    return isIosDevice(navigator.userAgent, navigator.maxTouchPoints);
 }

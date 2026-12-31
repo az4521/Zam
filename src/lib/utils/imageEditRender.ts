@@ -1,7 +1,7 @@
 // Canvas side of the photo editor: decode an upright picture, draw the edit
 // (turns, mirror, crop) at the output size, and encode it.
 
-import { isIos } from "./mobileNative";
+import { onIosDevice } from "./mobileNative";
 import { imageMimeHint, isSvg } from "./attachmentMime";
 import { decodeImage } from "./imageThumbnail";
 import { isAnimatedJxl, isJxlBytes, maybeDecodeJxl } from "./jxl";
@@ -254,7 +254,7 @@ export async function renderEdit(
         quality?: number;
     },
 ): Promise<Blob> {
-    const cap = isIos() ? AREA_CAP_IOS : AREA_CAP_OTHER;
+    const cap = onIosDevice() ? AREA_CAP_IOS : AREA_CAP_OTHER;
     const size = outputSize(
         bitmap.width,
         bitmap.height,

@@ -2481,9 +2481,10 @@
     async function tileCopyOf(
         original: Blob,
         key: string,
+        signal: AbortSignal,
     ): Promise<Blob | null> {
         try {
-            const small = await createTileImage(original);
+            const small = await createTileImage(original, signal);
             if (small)
                 cacheDecryptedImage(key, { blob: small, isOriginal: false });
             return small;
@@ -2574,16 +2575,18 @@
                 // stand-in box stays up until the tile lands. A copy that is
                 // already small enough reports null and is its own tile.
                 imageDecrypting = true;
-                void tileCopyOf(heldFull.blob, file.url).then((tile) => {
-                    if (cancelled) return;
-                    if (tile) {
-                        tileUrl = URL.createObjectURL(tile);
-                        encryptedImageThumbUrl = tileUrl;
-                    } else {
-                        encryptedImageThumbUrl = heldFull.url;
-                    }
-                    imageDecrypting = false;
-                });
+                void tileCopyOf(heldFull.blob, file.url, abort.signal).then(
+                    (tile) => {
+                        if (cancelled) return;
+                        if (tile) {
+                            tileUrl = URL.createObjectURL(tile);
+                            encryptedImageThumbUrl = tileUrl;
+                        } else {
+                            encryptedImageThumbUrl = heldFull.url;
+                        }
+                        imageDecrypting = false;
+                    },
+                );
             }
             return cleanup;
         }
@@ -2655,9 +2658,10 @@
                           // Not kept in decryptedImageCache: it is the tile of
                           // the prefix, not of the file. The prefix itself is
                           // the fallback when it is already small enough.
-                          const tile = await createTileImage(blob).catch(
-                              () => null,
-                          );
+                          const tile = await createTileImage(
+                              blob,
+                              abort.signal,
+                          ).catch(() => null);
                           if (cancelled) return true;
                           tileUrl = URL.createObjectURL(tile ?? blob);
                           encryptedImageThumbUrl = tileUrl;
@@ -2755,7 +2759,7 @@
                 // the tile; only the viewer needed this. A prefix tile is
                 // replaced by one cut from the full image.
                 if (cachedTile || oversized) return;
-                const tile = await tileCopyOf(blob, file.url);
+                const tile = await tileCopyOf(blob, file.url, abort.signal);
                 if (cancelled) return;
                 if (tileUrl) URL.revokeObjectURL(tileUrl);
                 tileUrl = tile ? URL.createObjectURL(tile) : null;
