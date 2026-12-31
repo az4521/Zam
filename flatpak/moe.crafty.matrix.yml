@@ -83,7 +83,7 @@ modules:
     # Vulkan video path, decodes finished before Chromium can show them
     # (nvidia-vaapi-driver/sync-resolve.patch: frames jumped back otherwise),
     # and 10-bit video decoded to 8-bit frames, the only kind known to get
-    # through that path (nvidia-vaapi-driver/ten-bit-nv12.patch).
+    # through that path (nvidia-vaapi-driver/ten-bit-nv12.patch, NVD_10BIT).
     # zam.sh points libva here on NVIDIA systems, so the extension no longer
     # has to be installed by hand.
     - name: nv-codec-headers
