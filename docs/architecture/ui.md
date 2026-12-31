@@ -159,6 +159,9 @@ polarity is pinned by `drawerInert.wiring.test.ts`, which reads the markup.
 mobile detail (which owns the `subPage` slot). `utils/roomSettingsNav.ts` is the same pattern with a
 permission-dependent tab list.
 
+The settings search (`utils/settingsSearch.ts`) covers Zam's own settings, the settings pages of plugins, and
+every field in an enabled plugin's `settings` schema. Such a hit opens the plugin's form at that field.
+
 A panel that waits for the server starts from what it showed last time (`utils/pageSnapshot.ts`, per
 account in localStorage), so its sections do not move while it loads. A snapshot may be out of date:
 buttons that act on it stay disabled until the fresh answer arrives.

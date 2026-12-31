@@ -95,7 +95,12 @@
     } from "$lib/stores/interface.svelte";
     import { untrack } from "svelte";
 
-    let { navSignal = 0 }: { navSignal?: number } = $props();
+    interface Props {
+        navSignal?: number;
+        /** Open with this plugin's settings form, on mount and on `navSignal`. */
+        openPluginId?: string | null;
+    }
+    let { navSignal = 0, openPluginId = null }: Props = $props();
 
     // Installed list — reactively sorted, re-renders on tick
     const installedList = $derived(
@@ -122,7 +127,9 @@
     let busy = $state<Record<string, boolean>>({});
 
     // The plugin whose settings form is open in place (null = manager list).
-    let settingsForPluginId = $state<string | null>(null);
+    let settingsForPluginId = $state<string | null>(
+        untrack(() => openPluginId),
+    );
 
     // Stable identity: it is the sub-page ownership token, so it must not be
     // recreated per render. Resets local state only (it runs from the store's own
@@ -158,13 +165,13 @@
     // Reselecting the "Plugins" tab (or navigating to it) bumps `navSignal` in
     // AppSettings. Without a remount, re-assigning the already-active tab is a
     // no-op, so a plugin's settings form / the sync sub-view would stay open.
-    // Snap back to the manager list whenever the signal changes. This reads ONLY
+    // Snap back to the manager list (or the form asked for) whenever the signal changes. This reads ONLY
     // `navSignal`; its writes (settingsForPluginId, syncView, pull*) don't feed
     // back into navSignal, so it cannot self-retrigger. On the initial mount the
     // list is already showing, so the reset is a harmless no-op.
     $effect(() => {
         void navSignal;
-        closeSettingsForm();
+        settingsForPluginId = untrack(() => openPluginId);
         closeSync();
     });
 
@@ -646,10 +653,12 @@
 </script>
 
 {#if settingsForPluginId}
-    <PluginSettingsForm
-        pluginId={settingsForPluginId}
-        onBack={closeSettingsForm}
-    />
+    {#key settingsForPluginId}
+        <PluginSettingsForm
+            pluginId={settingsForPluginId}
+            onBack={closeSettingsForm}
+        />
+    {/key}
 {:else if syncView}
     <div class="space-y-4">
         <button

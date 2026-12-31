@@ -21,7 +21,10 @@
     import PluginsSettings from "$lib/components/settings/PluginsSettings.svelte";
     import { focusTrap } from "$lib/actions/focusTrap";
     import { flushSync, onMount, tick, untrack } from "svelte";
-    import { pluginRegistry } from "$lib/stores/plugins.svelte";
+    import {
+        installedPlugins,
+        pluginRegistry,
+    } from "$lib/stores/plugins.svelte";
     import { pluginMount } from "$lib/plugins/pluginMount";
     import {
         interfaceState,
@@ -38,6 +41,7 @@
     import {
         searchSettings,
         settingsSearchKeyAction,
+        pluginSearchEntries,
         SETTINGS_SEARCH_INDEX,
         type SettingsSearchEntry,
     } from "$lib/utils/settingsSearch";
@@ -84,7 +88,10 @@
     // tab is a $state no-op for `selectedTab`, so this monotonic counter is what
     // signals a child panel (PluginsSettings) to reset its own sub-view state.
     let pluginsNavTick = $state(0);
-    function selectTab(id: SettingsTab) {
+    // The plugin whose settings form the Plugins page opens with (a search hit).
+    let openPluginId = $state<string | null>(null);
+    function selectTab(id: SettingsTab, pluginId: string | null = null) {
+        openPluginId = pluginId;
         selectedTab = id;
         pluginsNavTick++;
     }
@@ -138,13 +145,24 @@
             pluginPages.find((p) => p.id === id)?.label ?? settingsTabLabel(id)
         );
     }
-    const searchIndex = $derived(
-        SETTINGS_SEARCH_INDEX.filter(
+    const searchIndex = $derived<SettingsSearchEntry[]>([
+        ...SETTINGS_SEARCH_INDEX.filter(
             (e) =>
                 isSettingsTabAvailable(e.tab, platform) &&
                 (e.available?.(platform) ?? true),
         ),
-    );
+        ...pluginPages.map((page) => ({
+            tab: page.id,
+            label: page.label,
+            place: t("settingsNav.plugins"),
+            wholePage: true,
+        })),
+        ...pluginSearchEntries(
+            Object.values(installedPlugins)
+                .filter((plugin) => plugin.enabled)
+                .map(({ manifest }) => manifest),
+        ),
+    ]);
 
     let searchQuery = $state("");
     const searchResults = $derived(searchSettings(searchQuery, searchIndex));
@@ -166,10 +184,12 @@
     async function selectResult(entry: SettingsSearchEntry) {
         searchQuery = "";
         searchOpen = false;
-        selectedTab = entry.tab;
+        selectTab(entry.tab, entry.pluginId);
         // Let the panel for the new tab render before we look for the anchor.
         await tick();
-        if (!panelEl) return;
+        // Opened once: closing the form must not bring it back later.
+        openPluginId = null;
+        if (!panelEl || entry.wholePage) return;
         const anchorEl =
             entry.anchor &&
             panelEl.querySelector<HTMLElement>(
@@ -320,7 +340,7 @@
                 {t("appSettings.noSettingsMatch2", { searchQuery })}
             </p>
         {:else}
-            {#each searchResults as result (result.tab + result.label)}
+            {#each searchResults as result (result)}
                 <button
                     type="button"
                     onclick={() => selectResult(result)}
@@ -330,7 +350,7 @@
                         >{result.label}</span
                     >
                     <span class="flex-shrink-0 text-xs text-zam-textMuted"
-                        >{settingsTabLabel(result.tab)}</span
+                        >{result.place ?? tabLabel(result.tab)}</span
                     >
                 </button>
             {/each}
@@ -572,7 +592,7 @@
     {:else if tab === "general"}
         <GeneralSettings />
     {:else if tab === "plugins"}
-        <PluginsSettings navSignal={pluginsNavTick} />
+        <PluginsSettings navSignal={pluginsNavTick} {openPluginId} />
     {:else if tab === "server"}
         <ServerSettings />
     {:else if tab === "about"}

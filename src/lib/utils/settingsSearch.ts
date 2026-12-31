@@ -7,6 +7,10 @@
 // label: it is the id in a panel's `data-setting-anchor="<id>"` attribute.
 import { t } from "$lib/i18n";
 
+import type {
+    SettingsField,
+    SettingsSchema,
+} from "$lib/plugins/settingsSchema";
 import type { SettingsPlatform, SettingsTab } from "$lib/utils/settingsNav";
 
 export interface SettingsSearchEntry {
@@ -21,6 +25,49 @@ export interface SettingsSearchEntry {
     /** Omit for settings shown everywhere; false hides the entry on that
      *  platform, matching the panel hiding the control. */
     available?: (platform: SettingsPlatform) => boolean;
+    /** The plugin whose settings form holds this setting. */
+    pluginId?: string;
+    /** Where the setting is, when the tab's name doesn't say it. */
+    place?: string;
+    /** The entry stands for the whole page, so no row is looked for. */
+    wholePage?: boolean;
+}
+
+/** What the search needs to know of an enabled plugin. */
+export interface SearchablePlugin {
+    id: string;
+    name: string;
+    settings?: SettingsSchema;
+}
+
+/** Entries for the settings of plugins: one per setting, after one per plugin
+ *  that opens its form. */
+export function pluginSearchEntries(
+    plugins: readonly SearchablePlugin[],
+): SettingsSearchEntry[] {
+    return plugins.flatMap(({ id, name, settings = [] }) => {
+        if (settings.length === 0) return [];
+        const form = { tab: "plugins", pluginId: id } as const;
+        return [
+            { ...form, label: name, wholePage: true },
+            ...settings.map((field) => ({
+                ...form,
+                label: field.label,
+                keywords: fieldKeywords(field, name),
+                place: name,
+            })),
+        ];
+    });
+}
+
+function fieldKeywords(field: SettingsField, pluginName: string): string[] {
+    const words = [pluginName];
+    if (field.description) words.push(field.description);
+    if (field.type === "select")
+        words.push(...field.options.map((o) => o.label));
+    if (field.type === "list") words.push(...field.fields.map((f) => f.label));
+    // A manifest is only checked for the parts Zam depends on.
+    return words.filter((word) => typeof word === "string");
 }
 
 /**
