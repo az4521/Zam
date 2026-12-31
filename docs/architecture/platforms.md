@@ -45,6 +45,18 @@ build. `ios/App/Shared/`
 the app's plugins, the iOS counterpart of `MainActivity.java`. Layout, build and signing are in
 [ios/README.md](../../ios/README.md).
 
+On iOS 27.1 and later the app lays itself out edge to edge. `UIView.reservedRegions(kind: .occlusion)`
+gives the exact areas the clock, camera and Live Activities cover, so instead of giving the whole
+safe area to every bar, only what would end up under one of them moves. `ZamViewController` sets
+`window.__zamEdge` at document start and adds `OcclusionView`, which reports the areas as
+`window.__zamOcclusions` (event `zam-occlusions`) and the keyboard's top edge as
+`window.__zamKeyboard` (event `zam-keyboard`). It also keeps WebKit from scrolling the page as a
+whole. `src/lib/utils/edgeToEdge.ts` sets `data-edge` on `<html>` (the `:root[data-edge]` rules in
+`app.css`), pads header bars, the space rail and the composer at the side a block is on (or moves a
+bar down when too little would be left beside it), shifts floating cards, and sizes the app above
+the keyboard itself, so `fitAboveKeyboard` stands aside. A page sliding in is measured where it will
+rest (`restingRect.ts`), so it arrives already clear. On older iOS none of this runs.
+
 - **Storage.** The web layer writes the session, account and notification settings through
   `@capacitor/preferences` (`UserDefaults.standard`, `CapacitorStorage.` prefix).
   `AppDelegate.mirrorSharedPreferences` copies `AppGroup.mirroredKeys` into the App Group defaults,

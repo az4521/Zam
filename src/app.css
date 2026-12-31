@@ -1456,3 +1456,40 @@ details[open] > summary > .disclosure-arrow {
         )
         0 1;
 }
+
+/* ── Edge to edge (iPhone on iOS 27.1+, utils/edgeToEdge.ts) ─────────── */
+/* Dialog content stays inside the safe area; the dimming behind it doesn't. */
+:root[data-edge] .fixed.inset-0.flex.p-4,
+:root[data-edge] .fixed.inset-0.overflow-y-auto {
+    padding: max(1rem, env(safe-area-inset-top))
+        max(1rem, env(safe-area-inset-right))
+        max(1rem, env(safe-area-inset-bottom))
+        max(1rem, env(safe-area-inset-left));
+}
+/* As far from the bottom as from the sides: clear of the round screen corners
+   and the home indicator, without giving up the whole safe area. */
+:root[data-edge] [data-zam-region="composer"] {
+    padding-bottom: clamp(0.75rem, env(safe-area-inset-bottom), 1rem);
+}
+:root[data-edge][data-keyboard] [data-zam-region="composer"] {
+    padding-bottom: 0.5rem;
+}
+/* Same distance from the bottom as the composer, so the two line up. */
+:root[data-edge] [data-edge-footer] {
+    height: calc(3.5rem + clamp(0.75rem, env(safe-area-inset-bottom), 1rem));
+    padding-bottom: clamp(0.75rem, env(safe-area-inset-bottom), 1rem);
+}
+/* The rest of the app gives the whole safe area to the bars (pt-safe and the
+   side padding on the app root). Here only what a block would cover moves,
+   so those come off. Bottom padding stays: the home indicator spans the width.
+   Full-screen settings keep theirs: no header of theirs is moved here. */
+:root[data-edge] .pt-safe:not(.settings-dialog) {
+    padding-top: 0;
+}
+:root[data-edge] [data-zam-region="app"] {
+    /* Set inline on the element, hence !important. */
+    padding-inline: 0 !important;
+}
+:root[data-edge] [data-zam-region="space-sidebar"] {
+    padding-top: 0.75rem;
+}

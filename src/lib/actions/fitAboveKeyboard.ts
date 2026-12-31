@@ -1,3 +1,5 @@
+import { edgeToEdgeActive } from "$lib/utils/edgeToEdge";
+
 /** Less than this is a browser toolbar or an accessory bar, not a keyboard. */
 const MIN_KEYBOARD_PX = 100;
 
@@ -22,6 +24,8 @@ const TEXT_FIELD =
  * that is left, for lists above the composer.
  */
 export function fitAboveKeyboard(node: HTMLElement) {
+    // Edge-to-edge builds follow the keyboard natively (utils/edgeToEdge.ts).
+    if (edgeToEdgeActive()) return;
     const viewport = window.visualViewport;
     if (!viewport) return;
 
