@@ -6288,6 +6288,20 @@ export function clearServiceWorkerNotifications(): void {
 }
 
 /**
+ * Ask the service worker to take down its notifications of chats that have been
+ * read, here or on another device. It asks the server which those are, and only
+ * when it has notifications up.
+ */
+export function closeReadServiceWorkerNotifications(): void {
+    if (!("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.ready
+        .then((reg) =>
+            reg.active?.postMessage({ type: "CLOSE_READ_NOTIFICATIONS" }),
+        )
+        .catch(() => {});
+}
+
+/**
  * Mirror the device-global "hide message text in notifications" setting into
  * the service worker. The SW has no localStorage, so it keeps its own copy in
  * IndexedDB; a push wake-up reads that copy.

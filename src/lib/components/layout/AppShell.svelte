@@ -371,6 +371,7 @@
         updateServiceWorkerNotificationPrivacy,
         updateServiceWorkerRingEnabled,
         clearServiceWorkerNotifications,
+        closeReadServiceWorkerNotifications,
         ensureCallNotifyPushRule,
         ensureThreadNamePushRule,
         ensureStickerAttachmentPushRule,
@@ -3060,14 +3061,15 @@
                 return;
             emitNotification(event, room, !!(actions?.tweaks as any)?.sound);
         });
-        // Android: the tray notifications are native, so take down the ones for
-        // rooms with nothing unread left (read here, or on another device).
-        // Debounced: receipts arrive in bursts.
-        let nativeSweepTimer: ReturnType<typeof setTimeout> | null = null;
-        const scheduleNativeNotificationSweep = () => {
-            if (nativeSweepTimer) clearTimeout(nativeSweepTimer);
-            nativeSweepTimer = setTimeout(() => {
-                nativeSweepTimer = null;
+        // Notifications of pushes are not in postedRoomNotifications, so take
+        // down the ones for rooms with nothing unread left (read here, or on
+        // another device): the native ones in the Android tray, and the service
+        // worker's in a browser. Debounced: receipts arrive in bursts.
+        let pushSweepTimer: ReturnType<typeof setTimeout> | null = null;
+        const schedulePushNotificationSweep = () => {
+            if (pushSweepTimer) clearTimeout(pushSweepTimer);
+            pushSweepTimer = setTimeout(() => {
+                pushSweepTimer = null;
                 const client = getClient();
                 if (!client) return;
                 const read = client
@@ -3075,6 +3077,7 @@
                     .filter((r) => r.getUnreadNotificationCount() === 0)
                     .map((r) => r.roomId);
                 void dismissNativeRoomNotifications(client.getUserId(), read);
+                closeReadServiceWorkerNotifications();
             }, 400);
         };
         // Whether a receipt event's content includes `userId` under `m.read`
@@ -3180,7 +3183,7 @@
                         }),
                     );
                 }
-                scheduleNativeNotificationSweep();
+                schedulePushNotificationSweep();
             },
         );
         // Fires once the server confirms a read receipt (or it already is
@@ -3190,6 +3193,9 @@
             const userId = getOwnUserId();
             const room = getRoom(roomId);
             if (userId && room) clearReadNotifications(room, userId);
+            // The receipt event can come before the server knows about it, and
+            // the service worker asks the server.
+            schedulePushNotificationSweep();
         });
         reloadLastLocationFromStorage();
         reloadNotificationsFromStorage();
