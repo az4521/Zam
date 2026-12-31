@@ -59,7 +59,10 @@ whole. `src/lib/utils/edgeToEdge.ts` sets `data-edge` on `<html>` (the `:root[da
 `app.css`), pads header bars, the space rail and the composer at the side a block is on (or moves a
 bar down when too little would be left beside it), shifts floating cards, and sizes the app above
 the keyboard itself, so `fitAboveKeyboard` stands aside. A page sliding in is measured where it will
-rest (`restingRect.ts`), so it arrives already clear. On older iOS none of this runs.
+rest (`restingRect.ts`), so it arrives already clear. Settings pages hold every kind of content, so
+`settingsClearance.ts` finds each full-width line of a page instead and lets a line beside a block
+give up the part it covers, sliding with a `translate` animation as it scrolls past and never
+changing the page's height. On older iOS none of this runs.
 
 - **Storage.** The web layer writes the session, account and notification settings through
   `@capacitor/preferences` (`UserDefaults.standard`, `CapacitorStorage.` prefix).
