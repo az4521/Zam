@@ -254,6 +254,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.hideEmptyHome": "Masquer l'accueil lorsqu'il est vide",
     "appearanceSettings.hideEmptyHomeDesc":
         "Tant que tous vos salons sont dans des espaces",
+    "appearanceSettings.homeAllRooms":
+        "Afficher toutes les discussions dans l'accueil",
+    "appearanceSettings.homeAllRoomsDesc":
+        "Ajoute un bouton # pour les salons qui ne sont dans aucun espace",
     "appearanceSettings.keepRoomListOpen": "Garder la liste des salons ouverte",
     "appearanceSettings.roomListStyle": "Style de la liste des salons",
     "appearanceSettings.roomListStyleHint":
@@ -3402,6 +3406,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/layout/SpaceSidebar.svelte
     "spaceSidebar.directMessages": "Messages privés",
+    "spaceSidebar.outsideSpaces": "Salons hors des espaces",
     "spaceSidebar.home": "Accueil",
     "spaceSidebar.addASpace": "Ajouter un espace",
     "spaceSidebar.exploreRooms": "Explorer les salons",
@@ -5234,6 +5239,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.hideMutedUnread":
         "Masquer les points de non-lus des salons en sourdine",
     "settingsSearch.splitHomeDms": "Séparer les messages privés de l'accueil",
+    "settingsSearch.homeAllRooms":
+        "Afficher toutes les discussions dans l'accueil",
     "settingsSearch.keepRoomListOpen": "Garder la liste des salons ouverte",
     "settingsSearch.roomListStyle": "Style de la liste des salons",
     "settingsSearch.customEmotes": "Émotes personnalisées",

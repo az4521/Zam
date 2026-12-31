@@ -255,6 +255,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.hideEmptyHome": "Start ausblenden, wenn leer",
     "appearanceSettings.hideEmptyHomeDesc":
         "Solange alle deine Räume in Spaces sind",
+    "appearanceSettings.homeAllRooms": "Alle Chats unter Start anzeigen",
+    "appearanceSettings.homeAllRoomsDesc":
+        "Fügt eine #-Schaltfläche für Räume hinzu, die in keinem Space sind",
     "appearanceSettings.keepRoomListOpen": "Raumliste geöffnet lassen",
     "appearanceSettings.roomListStyle": "Stil der Raumliste",
     "appearanceSettings.roomListStyleHint":
@@ -3422,6 +3425,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/layout/SpaceSidebar.svelte
     "spaceSidebar.directMessages": "Direktnachrichten",
+    "spaceSidebar.outsideSpaces": "Räume außerhalb von Spaces",
     "spaceSidebar.home": "Startseite",
     "spaceSidebar.addASpace": "Space hinzufügen",
     "spaceSidebar.exploreRooms": "Räume entdecken",
@@ -5261,6 +5265,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.hideMutedUnread":
         "Ungelesen-Punkte bei stummgeschalteten Räumen ausblenden",
     "settingsSearch.splitHomeDms": "Direktnachrichten von Start trennen",
+    "settingsSearch.homeAllRooms": "Alle Chats unter Start anzeigen",
     "settingsSearch.keepRoomListOpen": "Raumliste geöffnet lassen",
     "settingsSearch.roomListStyle": "Stil der Raumliste",
     "settingsSearch.customEmotes": "Eigene Emotes",

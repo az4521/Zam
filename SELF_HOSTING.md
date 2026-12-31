@@ -213,6 +213,7 @@ setting.
 | `room_picture_size`        | `"large"`, `"medium"` or `"small"`, for the classic styles | `"large"`              |
 | `split_home_dms`           | `true`/`false`                                             | `false`                |
 | `hide_empty_home`          | `true`/`false`                                             | `false`                |
+| `home_shows_all_rooms`     | `true`/`false`                                             | `false`                |
 | `open_overview_on_click`   | `true`/`false`                                             | `false`                |
 | `interface_scale`          | percent, 75 to 150                                         | `100`                  |
 | `message_text_scale`       | percent, 80 to 200                                         | `100`                  |

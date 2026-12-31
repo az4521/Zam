@@ -250,6 +250,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.hideEmptyHome": "Скрывать главную, когда она пуста",
     "appearanceSettings.hideEmptyHomeDesc":
         "Пока все ваши комнаты находятся в пространствах",
+    "appearanceSettings.homeAllRooms": "Показывать все чаты на главной",
+    "appearanceSettings.homeAllRoomsDesc":
+        "Добавляет кнопку # для комнат, не входящих в пространства",
     "appearanceSettings.keepRoomListOpen": "Не закрывать список комнат",
     "appearanceSettings.roomListStyle": "Вид списка комнат",
     "appearanceSettings.roomListStyleHint":
@@ -3455,6 +3458,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/layout/SpaceSidebar.svelte
     "spaceSidebar.directMessages": "Личные сообщения",
+    "spaceSidebar.outsideSpaces": "Комнаты вне пространств",
     "spaceSidebar.home": "Дом",
     "spaceSidebar.addASpace": "Добавить пространство",
     "spaceSidebar.exploreRooms": "Обзор комнат",
@@ -5224,6 +5228,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.hideMutedUnread":
         "Скрывать точки непрочитанного у комнат без звука",
     "settingsSearch.splitHomeDms": "Отделить личные сообщения от главной",
+    "settingsSearch.homeAllRooms": "Показывать все чаты на главной",
     "settingsSearch.keepRoomListOpen": "Не закрывать список комнат",
     "settingsSearch.roomListStyle": "Вид списка комнат",
     "settingsSearch.customEmotes": "Свои эмодзи",

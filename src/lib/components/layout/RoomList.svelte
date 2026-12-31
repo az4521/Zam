@@ -159,6 +159,8 @@
         roomsState,
         setActiveRoom,
         togglePinnedRoom,
+        homeRooms,
+        shownHomeSection,
     } from "$lib/stores/rooms.svelte";
     import { isRoomPinned } from "$lib/utils/pinnedRooms";
     import {
@@ -492,6 +494,9 @@
             roomsState.orphanRooms = roomsState.orphanRooms.filter(
                 (r) => r.roomId !== roomId,
             );
+            roomsState.groupRooms = roomsState.groupRooms.filter(
+                (r) => r.roomId !== roomId,
+            );
             roomsState.directRooms = roomsState.directRooms.filter(
                 (r) => r.roomId !== roomId,
             );
@@ -515,14 +520,21 @@
     // the space bar's two buttons (roomsState.homeSection).
     const splitHome = $derived(settingsState.splitHomeDms);
     const dmHomeView = $derived(
-        splitHome &&
-            roomsState.activeSpaceId === null &&
-            roomsState.homeSection === "dms",
+        roomsState.activeSpaceId === null && shownHomeSection() === "dms",
+    );
+    // Whether this view of Home lists DMs beside (or instead of) rooms.
+    const homeHasDms = $derived(
+        roomsState.activeSpaceId === null &&
+            (shownHomeSection() === "dms" ||
+                (shownHomeSection() === "rooms" &&
+                    (!splitHome || settingsState.homeShowsAllRooms))),
     );
 
     const title = $derived.by(() => {
         void roomsState.roomsTick;
         if (dmHomeView) return t("spaceSidebar.directMessages");
+        if (roomsState.activeSpaceId === null && shownHomeSection() !== "rooms")
+            return t("spaceSidebar.outsideSpaces");
         return roomsState.activeSpaceId === null
             ? t("spaceSidebar.home")
             : roomsState.spaces.find(
@@ -534,9 +546,7 @@
 
     const visibleRooms = $derived(
         roomsState.activeSpaceId === null
-            ? dmHomeView
-                ? []
-                : roomsState.orphanRooms
+            ? homeRooms().rooms
             : roomsState.roomsInSpace,
     );
 
@@ -557,9 +567,7 @@
             classicList ? settingsState.roomPictureSize : "large"
         ],
     );
-    const classicHome = $derived(
-        classicList && roomsState.activeSpaceId === null && !splitHome,
-    );
+    const classicHome = $derived(classicList && homeHasDms && !dmHomeView);
     // Split Home's DMs in the classic layout: a list of just the DMs.
     const classicDmList = $derived(classicList && dmHomeView);
     const directIds = $derived(
@@ -644,7 +652,8 @@
         classicList ? "classic" : "channels",
     );
     const sortScope = $derived(
-        roomsState.activeSpaceId ?? (dmHomeView ? "dms" : "home"),
+        roomsState.activeSpaceId ??
+            (shownHomeSection() === "rooms" ? "home" : shownHomeSection()),
     );
     const storedRoomSortOrder = $derived(roomSortOrderFor(listView, sortScope));
     const roomSortOrder = $derived<RoomSortOrder>(
@@ -987,9 +996,8 @@
      *  space's rooms and those of its sub-spaces (as far as they are read). */
     function viewRooms(): Room[] {
         if (roomsState.activeSpaceId === null) {
-            if (!splitHome)
-                return [...roomsState.orphanRooms, ...roomsState.directRooms];
-            return dmHomeView ? roomsState.directRooms : roomsState.orphanRooms;
+            const { rooms, dms } = homeRooms();
+            return [...rooms, ...dms];
         }
         const out = new Map<string, Room>();
         for (const r of roomsState.roomsInSpace) out.set(r.roomId, r);
@@ -1089,7 +1097,9 @@
     function sectionKey(name: string): string {
         const view =
             roomsState.activeSpaceId ??
-            (splitHome ? `home-${roomsState.homeSection}` : "home");
+            (shownHomeSection() === "rooms" && !splitHome
+                ? "home"
+                : `home-${shownHomeSection()}`);
         return `section:${view}:${name}`;
     }
     /** A section's rows: like Discord, a collapsed one keeps the open room. */
@@ -1245,7 +1255,7 @@
 
     // DM invites sit at the top of Home, or of its DMs section when split.
     const dmInvites = $derived(
-        roomsState.activeSpaceId === null && (!splitHome || dmHomeView)
+        homeHasDms
             ? (void roomsState.roomsTick,
               roomsState.invitedRooms.filter(isDirectInvite))
             : [],
@@ -1254,10 +1264,7 @@
     // The DM section of the channel layout (classic lists DMs in its own list).
     // With Home split it shows only in Home's DMs section.
     const showDMs = $derived(
-        roomsState.activeSpaceId === null &&
-            roomsState.directRooms.length > 0 &&
-            !classicList &&
-            (!splitHome || dmHomeView),
+        homeHasDms && roomsState.directRooms.length > 0 && !classicList,
     );
 
     async function handleJoin(room: SpaceChildInfo) {
@@ -1630,9 +1637,7 @@
 
     // The channel layout's DM list sorts by its own menu.
     const canSortRooms = $derived(!(dmHomeView && !classicList));
-    const canSortDms = $derived(
-        !roomsState.activeSpaceId && !classicList && (!splitHome || dmHomeView),
-    );
+    const canSortDms = $derived(!classicList && homeHasDms);
 
     // The phone sheet lists the sort orders in a second step.
     let sortStep = $state<"rooms" | "dms" | null>(null);

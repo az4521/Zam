@@ -12,8 +12,10 @@ export const HOME_DMS_KEY = "__home_dms__";
 export function homeLastRoomKey(
     spaceId: string | null,
     splitOn: boolean,
-    section: "rooms" | "dms",
+    section: "rooms" | "dms" | "outside",
 ): string {
     if (spaceId !== null) return spaceId;
+    // The # section has its own memory whether or not the DMs are split off.
+    if (section === "outside") return HOME_KEY + ":outside";
     return splitOn && section === "dms" ? HOME_DMS_KEY : HOME_KEY;
 }

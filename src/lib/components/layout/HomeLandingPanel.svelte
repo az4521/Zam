@@ -16,8 +16,7 @@
     } from "lucide-svelte";
     import { runtimeConfig } from "$lib/runtimeConfig";
     import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
-    import { roomsState } from "$lib/stores/rooms.svelte";
-    import { settingsState } from "$lib/stores/settings.svelte";
+    import { shownHomeSection } from "$lib/stores/rooms.svelte";
     import { auth, isOAuthSession } from "$lib/stores/auth.svelte";
     import {
         openAppSettingsTab,
@@ -52,9 +51,11 @@
 
     // The split DMs section gets its own title; everything else is Home.
     const title = $derived(
-        settingsState.splitHomeDms && roomsState.homeSection === "dms"
+        shownHomeSection() === "dms"
             ? t("spaceSidebar.directMessages")
-            : t("homeLanding.title"),
+            : shownHomeSection() === "outside"
+              ? t("spaceSidebar.outsideSpaces")
+              : t("homeLanding.title"),
     );
 
     // Set by the deployment in config.json, loaded before the app starts.

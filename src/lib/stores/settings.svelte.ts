@@ -906,6 +906,12 @@ export const settingsState = $state({
         "hideEmptyHome",
         appearance.hideEmptyHome ?? false,
     ),
+    /** Home lists every chat, and a # button the rooms in no space
+     *  (Appearance); per account. */
+    homeShowsAllRooms: readAccountBool(
+        "homeShowsAllRooms",
+        appearance.homeShowsAllRooms ?? false,
+    ),
     /** Muted rooms show no unread dot (Appearance); per account. */
     hideMutedUnread: readAccountBool("hideMutedUnread", false),
     /** Single-clicking a space or Home in the space bar shows its overview
@@ -1604,10 +1610,14 @@ export function reloadAccountSettings(): void {
         "splitHomeDms",
         appearance.splitHomeDms ?? false,
     );
-    settingsState.hideEmptyHome = readAccountBool(
+    ((settingsState.hideEmptyHome = readAccountBool(
         "hideEmptyHome",
         appearance.hideEmptyHome ?? false,
-    );
+    )),
+        (settingsState.homeShowsAllRooms = readAccountBool(
+            "homeShowsAllRooms",
+            appearance.homeShowsAllRooms ?? false,
+        )));
     settingsState.hideMutedUnread = readAccountBool("hideMutedUnread", false);
     settingsState.spaceClickOverview = readAccountBool(
         "spaceClickOverview",
@@ -2329,6 +2339,11 @@ export function setRoomSortOrder(
     else next[view][scope] = order;
     settingsState.roomSortOrders = next;
     writeAccountString("roomSortOrders", JSON.stringify(next));
+}
+
+export function setHomeShowsAllRooms(value: boolean): void {
+    settingsState.homeShowsAllRooms = value;
+    writeAccountBool("homeShowsAllRooms", value);
 }
 
 export function setSplitHomeDms(value: boolean): void {

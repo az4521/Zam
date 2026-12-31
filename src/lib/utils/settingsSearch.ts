@@ -509,6 +509,12 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "appearance",
+        label: t("settingsSearch.homeAllRooms"),
+        keywords: ["home", "all", "rooms", "chats", "spaces", "#"],
+        anchor: "appearance-homeallrooms",
+    },
+    {
+        tab: "appearance",
         label: t("settingsSearch.hideMutedUnread"),
         keywords: ["mute", "muted", "unread", "dot", "badge", "room"],
         anchor: "appearance-hidemutedunread",

@@ -34,11 +34,16 @@ const STORAGE_KEY = "matrix_last_room_by_space";
 const SPACE_KEY = "matrix_last_space";
 const HOME_SECTION_KEY = "matrix_home_section";
 
-/** With Home split (settings `splitHomeDms`), which part of Home is shown. */
-export type HomeSection = "rooms" | "dms";
+/**
+ * Which part of Home is shown. "dms" needs Home split (`splitHomeDms`);
+ * "outside" is the # button (rooms in no space), there with
+ * `homeShowsAllRooms`, when "rooms" holds every chat.
+ */
+export type HomeSection = "rooms" | "dms" | "outside";
 
 function loadHomeSection(userId: string | null = auth.userId): HomeSection {
-    return readScoped(HOME_SECTION_KEY, userId) === "dms" ? "dms" : "rooms";
+    const stored = readScoped(HOME_SECTION_KEY, userId);
+    return stored === "dms" || stored === "outside" ? stored : "rooms";
 }
 
 function saveHomeSection(section: HomeSection): void {
@@ -85,9 +90,38 @@ function getLastRoom(
     return loadLastRooms(userId)[key] ?? null;
 }
 
-/** Which Home section a room belongs to, by the same test setActiveRoom uses. */
-function homeSectionOf(roomId: string): HomeSection {
-    return getDirectRoomIds().has(roomId) ? "dms" : "rooms";
+/** The Home section on screen: a stored one whose button is gone reads as
+ *  "rooms". */
+export function shownHomeSection(): HomeSection {
+    const section = roomsState.homeSection;
+    if (section === "dms" && !settingsState.splitHomeDms) return "rooms";
+    if (section === "outside" && !settingsState.homeShowsAllRooms)
+        return "rooms";
+    return section;
+}
+
+/** The rooms and DMs Home lists in its current section. */
+export function homeRooms(): { rooms: Room[]; dms: Room[] } {
+    const section = shownHomeSection();
+    if (section === "dms") return { rooms: [], dms: roomsState.directRooms };
+    if (section === "outside")
+        return { rooms: roomsState.orphanRooms, dms: [] };
+    if (settingsState.homeShowsAllRooms)
+        return { rooms: roomsState.groupRooms, dms: roomsState.directRooms };
+    return {
+        rooms: roomsState.orphanRooms,
+        dms: settingsState.splitHomeDms ? [] : roomsState.directRooms,
+    };
+}
+
+/** Whether a room can be seen in a Home section. */
+function inHomeSection(roomId: string, section: HomeSection): boolean {
+    const isDm = getDirectRoomIds().has(roomId);
+    if (section === "dms") return isDm;
+    if (section === "outside")
+        return !isDm && findSpaceForRoom(roomId) === null;
+    if (settingsState.homeShowsAllRooms) return true;
+    return !settingsState.splitHomeDms || !isDm;
 }
 
 /**
@@ -99,8 +133,10 @@ function homeSectionOf(roomId: string): HomeSection {
  */
 function rememberedHomeRoom(section: HomeSection): string | null {
     const id = getLastRoom(null, auth.userId, section);
-    if (!id || !settingsState.splitHomeDms) return id;
-    return homeSectionOf(id) === section ? id : null;
+    if (!id) return id;
+    if (!settingsState.splitHomeDms && !settingsState.homeShowsAllRooms)
+        return id;
+    return inHomeSection(id, section) ? id : null;
 }
 
 /**
@@ -151,6 +187,7 @@ export function reloadLastLocationFromStorage(): void {
 export const roomsState = $state({
     spaces: [] as Room[],
     orphanRooms: [] as Room[],
+    groupRooms: [] as Room[],
     directRooms: [] as Room[],
     invitedRooms: [] as Room[],
     knockedRooms: [] as Room[],
@@ -348,13 +385,10 @@ function sidebarOrderedIds(rooms: readonly Room[]): string[] {
     );
 }
 
-/** The Home rooms the landing chain may pick from: the section on screen when
- *  Home is split, otherwise all of Home. */
+/** The Home rooms the landing chain may pick from: those on screen. */
 function homeLandingIds(): string[] {
-    const rooms = sidebarOrderedIds(roomsState.orphanRooms);
-    const dms = sidebarOrderedIds(roomsState.directRooms);
-    if (!settingsState.splitHomeDms) return [...rooms, ...dms];
-    return roomsState.homeSection === "dms" ? dms : rooms;
+    const { rooms, dms } = homeRooms();
+    return [...sidebarOrderedIds(rooms), ...sidebarOrderedIds(dms)];
 }
 
 /**
@@ -366,6 +400,8 @@ export function isHomeHidden(): boolean {
     return (
         settingsState.splitHomeDms &&
         settingsState.hideEmptyHome &&
+        // Listing every chat, Home is not empty.
+        !settingsState.homeShowsAllRooms &&
         roomsState.orphanRooms.length === 0 &&
         roomsState.invitedRooms.every(isDirectInvite) &&
         roomsState.spaces.length + roomsState.directRooms.length > 0
@@ -554,17 +590,18 @@ export function setActiveRoom(roomId: string): void {
     roomsState.activeRoomId = roomId;
     roomsState.showInbox = false;
     roomsState.showSpaceHome = false;
-    // With Home split, the room has to be in the section on screen to be seen:
-    // a DM opens under Direct messages, any other room under Rooms.
-    if (roomsState.activeSpaceId === null && settingsState.splitHomeDms) {
-        const section: HomeSection = getDirectRoomIds().has(roomId)
-            ? "dms"
-            : "rooms";
-        if (section !== roomsState.homeSection) {
-            roomsState.homeSection = section;
-            saveHomeSection(section);
-        }
-    }
+    // The room has to be in the section on screen to be seen. If it isn't, a
+    // DM opens under Direct messages (when split), any other room under Home.
+    if (
+        roomsState.activeSpaceId === null &&
+        (settingsState.splitHomeDms || settingsState.homeShowsAllRooms) &&
+        !inHomeSection(roomId, shownHomeSection())
+    )
+        setHomeSection(
+            settingsState.splitHomeDms && getDirectRoomIds().has(roomId)
+                ? "dms"
+                : "rooms",
+        );
     // Ordinary rooms show their timeline; video rooms show their call. The
     // three call-view entry points re-set this immediately after their own
     // setActiveRoom/navigateToRoom call, which still works either way.
@@ -706,6 +743,7 @@ export function getActiveRoom(): Room | undefined {
     const allRooms = [
         ...roomsState.roomsInSpace,
         ...roomsState.orphanRooms,
+        ...roomsState.groupRooms,
         ...roomsState.directRooms,
     ];
     return allRooms.find((r) => r.roomId === roomsState.activeRoomId);

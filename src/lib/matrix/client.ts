@@ -4022,6 +4022,7 @@ export function getRoomClassification(
     return {
         spaces: shown(buckets.spaces),
         orphanRooms: shown(buckets.orphanRooms),
+        groupRooms: shown(buckets.groupRooms),
         directRooms: shown(buckets.directRooms),
         invitedRooms: buckets.invitedRooms,
         knockedRooms: buckets.knockedRooms,

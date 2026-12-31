@@ -249,6 +249,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Приховувати головну, коли вона порожня",
     "appearanceSettings.hideEmptyHomeDesc":
         "Поки всі ваші кімнати перебувають у просторах",
+    "appearanceSettings.homeAllRooms": "Показувати всі чати на головній",
+    "appearanceSettings.homeAllRoomsDesc":
+        "Додає кнопку # для кімнат, що не входять до просторів",
     "appearanceSettings.keepRoomListOpen": "Тримати список кімнат відкритим",
     "appearanceSettings.roomListStyle": "Вигляд списку кімнат",
     "appearanceSettings.roomListStyleHint":
@@ -3480,6 +3483,7 @@ const messages: Partial<Record<MessageKey, string>> = {
 
     // src/lib/components/layout/SpaceSidebar.svelte
     "spaceSidebar.directMessages": "Особисті повідомлення",
+    "spaceSidebar.outsideSpaces": "Кімнати поза просторами",
     "spaceSidebar.home": "Домівка",
     "spaceSidebar.addASpace": "Додати простір",
     "spaceSidebar.exploreRooms": "Огляд кімнат",
@@ -5220,6 +5224,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Приховувати крапки непрочитаного в кімнатах без звуку",
     "settingsSearch.splitHomeDms":
         "Відокремити особисті повідомлення від головної",
+    "settingsSearch.homeAllRooms": "Показувати всі чати на головній",
     "settingsSearch.keepRoomListOpen": "Тримати список кімнат відкритим",
     "settingsSearch.roomListStyle": "Вигляд списку кімнат",
     "settingsSearch.customEmotes": "Власні емодзі",

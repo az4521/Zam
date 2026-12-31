@@ -47,6 +47,7 @@
         roomsState,
         setActiveSpace,
         selectHome,
+        shownHomeSection,
         showSpaceHome,
         restoreLastRoom,
         openPinnedRoom,
@@ -241,12 +242,22 @@
     // the DMs. Invites are split the same way.
     function getHomeNotifs(): HomeNotifs {
         const invites = roomsState.invitedRooms.length;
+        if (settingsState.homeShowsAllRooms)
+            return homeNotifsOf(
+                [roomsState.groupRooms, roomsState.directRooms],
+                invites,
+            );
         return settingsState.splitHomeDms
             ? homeNotifsOf([roomsState.orphanRooms], invites - dmInviteCount)
             : homeNotifsOf(
                   [roomsState.orphanRooms, roomsState.directRooms],
                   invites,
               );
+    }
+
+    // The # button. Invites stay on Home.
+    function getOutsideNotifs(): HomeNotifs {
+        return homeNotifsOf([roomsState.orphanRooms], 0);
     }
 
     function getDmNotifs(): HomeNotifs {
@@ -342,12 +353,17 @@
     }
 
     function getHomeVoice(): SpaceVoiceSummary {
+        const rooms = settingsState.homeShowsAllRooms
+            ? [...roomsState.groupRooms, ...roomsState.directRooms]
+            : settingsState.splitHomeDms
+              ? roomsState.orphanRooms
+              : [...roomsState.orphanRooms, ...roomsState.directRooms];
+        return summarizeVoice(voiceRoomsOf(rooms), currentLiveShare());
+    }
+
+    function getOutsideVoice(): SpaceVoiceSummary {
         return summarizeVoice(
-            voiceRoomsOf(
-                settingsState.splitHomeDms
-                    ? roomsState.orphanRooms
-                    : [...roomsState.orphanRooms, ...roomsState.directRooms],
-            ),
+            voiceRoomsOf(roomsState.orphanRooms),
             currentLiveShare(),
         );
     }
@@ -426,12 +442,17 @@
     // A filled speech bubble, for the DMs.
     const DM_ICON_PATH =
         "M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z";
+    // A "#", for the rooms that are in no space.
+    const OUTSIDE_ICON_PATH =
+        "M20 10V8h-4V4h-2v4h-4V4H8v4H4v2h4v4H4v2h4v4h2v-4h4v4h2v-4h4v-2h-4v-4h4zm-6 4h-4v-4h4v4z";
     const homeActive = $derived(
-        roomsState.activeSpaceId === null &&
-            (!settingsState.splitHomeDms || roomsState.homeSection === "rooms"),
+        roomsState.activeSpaceId === null && shownHomeSection() === "rooms",
     );
     const dmActive = $derived(
-        roomsState.activeSpaceId === null && roomsState.homeSection === "dms",
+        roomsState.activeSpaceId === null && shownHomeSection() === "dms",
+    );
+    const outsideActive = $derived(
+        roomsState.activeSpaceId === null && shownHomeSection() === "outside",
     );
 
     type ContextMenu =
@@ -1431,6 +1452,16 @@
             getDmNotifs,
             getDmVoice,
             DM_ICON_PATH,
+        )}
+    {/if}
+    {#if settingsState.homeShowsAllRooms}
+        {@render homeRailButton(
+            t("spaceSidebar.outsideSpaces"),
+            outsideActive,
+            () => selectHome("outside"),
+            getOutsideNotifs,
+            getOutsideVoice,
+            OUTSIDE_ICON_PATH,
         )}
     {/if}
 
