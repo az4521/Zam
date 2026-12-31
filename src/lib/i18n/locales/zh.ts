@@ -5602,7 +5602,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imageEditor.openFailed": "无法打开此图片。",
     "imageEditor.saveFailed": "无法保存编辑后的图片。",
     "imageEditor.edit": "裁剪并旋转",
-    "imageEditor.editNamed": "裁剪并旋转 {name}",
     "packImageCreator.createEmoji": "创建表情",
     "packImageCreator.createSticker": "创建贴纸",
     "packImageCreator.changeImage": "更换图片",

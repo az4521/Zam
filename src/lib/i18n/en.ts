@@ -6025,7 +6025,6 @@ export const en = {
     "imageEditor.openFailed": "Couldn't open this picture.",
     "imageEditor.saveFailed": "Couldn't save the edited picture.",
     "imageEditor.edit": "Crop and rotate",
-    "imageEditor.editNamed": "Crop and rotate {name}",
     "packImageCreator.createEmoji": "Create emoji",
     "packImageCreator.createSticker": "Create sticker",
     "packImageCreator.changeImage": "Change image",

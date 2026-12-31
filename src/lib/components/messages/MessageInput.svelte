@@ -294,7 +294,6 @@
         SendHorizontal,
         Users,
         Hash,
-        Crop,
     } from "lucide-svelte";
     import { parentSpaceMap, spacePathIds } from "$lib/utils/spaceTree";
     import {
@@ -3784,19 +3783,6 @@
                             </span>
                         {/if}
                     </button>
-                    {#if canEditItem(item)}
-                        <button
-                            type="button"
-                            onclick={() => editImage(item)}
-                            class="absolute top-1 start-1 w-8 h-8 rounded-full bg-zam-backgroundSecondary border border-zam-divider text-zam-textPrimary hover:bg-hover flex items-center justify-center transition-colors"
-                            title={t("imageEditor.edit")}
-                            aria-label={t("imageEditor.editNamed", {
-                                name: item.name,
-                            })}
-                        >
-                            <Crop size={16} />
-                        </button>
-                    {/if}
                     <!-- Filename -->
                     <button
                         type="button"

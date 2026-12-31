@@ -5,6 +5,7 @@
     import { focusTrap } from "$lib/actions/focusTrap";
     import { releaseDecoder } from "$lib/actions/releaseDecoder";
     import { onMount, untrack } from "svelte";
+    import { ChevronRight, Crop } from "lucide-svelte";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import {
         isSpoilerFilename,
@@ -121,14 +122,6 @@
                     class="max-h-[50vh] w-full object-contain rounded-lg bg-zam-backgroundTertiary"
                 />
             {/if}
-            {#if onEditImage}
-                <button
-                    type="button"
-                    onclick={editImage}
-                    class="button button-secondary self-start"
-                    >{t("imageEditor.edit")}</button
-                >
-            {/if}
             <h2
                 id="rename-attachment-title"
                 class="text-lg font-bold text-zam-textPrimary"
@@ -149,6 +142,20 @@
                     class="field"
                 />
             </label>
+            {#if onEditImage}
+                <button
+                    type="button"
+                    onclick={editImage}
+                    class="-mx-2 -my-1 flex items-center gap-3 rounded-md px-2 py-2 text-start text-sm text-zam-textPrimary transition-colors hover:bg-hover"
+                >
+                    <Crop size={18} class="flex-shrink-0 text-zam-textMuted" />
+                    <span class="min-w-0 flex-1">{t("imageEditor.edit")}</span>
+                    <ChevronRight
+                        size={18}
+                        class="flex-shrink-0 text-zam-textMuted mirror:-scale-x-100"
+                    />
+                </button>
+            {/if}
             {#if canSpoiler}
                 <div class="flex items-center justify-between gap-3">
                     <div class="flex-1 min-w-0">

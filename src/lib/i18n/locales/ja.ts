@@ -5723,7 +5723,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imageEditor.openFailed": "この画像を開けませんでした。",
     "imageEditor.saveFailed": "編集した画像を保存できませんでした。",
     "imageEditor.edit": "切り抜いて回転",
-    "imageEditor.editNamed": "{name} を切り抜いて回転",
     "packImageCreator.createEmoji": "絵文字を作成",
     "packImageCreator.createSticker": "スタンプを作成",
     "packImageCreator.changeImage": "画像を変更",

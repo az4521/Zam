@@ -6310,7 +6310,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imageEditor.openFailed": "No se pudo abrir esta imagen.",
     "imageEditor.saveFailed": "No se pudo guardar la imagen editada.",
     "imageEditor.edit": "Recortar y girar",
-    "imageEditor.editNamed": "Recortar y girar {name}",
     "packImageCreator.createEmoji": "Crear emoji",
     "packImageCreator.createSticker": "Crear sticker",
     "packImageCreator.changeImage": "Cambiar imagen",

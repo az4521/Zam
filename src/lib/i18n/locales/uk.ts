@@ -6219,7 +6219,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imageEditor.openFailed": "Не вдалося відкрити це зображення.",
     "imageEditor.saveFailed": "Не вдалося зберегти відредаговане зображення.",
     "imageEditor.edit": "Обрізати і повернути",
-    "imageEditor.editNamed": "Обрізати і повернути: {name}",
     "packImageCreator.createEmoji": "Створити емодзі",
     "packImageCreator.createSticker": "Створити стікер",
     "packImageCreator.changeImage": "Змінити зображення",

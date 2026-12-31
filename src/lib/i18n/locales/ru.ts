@@ -6224,7 +6224,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imageEditor.saveFailed":
         "Не удалось сохранить отредактированное изображение.",
     "imageEditor.edit": "Обрезать и повернуть",
-    "imageEditor.editNamed": "Обрезать и повернуть: {name}",
     "packImageCreator.createEmoji": "Создать эмодзи",
     "packImageCreator.createSticker": "Создать стикер",
     "packImageCreator.changeImage": "Сменить изображение",
