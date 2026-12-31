@@ -814,6 +814,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.preUploadAttachments": "发送前上传附件",
     "debugSettings.preUploadAttachmentsHint":
         "发送更快，但移除的文件仍计入上传限额",
+    "debugSettings.lowMemoryDecoding": "低内存照片解码",
+    "debugSettings.lowMemoryDecodingHint":
+        "逐张解码加密照片，占用内存更少，但速度较慢",
     "debugSettings.matrixUriRoomLinks": "房间链接使用 matrix: URI",
     "debugSettings.matrixUriRoomLinksHint":
         "代替 matrix.to，部分客户端无法打开",
@@ -4810,6 +4813,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.orderHints": "消息顺序提示",
     "settingsSearch.disableGallerySend": "不发送图库",
     "settingsSearch.preUploadAttachments": "发送前上传附件",
+    "settingsSearch.lowMemoryDecoding": "低内存照片解码",
     "settingsSearch.stickyCallMembership": "粘性通话成员身份",
     "settingsSearch.pushDiagnostics": "推送诊断",
     "settingsSearch.desktopPush": "Zam 关闭时的通知",

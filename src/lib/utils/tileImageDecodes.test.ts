@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+    setLowMemoryDecoding,
+    settingsState,
+} from "$lib/stores/settings.svelte";
 import { createTileImage } from "./tileImage";
 
 const IPHONE =
@@ -41,12 +45,27 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-const as = (ua: string) =>
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(ua);
+describe("the default", () => {
+    it.each([
+        ["an iPhone", IPHONE, true],
+        ["a PC", DESKTOP, false],
+    ])("on %s is %s", async (_name, ua, on) => {
+        localStorage.removeItem("lowMemoryDecoding");
+        vi.spyOn(navigator, "userAgent", "get").mockReturnValue(ua);
+        vi.resetModules();
+        const fresh = await import("$lib/stores/settings.svelte");
+        expect(fresh.settingsState.lowMemoryDecoding).toBe(on);
+        // A choice made on the device wins over its default.
+        fresh.setLowMemoryDecoding(!on);
+        vi.resetModules();
+        const again = await import("$lib/stores/settings.svelte");
+        expect(again.settingsState.lowMemoryDecoding).toBe(!on);
+    });
+});
 
 describe("full-size decodes for tiles", () => {
-    it("holds one photo at a time on an iPhone", async () => {
-        as(IPHONE);
+    it("holds one photo at a time when the setting is on", async () => {
+        setLowMemoryDecoding(true);
         const tiles = await Promise.all(
             Array.from({ length: 8 }, () => createTileImage(photo())),
         );
@@ -56,8 +75,9 @@ describe("full-size decodes for tiles", () => {
         expect(open).toBe(0);
     });
 
-    it("still decodes in parallel elsewhere", async () => {
-        as(DESKTOP);
+    it("decodes in parallel when it is off", async () => {
+        setLowMemoryDecoding(false);
+        expect(settingsState.lowMemoryDecoding).toBe(false);
         await Promise.all(
             Array.from({ length: 8 }, () => createTileImage(photo())),
         );
@@ -65,7 +85,7 @@ describe("full-size decodes for tiles", () => {
     });
 
     it("skips a queued photo whose tile is gone", async () => {
-        as(IPHONE);
+        setLowMemoryDecoding(true);
         const abort = new AbortController();
         const first = createTileImage(photo());
         const gone = createTileImage(photo(), abort.signal);
@@ -77,7 +97,7 @@ describe("full-size decodes for tiles", () => {
 
     it("moves on from a stuck decode but keeps its late result", async () => {
         vi.useFakeTimers();
-        as(IPHONE);
+        setLowMemoryDecoding(true);
         let finish = () => {};
         gate = new Promise((r) => (finish = r));
         const slow = createTileImage(photo());

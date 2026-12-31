@@ -801,6 +801,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.preUploadAttachments": "送信前に添付ファイルをアップロード",
     "debugSettings.preUploadAttachmentsHint":
         "送信が速くなります。削除したファイルも容量に数えられます。",
+    "debugSettings.lowMemoryDecoding": "省メモリで写真をデコード",
+    "debugSettings.lowMemoryDecodingHint":
+        "暗号化された写真を 1 枚ずつデコードします。メモリは減りますが遅くなります。",
     "debugSettings.matrixUriRoomLinks": "ルームリンクを matrix: URI にする",
     "debugSettings.matrixUriRoomLinksHint":
         "matrix.to の代わりに使用。開けないクライアントもあります。",
@@ -4716,6 +4719,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.orderHints": "メッセージ順序のヒント",
     "settingsSearch.disableGallerySend": "ギャラリーを送信しない",
     "settingsSearch.preUploadAttachments": "送信前に添付ファイルをアップロード",
+    "settingsSearch.lowMemoryDecoding": "省メモリで写真をデコード",
     "settingsSearch.stickyCallMembership": "スティッキー通話メンバーシップ",
     "settingsSearch.pushDiagnostics": "プッシュの診断",
     "settingsSearch.desktopPush": "Zam を閉じているときの通知",

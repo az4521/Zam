@@ -859,6 +859,9 @@ export const en = {
     "debugSettings.preUploadAttachments": "Upload attachments before sending",
     "debugSettings.preUploadAttachmentsHint":
         "Faster sending. Removed files still use your upload quota.",
+    "debugSettings.lowMemoryDecoding": "Low-memory photo decoding",
+    "debugSettings.lowMemoryDecodingHint":
+        "Decodes encrypted photos one at a time. Less memory, but slower.",
     "debugSettings.matrixUriRoomLinks": "Room links as matrix: URIs",
     "debugSettings.matrixUriRoomLinksHint":
         "Instead of matrix.to. Some clients can't open them.",
@@ -5257,6 +5260,7 @@ export const en = {
     "settingsSearch.orderHints": "Message order hints",
     "settingsSearch.disableGallerySend": "Don't send galleries",
     "settingsSearch.preUploadAttachments": "Upload attachments before sending",
+    "settingsSearch.lowMemoryDecoding": "Low-memory photo decoding",
     "settingsSearch.stickyCallMembership": "Sticky call membership",
     "settingsSearch.pushDiagnostics": "Push diagnostics",
     "settingsSearch.desktopPush": "Notifications while Zam is closed",

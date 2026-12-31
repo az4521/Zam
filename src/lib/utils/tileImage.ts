@@ -15,10 +15,10 @@
  * a small copy (mediaAuth's shrunkMediaUrl); animated ones are re-encoded
  * frame by frame as a smaller animated WebP (utils/gifToWebp).
  */
+import { settingsState } from "$lib/stores/settings.svelte";
 import { shrinkAnimatedImage } from "./gifToWebp";
 import { isHeifBytes, maybeDecodeHeif } from "./heif";
 import { isJxlBytes } from "./jxl";
-import { onIosDevice } from "./mobileNative";
 import { createRequestLimiter } from "./requestLanes";
 
 /** Tile bounds (CSS max-w-lg / max-h-96) at 2× for high-DPI screens. */
@@ -27,9 +27,12 @@ export const TILE_MAX_H = 768;
 
 // A decoded phone photo takes about 50 MB (a 48 MP one about 190 MB), and a
 // room of encrypted photos asks for all its tiles at once. iOS kills the page
-// for that, and again after the reload, as the same room opens. There only one
-// is held in memory at a time, as when sending (imageThumbnail.ts).
-const stillDecodes = createRequestLimiter(() => (onIosDevice() ? 1 : Infinity));
+// for that, and again after the reload, as the same room opens. There, and
+// where the debug setting is on, only one is held in memory at a time, as when
+// sending (imageThumbnail.ts).
+const stillDecodes = createRequestLimiter(() =>
+    settingsState.lowMemoryDecoding ? 1 : Infinity,
+);
 // A decode that never finishes must not hold up every tile after it: past this
 // the next one starts. The slow one still gives its result when it is done.
 const STILL_DECODE_SLOT_MS = 20_000;

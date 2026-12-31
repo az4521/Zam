@@ -7,6 +7,7 @@
 // sync lands. See stores/customizationSync.svelte for the transport.
 import { t } from "$lib/i18n";
 import { setCaptureProtection } from "$lib/desktopCapture";
+import { onIosDevice } from "$lib/utils/mobileNative";
 import { MIN_SOUND_INTERVAL_MS } from "$lib/utils/soundboard";
 import {
     parseReceiptOverrides,
@@ -670,6 +671,10 @@ export const settingsState = $state({
      *  only posts the event (see media.ts startPreUpload). Files removed before
      *  sending still count toward the server's upload limit. Default ON. Local-only. */
     preUploadAttachments: readBool("preUploadAttachments", true),
+    // Debug: full-size photos are decoded one at a time for their small copies
+    // (utils/tileImage). On by default where the system kills a page that uses
+    // too much memory.
+    lowMemoryDecoding: readBool("lowMemoryDecoding", onIosDevice()),
     /** Debug: room links from the # autocomplete use matrix: URIs instead of
      *  matrix.to links. */
     matrixUriRoomLinks: readBool("matrixUriRoomLinks", false),
@@ -2006,6 +2011,11 @@ export function setNativeMessageMenuOnDesktop(value: boolean): void {
 export function setMatrixUriRoomLinks(value: boolean): void {
     settingsState.matrixUriRoomLinks = value;
     writeBool("matrixUriRoomLinks", value);
+}
+
+export function setLowMemoryDecoding(value: boolean): void {
+    settingsState.lowMemoryDecoding = value;
+    writeBool("lowMemoryDecoding", value);
 }
 
 export function setPreUploadAttachments(value: boolean): void {

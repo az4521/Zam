@@ -884,6 +884,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Завантажувати вкладення до надсилання",
     "debugSettings.preUploadAttachmentsHint":
         "Швидше надсилання. Видалені файли теж витрачають ліміт.",
+    "debugSettings.lowMemoryDecoding": "Ощадливе декодування фото",
+    "debugSettings.lowMemoryDecodingHint":
+        "Зашифровані фото декодуються по одному. Менше пам'яті, але повільніше.",
     "debugSettings.matrixUriRoomLinks": "Посилання на кімнати як URI matrix:",
     "debugSettings.matrixUriRoomLinksHint":
         "Замість matrix.to. Деякі клієнти їх не відкривають.",
@@ -5310,6 +5313,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.disableGallerySend": "Не надсилати галереї",
     "settingsSearch.preUploadAttachments":
         "Завантажувати вкладення до надсилання",
+    "settingsSearch.lowMemoryDecoding": "Ощадливе декодування фото",
     "settingsSearch.stickyCallMembership": "Sticky-участь у дзвінках",
     "settingsSearch.pushDiagnostics": "Діагностика push",
     "settingsSearch.desktopPush": "Сповіщення, коли Zam закрито",

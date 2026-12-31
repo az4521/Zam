@@ -842,6 +842,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.preUploadAttachments": "Subir adjuntos antes de enviar",
     "debugSettings.preUploadAttachmentsHint":
         "Envío más rápido. Lo que quites también cuenta en tu límite.",
+    "debugSettings.lowMemoryDecoding": "Decodificar fotos con poca memoria",
+    "debugSettings.lowMemoryDecodingHint":
+        "Decodifica las fotos cifradas de una en una. Menos memoria, más lento.",
     "debugSettings.matrixUriRoomLinks": "Enlaces a salas como URI matrix:",
     "debugSettings.matrixUriRoomLinksHint":
         "En vez de matrix.to. Algunos clientes no los abren.",
@@ -5384,6 +5387,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.orderHints": "Pistas de orden de mensajes",
     "settingsSearch.disableGallerySend": "No enviar galerías",
     "settingsSearch.preUploadAttachments": "Subir adjuntos antes de enviar",
+    "settingsSearch.lowMemoryDecoding": "Decodificar fotos con poca memoria",
     "settingsSearch.stickyCallMembership": "Membresía de llamada sticky",
     "settingsSearch.pushDiagnostics": "Diagnóstico de notificaciones push",
     "settingsSearch.desktopPush": "Notificaciones con Zam cerrado",

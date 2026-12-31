@@ -981,6 +981,11 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "debug",
+        label: t("settingsSearch.lowMemoryDecoding"),
+        keywords: ["memory", "ram", "image", "photo", "crash", "ios"],
+    },
+    {
+        tab: "debug",
         label: t("settingsSearch.stickyCallMembership"),
         keywords: ["msc4354", "m.rtc.member", "call", "matrixrtc"],
     },

@@ -29,10 +29,11 @@ or draw the whole photo, so they run in `workers/uploadPrep.worker.ts` (`utils/u
 progressive JPEG rewrite has a worker of its own.
 
 **A received photo is shown as a small copy** (`utils/tileImage.ts`), as the server can't make a thumbnail of
-an encrypted file. Making the copy decodes the whole photo: about 50 MB for 12 MP. On iPhones and iPads
-only one is decoded at a time, because iOS kills a page that uses too much memory, and kills it again when
-the reloaded page opens the same room. Device limits like this check `onIosDevice()`; `isIos()` is only
-true in the native app, not in the Home Screen web app.
+an encrypted file. Making the copy decodes the whole photo: about 50 MB for 12 MP. With the debug setting
+`lowMemoryDecoding` (on by default on iPhones and iPads, off elsewhere) only one is decoded at a time, because
+iOS kills a page that uses too much memory, and kills it again when the reloaded page opens the same room.
+Device limits like this check `onIosDevice()`; `isIos()` is only true in the native app, not in the Home Screen
+web app.
 
 **DM invite previews** (`matrix/invitePreview.ts`, `utils/invitePreview.ts`). An invitee can't read the
 room until they join, so the first message of a draft DM is also sent to their sessions as an

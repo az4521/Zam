@@ -848,6 +848,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Téléverser les pièces jointes avant l'envoi",
     "debugSettings.preUploadAttachmentsHint":
         "Envoi plus rapide. Les fichiers retirés comptent dans le quota.",
+    "debugSettings.lowMemoryDecoding": "Décodage des photos économe en mémoire",
+    "debugSettings.lowMemoryDecodingHint":
+        "Décode les photos chiffrées une par une. Moins de mémoire, plus lent.",
     "debugSettings.matrixUriRoomLinks": "Liens de salon en URI matrix:",
     "debugSettings.matrixUriRoomLinksHint":
         "Au lieu de matrix.to. Certains clients ne les ouvrent pas.",
@@ -5328,6 +5331,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.disableGallerySend": "Ne pas envoyer de galeries",
     "settingsSearch.preUploadAttachments":
         "Téléverser les pièces jointes avant l'envoi",
+    "settingsSearch.lowMemoryDecoding":
+        "Décodage des photos économe en mémoire",
     "settingsSearch.stickyCallMembership": "Appartenance aux appels en sticky",
     "settingsSearch.pushDiagnostics": "Diagnostic des notifications push",
     "settingsSearch.desktopPush": "Notifications quand Zam est fermé",
