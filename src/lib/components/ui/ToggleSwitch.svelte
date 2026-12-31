@@ -11,8 +11,10 @@
 
     let { checked, onChange, label, title, disabled = false }: Props = $props();
 
-    // The knob is placed with a logical inset (not translate-x) so it slides
-    // toward the end edge in either direction without an RTL override.
+    // The knob rests at the start and slides with a transform, which the
+    // compositor runs at the display's full rate (an inset would lay the
+    // page out on every frame). It travels 1.25rem in both sizes, toward the
+    // end edge: mirrored in right-to-left text.
     // Every size is in rem: the interface scale changes the root font size, and
     // a px knob would stay small inside a track that grows.
     const size = $derived(
@@ -20,14 +22,12 @@
             ? {
                   track: "w-11 h-6",
                   knob: "top-[0.1875rem] w-[1.125rem] h-[1.125rem]",
-                  off: "start-[0.1875rem]",
-                  on: "start-[1.4375rem]",
+                  start: "start-[0.1875rem]",
               }
             : {
                   track: "w-10 h-5",
                   knob: "top-0.5 w-4 h-4",
-                  off: "start-0.5",
-                  on: "start-[1.375rem]",
+                  start: "start-0.5",
               },
     );
 </script>
@@ -45,8 +45,8 @@
     {title}
 >
     <span
-        class="absolute rounded-full shadow transition-[inset-inline-start,background-color] {size.knob} {checked
-            ? `${size.on} bg-white`
-            : `${size.off} bg-zam-textPrimary`}"
+        class="absolute rounded-full shadow transition-[transform,background-color] {size.knob} {size.start} {checked
+            ? 'translate-x-5 mirror:-translate-x-5 bg-white'
+            : 'bg-zam-textPrimary'}"
     ></span>
 </button>
