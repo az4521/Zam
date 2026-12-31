@@ -170,6 +170,12 @@ final class NotificationService: UNNotificationServiceExtension {
             PushLog.append(lp + "no signed-in session matches; generic notification")
         }
 
+        if let s = session, await staysQuiet(s) {
+            PushLog.append(lp + "quiet: another device is active")
+            setBest(Self.quiet("New activity", room: room, eventId: eventId, userId: s.userId, unread: unread))
+            return
+        }
+
         if let s = session {
             var readState = await isRoomReadElsewhere(s, room: room, eventId: eventId,
                                                       eventTs: 0, threadKnown: false, threadRoot: nil)
