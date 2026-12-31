@@ -6,6 +6,9 @@
     import { openInAppBrowser } from "$lib/matrix/loginRedirect";
     import { followEnterKeyHint } from "$lib/utils/enterKey";
     import { initInstallPrompt } from "$lib/stores/installPrompt.svelte";
+    import { startEdgeToEdge } from "$lib/utils/edgeToEdge";
+
+    onMount(startEdgeToEdge);
 
     let { children } = $props();
 
