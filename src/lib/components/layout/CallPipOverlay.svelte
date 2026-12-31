@@ -2,6 +2,7 @@
     import { t } from "$lib/i18n";
     import type { Track } from "livekit-client";
     import { scale } from "svelte/transition";
+    import { tick } from "svelte";
     import CallPipPanel from "$lib/components/layout/CallPipPanel.svelte";
     import {
         voiceCallState,
@@ -118,6 +119,25 @@
     // letting go settles against the nearest side. A drag that leaves the
     // Zam window becomes a pop-out (see startDetach).
     let dragPos = $state<{ x: number; y: number } | null>(null);
+    let pipEl = $state<HTMLElement | null>(null);
+
+    // Letting go puts the window at its spot at once, then slides it there
+    // from where it was with a transform: the compositor runs that at the
+    // display's full rate, where moving left/top would lay out every frame.
+    async function settleFrom(from: { x: number; y: number }): Promise<void> {
+        if (!motionOK()) return;
+        await tick();
+        const el = pipEl;
+        if (!el) return;
+        const at = el.getBoundingClientRect();
+        const dx = from.x - at.left;
+        const dy = from.y - at.top;
+        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+        el.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }], {
+            duration: 180,
+            easing: "cubic-bezier(0.2, 0, 0, 1)",
+        });
+    }
     let press: {
         x: number;
         y: number;
@@ -198,6 +218,7 @@
                 rootRem(),
             );
             setPipPlacement(snapPipToEdge(dragPos.x, dragPos.y, bounds));
+            void settleFrom({ ...dragPos });
         }
         press = null;
         dragPos = null;
@@ -241,11 +262,10 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <div
+        bind:this={pipEl}
         class="fixed z-40 aspect-video max-w-[calc(100vw-2rem)] rounded-lg overflow-hidden bg-black shadow-2xl border border-zam-divider touch-none select-none {dragPos
             ? 'cursor-grabbing'
-            : 'cursor-pointer'} {!dragPos && motionOK()
-            ? 'transition-[left,top] duration-150 ease-out'
-            : ''}"
+            : 'cursor-pointer'}"
         style="width:{widthRem}rem;{dragPos
             ? `left:${dragPos.x}px;top:${dragPos.y}px`
             : restStyle}{detaching ? ';opacity:0' : ''}"
