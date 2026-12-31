@@ -103,6 +103,8 @@
     import { matchScore } from "$lib/keybinds/quickSwitcherMatch";
     import { presenceFor } from "$lib/stores/presence.svelte";
     import {
+        isClassicRoomList,
+        ROOM_PICTURE_SIZES,
         settingsState,
         setDmSortOrder,
         setRoomSortOrder,
@@ -544,8 +546,16 @@
     // Reordering is a channel-layout thing, so it shows the channel layout
     // while on.
     let reorderMode = $state(false);
-    const classicList = $derived(
-        settingsState.roomListStyle === "classic" && !reorderMode,
+    const classicList = $derived(isClassicRoomList() && !reorderMode);
+    // Its other form has no newest messages, for the DMs either.
+    const showPreviews = $derived(
+        settingsState.roomListStyle !== "classic-names",
+    );
+    // The DMs in a classic list go along; elsewhere they keep their size.
+    const pictureSize = $derived(
+        ROOM_PICTURE_SIZES[
+            classicList ? settingsState.roomPictureSize : "large"
+        ],
     );
     const classicHome = $derived(
         classicList && roomsState.activeSpaceId === null && !splitHome,
@@ -2145,7 +2155,7 @@
             {@const isThread =
                 (void roomsState.roomsTick,
                 bridgedThreadParent(room.roomId)) !== null}
-            <!-- Classic rows carry the room's picture and newest message;
+            <!-- Classic rows carry the room's picture and newest message, if shown;
                  a thread under its channel stays a plain line. -->
             {@const classicRow = classicList && depth === 0}
             {@const activity = classicRow ? activityOf(room) : null}
@@ -2219,7 +2229,7 @@
                             src={roomAvatarOf(room)}
                             name={roomName}
                             id={room.roomId}
-                            size={32}
+                            size={pictureSize}
                             class="flex-shrink-0"
                         />
                     {:else}
@@ -2254,7 +2264,7 @@
                                     roomName,
                                 )}</span
                             >
-                            {#if activity?.preview}
+                            {#if showPreviews && activity?.preview}
                                 <span
                                     class="text-xs truncate font-normal {unread &&
                                     !isActive
@@ -2383,7 +2393,7 @@
                 (void roomsState.roomsTick, getRoomAvatar(room))}
             {@const dmName =
                 (void roomsState.roomsTick, getRoomDisplayName(room))}
-            {@const preview = dmPreview.get(room.roomId)}
+            {@const preview = showPreviews ? dmPreview.get(room.roomId) : null}
             {@const dmPresenceView = dmPresenceViewFor(room)}
             {@const dmKind =
                 (void roomsState.roomsTick,
@@ -2463,7 +2473,7 @@
                                 src={avatarSrc}
                                 name={dmName}
                                 id={getDMPartnerId(room) ?? room.roomId}
-                                size={32}
+                                size={pictureSize}
                                 person
                             />
                             <!-- Presence only: a red unread dot here
@@ -2471,7 +2481,10 @@
                              the row's end instead. -->
                             <span
                                 title={dmPresenceView?.label}
-                                class="absolute -bottom-0.5 -end-0.5 w-3 h-3 rounded-full border-2 border-zam-backgroundSecondary {dmPresenceView?.dotClass ??
+                                class="absolute -bottom-0.5 -end-0.5 rounded-full border-2 border-zam-backgroundSecondary {pictureSize <
+                                32
+                                    ? 'w-2.5 h-2.5'
+                                    : 'w-3 h-3'} {dmPresenceView?.dotClass ??
                                     'bg-zam-offline'}"
                             ></span>
                         </div>

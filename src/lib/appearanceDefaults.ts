@@ -16,7 +16,8 @@ export interface AppearanceDefaults {
     highlightMentions?: boolean;
     showNameColours?: boolean;
     keepSidebarOpen?: boolean;
-    roomListStyle?: "channels" | "classic";
+    roomListStyle?: "channels" | "classic" | "classic-names";
+    roomPictureSize?: "large" | "medium" | "small";
     splitHomeDms?: boolean;
     hideEmptyHome?: boolean;
     spaceClickOverview?: boolean;
@@ -74,7 +75,16 @@ export function parseAppearanceDefaults(raw: unknown): AppearanceDefaults {
     const out: AppearanceDefaults = {
         theme: text(r.theme, MAX_THEME_CHARS),
         language: text(r.language, 35),
-        roomListStyle: oneOf(r.room_list_style, ["channels", "classic"]),
+        roomListStyle: oneOf(r.room_list_style, [
+            "channels",
+            "classic",
+            "classic-names",
+        ]),
+        roomPictureSize: oneOf(r.room_picture_size, [
+            "large",
+            "medium",
+            "small",
+        ]),
         interfaceScale: percent(r.interface_scale),
         messageTextScale: percent(r.message_text_scale),
         messageFont: oneOf(r.message_font, ["system", "inter", "atkinson"]),

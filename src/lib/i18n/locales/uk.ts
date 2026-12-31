@@ -252,9 +252,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.keepRoomListOpen": "Тримати список кімнат відкритим",
     "appearanceSettings.roomListStyle": "Вигляд списку кімнат",
     "appearanceSettings.roomListStyleHint":
-        "Канали в порядку простору або спільний список за активністю",
+        "Зі значками або зображеннями кімнат. Порядок задається в меню списку кімнат.",
     "appearanceSettings.roomListChannels": "Канали",
     "appearanceSettings.roomListClassic": "Класичний",
+    "appearanceSettings.roomListClassicNames": "Класичний, без повідомлень",
+    "appearanceSettings.roomPictureSize": "Розмір зображень",
+    "appearanceSettings.roomPictureLarge": "Великий",
+    "appearanceSettings.roomPictureMedium": "Середній",
+    "appearanceSettings.roomPictureSmall": "Малий",
     "appearanceSettings.donTAutoCloseTheRoom":
         "Під час зміни простору. Відкриття кімнати закриє його.",
     "appearanceSettings.timestamps": "Позначки часу",

@@ -268,9 +268,14 @@ export const en = {
     "appearanceSettings.keepRoomListOpen": "Keep room list open",
     "appearanceSettings.roomListStyle": "Room list style",
     "appearanceSettings.roomListStyleHint":
-        "Channels in space order, or one list by latest activity",
+        "With icons, or with the rooms' pictures. The order is set in the room list's menu.",
     "appearanceSettings.roomListChannels": "Channels",
     "appearanceSettings.roomListClassic": "Classic",
+    "appearanceSettings.roomListClassicNames": "Classic, no messages",
+    "appearanceSettings.roomPictureSize": "Picture size",
+    "appearanceSettings.roomPictureLarge": "Large",
+    "appearanceSettings.roomPictureMedium": "Medium",
+    "appearanceSettings.roomPictureSmall": "Small",
     "appearanceSettings.donTAutoCloseTheRoom":
         "When switching spaces. Opening a room closes it.",
     "appearanceSettings.timestamps": "Timestamps",

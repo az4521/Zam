@@ -257,9 +257,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.keepRoomListOpen": "Garder la liste des salons ouverte",
     "appearanceSettings.roomListStyle": "Style de la liste des salons",
     "appearanceSettings.roomListStyleHint":
-        "Salons dans l’ordre de l’espace, ou une liste par activité",
+        "Avec des icônes ou les images des salons. L'ordre se choisit dans le menu de la liste des salons.",
     "appearanceSettings.roomListChannels": "Salons",
     "appearanceSettings.roomListClassic": "Classique",
+    "appearanceSettings.roomListClassicNames": "Classique, sans messages",
+    "appearanceSettings.roomPictureSize": "Taille des images",
+    "appearanceSettings.roomPictureLarge": "Grande",
+    "appearanceSettings.roomPictureMedium": "Moyenne",
+    "appearanceSettings.roomPictureSmall": "Petite",
     "appearanceSettings.donTAutoCloseTheRoom":
         "En changeant d’espace. Ouvrir un salon la ferme.",
     "appearanceSettings.timestamps": "Horodatage",

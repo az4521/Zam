@@ -258,9 +258,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.keepRoomListOpen": "Raumliste geöffnet lassen",
     "appearanceSettings.roomListStyle": "Stil der Raumliste",
     "appearanceSettings.roomListStyleHint":
-        "Kanäle in Space-Reihenfolge oder eine Liste nach Aktivität",
+        "Mit Symbolen oder den Bildern der Räume. Die Reihenfolge stellst du im Menü der Raumliste ein.",
     "appearanceSettings.roomListChannels": "Kanäle",
     "appearanceSettings.roomListClassic": "Klassisch",
+    "appearanceSettings.roomListClassicNames": "Klassisch, ohne Nachrichten",
+    "appearanceSettings.roomPictureSize": "Bildgröße",
+    "appearanceSettings.roomPictureLarge": "Groß",
+    "appearanceSettings.roomPictureMedium": "Mittel",
+    "appearanceSettings.roomPictureSmall": "Klein",
     "appearanceSettings.donTAutoCloseTheRoom":
         "Beim Wechsel von Spaces. Öffnen eines Raums schließt sie.",
     "appearanceSettings.timestamps": "Zeitstempel",

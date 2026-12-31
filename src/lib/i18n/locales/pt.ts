@@ -250,9 +250,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.keepRoomListOpen": "Manter a lista de salas aberta",
     "appearanceSettings.roomListStyle": "Estilo da lista de salas",
     "appearanceSettings.roomListStyleHint":
-        "Canais na ordem do espaço ou uma lista por atividade",
+        "Com ícones ou com as imagens das salas. A ordem é definida no menu da lista de salas.",
     "appearanceSettings.roomListChannels": "Canais",
     "appearanceSettings.roomListClassic": "Clássico",
+    "appearanceSettings.roomListClassicNames": "Clássico, sem mensagens",
+    "appearanceSettings.roomPictureSize": "Tamanho das imagens",
+    "appearanceSettings.roomPictureLarge": "Grande",
+    "appearanceSettings.roomPictureMedium": "Médio",
+    "appearanceSettings.roomPictureSmall": "Pequeno",
     "appearanceSettings.donTAutoCloseTheRoom":
         "Ao trocar de espaço. Abrir uma sala a fecha.",
     "appearanceSettings.timestamps": "Data e hora",
