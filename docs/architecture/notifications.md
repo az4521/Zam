@@ -197,7 +197,10 @@ worker has four jobs:
    notification, honours the mirrored "hide message text" privacy flag, and clears a room's
    notification when the unread count reaches zero. iOS Home Screen apps ask the relay for event pushes
    only (`eventsOnly` in `pushRoute.ts`), as iOS shows the placeholder of a push that has nothing to show.
-   Chats read and messages deleted elsewhere are then cleared at the next message or when Zam opens.
+   Chats read and messages deleted elsewhere are then cleared at the next message or when Zam opens:
+   the page sends `CLOSE_READ_NOTIFICATIONS` when it comes into view and after a read. The worker also
+   sets the app icon badge, from the notifications it shows. It tells open pages (`APP_BADGE_SET`), and
+   a page in view then sends its own count again (`PwaIntegration.svelte`).
 
 It also mirrors, **by hand**, `src/lib/utils/activeSession.ts` (the account-data heartbeat that
 suppresses notifications on idle devices). `MAX_FUTURE_SKEW_MS` and `MAX_GRACE_MS` are copied into

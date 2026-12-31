@@ -1016,6 +1016,13 @@ async function updateAppBadgeFromNotifications() {
 		const count = list.filter(isBadgeCounted).length;
 		if (count > 0) await nav.setAppBadge(count);
 		else await nav.clearAppBadge();
+		// An open page counts differently and can't see this change, so it sends
+		// its own count again while it is in view (PwaIntegration.svelte).
+		const clients = await self.clients.matchAll({
+			type: "window",
+			includeUncontrolled: true,
+		});
+		for (const client of clients) client.postMessage({ type: "APP_BADGE_SET" });
 	} catch {
 		/* the badge is cosmetic */
 	}
@@ -1296,6 +1303,18 @@ self.addEventListener("message", (event) => {
 				// boot re-sends SET_AUTH), so it must not clear auth — but the
 				// previous account's notifications still have to go.
 				await closeAllNotifications();
+			} else if (event.data?.type === "CLOSE_READ_NOTIFICATIONS") {
+				// The app came into view or something was read. No push says so
+				// on iOS, where Home Screen apps ask for event pushes only.
+				await authReady.catch(() => {});
+				const sessions = new Map(Object.entries(accountSessions));
+				const active = activeSessionRecord();
+				if (active) sessions.set(active.userId, active);
+				let closed = 0;
+				for (const session of sessions.values()) {
+					closed += await closeReadRoomNotifications(session).catch(() => 0);
+				}
+				if (closed > 0) await updateAppBadgeFromNotifications();
 			} else if (event.data?.type === "SET_NOTIF_PRIVACY") {
 				// Wait out startup hydration first: its stored read lands after this
 				// handler starts and would otherwise clobber the newer value with the
@@ -2498,17 +2517,17 @@ async function fetchReadRooms(roomIds, session, targets = {}) {
 }
 
 /**
- * After a badge push (no room): close this account's message notifications
- * whose room the server now reports read, and those whose shown event was
- * redacted. Calls and invites are left alone.
+ * Close this account's message notifications whose room the server now reports
+ * read, and those whose shown event was redacted. Calls and invites are left
+ * alone. Runs on pushes and when the page asks. Resolves with how many closed.
  */
 async function closeReadRoomNotifications(session) {
-	if (!session) return;
+	if (!session) return 0;
 	let list = [];
 	try {
 		list = await self.registration.getNotifications();
 	} catch {
-		return;
+		return 0;
 	}
 	const byRoom = new Map();
 	for (const n of list) {
@@ -2519,7 +2538,7 @@ async function closeReadRoomNotifications(session) {
 		if (!byRoom.has(d.roomId)) byRoom.set(d.roomId, []);
 		byRoom.get(d.roomId).push(n);
 	}
-	if (byRoom.size === 0) return;
+	if (byRoom.size === 0) return 0;
 	const targets = {};
 	for (const [roomId, notifications] of byRoom) {
 		if (notifications.length === 1) {
@@ -2550,18 +2569,24 @@ async function closeReadRoomNotifications(session) {
 		session,
 		targets,
 	);
+	let closed = 0;
 	for (const [roomId, notifications] of byRoom) {
 		if (read.has(roomId)) {
 			for (const n of notifications) n.close();
+			closed += notifications.length;
 			continue;
 		}
 		const gone = redacted.get(roomId);
 		if (!gone) continue;
 		for (const n of notifications) {
 			const d = n.data || {};
-			if (typeof d.eventId === "string" && gone.has(d.eventId)) n.close();
+			if (typeof d.eventId === "string" && gone.has(d.eventId)) {
+				n.close();
+				closed++;
+			}
 		}
 	}
+	return closed;
 }
 
 /**

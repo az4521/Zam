@@ -230,6 +230,36 @@ describe("static/sw.js notification contract", () => {
         expect(clearBody).toMatch(/roomNotificationTags/);
     });
 
+    it("closes read notifications when the page asks, then updates the badge", () => {
+        const branch = SW.slice(SW.indexOf('=== "CLOSE_READ_NOTIFICATIONS"'));
+        const nextBranch = branch.indexOf("else if (event.data?.type");
+        expect(nextBranch).toBeGreaterThan(0);
+        const body = branch.slice(0, nextBranch);
+        // The stored accounts are only known once this has settled.
+        expect(body.indexOf("await authReady")).toBeGreaterThan(0);
+        const close = body.indexOf("await closeReadRoomNotifications(");
+        expect(close).toBeGreaterThan(body.indexOf("await authReady"));
+        expect(
+            body.indexOf("await updateAppBadgeFromNotifications()"),
+        ).toBeGreaterThan(close);
+    });
+
+    it("tells open pages that it set the badge", () => {
+        const fn = SW.slice(
+            SW.indexOf("async function updateAppBadgeFromNotifications("),
+        );
+        const body = fn.slice(0, fn.indexOf("\n}"));
+        expect(body).toMatch(/postMessage\(\{ type: "APP_BADGE_SET" \}\)/);
+        const page = readFileSync(
+            resolve(
+                process.cwd(),
+                "src/lib/components/layout/PwaIntegration.svelte",
+            ),
+            "utf8",
+        );
+        expect(page).toContain('"APP_BADGE_SET"');
+    });
+
     it("SET_RECEIPT_PRIVACY persists the privacy map (NOTIF-02)", () => {
         const receiptPrivacy = SW.slice(
             SW.indexOf('=== "SET_RECEIPT_PRIVACY"'),
