@@ -26,9 +26,10 @@ jobs:
     # entitlements so the sideloading tool sees what the app asks for (the App
     # Group the extensions share).
     ios:
-        # ZamViewController.swift uses iOS 27.1 API, and macos-latest only has the
-        # iOS 26 SDKs.
-        runs-on: xcode-27
+        # Xcode 26 leaves out the edge-to-edge layout (ZamViewController.swift),
+        # which needs the iOS 27.1 SDK. The xcode-27 label has it, but GitHub
+        # assigned no runner for it when tried on 2026-12-31.
+        runs-on: macos-latest
         steps:
             - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
             - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0

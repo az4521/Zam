@@ -49,7 +49,8 @@ controller loads with the scene, so `AppDelegate` installs `NotificationActions`
 notification tap that arrives before Capacitor's router exists is held until it does. Layout, build and signing are in
 [ios/README.md](../../ios/README.md).
 
-On iOS 27.1 and later the app lays itself out edge to edge. `UIView.reservedRegions(kind: .occlusion)`
+On iOS 27.1 and later the app lays itself out edge to edge, if it was built with Xcode 27.1 or later
+(`#if compiler(>=6.4)`; `ios.yml` still builds with Xcode 26, which leaves it out). `UIView.reservedRegions(kind: .occlusion)`
 gives the exact areas the clock, camera and Live Activities cover, so instead of giving the whole
 safe area to every bar, only what would end up under one of them moves. `ZamViewController` sets
 `window.__zamEdge` at document start and adds `OcclusionView`, which reports the areas as

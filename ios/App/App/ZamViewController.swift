@@ -63,8 +63,12 @@ class ZamViewController: CAPBridgeViewController {
 
     /// iOS 27.1 reports exactly what the clock and camera cover, so the page
     /// can lay itself out edge to edge around them (utils/edgeToEdge.ts).
+    /// Only in builds made with Xcode 27.1 or later (Swift 6.4): older SDKs
+    /// don't have the API, and the page keeps the whole safe area then.
     private var edgeToEdge: Bool {
+        #if compiler(>=6.4)
         if #available(iOS 27.1, *) { return true }
+        #endif
         return false
     }
 
@@ -292,9 +296,11 @@ final class OcclusionView: UIView {
 
     override func updateConstraints() {
         var frames: [CGRect] = []
+        #if compiler(>=6.4)
         if #available(iOS 27.1, *) {
             frames = reservedRegions(kind: .occlusion).map { $0.frame }
         }
+        #endif
         let list = frames
             .filter { !$0.isNull && !$0.isInfinite }
             .map { "[\(Double($0.minX)),\(Double($0.minY)),\(Double($0.width)),\(Double($0.height))]" }
