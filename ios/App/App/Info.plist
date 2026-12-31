@@ -103,6 +103,8 @@
 	<string>Zam uses your location only when you choose to share it in a chat.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Zam plugins you enable can connect to devices on your local network.</string>
+	<key>ZamAppGroup</key>
+	<string>$(ZAM_APP_GROUP)</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>

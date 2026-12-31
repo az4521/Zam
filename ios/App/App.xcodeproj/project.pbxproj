@@ -69,6 +69,7 @@
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		7A3E5C1B9D2F4A6E8B0C1D2E /* Zam.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Zam.xcconfig; path = ../Zam.xcconfig; sourceTree = SOURCE_ROOT; };
 		55DDFE53459043F899B833C0 /* CallServicePlugin.swift */ = {isa = PBXFileReference; name = "CallServicePlugin.swift"; path = "CallServicePlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		16DFE25E26C85F9ECD7882BE /* AppBadgePlugin.swift */ = {isa = PBXFileReference; name = "AppBadgePlugin.swift"; path = "AppBadgePlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		A1F000020000000000000001 /* FolderPickerPlugin.swift */ = {isa = PBXFileReference; name = "FolderPickerPlugin.swift"; path = "FolderPickerPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
@@ -146,6 +147,7 @@
 			isa = PBXGroup;
 			children = (
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
+				7A3E5C1B9D2F4A6E8B0C1D2E /* Zam.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				504EC3051FED79650016851F /* Products */,
 				A44892D309C54A8EAC5D49DE /* Shared */,
@@ -562,6 +564,7 @@
 		};
 		504EC3151FED79650016851F /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7A3E5C1B9D2F4A6E8B0C1D2E /* Zam.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -626,17 +629,17 @@
 				);
 				MARKETING_VERSION = 1.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
-				PRODUCT_BUNDLE_IDENTIFIER = moe.crafty.matrix;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ZAM_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 			};
 			name = Debug;
 		};
 		504EC3181FED79650016851F /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7A3E5C1B9D2F4A6E8B0C1D2E /* Zam.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
@@ -648,12 +651,11 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = moe.crafty.matrix;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ZAM_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 			};
 			name = Release;
 		};
@@ -669,8 +671,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = moe.crafty.matrix.NotificationService;
-				CODE_SIGN_ENTITLEMENTS = NotificationService/NotificationService.entitlements;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ZAM_BUNDLE_ID).NotificationService";
 				CODE_SIGN_STYLE = Automatic;
 				SWIFT_VERSION = 5.0;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -688,8 +689,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = moe.crafty.matrix.NotificationService;
-				CODE_SIGN_ENTITLEMENTS = NotificationService/NotificationService.entitlements;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ZAM_BUNDLE_ID).NotificationService";
 				CODE_SIGN_STYLE = Automatic;
 				SWIFT_VERSION = 5.0;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -711,8 +711,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = moe.crafty.matrix.ShareExtension;
-				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ZAM_BUNDLE_ID).ShareExtension";
 				CODE_SIGN_STYLE = Automatic;
 				SWIFT_VERSION = 5.0;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -730,8 +729,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = moe.crafty.matrix.ShareExtension;
-				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ZAM_BUNDLE_ID).ShareExtension";
 				CODE_SIGN_STYLE = Automatic;
 				SWIFT_VERSION = 5.0;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -753,8 +751,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = moe.crafty.matrix.ScreenShareExtension;
-				CODE_SIGN_ENTITLEMENTS = ScreenShareExtension/ScreenShareExtension.entitlements;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ZAM_BUNDLE_ID).ScreenShareExtension";
 				CODE_SIGN_STYLE = Automatic;
 				SWIFT_VERSION = 5.0;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -772,8 +769,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = moe.crafty.matrix.ScreenShareExtension;
-				CODE_SIGN_ENTITLEMENTS = ScreenShareExtension/ScreenShareExtension.entitlements;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ZAM_BUNDLE_ID).ScreenShareExtension";
 				CODE_SIGN_STYLE = Automatic;
 				SWIFT_VERSION = 5.0;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;

@@ -17,11 +17,13 @@ ios/App/NotificationService/   -- UNNotificationServiceExtension for APNs (store
                                   stripped from the sideloaded IPA)
 ios/App/ShareExtension/        -- share sheet: stages items into the App Group
 ios/App/Shared/                -- AppGroup.swift, MatrixSession.swift, compiled into all three targets
+ios/App/Signed/                -- entitlements for builds signed with your own team (see below)
+ios/Zam.xcconfig               -- bundle id, App Group and entitlements every target reads
 ios/App/CapApp-SPM/            -- Capacitor-generated SPM package (Package.swift); managed by the CLI
 ios/App/App/public/            -- web build copied in by `npx cap sync ios` (gitignored)
 ```
 
-`debug.xcconfig` sets `CAPACITOR_DEBUG = true`. `capacitor-cordova-ios-plugins/` is
+`debug.xcconfig` sets `CAPACITOR_DEBUG = true` and includes `Zam.xcconfig`. `capacitor-cordova-ios-plugins/` is
 generated and empty.
 
 ## Build
@@ -47,6 +49,27 @@ Notes:
 - `App.entitlements` only requests `com.apple.security.application-groups` so AltStore / SideStore can sign with a free Apple ID (APNs and communication entitlements are omitted).
 - `ios.yml` strips `NotificationService.appex` before packaging the sideloaded `.ipa` so only `App`, `ShareExtension`, and `ScreenShareExtension` consume App ID slots (3 total, within the free Apple ID limit).
 - `gen-altstore-source.mjs` reads `Info.plist` usage strings and the entitlement keys from `App.entitlements` and `ShareExtension.entitlements`, so AltStore sees the same permissions the IPA declares.
+- The targets take their bundle ids (`$(ZAM_BUNDLE_ID)` plus a suffix for each extension) and
+  entitlements files from `ios/Zam.xcconfig`. The App Group is in `ZAM_APP_GROUP` too: the app's
+  Info.plist publishes it as `ZamAppGroup`, which `AppGroup.id` uses when there is no
+  `ALTAppGroups`.
+
+## Signing with your own team
+
+The defaults above belong to the official app, so a build signed with your own Apple developer team
+needs its own ids. Put them in `ios/Local.xcconfig`, which `Zam.xcconfig` includes and git ignores:
+
+```
+ZAM_BUNDLE_ID = org.example.zam
+ZAM_APP_GROUP = group.org.example.zam
+DEVELOPMENT_TEAM = ABCDE12345
+CODE_SIGN_ENTITLEMENTS = Signed/$(TARGET_NAME).entitlements
+```
+
+The files under `App/Signed/` name the App Group as `$(ZAM_APP_GROUP)`, which Xcode fills in when
+it signs. The files next to each target keep the literal id because `ios.yml` and
+`scripts/repack-ios-ipa.py` sign the sideloaded IPA with them directly. Leave `Local.xcconfig` out,
+and nothing changes.
 
 ## Web to native storage
 
