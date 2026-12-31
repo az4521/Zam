@@ -90,6 +90,8 @@ notification tap that arrives before Capacitor's router exists is held until it 
 - **Calls.** CallKit runs in `CallServicePlugin.swift`. There is no PushKit VoIP ringing: incoming
   calls arrive as time-sensitive notifications, and CallKit rings only while the app is in the
   background.
+- **Frame rate.** Info.plist sets `CADisableMinimumFrameDurationOnPhone`, which lets a ProMotion
+  iPhone run the app's animations above 60 Hz.
 - **Proxy.** `ProxyPlugin` needs iOS 17 (`WKWebsiteDataStore.proxyConfigurations`). Below 17 the
   settings are stored and the proxy reports "Proxy needs iOS 17 or later". WebKit signs in to proxies
   itself, so there is no relay, and circuit isolation is per account, not per host.
