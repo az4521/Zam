@@ -156,3 +156,53 @@ describe("advertisement parsing contract", () => {
         );
     });
 });
+
+describe("createCommitShaResolver on a Forgejo or Gitea server", () => {
+    const forge = (branch = "main") =>
+        ({
+            host: "git.example.com",
+            owner: "owner",
+            repo: "repo",
+            branch,
+        }) as Parameters<ReturnType<typeof createCommitShaResolver>>[0];
+
+    it("reads commit.id from the branch API and skips the native fetch", async () => {
+        const api = vi.fn(
+            async () =>
+                new Response(JSON.stringify({ commit: { id: SHA_API } }), {
+                    status: 200,
+                }),
+        );
+        const { d, nativeRefsText } = deps({ api });
+        const resolve = createCommitShaResolver(d);
+        expect(await resolve(forge())).toBe(SHA_API);
+        expect(nativeRefsText).not.toHaveBeenCalled();
+        expect(api).toHaveBeenCalledWith(
+            "https://git.example.com/api/v1/repos/owner/repo/branches/main",
+            expect.anything(),
+        );
+    });
+
+    it("throws on an HTTP error or an answer without a SHA", async () => {
+        const notFound = deps({
+            api: vi.fn(async () => new Response("", { status: 404 })),
+        });
+        await expect(
+            createCommitShaResolver(notFound.d)(forge()),
+        ).rejects.toThrow(/404/);
+        const junk = deps({
+            api: vi.fn(async () => new Response('{"commit":{}}')),
+        });
+        await expect(createCommitShaResolver(junk.d)(forge())).rejects.toThrow(
+            /invalid SHA/,
+        );
+    });
+
+    it("keeps a SHA given as the branch without asking", async () => {
+        const { d, api } = deps();
+        expect(await createCommitShaResolver(d)(forge(SHA_MAIN))).toBe(
+            SHA_MAIN,
+        );
+        expect(api).not.toHaveBeenCalled();
+    });
+});

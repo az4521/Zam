@@ -46,7 +46,21 @@ export function forgetStoredRepoIndex(ref: string): void {
 /** Fetches and parses `ref`'s index.json. Throws an Error with a user-facing message. */
 export async function fetchRepoIndex(ref: string): Promise<ParsedIndex> {
     const parsed = normalizeRepoRef(ref);
-    const res = await fetch(rawUrl(parsed, "index.json"));
+    let res: Response;
+    try {
+        res = await fetch(rawUrl(parsed, "index.json"));
+    } catch (e) {
+        // A Forgejo or Gitea server that doesn't allow cross-origin requests
+        // fails here with no status, like one that is down.
+        if (parsed.host) {
+            throw new Error(
+                t("pluginsSettings.customRepoUnreachable", {
+                    host: parsed.host,
+                }),
+            );
+        }
+        throw e;
+    }
     if (!res.ok) {
         throw new Error(
             t("pluginsSettings.noIndexJson", { status: res.status }),

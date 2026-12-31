@@ -29,10 +29,42 @@ export interface CommitShaDeps {
     now: () => number;
 }
 
+/**
+ * A repo on a Forgejo or Gitea server: its branch API answers with JSON whose
+ * `commit.id` is the head. A SHA given as the branch is already pinned.
+ */
+async function resolveViaForgeApi(
+    ref: Ref,
+    api: CommitShaDeps["api"],
+): Promise<string> {
+    if (isCommitSha(ref.branch)) return ref.branch;
+    const name = `${ref.host}/${ref.owner}/${ref.repo}@${ref.branch}`;
+    const res = await api(commitShaApiUrl(ref), {
+        headers: { Accept: "application/json" },
+    });
+    if (!res.ok) {
+        throw new Error(
+            `Couldn't resolve ${name} to a commit (HTTP ${res.status})`,
+        );
+    }
+    let sha: unknown;
+    try {
+        const body = (await res.json()) as { commit?: { id?: unknown } };
+        sha = body?.commit?.id;
+    } catch {
+        sha = null;
+    }
+    if (typeof sha !== "string" || !isCommitSha(sha)) {
+        throw new Error(`${ref.host} returned an invalid SHA for ${name}`);
+    }
+    return sha;
+}
+
 async function resolveViaApi(
     ref: Ref,
     api: CommitShaDeps["api"],
 ): Promise<string> {
+    if (ref.host) return resolveViaForgeApi(ref, api);
     const url = commitShaApiUrl(ref);
     const res = await api(url, {
         headers: { Accept: "application/vnd.github.sha" },
@@ -82,8 +114,10 @@ export function createCommitShaResolver(
     }
 
     return async (ref: Ref): Promise<string> => {
-        // A SHA as the branch, or a dev API override: keep the API path.
+        // A SHA as the branch, or a dev API override: keep the API path. The
+        // native fetchers read GitHub only, so other servers use their API.
         if (
+            !ref.host &&
             !isCommitSha(ref.branch) &&
             !deps.devApiOverride() &&
             deps.nativeAvailable()
@@ -138,7 +172,8 @@ const resolver = createCommitShaResolver(productionDeps);
 /**
  * Resolve a branch to a commit SHA. Called ONLY at install, update, and the
  * boot migration for unpinned plugins. Tries the git ref advertisement on
- * desktop, Android, and iOS (not rate limited), then the GitHub API. Throws on failure.
+ * desktop, Android, and iOS (not rate limited), then the GitHub API. A repo on
+ * another server uses that server's API only. Throws on failure.
  * Shared by plugin installs (pluginBoot.ts) and widget installs (widgetRepo.ts).
  */
 export function resolveCommitSha(ref: Ref): Promise<string> {

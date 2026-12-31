@@ -1455,6 +1455,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pluginsSettings.thirdPartyReposRunFullTrust":
         "ܓܙ̈ܐ ܕܓܢܒ̈ܐ ܐܚܪ̈ܢܐ ܦܠܚܝ ܪܡܙ̈ܐ ܥܡ ܬܘܟܠܢܐ ܫܠܡܐ ܘܡܥܠܬܐ ܫܠܡܬܐ ܠܚܘܫܒܢܐ ܘܐܓܪ̈ܬܐ ܕܝܘܟ. ܐܘܣܦ ܒܣ ܓܙ̈ܐ ܕܬܟܝܠܬ ܥܠܝܗܘܢ.",
     "pluginsSettings.ownerRepoOrGithubUrl": "owner/repo ܝܢ URL ܕ GitHub",
+    "pluginsSettings.repoHost": "ܣܝܪܒܪ ܕܓܙܐ",
+    "pluginsSettings.repoHostGithub": "GitHub",
+    "pluginsSettings.repoHostCustom": "ܦܪܨܘܦܝܐ",
+    "pluginsSettings.customRepoUrl": "https://git.example.com/owner/repo",
     "pluginsSettings.addRepo": "ܐܘܣܦ ܓܙܐ",
     "pluginsSettings.syncPlugins": "ܐܚܕ ܬܘܣܦ̈ܬܐ",
     "pluginsSettings.disableAllPlugins": "ܛܦܝ ܟܠ ܬܘܣܦ̈ܬܐ",

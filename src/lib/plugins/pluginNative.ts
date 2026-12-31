@@ -77,7 +77,8 @@ function bridge(): Bridge | undefined {
 
 /** Whether `manifest` ships native code this desktop build can run. Plugins
  *  loaded from a local folder never do: the native side downloads and checks
- *  the files from the pinned commit. */
+ *  the files from the pinned commit. Neither do repos on another server than
+ *  GitHub: the native side downloads from GitHub only. */
 export function nativeAvailable(
     manifest: Manifest,
     source: PluginFileSource | null,
@@ -87,9 +88,18 @@ export function nativeAvailable(
         !!b &&
         !!source &&
         "repoRef" in source &&
+        onGitHub(source.repoRef) &&
         !!manifest.capabilities?.includes("native") &&
         !!manifest.native?.platforms[b.platform]
     );
+}
+
+function onGitHub(repoRef: string): boolean {
+    try {
+        return normalizeRepoRef(repoRef).host === undefined;
+    } catch {
+        return false;
+    }
 }
 
 function randomId(): string {

@@ -2366,6 +2366,15 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Los repositorios de terceros ejecutan código de plena confianza con acceso total a tu cuenta y tus mensajes. Añade solo repositorios en los que confíes.",
     "pluginsSettings.ownerRepoOrGithubUrl":
         "propietario/repositorio o URL de GitHub",
+    "pluginsSettings.repoHost": "Servidor del repositorio",
+    "pluginsSettings.repoHostGithub": "GitHub",
+    "pluginsSettings.repoHostCustom": "Otro",
+    "pluginsSettings.customRepoUrl":
+        "https://git.example.com/propietario/repositorio",
+    "pluginsSettings.customRepoHint":
+        "Un repositorio en un servidor Forgejo o Gitea. El servidor debe permitir solicitudes de origen cruzado (CORS).",
+    "pluginsSettings.customRepoUnreachable":
+        "No se pudo conectar con {host}. Comprueba que esté en línea y permita solicitudes de origen cruzado (CORS).",
     "pluginsSettings.addRepo": "Añadir repositorio",
     "pluginsSettings.syncPlugins": "Sincronizar plugins",
     "pluginsSettings.disableAllPlugins": "Desactivar todos los plugins",
@@ -4623,6 +4632,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "repo.repoCannotBeEmpty": "El repositorio no puede estar vacío",
     "repo.invalidRepoMustMatchAZa":
         "Repositorio no válido: debe coincidir con [A-Za-z0-9][A-Za-z0-9._-]*",
+    "repo.customRepoNeedsHttps":
+        "Los repositorios fuera de GitHub deben usar https://",
+    "repo.invalidRepoHost": "Dirección de servidor no válida",
 
     // src/lib/plugins/repoList.ts
     "repoList.enterARepoOwnerRepoOr":
@@ -4630,6 +4642,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "repoList.thatIsTheOfficialRepoAlready":
         "Ese es el repositorio oficial (ya está incluido).",
     "repoList.thatRepoIsAlreadyAdded": "Ese repositorio ya está añadido.",
+    "repoList.enterACustomRepoUrl":
+        "Escribe la dirección del repositorio, como https://git.example.com/propietario/repositorio.",
+    "repoList.notAGithubRepo":
+        "Ese no es un repositorio de GitHub. Elige Otro para otros servidores.",
 
     // src/lib/stores/gifSearch.svelte.ts
     "gifSearch.couldNotLoadGifsTryAgain":
