@@ -54,7 +54,8 @@
          *  whether it sits on the unplayed poster or the playing video. The
          *  box it sits in is `relative group/vid`. */
         overlay?: Snippet<["poster" | "player"]>;
-        /** The star in the Lightbox a GIF opens in, as MessageItem saves it. */
+        /** The star in the Lightbox a GIF opens in, as MessageItem saves it.
+         *  Unset when the file gets no star, here or in `overlay`. */
         favourite?: ComponentProps<typeof LazyLightbox>["favourite"];
     }
     let { content, filename, overlay, favourite }: Props = $props();
@@ -754,7 +755,9 @@
             onclick={downloadVideo}
             title={t("messageItem.download")}
             aria-label={t("messageItem.download")}
-            class="absolute top-1.5 end-9 p-1 rounded-full bg-black/50 text-white hover:bg-black/70 transition-opacity duration-200 opacity-0 group-hover/vid:opacity-100 group-data-[touched]/vid:opacity-100 focus-visible:opacity-100"
+            class="absolute top-1.5 {favourite
+                ? 'end-9'
+                : 'end-1.5'} p-1 rounded-full bg-black/50 text-white hover:bg-black/70 transition-opacity duration-200 opacity-0 group-hover/vid:opacity-100 group-data-[touched]/vid:opacity-100 focus-visible:opacity-100"
         >
             <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"
                 ><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z" /></svg
