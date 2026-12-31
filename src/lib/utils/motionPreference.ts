@@ -44,11 +44,21 @@ export function resolveReducedMotion(
     return reduceMotionSetting || osReducedMotion;
 }
 
-/** Live reduced-motion state = the app toggle OR the OS query. */
+/** Low Power Mode on the iPhone app (set by ZamViewController.swift). */
+export function lowPowerMode(): boolean {
+    return (
+        typeof document !== "undefined" &&
+        document.documentElement.hasAttribute("data-low-power")
+    );
+}
+
+/** Live reduced-motion state = the app toggle OR the OS query, or Low Power Mode. */
 export function reducedMotionActive(): boolean {
-    return resolveReducedMotion(
-        settingsState.reduceMotion,
-        prefersReducedMotion(),
+    return (
+        resolveReducedMotion(
+            settingsState.reduceMotion,
+            prefersReducedMotion(),
+        ) || lowPowerMode()
     );
 }
 

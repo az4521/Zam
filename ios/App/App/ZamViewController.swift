@@ -21,6 +21,37 @@ private final class MainFrameMessages: NSObject, WKScriptMessageHandler {
     }
 }
 
+/// Mirrors Low Power Mode onto the page as `data-low-power` on <html>, which
+/// it treats like Reduce Motion (motionPreference.ts, app.css). Sent when a
+/// page finishes loading, since a reload forgets it, and on every change.
+private final class LowPowerMode: NSObject {
+    private weak var webView: WKWebView?
+    private var loading: NSKeyValueObservation?
+
+    init(webView: WKWebView) {
+        self.webView = webView
+        super.init()
+        loading = webView.observe(\.isLoading) { [weak self] webView, _ in
+            if !webView.isLoading { self?.send() }
+        }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(changed),
+            name: .NSProcessInfoPowerStateDidChange, object: nil)
+        send()
+    }
+
+    // Posted on whichever thread changed the setting.
+    @objc private func changed() {
+        DispatchQueue.main.async { [weak self] in self?.send() }
+    }
+
+    private func send() {
+        let on = ProcessInfo.processInfo.isLowPowerModeEnabled
+        webView?.evaluateJavaScript(
+            "document.documentElement.toggleAttribute('data-low-power',\(on));0")
+    }
+}
+
 /// The bridge view controller (Main.storyboard points here). Registers the
 /// app's own Capacitor plugins, the iOS counterparts of the ones
 /// android/.../MainActivity.java registers. Android-only plugins (ApkUpdater,
@@ -34,6 +65,8 @@ class ZamViewController: CAPBridgeViewController {
         }
         return descriptor
     }
+
+    private var lowPower: LowPowerMode?
 
     override func capacitorDidLoad() {
         // Capacitor's delegate receives the "bridge" messages itself.
@@ -61,6 +94,7 @@ class ZamViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(WebBundlePlugin())
         bridge?.registerPluginInstance(ScreenSharePlugin())
 
+        if let webView = webView { lowPower = LowPowerMode(webView: webView) }
         DebugToolsPlugin.applySaved(to: webView)
         ProxyPlugin.applySaved(to: webView)
         NotificationActions.install()

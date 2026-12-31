@@ -79,6 +79,8 @@ notification tap that arrives before Capacitor's router exists is held until it 
       Home Screen app's.
       The notification permission (asked once a mode is picked) only covers what Zam shows itself: the
       icon badge (`AppBadgePlugin.swift`, since WKWebView has no Badging API).
+- **Low Power Mode.** `ZamViewController` sets `data-low-power` on `<html>` while it is on (on each
+  page load and on every change), which `reducedMotionActive()` and `app.css` treat as Reduce Motion.
 - **Notification actions.** `NotificationActions.swift` registers message, invite and call
   categories. They apply to notifications Zam posts itself (the stripped extension's); Bark, ntfy and
   PWA notifications belong to those apps and carry no Zam actions.

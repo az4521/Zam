@@ -91,6 +91,19 @@ describe("reducedMotionActive / motionOK (setting + OS)", () => {
         expect(motionOK()).toBe(false);
     });
 
+    it("reduces motion while the iPhone app reports Low Power Mode", () => {
+        setReduceMotion(false);
+        stubMatchMedia(false);
+        document.documentElement.setAttribute("data-low-power", "");
+        try {
+            expect(reducedMotionActive()).toBe(true);
+            expect(motionOK()).toBe(false);
+        } finally {
+            document.documentElement.removeAttribute("data-low-power");
+        }
+        expect(reducedMotionActive()).toBe(false);
+    });
+
     it("downgrades smooth scroll to auto when the toggle forces reduction", () => {
         setReduceMotion(true);
         stubMatchMedia(false);
