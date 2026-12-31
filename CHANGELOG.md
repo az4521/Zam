@@ -4,6 +4,36 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.70.13
+
+✨ **New**
+
+- **Show all chats in Home**, a new option in the appearance settings. A # button then opens the rooms that are not in a space. Thanks to victorewik for building it.
+- **Hide Home when it is empty**, an option for when Direct Messages are separate from Home and all your rooms are in spaces. It is off by default. Thanks to geoffder.
+- **A classic room list without messages**, with just the picture and name of each room. In the classic lists you can also choose large, medium or small pictures. Thanks to geoffder.
+- **The settings search finds plugin settings** and opens the plugin's form at the right place.
+- **Smoother on iPhones.** The iPhone app can go above 60 frames per second on phones that support it, and shows fewer animations in Low Power Mode. Thanks to dlrudie.
+- **More defaults for people who host Zam themselves.** `default_settings` in `config.json` sets the default for 24 more on/off settings, and `hide_empty_home` hides an empty Home. People can still choose for themselves. Thanks to geoffder.
+- **More for people who build the apps themselves.** You can set a default homeserver, and sign the iPhone app with your own Apple team without changing the project files. An app signed that way can get notifications directly from Apple, with encrypted messages readable in them. Built with Xcode 27.1, it also uses the space around the clock and camera on iOS 27.1. Thanks to dlrudie.
+- **New debug settings**: low-memory photo decoding (on by default on iPhones and iPads), and on desktop, GPU experiments with a video test and a log for tracking down video problems.
+
+🔄 **Changed**
+
+- **Photo editing is now in the attachment settings.** The crop button no longer covers the photos waiting in the message box.
+- **Switches and the call window move more smoothly.** Thanks to dlrudie.
+
+🐛 **Fixed**
+
+- **Messages show their newest edit.** Sometimes an older edit stayed on screen, also in reply previews.
+- **Fewer crashes on iPhones.** Rooms with many encrypted photos use much less memory, a GIF video that fails no longer restarts without end, and stickers placed on messages no longer have a shadow there.
+- **The iPhone app supports the way iOS 27 starts apps.** Thanks to dlrudie.
+- **The badge on the app icon is corrected when you come back to Zam**, and notifications of chats you have read are closed. Thanks to geoffder.
+- **10-bit video should now play on NVIDIA graphics cards in the Flatpak.** It ended in "Playback failed" before.
+- **The exit full screen button no longer covers part of a widget.**
+- **Widgets and videos leave full screen together with the window** on desktop, for example when you press F11.
+- **AVCS pictures play as often as the file says**, instead of always repeating, and their download button sits in the corner.
+- **Keyword notification settings show the whole keyword on phones.**
+
 ## v1.70.12
 
 🔒 **Security and privacy**
