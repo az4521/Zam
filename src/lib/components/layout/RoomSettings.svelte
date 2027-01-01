@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import {
         isUserIgnored,
         setUserIgnored,
@@ -3313,7 +3314,9 @@
                                         <p
                                             class="text-sm font-medium text-zam-textPrimary truncate"
                                         >
-                                            {memberDisplayName(member)}
+                                            {@html renderPlainTextWithTwemoji(
+                                                memberDisplayName(member),
+                                            )}
                                         </p>
                                         {#if settingsState.showMatrixIds}
                                             <p
@@ -3379,7 +3382,9 @@
                                     <p
                                         class="text-sm font-medium text-zam-textPrimary truncate"
                                     >
-                                        {memberDisplayName(member)}
+                                        {@html renderPlainTextWithTwemoji(
+                                            memberDisplayName(member),
+                                        )}
                                     </p>
                                     {#if settingsState.showMatrixIds}
                                         <p
@@ -3443,7 +3448,9 @@
                                         <p
                                             class="text-sm font-medium text-zam-textPrimary truncate"
                                         >
-                                            {memberDisplayName(member)}{isSelf
+                                            {@html renderPlainTextWithTwemoji(
+                                                memberDisplayName(member),
+                                            )}{isSelf
                                                 ? t("roomSettings.you")
                                                 : ""}
                                         </p>
@@ -3681,7 +3688,7 @@
                             <p
                                 class="text-sm font-medium text-zam-textPrimary truncate"
                             >
-                                {child.name}
+                                {@html renderPlainTextWithTwemoji(child.name)}
                             </p>
                             <p class="text-xs text-zam-textMuted truncate">
                                 {child.roomId}
@@ -3816,7 +3823,9 @@
                     id="room-settings-title"
                     class="text-lg font-bold text-zam-textPrimary min-w-0 truncate flex-1"
                 >
-                    {t("roomSettings.settings", { name: room.name })}
+                    {@html renderPlainTextWithTwemoji(
+                        t("roomSettings.settings", { name: room.name }),
+                    )}
                 </h2>
                 <button
                     onclick={onClose}

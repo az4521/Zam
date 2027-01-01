@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import { untrack } from "svelte";
     import type { Room } from "matrix-js-sdk";
@@ -467,9 +468,11 @@
                         size={16}
                     />
                     <span class="text-xs text-zam-textSecondary truncate">
-                        {t("stickerAttachment.stuckBy", {
-                            name: activeSenderName,
-                        })}
+                        {@html renderPlainTextWithTwemoji(
+                            t("stickerAttachment.stuckBy", {
+                                name: activeSenderName,
+                            }),
+                        )}
                     </span>
                 </div>
                 {#if sticker.ts > 0}

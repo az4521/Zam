@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
     import { ExternalLink } from "lucide-svelte";
@@ -175,7 +176,9 @@
         {#each sharers.filter((s) => !s.isSelf) as s (s.id)}
             <div class="flex items-center gap-2 text-xs text-zam-textMuted">
                 <span class="font-medium text-zam-textSecondary">
-                    {getMemberName(room, s.owner)}
+                    {@html renderPlainTextWithTwemoji(
+                        getMemberName(room, s.owner),
+                    )}
                 </span>
                 {#if s.description}
                     <span class="truncate">· {s.description}</span>

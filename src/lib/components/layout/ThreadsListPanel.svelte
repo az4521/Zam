@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { hiddenSenderText } from "$lib/stores/softIgnore.svelte";
     import PingBadge from "$lib/components/ui/PingBadge.svelte";
     import { t } from "$lib/i18n";
@@ -171,7 +172,7 @@
                                     ? 'font-semibold text-zam-textPrimary'
                                     : 'text-zam-textSecondary'}"
                             >
-                                {thread.name}
+                                {@html renderPlainTextWithTwemoji(thread.name)}
                             </p>
                             <p class="text-xs text-zam-textMuted truncate">
                                 {#if thread.numMembers !== null}{t(
@@ -245,7 +246,9 @@
                             />
                             <span
                                 class="text-xs font-semibold text-zam-textPrimary truncate"
-                                >{senderName}</span
+                                >{@html renderPlainTextWithTwemoji(
+                                    senderName,
+                                )}</span
                             >
                             {#if item.participated}
                                 <span
@@ -285,7 +288,7 @@
                             <p
                                 class="text-sm font-semibold text-zam-textPrimary truncate"
                             >
-                                {item.name}
+                                {@html renderPlainTextWithTwemoji(item.name)}
                             </p>
                         {/if}
                         <p

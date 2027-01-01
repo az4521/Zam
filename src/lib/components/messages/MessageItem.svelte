@@ -37,6 +37,7 @@
 </script>
 
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import PingBadge from "$lib/components/ui/PingBadge.svelte";
     import { t, getLocale } from "$lib/i18n";
     import type { MatrixEvent, Room } from "matrix-js-sdk";
@@ -3882,7 +3883,7 @@
                         style:color={nameColour}
                         class="min-w-0 truncate font-semibold text-sm text-zam-textPrimary hover:underline"
                     >
-                        {displayName}
+                        {@html renderPlainTextWithTwemoji(displayName)}
                     </button>
                     {#if senderTagIcon}
                         <PowerLevelTagBadge
@@ -4219,7 +4220,9 @@
                                     <span
                                         class="text-xs font-semibold text-zam-textSecondary flex-shrink-0"
                                     >
-                                        {replyTargetSender}
+                                        {@html renderPlainTextWithTwemoji(
+                                            replyTargetSender,
+                                        )}
                                     </span>
                                     <span
                                         class="text-xs text-zam-textSecondary truncate opacity-80"
@@ -4937,7 +4940,11 @@
                              helper as the header (displayName). Rendered as its own
                              span, NEVER concatenated into the {@html} body (that
                              would corrupt the sanitized/escaped output). -->
-                                    <span>* {emoteActor}{" "}</span>
+                                    <span
+                                        >* {@html renderPlainTextWithTwemoji(
+                                            emoteActor,
+                                        )}{" "}</span
+                                    >
                                 {/if}
                                 {#if formattedBody()}
                                     {@html withThemeCodes(
@@ -5009,14 +5016,16 @@
                                 class="forward-source mt-1 block max-w-full truncate text-start text-xs text-zam-textMuted hover:text-zam-textPrimary hover:underline"
                                 title={fwdTs ? fullTimestamp(fwdTs) : undefined}
                                 onclick={() => openMatrixTarget(link)}
-                                >{footer}</button
+                                >{@html renderPlainTextWithTwemoji(
+                                    footer,
+                                )}</button
                             >
                         {:else}
                             <p
                                 class="forward-source mt-1 truncate text-xs text-zam-textMuted"
                                 title={fwdTs ? fullTimestamp(fwdTs) : undefined}
                             >
-                                {footer}
+                                {@html renderPlainTextWithTwemoji(footer)}
                             </p>
                         {/if}
                     {/if}
@@ -5130,7 +5139,9 @@
                     {#if threadName}
                         <span
                             class="font-semibold text-zam-textPrimary truncate max-w-48"
-                            >{threadName}</span
+                            >{@html renderPlainTextWithTwemoji(
+                                threadName,
+                            )}</span
                         >
                     {/if}
                     <span class="flex-shrink-0 font-semibold text-zam-accent"
@@ -5160,7 +5171,7 @@
                     <MessagesSquare size={12} class="flex-shrink-0" />
                     <span
                         class="font-semibold text-zam-textPrimary truncate max-w-48"
-                        >{chip.name}</span
+                        >{@html renderPlainTextWithTwemoji(chip.name)}</span
                     >
                     {#if chip.numMembers !== null}
                         <span class="flex-shrink-0">&middot;</span>
@@ -5793,7 +5804,7 @@
         class:opacity-70={msgtype === "m.notice"}
     >
         {#if msgtype === "m.emote"}
-            <span>* {emoteActor}{" "}</span>
+            <span>* {@html renderPlainTextWithTwemoji(emoteActor)}{" "}</span>
         {/if}
         {#if formattedBody()}
             {@html withTwemoji(sanitize(formattedBody()!))}

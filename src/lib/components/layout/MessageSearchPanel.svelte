@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import MenuAttentionDot from "$lib/components/layout/MenuAttentionDot.svelte";
     import { hiddenSenderText } from "$lib/stores/softIgnore.svelte";
     import { untrack } from "svelte";
@@ -891,7 +892,9 @@
                     name: spaceName,
                 })}
             >
-                {t("messageSearchPanel.thisSpaceTitle", { name: spaceName })}
+                {@html renderPlainTextWithTwemoji(
+                    t("messageSearchPanel.thisSpaceTitle", { name: spaceName }),
+                )}
             </p>
         {/if}
         {#if (searching || (peerStatus === "searching" && !error)) && rows.length === 0}
@@ -1005,7 +1008,7 @@
                             />
                             <span
                                 class="text-xs font-semibold text-zam-textPrimary truncate"
-                                >{name}</span
+                                >{@html renderPlainTextWithTwemoji(name)}</span
                             >
                             <span
                                 class="text-xs text-zam-textMuted ms-auto flex-shrink-0"
@@ -1016,7 +1019,9 @@
                             <div
                                 class="text-[11px] text-zam-textMuted truncate mb-0.5"
                             >
-                                #{getRoomDisplayName(eventRoom)}
+                                #{@html renderPlainTextWithTwemoji(
+                                    getRoomDisplayName(eventRoom),
+                                )}
                             </div>
                         {/if}
                         <p

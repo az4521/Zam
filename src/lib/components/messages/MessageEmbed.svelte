@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { hiddenSenderText } from "$lib/stores/softIgnore.svelte";
     import { t } from "$lib/i18n";
     import type { MatrixEvent, Room } from "matrix-js-sdk";
@@ -143,13 +144,15 @@
                     />
                     <span
                         class="text-xs font-semibold text-zam-textPrimary truncate"
-                        >{senderName}</span
+                        >{@html renderPlainTextWithTwemoji(senderName)}</span
                     >
                     {#if roomLabel}
                         <span class="text-xs text-zam-textMuted truncate"
-                            >{t("messageEmbed.inRoom", {
-                                room: roomLabel,
-                            })}</span
+                            >{@html renderPlainTextWithTwemoji(
+                                t("messageEmbed.inRoom", {
+                                    room: roomLabel,
+                                }),
+                            )}</span
                         >
                     {/if}
                     <span

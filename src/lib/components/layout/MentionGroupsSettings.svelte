@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import {
@@ -340,7 +341,9 @@
                                         size={18}
                                     />
                                     <span class="max-w-[12rem] truncate"
-                                        >{nameFor(userId)}</span
+                                        >{@html renderPlainTextWithTwemoji(
+                                            nameFor(userId),
+                                        )}</span
                                     >
                                     <button
                                         onclick={() => removeUser(userId)}
@@ -413,7 +416,9 @@
                                         />
                                         <span
                                             class="flex-1 min-w-0 truncate text-zam-textPrimary"
-                                            >{result.name}</span
+                                            >{@html renderPlainTextWithTwemoji(
+                                                result.name,
+                                            )}</span
                                         >
                                         <span
                                             class="text-xs text-zam-textMuted truncate max-w-[40%]"

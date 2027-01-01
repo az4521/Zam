@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import { otherServersOffered } from "$lib/config";
     import Avatar from "$lib/components/ui/Avatar.svelte";
@@ -229,7 +230,9 @@
                         <div class="flex items-center gap-2">
                             <span
                                 class="text-sm font-semibold text-zam-textPrimary truncate"
-                                >{entry.name}</span
+                                >{@html renderPlainTextWithTwemoji(
+                                    entry.name,
+                                )}</span
                             >
                             {#if entry.isSpace}
                                 <span

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import { searchUserDirectory, getOwnServerName } from "$lib/matrix/client";
     import type { UserSearchResult } from "$lib/matrix/client";
@@ -332,7 +333,9 @@
                             <span class="min-w-0">
                                 <span
                                     class="block text-sm text-zam-textPrimary truncate"
-                                    >{user.displayName ?? user.userId}</span
+                                    >{@html renderPlainTextWithTwemoji(
+                                        user.displayName ?? user.userId,
+                                    )}</span
                                 >
                                 {#if user.displayName}
                                     <span

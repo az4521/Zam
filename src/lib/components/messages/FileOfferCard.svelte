@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import { Send } from "lucide-svelte";
     import { untrack } from "svelte";
@@ -170,7 +171,7 @@
 {#snippet progress(view: TransferView)}
     <div class="mt-2">
         <p class="text-xs text-zam-textMuted" aria-live="polite">
-            {statusText(view)}
+            {@html renderPlainTextWithTwemoji(statusText(view))}
         </p>
         {#if isActive(view)}
             <div class="mt-1 flex items-center gap-2">
@@ -226,9 +227,11 @@
         {#if fromThisDevice}
             {#each outgoing as view (view.id)}
                 <p class="mt-2 text-xs text-zam-textPrimary">
-                    {t("fileOffer.sendingTo", {
-                        peer: displayName(view.peerUserId),
-                    })}
+                    {@html renderPlainTextWithTwemoji(
+                        t("fileOffer.sendingTo", {
+                            peer: displayName(view.peerUserId),
+                        }),
+                    )}
                 </p>
                 {@render progress(view)}
             {/each}

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import { onDestroy } from "svelte";
     import { intlLocale, t } from "$lib/i18n";
@@ -670,7 +671,9 @@
                                     <div class="flex items-center gap-2">
                                         <span
                                             class="text-sm font-semibold text-zam-textPrimary truncate"
-                                            >{previewName}</span
+                                            >{@html renderPlainTextWithTwemoji(
+                                                previewName,
+                                            )}</span
                                         >
                                         {#if previewRoom.isSpace}
                                             <span

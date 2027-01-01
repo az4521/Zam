@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import MenuAttentionDot from "$lib/components/layout/MenuAttentionDot.svelte";
     import { t } from "$lib/i18n";
     import { tick, untrack } from "svelte";
@@ -567,7 +568,7 @@
         {/if}
         <Volume2 size={20} class="text-zam-textMuted flex-shrink-0" />
         <h2 class="font-semibold text-zam-textPrimary truncate">
-            {roomName}
+            {@html renderPlainTextWithTwemoji(roomName)}
         </h2>
         {#if inThisCall}
             <CallEncryptionBadge roomId={room.roomId} showLabel={!isMobile} />
@@ -1090,7 +1091,9 @@
                                     >
                                 {/if}
                                 <span class="text-xs text-white truncate"
-                                    >{name}</span
+                                    >{@html renderPlainTextWithTwemoji(
+                                        name,
+                                    )}</span
                                 >
                             </div>
                             {#if status.multiDevice}

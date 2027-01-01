@@ -202,23 +202,29 @@
                             </p>
                             {#if isMobile}
                                 <p class="text-xs text-zam-textMuted truncate">
-                                    {[
-                                        sender &&
-                                            t("inboxPanel.invitedYou", {
-                                                sender: getMemberName(
-                                                    room,
-                                                    sender,
-                                                ),
-                                            }),
-                                        topic,
-                                    ]
-                                        .filter(Boolean)
-                                        .join(" · ")}
+                                    {@html renderPlainTextWithTwemoji(
+                                        [
+                                            sender &&
+                                                t("inboxPanel.invitedYou", {
+                                                    sender: getMemberName(
+                                                        room,
+                                                        sender,
+                                                    ),
+                                                }),
+                                            topic,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(" · "),
+                                    )}
                                 </p>
                             {:else}
                                 {#if sender}
                                     <p class="text-xs text-zam-textMuted">
-                                        {t("inboxPanel.invitedBy", { sender })}
+                                        {@html renderPlainTextWithTwemoji(
+                                            t("inboxPanel.invitedBy", {
+                                                sender,
+                                            }),
+                                        )}
                                     </p>
                                 {/if}
                                 {#if topic}

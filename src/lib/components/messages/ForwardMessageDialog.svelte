@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { onDestroy } from "svelte";
     import { t } from "$lib/i18n";
     import type { MatrixEvent } from "matrix-js-sdk";
@@ -135,7 +136,9 @@
                                 size={20}
                             />
                             <span class="streamer-hide truncate"
-                                >{nameOf(id)}</span
+                                >{@html renderPlainTextWithTwemoji(
+                                    nameOf(id),
+                                )}</span
                             >
                             <X
                                 size={14}

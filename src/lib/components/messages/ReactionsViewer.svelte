@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { policyErrorText } from "$lib/utils/policyRejection";
     // Who reacted to a message, by reaction: a tab per reaction, and for the
     // selected one each reactor with when they reacted (and a remove button on
@@ -188,7 +189,7 @@
                     />
                     <div class="min-w-0 flex-1 leading-tight">
                         <div class="text-sm text-zam-textPrimary truncate">
-                            {r.name}
+                            {@html renderPlainTextWithTwemoji(r.name)}
                         </div>
                         <div class="text-xs text-zam-textMuted truncate">
                             {r.userId}

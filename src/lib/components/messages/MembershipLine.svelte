@@ -2,6 +2,7 @@
     // A compact system line for a room membership change (join, leave, kick,
     // ban). Shown in the timeline only when its setting is on; see
     // utils/membershipLines for which changes qualify.
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import type { MatrixEvent, Room } from "matrix-js-sdk";
     import { t } from "$lib/i18n";
     import { getMemberName } from "$lib/matrix/client";
@@ -79,9 +80,9 @@
                 }}
                 title={targetName}
                 class="min-w-0 truncate font-semibold text-zam-textPrimary hover:underline"
-                >{targetName}</button
+                >{@html renderPlainTextWithTwemoji(targetName)}</button
             >
-            <span>{text}</span>
+            <span>{@html renderPlainTextWithTwemoji(text)}</span>
             {#if reason}
                 <span class="italic"
                     >{t("membershipLine.reason", { reason })}</span

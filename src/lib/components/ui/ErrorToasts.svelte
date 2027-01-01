@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import { fly } from "svelte/transition";
     import { X } from "lucide-svelte";
@@ -36,7 +37,7 @@
             >
                 <div class="flex items-start gap-3">
                     <span class="min-w-0 flex-1 break-words">
-                        {toast.message}
+                        {@html renderPlainTextWithTwemoji(toast.message)}
                     </span>
                     <button
                         class="icon-button -me-1 shrink-0 p-1 -m-1"

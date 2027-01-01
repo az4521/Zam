@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import PingBadge from "$lib/components/ui/PingBadge.svelte";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
@@ -2196,7 +2197,9 @@
                                 class="rounded flex-shrink-0"
                             />
                             <span class="truncate"
-                                >{getRoomDisplayName(room)}</span
+                                >{@html renderPlainTextWithTwemoji(
+                                    getRoomDisplayName(room),
+                                )}</span
                             >
                         </button>
                     {/each}

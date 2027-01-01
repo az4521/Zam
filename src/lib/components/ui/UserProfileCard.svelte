@@ -799,7 +799,7 @@
                 class="font-bold text-zam-textPrimary truncate"
                 style:color={nameColour}
             >
-                {displayName}
+                {@html renderPlainTextWithTwemoji(displayName)}
             </p>
             {#if trustBadge}
                 <span

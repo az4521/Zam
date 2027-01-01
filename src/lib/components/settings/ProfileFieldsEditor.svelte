@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { onMount } from "svelte";
     import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import Select from "$lib/components/ui/Select.svelte";
@@ -612,7 +613,9 @@
                             <span
                                 class="px-2 py-1 rounded text-sm font-medium"
                                 style="background: #1e1f22; color: {colourDark}"
-                                >{displayName || auth.userId}</span
+                                >{@html renderPlainTextWithTwemoji(
+                                    displayName || auth.userId || "",
+                                )}</span
                             >
                             <span class="text-xs text-zam-textMuted"
                                 >{t("profileFieldsEditor.darkThemes")}</span
@@ -630,7 +633,9 @@
                             <span
                                 class="px-2 py-1 rounded text-sm font-medium"
                                 style="background: #ffffff; color: {colourLight}"
-                                >{displayName || auth.userId}</span
+                                >{@html renderPlainTextWithTwemoji(
+                                    displayName || auth.userId || "",
+                                )}</span
                             >
                             <span class="text-xs text-zam-textMuted"
                                 >{t("profileFieldsEditor.lightThemes")}</span

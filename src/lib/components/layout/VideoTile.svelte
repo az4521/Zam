@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import type { Track } from "livekit-client";
     import {
@@ -148,7 +149,9 @@
         >
             <EyeOff size={compact ? 16 : 28} />
             {#if !compact}
-                <span class="text-sm text-white text-center">{label}</span>
+                <span class="text-sm text-white text-center"
+                    >{@html renderPlainTextWithTwemoji(label)}</span
+                >
                 <button
                     onclick={watch}
                     class="relative z-20 flex items-center gap-1.5 px-3 py-1.5 rounded bg-zam-accent text-white text-sm hover:bg-zam-accentHover"

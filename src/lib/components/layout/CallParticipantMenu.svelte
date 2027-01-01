@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import {
         isUserIgnored,
         setUserIgnored,
@@ -680,11 +681,13 @@
                 onclick={onDisconnect}
                 disabled={pending !== null}
                 class="w-full text-start px-3 py-1.5 text-sm text-zam-danger hover:bg-hover transition-colors truncate disabled:opacity-50"
-                >{pending === "disconnect"
-                    ? t("callParticipantMenu.disconnecting")
-                    : confirming === "disconnect"
-                      ? t("callParticipantMenu.confirmDisconnect", { name })
-                      : t("callParticipantMenu.disconnectFromVoice")}</button
+                >{@html renderPlainTextWithTwemoji(
+                    pending === "disconnect"
+                        ? t("callParticipantMenu.disconnecting")
+                        : confirming === "disconnect"
+                          ? t("callParticipantMenu.confirmDisconnect", { name })
+                          : t("callParticipantMenu.disconnectFromVoice"),
+                )}</button
             >
         {/if}
         {#if gates.canKick}
@@ -692,11 +695,13 @@
                 onclick={onKick}
                 disabled={pending !== null}
                 class="w-full text-start px-3 py-1.5 text-sm text-zam-danger hover:bg-hover transition-colors truncate disabled:opacity-50"
-                >{pending === "kick"
-                    ? t("callParticipantMenu.kicking")
-                    : confirming === "kick"
-                      ? t("callParticipantMenu.confirmKick", { name })
-                      : t("callParticipantMenu.kickFromRoom", { name })}</button
+                >{@html renderPlainTextWithTwemoji(
+                    pending === "kick"
+                        ? t("callParticipantMenu.kicking")
+                        : confirming === "kick"
+                          ? t("callParticipantMenu.confirmKick", { name })
+                          : t("callParticipantMenu.kickFromRoom", { name }),
+                )}</button
             >
         {/if}
         {#if gates.canBan}
@@ -704,11 +709,13 @@
                 onclick={onBan}
                 disabled={pending !== null}
                 class="w-full text-start px-3 py-1.5 text-sm text-zam-danger hover:bg-hover transition-colors truncate disabled:opacity-50"
-                >{pending === "ban"
-                    ? t("callParticipantMenu.banning")
-                    : confirming === "ban"
-                      ? t("callParticipantMenu.confirmBan", { name })
-                      : t("callParticipantMenu.ban", { name })}</button
+                >{@html renderPlainTextWithTwemoji(
+                    pending === "ban"
+                        ? t("callParticipantMenu.banning")
+                        : confirming === "ban"
+                          ? t("callParticipantMenu.confirmBan", { name })
+                          : t("callParticipantMenu.ban", { name }),
+                )}</button
             >
         {/if}
     {/if}

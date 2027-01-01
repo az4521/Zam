@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import type { Snippet } from "svelte";
     import { t } from "$lib/i18n";
     import Portal from "$lib/components/ui/Portal.svelte";
@@ -249,7 +250,9 @@
                                         <span
                                             class="min-w-0 truncate font-semibold text-sm text-zam-textPrimary"
                                             style:color={sender.colour}
-                                            >{sender.name}</span
+                                            >{@html renderPlainTextWithTwemoji(
+                                                sender.name,
+                                            )}</span
                                         >
                                         <span
                                             class="text-xs text-zam-textMuted whitespace-nowrap flex-shrink-0"

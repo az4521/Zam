@@ -255,10 +255,12 @@
                 <p class="text-zam-textMuted text-sm break-all">{userId}</p>
             {/if}
             <p class="mt-3 text-zam-textSecondary">
-                {t("draftDm.intro", { name })}
+                {@html renderPlainTextWithTwemoji(t("draftDm.intro", { name }))}
             </p>
             <p class="mt-1 text-sm text-zam-textMuted">
-                {t("draftDm.lazyNote", { name })}
+                {@html renderPlainTextWithTwemoji(
+                    t("draftDm.lazyNote", { name }),
+                )}
             </p>
         </div>
     </div>

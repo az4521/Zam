@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import { Phone, PhoneOff } from "lucide-svelte";
@@ -55,7 +56,7 @@
     <Avatar src={avatar} {name} id={partnerId} size={40} />
     <div class="flex-1 min-w-0">
         <p class="text-sm font-semibold text-zam-textPrimary truncate">
-            {name}
+            {@html renderPlainTextWithTwemoji(name)}
         </p>
         <p class="text-xs text-zam-textMuted">
             {t("incomingCallCard.incomingCall")}

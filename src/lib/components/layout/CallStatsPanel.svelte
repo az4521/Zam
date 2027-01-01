@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import { onMount } from "svelte";
@@ -632,7 +633,7 @@
     <div class="min-w-0 rounded-lg bg-zam-backgroundSecondary px-3 py-2">
         <h4 class="flex flex-wrap items-baseline gap-x-2 mb-1">
             <span class="font-medium text-zam-textPrimary"
-                >{streamTitle(s)}</span
+                >{@html renderPlainTextWithTwemoji(streamTitle(s))}</span
             >
             <span class="text-xs text-zam-textMuted">
                 {s.direction === "send"
@@ -716,7 +717,7 @@
     {@const s = v.stream}
     <div class="min-w-0 rounded-lg bg-zam-backgroundSecondary px-3 py-2">
         <h4 class="font-medium text-zam-textPrimary mb-1">
-            {videoTitle(v)}
+            {@html renderPlainTextWithTwemoji(videoTitle(v))}
         </h4>
         <p class="text-xs mb-1 {TONE_CLASS[v.tone]}">
             {videoStatusLabel(v.status)}
@@ -1016,7 +1017,9 @@
                                                 <td
                                                     class="py-1 pe-2 font-sans text-zam-textPrimary truncate max-w-[12rem]"
                                                     title={p.identity}
-                                                    >{p.name}</td
+                                                    >{@html renderPlainTextWithTwemoji(
+                                                        p.name,
+                                                    )}</td
                                                 >
                                                 <td
                                                     class="py-1 pe-2 font-sans {TONE_CLASS[

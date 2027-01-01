@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
     import { Phone, PhoneMissed, PhoneCall } from "lucide-svelte";
@@ -95,7 +96,9 @@
         {/if}
         {#if names.length > 0}
             <span class="min-w-0 break-words text-zam-textMuted"
-                >{"·\u00a0"}{names.join(", ")}</span
+                >{"·\u00a0"}{@html renderPlainTextWithTwemoji(
+                    names.join(", "),
+                )}</span
             >
         {/if}
         {#if duration}

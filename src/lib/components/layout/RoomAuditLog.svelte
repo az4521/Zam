@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t, getLocale, type MessageKey } from "$lib/i18n";
     import { untrack } from "svelte";
@@ -215,7 +216,7 @@
                         />
                         <div class="min-w-0 flex-1 space-y-0.5">
                             <p class="text-sm text-zam-textPrimary break-words">
-                                {sentence(e)}
+                                {@html renderPlainTextWithTwemoji(sentence(e))}
                             </p>
                             {#if e.reason}
                                 <p

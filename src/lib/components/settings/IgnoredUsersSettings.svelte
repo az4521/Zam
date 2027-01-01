@@ -1,6 +1,7 @@
 <script lang="ts">
     // Soft-ignored users (MSC4584). Rooms and servers can only be added in
     // other clients, but whatever is hidden has to be findable here.
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { intlLocale, t } from "$lib/i18n";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
@@ -80,7 +81,7 @@
                         <p
                             class="text-sm text-zam-textPrimary font-mono truncate"
                         >
-                            {entry.label}
+                            {@html renderPlainTextWithTwemoji(entry.label)}
                         </p>
                         {#if entry.until !== null}
                             <p class="text-xs text-zam-textMuted">

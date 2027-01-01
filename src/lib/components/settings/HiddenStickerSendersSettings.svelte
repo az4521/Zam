@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import {
@@ -52,7 +53,7 @@
                     />
                     <div class="flex-1 min-w-0">
                         <p class="text-sm text-zam-textPrimary truncate">
-                            {sender.label}
+                            {@html renderPlainTextWithTwemoji(sender.label)}
                         </p>
                         {#if sender.label !== sender.userId}
                             <p

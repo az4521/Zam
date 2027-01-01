@@ -2070,7 +2070,7 @@
                                     <span
                                         class="flex-1 min-w-0 text-xs text-zam-textSecondary truncate"
                                     >
-                                        {name}
+                                        {@html renderPlainTextWithTwemoji(name)}
                                     </span>
                                     {#if devices.length > 1}
                                         <span

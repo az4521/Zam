@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { hiddenSender } from "$lib/stores/softIgnore.svelte";
     import { roomLabel } from "$lib/utils/roomLabel";
     import { t } from "$lib/i18n";
@@ -258,11 +259,13 @@
             <span class="flex items-baseline gap-1.5 leading-5">
                 <span class="flex-1 min-w-0 truncate">
                     <span class="text-sm font-semibold text-zam-textPrimary"
-                        >{name}</span
+                        >{@html renderPlainTextWithTwemoji(name)}</span
                     >
                     {#if !n.isInvite}
                         <span class="text-xs text-zam-textMuted"
-                            >{placeLabel(n.roomId, roomName, name)}</span
+                            >{@html renderPlainTextWithTwemoji(
+                                placeLabel(n.roomId, roomName, name),
+                            )}</span
                         >
                     {/if}
                 </span>

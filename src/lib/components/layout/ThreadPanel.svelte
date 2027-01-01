@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { floatOverChat } from "$lib/actions/floatOverChat";
     import { settingsState } from "$lib/stores/settings.svelte";
     import { toastDock } from "$lib/actions/toastDock.svelte";
@@ -352,7 +353,8 @@
         >
             <span
                 class="font-semibold text-zam-textPrimary text-sm truncate min-w-0"
-                title={threadName ?? undefined}>{threadTitle}</span
+                title={threadName ?? undefined}
+                >{@html renderPlainTextWithTwemoji(threadTitle)}</span
             >
             <div class="flex items-center gap-1 flex-shrink-0">
                 {#if mayName}

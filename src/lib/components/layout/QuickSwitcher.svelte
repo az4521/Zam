@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     // Ctrl+K: jump to any room, DM or space by name, as in Discord. With
     // nothing typed it lists the rooms visited this session, then unread ones.
@@ -201,7 +202,8 @@
                             ? 'text-zam-textPrimary font-semibold'
                             : 'text-zam-textSecondary'} {e.dm
                             ? 'streamer-hide'
-                            : ''}">{e.name}</span
+                            : ''}"
+                        >{@html renderPlainTextWithTwemoji(e.name)}</span
                     >
                     {#if e.mention}
                         <span
@@ -211,9 +213,11 @@
                     {/if}
                     <span
                         class="text-xs text-zam-textMuted truncate max-w-[40%]"
-                        >{e.space
-                            ? t("quickSwitcher.space")
-                            : (e.where ?? t("quickSwitcher.home"))}</span
+                        >{@html renderPlainTextWithTwemoji(
+                            e.space
+                                ? t("quickSwitcher.space")
+                                : (e.where ?? t("quickSwitcher.home")),
+                        )}</span
                     >
                 </li>
             {:else}

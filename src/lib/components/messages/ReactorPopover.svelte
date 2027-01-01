@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import { onMount } from "svelte";
     import Portal from "$lib/components/ui/Portal.svelte";
@@ -106,7 +107,7 @@
                     size={20}
                 />
                 <span class="text-sm text-zam-textPrimary truncate"
-                    >{r.name}</span
+                    >{@html renderPlainTextWithTwemoji(r.name)}</span
                 >
                 {#if r.ts && r.ts > 0}
                     <span

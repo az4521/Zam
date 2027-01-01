@@ -299,9 +299,11 @@
                 <span class="flex-1 min-w-0">
                     <span
                         class="block text-sm text-zam-textPrimary truncate streamer-hide"
-                        >{settingsState.streamerMode
-                            ? aliasUserLocalpart(account.userId)
-                            : (account.displayName ?? account.userId)}</span
+                        >{@html renderPlainTextWithTwemoji(
+                            settingsState.streamerMode
+                                ? aliasUserLocalpart(account.userId)
+                                : (account.displayName ?? account.userId),
+                        )}</span
                     >
                     <span
                         class="block text-xs text-zam-textMuted truncate streamer-hide"
@@ -429,7 +431,7 @@
                     class="mt-2 text-xl font-bold text-zam-textPrimary truncate"
                     style:color={nameColour}
                 >
-                    {displayName}
+                    {@html renderPlainTextWithTwemoji(displayName)}
                 </p>
                 <p class="text-sm text-zam-textSecondary truncate">
                     {me}{@html pronouns

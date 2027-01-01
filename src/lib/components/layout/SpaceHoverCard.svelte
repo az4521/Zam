@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import { MonitorSmartphone, Volume2 } from "lucide-svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
@@ -72,7 +73,9 @@
 >
     <div data-notch class="absolute w-2.5 h-2.5 rotate-45 bg-[#18191c]"></div>
 
-    <p class="text-sm font-semibold truncate">{name}</p>
+    <p class="text-sm font-semibold truncate">
+        {@html renderPlainTextWithTwemoji(name)}
+    </p>
 
     {#if voice.active}
         <p class="text-xs text-zam-textMuted mt-0.5">
@@ -91,7 +94,8 @@
                         size={12}
                         class="flex-shrink-0 text-zam-textMuted"
                     />
-                    <span class="text-xs font-medium truncate">{room.name}</span
+                    <span class="text-xs font-medium truncate"
+                        >{@html renderPlainTextWithTwemoji(room.name)}</span
                     >
                 </div>
                 <ul class="mt-1 flex flex-col gap-1 ps-4">
@@ -107,7 +111,7 @@
                                 <span
                                     class="text-xs text-zam-textSecondary truncate min-w-0"
                                 >
-                                    {p.name}
+                                    {@html renderPlainTextWithTwemoji(p.name)}
                                 </span>
                                 {#if p.devices && p.devices.length > 1}
                                     <span

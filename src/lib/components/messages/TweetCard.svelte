@@ -1,6 +1,7 @@
 <script lang="ts">
     // An X/Twitter post as a card, from FxTwitter's status API
     // (utils/tweetEmbed). Renders itself again, `nested`, for a quoted post.
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import TweetCard from "./TweetCard.svelte";
     import { t, intlLocale } from "$lib/i18n";
     import LazyLightbox from "$lib/components/ui/LazyLightbox.svelte";
@@ -259,7 +260,7 @@
         <span class="min-w-0 truncate text-sm leading-snug">
             <span
                 class="font-semibold text-zam-textPrimary group-hover/author:underline"
-                >{tweet.authorName}</span
+                >{@html renderPlainTextWithTwemoji(tweet.authorName)}</span
             >
             <span class="text-zam-textMuted">@{tweet.authorHandle}</span>
         </span>

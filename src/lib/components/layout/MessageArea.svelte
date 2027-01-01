@@ -4583,7 +4583,9 @@
                         >
                     </h3>
                     <p class="text-zam-textMuted streamer-hide">
-                        {t("messageArea.dmStart", { name: roomName })}
+                        {@html renderPlainTextWithTwemoji(
+                            t("messageArea.dmStart", { name: roomName }),
+                        )}
                     </p>
                 </div>
             {:else if historyEdgeState === "start"}

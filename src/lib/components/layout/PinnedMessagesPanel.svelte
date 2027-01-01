@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { hiddenSenderText } from "$lib/stores/softIgnore.svelte";
     import { policyErrorText } from "$lib/utils/policyRejection";
     import { t } from "$lib/i18n";
@@ -162,7 +163,7 @@
                             />
                             <span
                                 class="text-xs font-semibold text-zam-textPrimary truncate"
-                                >{name}</span
+                                >{@html renderPlainTextWithTwemoji(name)}</span
                             >
                             <span
                                 class="text-xs text-zam-textMuted ms-auto flex-shrink-0"

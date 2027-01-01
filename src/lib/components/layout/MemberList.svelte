@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { auth } from "$lib/stores/auth.svelte";
     import { t } from "$lib/i18n";
     import { untrack } from "svelte";
@@ -516,7 +517,9 @@
                         ? ''
                         : 'streamer-hide'}"
                 >
-                    {memberDisplayName(member)}
+                    {@html renderPlainTextWithTwemoji(
+                        memberDisplayName(member),
+                    )}
                 </span>
                 {#each deco?.badges ?? [] as badge, i (i)}
                     <span

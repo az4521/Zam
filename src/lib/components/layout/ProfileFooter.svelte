@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import { untrack } from "svelte";
     import { X } from "lucide-svelte";
@@ -277,7 +278,9 @@
             <p
                 class="text-sm font-semibold text-zam-textPrimary truncate streamer-hide"
             >
-                {ownName() ?? t("profileFooter.unknown")}
+                {@html renderPlainTextWithTwemoji(
+                    ownName() ?? t("profileFooter.unknown"),
+                )}
             </p>
             <p class="text-xs text-zam-textSecondary truncate streamer-hide">
                 {ownShownUserId()}

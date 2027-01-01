@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { roomLabelFor } from "$lib/matrix/widgetHost";
     import { t, getLocale, type MessageKey } from "$lib/i18n";
     import { untrack } from "svelte";
@@ -464,7 +465,9 @@
                     {t("widgets.consent.title", { widget: widget.name })}
                 </h3>
                 <p class="text-sm text-zam-textMuted">
-                    {t("widgets.consent.addedBy", { user: creatorName })}
+                    {@html renderPlainTextWithTwemoji(
+                        t("widgets.consent.addedBy", { user: creatorName }),
+                    )}
                 </p>
                 {#if widget.bundle}
                     <p class="text-sm text-zam-textSecondary">

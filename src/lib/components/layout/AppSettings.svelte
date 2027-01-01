@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { keyboardUsable } from "$lib/stores/keyboard.svelte";
     import { t } from "$lib/i18n";
     import AppearanceSettings from "$lib/components/settings/AppearanceSettings.svelte";
@@ -518,7 +519,9 @@
                         <span class="flex-1 min-w-0">
                             <span
                                 class="block truncate font-semibold streamer-hide"
-                                >{ownName()}</span
+                                >{@html renderPlainTextWithTwemoji(
+                                    ownName() ?? "",
+                                )}</span
                             >
                             <span
                                 class="block truncate text-xs text-zam-textMuted streamer-hide"

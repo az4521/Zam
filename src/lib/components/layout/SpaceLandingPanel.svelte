@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import MenuAttentionDot from "$lib/components/layout/MenuAttentionDot.svelte";
     import { t } from "$lib/i18n";
     import { Hash, Menu, Settings } from "lucide-svelte";
@@ -171,7 +172,7 @@
                 <MenuAttentionDot />
             </button>
             <span class="font-semibold text-zam-textPrimary truncate min-w-0"
-                >{spaceName}</span
+                >{@html renderPlainTextWithTwemoji(spaceName)}</span
             >
             <RoomlessTools search="label" />
             {@render spaceSettings()}
@@ -188,7 +189,7 @@
         {#if roomsState.showSpaceHome}
             <div class="max-w-2xl mx-auto mb-8">
                 <h1 class="text-3xl font-bold text-zam-textPrimary">
-                    {spaceName}
+                    {@html renderPlainTextWithTwemoji(spaceName)}
                 </h1>
                 {#if spaceTopic}
                     <p
@@ -230,7 +231,9 @@
                                     {/if}
                                     <span
                                         class="font-semibold text-zam-textPrimary truncate"
-                                        >{room.name || room.roomId}</span
+                                        >{@html renderPlainTextWithTwemoji(
+                                            room.name || room.roomId,
+                                        )}</span
                                     >
                                 </button>
                                 <button
@@ -288,7 +291,9 @@
                                 <p
                                     class="font-semibold text-zam-textPrimary truncate"
                                 >
-                                    {child.name || child.roomId}
+                                    {@html renderPlainTextWithTwemoji(
+                                        child.name || child.roomId,
+                                    )}
                                 </p>
                                 {#if child.topic}
                                     <p
@@ -356,7 +361,9 @@
                                 <p
                                     class="font-semibold text-zam-textPrimary truncate"
                                 >
-                                    {child.name || child.roomId}
+                                    {@html renderPlainTextWithTwemoji(
+                                        child.name || child.roomId,
+                                    )}
                                 </p>
                                 {#if child.topic}
                                     <p

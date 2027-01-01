@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
     import { LocateFixed, ChevronRight } from "lucide-svelte";
@@ -146,12 +147,14 @@
             <LocateFixed size={16} class="text-zam-accent flex-shrink-0" />
             {#if others.length === 1}
                 <span
-                    >{t("liveLocationBanner.isSharingLiveLocation", {
-                        getMemberName: getMemberName(
-                            room,
-                            others[0].beaconInfoOwner,
-                        ),
-                    })}</span
+                    >{@html renderPlainTextWithTwemoji(
+                        t("liveLocationBanner.isSharingLiveLocation", {
+                            getMemberName: getMemberName(
+                                room,
+                                others[0].beaconInfoOwner,
+                            ),
+                        }),
+                    )}</span
                 >
             {:else}
                 <span

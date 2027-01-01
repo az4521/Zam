@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { LOCALES, getLocale, setLocale, t, type Locale } from "$lib/i18n";
     import { ChevronDown, ChevronRight, Eye, EyeOff } from "lucide-svelte";
     import { onMount, tick } from "svelte";
@@ -1538,8 +1539,10 @@
                                     <span class="flex-1 min-w-0">
                                         <span
                                             class="block text-sm text-zam-textPrimary truncate"
-                                            >{account.displayName ??
-                                                account.userId}</span
+                                            >{@html renderPlainTextWithTwemoji(
+                                                account.displayName ??
+                                                    account.userId,
+                                            )}</span
                                         >
                                         <span
                                             class="block text-xs text-zam-textMuted truncate"

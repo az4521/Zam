@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import type { Snippet } from "svelte";
     import { ArrowLeft, X } from "lucide-svelte";
     import { t } from "$lib/i18n";
@@ -51,7 +52,9 @@
             ? "sr-only"
             : "flex-1 min-w-0 truncate text-base leading-5 font-semibold text-zam-textPrimary"}
     >
-        {#if context}<span class="sr-only">{context} - </span>{/if}{title}
+        {#if context}<span class="sr-only"
+                >{context} -
+            </span>{/if}{@html renderPlainTextWithTwemoji(title)}
     </h2>
     {@render search?.()}
     {@render actions?.()}
