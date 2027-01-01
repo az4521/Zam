@@ -3065,6 +3065,8 @@
             // again at the right place, unless the user is somewhere already.
             if (isAtBottom && !isContextView && !loadingJump && !jumpLanded)
                 reopenTick++;
+            // A jump that let go of the view before this could not read it.
+            else if (jumpLanded && intervalId === undefined) settleAtPosition();
         });
         return () => {
             offReceipt();
@@ -3416,14 +3418,13 @@
     function onScrollInput() {
         userScrolled = true;
         if (!openedPastUnread) return;
+        const fits =
+            !!scrollEl && scrollEl.scrollHeight <= scrollEl.clientHeight;
+        // The unread messages are still loading above: nothing to read yet.
+        if (fits && hasOlderToLoad() && dividerIndex < 0) return;
         openedPastUnread = false;
-        // Everything fits on screen: no scroll event will follow to read it.
-        if (
-            scrollEl &&
-            scrollEl.scrollHeight <= scrollEl.clientHeight &&
-            atLiveEdge()
-        )
-            markAsReadIfDisplayable();
+        // Everything is on screen: no scroll event will follow to read it.
+        if (fits && atLiveEdge()) markAsReadIfDisplayable();
     }
 
     /** Whether content that changes size should keep the view at the bottom.
@@ -3835,19 +3836,29 @@
                         }
                         if (tailWasMounted && next.length > 0) {
                             const base = Math.max(0, firstIdx);
+                            let wanted = base + INITIAL_WINDOW_ROWS + 80;
                             // While a jump or the unread divider is held in
-                            // view, only what updateWindow keeps afterwards.
-                            const height = scrollEl?.clientHeight ?? 0;
-                            const rows =
-                                intervalId !== undefined && height > 0
-                                    ? Math.ceil(
-                                          (height + windowMargin(height)) /
-                                              estimatedRowHeight(),
+                            // view, about what updateWindow keeps afterwards.
+                            const heldId =
+                                scrollTargetId ??
+                                messages[dividerIndex]?.getId();
+                            const heldIdx =
+                                intervalId !== undefined && heldId
+                                    ? next.findIndex(
+                                          (e) => e.getId() === heldId,
                                       )
-                                    : INITIAL_WINDOW_ROWS + 80;
+                                    : -1;
+                            if (heldIdx >= 0 && scrollEl) {
+                                const height = scrollEl.clientHeight;
+                                const fit = Math.ceil(
+                                    (height + windowMargin(height)) /
+                                        estimatedRowHeight(),
+                                );
+                                wanted = heldIdx + Math.max(tailRows, fit);
+                            }
                             lastIdx = Math.min(
                                 next.length - 1,
-                                Math.max(lastIdx, base + rows),
+                                Math.max(lastIdx, wanted),
                             );
                         }
                         if (firstIdx >= 0 && lastIdx >= firstIdx) {
