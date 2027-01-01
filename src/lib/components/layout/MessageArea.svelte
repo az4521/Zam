@@ -287,6 +287,7 @@
     import { ownSendProblem } from "$lib/utils/ownSendCheck";
     import { contextCaughtUp } from "$lib/utils/contextCaughtUp";
     import { motionOK, scrollBehavior } from "$lib/utils/motionPreference";
+    import { prioritizeMediaOf } from "$lib/matrix/mediaLane";
     import {
         JUMP_HOLD_MS,
         centreError,
@@ -923,6 +924,13 @@
         }
     }
 
+    /** Its picture goes ahead of the downloads already queued, which a media
+     *  panel can have dozens of. Nothing to do until the message is loaded. */
+    function prioritizeTarget(eventId: string) {
+        const event = messages.find((e) => e.getId() === eventId);
+        if (event) prioritizeMediaOf(event.getContent());
+    }
+
     async function runJump(eventId: string, stale: () => boolean, seq: number) {
         // A message not shown yet starts its context window now, alongside the
         // thread lookup and the waits below, so the jump does not wait for it.
@@ -985,6 +993,8 @@
                     resetContextBackfill();
                     contextMessages = getContextWindowEvents(win);
                     contextAtReadPosition = false;
+                    // Before its row mounts and asks for the picture.
+                    prioritizeTarget(eventId);
                     await tick();
                 }
             } finally {
@@ -995,6 +1005,7 @@
             if (stale()) return;
             if (!el) return;
         }
+        prioritizeTarget(eventId);
         let target = el as HTMLElement;
         // Cancel any previous scroll loop so we never leak an interval that
         // would keep yanking the scroll position and block the user.
