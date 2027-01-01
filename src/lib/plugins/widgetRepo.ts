@@ -263,12 +263,15 @@ function branchHeadIndex(repo: string): Promise<ParsedIndex> {
 /**
  * The newer entry for an installed widget, or null when the widget is current
  * or the check fails for any reason (network, invalid index, unknown version).
- * Never throws.
+ * Never throws. Only GitHub repos are checked: the source is room state anyone
+ * who manages widgets can write, and the check runs without a click, so another
+ * server named there would learn the IP address of whoever opens the panel.
  */
 export async function findRepoWidgetUpdate(
     source: WidgetBundleSource,
 ): Promise<WidgetIndexEntry | null> {
     try {
+        if (normalizeRepoRef(source.repo).host) return null;
         const index = await branchHeadIndex(source.repo);
         const entry = findWidgetEntry(index.widgets, source.id);
         if (!entry) return null;

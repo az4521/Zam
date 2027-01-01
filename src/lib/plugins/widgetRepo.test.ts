@@ -276,6 +276,16 @@ describe("findRepoWidgetUpdate", () => {
         ).resolves.toBeNull();
     });
 
+    it("never contacts a server other than GitHub", async () => {
+        indexFor = () => indexWithVersion("2.0.0");
+        expect(
+            await findRepoWidgetUpdate(
+                sourceFor("https://git.example.com/owner/repo"),
+            ),
+        ).toBeNull();
+        expect(indexCalls).toEqual([]);
+    });
+
     it("reuses the branch-head index for the same repo", async () => {
         indexFor = () => indexWithVersion("2.0.0");
         await findRepoWidgetUpdate(sourceFor("owner/cached"));

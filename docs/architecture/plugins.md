@@ -201,7 +201,9 @@ on GitHub. The server has to allow cross-origin requests (Forgejo/Gitea `[cors] 
 because the page fetches from it directly; when it doesn't, `fetchRepoIndex` says so. A repo's key
 (`repoKey`) and saved ref (`formatRepoRef`) start with `https://<host>/`, so the same owner/repo on
 two servers stays apart. Plugins with native code (`zam.native`) are not offered from these repos:
-the native side downloads from GitHub only.
+the native side downloads from GitHub only. Widgets installed from these repos are not checked for
+updates (`findRepoWidgetUpdate`): a widget's source is room state, and the check would show the IP
+address of whoever opens the widget panel to any server named there.
 
 **The Manager UI** is the "Plugins" settings tab (`PluginsSettings.svelte`): Installed (enable
 toggle, gear, update badge, remove), Browse (per-repo `index.json` listings plus Install), Repos (the
