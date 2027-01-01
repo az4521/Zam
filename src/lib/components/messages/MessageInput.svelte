@@ -171,6 +171,7 @@
         markPickerSwitch,
     } from "$lib/components/messages/PickerDock.svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
+    import TypingDots from "$lib/components/ui/TypingDots.svelte";
     import { roomsState } from "$lib/stores/rooms.svelte";
     import { getAvailableSoundPacks } from "$lib/matrix/soundboard";
     import type { Sound } from "$lib/utils/soundboard";
@@ -3541,9 +3542,12 @@
     <div class="h-4 mb-1 flex floating:!pointer-events-none">
         {#if typingUsers.length > 0}
             <p
-                class="truncate rounded px-1 text-xs leading-4 text-zam-textMuted floating:bg-zam-background"
+                class="flex min-w-0 items-center gap-1.5 rounded px-1 text-xs leading-4 text-zam-textMuted floating:bg-zam-background"
             >
-                {@html renderPlainTextWithTwemoji(typingText())}
+                <TypingDots />
+                <span class="truncate">
+                    {@html renderPlainTextWithTwemoji(typingText())}
+                </span>
             </p>
         {/if}
     </div>
